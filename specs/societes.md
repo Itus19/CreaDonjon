@@ -1468,6 +1468,8 @@ Deux lois entrent au catalogue du §2.7 ; la distribution du grain est une **dé
 
 La dette d'État (V4-48) et le crédit des guildes (V4-39) ne changent pas : ce sont les mêmes mots, à l'échelle au-dessus. « Ce que tu dois » à un PNJ (V3.2-11) devient un prêt de créancier `person`, sûreté `word`.
 
+**Précisions (V4-335).** « Mise au ban ou punie » : la réprobation de `usury` au-delà de « mal vue ». Le guichet du temple n'existe que là où il y a un ordre du temple, et la guilde ne prête qu'aux siens. Un étranger n'emprunte à un marchand sur sa seule parole que là où `oath` est haute. Un prêt caché n'a pas de juge : qui ne le rend pas est marqué, jamais saisi. La saisie prend la bourse, puis les bêtes. La servitude pour dettes du personnage se compte en journées, au prix d'une journée sans métier. Une ardoise (V3.2-11) se lit comme un prêt sur parole et reste gardée où elle l'était. Les nombres sont des choix maison, dans le ticket.
+
 ### 5.9 Les bêtes, et ce que D&D ajoute
 
 **Les bêtes** sont trois choses, sans objet nouveau :

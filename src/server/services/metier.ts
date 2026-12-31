@@ -14,6 +14,7 @@ import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import type { Locale } from "@/src/i18n/request";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { enServitude } from "@/src/server/services/credit";
 import { appartenanceDuPersonnage } from "@/src/server/services/devoirs";
 import { prisDansLOmbre } from "@/src/server/services/justice";
 import { bouger, lireLaBourse, type QuiJoue } from "@/src/server/services/maisonDuPersonnage";
@@ -66,10 +67,10 @@ function ouTravailler(scene: SceneState, pc: string, fiche: Fiche): Ici | null {
 const alliance = (scene: SceneState, pc: string, cityId: string): boolean => scene.maisons?.[pc]?.toits.some((t) => t.cityId === cityId) ?? false;
 const estDesLeurs = (scene: SceneState, pc: string, cityId: string): boolean => alliance(scene, pc, cityId) || (scene.metiers?.[pc]?.communes.includes(cityId) ?? false);
 
-/** Il doit déjà ses journées ailleurs : sous les armes, ou à la corvée. */
+/** Il doit déjà ses journées ailleurs : sous les armes, à la corvée, ou au service d'un créancier (V4-335). */
 const dejaPris = (scene: SceneState, pc: string): boolean => {
   const d = scene.devoirs?.[pc];
-  return d?.service !== undefined || d?.impot?.enCours === true;
+  return d?.service !== undefined || d?.impot?.enCours === true || enServitude(scene, pc);
 };
 
 /**

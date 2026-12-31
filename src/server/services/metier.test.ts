@@ -29,7 +29,7 @@ const BRUMEVAL = [secteur("workshops", "guild", "apprenticeship", "guild", "guil
 const LES_AULNES = [secteur("land", "commons", "service_due", "custom"), secteur("wilds", "commons", "service_due", "custom"), secteur("workshops", "self", "household", "custom")];
 const KHARSEL = [secteur("mines", "crown", "wage", "custom"), secteur("land", "crown", "wage", "custom"), secteur("trade", "crown", "wage", "custom")];
 
-const valeurs = (v: Partial<Record<Valeur, number>>) => NOUVELLES_VALEURS.map((k) => Math.round((v[k] ?? 0) * 100));
+const valeurs = (v: Partial<Record<Valeur, number>>) => NOUVELLES_VALEURS.map((k) => Math.round((v[k] ?? 0) * 10));
 const ville = (labour: SecteurPresent[] | null, present: object = {}) =>
   zSettlementBlockData.parse({
     __v: 1, seed: 7, population: 4_000, zone: "ville", wealth: "correcte", biome: "grassland",
