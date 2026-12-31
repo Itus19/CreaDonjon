@@ -199,12 +199,15 @@ export function phraseDuDepecage(d: Depecage): string {
   return `Une heure à dépecer la carcasse ${enMots(d.bete)} : ${enListe(pris)}.${laisse.length > 0 ? ` Il reste sur place : ${enListe(laisse)}.` : ""}`;
 }
 
+/** Le nom de la peau qu'elle donne, tel qu'il entre au sac. */
+export const nomDeLaPeau = (a: Pick<Animal, "name">): string => `Peau ${enMots(a)}`;
+
 /** La peau au sac, avec les autres de la même bête. */
 export function ajouterUnePeau(inv: InventoryBlockData, a: Animal, id: string): InventoryBlockData {
   const family = familleDeLEspece(a) ?? "big_game";
   const k = inv.items.findIndex((i) => estUnePeau(i) && i.wild?.species === a.key);
   if (k >= 0) return { ...inv, items: inv.items.map((i, j) => (j === k ? { ...i, qty: i.qty + 1 } : i)) };
-  const peau = { id, label: `Peau ${enMots(a)}`, qty: 1, weight: { value: poidsDeLaPeau(a), unit: "lb" as const }, wild: { family, known: true, species: a.key, edible: false, uses: ["hide"] } } as InventoryItem;
+  const peau = { id, label: nomDeLaPeau(a), qty: 1, weight: { value: poidsDeLaPeau(a), unit: "lb" as const }, wild: { family, known: true, species: a.key, edible: false, uses: ["hide"] } } as InventoryItem;
   return { ...inv, items: [...inv.items, peau] };
 }
 

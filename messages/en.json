@@ -2783,6 +2783,13 @@
       "nonApplique": "Not applied: {raison}",
       "voirChangements": "See in the Changes tab"
     },
+    "guilde": {
+      "rangs": {
+        "letters": { "rank_1": "E", "rank_2": "D", "rank_3": "C", "rank_4": "B", "rank_5": "A", "rank_6": "S", "rank_7": "SS" },
+        "metals": { "rank_1": "Iron", "rank_2": "Copper", "rank_3": "Bronze", "rank_4": "Silver", "rank_5": "Gold", "rank_6": "Mithral", "rank_7": "Adamantium" },
+        "names": { "rank_1": "Novice", "rank_2": "Sworn", "rank_3": "Companion", "rank_4": "Veteran", "rank_5": "Master", "rank_6": "Hero", "rank_7": "Legend" }
+      }
+    },
     "offreQuete": {
       "titre": "Quest offered",
       "donneePar": "Given by {nom}",
