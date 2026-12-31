@@ -74,7 +74,7 @@ export function phraseDuSoin(s: SoinOffert): string {
   return `${texte.charAt(0).toUpperCase()}${texte.slice(1)}.`;
 }
 
-const POSTE_FR: Readonly<Record<Poste, string>> = { guard: "la garde", granaries: "les greniers", roads: "les routes", splendour: "le faste de la cour", dole: "les secours", care: "le soin" };
+const POSTE_FR: Readonly<Record<Poste, string>> = { guard: "la garde", granaries: "les greniers", roads: "les routes", splendour: "le faste de la cour", dole: "les secours", care: "le soin", childcare: "la garde des enfants" };
 const enListe = (l: readonly string[]) => (l.length < 2 ? (l[0] ?? "") : `${l.slice(0, -1).join(", ")} et ${l.at(-1)}`);
 /** « Le pouvoir paie la garde et les greniers ; il ne paie plus les routes. L'armée attend sa solde. » Des effets, jamais un trésor. */
 export function phraseDeLaDepense(f: FinancesDeVille): string {

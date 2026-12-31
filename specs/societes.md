@@ -1356,6 +1356,8 @@ L'enfant est celui du foyer qui l'élève ; son rang suit l'usage `children` (`e
 
 **Fixé en codant (V4-387, les pratiques et le personnage : `rules/enfantsDuPersonnage.ts`, `services/enfantsDuPersonnage.ts`).** Les quatre pratiques du point 4 sont `prevent_birth`, `end_pregnancy`, `entrust_child` et `abandon_child` : des affaires de foyer (`duFoyer`), donc hors des scandales et des doctrines, pour que l'histoire déjà vécue ne change pas. Interdits, les remèdes passent par la contrebande. Leur usage pèse de × 0,9 à × 1,05 sur les enfants d'un foyer (choix maison). Le personnage demande un enfant en le disant, à une personne présente, à un temple, ou à personne pour une adoption ; il y a aussi l'enfant du couple, sans détour. Un don demande une amitié de 40 (25 là où la parenté compte), un contrat vaut l'attente entière au train de vie modeste, moitié à l'accord, moitié à l'arrivée (une semaine pour qui donne) ; un rite, 100 po s'il est courant, 1 000 po s'il est rare. L'attente est de neuf mois sur douze, un mois pour une adoption. **Le personnage ne peut contraindre personne** : la voie forcée n'existe que comme un fait de la ville. On le sollicite au plus une semaine sur dix, par couple ami sans enfant. Les suites sont trois gabarits de maison : `enfant_garde` (8 % des dons, 20 % des contrats, 50 % sous la contrainte), `donneur_revient` aux vingt ans, `rang_conteste` à la mort du chef.
 
+**Fixé en codant (V4-387, l'histoire : `politiquesDesNaissances.ts`).** Le point 3 ne vaut que là où la parenté vit ; ailleurs, les deux lois gardent leurs effets d'avant. La limite tient à moitié sous une emprise ordinaire, entière sous une main ferme, pas du tout quand le pouvoir laisse faire. Les enfants cachés sont un interdit de plus de la page (`custom:extra_child`), voulu là où la famille et la liberté comptent. Que la garde des enfants rende les mères au travail se dit, sans effet chiffré sur les gages.
+
 ### 4.7 Ce que cela change
 
 Chaque ligne dit son canal (§31.5 de l'histoire du monde) et sa source.
@@ -1952,6 +1954,7 @@ Aujourd'hui, une fois l'armée payée, le reste s'entasse. En réglage `vivantes
 | `splendour` le faste et les temples | la légitimité, **seulement** quand sa source est la tradition, la foi ou une personne (§2.4) ; les chantiers sont des lieux et des emplois | le clergé, la cour |
 | `dole` le grain distribué | ouvre la porte `dole` du §5.5 | les citoyen·nes |
 | `care` le soin | tient les traces `quarantine` et `medicine` ; ouvre une porte du soin (§7.7) | tout le monde, en temps d'épidémie |
+| `childcare` la garde des enfants (V4-387, là où la parenté vit) | les naissances × 1,08 tant qu'on paie (§4.6 bis) | les métiers, les guildes d'artisans, un ordre du temple |
 | `debt` le service de la dette | déjà compté par `sim/monnaie.ts` | la ville créancière |
 
 **L'ordre des priorités** se déduit : `debt` et `war` d'abord (les comptes existants), puis les postes voulus par les groupes **qui ont voix** (axe `voice`), par poids décroissant (§2.2). Un pouvoir où seul·es les possédant·es ont voix paie la garde et les routes avant le grain ; une assemblée de tous paie les greniers d'abord. C'est la règle du §2.4 (« pour qui le pouvoir gouverne »), appliquée à la dépense.

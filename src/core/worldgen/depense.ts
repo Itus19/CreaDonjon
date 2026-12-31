@@ -14,8 +14,8 @@ import type { CleDeTrace } from "./reponses";
  * Module PUR.
  */
 
-/** Les postes payés sur le surplus. L'armée et la dette, les deux premiers de la spécification, sont déjà dans les comptes. L'ordre est celui des données gardées. */
-export const POSTES = ["guard", "granaries", "roads", "splendour", "dole", "care"] as const;
+/** Les postes payés sur le surplus. L'armée et la dette, les deux premiers de la spécification, sont déjà dans les comptes. L'ordre est celui des données gardées. V4-387 : `childcare`, les enfants gardés, là seulement où la parenté vit. */
+export const POSTES = ["guard", "granaries", "roads", "splendour", "dole", "care", "childcare"] as const;
 export type Poste = (typeof POSTES)[number];
 /** Ce que coûte un poste, en années de recette par an. */
 export const PRIX_D_UN_POSTE = 0.1;
@@ -34,13 +34,14 @@ export function postesVoulus(g: Pick<Groupe, "genre" | "cle" | "secret">): reado
   if (g.genre === "people") return ["granaries"];
   if (g.genre === "age_set") return g.cle === "elders" ? ["granaries", "care"] : [];
   if (ARMES.has(g.cle)) return [];
-  if (NEGOCE.has(g.cle)) return ["roads"];
+  if (NEGOCE.has(g.cle)) return g.cle === "craft_guilds" ? ["roads", "childcare"] : ["roads"];
   switch (g.cle) {
     case "owners":
     case "town_council":
       return ["guard", "roads"];
-    case "clergy":
     case "temple_order":
+      return ["splendour", "childcare"];
+    case "clergy":
     case "faith_tribunal":
       return ["splendour"];
     case "school":
@@ -48,6 +49,7 @@ export function postesVoulus(g: Pick<Groupe, "genre" | "cle" | "secret">): reado
     case "relief_house":
       return ["granaries", "care"];
     case "workers":
+      return ["granaries", "dole", "childcare"];
     case "outcasts":
       return ["granaries", "dole"];
     default:
@@ -68,6 +70,8 @@ export interface MomentDeLaDepense {
   rente: boolean;
   /** Les postes dont la capitale porte déjà quelque chose : un usage, une maison de secours. */
   entretient: ReadonlySet<Poste>;
+  /** V4-387 — la parenté vit : on peut y payer la garde des enfants. */
+  foyers?: boolean;
 }
 
 /**
@@ -81,6 +85,7 @@ export function ordreDesPostes(groupes: readonly Groupe[], m: MomentDeLaDepense)
   const vouloir = (p: Poste) => {
     // Le grain se distribue à qui il faut ménager, et seulement sur une rente (§5.5).
     if (p === "dole" && (!m.rente || m.regime.voice === "none")) return;
+    if (p === "childcare" && !m.foyers) return;
     if (!out.includes(p)) out.push(p);
   };
   if (m.epidemie) vouloir("care");
