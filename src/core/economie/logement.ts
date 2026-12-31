@@ -130,6 +130,8 @@ export interface PersonneALoger {
 const DE_PASSAGE: ReadonlySet<string> = new Set(["marchand_ambulant", "voyageur", "messager", "mercenaire"]);
 const EN_CASERNE_OU_AU_TEMPLE: ReadonlySet<string> = new Set(["garde", "pretre"]);
 const [MISERE, GENE, MODESTE] = [0, 1, 2];
+/** Dans la misère, une personne sur cinq est descendue d'une marche de plus (choix maison, mesuré sur Anteau : un journalier sur douze dort dehors). */
+const SANS_TOIT = 0.8;
 
 /** Où dort cette personne ; même personne, même ville, même toit. */
 export function toitDe(p: PersonneALoger, ville: { landlord: Landlord; porte: boolean }): GenreDeToit {
@@ -156,7 +158,7 @@ export function toitDe(p: PersonneALoger, ville: { landlord: Landlord; porte: bo
   })();
   // La misère et la ruine sont des mois qu'on n'a pas payés : on est descendu d'une marche, ou de deux.
   if (avant !== "rent" && avant !== "lodger") return avant === "own" && p.ruinee && ville.landlord !== "commons" ? "lodger" : avant;
-  const marches = (p.ruinee ? 1 : 0) + (p.rang === MISERE && de >= 0.4 ? 1 : 0);
+  const marches = (p.ruinee ? 1 : 0) + (p.rang === MISERE && de >= SANS_TOIT ? 1 : 0);
   let toit: GenreDeToit = avant;
   for (let k = 0; k < marches; k++) toit = marcheDuDessous(toit, ville.porte || p.institution);
   return toit;
