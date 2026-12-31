@@ -1,4 +1,4 @@
-# ☐ V4-265 — Concevoir un monde généré dont le présent sort de l'histoire · `M` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V4-265 — Concevoir un monde généré dont le présent sort de l'histoire · `M` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -18,7 +18,7 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Dépend de.** V4-264 (un banc qui retient).
 
-**Ce qui a été fait** (30 décembre, Fable ; le ticket se ferme quand l'auteur a choisi).
+**Ce qui a été fait** (30 décembre, Fable ; validé par l'auteur le 31 décembre : option A, le présent libre, départ inchangé).
 - `specs/histoire-du-monde.md` §34 : ce que la carte garde (la géographie, les emplacements de villes) et ce que l'histoire écrit au présent (maîtres, États, capitales, populations, peuples, fois).
 - Trois options (présent libre à départ inchangé, présent libre parti de rien, convergence allégée) ; la première recommandée.
 - Ce que l'écran redessine, par la fonction qui dessine déjà une année passée ; sept invariants du banc sans convergence et le garde-fou du pire monde ; rien ne change pour une partie commencée ni pour une carte importée.

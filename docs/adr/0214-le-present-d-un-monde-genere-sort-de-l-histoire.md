@@ -1,7 +1,7 @@
 # 0214 — Le présent d'un monde généré sort de l'histoire
 
 **Date :** 2026-12-30
-**Statut :** proposée (V4-265). **Attend le choix de l'auteur** entre trois options. Amende l'ADR 0137 pour les seules cartes générées.
+**Statut :** acceptée par l'auteur le 31 décembre 2026 (V4-265) : option A, le présent libre, départ inchangé. Amende l'ADR 0137 pour les seules cartes générées.
 
 ## Contexte
 

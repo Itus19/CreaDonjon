@@ -1,4 +1,4 @@
-# ☐ V4-292 — Concevoir la place du personnage dans la société : posséder, tenir une charge, fonder, régner · `L` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V4-292 — Concevoir la place du personnage dans la société : posséder, tenir une charge, fonder, régner · `L` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -43,7 +43,7 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Dépend de.** V4-276, V4-281, V4-288, V4-290 : se conçoit en dernier, comme la relecture du thème du point de vue de la personne qui joue.
 
-**Ce qui a été fait** (30 décembre, Fable ; le ticket se ferme quand l'auteur a validé).
+**Ce qui a été fait** (30 décembre, Fable ; validé par l'auteur le 31 décembre).
 - `specs/societes.md` §12 : neuf fonctions fermées avec leurs leviers, et un seul calcul par saison qui ne sait pas qui tient la fonction (le test de la symétrie y est écrit).
 - Posséder (six genres de bien, qui peut acheter, ce que cela rapporte et coûte, l'absence, la perte, la mort) ; appartenir (sept portes) ; tenir une charge (d'après l'axe `selection`, avec un vote calculé) ; fonder (sept fondations) ; régner (cinq chemins ; ce qui est joué et ce qui est résumé).
 - Déléguer (trois consignes, quatre conduites, le déclin sans personne) ; les PNJ gèrent par un choix calculé, un seul mécanisme avec le §33 de l'histoire.
