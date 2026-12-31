@@ -38,7 +38,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-5](backlog-v5/01-la-base-sur-le-poste/05-la-sauvegarde-la-plus-recente-gagne.md) | ☐ | Opus | sans | Au lancement et à la fermeture, la sauvegarde la plus récente gagne | V4-13 |
 | [V5-6](backlog-v5/02-le-wiki-hors-ligne/06-concevoir-le-wiki-de-la-table-hors-ligne.md) | ☐ | Fable | sans | Concevoir le wiki de la table hors ligne : spécification et tickets | V4-14 |
 | [V5-7](backlog-v5/03-la-carte-du-monde-a-la-piece/07-auditer-la-generation-de-carte.md) | ☑ | Fable | sans | Auditer la génération de carte : Azgaar, les projets ouverts, le zoom du monde à la pièce, le relief et la météo, les routes, les retouches du MJ | — |
-| [V5-8](backlog-v5/03-la-carte-du-monde-a-la-piece/08-une-seule-table-du-climat-par-biome.md) | ☐ | Opus | sans | Une seule table du climat par biome | — |
+| [V5-8](backlog-v5/03-la-carte-du-monde-a-la-piece/08-une-seule-table-du-climat-par-biome.md) | ☑ | Opus | sans | Une seule table du climat par biome | — |
 | [V5-9](backlog-v5/03-la-carte-du-monde-a-la-piece/09-garder-le-climat-et-le-vent-de-chaque-cellule.md) | ☐ | Opus | sans | Garder le climat et le vent de chaque cellule ; lire le climat d'un endroit quelconque | — |
 | [V5-10](backlog-v5/03-la-carte-du-monde-a-la-piece/10-concevoir-les-paliers-et-les-retouches.md) | ☐ | Fable | sans | Concevoir les cinq paliers et les retouches du MJ : ADR, spécification, esquisses | — |
 | [V5-11](backlog-v5/03-la-carte-du-monde-a-la-piece/11-la-contree-a-la-demande.md) | ☐ | Opus | sans | La contrée à la demande : le pays autour d'une ville, tiré par une suite de bâtisseurs | — |

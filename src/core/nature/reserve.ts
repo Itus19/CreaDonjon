@@ -11,7 +11,7 @@ import { GAME_SEED_NONE, seedForGame } from "../worldgen/gameSeed";
 import type { NatureDuPresent } from "../worldgen/history/present";
 import { SECHERESSE_DEFICIT } from "../worldgen/history/sim/climat";
 import { TERMES } from "../worldgen/history/sim/etat";
-import { CLIMAT_DU_BIOME } from "../worldgen/history/sim/monde";
+import { CLIMAT_DU_BIOME } from "../worldgen/climatDuBiome";
 import { pertesDe } from "../worldgen/history/sim/recoltes";
 import { deriveSeed } from "../worldgen/seed";
 import type { WorldSite } from "../worldgen/world";
