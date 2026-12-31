@@ -504,6 +504,8 @@ export interface PassiveResult {
 export interface DerivedSheet {
   /** V5-21 : les compétences d'une entité sans classe, avec leur niveau ; absent avec un ruleset à classes. */
   competences?: CompetenceDeLaFiche[];
+  /** V5-33 : la magie vient du monde : elle se compose et se paie en points, sans emplacement ni préparation. */
+  magieDuMonde?: true;
   abilities: Record<Ability, AbilityResult>;
   /** V4-56 : ce que les prérequis d'un don demandent (niveau, valeurs, capacités, formations), pour juger un don à prendre. */
   prerequisiteFacts: PrerequisiteFacts;
@@ -1776,6 +1778,7 @@ export function characterSheet(
 
   return {
     ...(pratique ? { competences: fichesDesCompetences(ruleset.competences!, pratique) } : {}),
+    ...(pratique && ruleset.magieDuMonde ? { magieDuMonde: true as const } : {}),
     ...(effetsArmureForce?.sansFormation && armureEquipee ? { armureSansFormation: { label: armureEquipee.label } } : {}),
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, ...(itemTriggers.length > 0 ? { itemTriggers } : {}), ...(sortsATenir.length > 0 ? { sortsATenir } : {}), resources, warnings, encumbrance,
     senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(attaquesParCompetence.length > 0 ? { attaquesParCompetence } : {}), ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, retaliation, light, untargetable, immuneSpells,

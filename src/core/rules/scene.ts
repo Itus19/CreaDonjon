@@ -1,4 +1,6 @@
 import { zCatastropheVecue, type CatastropheVecue } from "./catastrophe";
+import { zCielAppele, type CielAppele } from "../weather/cielAppele";
+import { OUBLIS_MAX, zOubli, type Oubli } from "./npcKnowledge";
 import { zRegistreDuSavoir, type RegistreDuSavoir } from "../reputation/savoirVendu";
 import { HUMEURS_DE_FOULEE } from "./convocation";
 import { REVEAL_KINDS } from "./reveler";
@@ -742,6 +744,10 @@ export interface SceneState {
   objetsDuMonde?: Record<string, ObjetDuMonde>;
   /** V4-116 (G2) — les illusions posées dans le monde de la partie (`illusion.ts`). Facultatif et sans changer `__v`. */
   illusions?: Illusion[];
+  /** V5-40 — le ciel qu'un sort a posé sur un lieu (`cielAppele.ts`). Facultatif et sans changer `__v`. */
+  ciel?: CielAppele;
+  /** V5-40 — ce qu'un sort a fait oublier du personnage à un PNJ. Il l'a su, donc rien ne le lui réapprend ; il ne s'en sert plus. Facultatif et sans changer `__v`. */
+  oublis?: Oubli[];
   /** V4-116 (G3) — le sanctuaire que chaque lanceur a désigné pour Mot de retour : le lieu et son nom. Facultatif et sans changer `__v`. */
   sanctuaires?: Record<string, { locationId: string; nom: string }>;
   /** V4-196 (G3) — le temps passé dans chaque ville de la carte (par site) : la familiarité d'une Téléportation. */
@@ -1156,6 +1162,8 @@ export const zSceneState = z.object({
   milieuPose: zMilieuPose.optional(),
   objetsDuMonde: z.record(z.string(), zObjetDuMonde).refine((o) => Object.keys(o).length <= 60).optional(),
   illusions: z.array(zIllusion).max(12).optional(),
+  ciel: zCielAppele.optional(),
+  oublis: z.array(zOubli).max(OUBLIS_MAX).optional(),
   sanctuaires: z.record(z.string(), z.object({ locationId: z.string().min(1), nom: z.string().min(1).max(120) })).optional(),
   tempsEnVille: z
     .record(z.string().min(1), z.object({ minutes: z.number().int().nonnegative(), sejours: z.number().int().nonnegative() }))

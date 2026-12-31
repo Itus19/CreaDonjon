@@ -104,10 +104,15 @@ function decrire(e: EffectNode, durables: ReadonlyMap<string, DurableEffect>, t:
       return { titre: t("lecture.deplacement", { zone: t(`zones.${e.zone}`) }) };
     case "roll":
       return { titre: t("lecture.jet", { libelle: e.label }), detail: formatFormulaNode(e.formula) };
+    case "forget":
+      return { titre: t("lecture.oublier") };
+    case "call_weather":
+      return { titre: t(`lecture.ciel_${e.sky}`) };
     case "narrate_hint":
       return { titre: t("lecture.indication"), detail: e.text };
     case "reveal":
       // V4-112 (C16) : la magie, des créatures par type, les poisons et maladies.
+      if (e.what === "concealed" || e.what === "mind") return { titre: t(e.what === "mind" ? "lecture.lirePensees" : "lecture.voirATravers", { m: e.range_m }) };
       if (e.what === "creatures") return { titre: e.creature_types ? t("lecture.reveleCreatures", { m: e.range_m, types: e.creature_types.join(", ") }) : t("lecture.reveleToutesCreatures", { m: e.range_m }) };
       return { titre: t(e.what === "poison_disease" ? "lecture.revelePoison" : "lecture.revele", { m: e.range_m }) };
     case "raise_dead": {

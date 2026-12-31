@@ -1,4 +1,5 @@
 import "server-only";
+import { sansLesOublis } from "@/src/core/rules/npcKnowledge";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { confidencesPossibles } from "@/src/core/psyche/aveux";
@@ -126,7 +127,7 @@ export async function lireLaPiece(supabase: TypedClient, p: { campaignId: string
         aUneFiche: fiche !== undefined,
         // Ce que sa page montre déjà à la personne qui joue n'est plus une confidence.
         confidences: personnalite ? confidencesPossibles({ personality: personnalite, known: facettes.get(id) ?? new Set(), lisibles: { bloc: lisible(lire("personality")[0]!) } }) : [],
-        sait: savoirs.filter((k) => k.knowerId === id),
+        sait: sansLesOublis(savoirs, scene.oublis).filter((k) => k.knowerId === id),
         metier: metierDesEntrees(infobox),
         langues: fiche?.languages ?? null,
         // Connu sous un surnom, il n'a pas encore livré qui il est : ni métier ni genre ne sortent de sa page (règle 5).

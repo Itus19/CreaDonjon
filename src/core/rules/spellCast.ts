@@ -1,3 +1,4 @@
+import { estUneDetection } from "./reveler";
 import type { FormulaNode } from "../formula/ast";
 import type { EffectNode } from "./triggers";
 import type { EffectsBlockData, SpellCastingTime, SpellDuration } from "../schemas/rule-blocks/spellBlocks";
@@ -36,12 +37,13 @@ import { evaluate } from "../formula/evaluate";
  *   paie le coût et donne au récit ce que le sort permet, sans rien trancher : la règle est jouée ;
  * - `world` (V4-116, G1 G2 G3) : le monde répond — un objet s'ouvre, se verrouille, se répare (Déblocage,
  *   Verrou magique, Réparation), une illusion se pose (Image silencieuse), le groupe part au loin (Téléportation) ;
+ * - `probe` (V5-40) : la cible est lue ou touchée dans son esprit sans jet (voir à travers, un souvenir effacé à coup sûr) ;
  * - `weapon_attack` (V4-195) : le sort est une attaque d'arme, par la caractéristique d'incantation (Coup au but) ;
  *   le solo la joue par le chemin de l'attaque d'arme (`coupAuBut.ts`) ;
  * - `narrative` : rien que le moteur sache jouer — l'emplacement se dépense,
  *   l'effet est laissé au récit, et l'écran le dit.
  */
-export type SpellGenre = "weapon_attack" | "attack" | "save" | "heal" | "damage" | "temp_hp" | "detect" | "described" | "teleport" | "buff" | "threshold" | "raise" | "end_effect" | "world" | "narrative";
+export type SpellGenre = "weapon_attack" | "attack" | "save" | "heal" | "damage" | "temp_hp" | "detect" | "described" | "teleport" | "buff" | "threshold" | "raise" | "end_effect" | "world" | "probe" | "narrative";
 
 export function spellGenre(effects: EffectsBlockData | undefined): SpellGenre {
   return spellSummary(effects).genre;
@@ -88,7 +90,7 @@ export interface SpellSummary {
   raise: Extract<EffectNode, { action: "raise_dead" }> | null;
   endEffect: Extract<EffectNode, { action: "end_effect" }> | null;
   /** V4-116 (G1, G2, G3) : l'effet sur le monde tel que la fiche l'écrit (objet, illusion, voyage lointain). */
-  world: Extract<EffectNode, { action: "object_effect" | "create_illusion" | "travel_far" | "set_trap" | "rewind_round" | "transmute" }> | null;
+  world: Extract<EffectNode, { action: "object_effect" | "create_illusion" | "travel_far" | "set_trap" | "rewind_round" | "transmute" | "call_weather" }> | null;
   /**
    * V4-114 (C18) : les ordres fixés que le sort peut imposer, un par variante (Injonction : cinq) ;
    * `variant: null`, l'ordre des effets de base. Vide : le sort n'impose aucun ordre fixé.
@@ -161,7 +163,10 @@ export function spellSummary(effects: EffectsBlockData | undefined): SpellSummar
     case "reveal":
       // V4-197 : les défenses d'une créature visée ne sont pas une détection de sort (une aptitude seulement).
       if (first.what === "defenses") return { ...empty, ...common };
+      if (!estUneDetection(first.what)) return { ...empty, ...common, genre: "probe" };
       return { ...empty, ...common, genre: "detect", reveal: { what: first.what, ...(first.creature_types ? { creature_types: first.creature_types } : {}), range_m: first.range_m } };
+    case "forget":
+      return { ...empty, ...common, genre: "probe" };
     case "raise_dead":
       return { ...empty, ...common, genre: "raise", raise: first };
     case "end_effect":
@@ -172,6 +177,7 @@ export function spellSummary(effects: EffectsBlockData | undefined): SpellSummar
     case "rewind_round":
     case "transmute":
     case "set_trap":
+    case "call_weather":
       return { ...empty, ...common, genre: "world", world: first };
     case "saving_throw": {
       const fail = amountOf(first.on_fail);
@@ -213,7 +219,7 @@ export function issueSiCombattue(issue: "fail" | "advantage" | "disadvantage" | 
 
 /** Un soin peut se lancer sur soi ; un effet laissé au récit n'a besoin de personne. Le reste vise quelqu'un. */
 export function spellNeedsTarget(genre: SpellGenre): boolean {
-  return genre === "attack" || genre === "save" || genre === "damage" || genre === "threshold" || genre === "raise";
+  return genre === "attack" || genre === "save" || genre === "damage" || genre === "threshold" || genre === "raise" || genre === "probe";
 }
 
 export interface SlotChoice {

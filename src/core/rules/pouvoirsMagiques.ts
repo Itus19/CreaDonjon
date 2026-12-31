@@ -1,5 +1,6 @@
 import type { FormulaNode } from "../formula/ast";
 import type { DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
+import type { Ciel } from "../weather/cielAppele";
 import type { ConductOrder } from "./conduite";
 import { MARQUE_HORS_DU_TEMPS } from "./horsDuTemps";
 import type { EffectNode } from "./triggers";
@@ -49,6 +50,7 @@ export interface ReglagesDuPouvoir {
   /** V5-41 : ce qu'on change, en quoi, et combien de livres. */
   matiere: Matiere;
   livres: number;
+  ciel: Ciel;
   /** Le DD de qui lance, en formule. */
   dd: FormulaNode;
 }
@@ -57,7 +59,7 @@ export interface Matiere {
   de: string;
   vers: string;
 }
-export type Besoin = "tranches" | "type" | "etat" | "metres" | "niveau" | "ordre" | "annees" | "matiere" | "livres";
+export type Besoin = "tranches" | "type" | "etat" | "metres" | "niveau" | "ordre" | "annees" | "matiere" | "livres" | "ciel";
 
 /** Ce qu'un pouvoir pose : des effets immédiats, et au plus un effet qui dure. */
 export interface Pose {
@@ -74,6 +76,8 @@ export interface Pouvoir {
   /** Aussi lourd qu'un état lourd : qui y est pris s'en dégage à la fin de ses tours tant que le sort ne tient que par la concentration. */
   seCombat?: true;
   besoins?: readonly Besoin[];
+  /** Il se défend par sa Volonté, quel que soit l'élément. */
+  volonte?: true;
   cout: (r: ReglagesDuPouvoir) => number;
   pose: (r: ReglagesDuPouvoir) => Pose;
   /** La brique n'existe pas encore : le ticket qui la fait. */
@@ -127,12 +131,12 @@ export const POUVOIRS = {
   sense_magic: { verbe: "perceive", sur: "soi", cout: leger, pose: () => ({ effets: [{ action: "reveal", who: "self", what: "magic", range_m: 9 }] }) },
   darksight: { verbe: "perceive", sur: "consent", dure: true, cout: leger, pose: tenu([{ target: "sense.darkvision", op: "min", value: 45 }]) },
   see_unseen: { verbe: "perceive", sur: "consent", dure: true, cout: lourd, pose: tenu([{ target: "sight.invisible", op: "set", value: 1000 }]) },
-  see_through: absent("perceive", "V5-40"),
-  read_mind: absent("perceive", "V5-40"),
+  see_through: { verbe: "perceive", sur: "consent", cout: lourd, pose: () => ({ effets: [{ action: "reveal", who: SUR, what: "concealed", range_m: 45 }] }) },
+  read_mind: { verbe: "perceive", sur: "oppose", volonte: true, cout: lourd, pose: () => ({ effets: [{ action: "reveal", who: SUR, what: "mind", range_m: 45 }] }) },
   // Tromper
   unseen: { verbe: "deceive", sur: "consent", dure: true, cout: lourd, pose: tenu([], { conditions: ["invisible"], ends_on: (["attack_hit", "attack_miss", "spell_cast"] as const).map((event) => ({ event, subject: "bearer" as const })) }) },
   image: { verbe: "deceive", sur: "point", cout: lourd, pose: (r) => ({ effets: [{ action: "create_illusion", who: "self", sense: "image", size_m: 4.5, dc: r.dd, see_through: true }] }) },
-  forget: absent("deceive", "V5-40"),
+  forget: { verbe: "deceive", sur: "oppose", volonte: true, cout: () => COUT_DU_NIVEAU[5], pose: () => ({ effets: [{ action: "forget", who: SUR }] }) },
   // Contraindre
   sway: { verbe: "compel", sur: "oppose", dure: true, besoins: ["etat"], cout: (r) => coutDeLEtat(r.etat!), pose: (r) => ({ dure: { conditions: [r.etat!], modifiers: [] } }) },
   command: { verbe: "compel", sur: "oppose", besoins: ["ordre"], cout: () => GRADES.light + 1, pose: (r) => ({ dure: { conditions: [], modifiers: [], conduct: { order: r.ordre } } }) },
@@ -145,7 +149,7 @@ export const POUVOIRS = {
   age: { verbe: "transform", sur: "oppose", besoins: ["annees"], cout: (r) => GRADES.heavy + Math.ceil(Math.log2(r.annees) - 1e-9), pose: (r) => ({ effets: [{ action: "age", who: SUR, years: r.annees }] }) },
   // Créer
   light: { verbe: "create", sur: "consent", dure: true, cout: leger, pose: tenu([{ target: "light.bright", op: "max", value: 6 }, { target: "light.dim", op: "max", value: 6 }]) },
-  weather: absent("create", "V5-40"),
+  weather: { verbe: "create", sur: "soi", dure: true, besoins: ["ciel"], cout: (r) => (r.ciel === "storm" ? COUT_DU_NIVEAU[4] : GRADES.heavy), pose: (r) => ({ effets: [{ action: "call_weather", who: "self", sky: r.ciel }] }) },
   // Défaire
   dispel: { verbe: "undo", sur: "consent", besoins: ["niveau"], cout: (r) => COUT_DU_NIVEAU[r.niveau]!, pose: (r) => ({ effets: [{ action: "end_effect", who: SUR, spells: { max_level: { op: "num", value: r.niveau } }, which: "all" }] }) },
   lift_curse: { verbe: "undo", sur: "consent", cout: () => COUT_DU_NIVEAU[3], pose: () => ({ effets: [{ action: "end_effect", who: SUR, tags: ["curse"], which: "all" }] }) },

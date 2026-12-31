@@ -74,6 +74,7 @@ import { setItemEquipped } from "@/src/server/services/inventoryActions";
 import { objetsTenus } from "@/src/core/rules/composantes";
 import { poserAuSol } from "@/src/core/rules/auSol";
 import { revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
+import { espritDuTour, type EspritTouche } from "@/src/server/services/sortsSurLEsprit";
 import { mondeDuTour } from "@/src/server/services/mondeRepondAuxSortsSolo";
 import { rangerDansLeSacSolo } from "@/src/server/services/sacSansFondSolo";
 import { tenirEnMainSolo } from "@/src/server/services/tenirEnMainSolo";
@@ -1950,6 +1951,19 @@ async function appliquerLeTour(
     } catch (e) {
       // Le tour passe d'abord : le monde se relira au prochain.
       console.error("Le monde n'a pas répondu au sort", e);
+    }
+    // V5-40 — voir à travers, lire les pensées, effacer un souvenir : lus et écrits une fois l'événement du tour connu.
+    const esprits = record.detail.esprit as EspritTouche[] | undefined;
+    if (esprits?.length) {
+      try {
+        const r = await espritDuTour(supabase, { touches: esprits, scene, campaignId: params.campaignId, worldId: ctx.worldId, locale: params.locale, pcId: params.entityId, callerId: params.callerId, eventId: record.eventId, text: params.text });
+        scene = r.scene;
+        faitsDuPlan = [...faitsDuPlan, ...r.faits];
+      } catch (e) {
+        // Le tour passe d'abord ; le récit ne doit rien inventer de ce qui n'a pas été lu.
+        console.error("Le sort n'a pas pu toucher l'esprit de sa cible", e);
+        faitsDuPlan = [...faitsDuPlan, "Le sort n'apprend rien : ne dis rien de ce que la cible pense, cache ou oublie."];
+      }
     }
     // V3.2-220 — l'aide du familier sert à une attaque, puis tombe.
     if ((params.choiceKind === "weapon_attack" || params.choiceKind === "cast_spell") && scene.aideRecue?.includes(params.entityId)) {

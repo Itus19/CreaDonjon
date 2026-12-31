@@ -23,7 +23,7 @@ export async function sceneEnPleinSoleil(supabase: TypedClient, p: { campaignId:
   if (!scene || lightingAt(scene.time) !== "bright") return false;
   const partie = await getCampaignById(supabase, p.campaignId);
   if (!partie) return false;
-  const meteoCtx = await loadWeatherContext(supabase, { worldId: partie.world_id, campaignId: p.campaignId, locationId: scene.locationId, ...(scene.voyage ? { voyage: scene.voyage } : {}) });
+  const meteoCtx = await loadWeatherContext(supabase, { worldId: partie.world_id, campaignId: p.campaignId, locationId: scene.locationId, ciel: scene.ciel, ...(scene.voyage ? { voyage: scene.voyage } : {}) });
   return weatherForScene(meteoCtx, scene.time, pieceCourante(scene)).exposure === "outdoor";
 }
 

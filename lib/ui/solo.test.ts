@@ -6,6 +6,7 @@ import {
   filtrerWiki,
   jaugesBande,
   ficheAAfficher,
+  ficheDuJeu,
   jaugesEgales,
   memeDemande,
   preReglageDepuisDemande,
@@ -257,6 +258,16 @@ describe("memeDemande", () => {
     expect(memeDemande(demande(), demande({ chips: [{ label: "FOR", value: 4 }] }))).toBe(false);
     expect(memeDemande(null, demande())).toBe(false);
     expect(memeDemande(demande(), null)).toBe(false);
+  });
+});
+
+describe("ficheDuJeu (V5-27)", () => {
+  it("sans classes, la fiche du serveur ; avec des classes, celle du navigateur", () => {
+    const calculee = { competences: undefined };
+    const serveur = { competences: [] };
+    expect(ficheDuJeu<{ competences?: unknown }>(calculee, serveur)).toBe(serveur);
+    expect(ficheDuJeu(calculee, { competences: undefined })).toBe(calculee);
+    expect(ficheDuJeu(calculee, null)).toBe(calculee);
   });
 });
 

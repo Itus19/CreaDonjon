@@ -3,6 +3,7 @@ import { sansComposantesVS } from "@/src/core/rules/sortsPsychiques";
 import { retoucherHorsDeLaFiche } from "@/src/core/rules/patches";
 import { PREFIXE_RESERVOIR, remplirLeReservoir } from "@/src/core/rules/reservoir";
 import "server-only";
+import { estUneDetection } from "@/src/core/rules/reveler";
 import { ANIMATION_DES_MORTS_TABLE, animerDesMortsALaTable } from "@/src/server/services/mortsAnimesALaTable";
 import { objetNomme } from "@/src/core/rules/objetDuMonde";
 import type { TrapInstance } from "@/src/core/schemas/blocks/traps";
@@ -1892,7 +1893,7 @@ async function jouerLActivation(
   // V4-191 (Perception divine) : un effet `reveal` d'aptitude dit ce que perçoit le personnage, comme une détection lancée.
   const revelations: string[] = [];
   for (const e of plan.plan.effects) {
-    if (e.action !== "reveal" || e.who !== params.entityId || e.what === "magic" || e.what === "defenses") continue;
+    if (e.action !== "reveal" || e.who !== params.entityId || e.what === "magic" || !estUneDetection(e.what)) continue;
     revelations.push(
       await revelationSolo(supabase, {
         campaignId: params.campaignId,

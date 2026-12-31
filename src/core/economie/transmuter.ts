@@ -1,4 +1,4 @@
-import { copperOf } from "../rules/economy";
+import { priceCp } from "../rules/priceList";
 import { denreeEnGros, REPRISE_EN_GROS, type DenreeEnGros } from "./negoce";
 import { DENREES_ALTEREES } from "./denreesAlterees";
 
@@ -22,7 +22,7 @@ export const seTransmute = (m: { de: string; vers: string }): boolean => m.de !=
 export function transmuter(p: { de: string; vers: string; livres: number; enSac: number }): { pris: number; faits: number } | null {
   const [de, vers] = [changeable(p.de), changeable(p.vers)];
   if (!de || !vers || p.de === p.vers) return null;
-  const [valeur, prix] = [copperOf(de.prix), copperOf(vers.prix)];
+  const [valeur, prix] = [priceCp(de.prix), priceCp(vers.prix)];
   const auPlus = Math.min(p.enSac, Math.floor(p.livres / de.poidsLb));
   const faits = Math.floor((auPlus * valeur * REPRISE_EN_GROS) / prix + 1e-9);
   if (faits < 1) return null;

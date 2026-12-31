@@ -179,10 +179,14 @@ export default function TriggerSandbox() {
         return `${effect.who} reçoit l'effet « ${effect.effect} »`;
       case "roll":
         return `${effect.label} : ${effect.value}`;
+      case "forget":
+        return `${effect.who} oublie un souvenir`;
+      case "call_weather":
+        return `${effect.who} appelle le ciel : ${{ clear: "dégagé", rain: "pluie", fog: "brouillard", storm: "orage" }[effect.sky]}`;
       case "narrate_hint":
         return `Souffler au narrateur : « ${effect.text} »`;
       case "reveal":
-        return `${effect.who} révèle ${effect.what === "magic" ? "la magie" : effect.what === "creatures" ? `les créatures${effect.creature_types ? ` (${effect.creature_types.join(", ")})` : ""}` : "poisons et maladies"} à ${effect.range_m} m`;
+        return `${effect.who} révèle ${effect.what === "magic" ? "la magie" : effect.what === "concealed" ? "ce qui est dissimulé" : effect.what === "mind" ? "les pensées" : effect.what === "creatures" ? `les créatures${effect.creature_types ? ` (${effect.creature_types.join(", ")})` : ""}` : "poisons et maladies"} à ${effect.range_m} m`;
       case "raise_dead":
         return `${effect.who} revient à la vie (morte depuis ${effect.within.amount} ${effect.within.unit} au plus) avec ${effect.hp === "max" ? "tous ses" : effect.hp} PV`;
       case "end_effect":

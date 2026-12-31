@@ -13,6 +13,7 @@ const MANQUE: Readonly<Record<Besoin, string>> = {
   annees: "le nombre d'années",
   matiere: "la matière de départ et celle d'arrivée",
   livres: "le poids de matière à changer",
+  ciel: "le temps à appeler",
 };
 
 export function refusDeComposerFr(r: RefusDeComposer): string {

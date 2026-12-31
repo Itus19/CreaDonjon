@@ -82,7 +82,7 @@ export interface VueDuMilieu {
 async function lireLaMeteo(supabase: TypedClient, campaignId: string, worldId: string, scene: SceneState | null) {
   if (!scene?.locationId) return null;
   const [contexte, lieu] = await Promise.all([
-    loadWeatherContext(supabase, { worldId, campaignId, locationId: scene.locationId, ...(scene.voyage ? { voyage: scene.voyage } : {}) }),
+    loadWeatherContext(supabase, { worldId, campaignId, locationId: scene.locationId, ciel: scene.ciel, ...(scene.voyage ? { voyage: scene.voyage } : {}) }),
     getEntityById(supabase, scene.locationId),
   ]);
   const { lieu: l } = lieuDe({ scene, contexte, motsDuLieu: lieu?.name ?? "", dansLEau: false });
