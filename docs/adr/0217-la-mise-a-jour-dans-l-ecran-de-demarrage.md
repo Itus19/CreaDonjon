@@ -20,6 +20,8 @@ Deux fenêtres de Windows posaient des questions après l'ouverture : hors du st
 3. Rien ne bloque l'ouverture : quinze secondes au plus pour savoir (trois ne suffisaient pas à une machine lente qui vient d'ouvrir l'app), avec « Jouer sans attendre » dès la recherche, et un échec se dit en une ligne. Une version déjà tentée et toujours absente n'est pas retentée, pour ne pas boucler.
 4. Dans l'app installée, Next ne charge plus toutes les pages au démarrage (`preloadEntriesOnStart`). Mesuré sur le serveur construit, sous Linux : 23 Mo lus et 1,1 s avant l'écran de connexion, contre 7 Mo et 0,6 s.
 
+5. L'écran suit l'esquisse A, choisie par l'auteur : logo, barre dorée, et un carrousel des illustrations fournies avec l'app (`public/backgrounds/`), dans un ordre tiré à chaque lancement.
+
 ## Conséquences
 
 - Le lancement qui suit une fusion attend le téléchargement (143 Mo au plus, souvent moins : seuls les blocs changés sont repris).

@@ -1,9 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { app, BrowserWindow, Menu, session, shell, type MenuItemConstructorOptions, type WebContents } from "electron";
-import { FONDS, type Etat } from "../noyau/ecran";
+import { DUREE_D_UN_FOND_MS, melanger, type Etat } from "../noyau/ecran";
 import { destination, permissionAccordee } from "../noyau/navigation";
-import { noter } from "./journal";
+import { noter, noterErreur } from "./journal";
 
 /** Les gestes de l'écran de démarrage : de simples liens, interceptés ici. La page n'a aucun accès à Node. */
 export type Geste = "reessayer" | "continuer" | "passer" | "journal" | "quitter";
@@ -16,22 +16,18 @@ const GESTES: ReadonlySet<string> = new Set<Geste>(["reessayer", "continuer", "p
  * préfixe désigne donc toujours notre écran.
  */
 const DEMARRAGE = "data:text/html;charset=utf-8;base64,";
-/** Une illustration de l'app, tirée à chaque lancement. Sans elle, le fond reste uni. */
-function pageDeDemarrage(dossierDeLApp: string): string {
-  const image = join(dossierDeLApp, "public", "backgrounds", FONDS[Math.floor(Math.random() * FONDS.length)]!);
-  const fond = existsSync(image) ? `data:image/webp;base64,${readFileSync(image).toString("base64")}` : "";
-  const page = readFileSync(join(__dirname, "..", "..", "pages", "demarrage.html"), "utf8").replace("FOND_DE_DEMARRAGE", fond);
-  return DEMARRAGE + Buffer.from(page, "utf8").toString("base64");
-}
+const pageDeDemarrage = () => DEMARRAGE + readFileSync(join(__dirname, "..", "..", "pages", "demarrage.html")).toString("base64");
 const FOND = "#14181b";
 
 /** L'app locale, une fois démarrée. `null` : rien d'autre que l'écran de démarrage ne s'affiche. */
 let origine: string | null = null;
-let dossierDesPages = "";
+let dossierDeLApp = "";
+/** Un seul carrousel à la fois, même si l'écran de démarrage revient après une panne. */
+let tour = 0;
 let auGeste: (geste: Geste) => void = () => undefined;
 
-export function brancher(dossierDeLApp: string, gestes: (geste: Geste) => void): void {
-  dossierDesPages = dossierDeLApp;
+export function brancher(dossier: string, gestes: (geste: Geste) => void): void {
+  dossierDeLApp = dossier;
   auGeste = gestes;
 }
 
@@ -118,12 +114,35 @@ export function preparerSession(): void {
   );
 }
 
+/**
+ * Le carrousel de l'écran de démarrage : les illustrations fournies avec l'app
+ * (`public/backgrounds/`), dans un ordre tiré à chaque lancement. Lues une à
+ * une, à leur tour : elles ne disputent pas le disque au démarrage du serveur.
+ */
+async function tournerLesFonds(contenu: WebContents): Promise<void> {
+  const ceTour = ++tour;
+  try {
+    const dossier = join(dossierDeLApp, "public", "backgrounds");
+    const images = melanger(readdirSync(dossier).filter((nom) => nom.endsWith(".webp")), Math.random);
+    for (let i = 0; images.length > 0; i++) {
+      if (ceTour !== tour || contenu.isDestroyed() || !contenu.getURL().startsWith(DEMARRAGE)) return;
+      const image = `data:image/webp;base64,${readFileSync(join(dossier, images[i % images.length]!)).toString("base64")}`;
+      await contenu.executeJavaScript(`montrerFond(${JSON.stringify(image)})`);
+      await new Promise((r) => setTimeout(r, DUREE_D_UN_FOND_MS));
+    }
+  } catch (erreur) {
+    // L'écran reste lisible sur son fond uni.
+    noterErreur("carrousel", erreur);
+  }
+}
+
 /** Montre l'écran de démarrage, à l'étape dite ou sur une panne. La page ne reçoit que du texte. */
 export async function montrerDemarrage(fenetre: BrowserWindow, etat: Etat): Promise<void> {
   if (fenetre.isDestroyed()) return;
   if (!fenetre.webContents.getURL().startsWith(DEMARRAGE)) {
     origine = null;
-    await fenetre.loadURL(pageDeDemarrage(dossierDesPages));
+    await fenetre.loadURL(pageDeDemarrage());
+    void tournerLesFonds(fenetre.webContents);
   }
   await fenetre.webContents.executeJavaScript(`montrer(${JSON.stringify({ ...etat, version: app.getVersion() })})`);
 }

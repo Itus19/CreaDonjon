@@ -16,5 +16,15 @@ export const RETARD: Ecran = { ...DEMARRAGE, detail: "Le premier lancement d'une
 export const CONNEXION: Ecran = { texte: "Connexion à la base en ligne…", part: null };
 export const OUVERTURE: Ecran = { texte: "Ouverture de tes mondes…", part: null };
 
-/** Les illustrations de l'app assez sombres en bas pour porter le texte. */
-export const FONDS = ["Artwork_E.webp", "Artwork_E (1).webp", "Artwork_K.webp", "Artwork_I (1).webp", "bibliotheque.webp"] as const;
+/** Le temps que reste chaque illustration du carrousel, fondu compris. */
+export const DUREE_D_UN_FOND_MS = 7000;
+
+/** Un ordre neuf à chaque lancement (Fisher-Yates), sans répétition avant la fin du tour. */
+export function melanger<T>(liste: readonly T[], hasard: () => number): T[] {
+  const melangee = [...liste];
+  for (let i = melangee.length - 1; i > 0; i--) {
+    const j = Math.floor(hasard() * (i + 1));
+    [melangee[i], melangee[j]] = [melangee[j]!, melangee[i]!];
+  }
+  return melangee;
+}
