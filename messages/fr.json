@@ -3314,6 +3314,8 @@
     "ficheACreerIntro": "Le MJ t'a confié ce personnage. Il lui manque encore sa fiche.",
     "creerFiche": "Créer la fiche de {prenom}",
     "introSolo": "{monde} · crée le tien, ou joue un des personnages tirés au sort pour cette partie, un par classe.",
+    "introSoloOrigines": "{monde} · crée le tien, ou joue un des personnages tirés au sort pour cette partie, un par origine.",
+    "tireAge": "{age, plural, one {# an} other {# ans}}",
     "tireNiveau": "{classe} 1",
     "tireFoi": "Foi : {foi}",
     "tireBadge": "tiré au sort",

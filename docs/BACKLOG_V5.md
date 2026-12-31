@@ -55,9 +55,9 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-20](backlog-v5/04-les-regles-sans-classes/20-le-journal-de-pratique.md) | ☑ | Opus | sans | Le journal de pratique : des heures gardées, des niveaux recalculés | V4-432 |
 | [V5-21](backlog-v5/04-les-regles-sans-classes/21-la-fiche-sans-classe.md) | ☑ | Opus | sans | La fiche sans classe : compétences, familles, fond, jets | V4-433 |
 | [V5-22](backlog-v5/04-les-regles-sans-classes/22-les-paliers-de-techniques.md) | ☑ | Opus | sans | Les paliers : une compétence débloque des techniques | V4-434 |
-| [V5-23](backlog-v5/04-les-regles-sans-classes/23-le-ruleset-de-l-auteur.md) | ☐ | Opus | sans | Saisir le ruleset des règles sans classes | V4-435 |
+| [V5-23](backlog-v5/04-les-regles-sans-classes/23-le-ruleset-de-l-auteur.md) | ☑ | Opus | sans | Saisir le ruleset des règles sans classes | V4-435 |
 | [V5-24](backlog-v5/04-les-regles-sans-classes/24-le-banc-de-combats.md) | ☑ | Opus | sans | Le banc de combats : régler la classe d'armure et les points de vie | V4-436 |
-| [V5-25](backlog-v5/04-les-regles-sans-classes/25-naitre-dons-tares-origine-foyer.md) | ☐ | Opus | sans | Naître : dons, tares, origine et foyer, dans le noyau | V4-437 |
+| [V5-25](backlog-v5/04-les-regles-sans-classes/25-naitre-dons-tares-origine-foyer.md) | ☑ | Opus | sans | Naître : dons, tares, origine et foyer, dans le noyau | V4-437 |
 | [V5-26](backlog-v5/04-les-regles-sans-classes/26-l-ecran-de-creation.md) | ☐ | Fable, puis Sonnet | sans | L'écran de création d'un personnage sans classe | V4-438 |
 | [V5-27](backlog-v5/04-les-regles-sans-classes/27-la-fiche-a-l-ecran.md) | ☐ | Fable, puis Sonnet | sans | La fiche de personnage sans classe, à l'écran | V4-439 |
 | [V5-28](backlog-v5/04-les-regles-sans-classes/28-les-ages-de-la-vie.md) | ☐ | Opus | sans | Les âges de la vie et le jet de vieillesse | V4-440 |
@@ -84,7 +84,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-49](backlog-v5/04-les-regles-sans-classes/49-l-entretien-des-esquisses-de-fiches.md) | ☐ | Fable | sans | Montrer les fiches du ruleset à l'auteur, famille par famille | V4-461 |
 | [V5-50](backlog-v5/04-les-regles-sans-classes/50-le-solo-joue-les-regles-sans-classes.md) | ☐ | Opus | sans | Une partie solo entière avec les règles sans classes | V4-462 |
 | [V5-51](backlog-v5/04-les-regles-sans-classes/51-prerequis-en-competences-et-harmonisation.md) | ☐ | Opus | sans | Les prérequis d'un objet passent aux compétences | V4-413 |
-| [V5-52](backlog-v5/04-les-regles-sans-classes/52-creer-un-personnage-sans-classe.md) | ☐ | Opus | sans | Créer un personnage quand les règles n'ont pas de classe | V4-424 |
+| [V5-52](backlog-v5/04-les-regles-sans-classes/52-creer-un-personnage-sans-classe.md) | ☑ | Opus | sans | Créer un personnage quand les règles n'ont pas de classe | V4-424 |
 | [V5-53](backlog-v5/05-les-images-du-monde/53-etudier-un-generateur-d-images-leger.md) | ☑ | Fable | sans | Étudier un générateur d'images léger : ce que ça demande, ce que ça rend, trois propositions | V4-365 |
 | [V5-54](backlog-v5/05-les-images-du-monde/54-mesurer-les-images-sur-la-surface.md) | ☐ | Sonnet | **avec** | Mesurer sur la Surface : combien de temps pour une image, et avec quelle mémoire | V4-366 |
 | [V5-55](backlog-v5/05-les-images-du-monde/55-concevoir-le-fournisseur-d-images.md) | ☐ | Fable | sans | Concevoir les images du monde : le moteur d'exécution, la charte d'image, où vivent les fichiers | V4-367 |

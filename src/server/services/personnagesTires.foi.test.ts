@@ -9,6 +9,8 @@ vi.mock("@/src/server/services/foiDuPersonnage", () => ({ listerLesFois: async (
 vi.mock("@/src/server/services/characterCreator", () => ({ createCharacterFromWizard: cree }));
 vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignTableSettingsRaw: async () => undefined }));
 vi.mock("@/src/server/repos/worlds", () => ({ getWorldDefaultRulesetId: async () => "r" }));
+vi.mock("@/src/server/services/competencesDuRuleset", () => ({ jeuDeNaissance: async () => null }));
+vi.mock("@/src/server/services/personnagesNes", () => ({}));
 vi.mock("@/src/server/services/rules", () => ({
   listRuleEntriesForWorld: async () => [{ entryType: "class", key: "fighter", name: "Guerrier" }],
   listRuleEntryBlocksByKeys: async () => ({}),

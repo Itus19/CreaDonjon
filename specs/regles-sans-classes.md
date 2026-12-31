@@ -144,6 +144,18 @@ La création va en trois temps : l'enfance (origine), la jeunesse (un apprentiss
 
 Les PNJ suivent la même règle : âge × métier × origine donnent leurs heures, tirées une fois à la création de leur page.
 
+### 5.3 Les chiffres du noyau *(à régler)*
+
+Posés par V5-25 (`src/core/rules/naitre.ts`, `src/core/rules/dons.ts`, `src/core/worldgen/terreDeNaissance.ts`).
+
+- **Les heures de départ** : rien avant 5 ans, 4 000 à 20 ans, puis 1 300 par année ; pour une autre espèce, les mêmes seuils rapportés à son âge adulte. Une partie peut fixer un total.
+- **Les trois temps** se partagent les 4 000 premières heures : un tiers pour l'origine, un tiers pour l'apprentissage, le reste libre avec tout ce que l'âge adulte a donné. Vieillir n'agrandit donc pas l'enfance.
+- **Les niveaux d'une origine sont des proportions** : « Forge 5, Puissance 3, Marchandage 2 » partage le tiers de l'enfance selon ce que ces niveaux coûtent. Une forgeronne de 20 ans part ainsi à Forge 8, une enfant de 10 ans plus bas.
+- **Les dons valent aussi avant le jeu** : multiplicateurs et plafonds s'appliquent aux heures de départ, et un quart va au fond comme en jeu.
+- **Deux dons qui accélèrent la même compétence** ne se cumulent pas : le meilleur don et la pire tare comptent, une fois chacun.
+- **Un don de lignée** passe une fois sur deux d'un parent à l'enfant, hors budget ; il ne s'achète pas quand on connaît les deux parents et qu'aucun ne le porte.
+- **Une école de magie se prouve** (l'histoire l'a fondée, ou une école vit là où la magie a ses praticiens) ; sur le reste, une page de ville muette laisse la table décider.
+
 ## 6. Le combat
 
 - **Attaque** : `d20 + compétence de l'arme`. **DD d'un sort** : `8 + niveau de l'élément` (ou du Lien). **Attaque de sort** : `d20 + niveau de l'intention` (ou du Lien).

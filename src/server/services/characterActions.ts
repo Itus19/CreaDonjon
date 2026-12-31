@@ -68,6 +68,7 @@ import {
   type DamageRollResult,
 } from "@/src/core/rules/action";
 import { lecteurDeCompetences, nombresDeLArme, proprieteDeCompetence, type CatalogueDeCompetences, type LecteurDeCompetences } from "@/src/core/rules/competences";
+import { lectureSousDons, type DonsPortes } from "@/src/core/rules/dons";
 import { armorAcModifier, mapChosenSkillModifiers, weaponRollProperties, SPELL_MOD_REF, type ItemCost, type WeaponData } from "@/src/core/rules/srdMapping";
 import { armeImprovisee, armureSansGeneDuMithral, IMPROVISED_ACTION_ID, maitriseDeLArme, modificateurDeRouille, PREFIXE_IMPROVISEE, PROPRIETE_IMPROVISEE, reveilDeLAssomme } from "@/src/core/rules/armesEtArmures";
 import { contenancesDuSac, poidsPorteAvecContenants } from "@/src/core/rules/encumbrance";
@@ -263,7 +264,7 @@ export interface CharacterActionContext {
   /** V4-94 : la clé de règle de son espèce (« gnome »), pour les contagions qui l'épargnent ; absente si l'espèce est libre. */
   speciesKey?: string;
   /** V5-20 : les compétences du ruleset sans classes et leur lecture pour cette entité ; absent avec un ruleset à classes. */
-  competences?: { catalogue: CatalogueDeCompetences; lecteur: LecteurDeCompetences };
+  competences?: { catalogue: CatalogueDeCompetences; lecteur: LecteurDeCompetences; /** V5-25 : ses dons et ses tares. */ dons: DonsPortes };
   /** V5-20 : le jour de l'horloge de la scène, en solo : la journée où comptent les heures de pratique. */
   jourDeJeu?: number;
   /** V4-183 : les langues du personnage (clés du SRD : espèce, règle générale, choix), pour l'Influence. */
@@ -352,7 +353,7 @@ export async function resolveCharacterActionContext(
     assembleResolvedRuleset(
       supabase,
       rulesetId,
-      { species: speciesKey, background: backgroundKey, classes: classSelections, choices: characterData.choices, heures },
+      { species: speciesKey, background: backgroundKey, classes: classSelections, choices: characterData.choices, heures, ...(characterData.gifts ? { dons: characterData.gifts } : {}) },
       locale
     ),
     resolveEquipmentData(supabase, rulesetId, equipmentKeys),
@@ -502,7 +503,7 @@ export async function resolveCharacterActionContext(
       classes: assembled.ruleset.classes,
       features: { ...assembled.ruleset.features, ...choiceFeatures },
       characterRules: assembled.ruleset.characterRules,
-      ...(catalogue ? { competences: catalogue } : {}),
+      ...(catalogue ? { competences: catalogue, dons: assembled.ruleset.dons ?? [] } : {}),
       // V4-90 : les outils choisis (Doué, historique au choix) comptent avec les maîtrises fixes ; V4-345 : ceux qu'on lui a appris en jeu aussi.
       proficiencyKeys: [...assembled.proficiencies.map((p) => p.key), ...grantedChoices.tools.map((t) => t.key), ...(scene?.etudes?.[entityId]?.outils ?? [])],
     },
@@ -551,7 +552,7 @@ export async function resolveCharacterActionContext(
     resolveChoicesWith: (choices) => resolveCharacterChoices(supabase, rulesetId, assembled, choices, characterLevel, classLevels, autresAptitudes, spellbookKeys(spellcastingData)),
     remainingChoices: assembled.remainingChoices,
     ...(speciesKey ? { speciesKey } : {}),
-    ...(catalogue ? { competences: { catalogue, lecteur: lecteurDeCompetences(catalogue, heures) } } : {}),
+    ...(catalogue ? { competences: { catalogue, lecteur: lecteurDeCompetences(catalogue, heures, lectureSousDons(assembled.ruleset.dons ?? [])), dons: assembled.ruleset.dons ?? [] } } : {}),
     ...(scene ? { jourDeJeu: scene.time.day } : {}),
     activeEffects,
     formeSauvage,

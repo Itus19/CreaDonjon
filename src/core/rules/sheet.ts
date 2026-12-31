@@ -46,6 +46,7 @@ import { containsDice } from "../formula/inspect";
 // qui l'importait de `sheet.ts` continue de le faire.
 export { ABILITIES, ABILITY_LABELS, SKILL_ABILITIES, SKILLS, type Ability, type Skill } from "./abilities";
 import { TAILLES, type Taille } from "./tailles";
+import { lectureSousDons, pvParVigueur, type DonsPortes } from "./dons";
 import { bonusDeMaitriseAuNiveau, competencesDemandees, D20_DU_TALENT_FIABLE, lecteurDeCompetences, niveauDeLaTechnique, talentFiable, FOND_DE_LA_CARACTERISTIQUE, fichesDesCompetences, PALIERS_D_ARMURE, PV_DE_DEPART, PV_PAR_VIGUEUR, type CatalogueDeCompetences, type CompetenceDeLaFiche, type NiveauLu } from "./competences";
 import { ABILITIES, ABILITY_LABELS, SKILL_ABILITIES, SKILLS, type Ability, type Skill } from "./abilities";
 
@@ -343,6 +344,8 @@ export interface ResolvedRuleset {
   proficiencyKeys?: readonly string[];
   /** V5-21 (ADR 0221) : les compétences d'un ruleset sans classes. Leur présence fait lire la fiche par la pratique ; absentes, rien ne change. */
   competences?: CatalogueDeCompetences;
+  /** V5-25 : les dons et les tares de cette personne, avec leur fiche ; lus avec `competences` seulement. */
+  dons?: DonsPortes;
 }
 
 export interface ClassLevel {
@@ -893,11 +896,16 @@ function computeHitPoints(
   return { max, hitDice: hitDiceParts.join(" + "), sources: [...sources, ...extra.sources] };
 }
 
+/** Ce que vaut une compétence voisine, en mots : la moitié à l'ordinaire. */
+const partEnMots = (part: number | undefined): string => (part === undefined || part === 0.5 ? "moitié" : part === 0.75 ? "trois quarts" : "en partie");
+
 /** V5-21 — les points de vie d'une entité sans classe : un socle, et tant par niveau de Vigueur. */
-function pointsDeViePratiques(vigueur: string, niveau: number, extraModifiers: readonly Modifier[]): { max: number; hitDice: string; sources: Source[] } {
+function pointsDeViePratiques(vigueur: string, niveau: number, dons: DonsPortes, extraModifiers: readonly Modifier[]): { max: number; hitDice: string; sources: Source[] } {
   const parVigueur = PV_PAR_VIGUEUR * niveau;
   const extra = resolveTargetStack("hp.max", extraModifiers, 0, null);
-  return { max: PV_DE_DEPART + parVigueur + extra.value, hitDice: "", sources: [{ label: "Base", value: PV_DE_DEPART }, { label: vigueur, value: parVigueur }, ...extra.sources] };
+  const parDon = niveau > 0 ? pvParVigueur(dons).map((d) => ({ label: d.label, value: d.value * niveau })) : [];
+  const total = PV_DE_DEPART + parVigueur + parDon.reduce((n, d) => n + d.value, 0) + extra.value;
+  return { max: total, hitDice: "", sources: [{ label: "Base", value: PV_DE_DEPART }, { label: vigueur, value: parVigueur }, ...parDon, ...extra.sources] };
 }
 
 // --- Prerequis (§B5, V4-56) -----------------------------------------------
@@ -1161,7 +1169,8 @@ export function characterSheet(
   const totalLevel = build.classes.reduce((sum, c) => sum + c.level, 0);
   // V5-21 (specs/regles-sans-classes.md §2 et §6) : sans classe, chaque valeur part d'une compétence. Les six
   // caractéristiques n'en sont plus que l'ombre : leur modificateur est le niveau de la compétence de fond.
-  const pratique = ruleset.competences ? lecteurDeCompetences(ruleset.competences, build.heures ?? {}) : null;
+  const lecture = lectureSousDons(ruleset.dons ?? []);
+  const pratique = ruleset.competences ? lecteurDeCompetences(ruleset.competences, build.heures ?? {}, lecture) : null;
   const proficiencyBonus = pratique ? 0 : bonusDeMaitriseAuNiveau(totalLevel);
 
   // V3.1-168 (ADR 0077) : les retouches des aptitudes (Aura étendue) s'appliquent avant tout calcul.
@@ -1407,7 +1416,7 @@ export function characterSheet(
     // V5-21 : la compétence du ruleset qui couvre ce test, ou la moitié d'une voisine.
     const pratiquee = pratique?.test(skill);
     const base = pratiquee ? pratiquee.level : abilities[governing].mod + (proficient ? proficiencyBonus * multiplier : half ? halfProficiency : 0);
-    const baseSources: Source[] = [pratiquee ? { label: `${pratiquee.name}${pratiquee.borrowed ? " (moitié)" : ""}`, value: pratiquee.level } : { label: ABILITY_LABELS[governing], value: abilities[governing].mod }];
+    const baseSources: Source[] = [pratiquee ? { label: `${pratiquee.name}${pratiquee.borrowed ? ` (${partEnMots(lecture.partDUneVoisine)})` : ""}`, value: pratiquee.level } : { label: ABILITY_LABELS[governing], value: abilities[governing].mod }];
     if (proficient && !pratiquee) baseSources.push({ label: expertise ? "Expertise" : "Maitrise", value: proficiencyBonus * multiplier });
     if (half) baseSources.push({ label: halfProficiencyLabel(governing), value: halfProficiency });
     const { value: mod, sources } = stackOnto(target, [...allModifiers, ...nombresDeTest(governing, target)], base, baseSources);
@@ -1463,7 +1472,7 @@ export function characterSheet(
     dice: collectDice(["initiative", "check.dex", "check"], allModifiers),
   };
 
-  const hitPoints = pratique ? pointsDeViePratiques(pratique.fond("vigor").name, abilities.con.mod, allModifiers) : computeHitPoints(build, ruleset, abilities.con.mod, allModifiers);
+  const hitPoints = pratique ? pointsDeViePratiques(pratique.fond("vigor").name, abilities.con.mod, ruleset.dons ?? [], allModifiers) : computeHitPoints(build, ruleset, abilities.con.mod, allModifiers);
   const vitesse = resolveTargetStack("speed", allModifiers, 30, "Vitesse de base");
   // V4-195 (Hâte) : la Vitesse doublée (cible `speed_doubled`), avant une éventuelle moitié.
   const vitesseDoublee = allModifiers.find((m) => m.target === "speed_doubled" && (m.value ?? 0) > 0);

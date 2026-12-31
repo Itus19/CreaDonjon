@@ -19,7 +19,7 @@ const ECART_SERRE = 2;
 /** Les heures cumulées pour atteindre un niveau : `30 × (1,5ᴺ − 1)`, arrondies à deux chiffres significatifs (480, pas 482,6). */
 export function heuresPour(niveau: number): number {
   if (!(niveau > 0)) return 0;
-  return Number((30 * (1.5 ** niveau - 1)).toPrecision(2));
+  return niveau === Infinity ? Infinity : Number((30 * (1.5 ** niveau - 1)).toPrecision(2));
 }
 
 export function niveauDe(heures: number): number {
@@ -42,17 +42,28 @@ export interface CompetenceApprise {
 /** Un jet est un usage réel ; joué de justesse, il apprend double. */
 export const sourceDuJet = (total: number, dc: number | null): SourceDHeures => (dc !== null && Math.abs(total - dc) <= ECART_SERRE ? { kind: "stake", near: true } : { kind: "stake" });
 
+/** Ce que les dons et les tares d'une personne changent à l'apprentissage d'une compétence (V5-25). */
+export interface PratiqueSousDons {
+  /** Le multiplicateur, appliqué une seule fois, après la source. */
+  facteur?: number;
+  /** Ce que rend une source à cette personne ; `upTo` : jusqu'à quel niveau. */
+  sources?: Partial<Record<"teacher" | "book" | "alone", { rate: number; upTo?: number | undefined }>>;
+  /** Le niveau que cette compétence ne dépasse pas. */
+  plafond?: number;
+  heuresParJour?: number;
+}
+
 /** Ce que rend une heure de cette source, et le niveau où elle n'apprend plus rien. */
-function rendement(s: SourceDHeures, c: CompetenceApprise): { parHeure: number; plafond: number } {
+function rendement(s: SourceDHeures, c: CompetenceApprise, dons: PratiqueSousDons): { parHeure: number; plafond: number } {
+  if (s.kind === "stake") return { parHeure: s.near ? 2 : 1, plafond: Infinity };
+  const sien = dons.sources?.[s.kind];
   switch (s.kind) {
     case "teacher":
-      return { parHeure: 2, plafond: heuresPour(s.level) };
+      return { parHeure: sien?.rate ?? 2, plafond: heuresPour(Math.min(s.level, sien?.upTo ?? Infinity)) };
     case "book":
-      return { parHeure: 1.5, plafond: heuresPour(Math.min(s.level, c.bookMax ?? Infinity)) };
-    case "stake":
-      return { parHeure: s.near ? 2 : 1, plafond: Infinity };
+      return { parHeure: sien?.rate ?? 1.5, plafond: heuresPour(Math.min(s.level, c.bookMax ?? Infinity, sien?.upTo ?? Infinity)) };
     case "alone":
-      return { parHeure: 0.5, plafond: heuresPour(NIVEAU_MAX_EN_SOLITAIRE) };
+      return { parHeure: sien?.rate ?? 0.5, plafond: heuresPour(sien?.upTo ?? NIVEAU_MAX_EN_SOLITAIRE) };
   }
 }
 
@@ -74,19 +85,19 @@ const avecDesHeures = (p: PratiqueGardee, cle: string, ajout: number): PratiqueG
  */
 export function crediter(
   p: PratiqueGardee,
-  geste: { competence: CompetenceApprise; heures: number; jour: string; sources: readonly SourceDHeures[]; /** Multiplicateur d'un don (V5-25), appliqué après la source. */ don?: number },
+  geste: { competence: CompetenceApprise; heures: number; jour: string; sources: readonly SourceDHeures[]; dons?: PratiqueSousDons },
 ): { pratique: PratiqueGardee; credite: number } {
-  const { competence, jour } = geste;
+  const { competence, jour, dons = {} } = geste;
   const dejaComptees = p.day?.key === jour ? p.day.hours : 0;
-  const permises = Math.max(0, Math.min(geste.heures, HEURES_PAR_JOUR - dejaComptees));
+  const permises = Math.max(0, Math.min(geste.heures, (dons.heuresParJour ?? HEURES_PAR_JOUR) - dejaComptees));
   const avant = p.hours[competence.key] ?? 0;
   let reste = permises;
   let acquis = avant;
-  const meilleures = geste.sources.map((s) => rendement(s, competence)).sort((a, b) => b.parHeure - a.parHeure);
+  const meilleures = geste.sources.map((s) => rendement(s, competence, dons)).map((r) => ({ ...r, plafond: Math.min(r.plafond, heuresPour(dons.plafond ?? Infinity)) })).sort((a, b) => b.parHeure - a.parHeure);
   for (const { parHeure, plafond } of meilleures) {
     if (reste <= 0) break;
     if (acquis >= plafond) continue;
-    const parHeureEnTout = parHeure * (geste.don ?? 1);
+    const parHeureEnTout = parHeure * (dons.facteur ?? 1);
     if (!(parHeureEnTout > 0)) continue;
     const passees = Math.min(reste, (plafond - acquis) / parHeureEnTout);
     acquis += passees * parHeureEnTout;
@@ -97,6 +108,15 @@ export function crediter(
   let apres = avecDesHeures(p, competence.key, credite);
   if (competence.trains && competence.trains !== competence.key) apres = avecDesHeures(apres, competence.trains, credite * PART_DU_FOND);
   return { pratique: { ...apres, day: { key: jour, hours: rond(dejaComptees + permises - reste) } }, credite };
+}
+
+/** Les heures d'une vie passée avant le jeu (V5-25) : ni source ni journée, mais le même don, le même plafond et le même quart au fond. */
+export function apprisAvantLeJeu(p: PratiqueGardee, competence: CompetenceApprise, heures: number, dons: PratiqueSousDons = {}): PratiqueGardee {
+  const avant = p.hours[competence.key] ?? 0;
+  const credite = rond(Math.max(0, Math.min(heures * (dons.facteur ?? 1), heuresPour(dons.plafond ?? Infinity) - avant)));
+  if (credite <= 0) return p;
+  const apres = avecDesHeures(p, competence.key, credite);
+  return competence.trains && competence.trains !== competence.key ? avecDesHeures(apres, competence.trains, credite * PART_DU_FOND) : apres;
 }
 
 /** Ce que le MJ accorde ou corrige : des heures (en moins, elles se retirent) ou un niveau, hors de tout plafond. */

@@ -1,5 +1,5 @@
 import { blocSansClasse } from "@/src/core/rules/creatureSansClasse";
-import { competencesAjoutees } from "@/src/server/services/jeuSansClasses";
+import { fichesSansClasses } from "@/src/server/services/jeuSansClasses";
 import { devoilementsDuMonde } from "@/src/server/services/monstresDevoiles";
 import { DEVOILEMENT_CACHE, monstrePourLaTable, monstreVisible, type Devoilement } from "@/src/core/rules/monstresDevoiles";
 import "server-only";
@@ -12,6 +12,7 @@ import { creatureAdmise, formesAuChoix, summonedCreatureKeys } from "@/src/core/
 import { champsMonstre } from "@/src/core/rules/champsMonstre";
 import type { CreatureChoices } from "@/src/core/rules/triggers";
 import {
+  isBlockType,
   parseBlockData,
   validateBlockData,
   type AddEntryPayload,
@@ -52,6 +53,7 @@ import { isWorldAdmin } from "@/src/server/services/permissions";
 import { houseVersionChangedBlocks, isEditableHomebrewType, zHouseVersionPayload, type HouseVersionPayload } from "@/src/core/rules/houseVersion";
 import {
   applyOverrides,
+  jsonMergePatch,
   mergeHomebrewEntries,
   MAX_RULESET_CHAIN_DEPTH,
   RulesetChainCycleError,
@@ -92,6 +94,7 @@ import {
   type RulesetEntrySummaryRow,
   type RulesetOverrideRow,
 } from "@/src/server/repos/rules";
+import { listAllOverridesForRuleset } from "@/src/server/repos/worldExport";
 import { getWorldDefaultRulesetId, setWorldDefaultRuleset } from "@/src/server/repos/worlds";
 import { zActivationBlockData, zRuleResourcesBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { coutLisible, lancersDeLObjet, nombresFixes, SORT_INSCRIT, tableauParNiveau } from "@/src/core/rules/objetQuiLance";
@@ -1234,7 +1237,7 @@ export async function getRuleEntryForWorld(
   // La fiche du SRD n'est pas touchée (règle 18). Coût : rien dans un ruleset officiel ; pour une variante,
   // ses surcharges et ses classes, gardées cinq minutes.
   const profil = blocks.find((b) => b.blockType === "stat_block");
-  if (profil && (await competencesAjoutees(supabase, chain))) {
+  if (profil && (await fichesSansClasses(supabase, chain))) {
     const bloc = <T>(type: BlockType) => blocks.find((b) => b.blockType === type)?.data as T | undefined;
     profil.data = blocSansClasse(profil.data as StatBlockBlockData, bloc<ActionsBlockData>("actions"), bloc<LegendaryActionsBlockData>("legendary_actions"));
   }
@@ -2536,7 +2539,7 @@ export async function replaceHomebrewEntry(
   return { ok: true, entryKey: params.entryKey, rulesetId };
 }
 
-export interface RulesetExport {
+export interface RulesetExport extends RetouchesDeLaBase {
   name: string;
   baseSystem: string;
   entries: ImportRulesetEntryInput[];
@@ -2605,7 +2608,13 @@ export async function exportRulesetEntries(supabase: TypedClient, rulesetId: str
     });
   }
 
-  return { name: ruleset.name, baseSystem: ruleset.base_system, entries };
+  // V5-23 : les fiches retirées et les blocs retouchés de la base partent avec, sinon un jeu sans classes les retrouverait.
+  const ajoutees = new Set(entryKeys);
+  const retire = levelOverrides.filter((o) => o.action === "disable_entry" && !ajoutees.has(o.entry_key)).map((o) => o.entry_key);
+  const patches = (await listAllOverridesForRuleset(supabase, rulesetId)).flatMap((o) =>
+    o.action === "patch_block" && o.block_type && isBlockType(o.block_type) && !ajoutees.has(o.entry_key) ? [{ entry_key: o.entry_key, block_type: o.block_type, patch: o.patch as Record<string, unknown> }] : []
+  );
+  return { name: ruleset.name, baseSystem: ruleset.base_system, entries, ...(retire.length > 0 ? { retire } : {}), ...(patches.length > 0 ? { patches } : {}) };
 }
 
 /**
@@ -2620,7 +2629,7 @@ export async function exportRulesetEntries(supabase: TypedClient, rulesetId: str
  */
 export async function createRulesetFromImport(
   supabase: TypedClient,
-  input: { name: string; baseSystem: string; entries: ImportRulesetEntryInput[] }
+  input: { name: string; baseSystem: string; entries: ImportRulesetEntryInput[] } & RetouchesDeLaBase
 ): Promise<{ ok: true; result: ImportRulesetEntriesResult } | { ok: false; reason: "unknown_base_system" | "forbidden" }> {
   const parentRulesetId = await getOfficialBaseRulesetId(supabase, input.baseSystem);
   if (!parentRulesetId) return { ok: false, reason: "unknown_base_system" };
@@ -2629,7 +2638,45 @@ export async function createRulesetFromImport(
   if (!created) return { ok: false, reason: "forbidden" };
 
   const result = await importRulesetEntries(supabase, { rulesetId: created.id, entries: input.entries });
-  return { ok: true, result };
+  const retouches = await retoucherLaBase(supabase, result.rulesetId, input);
+  return { ok: true, result: { ...result, errors: [...result.errors, ...retouches.errors], rulesetId: retouches.rulesetId } };
+}
+
+/** V5-23 — ce qu'un jeu de règles change à sa base sans l'écrire (règle 18) : des fiches qu'il n'a plus, des blocs retouchés. */
+export interface RetouchesDeLaBase {
+  retire?: string[] | undefined;
+  patches?: { entry_key: string; block_type: BlockType; patch: Record<string, unknown> }[] | undefined;
+}
+
+/** Une retouche impossible (fiche absente de la base, bloc qui ne passe plus son schéma) est écartée avec sa raison, jamais tout l'import. */
+async function retoucherLaBase(supabase: TypedClient, rulesetId: string, { retire = [], patches = [] }: RetouchesDeLaBase): Promise<{ rulesetId: string; errors: ImportRulesetEntriesResult["errors"] }> {
+  const errors: ImportRulesetEntriesResult["errors"] = [];
+  if (retire.length === 0 && patches.length === 0) return { rulesetId, errors };
+  let courant = rulesetId;
+  const connues = new Set((await listEntriesInRulesetChain(supabase, courant, "fr")).map((e) => e.key));
+  const ecarter = (cle: string, message: string) => void errors.push({ entryKey: cle, name: cle, message });
+  const ecrire = async (o: { entryKey: string; blockType: string | null; action: OverrideAction; patch: Json }) => {
+    try {
+      courant = await upsertRulesetOverride(supabase, { rulesetId: courant, payload: null, note: null, ...o });
+    } catch (error) {
+      ecarter(o.entryKey, error instanceof Error ? error.message : "Erreur inconnue.");
+    }
+  };
+  for (const cle of new Set(retire)) {
+    if (connues.has(cle)) await ecrire({ entryKey: cle, blockType: null, action: "disable_entry", patch: null });
+    else ecarter(cle, "Cette fiche à retirer n'existe pas dans la base.");
+  }
+  for (const p of patches) {
+    const bloc = connues.has(p.entry_key) ? (await resolveEntryBlocksInRuleset(supabase, courant, p.entry_key))?.blocksByType.get(p.block_type) : undefined;
+    if (bloc === undefined) {
+      ecarter(p.entry_key, `Aucun bloc « ${p.block_type} » à retoucher sur cette fiche.`);
+      continue;
+    }
+    const lu = parseBlockData(p.block_type, jsonMergePatch(bloc, p.patch), currentBlockVersion(p.block_type));
+    if (lu.ok) await ecrire({ entryKey: p.entry_key, blockType: p.block_type, action: "patch_block", patch: p.patch as Json });
+    else ecarter(p.entry_key, lu.reason);
+  }
+  return { rulesetId: courant, errors };
 }
 
 /**
