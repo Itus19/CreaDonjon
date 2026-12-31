@@ -94,6 +94,17 @@ const FicheAvecMontee = dynamic(() => import("./FicheAvecMontee"));
 const SessionJournalMetaBlockEditor = dynamic(
   () => import("./SessionJournalMetaBlockEditor"),
 );
+// V6-18 — les blocs des lieux, des intrigues et du monde ne se chargent que sur les fiches qui les portent.
+const PriceListBlockEditor = dynamic(() => import("./PriceListBlockEditor"));
+const IntrigueView = dynamic(() => import("./IntrigueView"));
+const CarteDuMondeMj = dynamic(() => import("@/components/carte/CarteDuMondeMj"));
+const KnownPricesView = dynamic(() => import("@/components/blocks/KnownPricesView"));
+const RoomsBlockEditor = dynamic(() => import("./RoomsBlockEditor"));
+const TrapsBlockEditor = dynamic(() => import("./TrapsBlockEditor"));
+const WorldMagicBlockEditor = dynamic(() => import("./WorldMagicBlockEditor"));
+const LanguageBlock = dynamic(() => import("@/components/blocks/LanguageView").then((m) => m.LanguageBlock));
+const PlaceFindsBlock = dynamic(() => import("@/components/blocks/NatureViews").then((m) => m.PlaceFindsBlock));
+const SpeciesBlock = dynamic(() => import("@/components/blocks/NatureViews").then((m) => m.SpeciesBlock));
 import type { OtherEntityOption } from "@/components/entities/RelationsChips";
 import type { TextBlockData } from "@/src/core/schemas/blocks/text";
 import type { InfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
@@ -108,27 +119,18 @@ import type { SpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasti
 import type { ResourcesBlockData } from "@/src/core/schemas/blocks/resources";
 import type { EquippableBlockData } from "@/src/core/schemas/blocks/equippable";
 import type { PriceListBlockData } from "@/src/core/schemas/blocks/priceList";
-import PriceListBlockEditor from "./PriceListBlockEditor";
 import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import type { RegimeBlockData } from "@/src/core/worldgen/regime";
 import type { IntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import type { SpacePlanBlockData } from "@/src/core/schemas/blocks/spacePlan";
-import IntrigueView from "./IntrigueView";
 import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import { mondeBrutDesBlocs } from "@/src/core/worldgen/rangementDuMonde";
 import type { MapGeometryBlockData } from "@/src/core/schemas/blocks/mapGeometry";
-import CarteDuMondeMj from "@/components/carte/CarteDuMondeMj";
-import { LanguageBlock } from "@/components/blocks/LanguageView";
 import type { LanguageBlockData } from "@/src/core/schemas/blocks/language";
-import KnownPricesView from "@/components/blocks/KnownPricesView";
 import type { KnownPricesBlockData } from "@/src/core/schemas/blocks/knownPrices";
-import { PlaceFindsBlock, SpeciesBlock } from "@/components/blocks/NatureViews";
 import type { PlaceFindsBlockData, SpeciesBlockData } from "@/src/core/schemas/blocks/nature";
 import type { RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
-import RoomsBlockEditor from "./RoomsBlockEditor";
 import type { TrapsBlockData } from "@/src/core/schemas/blocks/traps";
-import TrapsBlockEditor from "./TrapsBlockEditor";
-import WorldMagicBlockEditor from "./WorldMagicBlockEditor";
 import type { WorldMagicBlockData } from "@/src/core/schemas/blocks/worldMagic";
 import type { MusicBlockData } from "@/src/core/schemas/blocks/music";
 import type { StatblockBlockData } from "@/src/core/schemas/blocks/statblock";

@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { getAppIdentity } from "@/src/server/services/appIdentity";
 import { Geist, Geist_Mono, Outfit } from "next/font/google";
 import { cookies } from "next/headers";
-import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getMessages } from "next-intl/server";
+import { getLocale, getTimeZone } from "next-intl/server";
+import Libelles from "@/components/i18n/Libelles";
 import { modePoste, urlDuPortail } from "@/lib/poste/mode";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { getOwnProfile } from "@/src/server/repos/account";
@@ -63,7 +63,7 @@ export default async function RootLayout({
   const mode = VALID_MODES.includes(modeCookie) ? modeCookie : "dark";
   const contrast = cookieStore.get("contrast")?.value === "high" ? "high" : undefined;
   const locale = await getLocale();
-  const messages = await getMessages();
+  const timeZone = await getTimeZone();
 
   // Le menu de reglages n'a de sens que pour un utilisateur connecte
   // (compte, suppression...) : absent sur /login, /signup, /partage/*.
@@ -132,12 +132,12 @@ export default async function RootLayout({
         />
         <PulseAuClic />
         <RemplissageCurseurs />
-        <NextIntlClientProvider locale={locale} messages={messages}>
+        <Libelles locale={locale} timeZone={timeZone}>
           <MusicPlaybackProvider>
             {viewingAsAdminUid && user && <ViewAsBanner viewingAsEmail={profile?.display_name || user.email || ""} />}
             {children}
           </MusicPlaybackProvider>
-        </NextIntlClientProvider>
+        </Libelles>
       </body>
     </html>
   );

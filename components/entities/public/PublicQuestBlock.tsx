@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { useTranslations } from "next-intl";
 import QuestLigne from "@/components/entities/quest/QuestLigne";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";

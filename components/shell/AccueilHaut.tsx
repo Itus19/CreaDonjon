@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { useLocale, useTranslations } from "next-intl";
 import { delaiEcoule, formaterSeance, type MondeAccueil, type SeanceAVenir } from "@/lib/ui/accueil";
 import type { DerniereVisite } from "@/lib/ui/recents";

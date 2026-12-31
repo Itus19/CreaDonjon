@@ -34,7 +34,8 @@ import { ABILITY_LABELS, type ModifierOp, type Skill } from "@/src/core/rules/sh
 import { modifierTargetOption, type ModifierTargetCategory } from "@/src/core/rules/modifierTargets";
 import { langueDesRegles, SRD_LANGUAGES, type LanguageKey } from "@/src/core/rules/languesDesRegles";
 import type { IntentVerb } from "@/src/core/rules/intent";
-import { splitCp, type TradeVerb } from "@/src/core/rules/tradeIntent";
+import { splitCp } from "@/src/core/rules/currency";
+import type { TradeVerb } from "@/src/core/rules/tradeIntent";
 import type { PersonalityPoleKey, RelationshipAxisKey, WorldviewPoleKey } from "@/src/core/psyche/keys";
 import type { PoleEnds } from "@/src/core/psyche/poles";
 

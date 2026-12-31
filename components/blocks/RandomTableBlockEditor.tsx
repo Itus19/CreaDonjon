@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { useTranslations } from "next-intl";
 import type { RandomTableBlockData } from "@/src/core/schemas/blocks/randomTable";
 import { nextEntryRange } from "@/src/core/tables/roll";

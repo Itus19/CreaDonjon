@@ -2,7 +2,7 @@
 
 import { origineDesLiens } from "@/lib/poste/origineDesLiens";
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { useLocale, useTranslations } from "next-intl";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import ActionsMenu, { type ActionsMenuItem } from "@/components/shared/ActionsMenu";

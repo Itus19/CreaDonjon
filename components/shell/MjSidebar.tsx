@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { useJeuADistance } from "@/components/distance/useJeuADistance";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";

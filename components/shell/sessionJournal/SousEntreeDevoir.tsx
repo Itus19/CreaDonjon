@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import type { MentionDevoir } from "@/src/core/sessionJournal/devoir";
 
 /** Ce que le rail reçoit du layout joueur (`getMyOpenDevoir`). */
