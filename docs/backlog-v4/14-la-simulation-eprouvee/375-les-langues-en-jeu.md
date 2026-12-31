@@ -23,6 +23,8 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - **Les voix** (V4-347) parlent chacune leur langue : le crieur et les lettres celle de cour, le prêche celle de culte, les colporteurs celle de commerce, les autres celle des gens.
 - **Serveur et écran** : `services/langues.ts`, carte « Tes langues » (`CarteAGestes`), réglage « Les langues ».
 
+**Mesuré sur Anteau** (681 villes, 14 peuples) : 6 langues de commerce, 2 ko de plus au résumé. Qui part d'une ville avec sa langue et celle du commerce est compris tout à fait dans 18 % des villes du monde, à demi dans 10 %, pas du tout ailleurs.
+
 **Choix maison**, à ajuster si besoin :
 - Le peuple d'origine est, dans la ville où l'on est quand le réglage commence à valoir, celui de l'espèce du personnage, sinon le plus nombreux.
 - Les langues de règles sans peuple attitré se choisissent en jeu, en entendant une langue d'ici (« Je la parle déjà »), plutôt que dans une liste de noms inconnus.
