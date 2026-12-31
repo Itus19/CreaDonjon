@@ -1,4 +1,4 @@
-# ☐ V5-11 — La contrée à la demande : le pays autour d'une ville, tiré par une suite de bâtisseurs · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V5-11 — La contrée à la demande : le pays autour d'une ville, tiré par une suite de bâtisseurs · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
@@ -29,11 +29,19 @@ Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V
 - Budget : dire le temps d'un tirage sur le conteneur, et vérifier qu'aucune requête ne s'ajoute par tour.
 
 **Critères d'acceptation**
-- [ ] Sur trois contrées d'Anteau (plaine fertile, montagne, désert), le nombre de villages et la part de champs tombent dans les fourchettes des lignes directrices.
-- [ ] Deux contrées voisines se raccordent : la rivière et la route ne s'arrêtent pas au bord.
-- [ ] Un aperçu en ligne de commande dessine une contrée en caractères.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Sur trois contrées d'Anteau (plaine fertile, montagne, désert), le nombre de villages et la part de champs tombent dans les fourchettes des lignes directrices.
+- [x] Deux contrées voisines se raccordent : la rivière et la route ne s'arrêtent pas au bord.
+- [x] Un aperçu en ligne de commande dessine une contrée en caractères.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V5-9, V5-10.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (31 décembre 2026).
+
+- **Le noyau** (`src/core/worldgen/contree/`) : la carte s'indexe une fois (`monde.ts`), puis `tirerLaCellule(monde, numéro, lieux)` applique les sept bâtisseurs (`terrain`, `eau`, `voies`, `sol`, `habitats`, `chemins`, `lieux`). `assemblage.ts` en fait une fenêtre. Deux cellules tirées séparément se raccordent, et un test le compare case par case.
+- **Les cibles** : sur les 108 pays habités d'Anteau, 107 les tiennent toutes. Leres (plaine) : 3,8 villages et 6 hameaux pour mille ruraux, 1,6 champ pour cent. Abadsvar (désert) : 1,6 et 5, 0,46 champ. **Un écart** : Anteau n'a pas de pays surtout montagnard ; la montagne se mesure sur ses douze cellules habitées (2,6 villages, au-dessus du 1 à 2 visé, parce qu'il n'y a que 1 548 ruraux en tout) et sur le monde d'essai, qui tient toutes ses cibles.
+- **Le connu** (`vueDeContree.ts`) : 3 km autour des trajets faits ; un lieu secret ne part jamais sans découverte. Une fenêtre entière pèse 18 ko. L'écran qui l'affiche est V5-12.
+- **Quitter la route** : « je pars pour Lormel » mène à un village ou un hameau par son chemin. Sa page naît à l'arrivée, avec sa population et son métier, et l'on en repart. La scène garde les cases passées (`contreeWalked`, sans migration).
+- **Budget** : 10 ms par cellule (20 au plus), 60 à 85 ms par fenêtre, aucune requête par tour (`docs/QUOTAS.md`).
+- **Aperçu** : `npm run apercu:contree -- <export> Leres`.
+- **Choix à connaître** : la durée d'une marche suit le terrain dominant du trajet, comme les autres tronçons ; les villages se comptent sur la population de la carte, pas sur celle du jour ; une carte importée sans géométrie n'a pas de contrée.

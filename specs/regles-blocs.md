@@ -125,6 +125,8 @@ C'est ce qui garantit que toutes les fiches se ressemblent sans avoir à dessine
 
 `class_basics`, `weapon`, `armor`, `item_properties`, `charges`, `stat_block`, `actions`, `traits`, `spellcasting_progression`, `subclass_slot`.
 
+**Le bloc `skill`** (V5-20 à V5-22, `specs/regles-sans-classes.md` §2), porté par une entrée de type `skill` : `family` ; `core` (l'une des quatre compétences de fond : `vigor`, `reflexes`, `will`, `power`) ; `trains` (le fond qui reçoit un quart de ses heures) ; `checks` (les tests du SRD qu'elle couvre) ; `weapons` (les armes de son groupe) ; `roles` (`shield`, `armor`, `unarmed`) ; `book_max` (le niveau où un livre n'apprend plus) ; `techniques` (`{ feature, tiers: [{ level, class_level, columns? }] }`, une aptitude citée par sa clé, jamais recopiée). Les fiches elles-mêmes sont des données du ruleset de l'auteur, jamais dans Git.
+
 ### Règles de personnage (V3.1-115, ADR 0046)
 
 | Bloc | Layout | Contenu |

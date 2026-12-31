@@ -1040,6 +1040,8 @@ create unique index runtime_state_uniq on entity_runtime_state
 
 Contenu : points de vie courants et temporaires, dés de vie, épuisement, expérience, usages de ressources, emplacements de sorts consommés, conditions, jets de sauvegarde contre la mort, harmonisation, et (V3.1-119) `choices_to_refresh`, les choix qu'un repos a rouverts et qui attendent une réponse.
 
+**La pratique (V5-20, ADR 0223, aucune migration).** `state.practice`, facultatif : `{ hours: { <clé de compétence>: heures }, day?: { key, hours } }`. Les heures d'une entité dont le ruleset est `sans_classes`, jamais un niveau (règle 16) ; `day` compte les heures déjà créditées dans la journée de jeu (huit au plus). Écrit par le moteur après un jet, et par le MJ (`/actions/practice`). Absent partout ailleurs.
+
 Séparer cette table permet au même personnage d'exister dans deux campagnes sans que ses points de vie se mélangent, et évite qu'une fiche de wiki soit modifiée quarante fois par séance.
 
 **Droits** (V3.1-108, ADR 0043) : lecture par tout membre du monde ; écriture de `entity_runtime_state` et `entity_active_effects` par `app.can_edit_entity(entity_id)` seulement (administrateur du monde, joueuse qui a revendiqué ce PJ, octroi). Un lecteur sans droit voit l'état de départ calculé, jamais enregistré (route de la fiche).

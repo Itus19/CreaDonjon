@@ -34,6 +34,8 @@ import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { serverRng } from "@/src/server/services/rng";
 import { interveneOnRoll, nomsDesReactions, selfReactorPool } from "@/src/server/services/rollWindows";
 import { combinerTous, demandeUneSource, immunitesDEtat, profilDEtats, raisonsDeSauvegarde, sauvegardeSelonEtats, testSelonEtats, type ProfilDEtats } from "@/src/core/rules/etats";
+import { FOND_DE_LA_CARACTERISTIQUE, plancherDuD20DuTest } from "@/src/core/rules/competences";
+import { apprendreDuJet } from "@/src/server/services/pratique";
 import { conditionsWithSource } from "@/src/core/rules/forcedSaveFailure";
 import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
@@ -115,6 +117,8 @@ interface RollParams {
   /** V3.1-33 : relance payee par l'Inspiration heroique — le libelle le dit. */
   reroll?: boolean;
   locale: Locale;
+  /** V5-20 : l'appelant crédite lui-même les heures de pratique de ce jet (la boucle du solo). */
+  sansPratique?: true;
   /** V3.1-163 : la reprise d'une fenêtre rejoue le jet modifié par les réactions, sans relancer ni rouvrir de fenêtre. */
   preset?: { natural: number | null; total: number };
 }
@@ -241,6 +245,8 @@ async function recordAndBuildOutcome(
     echecDOffice?: string;
     /** V4-130 (Puissance indomptable) : le total ne descend pas sous ce plancher (la valeur de Force). */
     plancher?: { value: number; label: string };
+    /** V5-20 : la compétence du ruleset qui a porté ce jet ; elle y gagne ses heures. Absente avec un ruleset à classes. */
+    pratique?: string | null | undefined;
     /** V4-197 (Forme stellaire : Dragon) : le d20 compte au moins cette valeur. */
     plancherDuD20?: { value: number; label: string };
   }
@@ -334,6 +340,9 @@ async function recordAndBuildOutcome(
     });
   }
 
+  // V5-20 : dans la boucle du solo, c'est le tour qui crédite, une fois l'état d'avant relevé (`praticienDuTour`).
+  if (params.pratique && params.emit && !params.react?.params.sansPratique) await apprendreDuJet(supabase, params.emit.ctx, { key: params.pratique, total, dc: params.dc });
+
   return {
     who: params.who,
     what: params.what,
@@ -377,8 +386,8 @@ async function etatsDuPersonnage(supabase: TypedClient, ctx: CharacterActionCont
 }
 
 /** V4-197 (Forme stellaire : Dragon) — le d20 d'un test de cette caractéristique compte au moins la valeur de la fiche. */
-function plancherDuD20(ctx: CharacterActionContext, ability: Ability): { plancherDuD20?: { value: number; label: string } } {
-  const v = ctx.sheet.planchersDuD20?.[`check.${ability}`];
+function plancherDuD20(ctx: CharacterActionContext, ability: Ability, skill?: Skill): { plancherDuD20?: { value: number; label: string } } {
+  const v = plancherDuD20DuTest(ctx.sheet, ability, skill);
   return v ? { plancherDuD20: { value: v, label: "Plancher du d20" } } : {};
 }
 
@@ -419,6 +428,7 @@ export async function rollAbilityCheck(
     advantage: combinerTous(params.advantage, etats.avantage, avantageDeTestDeLaFiche(ctx.sheet, { kind: "ability", key: params.ability })),
     ...plancherDeForce(ctx, { kind: "ability", key: params.ability }),
     ...plancherDuD20(ctx, params.ability),
+    pratique: ctx.competences?.lecteur.fond(FOND_DE_LA_CARACTERISTIQUE[params.ability]).key,
     dc: params.dc,
     hidden: params.hidden,
     isAdmin,
@@ -498,7 +508,8 @@ export async function rollSkillCheck(
     skill: params.skill,
     advantage: combinerTous(params.advantage, etats.avantage, avantageDeTestDeLaFiche(ctx.sheet, { kind: "skill", key: params.skill }), enSituation?.avantage ?? "normal", charme?.charmee ? "advantage" : "normal"),
     ...plancherDeForce(ctx, { kind: "skill", key: params.skill, ability: SKILL_ABILITIES[params.skill] }),
-    ...plancherDuD20(ctx, SKILL_ABILITIES[params.skill]),
+    ...plancherDuD20(ctx, SKILL_ABILITIES[params.skill], params.skill),
+    pratique: ctx.competences?.lecteur.test(params.skill).key,
     dc: params.dc,
     hidden: params.hidden,
     isAdmin,
@@ -570,6 +581,7 @@ export async function rollSavingThrow(
     // V4-130 : l'avantage de la fiche (Rage, Sens du danger sauf Neutralisé) compte aussi.
     advantage: combinerTous(params.advantage, avantageDesEtats, avantageDeSauvegardeDeLaFiche(ctx.sheet, params.ability, profil.etats)),
     ...plancherDeForce(ctx, { kind: "save", key: params.ability }),
+    pratique: parSesEtats === "fail" ? null : ctx.competences?.lecteur.fond(FOND_DE_LA_CARACTERISTIQUE[params.ability]).key,
     ...(parSesEtats === "fail" ? { echecDOffice: nomsDesEtats.join(", ") } : {}),
     dc: params.dc,
     hidden: params.hidden,
@@ -611,6 +623,7 @@ export async function rollInitiativeCheck(supabase: TypedClient, params: RollPar
     isAdmin,
     dcPrivate: (params.dcPrivate ?? false) && isAdmin,
   });
+  await apprendreDuJet(supabase, ctx, { key: ctx.competences?.lecteur.fond("reflexes").key, total: roll.total, dc: roll.dc });
   return { ok: true, roll };
 }
 

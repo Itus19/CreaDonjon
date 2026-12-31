@@ -1,3 +1,4 @@
+import { wieldingAllows, type EquipmentCondition } from "../schemas/rule-blocks/primitives";
 import type { WeaponData } from "./srdMapping";
 
 /**
@@ -32,10 +33,15 @@ export function avecLePacte(weapon: WeaponData, lien: { damageType: string | nul
 /**
  * L'action Attaque : Lame assoiffée (2) puis Lame dévorante (3) ne valent
  * qu'avec l'arme de pacte (cible `attacks_per_action.pact`) ; l'Attaque
- * supplémentaire d'une autre classe vaut pour toutes. Le plus grand l'emporte.
+ * supplémentaire d'une autre classe vaut pour toutes. V5-22 : celle d'une
+ * compétence d'arme ne vaut qu'avec ses armes. Le plus grand l'emporte.
  */
-export function attaquesParActionAvec(fiche: { attacksPerAction: number; pactAttacksPerAction: number }, properties: readonly string[] | undefined): number {
-  return properties?.includes(PROPRIETE_PACTE) ? Math.max(fiche.attacksPerAction, fiche.pactAttacksPerAction) : fiche.attacksPerAction;
+export function attaquesParActionAvec(
+  fiche: { attacksPerAction: number; pactAttacksPerAction: number; attaquesParCompetence?: readonly { wielding: NonNullable<EquipmentCondition["wielding"]>; value: number }[] },
+  properties: readonly string[] | undefined,
+): number {
+  const deLaCompetence = properties ? (fiche.attaquesParCompetence ?? []).filter((a) => wieldingAllows(a.wielding, properties)).map((a) => a.value) : [];
+  return Math.max(fiche.attacksPerAction, properties?.includes(PROPRIETE_PACTE) ? fiche.pactAttacksPerAction : 0, ...deLaCompetence);
 }
 
 // --- la phrase du solo ------------------------------------------------------------

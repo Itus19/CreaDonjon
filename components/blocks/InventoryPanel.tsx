@@ -6,7 +6,7 @@ import PastilleObjetInconnu, { type GesteDIdentification } from "@/components/bl
 import { estNonIdentifie, potionInconnueVue } from "@/src/core/rules/identification";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import NomDeRegle from "./NomDeRegle";
 import FicheCourte, { BoutonInfo, useAppuiLong, type ReglePourFiche } from "@/components/rules/FicheCourte";
 import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/blocks/inventory";

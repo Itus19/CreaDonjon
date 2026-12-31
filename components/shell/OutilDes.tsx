@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
@@ -43,10 +44,11 @@ import { ATTENTE_MIN_MS, PAS_FIGE_MS, REDUIT_QUERY } from "@/lib/ui/animationDe"
 import { useSauvegardes } from "./SauvegardesProvider";
 import SaisieDeLaTable from "./SaisieDeLaTable";
 import type { DeSaisiUi } from "@/lib/ui/deDeLaTable";
-import FenetreDeplacement from "./combat/FenetreDeplacement";
 import RepartirLaReserve from "@/components/blocks/RepartirLaReserve";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import type { JetonPlan } from "@/lib/ui/planCombat";
+
+const FenetreDeplacement = dynamic(() => import("./combat/FenetreDeplacement"));
 
 /**
  * L'outil de dés unique (V3.1-33, ADR 0035) : le même corps dans la feuille du

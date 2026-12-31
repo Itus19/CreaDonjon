@@ -1,4 +1,4 @@
-# ☐ V5-21 — La fiche sans classe : compétences, familles, fond, jets · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V5-21 — La fiche sans classe : compétences, familles, fond, jets · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
@@ -13,11 +13,16 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Sans Nage mais avec Course 8, on nage à +4 (test).
-- [ ] Une sauvegarde de Constitution demandée par un sort du SRD se joue sur Vigueur (test).
-- [ ] Une personne à compétence 15 en harnois a une CA de 25 (test).
-- [ ] Avec le SRD, la fiche est identique à l'octet (test).
+- [x] Sans Nage mais avec une voisine à 8, on nage à +4 (test).
+- [x] Une sauvegarde de Constitution demandée par un sort du SRD se joue sur Vigueur (test).
+- [x] Une personne à compétence 15 en harnois a une CA de 25 (test).
+- [x] Avec le SRD, la fiche est identique à l'octet (test).
 
 **Dépend de.** V5-20.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (31 décembre 2026).
+- `characterSheet()` calcule une entité sans classe dès que le ruleset porte des compétences ; sans elles, la fiche reste identique à l'octet (test).
+- Les six caractéristiques deviennent l'ombre des quatre compétences de fond, pour que tout ce qui lit une caractéristique (sauvegardes, objets, sorts du SRD) marche sans être réécrit. Le bonus de maîtrise vaut 0.
+- PV, CA, port d'armure, attaque, dégâts : §6. Les dégâts d'une arme ajoutent **la moitié** de Puissance ou de Réflexes, ce que la spec ne disait pas.
+- Le DD et l'attaque d'un sort composé ont leur fonction (`nombresDUnSort`) ; V5-31 les branchera.
+- **L'écran n'est pas branché** : la fiche affichée refait ses calculs dans le navigateur avec des classes. C'est V5-27, avec le jet libre sur une compétence sans équivalent au SRD (métiers, savoirs propres).

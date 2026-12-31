@@ -280,7 +280,7 @@ Trois exigences s'ajoutent quand on monte d'échelle (ADR 0222, points 3, 4, 7 e
 |---|---|---|---|---|
 | 1 | **Le terrain** | hauteur, biome, température et pluie de la cellule et de ses voisines (`climatDe`) | par case : altitude, pente, humidité | les champs sont interpolés entre les centres des cellules, puis froissés par un bruit qui ne dépend que de la graine du monde et de (i, j) : continus partout |
 | 2 | **L'eau** | rivières, côtes et lacs de la géométrie | cases d'eau, rive, gué possible (rivière étroite, pente douce) | le tracé fin d'une rivière ou d'une côte est un déplacement du milieu tiré du numéro du tracé et de son tronçon : le même des deux côtés |
-| 3 | **Les voies** | routes de la géométrie, genre simulé du lien (V4-214), `traceDuLien` | cases de route ou de sentier ; pont ou gué là où la voie croise l'eau | comme l'eau, par le numéro de la route et du tronçon |
+| 3 | **Les voies** | routes de la géométrie, genre simulé du lien (V4-214), `traceDuLien` | cases de route ou de sentier ; pont ou gué là où la voie croise l'eau | comme l'eau, par les deux bouts de chaque segment : deux routes qui se confondent n'en font qu'une |
 | 4 | **Le sol** | terrain, eau, climat, `fertiliteDe`, `culturesDuPays`, la part des ruraux qui revient à la cellule | occupation de chaque case : champ, pâture, verger ou vigne, bois, lande, marais, roche, sable, neige | la part de la cellule se calcule sur des données du palier Monde seulement ; le sol sauvage vient du terrain, déjà continu |
 | 5 | **Les villages et hameaux** | la part des ruraux, le sol, l'eau, les voies, `ressourcesDe`, `metiersDe` | villages et hameaux posés sur une case, avec leur métier (labour, pêche, mine, bois, élevage, carrière) et leur population | tirés par cellule ; rien ne traverse |
 | 6 | **Les chemins** | villages, hameaux, voies, ville | un sentier de chaque hameau au village ou à la voie la plus proche, au moindre coût (pente, bois, marais, eau) | un chemin ne sort d'une cellule que par **la porte** de l'arête commune : un point tiré de la paire de cellules, au passage le plus bas ; elle n'existe que si les deux cellules sont habitées |
@@ -288,7 +288,7 @@ Trois exigences s'ajoutent quand on monte d'échelle (ADR 0222, points 3, 4, 7 e
 
 **L'ordre de préséance sur une case** : une retouche du MJ, puis un lieu qui a une page, puis les bâtisseurs dans l'ordre inverse (7 avant 6, etc.). Un village ne se pose jamais sur une case d'eau ni sur une ville.
 
-**La part des ruraux.** Tant que V5-17 n'a pas donné une capacité d'accueil par cellule, le pays compte **cinq ruraux pour une personne en ville** (choix maison : cinq personnes sur six vivent de la terre), plafonnés par ce que les cases cultivables peuvent nourrir. Ils se répartissent entre les cellules du pays d'après la fertilité de la cellule, sa distance à la ville et la présence d'une voie ou d'une rivière. V5-17 remplacera ce calcul sans changer les bâtisseurs.
+**La part des ruraux.** Tant que V5-17 n'a pas donné une capacité d'accueil par cellule, le pays compte **cinq ruraux pour une personne en ville** (choix maison : cinq personnes sur six vivent de la terre), plafonnés par ce que les cases cultivables peuvent nourrir. Ils se répartissent entre les cellules du pays d'après la fertilité de la cellule, sa distance à la ville et la présence d'une voie ou d'une rivière. V5-17 remplacera ce calcul (`partagerLesRuraux`) sans changer les bâtisseurs. La population lue est celle de la **carte** (`mapPopulation`), pas celle du jour : une peste ou une guerre qui vide une ville ne déplace pas les villages autour.
 
 **Les cibles de réglage** (choix maison, d'après les ordres de grandeur d'une campagne médiévale ; V5-11 les mesure sur trois contrées d'Anteau).
 
@@ -302,11 +302,13 @@ Trois exigences s'ajoutent quand on monte d'échelle (ADR 0222, points 3, 4, 7 e
 
 Une case de champ nourrit donc de 50 à 80 personnes : un hectare et demi par tête, jachère comprise. Les champs vont d'abord aux cases fertiles près de l'eau et des villages ; les pâtures aux pentes ; le bois reste là où personne ne défriche. Une cellule sans rural garde son sol sauvage : la plupart des cases d'un monde sont vides, et c'est voulu.
 
+**Mesuré (V5-11, Anteau, 31 décembre 2026).** Sur 108 pays habités, 107 tombent dans toutes les cibles ; un pays de plaine manque la proximité de l'eau de peu. Anteau n'a aucun pays surtout montagnard : la montagne se mesure sur ses douze cellules habitées. Le plafond de nourriture coupe 19 millions de ruraux voulus à 14,8. `npm run apercu:contree -- <export> <ville>` dessine une contrée en caractères et donne ses mesures.
+
 **Le budget.** Le tirage d'une cellule : 30 ms au plus sur le conteneur ; une fenêtre (quatre à sept cellules) : 150 ms. Une cellule tirée se garde en mémoire du serveur le temps de la session (une vingtaine au plus), jamais en base. La fenêtre envoyée pèse 20 ko au plus (deux octets par case connue, plus les lieux). Une lecture à l'ouverture du palier, celle de la géométrie comprise (environ 470 ko, lue une fois, jamais par tour) ; rien ensuite.
 
 **Ce que le personnage connaît d'une contrée.** Les cases à moins de 3 km d'un trajet fait : un lien parcouru (déjà gardé par le voyage) ou une marche hors des routes, dont la scène garde la trace en points du quadrillage (400 au plus par pays, comme `streetsWalked`). Les lieux connus par une découverte se montrent comme des points, sans le terrain autour. Rien d'autre n'est stocké : la connaissance se recalcule depuis les traces.
 
-**Quitter la route.** Aller vers un point de la contrée suit le moindre coût sur les cases ; la durée vient du terrain (`src/core/voyage/terrain.ts`), une case après l'autre.
+**Quitter la route.** Aller vers un point de la contrée suit le moindre coût sur les cases ; la durée vient du terrain (`src/core/voyage/terrain.ts`) qui domine les cases du trajet. Le voyage tient déjà un terrain par tronçon, et il relit sa vitesse en chemin (météo, détour) : une durée par case demanderait une seconde règle de vitesse. **Codé (V5-11)** : la personne écrit « je pars pour Lormel » ; un village ou un hameau à portée d'une journée (une fenêtre de 60 km) devient une étape du voyage, sa page naît à l'arrivée, à sa place, et la scène garde les cases passées (`contreeWalked`). Les habitats portent un nom de la langue du pays et une identité faite de leur genre et de leur case (`hameau:61:70`).
 
 ### 12.4 Du monde à la ville : le site
 

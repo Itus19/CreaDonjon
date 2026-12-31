@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getLocale } from "next-intl/server";
 import { guardSheetActionRoute } from "@/lib/characterActions/routeGuard";
 import { weaponAttackSchema } from "@/lib/characterActions/schemas";
-import { rollWeaponAttack } from "@/src/server/services/characterActions";
+import { rollWeaponAttack, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { apprendreDuJet, competenceDuGeste } from "@/src/server/services/pratique";
 import { automaticSelfReactions } from "@/src/server/services/rollWindows";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import type { Locale } from "@/src/i18n/request";
@@ -19,6 +20,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const { supabase, entityId, body, userId } = guard;
 
   const locale = (await getLocale()) as Locale;
+  let fiche: CharacterActionContext | null = null as CharacterActionContext | null;
   const result = await rollWeaponAttack(supabase, {
     entityId,
     campaignId: body.campaignId,
@@ -27,6 +29,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     locale,
     // V3.1-163 : sans cible, pas de fenêtre ; seules les réactions automatiques sur son propre jet (Chance relance un 1).
     adjust: async (ctx, attack, critRange) => {
+      fiche = ctx;
       if (!body.campaignId) return attack;
       const natural = naturalD20FromTrace(attack.trace) ?? null;
       const r = await automaticSelfReactions(supabase, {
@@ -51,5 +54,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if ("error" in result) {
     return NextResponse.json({ error: ERROR_MESSAGES[result.error] }, { status: 404 });
   }
+  // V5-20 : une attaque lancée depuis la fiche, sans cible, est un usage réel comme une autre.
+  if (fiche && result.attack) await apprendreDuJet(supabase, fiche, { key: competenceDuGeste(fiche, body.itemId), total: result.attack.total, dc: null });
   return NextResponse.json(result, { status: 200 });
 }

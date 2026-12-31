@@ -40,5 +40,6 @@ export const DEFAULT_BLOCK_DISPLAY: Record<BlockType, { label: string; layout: s
   currency_system: { label: "Système monétaire", layout: "key_values" },
   substance: { label: "Substance", layout: "key_values" },
   language: { label: "Langue", layout: "chips" },
+  skill: { label: "Compétence", layout: "chips" },
   dependence: { label: "Degrés de dépendance", layout: "table" },
 };

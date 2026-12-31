@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Advantage } from "@/src/core/rules/weaponMastery";
 import { advantageFromMarkers, effectiveMastery, pousseePossible, isWeaponMastered, masteryOnAttack, studiedAttackMark, tacticalMasteryFromText, type TacticalMastery } from "@/src/core/rules/weaponMastery";
-import { modsDeLaFiche, weaponAttackAbilityMod } from "@/src/core/rules/action";
+import { botteParLaPratique, nombresDuCoup } from "@/src/core/rules/competences";
 import { armeDePacteLiee, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
 import { sousLaCrosse } from "@/src/core/rules/crosseDesDruides";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
@@ -15,7 +15,7 @@ import type { PendingRequest } from "@/src/core/schemas/runtimeState";
 import { getCombatById, getCombatParticipantById, listCombatParticipants, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
-import type { CharacterActionContext } from "@/src/server/services/characterActions";
+import { avecSaCompetence, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { bonusDeFicheAllegee } from "@/src/server/services/npcSpellCasting";
 import { serverRng } from "@/src/server/services/rng";
 import { deplacerDeForce, metresFr, type DeplacementForceEcrit } from "@/src/server/services/deplacementForceSolo";
@@ -123,7 +123,8 @@ export async function bottesALaResolution(
   // V4-197 : une arme d'aptitude (Lames psychiques) joue sa botte sans maîtrise choisie.
   const donnee = p.pending.action_id ? armeDAptitude(p.ctx.sheet.features, p.pending.action_id) : null;
   const regle = donnee ? donnee.id : objet && "ref" in objet && objet.ref.kind === "rule" ? objet.ref.key : null;
-  const brute = donnee ? donnee.weapon : armeDuSac(p.ctx.weaponByKey, objet);
+  const duSac = donnee ? donnee.weapon : armeDuSac(p.ctx.weaponByKey, objet);
+  const brute = duSac && avecSaCompetence(p.ctx, duSac, regle);
   // V4-137 : l'arme de pacte frappe au Charisme.
   // V4-195 : sous Crosse des druides, le gourdin ou le bâton frappe par la caractéristique d'incantation.
   const arme = brute && objet && regle ? sousLaCrosse(avecLePacte(brute, armeDePacteLiee(p.ctx.activeEffects, objet.id)), regle, p.ctx.sheet.armeDeSort, p.ctx.sheet.spellcasting?.ability) : brute;
@@ -131,16 +132,16 @@ export async function bottesALaResolution(
   const maitrises = Object.fromEntries(p.ctx.remainingChoices.filter((r) => r.kind === "weapon_mastery").map((r) => [r.id, p.ctx.characterData.choices[r.id]]));
   const botte = effectiveMastery({
     weaponMastery: arme.masteryKey ?? null,
-    mastered: donnee ? donnee.botteLibre : isWeaponMastered(maitrises, regle),
+    mastered: donnee ? donnee.botteLibre : isWeaponMastered(maitrises, regle) || botteParLaPratique(p.ctx.sheet, arme.properties),
     override: p.pending.tactical_mastery ?? null,
     tacticalMaster: possede(p.ctx, BOTTE_TACTIQUE),
   });
-  const mod = weaponAttackAbilityMod(arme.properties, arme.isRanged, p.ctx.sheet.abilities.str.mod, p.ctx.sheet.abilities.dex.mod, p.ctx.sheet.abilities.cha.mod, modsDeLaFiche(p.ctx.sheet.abilities));
+  const { abilityMod: mod, proficiencyBonus } = nombresDuCoup(p.ctx.sheet, arme);
   // V4-197 (Rossée de racines) : la botte en plus, à son tour (le tour du personnage en solo), en plus de celle de l'arme.
   const enPlus = p.verdict === "hit" ? botteEnPlusJouee({ permises: p.ctx.sheet.bottesEnPlus ?? [], choix: p.pending.extra_mastery, arme, sonTour: true, botteJouee: botte }) : null;
   let zoneEnPlus: DeplacementForceEcrit["zone"] | undefined;
   if (enPlus) {
-    const issue = masteryOnAttack({ mastery: enPlus, verdict: p.verdict, targetKey: cible, sourceId: ref.attacker, round: ref.round, abilityMod: mod, proficiencyBonus: p.ctx.sheet.proficiencyBonus, damageType: arme.damageType });
+    const issue = masteryOnAttack({ mastery: enPlus, verdict: p.verdict, targetKey: cible, sourceId: ref.attacker, round: ref.round, abilityMod: mod, proficiencyBonus, damageType: arme.damageType });
     effects.push(...issue.effects);
     facts.push(...(issue.push ? issue.hints.filter((h) => !h.startsWith("Poussée")) : issue.hints));
     if (issue.push) {
@@ -159,7 +160,7 @@ export async function bottesALaResolution(
     sourceId: ref.attacker,
     round: ref.round,
     abilityMod: mod,
-    proficiencyBonus: p.ctx.sheet.proficiencyBonus,
+    proficiencyBonus,
     damageType: arme.damageType,
   });
   effects.push(...issue.effects);

@@ -448,3 +448,13 @@ export const infligerReserveSchema = z.object({
   jeton: z.string().min(1).max(40000),
   parts: z.record(z.string().uuid(), z.number().int().min(0).max(10000)).refine((p) => Object.keys(p).length <= 20, { message: "Trop de cibles." }),
 });
+
+/** V5-20 : ce que le MJ accorde, par compétence : des heures (négatives, il en retire), ou un niveau. */
+const zCompetence = z.string().min(1).max(120);
+export const practiceGrantSchema = z.object({
+  campaignId: campaignIdField,
+  grants: z
+    .array(z.union([z.object({ key: zCompetence, hours: z.number().finite().min(-1e12).max(1e12) }).strict(), z.object({ key: zCompetence, level: z.number().int().min(0).max(60) }).strict()]))
+    .min(1)
+    .max(100),
+});

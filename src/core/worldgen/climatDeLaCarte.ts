@@ -131,17 +131,20 @@ const ECART_DE_TRACE = 0.1;
 /** Une route passe parfois dans la cellule d'une ville sans toucher son point : on l'accepte jusque-là. */
 const ECART_DE_VILLE_KM = 40;
 
-/**
- * Le tracé d'un lien entre deux villes, de `from` à `to` : le morceau de la
- * route de la carte qui les joint, à défaut la ligne droite. `null` si la
- * carte ne place pas l'une des deux villes.
- */
+/** Le tracé d'un lien entre deux villes, de `from` à `to`, à défaut la ligne droite. `null` si la carte ne place pas l'une des deux villes. */
 export function traceDuLien(geo: GeometrieDesRoutes, lien: LienSurLaCarte): PointDeCarte[] | null {
+  const a = geo.sites.find((s) => s.id === lien.from);
+  const b = geo.sites.find((s) => s.id === lien.to);
+  return a && b ? (traceSurUneRoute(geo, lien) ?? [a, b]) : null;
+}
+
+/** Le morceau de la route de la carte qui joint les deux villes d'un lien ; `null` si aucune route de ce genre ne le fait. */
+export function traceSurUneRoute(geo: Pick<GeometrieDesRoutes, "kmPerUnit" | "routes" | "sites">, lien: LienSurLaCarte): PointDeCarte[] | null {
   const a = geo.sites.find((s) => s.id === lien.from);
   const b = geo.sites.find((s) => s.id === lien.to);
   if (!a || !b) return null;
   const kmParCran = geo.kmPerUnit / COORD_SCALE;
-  let mieux: PointDeCarte[] = [a, b];
+  let mieux: PointDeCarte[] | null = null;
   let cout = Infinity;
   for (const r of geo.routes) {
     if (r.kind !== lien.kind) continue;

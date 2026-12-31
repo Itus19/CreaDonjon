@@ -29,6 +29,7 @@ import { zMaisonDuPersonnage, type MaisonDuPersonnage } from "./maisonDuPersonna
 import { zCoutumesDuPersonnage, type CoutumesDuPersonnage } from "./coutumesEtat";
 import { zDevoirs, type Devoirs } from "./devoirsEtat";
 import { zFonctionsTenues, type FonctionTenue } from "../fonctions/fonction";
+import { zGouvernements, type Gouvernement } from "../fonctions/gouvernement";
 import { zDonjons, zNiveauCourant, type Donjons, type NiveauCourant } from "./donjonsEtat";
 import { zEtudes, type Etudes } from "./etudesEtat";
 import { rangerLesVies, zViesSuivies, type ViesSuivies } from "../worldgen/filDeVieEtat";
@@ -50,6 +51,7 @@ import { zDecouverteDifferee, DECOUVERTES_MAX, type DecouverteDifferee } from ".
 import { zStoredRedThread, type StoredRedThread } from "../intrigues/redThread";
 import { zScenePositions, type ScenePositions } from "./scenePositions";
 import { zRueDeLaScene, zTronconsParcourus, type RueDeLaScene } from "../worldgen/ville/marcheEnVille";
+import { zPasDansLaContree, type PasDansLaContree } from "../worldgen/contree/pas";
 import { zVoyage, type Voyage } from "../voyage/etat";
 import {
   CONNAISSEURS_CONNUS_MAX, ESTIMATIONS_SUIVIES_MAX, VENTES_SUIVIES_MAX, zConnaisseurConnu, zEstimationTentee, zMarchandage, zVentesRecentes,
@@ -631,6 +633,8 @@ export interface SceneState {
   coutumes?: Record<string, CoutumesDuPersonnage>;
   /** V4-293 (`specs/societes.md` §12.2) : par personnage, ce qu'il tient et ce qu'il y a décidé ; jamais un compte (`fonctions/`). */
   fonctions?: Record<string, FonctionTenue[]>;
+  /** V4-298 (`specs/societes.md` §12.5) : par ville, ce que le personnage y a décidé, la colère qu'il y lève, sa campagne. */
+  gouvernements?: Record<string, Gouvernement>;
   /** V4-97 — les personnes à gages de chaque personnage (`gages.ts`). */
   gages?: Record<string, Engagement[]>;
   /** V4-354 — la compagnie de chaque personnage, quand il en a une (`compagnie.ts`). */
@@ -663,6 +667,8 @@ export interface SceneState {
   street?: RueDeLaScene;
   /** V3.2-163 — les tronçons parcourus, par ville : l'onglet Ville les montre. */
   streetsWalked?: Record<string, string[]>;
+  /** V5-11 — les pas faits hors des routes de la carte, par pays : la carte de la contrée montre ce qui les borde. */
+  contreeWalked?: PasDansLaContree;
   /** V3.2-225 (ADR 0139) — le voyage en cours, quand le personnage est sur la route. */
   voyage?: Voyage;
   /**
@@ -1081,6 +1087,7 @@ export const zSceneState = z.object({
   credits: z.record(z.string(), zCredit).optional(),
   coutumes: z.record(z.string(), zCoutumesDuPersonnage).optional(),
   fonctions: z.record(z.string(), zFonctionsTenues).optional(),
+  gouvernements: zGouvernements.optional(),
   /** V4-97 : les personnes à gages de chaque personnage. */
   gages: z.record(z.string(), z.array(zEngagement).max(ENGAGES_MAX)).optional(),
   /** V4-354 : la compagnie de chaque personnage, et les autres. */
@@ -1093,6 +1100,7 @@ export const zSceneState = z.object({
   positions: zScenePositions.optional(),
   street: zRueDeLaScene.optional(),
   streetsWalked: zTronconsParcourus.optional(),
+  contreeWalked: zPasDansLaContree.optional(),
   voyage: zVoyage.optional(),
   /**
    * V4-237 (specs/intrigues.md §15.3) — Quelqu'un est venu au personnage pour

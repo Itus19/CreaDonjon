@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useDesktop } from "@/components/shell/DesktopContext";

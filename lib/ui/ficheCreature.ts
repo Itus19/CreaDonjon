@@ -7,6 +7,7 @@ import { estIncantation } from "@/src/core/rules/npcSpells";
 import { vitessesDe, vitessesEnPhrase } from "@/src/core/rules/vitessesCreature";
 import type { EffectNode } from "@/src/core/rules/triggers";
 import type { CreatureActionPlay, CreatureUsage } from "@/src/core/schemas/rule-blocks/creatureBlocks";
+import type { DangerDUneCreature } from "@/src/core/schemas/rule-blocks/blocks";
 import type { ActionsBlockData, LegendaryActionsBlockData, StatBlockBlockData, TraitsBlockData } from "@/src/core/schemas/rule-blocks";
 import { CONDITION_LABELS_FR, CREATURE_TYPE_LABELS_FR, SENSE_LABELS_FR, SIZE_LABELS_FR } from "@/src/i18n/fr";
 import { alignmentLabel, conditionLabel, damageQualifierLabel, monsterSkillLabel, translateLanguagesText } from "./libellesCreature";
@@ -91,6 +92,19 @@ const libelleType = (t: string) => {
 const pucesFP = (fp: number, xp: number | undefined) => {
   const fpTexte = fp === 0.125 ? "1/8" : fp === 0.25 ? "1/4" : fp === 0.5 ? "1/2" : nombre(fp);
   return `FP ${fpTexte}${xp !== undefined ? ` · ${xp.toLocaleString("fr-FR")} PX` : ""}`;
+};
+
+const DANGERS: Record<NonNullable<DangerDUneCreature["face"]>["danger"], string> = { harmless: "sans danger", easy: "à portée", even: "à égalité", dangerous: "danger", deadly: "danger mortel" };
+const enRounds = (n: number) => `${n} round${n > 1 ? "s" : ""}`;
+/** V5-43 : sans classes ni niveau, le danger remplace le FP et ses PX : ce que la créature est pour ce personnage (ou le groupe), et ses nombres. */
+const pucesDeDanger = (d: DangerDUneCreature): VueCreature["puces"] => {
+  const f = d.face;
+  const issue = f ? [f.falls_in !== null ? `tombe en ${enRounds(f.falls_in)}` : null, f.fells_in !== null ? `l'emporte en ${enRounds(f.fells_in)}` : null].filter(Boolean).join(", ") : "";
+  return [
+    ...(f ? [{ texte: `Pour ${f.against ?? "le groupe"} : ${DANGERS[f.danger]}`, or: true }] : []),
+    ...(issue ? [{ texte: issue.charAt(0).toUpperCase() + issue.slice(1) }] : []),
+    { texte: `${d.damage_per_round} dégâts par round, ${signe(d.attack)} pour toucher` },
+  ];
 };
 
 export function usageEnMots(u: CreatureUsage | undefined): string | undefined {
@@ -195,7 +209,7 @@ export function vueCreature(p: { statBlock: StatBlockBlockData; traits?: TraitsB
     { texte: libelleType(s.creature_type) },
     { texte: SIZE_LABELS_FR[s.size] ?? SIZE_LABELS_FR[s.size.toLowerCase()] ?? s.size },
     ...(s.alignment ? [{ texte: alignementEnMots(s.alignment) }] : []),
-    { texte: pucesFP(s.challenge_rating, s.xp), or: true },
+    ...(s.danger ? pucesDeDanger(s.danger) : [{ texte: pucesFP(s.challenge_rating, s.xp), or: true }]),
     ...(legendaires.length > 0 ? [{ texte: "Légendaire", or: true }] : []),
   ];
 

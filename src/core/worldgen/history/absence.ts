@@ -1,5 +1,5 @@
 import type { PouvoirEcrit } from "../politiqueEnVille";
-import { ecrireLePouvoir } from "./sim/contestations";
+import { ecrireLePouvoir, type EditEcrit } from "./sim/contestations";
 import type { Cause } from "./sim/journal";
 import { ecrireLesAlliances } from "./sim/diplomatieEcrite";
 import { capitaleDe } from "./sim/religions";
@@ -69,6 +69,8 @@ export interface WikiDesVilles {
   maitres?: ReadonlyMap<string, string>;
   /** V4-277 — ce que le MJ a écrit du pouvoir, par ville ; seule une capitale compte. */
   pouvoirs?: ReadonlyMap<string, PouvoirEcrit>;
+  /** V4-298 — les édits du personnage qui règne, par capitale. */
+  edits?: ReadonlyMap<string, readonly EditEcrit[]>;
 }
 
 export interface GuerreDeLAbsence {
@@ -133,7 +135,7 @@ export function appliquerLeWiki(state: WorldSimState, wiki: WikiDesVilles, emit:
     const i = indice.get(siteId);
     const e = i === undefined ? -1 : state.politique.maitre[i]!;
     if (i !== undefined && e >= 0 && capitaleDe(state, { indiceDe: indice }, e) === i) {
-      ecrireLePouvoir(state, e, ecrit);
+      ecrireLePouvoir(state, e, ecrit, wiki.edits?.get(siteId));
       ecrireLesAlliances(state, i, e, ecrit, emit);
     }
   }

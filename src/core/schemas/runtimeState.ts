@@ -250,6 +250,16 @@ export const zRuntimeState = z.object({
     })
     .nullable()
     .optional(),
+  /**
+   * V5-20 (ADR 0223) — la pratique d'une entité sans classe : ses heures par compétence, jamais son niveau (règle 16) ;
+   * `day`, les heures déjà comptées dans la journée en cours. Facultatif (jsonb) : aucune migration.
+   */
+  practice: z
+    .object({
+      hours: z.record(z.string().min(1).max(120), z.number().finite().positive().max(1e15)),
+      day: z.object({ key: z.string().min(1).max(60), hours: z.number().min(0).max(24) }).optional(),
+    })
+    .optional(),
 });
 export type RuntimeState = z.infer<typeof zRuntimeState>;
 

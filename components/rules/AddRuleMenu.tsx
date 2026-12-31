@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { fermerAuRedimensionnement, placeDuMenu } from "@/lib/ui/placeDuMenu";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { CLASSE_LIGNE, ContenuLigne, useRail } from "@/components/shell/Rail";
 
 export interface AddRuleMenuItem {

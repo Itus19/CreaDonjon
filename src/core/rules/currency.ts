@@ -16,6 +16,22 @@ export type CoinType = (typeof CURRENCY_ORDER)[number];
 /** Taux d'echange standard (SRD) : valeur d'une piece de chaque denomination en pieces de cuivre. */
 export const COIN_VALUE_CP: Record<CoinType, number> = { pp: 1000, gp: 100, ep: 50, sp: 10, cp: 1 };
 
+/** Les pièces courantes, de la plus grosse à la plus petite : on ne forme jamais de platine ni d'électrum (ADR 0036). */
+const COMMON_COINS = ["gp", "sp", "cp"] as const;
+
+/** Un montant en cuivre, composé en or, argent et cuivre : 1 234 pc → 12 po, 3 pa, 4 pc. */
+export function splitCp(cp: number): { coin: (typeof COMMON_COINS)[number]; amount: number }[] {
+  if (!Number.isInteger(cp) || cp < 0) throw new RangeError(`Montant invalide : ${cp}`);
+  const parts: { coin: (typeof COMMON_COINS)[number]; amount: number }[] = [];
+  let rest = cp;
+  for (const coin of COMMON_COINS) {
+    const amount = Math.floor(rest / COIN_VALUE_CP[coin]);
+    if (amount > 0) parts.push({ coin, amount });
+    rest -= amount * COIN_VALUE_CP[coin];
+  }
+  return parts;
+}
+
 /** Une piece d'un systeme monetaire (bloc `currency_system`, ADR 0102). */
 export interface CurrencyCoin {
   key: string;

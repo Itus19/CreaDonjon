@@ -5,6 +5,7 @@ import { zFormulaNode, zLocalized, zModifier, zQuantity, zReference, zAura, zPat
 import { zCharacterRulesBlockData, zMulticlassPrerequisites } from "./characterRules";
 import { zChoicesBlockData, zGrantedSpell } from "./choices";
 import { zTrigger } from "../../rules/triggers";
+import { SKILLS } from "../../rules/abilities";
 import { TAILLES } from "../../rules/tailles";
 import { zActivationBlockData, zCoverageBlockData, zRuleResourcesBlockData } from "./playable";
 import { SAVE_OUTCOMES, zDurableEffect } from "./effectVocabulary";
@@ -78,6 +79,8 @@ export const BLOCK_TYPES = [
   "dependence",
   // V4-420 : une langue du jeu de règles.
   "language",
+  // V5-20 : une compétence des règles sans classes.
+  "skill",
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 
@@ -312,6 +315,25 @@ export const zCreatureProfileFormulas = z
   .strict();
 export type CreatureProfileFormulas = z.infer<typeof zCreatureProfileFormulas>;
 
+/**
+ * V5-43 : le danger d'une créature dans un jeu sans classes. Calculé à la lecture comme `xp`, jamais stocké (règle 16).
+ * `face` : ce qu'elle est pour le personnage (ou le groupe) de `against`, avec le nombre de rounds pour la coucher et
+ * celui qu'il lui faut pour le coucher (`null` : jamais).
+ */
+export const zDangerDUneCreature = z.object({
+  attack: z.number().int(),
+  damage_per_round: z.number().int(),
+  face: z
+    .object({
+      danger: z.enum(["harmless", "easy", "even", "dangerous", "deadly"]),
+      against: z.string().nullable(),
+      falls_in: z.number().int().nullable(),
+      fells_in: z.number().int().nullable(),
+    })
+    .optional(),
+});
+export type DangerDUneCreature = z.infer<typeof zDangerDUneCreature>;
+
 export const zStatBlockBlockData = z.object({
   size: z.string(),
   creature_type: z.string(),
@@ -337,6 +359,7 @@ export const zStatBlockBlockData = z.object({
   // — le SRD porte cette valeur pour chaque monstre, elle manquait a
   // l'affichage). Jamais une valeur inventee si absente de la source.
   xp: z.number().optional(),
+  danger: zDangerDUneCreature.optional(),
   profile_formulas: zCreatureProfileFormulas.optional(),
 });
 export type StatBlockBlockData = z.infer<typeof zStatBlockBlockData>;
@@ -690,6 +713,40 @@ export type ForcedSaveFailuresBlockData = z.infer<typeof zForcedSaveFailuresBloc
 export const zLanguageBlockData = z.object({ rare: z.boolean().optional(), species: z.string().min(1).max(120).optional() });
 export type LanguageBlockData = z.infer<typeof zLanguageBlockData>;
 
+// --- skill (layout: chips, V5-20 à V5-22, ADR 0221) ---------------------
+/** Les quatre compétences de fond : Vigueur, Réflexes, Volonté, Puissance (specs/regles-sans-classes.md §2.4). */
+export const SKILL_CORES = ["vigor", "reflexes", "will", "power"] as const;
+export type SkillCore = (typeof SKILL_CORES)[number];
+export const ROLES_DE_COMPETENCE = ["shield", "armor", "unarmed"] as const;
+const zCle = z.string().min(1).max(120);
+/**
+ * Une technique : une aptitude du ruleset, citée par sa clé, jamais recopiée (règle 18). `tiers` dit à quels niveaux de
+ * la compétence elle vaut, et le niveau de classe que ses formules lisent alors (« 1d6 tous les deux niveaux »).
+ */
+const zTechnique = z.object({
+  feature: zCle,
+  tiers: z
+    .array(z.object({ level: z.number().int().min(1).max(100), class_level: z.number().int().min(1).max(20), columns: z.record(zCle, z.number().finite()).optional() }))
+    .min(1)
+    .max(20),
+});
+/**
+ * Une compétence du ruleset. `core` : elle est l'une des quatre de fond ; `trains` : la compétence de fond qui reçoit un
+ * quart de ses heures. `checks` : les tests du SRD qu'elle couvre ; `weapons` : les armes de son groupe.
+ */
+export const zSkillBlockData = z.object({
+  family: zCle,
+  core: z.enum(SKILL_CORES).optional(),
+  trains: z.enum(SKILL_CORES).optional(),
+  checks: z.array(z.enum(SKILLS)).max(18).optional(),
+  weapons: z.array(zCle).max(100).optional(),
+  roles: z.array(z.enum(ROLES_DE_COMPETENCE)).max(3).optional(),
+  /** Le niveau au-delà duquel un livre n'apprend plus rien (les armes, le corps : 3). */
+  book_max: z.number().int().min(0).max(100).optional(),
+  techniques: z.array(zTechnique).max(40).optional(),
+});
+export type SkillBlockData = z.infer<typeof zSkillBlockData>;
+
 // --- species_traits (layout: key_values, V1-D7) --------------------------
 // Traits d'une espece, ou d'une sous-espece (ascendance/lignee/heritage
 // choisis au sein d'une espece, ex. "Ascendance draconique (Noir)") : la
@@ -843,6 +900,7 @@ const DATA_SCHEMA_BY_BLOCK_TYPE = {
   substance: zSubstanceBlockData,
   dependence: zDependenceBlockData,
   language: zLanguageBlockData,
+  skill: zSkillBlockData,
 } satisfies Record<BlockType, z.ZodTypeAny>;
 
 /** Registre : le moteur demande le schema Zod d'un block_type et recoit une forme garantie. */

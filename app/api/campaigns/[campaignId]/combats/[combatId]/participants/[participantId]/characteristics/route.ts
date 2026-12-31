@@ -4,6 +4,7 @@ import { guardCombatRoute } from "@/lib/combats/routeGuard";
 import { getCombatParticipantById, listCombatParticipants } from "@/src/server/repos/combats";
 import { avecLEngagement, estUnFamilier } from "@/src/server/services/familierALaTable";
 import { getParticipantCharacteristics } from "@/src/server/services/combats";
+import { comparerLeDanger } from "@/src/server/services/dangerDesCreatures";
 import type { Locale } from "@/src/i18n/request";
 
 /** Caracteristiques completes d'un participant (V1-E4 suite) — derouleur "Caracteristiques" de l'ecran Initiative : bloc de monstre complet ou reference vers la fiche de personnage. MJ seulement (V3.1-101) : la CA et les PV adverses n'arrivent jamais a un joueur. */
@@ -25,5 +26,10 @@ export async function GET(
   const characteristics = estUnFamilier(participant)
     ? await avecLEngagement(supabase, { caracteristiques: lues, ligne: participant, participants: await listCombatParticipants(supabase, participant.combat_id), campaignId, locale })
     : lues;
+  // V5-43 : dans un jeu sans classes, le danger de la créature face au groupe (la route est réservée à qui mène).
+  if (characteristics.kind === "monster") {
+    const statBlock = await comparerLeDanger(supabase, characteristics.statBlock, { campaignId, userId: null, locale });
+    return NextResponse.json({ ...characteristics, statBlock }, { status: 200 });
+  }
   return NextResponse.json(characteristics, { status: 200 });
 }
