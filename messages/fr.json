@@ -750,6 +750,8 @@
         "fourchetteAide": "Fourchette (« entre 1,20 et 2,10 m »)",
         "longevite": "Longévité",
         "ageAdulte": "Âge adulte, en années",
+        "naissances": "Naissances",
+        "naissancesOrdinaires": "Ordinaires",
         "traits": "Traits",
         "nomTrait": "Nom du trait",
         "texteTrait": "Texte du trait",
@@ -2671,6 +2673,8 @@
         "refuser": "Refuser",
         "demander": "Faire la demande",
         "celebrer": "Célébrer les noces",
+        "nommer": "Donner un nom",
+        "renoncer": "Renoncer",
         "travailler": "Travailler",
         "payer": "Payer",
         "rembourser": "Payer la dette",
@@ -6476,6 +6480,15 @@
         "simpleAide": "On s'unit et l'on hérite à peu près partout pareil.",
         "alive": "Vivantes",
         "aliveAide": "Qui hérite, où vit le couple et qui commande la maison dépendent de chaque ville, et changent avec elle."
+      },
+      "rites": {
+        "titre": "Un enfant par un rite",
+        "none": "Aucun",
+        "noneAide": "Un couple qui ne peut pas avoir d'enfant en adopte un, fait appel à quelqu'un, ou s'en passe.",
+        "rare": "Rare",
+        "rareAide": "Un temple accorde parfois un enfant à une maison aisée, par un rite dont on se souvient.",
+        "common": "Courant",
+        "commonAide": "Les temples donnent des enfants aux couples qui le demandent ; personne ne s'en étonne."
       },
       "travail": {
         "titre": "Le travail",

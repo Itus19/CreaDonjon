@@ -303,7 +303,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     politiques: editsDuResume(resume, maitre),
     fois: foisDuResume(resume, siteId),
     monnaie: monnaie ? { prix: monnaie[1], source: monnaie[2] } : null,
-    parente: parenteDuResume(present.kinship, siteId),
+    parente: parenteDuResume(present.kinship, siteId, present.rites),
     services: servicesDuResume(present.services, siteId),
     finances: financesDuResume(present.finances, siteId, maitre),
     travail: travailDuResume(present.labour, siteId),
@@ -347,7 +347,7 @@ function financesDuResume(f: NonNullable<HistorySummary["present"]>["finances"],
 }
 
 /** Une ville que le résumé ne nomme pas vit le cas ordinaire : aucun fait. */
-function parenteDuResume(villes: NonNullable<HistorySummary["present"]>["kinship"], siteId: string): FaitsDeParente | null {
+function parenteDuResume(villes: NonNullable<HistorySummary["present"]>["kinship"], siteId: string, rites?: FaitsDeParente["rites"]): FaitsDeParente | null {
   if (!villes) return null;
   const [, terre, auLoin, faim, possedants] = villes.find((v) => v[0] === siteId) ?? [siteId, 0, 0, 0];
   return {
@@ -355,6 +355,7 @@ function parenteDuResume(villes: NonNullable<HistorySummary["present"]>["kinship
     ...(auLoin ? { away: true as const } : {}),
     ...(faim ? { hungry: true as const } : {}),
     ...(possedants !== undefined ? { owners: possedants } : {}),
+    ...(rites ? { rites } : {}),
   };
 }
 

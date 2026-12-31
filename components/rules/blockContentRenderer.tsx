@@ -41,6 +41,7 @@ import {
   SIZE_LABELS_FR,
   SKILL_LABELS_FR,
 } from "@/src/i18n/fr";
+import { FACON_DE_NAITRE_FR } from "@/src/i18n/naissancesFr";
 import type { Skill } from "@/src/core/rules/sheet";
 import { modifierOpNeedsValue } from "@/src/core/rules/modifierTargets";
 import { ftToM, lbToKg } from "@/src/core/rules/encumbrance";
@@ -440,6 +441,7 @@ function SpeciesTraits({ data, worldSlug }: { data: ResolvedSpeciesTraitsBlockDa
     ...(data.darkvision_m ? [`Vision dans le noir ${data.darkvision_m} m`] : !estLignage && data.darkvision_m === null ? ["Pas de vision dans le noir"] : []),
     ...(data.lifespan ? [data.lifespan] : []),
     ...(data.adult_age ? [`Âge adulte : ${data.adult_age} ans`] : []),
+    ...(data.births ? [FACON_DE_NAITRE_FR[data.births]] : []),
   ];
   const fourchettes = (data.sizes ?? []).filter((s) => s.range);
   return (

@@ -19,6 +19,10 @@ const NOMS: Readonly<Record<string, string>> = {
   "flight:bondage": "la filière d'évasion des gens tenus",
   "flight:debt": "la filière d'évasion des gens endettés",
   "flight:sentence": "la filière d'évasion",
+  "custom:prevent_birth": "celles et ceux qui préparent les remèdes interdits",
+  "custom:end_pregnancy": "les sages-femmes que la loi poursuit",
+  "custom:entrust_child": "les nourrices qui prennent un enfant sans rien demander",
+  "custom:abandon_child": "les gens qui recueillent les enfants laissés",
 };
 const genreDe = (ban: string) => ban.slice(0, ban.indexOf(":")) as GenreDInterdit;
 
@@ -28,7 +32,7 @@ export function nomDuMilieu(ban: string, nom: string | null): string {
   if (genre === "goods") return "le marché noir";
   if (genre === "faith" || genre === "current") return nom ? `les fidèles qui se cachent (${nom})` : "les fidèles qui se cachent";
   if (genre === "people") return nom ? `les gens mis au ban (${nom})` : "les gens mis au ban";
-  if (genre === "custom") return ban.startsWith("custom:trade_") ? "le commerce sans licence" : "les gens qui gardent un usage interdit";
+  if (genre === "custom") return ban.startsWith("custom:trade_") ? "le commerce sans licence" : NOMS[ban] ?? "les gens qui gardent un usage interdit";
   return NOMS[ban] ?? "les gens qui se cachent";
 }
 

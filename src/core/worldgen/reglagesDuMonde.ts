@@ -4,7 +4,7 @@ import { CRANS_DE_FINANCES } from "./finances";
 import { JEUX_DE_RANGS } from "../rules/rangs";
 import { CRANS_DE_GUILDE } from "./guilde";
 import { REGLAGES_DE_L_OMBRE } from "./envers";
-import { REGLAGES_DE_PARENTE } from "./parente";
+import { CRANS_DES_RITES, REGLAGES_DE_PARENTE } from "./parente";
 import { CRANS_DE_POLITIQUE } from "./regimeAxes";
 import { CRANS_DE_DIPLOMATIE } from "./pactes";
 import { CRANS_DE_TRAVAIL } from "./travail";
@@ -46,10 +46,12 @@ export const zReglagesDuMonde = z.object({
   /** V4-356 — combien de niveaux les lieux d'aventure peuvent avoir (`plats` : un seul), et combien de lieux en ont plusieurs ; ne change rien à l'histoire. */
   profondeur: z.enum(CRANS_DE_PROFONDEUR).optional(),
   lieuxProfonds: z.enum(CRANS_DES_LIEUX_PROFONDS).optional(),
+  /** V4-387 — un enfant par un rite : `none` (personne n'en parle), `rare`, `common`. Lu avec `parente` seulement. */
+  rites: z.enum(CRANS_DES_RITES).optional(),
 });
 export type ReglagesDuMonde = z.infer<typeof zReglagesDuMonde>;
 
-export const REGLAGES_PAR_DEFAUT = { politique: "simple", diplomatie: "simple", parente: "simple", guilde: "none", ombre: "simple", travail: "simple", savoirs: "simple", services: "simple", finances: "simple", parole: "simple", rangs: "letters", coutumes: "simple", langues: "simple", personnes: "effacees", vies: "figees", profondeur: "plats", lieuxProfonds: "ordinaires" } as const satisfies Required<ReglagesDuMonde>;
+export const REGLAGES_PAR_DEFAUT = { politique: "simple", diplomatie: "simple", parente: "simple", rites: "none", guilde: "none", ombre: "simple", travail: "simple", savoirs: "simple", services: "simple", finances: "simple", parole: "simple", rangs: "letters", coutumes: "simple", langues: "simple", personnes: "effacees", vies: "figees", profondeur: "plats", lieuxProfonds: "ordinaires" } as const satisfies Required<ReglagesDuMonde>;
 
 /** Le monde avec ces réglages ; un réglage absent garde la valeur du monde. */
 export function avecLesReglages(world: AbstractWorld, r: ReglagesDuMonde | undefined): AbstractWorld {

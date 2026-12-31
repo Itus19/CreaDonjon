@@ -12,6 +12,10 @@ import { z } from "zod";
  */
 export const VIE_DE_REFERENCE = 90;
 
+/** V4-387 — la façon d'une espèce de mettre au monde, que le MJ écrit sur sa fiche : des jumeaux fréquents, une saison des naissances, des portées. Vide par défaut. */
+export const FACONS_DE_NAITRE = ["twins", "season", "litter"] as const;
+export type FaconDeNaitre = (typeof FACONS_DE_NAITRE)[number];
+
 /** L'espèce d'un peuple, telle que le monde la garde : la partie ne relit pas le ruleset pour vivre ses siècles. */
 export const zEspeceDePeuple = z.object({
   /** La clé de la fiche de règle (`elf`). */
@@ -19,6 +23,7 @@ export const zEspeceDePeuple = z.object({
   name: z.string().trim().min(1).max(120),
   lifespan: z.number().int().min(20).max(20_000),
   adult: z.number().int().min(1).max(5_000),
+  births: z.enum(FACONS_DE_NAITRE).optional(),
 });
 export type EspeceDePeuple = z.infer<typeof zEspeceDePeuple>;
 

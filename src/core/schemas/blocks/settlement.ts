@@ -8,6 +8,7 @@ import { zPolitiquePresente } from "../../worldgen/politiqueEnVille";
 import { zDiplomatiePresente } from "../../worldgen/diplomatieEnVille";
 import { zTrone } from "../../worldgen/succession";
 import { z } from "zod";
+import { FACONS_DE_NAITRE } from "../../worldgen/longevite";
 import { zFaitsDeParente, zParenteEcrite } from "../../worldgen/parente";
 import { zBandeDeVille } from "../../worldgen/bandes";
 import { FOIS_MAX, zFoiDeVille } from "../../worldgen/courants";
@@ -133,7 +134,7 @@ export const zSettlementHistoryPresent = z.object({
   magic: z.enum(PLACES_DE_LA_MAGIE).optional(),
   hallow: zTerreMarquee.optional(),
   /** V4-41 : l'espèce de ses peuples, pour ceux que la carte en a dotés : ce que vivent ses habitants. */
-  species: z.array(z.object({ people: z.string().min(1).max(64), name: z.string().min(1).max(120), lifespan: z.number().int().min(20).max(20_000), adult: z.number().int().min(1).max(5_000) })).max(32).optional(),
+  species: z.array(z.object({ people: z.string().min(1).max(64), name: z.string().min(1).max(120), lifespan: z.number().int().min(20).max(20_000), adult: z.number().int().min(1).max(5_000), births: z.enum(FACONS_DE_NAITRE).optional() })).max(32).optional(),
   /** V4-41 : les faits de la ville qu'une personne en vie peut avoir vus, `[année, « une épidémie »]`, du plus ancien au plus récent. */
   memory: z.array(z.tuple([z.number().int(), z.string().min(1).max(200)])).max(12).optional(),
   /**
