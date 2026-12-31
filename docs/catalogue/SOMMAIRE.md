@@ -15,7 +15,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `case` | Case à cocher | components/shared/Checkbox.tsx | 5 |
 | `interrupteur` | Interrupteur | OutilDes.tsx (pas de composant partagé) | 3 |
 
-## Ecrans.dc.html (100 Ko, 13 sections)
+## Ecrans.dc.html (101 Ko, 13 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -29,7 +29,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `chargement` | Chargement | WikiFicheSkeleton.tsx · SqueletteEcran.tsx · EntityTree.tsx | 2 |
 | `texte` | Texte d'une fiche | app/globals.css (.rich-text-content, .entity-title, .block-title, .mech) · blocks/TextBlockEditor.tsx | 4 |
 | `regle-centre` | Règle au centre (V3.1-94) | components/rules/RuleEntryView.tsx · LienRegle.tsx · ModifiedBlockBadge.tsx · RuleRefsPanel.tsx · lib/ui/regleEcran.ts | 9 |
-| `nouvelle-partie` | Nouvelle partie et réglages de la partie (V3.2-91, 105, 113) | app/nouvelle-partie/NouvellePartie.tsx · components/solo/nouvellePartie/MondeNeuf.tsx · components/solo/nouvellePartie/PeuplesDeLaCarte.tsx · ReglerLaCarte.tsx · components/solo/reglages/ReglagesPartie.tsx · ReglagesDuMonde.tsx | 24 |
+| `nouvelle-partie` | Nouvelle partie et réglages de la partie (V3.2-91, 105, 113) | app/nouvelle-partie/NouvellePartie.tsx · components/solo/nouvellePartie/Lancement.tsx · components/solo/nouvellePartie/MondeNeuf.tsx · components/solo/nouvellePartie/PeuplesDeLaCarte.tsx · ReglerLaCarte.tsx · components/solo/reglages/ReglagesPartie.tsx · ReglagesDuMonde.tsx | 25 |
 | `ouverture` | Scène d'ouverture | ChoixOuverture.tsx | 2 |
 | `depart-solo` | Départ d'une partie solo : étapes et personnages tirés | PlayerShell.tsx (CoquilleSoloHorsJeu) · ChooseCharacterScreen.tsx · ContenuCartePersonnageTire.tsx · V3.2-205, 206 | 4 |
 
