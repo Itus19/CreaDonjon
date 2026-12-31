@@ -1,4 +1,4 @@
-# ☐ V5-13 — Le plan d'une ville lit son site et sa société · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V5-13 — Le plan d'une ville lit son site et sa société · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
@@ -20,11 +20,24 @@ Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V
 - Les plans des villes déjà visitées changent : le dire dans le ticket, et garder la place des lieux qui ont une page.
 
 **Critères d'acceptation**
-- [ ] Un port a la mer du bon côté ; une ville de fleuve a son fleuve.
-- [ ] Deux villes de même taille et de sociétés différentes ont des quartiers différents.
-- [ ] Un lieu qui avait une page garde un bâtiment.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Un port a la mer du bon côté ; une ville de fleuve a son fleuve.
+- [x] Deux villes de même taille et de sociétés différentes ont des quartiers différents.
+- [x] Un lieu qui avait une page garde un bâtiment.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V5-10.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (31 décembre 2026).
+
+- **Le site** (`contree/siteDeLaVille.ts`) : la direction de la mer, l'entrée, la sortie et la largeur du fleuve, celles des voies, lues sur la carte et écrites **une fois** dans `settlement.site`, à l'import ou à la naissance de la page. Un village ou un hameau lit les huit cases qui l'entourent.
+- **La ville** (`ville/`) : une porte par voie, le fleuve avec ses ponts et ses quais, les quais du port, des faubourgs le long des routes. Chaque quartier a sa graine : un quartier qui change ne redessine pas les autres.
+- **La société** (`ville/programme.ts`) : beaux quartiers et bas quartiers d'après les classes, quartiers de métier d'après les ressources, temples d'après les fois, quartier d'un peuple, friche d'un sac.
+- **Le village** (`ville/village.ts`), sous 500 âmes : des maisons le long des chemins, leur parcelle, des champs en lanières ; ni quartier ni mur.
+- **Les pièces** (`lieu/`) tiennent dans le bâtiment, la porte d'entrée côté rue, l'escalier au même endroit pour tout un étage. Elles se posent une par une, dans l'ordre de la page : une pièce ajoutée ne déplace jamais les autres (spec §12.6, point 4, mise à jour).
+- **Une page fixe sa place** : au premier lieu où l'on entre, la page de la ville note où se tient chacun de ses lieux (`settlement.places`).
+- **L'onglet Carte** range les pièces connues par étage, et montre ponts et quais.
+- **Aucune ville d'un monde déjà importé ne change** : elle n'a pas de `site`, donc garde l'ancien tirage, vérifié au bâtiment près contre le code d'avant. Il faut un monde neuf (ou le réimport de V5-14) pour voir le nouveau.
+
+**Mesuré sur Anteau** (681 villes, une sur deux dessinée). Aucun tirage raté ; 7 ms par ville en médiane, 150 au plus. La mer du bon côté dans les 50 villes où elle se dessine ; un pont dans 90 villes de fleuve sur 97 ; 132 voies sur 135 ont une porte à moins de 45° d'elles. Une auberge de sept pièces trouve toujours un bâtiment pour sa salle, et loge toutes ses pièces neuf fois sur dix.
+
+**Limites connues.** Une pièce qui n'a pas trouvé place garde un plan à elle, sans mur commun avec les autres (§12.6, point 6). Une petite ville fortifiée a peu de points où percer sa muraille : sa porte peut s'écarter de la route.
