@@ -131,7 +131,7 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-293](293-les-fonctions-tenues-dans-le-moteur.md) | ☑ | Opus | sans | Les fonctions tenues : un seul registre pour le personnage et les PNJ |
 | [V4-294](294-posseder-et-louer-un-bien.md) | ☑ | Opus | sans | Posséder un bien : acheter, louer, entretenir, hériter |
 | [V4-295](295-tenir-un-atelier-ou-une-echoppe.md) | ☐ | Opus | sans | Tenir un atelier ou une échoppe : produire, vendre, tenir ses comptes |
-| [V4-296](296-les-personnes-qu-on-emploie.md) | ☐ | Opus | sans | Les personnes qu'on emploie : embaucher, payer, former, perdre |
+| [V4-296](296-les-personnes-qu-on-emploie.md) | ☑ | Opus | sans | Les personnes qu'on emploie : embaucher, payer, former, perdre |
 | [V4-297](297-deleguer-une-fonction.md) | ☐ | Opus | sans | Déléguer : confier une fonction à quelqu'un et recevoir ses comptes |
 | [V4-298](298-gouverner-tenir-une-charge-publique.md) | ☐ | Opus | sans | Gouverner : tenir une charge publique, du conseil de ville au trône |
 | [V4-299](299-le-volet-mes-charges-et-les-ecrans-de-gestion.md) | ☐ | Sonnet | sans | Le volet « Mes charges » et les écrans de gestion : biens, commerce, personnes, compagnie |

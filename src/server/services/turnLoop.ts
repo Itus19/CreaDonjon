@@ -158,6 +158,7 @@ import { suivreLesEnfants } from "@/src/server/services/enfantsDuPersonnage";
 import { suivreLIntime } from "@/src/server/services/intime";
 import { repondreAuPouvoir, vivreSesDevoirs } from "@/src/server/services/devoirs";
 import { vivreLesCoutumes } from "@/src/server/services/coutumes";
+import { repondreDeSesGens } from "@/src/server/services/emploi";
 import { repondreDeSesBiens } from "@/src/server/services/biens";
 import { repondreAuCredit, vivreSesPrets } from "@/src/server/services/credit";
 import { vivreDeSesFonctions } from "@/src/server/services/fonctions";
@@ -2005,11 +2006,13 @@ async function appliquerLeTour(
         const logis = await repondrePourLeLogis(supabase, { ...qui, scene: maison.scene });
         // V4-294 — ce qu'il achète, loue ou vend, et ce qu'il répond à qui ne paie plus.
         const biens = await repondreDeSesBiens(supabase, { ...qui, scene: logis.scene });
+        // V4-296 — qui il embauche à la saison, renvoie, paie mieux ou moins.
+        const gens = await repondreDeSesGens(supabase, { ...qui, scene: biens.scene });
         // V4-387 — un enfant : en vouloir un, le nommer, le confier, renoncer.
-        const enfants = maison.faits.length + biens.faits.length === 0 ? await suivreLesEnfants(supabase, { ...qui, scene: biens.scene }) : { scene: biens.scene, faits: [] };
+        const enfants = maison.faits.length + biens.faits.length + gens.faits.length === 0 ? await suivreLesEnfants(supabase, { ...qui, scene: gens.scene }) : { scene: gens.scene, faits: [] };
         const intime = await suivreLIntime(supabase, { ...qui, scene: enfants.scene });
         scene = intime.scene;
-        faitsDeLaJustice.push(...maison.faits, ...logis.faits, ...biens.faits, ...enfants.faits, ...intime.faits);
+        faitsDeLaJustice.push(...maison.faits, ...logis.faits, ...biens.faits, ...gens.faits, ...enfants.faits, ...intime.faits);
         // V4-339 — les milieux de l'ombre : y être, s'y faire introduire, les couvrir ou les livrer.
         const milieux = await suivreLesMilieux(supabase, { ...qui, scene, lanceDesSorts: ctx.sheet.spellcasting !== undefined || ctx.sheet.grantedSpells.length > 0 });
         scene = milieux.scene;

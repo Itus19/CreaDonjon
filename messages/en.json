@@ -2692,6 +2692,10 @@
       "titre": "What you own",
       "gestes": { "acheter": "Buy", "vendre": "Sell", "louer": "Rent out", "reprendre": "Take back", "monter": "Raise the rent", "baisser": "Lower the rent", "usuel": "Usual rent", "soigner": "Better upkeep", "negliger": "Stop upkeep", "forgive": "Forgive the debt", "seize": "Seize the furniture", "evict": "Evict" }
     },
+    "gens": {
+      "titre": "Your people",
+      "gestes": { "embaucher": "Hire", "renvoyer": "Dismiss", "accorder": "Grant", "augmenter": "Pay more", "baisser": "Pay less", "menager": "Go easy", "presser": "Push harder" }
+    },
     "credit": {
       "titre": "What you owe",
       "gestes": { "rendre": "Pay back", "demander": "Ask who lends" }

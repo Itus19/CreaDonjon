@@ -71,6 +71,11 @@ export function refusDeLaLoi(e: Exigence): string {
       return e.rang === "ours" ? "Ici, la terre ne se vend qu'aux gens de la cité : rien n'est conclu." : "Ici, on ne vend de murs qu'à qui habite la ville depuis une saison : rien n'est conclu.";
     case "ne_se_vend_pas":
       return "Ici, les murs ne se vendent pas : rien n'est conclu.";
+    case "metier":
+      return "Ici, le métier est fermé : il faut d'abord y être reçu. Rien n'est conclu.";
+    case "droit":
+      if (e.droit === "trade") return "Ici, la loi ne laisse pas le personnage tenir d'affaire : rien n'est conclu.";
+      return "La loi du lieu ne laisse pas le personnage posséder ici : rien n'est conclu.";
     default:
       return "La loi du lieu ne laisse pas le personnage posséder ici : rien n'est conclu.";
   }
