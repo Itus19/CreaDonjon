@@ -337,7 +337,7 @@ async function donnerLeursFichesAuxVivantes(
     const entityId = p.pages[k]!;
     const archetype = ARCHETYPE_DE_FIGURE[f.role];
     const seed = deriveSeed(p.seed, "figure-pnj", f.id);
-    const fiche = await giveNpcSheet(supabase, { worldId: p.worldId, entityId, archetype, seed, callerId: p.userId });
+    const fiche = await giveNpcSheet(supabase, { worldId: p.worldId, entityId, archetype, seed, callerId: p.userId, vecu: { age: Math.max(0, p.map.world.presentYear - f.birthYear), peuple: f.cultureId } });
     if (!fiche.ok) console.error("Figure de l'histoire : la fiche allégée n'a pas pu naître", p.worldId, f.id, fiche.reason);
     const gear = await giveNpcGear(supabase, { worldId: p.worldId, entityId, archetype, seed, ville: f.siteId ? villes.get(f.siteId) : null, callerId: p.userId, butin: p.map.world.butin ?? "manual", eveils: p.map.world.eveils, figure: passeDeLaFigure(f, p.frise) });
     if (!gear.ok) console.error("Figure de l'histoire : l'équipement n'a pas pu naître", p.worldId, f.id);

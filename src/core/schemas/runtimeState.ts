@@ -2,6 +2,7 @@ import { z } from "zod";
 import { PREFERENCES_D_ORDRE } from "../rules/effetsSimultanes";
 import { CLE_DE_SUJET } from "../rules/conversation";
 import { zDateDeMort } from "../rules/relever";
+import { zPratiqueGardee } from "./pratique";
 import { CUNNING_STRIKES } from "./cunningStrikes";
 import { COUPS_BRUTAUX } from "./brutalStrikes";
 import { FRAPPES_DU_MOINE, TECHNIQUES_DU_MOINE } from "./techniquesDuMoine";
@@ -250,21 +251,11 @@ export const zRuntimeState = z.object({
     })
     .nullable()
     .optional(),
-  /**
-   * V5-20 (ADR 0223) — la pratique d'une entité sans classe : ses heures par compétence, jamais son niveau (règle 16) ;
-   * `day`, les heures déjà comptées dans la journée en cours. Facultatif (jsonb) : aucune migration.
-   */
-  practice: z
-    .object({
-      hours: z.record(z.string().min(1).max(240), z.number().finite().positive().max(1e15)),
-      day: z.object({ key: z.string().min(1).max(60), hours: z.number().min(0).max(24) }).optional(),
-      /** V5-28 : l'âge et le jour où ses années ont été comptées pour la dernière fois ; `hours`, ses heures ce jour-là (tare qui rouille). */
-      aged: z.object({ age: z.number().int().min(0).max(100_000), day: z.number().finite(), hours: z.record(z.string().min(1).max(240), z.number().finite().positive().max(1e15)).optional() }).optional(),
-    })
-    .optional(),
+  /** V5-20 (ADR 0223) — la pratique d'une entité sans classe. Facultatif (jsonb) : aucune migration. */
+  practice: zPratiqueGardee.optional(),
 });
 export type RuntimeState = z.infer<typeof zRuntimeState>;
-export type PratiqueGardee = NonNullable<RuntimeState["practice"]>;
+export type { PratiqueGardee } from "./pratique";
 
 export function defaultRuntimeState(): RuntimeState {
   return {
