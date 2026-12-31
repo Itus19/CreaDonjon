@@ -5,6 +5,7 @@ import { DEFAULT_ROAD_DANGER, ROAD_DANGERS, type RoadDanger } from "../voyage/im
 import { DEFAULT_DESTINY, DEFAULT_INTRIGUE_DENSITY, DESTINIES, INTRIGUE_DENSITIES, type Destiny, type IntrigueDensity } from "../intrigues/settings";
 import { PALIERS_DE_VIE, type PalierDeVie } from "../rules/servicesSrd";
 import { NATURE_NAMES, type NatureNames } from "../nature/reglages";
+import { lireDevoilements, type Devoilement } from "@/src/core/rules/monstresDevoiles";
 import { DEFAULT_RECIT, mergeRecit, parseRecit, zRecitPatch, type RecitSettings } from "./recit";
 
 /**
@@ -109,6 +110,8 @@ export interface CampaignTableSettings {
    * `public.end_own_turn` refuse alors la demande.
    */
   player_can_end_turn: boolean;
+  /** V4-463 : ce que la table voit de chaque monstre (clé de la fiche) ; absent : caché. */
+  monstres_devoiles: Record<string, Devoilement>;
 }
 
 /** Decides par l'auteur le 4 octobre : etats et inspiration au MJ, le reste a la joueuse. */
@@ -133,6 +136,7 @@ export const DEFAULT_TABLE_SETTINGS: CampaignTableSettings = {
   save_base: null,
   remote_plan_shown: false,
   player_can_end_turn: true,
+  monstres_devoiles: {},
 };
 
 /** Une campagne compte quelques PJ : la borne protège seulement la colonne d'une écriture démesurée. */
@@ -209,6 +213,7 @@ export function parseTableSettings(raw: unknown): CampaignTableSettings {
     remote_plan_shown: source.remote_plan_shown === true,
     // Seul un « false » écrit coupe le droit (même lecture que `end_own_turn`).
     player_can_end_turn: source.player_can_end_turn !== false,
+    monstres_devoiles: lireDevoilements(source.monstres_devoiles),
   };
 }
 
@@ -228,6 +233,7 @@ export function estEnReserve(settings: CampaignTableSettings, entityId: string):
 /** Applique un reglage partiel sur les reglages courants (route d'ecriture du MJ). */
 export function mergeTableSettings(current: CampaignTableSettings, patch: CampaignTableSettingsPatch): CampaignTableSettings {
   return {
+    monstres_devoiles: current.monstres_devoiles,
     inspiration_max: patch.inspiration_max ?? current.inspiration_max,
     play_style: current.play_style,
     players_level: patch.players_level ?? current.players_level,

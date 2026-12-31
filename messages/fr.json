@@ -248,6 +248,16 @@
     "maitrisesAccordees": "Accordées par une règle"
   },
   "regles": {
+    "devoilement": {
+      "titre": "Ce que la table voit",
+      "histoire": "Histoire",
+      "fiche": "Caractéristiques",
+      "texte": "Histoire à raconter à la table…",
+      "enregistre": "Enregistré.",
+      "erreur": "Non enregistré, réessayez.",
+      "cache": "Caché à la table.",
+      "visible": "Visible à la table."
+    },
     "creature": {
       "ca": "CA",
       "pv": "PV",

@@ -1,3 +1,5 @@
+import { devoilementsDuMonde } from "@/src/server/services/monstresDevoiles";
+import { DEVOILEMENT_CACHE, monstrePourLaTable, monstreVisible, type Devoilement } from "@/src/core/rules/monstresDevoiles";
 import "server-only";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -524,6 +526,10 @@ export interface RuleRefView {
 }
 
 export interface RuleEntryDetail {
+  /** V4-463 : l'histoire d'un monstre, écrite par le MJ (reçue par la table si dévoilée). */
+  histoire?: string;
+  /** V4-463 : les réglages de dévoilement, envoyés au MJ seulement. */
+  devoilement?: Devoilement;
   id: string;
   entryKey: string;
   entryType: EntryType;
@@ -1660,6 +1666,17 @@ export async function listRuleEntriesForWorld(
   return listEntriesInRulesetChain(supabase, rulesetId, locale);
 }
 
+/** V4-463 — la liste telle que la personne connectée peut la lire : sans les monstres encore cachés. */
+export async function listRuleEntriesForReader(supabase: TypedClient, worldSlug: string, locale: Locale): Promise<RuleEntrySummary[] | null> {
+  const entries = await listRuleEntriesForWorld(supabase, worldSlug, locale);
+  const world = await getWorldBySlug(supabase, worldSlug);
+  if (!entries || !world) return entries;
+  const user = await getAuthUser(supabase);
+  if (user && (await isWorldAdmin(supabase, { worldId: world.id, userId: user.id }))) return entries;
+  const { devoiles } = await devoilementsDuMonde(supabase, world.id);
+  return entries.filter((e) => e.entryType !== "monster" || monstreVisible(devoiles[e.key]));
+}
+
 export interface RawRuleEntryBlock {
   blockType: string;
   data: unknown;
@@ -2044,8 +2061,12 @@ export async function getRuleEntryPageData(
   // page comme pour la fenêtre (`/regles/[cle]/window`, lue aussi par la fiche
   // et le cahier du joueur).
   const user = await getAuthUser(supabase);
-  if (user && (await isWorldAdmin(supabase, { worldId: world.id, userId: user.id }))) return entry;
-  return ruleEntryForPlayer(entry);
+  const mene = Boolean(user) && (await isWorldAdmin(supabase, { worldId: world.id, userId: user!.id }));
+  if (entry.entryType !== "monster") return mene ? entry : ruleEntryForPlayer(entry);
+  // V4-463 : un monstre est caché à la table tant que le MJ ne l'a pas dévoilé.
+  const { campaignId, devoiles } = await devoilementsDuMonde(supabase, world.id);
+  if (mene) return campaignId ? { ...entry, devoilement: devoiles[entry.entryKey] ?? DEVOILEMENT_CACHE } : entry;
+  return monstrePourLaTable(ruleEntryForPlayer(entry), devoiles[entry.entryKey]);
 }
 
 /**

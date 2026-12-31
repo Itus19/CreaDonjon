@@ -1,3 +1,4 @@
+import { bullesPourLaPersonne } from "@/src/server/services/monstresDevoiles";
 import "server-only";
 import { blocSansLEnvers } from "@/src/core/worldgen/enversCache";
 import { referencesDeFiche } from "@/src/core/entities/referencesDeFiche";
@@ -457,7 +458,7 @@ export async function getPlayerEntityDetail(
   const { entityIds: citees, ruleKeys: referencedRuleKeys } = citedTargets(blocksWithTimelineCalendar);
   const [entityLookup, ruleRefsByKey] = await Promise.all([
     resolveVisibleCitedEntities(supabase, worldId, [...citees], userId),
-    resolveRuleRefPreviews(supabase, worldId, [...referencedRuleKeys], locale),
+    resolveRuleRefPreviews(supabase, worldId, [...referencedRuleKeys], locale).then((refs) => bullesPourLaPersonne(supabase, worldId, userId, refs)),
   ]);
 
   // V2.1-18 lot 2 — meme resolution que `getPublicEntityDetail`, avec le vrai
