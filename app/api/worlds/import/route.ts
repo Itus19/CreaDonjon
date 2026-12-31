@@ -34,6 +34,9 @@ export async function POST(request: NextRequest) {
       mode: parsed.data.mode,
       data: parsed.data.data,
       ...(parsed.data.worldSeed !== undefined ? { worldSeed: parsed.data.worldSeed } : {}),
+      ...(parsed.data.rulesetId ? { rulesetChoisi: parsed.data.rulesetId } : {}),
+      ...(parsed.data.calendar ? { calendar: parsed.data.calendar } : {}),
+      ...(parsed.data.reglages ? { reglages: parsed.data.reglages } : {}),
     });
     return NextResponse.json(result, { status: 201 });
   } catch (error) {
