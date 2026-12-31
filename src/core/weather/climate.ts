@@ -1,5 +1,7 @@
 import { z } from "zod";
 import type { Biome } from "../worldgen/biomes";
+import { seedForGame } from "../worldgen/gameSeed";
+import { zFront, type Front } from "./front";
 import { CLIMAT_DU_BIOME } from "../worldgen/climatDuBiome";
 
 /**
@@ -17,6 +19,8 @@ export type Climate = {
   /** Degrés, négatifs au sud : donne l'hémisphère et la saison des pluies sous les tropiques. */
   latitude: number;
   coastal: boolean;
+  /** V5-15 : où l'on est sous les fronts du monde ; absent, le lieu a son ciel à lui. */
+  front?: Front;
 };
 
 /**
@@ -38,6 +42,8 @@ export const zSettlementClimate = z.object({
    */
   anomaly_c: z.number().min(-10).max(10).optional(),
   drought: z.boolean().optional(),
+  /** V5-15 : la position du lieu sous les fronts du monde (`front.ts`). Absent d'une carte ou d'une partie d'avant : elle garde son ciel. */
+  front: zFront.optional(),
 });
 export type SettlementClimate = z.infer<typeof zSettlementClimate>;
 
@@ -78,5 +84,10 @@ export function climateOf(
   const rawAmplitude = imported.latitude === undefined ? normal.amplitude : Math.min(22, Math.max(1, 0.32 * Math.abs(latitude) - 1));
   const seasonalAmplitudeC = coastal ? rawAmplitude * COASTAL_DAMPING : rawAmplitude;
 
-  return { meanTempC, seasonalAmplitudeC, humidity, latitude, coastal };
+  return { meanTempC, seasonalAmplitudeC, humidity, latitude, coastal, ...(imported.front ? { front: imported.front } : {}) };
+}
+
+/** V5-15 — le même climat sous les fronts de cette partie : deux parties sur la même carte n'ont pas le même ciel (V3.2-90). */
+export function climatDeLaPartie(climate: Climate, graineDePartie: number): Climate {
+  return climate.front ? { ...climate, front: { ...climate.front, seed: seedForGame(graineDePartie, climate.front.seed) } } : climate;
 }

@@ -1,5 +1,6 @@
 import { SeededRng } from "../dice/rng";
 import type { Exposure, WeatherCue } from "../weather/perceived";
+import { VENT_DU_FR } from "../weather/front";
 import type { Weather } from "../weather/weather";
 import { deriveSeed } from "../worldgen/seed";
 import { CHAMPS_FR } from "@/src/i18n/plume/champsFr";
@@ -114,13 +115,13 @@ function nombreDit(n: number): string {
 }
 
 /** Ce que le temps donne à dire : dehors le ciel, dedans ce qui traverse les murs. La clé le désigne d'un tour à l'autre. */
-function ditDuTemps(meteo: NonNullable<SceneADire["meteo"]>, moment: MomentDuJour): { cle: string; symbole: Symbole; situation: Situation } | null {
+function ditDuTemps(meteo: NonNullable<SceneADire["meteo"]>, moment: MomentDuJour): { cle: string; symbole: Symbole; situation: Situation; cases?: Readonly<Record<string, string>> } | null {
   const { weather, exposure, cues } = meteo;
   const [percu] = cues;
   if (exposure !== "outdoor") return percu ? { cle: `percu-${percu}`, symbole: "temps.percu", situation: { percu } } : null;
   if (weather.precipitation !== "none") return { cle: `precipitation-${weather.precipitation}`, symbole: "temps.precipitation", situation: { precipitation: weather.precipitation } };
   if (weather.fog) return { cle: "brouillard", symbole: "temps.brouillard", situation: { brouillard: true } };
-  if (weather.wind === "wind" || weather.wind === "gale") return { cle: `vent-${weather.wind}`, symbole: "temps.vent", situation: { vent: weather.wind } };
+  if (weather.wind === "wind" || weather.wind === "gale") return { cle: `vent-${weather.wind}`, symbole: "temps.vent", situation: { vent: weather.wind, ...(weather.windFrom ? { vent_situe: true } : {}) }, ...(weather.windFrom ? { cases: { venu: VENT_DU_FR[weather.windFrom] } } : {}) };
   return { cle: `ciel-${moment === "nuit" ? "nuit" : "jour"}-${weather.sky}`, symbole: "temps.ciel", situation: { ciel: weather.sky } };
 }
 
@@ -245,7 +246,7 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
     ajouter("moment", { symbole: "moment", ...(arrivee ? { lien: { vers: arrivee.id, sorte: "simultane" as const } } : {}) });
     if (s.lumiere !== "bright" && !redirait({ lumiere: s.lumiere })) ajouter("lumiere", { symbole: "lumiere" });
   }
-  if (temps && !tempsDejaDit) ajouter("temps", { symbole: temps.symbole });
+  if (temps && !tempsDejaDit) ajouter("temps", { symbole: temps.symbole, ...(temps.cases ? { cases: temps.cases } : {}) });
   let presences: Element | null = null;
   if (s.entre) {
     if (s.reperes.length > 0 && !s.lieuVu?.dejaVu) ajouter("decor", { symbole: "decor", cases: { reperes: s.reperes.join(" ; ") } });

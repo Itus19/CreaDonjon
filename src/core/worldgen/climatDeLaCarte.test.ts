@@ -3,7 +3,9 @@ import { zMapGeometryBlockData, type MapGeometryBlockData } from "../schemas/blo
 import { azgaarToMapGeometry } from "./azgaar/geometry";
 import { azgaarToAbstractWorld, zAzgaarExport } from "./azgaar/import";
 import { petiteCarteClimat, petiteCarteDessinable } from "./azgaar/petiteCarte";
-import { climatDe, climatsDuLien, ETAPES_MAX, traceDuLien, ventDeLaLatitude, ventsDAzgaar } from "./climatDeLaCarte";
+import { climatDe, climatsDuLien, ETAPES_MAX, guesDuLien, traceDuLien, ventDeLaLatitude, ventsDAzgaar } from "./climatDeLaCarte";
+import { avecLesFronts, frontsDesVilles, versantDe } from "./frontsDeLaCarte";
+import type { WorldExport } from "../schemas/worldExport";
 
 const VENTS_1159 = [225, 45, 225, 315, 135, 315];
 
@@ -124,5 +126,77 @@ describe("climatsDuLien — les pays traversés", () => {
     const etapes = climatsDuLien(geo, { from: "a", to: "b", kind: "road", km: 1560 });
     expect(etapes).toHaveLength(ETAPES_MAX);
     expect([etapes![0].climate.mean_temp_c, etapes!.at(-1)!.climate.mean_temp_c]).toEqual([0, 39]);
+  });
+});
+
+describe("les fronts posés sur la carte (V5-15)", () => {
+  it("chaque ville reçoit son repère, le même front pour toutes", () => {
+    const geo = geometrie(carteAuClimat());
+    const fronts = [...frontsDesVilles(geo, 12).values()];
+    expect(fronts).toHaveLength(geo.sites.length);
+    expect(new Set(fronts.map((f) => f.seed))).toEqual(new Set([12]));
+  });
+
+  it("une carte importée avant les vents reste telle quelle, le monde source aussi", () => {
+    const geo = geometrie(carteAuClimat());
+    const site = geo.sites[0]!.id;
+    const monde = (g: MapGeometryBlockData) =>
+      ({
+        blocks: [
+          { blockType: "map_geometry", data: g },
+          { blockType: "generated_world", data: { world: { seed: 3, sites: [{ id: site, settlement: { biome: "taiga" } }] } } },
+          { blockType: "settlement", data: { siteId: site, biome: "taiga" } },
+        ],
+      }) as unknown as WorldExport;
+    const ancien = monde(geometrie(petiteCarteDessinable()));
+    expect(avecLesFronts(ancien)).toBe(ancien);
+    const source = monde(geo);
+    const avant = structuredClone(source);
+    const ne = avecLesFronts(source);
+    expect(source).toEqual(avant);
+    const front = (ne.blocks[2]!.data as { climate: { front: unknown } }).climate.front;
+    expect(front).toBeDefined();
+    expect((ne.blocks[1]!.data as { world: { sites: { settlement: { climate: { front: unknown } } }[] } }).world.sites[0]!.settlement.climate.front).toEqual(front);
+  });
+
+  /** Six pays de 25 km d'ouest en est ; une chaîne au troisième. */
+  const chaine = (mont = 80): MapGeometryBlockData => {
+    const six = <T,>(v: T) => Array.from({ length: 6 }, () => v);
+    const base = geometrie(carteAuClimat());
+    return {
+      ...base,
+      width: 60,
+      height: 10,
+      kmPerUnit: 2.5,
+      cells: { center: Array.from({ length: 6 }, (_, k) => [k * 100 + 50, 50]).flat(), vertices: Array.from({ length: 6 }, (_, k) => [k]), height: [25, 25, mont, 25, 25, 25], biome: six(6), state: six(null), water: six(0), temp: six(8), prec: six(30) } as MapGeometryBlockData["cells"],
+    };
+  };
+
+  it("à l'est d'une chaîne, un vent d'ouest est sec ; à l'ouest il monte et pleut ; le vent tourné, c'est l'inverse", () => {
+    const geo = chaine();
+    const [ouest, est] = [{ x: 150, y: 50 }, { x: 350, y: 50 }];
+    expect(versantDe(geo, est, 90)).toBeLessThan(-0.5);
+    expect(versantDe(geo, ouest, 90)).toBeGreaterThan(0.5);
+    expect(versantDe(geo, ouest, 270)).toBeLessThan(-0.5);
+    expect(versantDe(chaine(25), est, 90)).toBe(0);
+  });
+
+  it("un sentier passe à gué la rivière qu'il coupe, pas celle du bourg d'où il part", () => {
+    const geo = geometrie(carteAuClimat());
+    const [a, b] = geo.sites;
+    const lien = { from: a!.id, to: b!.id, kind: "trail" as const, km: 60 };
+    const autre = geo.sites.find((s) => s.id === "b-3")!;
+    const milieu = climatDe(geo, { x: (a!.x + b!.x) / 2, y: (a!.y + b!.y) / 2 });
+    const bout = climatDe(geo, a!)!.cellule;
+    expect(guesDuLien({ ...geo, rivers: [] }, lien)).toEqual([]);
+    expect(guesDuLien({ ...geo, rivers: [{ cells: [bout, milieu!.cellule], width: 1 }] as unknown as MapGeometryBlockData["rivers"] }, lien)).toEqual([]);
+    // Du nord-ouest (b-1) au sud-est (b-3), à vol d'oiseau, on passe par la cellule du milieu.
+    const biais = { ...lien, to: autre.id };
+    const passees = new Set(Array.from({ length: 21 }, (_, k) => climatDe(geo, { x: a!.x + ((autre.x - a!.x) * k) / 20, y: a!.y + ((autre.y - a!.y) * k) / 20 })!.cellule));
+    const entre = [...passees].find((c) => c !== bout && c !== climatDe(geo, autre)!.cellule)!;
+    const gues = guesDuLien({ ...geo, routes: [], rivers: [{ cells: [entre], width: 1 }] as unknown as MapGeometryBlockData["rivers"] }, biais);
+    expect(gues).toHaveLength(1);
+    expect(gues[0]).toBeGreaterThan(0);
+    expect(gues[0]).toBeLessThan(60);
   });
 });

@@ -4,7 +4,7 @@ import type { Database } from "@/src/types/database";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
 import { getCalendar } from "@/src/server/services/worlds";
-import { climateOf, DEFAULT_WORLD_CLIMATE } from "@/src/core/weather/climate";
+import { climatDeLaPartie, climateOf, DEFAULT_WORLD_CLIMATE } from "@/src/core/weather/climate";
 import { zRoomsBlockData, type RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
 import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
@@ -82,7 +82,7 @@ export async function loadWeatherContext(
   if (ciel) {
     const climate = zSettlementClimate.safeParse(ciel.climate ?? {});
     return {
-      climate: climateOf({ biome: ciel.biome as Biome, ...(climate.success ? { climate: climate.data } : {}) }, DEFAULT_WORLD_CLIMATE),
+      climate: climatDeLaPartie(climateOf({ biome: ciel.biome as Biome, ...(climate.success ? { climate: climate.data } : {}) }, DEFAULT_WORLD_CLIMATE), gameSeed),
       // La graine de la ville : en approchant, on marche sous le même ciel que celui qu'on y trouvera.
       seed: deriveSeed(seedForGame(gameSeed, ciel.seed), "meteo"),
       calendar,
@@ -96,7 +96,7 @@ export async function loadWeatherContext(
   }
 
   return {
-    climate: climateOf(settlement, DEFAULT_WORLD_CLIMATE),
+    climate: climatDeLaPartie(climateOf(settlement, DEFAULT_WORLD_CLIMATE), gameSeed),
     seed: settlement ? deriveSeed(seedForGame(gameSeed, settlement.seed), "meteo") : deriveSeed(gameSeed, "meteo", params.worldId, cityId ?? params.locationId),
     calendar,
     roomBlocks,

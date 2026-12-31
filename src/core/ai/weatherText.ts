@@ -1,5 +1,6 @@
 import type { Exposure, WeatherCue } from "../weather/perceived";
 import type { Precipitation, Sky, Weather, WeatherChange, Wind } from "../weather/weather";
+import { VENT_DU_FR } from "../weather/front";
 import { SEASON_LABELS_FR, type Season } from "../weather/season";
 
 /**
@@ -82,7 +83,7 @@ export function outsideWeatherLine(weather: Weather): string {
     PRECIPITATION[weather.precipitation] || null,
     weather.fog ? "brouillard" : null,
     SKY[weather.sky],
-    WIND[weather.wind],
+    weather.windFrom ? `${WIND[weather.wind]} ${VENT_DU_FR[weather.windFrom]}` : WIND[weather.wind],
     `${weather.temperatureC} °C`,
     weather.season ? SEASON[weather.season] : null,
   ]

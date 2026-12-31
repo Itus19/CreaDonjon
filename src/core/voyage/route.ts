@@ -3,7 +3,7 @@ import type { Itineraire } from "./itineraire";
 import type { Pace } from "./terrain";
 import type { TronconDeVoyage, Voyage } from "./etat";
 export { zTronconDeVoyage, zVoyage, type TronconDeVoyage, type Voyage } from "./etat";
-import { climatDeLEtape, etapeDuTroncon } from "./etapes";
+import { cielDuTroncon } from "./etapes";
 import { HEURES_DE_MARCHE, kmParHeureEnMer, extendedTravelDc, vitesseDuMoyen, type Moyen } from "./vitesse";
 
 /**
@@ -13,7 +13,7 @@ import { HEURES_DE_MARCHE, kmParHeureEnMer, extendedTravelDc, vitesseDuMoyen, ty
  * nuit, au premier imprévu ou à l'arrivée. Fonctions pures.
  */
 
-export type ArretDeRoute = "soir" | "nuit" | "imprevu" | "relais" | "arrivee";
+export type ArretDeRoute = "soir" | "nuit" | "imprevu" | "relais" | "ferme" | "arrivee";
 
 const enMinutes = (t: GameTime) => t.day * DAY_MINUTES + t.hour * 60 + t.minute;
 
@@ -84,6 +84,10 @@ export interface OptionsDuPas {
    * journée de voyage : 2 en haute altitude (`milieu.ts`), 1 sinon. Absent : 1.
    */
   facteurDeMarche?: (troncon: TronconDeVoyage, kmFaits: number) => number;
+  /** V5-15 — ce que la saison ferme devant soi sur ce tronçon : où (en km). La marche forcée n'y change rien. */
+  ferme?: (troncon: TronconDeVoyage, kmFaits: number, maintenant: GameTime) => number | null;
+  /** V5-15 — ce que le vent (en mer) ou la neige (au col) fait à la vitesse, à cette heure. Absent : 1. */
+  allure?: (troncon: TronconDeVoyage, kmFaits: number, maintenant: GameTime) => number;
 }
 
 /**
@@ -124,13 +128,20 @@ export function avancerLaRoute(voyage: Voyage, maintenant: GameTime, options: Op
       arret = "soir";
       break;
     }
+    const barriere = options.ferme?.(t, v.kmFaits, time) ?? null;
+    if (barriere !== null && barriere - v.kmFaits < 0.05) {
+      arret = "ferme";
+      break;
+    }
+    const kmh = t.kmh * (options.allure?.(t, v.kmFaits, time) ?? 1);
     const resteKm = t.km - v.kmFaits;
-    const pourFinir = Math.max(1, Math.ceil((resteKm / t.kmh) * 60));
+    const pourFinir = Math.max(1, Math.ceil((resteKm / kmh) * 60));
+    const jusquaLaBarriere = barriere === null ? 60 : Math.max(1, Math.ceil(((barriere - v.kmFaits) / kmh) * 60));
     // Une heure au plus, et jamais au-delà de la 8e heure de marche sans marche forcée.
     // V4-92 : en haute altitude, chaque heure de marche en compte deux pour la journée.
     const facteur = enMer ? 1 : Math.max(1, options.facteurDeMarche?.(t, v.kmFaits) ?? 1);
     const avantSoir = enMer || options.forcer ? 60 : Math.max(1, Math.ceil((HEURES_DE_MARCHE * 60 - v.minutesCeJour) / facteur));
-    const pas = Math.min(60, pourFinir, avantSoir, max - minutes);
+    const pas = Math.min(60, pourFinir, avantSoir, max - minutes, jusquaLaBarriere);
     time = advanceTime(time, pas);
     minutes += pas;
     const avant = v.minutesCeJour;
@@ -150,7 +161,7 @@ export function avancerLaRoute(voyage: Voyage, maintenant: GameTime, options: Op
       v = { ...v, index: v.index + 1, kmFaits: 0 };
     } else {
       const de = v.kmFaits;
-      v = { ...v, kmFaits: Math.min(t.km, de + (t.kmh * pas) / 60) };
+      v = { ...v, kmFaits: Math.min(t.km, barriere ?? t.km, de + (kmh * pas) / 60) };
       const etape = enMer || options.forcer ? null : (options.etape?.(t, de, v.kmFaits, v.minutesCeJour) ?? null);
       if (etape !== null) {
         v = { ...v, kmFaits: etape };
@@ -179,18 +190,10 @@ export function rythmeDuVoyage(voyage: Voyage): Pace | null {
   return voyage.troncons[voyage.index]?.rythme ?? null;
 }
 
-/**
- * V3.2-228 — le ciel de l'endroit où l'on est sur la route : la graine est celle
- * de la ville la plus proche sur le tronçon (en approchant, on marche sous le
- * ciel qu'on y trouvera). V5-9 : le biome et le climat sont ceux de l'endroit
- * quand la carte les dit, avec l'écart que l'histoire laisse à cette ville.
- */
+/** V3.2-228 — le ciel de l'endroit où l'on est sur la route (`cielDuTroncon`). */
 export function cielDeLaRoute(voyage: Voyage): { biome: string; climate?: Record<string, unknown>; seed: number } | null {
   const t = voyage.troncons[voyage.index];
-  if (!t?.ciel) return null;
-  const ville = voyage.kmFaits < t.km / 2 ? t.ciel.from : t.ciel.to;
-  const etape = etapeDuTroncon(t, voyage.kmFaits);
-  return etape ? { biome: etape.biome, climate: climatDeLEtape(etape, ville.climate), seed: ville.seed } : ville;
+  return t ? cielDuTroncon(t, voyage.kmFaits) : null;
 }
 
 /** V3.2-228 — la ville au bout du tronçon, si elle est à moins d'une heure de route. */

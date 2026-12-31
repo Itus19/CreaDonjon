@@ -1,5 +1,6 @@
 import { deriveSeed } from "../worldgen/seed";
 import type { Climate } from "./climate";
+import { bruitDuFront, directionDuVent, humiditeDuVersant, venuDe, type Rose } from "./front";
 import { seasonOf, type Season } from "./season";
 
 /**
@@ -11,6 +12,10 @@ import { seasonOf, type Season } from "./season";
  * Trois couches : la normale du jour (climat et saison), des perturbations
  * lisses de quelques jours (les fronts), puis la journée (courbe de
  * température, averses, brouillard du matin).
+ *
+ * V5-15 : quand le climat dit où l'on est sur la carte (`climate.front`), les
+ * mêmes couches se lisent sur le motif du monde, que le vent pousse ; sinon,
+ * chaque lieu tire les siennes.
  */
 
 export const SKIES = ["clear", "hazy", "cloudy", "overcast"] as const;
@@ -26,6 +31,8 @@ export type Weather = {
   sky: Sky;
   precipitation: Precipitation;
   wind: Wind;
+  /** V5-15 : d'où il vient ; absent sans fronts sur la carte, ou par temps calme. */
+  windFrom?: Rose;
   fog: boolean;
   /** Arrondi au degré. */
   temperatureC: number;
@@ -96,18 +103,21 @@ export function weatherAt(input: WeatherInput): Weather {
   if (!Number.isInteger(hour) || hour < 0 || hour > 23) throw new RangeError("L'heure va de 0 à 23");
   // Le temps continu, en jours : toutes les couches de bruit le lisent.
   const t = absoluteDay + hour / 24;
+  const { front: carte } = climate;
+  const bruit = (couche: string, frequence: number) => (carte ? bruitDuFront(carte, couche, t, frequence) : valueNoise(seed, couche, t * frequence));
 
   // 1. La normale du jour. phase 0 = cœur de l'hiver (cos = 1, le plus froid).
   const seasonal = phase === null ? 0 : Math.cos(TWO_PI * phase);
   const tropical = Math.abs(climate.latitude) < 23.5;
   // Sous les tropiques, la saison joue sur la pluie : sèche en hiver, humide en été.
-  const humidity = tropical && phase !== null ? Math.min(100, Math.max(0, climate.humidity * (1 - 0.7 * seasonal))) : climate.humidity;
+  const deSaison = tropical && phase !== null ? Math.min(100, Math.max(0, climate.humidity * (1 - 0.7 * seasonal))) : climate.humidity;
+  const humidity = carte ? humiditeDuVersant(deSaison, carte) : deSaison;
   const h = humidity / 100;
 
   // 2. Les fronts : une période de quatre jours environ.
-  const front = valueNoise(seed, "front", t / 4);
-  const cloud = clamp01(0.85 * front + 0.6 * h - 0.28 + 0.2 * (valueNoise(seed, "cloud", t * 2) - 0.5));
-  const anomaly = (valueNoise(seed, "temp", t / 5) - 0.5) * 10;
+  const front = bruit("front", 1 / 4);
+  const cloud = clamp01(0.85 * front + 0.6 * h - 0.28 + 0.2 * (bruit("cloud", 2) - 0.5));
+  const anomaly = (bruit("temp", 1 / 5) - 0.5) * 10;
 
   // 3. La journée : minimum vers 3 h, maximum vers 15 h, écrasé par les nuages et la mer.
   const dailyRange = 9 * (1 - 0.5 * h) * (climate.coastal ? 0.7 : 1) * (1 - 0.6 * cloud);
@@ -120,11 +130,11 @@ export function weatherAt(input: WeatherInput): Weather {
   // Pluie : seulement sous un ciel chargé, plus probable quand l'air est humide.
   // La nature se décide sur la température affichée, pour que l'écran ne montre jamais de la neige à 2 °C.
   const wetness = clamp01((cloud - 0.6) / 0.4);
-  const showers = valueNoise(seed, "rain", t * 3);
+  const showers = bruit("rain", 3);
   const raining = wetness > 0 && showers < wetness * (0.5 + 0.9 * h);
   let precipitation: Precipitation = "none";
   if (raining) {
-    const intensity = clamp01(wetness * 0.6 + 0.6 * (valueNoise(seed, "intensity", t * 4) - 0.4));
+    const intensity = clamp01(wetness * 0.6 + 0.6 * (bruit("intensity", 4) - 0.4));
     if (temperatureC < 0) precipitation = "snow";
     else if (temperatureC < 2) precipitation = intensity > 0.5 ? "snow" : "sleet";
     else if (intensity > 0.8 && temperatureC >= 20 && humidity >= 40) precipitation = intensity > 0.97 ? "hail" : "thunderstorm";
@@ -133,7 +143,7 @@ export function weatherAt(input: WeatherInput): Weather {
     else precipitation = "drizzle";
   }
 
-  const gust = clamp01(0.7 * valueNoise(seed, "wind", t / 2) + 0.35 * front + (climate.coastal ? 0.12 : 0) - 0.15);
+  const gust = clamp01(0.7 * bruit("wind", 1 / 2) + 0.35 * front + (climate.coastal ? 0.12 : 0) - 0.15);
   let wind: Wind = gust < 0.3 ? "calm" : gust < 0.6 ? "breeze" : gust < 0.85 ? "wind" : "gale";
   if (precipitation === "thunderstorm" && (wind === "calm" || wind === "breeze")) wind = "wind";
 
@@ -146,6 +156,7 @@ export function weatherAt(input: WeatherInput): Weather {
     sky,
     precipitation,
     wind,
+    ...(carte && wind !== "calm" ? { windFrom: venuDe(directionDuVent(carte, t)) } : {}),
     fog,
     temperatureC: temperatureC === 0 ? 0 : temperatureC,
     feel: feelOf(temperatureC),
