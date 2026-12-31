@@ -1,13 +1,13 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { app, BrowserWindow, Menu, session, shell, type MenuItemConstructorOptions, type WebContents } from "electron";
-import type { Message } from "../noyau/diagnostic";
+import { FONDS, type Etat } from "../noyau/ecran";
 import { destination, permissionAccordee } from "../noyau/navigation";
 import { noter } from "./journal";
 
 /** Les gestes de l'écran de démarrage : de simples liens, interceptés ici. La page n'a aucun accès à Node. */
-export type Geste = "reessayer" | "continuer" | "journal" | "quitter";
-const GESTES: ReadonlySet<string> = new Set<Geste>(["reessayer", "continuer", "journal", "quitter"]);
+export type Geste = "reessayer" | "continuer" | "passer" | "journal" | "quitter";
+const GESTES: ReadonlySet<string> = new Set<Geste>(["reessayer", "continuer", "passer", "journal", "quitter"]);
 
 /**
  * L'écran de démarrage, passé en `data:` : l'exécutable refuse à `file:` de
@@ -16,14 +16,22 @@ const GESTES: ReadonlySet<string> = new Set<Geste>(["reessayer", "continuer", "j
  * préfixe désigne donc toujours notre écran.
  */
 const DEMARRAGE = "data:text/html;charset=utf-8;base64,";
-const pageDeDemarrage = () => DEMARRAGE + readFileSync(join(__dirname, "..", "..", "pages", "demarrage.html")).toString("base64");
+/** Une illustration de l'app, tirée à chaque lancement. Sans elle, le fond reste uni. */
+function pageDeDemarrage(dossierDeLApp: string): string {
+  const image = join(dossierDeLApp, "public", "backgrounds", FONDS[Math.floor(Math.random() * FONDS.length)]!);
+  const fond = existsSync(image) ? `data:image/webp;base64,${readFileSync(image).toString("base64")}` : "";
+  const page = readFileSync(join(__dirname, "..", "..", "pages", "demarrage.html"), "utf8").replace("FOND_DE_DEMARRAGE", fond);
+  return DEMARRAGE + Buffer.from(page, "utf8").toString("base64");
+}
 const FOND = "#14181b";
 
 /** L'app locale, une fois démarrée. `null` : rien d'autre que l'écran de démarrage ne s'affiche. */
 let origine: string | null = null;
+let dossierDesPages = "";
 let auGeste: (geste: Geste) => void = () => undefined;
 
-export function brancher(gestes: (geste: Geste) => void): void {
+export function brancher(dossierDeLApp: string, gestes: (geste: Geste) => void): void {
+  dossierDesPages = dossierDeLApp;
   auGeste = gestes;
 }
 
@@ -78,7 +86,7 @@ export function creerFenetre(appoint = false): BrowserWindow {
     minWidth: 380,
     minHeight: 480,
     backgroundColor: FOND,
-    title: "CreaDonjon",
+    title: "Antre Nous",
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false },
   });
@@ -111,11 +119,11 @@ export function preparerSession(): void {
 }
 
 /** Montre l'écran de démarrage, à l'étape dite ou sur une panne. La page ne reçoit que du texte. */
-export async function montrerDemarrage(fenetre: BrowserWindow, etat: { etape: number; retard?: boolean } | { panne: Message }): Promise<void> {
+export async function montrerDemarrage(fenetre: BrowserWindow, etat: Etat): Promise<void> {
   if (fenetre.isDestroyed()) return;
   if (!fenetre.webContents.getURL().startsWith(DEMARRAGE)) {
     origine = null;
-    await fenetre.loadURL(pageDeDemarrage());
+    await fenetre.loadURL(pageDeDemarrage(dossierDesPages));
   }
   await fenetre.webContents.executeJavaScript(`montrer(${JSON.stringify({ ...etat, version: app.getVersion() })})`);
 }

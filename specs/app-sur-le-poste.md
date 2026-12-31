@@ -84,7 +84,7 @@ Mesurés sur la Surface de l'auteur (15,8 Go, i5-1145G7), LM Studio allumé. **L
 | Mémoire de la fenêtre, une partie solo ouverte | 0,5 Go au plus |
 | Première ouverture d'une page | 2 s au plus (hors appel d'IA) |
 | Taille de l'installateur | 250 Mo au plus |
-| Vérification de mise à jour | ne retarde jamais le démarrage ; abandon après 3 s sans réponse |
+| Vérification de mise à jour | avant l'ouverture ; abandon après 3 s sans réponse (ADR 0217) |
 | Fenêtre réduite ou cachée | aucun appel périodique (V3.2-243 à 245) |
 | Fermeture | aucun processus de l'app après 5 s |
 
@@ -96,7 +96,7 @@ Le temps d'un tour solo dépend surtout de l'IA et de la base en ligne : il se m
 
 - Chaque fusion sur `master` qui change l'app publie une version, étiquetée `vX.Y.Z` par l'action GitHub (ADR 0197). De la documentation ou des tests seuls ne publient rien.
 - Une action GitHub construit l'installateur sur une machine Windows et le dépose dans les « Releases » du dépôt (public). Elle n'utilise que le jeton fourni par GitHub.
-- Le poste compare sa version à la dernière publiée, propose, télécharge, vérifie l'intégrité, installe au redémarrage. Jamais de mise à jour forcée au milieu d'une partie.
+- Le poste compare sa version à la dernière publiée, télécharge, vérifie l'intégrité et installe dans l'écran de démarrage, avec « Jouer sans attendre » (ADR 0217). Jamais de mise à jour au milieu d'une partie.
 - **L'app et la base doivent s'entendre.** Le poste doit savoir si la base en ligne a reçu les migrations qu'il attend. V4-5 le lui apprend sans changer le schéma : il demande à la base ses dernières tables et colonnes, sans lire une ligne (`poste/src/noyau/temoins.ts`, ADR 0188).
 - L'exécutable n'est pas signé (un certificat est payant). La doc explique l'avertissement de Windows à l'installation.
 

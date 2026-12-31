@@ -19,7 +19,7 @@ Des fusions rapprochées sont groupées : pendant une publication, seule la dern
 
 ## Ce que voit la personne
 
-Une fois le jeu ouvert, l'app demande à GitHub s'il existe plus récent. Elle le propose, télécharge pendant qu'on joue, puis propose de redémarrer ; refuser installe à la fermeture. Sans Internet, ou si GitHub ne répond pas en trois secondes, elle ne dit rien et réessaie au prochain démarrage.
+À chaque lancement, l'écran de démarrage cherche une nouvelle version, la télécharge avec une barre d'avancement, l'installe et rouvre l'app, sans question (ADR 0217). « Jouer sans attendre » ouvre l'app tout de suite : le téléchargement continue et l'installation se fait à la fermeture. Sans Internet, si GitHub ne répond pas en trois secondes ou si le téléchargement échoue, l'app s'ouvre dans sa version actuelle.
 
 Sur le portail, la page Compte propose l'installateur de cette version aux personnes qui mènent une table ou jouent en solo (V4-7), dans l'heure qui suit la publication.
 
