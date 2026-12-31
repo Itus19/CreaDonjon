@@ -28,6 +28,7 @@ import { createCampaign, type CampaignSummary } from "@/src/server/services/camp
 import { listWorldPlayerCharacters } from "@/src/server/services/worldPlayerCharacters";
 import { getDisplayNamesForUsers } from "@/src/server/repos/activityJournal";
 import { listNextSessionsForCampaigns } from "@/src/server/repos/scheduling";
+import type { SourcesChoisies } from "@/src/core/rules/profil";
 import { copyRulesetForWorld, deleteRuleset, getRulesetById } from "@/src/server/repos/rules";
 import { drawGameSeed } from "@/src/core/worldgen/gameSeed";
 
@@ -252,7 +253,7 @@ export async function defaireLaNaissance(supabase: TypedClient, cree: { worldId?
  */
 export async function createWorldWithCampaign(
   supabase: TypedClient,
-  params: { ownerId: string; name: string; rulesetId: string; mode: "campaign" | "solo"; playStyle?: PlayStyle; worldSeed?: number; calendar?: CalendarConfigInput; reglages?: CampaignTableSettingsPatch }
+  params: { ownerId: string; name: string; rulesetId: string; mode: "campaign" | "solo"; playStyle?: PlayStyle; worldSeed?: number; calendar?: CalendarConfigInput; reglages?: CampaignTableSettingsPatch; sources?: SourcesChoisies }
 ): Promise<{ world: WorldSummary; campaign: CampaignSummary }> {
   const regles = await rulesetPourNouveauMonde(supabase, params.rulesetId, params.name);
   let world: WorldSummary | undefined;
@@ -268,6 +269,7 @@ export async function createWorldWithCampaign(
       // V3.2-90 : une partie solo a sa graine, saisie ou tirée ici au hasard.
       ...(params.mode === "solo" ? { worldSeed: params.worldSeed ?? drawGameSeed() } : {}),
       ...(params.reglages ? { reglages: params.reglages } : {}),
+      ...(params.sources ? { sources: params.sources } : {}),
     });
     // Un monde tout juste cree ne peut jamais avoir de campagne existante —
     // si cette branche est atteinte, c'est un bug ailleurs (cle generee deux

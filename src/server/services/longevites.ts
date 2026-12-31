@@ -43,6 +43,8 @@ export async function especesDuRuleset(supabase: TypedClient, ruleset?: string):
   const rulesetId = ruleset ?? base;
   if (!rulesetId) return [];
   const chaine = await walkRulesetChain(supabase, rulesetId);
+  // Un ruleset illisible s'arrête ici : ses langues sont gardées en mémoire pour qui a le droit de le lire.
+  if (chaine.length === 0) return [];
   const [fiches, parNiveau] = await Promise.all([listChainEntries(supabase, rulesetId, ["species"]), Promise.all(chaine.map((l) => listEntryLevelOverridesForRuleset(supabase, l.rulesetId)))]);
   const surcharges = parNiveau.flat();
   const retirees = new Set(surcharges.filter((o) => o.action === "disable_entry").map((o) => o.entry_key));

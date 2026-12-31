@@ -25,6 +25,8 @@ import { getRulesetById } from "@/src/server/repos/rules";
 import { claimableView, type ChooseStart } from "@/src/core/campaigns/claimable";
 import { listCampaigns, toSummary, type CampaignSummary } from "@/src/server/services/campaignSummary";
 import { getWorldOwnerId } from "@/src/server/repos/worlds";
+import { sourcesDuDepart } from "@/src/server/services/profilDuRuleset";
+import type { SourcesChoisies } from "@/src/core/rules/profil";
 import { createEntity, listEntities } from "@/src/server/services/entities";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { listEntityGrantsForEntityIds, type EntityGrantRow } from "@/src/server/repos/entityGrants";
@@ -85,8 +87,10 @@ export async function getCampaignRulesetOrigin(supabase: TypedClient, campaignId
  */
 export async function createCampaign(
   supabase: TypedClient,
-  params: { worldId: string; createdBy: string; name: string; rulesetId: string; mode: "campaign" | "solo"; playStyle?: PlayStyle; worldSeed?: number; sourceWorldId?: string; reglages?: CampaignTableSettingsPatch }
+  params: { worldId: string; createdBy: string; name: string; rulesetId: string; mode: "campaign" | "solo"; playStyle?: PlayStyle; worldSeed?: number; sourceWorldId?: string; reglages?: CampaignTableSettingsPatch; sources?: SourcesChoisies; sourcesCopiees?: SourcesChoisies | null }
 ): Promise<CampaignSummary | "world_already_has_campaign"> {
+  // V4-416 : une copie garde les sources de son monde ; ailleurs, le profil des règles et les choix de la personne.
+  const sources = params.sourcesCopiees !== undefined ? params.sourcesCopiees : await sourcesDuDepart(supabase, params.rulesetId, params.sources ?? {});
   const partyEntity = await createEntity(supabase, {
     worldId: params.worldId,
     createdBy: params.createdBy,
@@ -104,6 +108,7 @@ export async function createCampaign(
     ...(params.mode === "solo" && params.worldSeed !== undefined ? { world_seed: params.worldSeed } : {}),
     // V3.2-89 (ADR 0126) : et, si son monde est une copie, la trace de sa source.
     ...(params.mode === "solo" && params.sourceWorldId !== undefined ? { source_world_id: params.sourceWorldId } : {}),
+    ...(sources ? { sources } : {}),
   };
 
   const campaign = await insertCampaign(supabase, {

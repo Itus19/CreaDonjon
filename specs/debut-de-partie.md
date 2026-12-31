@@ -32,7 +32,7 @@ Le ruleset choisi a un **profil**, qui pose la source par défaut de chaque doma
 Correspondance avec les réglages existants, que les tickets gardent tels quels :
 
 - `langues` : `sans` = `langues: simple`, `regles` = `rules`, `monde` = `peoples`.
-- `prix` : `regles` = `services: simple`, `monde` = `services: alive`. Le prix des denrées selon l'abondance (V4-85) n'a pas de réglage aujourd'hui : V4-417 lui en donne un, lu par ce domaine, dont le défaut redonne le comportement actuel pour les parties déjà créées.
+- `prix` : `regles` = `services: simple`, `monde` = `services: alive`. Le prix des denrées selon l'abondance (V4-85) a son réglage à lui, `denrees` : `rules` (le prix du livre partout ; les lois d'un État et du MJ y valent toujours) ou `scarcity`, qui est aussi le défaut des parties déjà créées. Il précise le domaine, dont la source reste dite par `services`.
 - `objets` : le réglage `butin` de V4-404 (`manuel` = `regles`, `assemble` = `monde`).
 - `fois`, `magie` côté `monde`, `longevite` côté `monde` : pas encore de réglage ; chacun arrive avec son ticket et s'inscrit au registre.
 
@@ -59,7 +59,7 @@ Une partie créée avant V4-416 n'a pas de sources gardées : elle se lit avec c
 
 ## 4. Où c'est gardé
 
-- Les sources : `campaigns.table_settings.sources`, un objet `{ domaine: source }`. La colonne est du JSON : aucune migration. Les domaines fixés à la création sont absents du schéma d'écriture, comme la graine.
+- Les sources : `campaigns.table_settings.sources`, un objet `{ domaine: source }`. La colonne est du JSON : aucune migration. L'objet entier est absent du schéma d'écriture, comme la graine. Il ne garde que les écarts à la lecture d'une partie d'avant (§3) ; `langues` et `prix` n'y sont jamais, parce que leur propre réglage, changeable en jeu, dit déjà leur source. `sourcesDeLaPartie` (`src/core/rules/profil.ts`) lit le tout. Une copie de monde garde les sources de sa partie d'origine.
 - Chaque réglage garde son stockage d'aujourd'hui (réglages de table, carte du monde, calendrier). Le registre (V4-417) dit lequel.
 - Une longévité réglée est gardée sur le peuple du monde ; la fiche de l'espèce n'est jamais touchée (règle 18), et rien de dérivé n'est gardé (règle 16). Bornes et cran « sans âge » : `specs/histoire-du-monde.md` §22.6.
 

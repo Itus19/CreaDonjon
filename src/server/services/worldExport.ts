@@ -41,6 +41,8 @@ import { copyAssetToWorld } from "@/src/server/services/storage";
 import { listPartyEntityIdsForWorld, listPcEntityIdsForWorld } from "@/src/server/repos/campaigns";
 import { gameWorldCopy } from "@/src/core/worlds/gameWorldCopy";
 import { drawGameSeed } from "@/src/core/worldgen/gameSeed";
+import type { SourcesChoisies } from "@/src/core/rules/profil";
+import { sourcesDuMonde } from "@/src/server/services/profilDuRuleset";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -186,6 +188,8 @@ export interface ImportWorldParams {
   calendar?: CalendarConfigInput;
   /** V4-421 : les réglages de la partie, écrits avec sa campagne. */
   reglages?: CampaignTableSettingsPatch;
+  /** V4-416 : les sources de domaine choisies à l'écran, quand elles s'écartent du profil des règles. */
+  sources?: SourcesChoisies;
 }
 
 export interface ImportWorldResult {
@@ -223,6 +227,8 @@ interface OptionsDeCopie {
   copierImages?: (nouveauMondeId: string) => Promise<Map<string, string>>;
   /** V3.2-89/90 : la partie solo qui naît avec ce monde, sa graine et la trace de son monde source. */
   partie?: { worldSeed: number; sourceWorldId: string };
+  /** V4-416 : une copie qui garde ses règles garde les sources de la partie d'origine. */
+  sourcesCopiees?: SourcesChoisies | null;
 }
 
 interface MondeImporte extends ImportWorldResult {
@@ -275,6 +281,8 @@ async function remplirLeMonde(supabase: TypedClient, params: ImportWorldParams &
         ? { worldSeed: params.worldSeed ?? drawGameSeed() }
         : {}),
     ...(params.reglages ? { reglages: params.reglages } : {}),
+    ...(params.sources ? { sources: params.sources } : {}),
+    ...(params.sourcesCopiees !== undefined ? { sourcesCopiees: params.sourcesCopiees } : {}),
   });
   if (campaign === "world_already_has_campaign") {
     throw new Error("Le monde importé possède déjà une campagne : incohérence interne.");
@@ -468,6 +476,7 @@ async function copierMonde(
   reglages?: CampaignTableSettingsPatch
 ): Promise<ImportWorldResult> {
   let data = ajuste;
+  const sourcesCopiees = params.rulesFollow ? await sourcesDuMonde(supabase, params.worldId) : undefined;
   // Les blocs gardés, par leur id d'origine (`ref`), dans l'ordre de `data.blocks`.
   // Un export lu d'un monde donne toujours un `ref` à chaque bloc ; l'index reste aligné sur `copie.blockIds`.
   const sourceBlockIds = data.blocks.map((b) => b.ref ?? "");
@@ -499,6 +508,7 @@ async function copierMonde(
     rulesetId,
     ...(partie ? { partie } : {}),
     ...(reglages ? { reglages } : {}),
+    ...(sourcesCopiees !== undefined ? { sourcesCopiees } : {}),
     copierImages: async (nouveauMondeId) => {
       const correspondance = new Map<string, string>();
       for (const asset of aCopier) {
