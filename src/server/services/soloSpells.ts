@@ -77,6 +77,7 @@ import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
 import { aidesDuRituel, surPlace } from "@/src/server/services/lieuxDeMagie";
 import { ressourceQuiCanalise } from "@/src/core/rules/magie";
 import { rituelDemande } from "@/src/core/rules/lieuxDeMagie";
+import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { payerEnPoints, prixPour, refusDePayer, type RefusDePayer, type Rituel } from "@/src/server/services/magieDuMonde";
 import { lireLeSort, type PrixDUnSort, type SortDuRuleset } from "@/src/core/rules/recettes";
 import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
@@ -857,7 +858,7 @@ export async function castSoloSpell(
 
   // V5-32 : les points partent quand le sort part vraiment ; un sort forcé peut encore se briser et se retourner.
   if (enPoints && params.campaignId && params.dejaPaye !== true) {
-    const paye = await payerEnPoints(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, nom: spell.label, prix: enPoints.prix, rituel: enPoints.rituel });
+    const paye = await payerEnPoints(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, nom: spell.label, prix: enPoints.prix, rituel: enPoints.rituel, moteur: MOTEUR_DES_AFFLICTIONS });
     if ("refus" in paye) return { error: paye.refus };
     facts.push(...paye.faits);
     if (!paye.part) {

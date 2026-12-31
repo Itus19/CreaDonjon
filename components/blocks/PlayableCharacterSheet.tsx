@@ -30,6 +30,7 @@ import { SKILL_LABELS_FR } from "@/src/i18n/fr";
 import CharacterSheetHeader from "./CharacterSheetHeader";
 import ActionsTab, { type PreparedSpellView } from "./ActionsTab";
 import { activationsDeLaFiche } from "./activationsDeLaFiche";
+import { useGrimoire } from "@/components/blocks/useGrimoire";
 import MagieDuMonde from "./MagieDuMonde";
 import MagicTab, { type KnownSpellView } from "./MagicTab";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
@@ -215,6 +216,8 @@ export default function PlayableCharacterSheet({
     objetsMagiques,
   } = useCharacterSheetContext(worldSlug, character, inventory, spellcasting, effetsPortes, remote?.sheet.attunementSlots === null);
   const sheet = ficheDuJeu(calculee, remote?.sheet);
+  // V5-42 : ce que coûtent ses sorts quand la magie vient du monde, relu après chaque geste, tant qu'Actions est ouvert.
+  const grimoire = useGrimoire({ entityId, campaignId, actif: sheet.magieDuMonde === true && tab === "actions" && (spellcasting?.known.length ?? 0) > 0, relireQuand: remote });
   const t = useTranslations("creation");
   const aRappeler = rulesetPret ? choixOuverts(remainingChoices, openChoices, character.choices) : [];
 
@@ -244,7 +247,7 @@ export default function PlayableCharacterSheet({
   }, [spellcasting, spellChips, spellLevels]);
 
   const preparedConnus: PreparedSpellView[] = sortedKnownSpells
-    .filter((s) => s.known.ref.kind === "rule" && (spellcasting?.prepared ?? []).includes(s.known.ref.key))
+    .filter((s) => s.known.ref.kind === "rule" && (sheet.magieDuMonde || (spellcasting?.prepared ?? []).includes(s.known.ref.key)))
     .map((s) => ({ ref: s.known.ref, label: s.label, level: s.level }));
   // Les sorts toujours préparés d'une aptitude (sous-classe) se lancent aussi depuis l'onglet Actions.
   const preparedAccordes: PreparedSpellView[] = sheet.grantedSpells
@@ -851,6 +854,7 @@ export default function PlayableCharacterSheet({
 
             {tab === "actions" && (
               <ActionsTab
+                {...(sheet.magieDuMonde ? { grimoire, sortsAccordes: sheet.grantedSpells.map((g) => g.key) } : {})}
                 worldSlug={worldSlug}
                 busy={busy}
                 advantage={advantage}

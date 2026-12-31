@@ -5,7 +5,7 @@ import type { Locale } from "@/src/i18n/request";
 import { competencesDeLAtelier, type CompetenceDeMagie } from "@/src/core/rules/atelierDeMagie";
 import type { Effort } from "@/src/core/rules/composer";
 import { renfortDuLieu } from "@/src/core/rules/lieuxDeMagie";
-import { affinage, lireLeSort, recetteDuSort } from "@/src/core/rules/recettes";
+import { affinage, lireLeSort, nombresDeLaRecette, recetteDuSort } from "@/src/core/rules/recettes";
 import { rulesetOuvertA } from "@/src/server/repos/rules";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { surPlace } from "@/src/server/services/lieuxDeMagie";
@@ -33,6 +33,9 @@ export interface SortDuGrimoire {
   points: number;
   affine: 0 | 1 | 2;
   effort: Effort;
+  /** V5-42 : le bonus d'attaque et le DD de ce sort, d'après les compétences qu'il engage, là où l'on est. */
+  attaque: number;
+  dd: number;
   competences: { nom: string; niveau: number }[];
   trouvePar?: string;
 }
@@ -65,6 +68,7 @@ export async function atelierDeMagieVu(supabase: TypedClient, p: { entityId: str
     const prix = sort && prixPour(ctx, sort);
     if (!fiche || !sort || !prix) return [];
     const trouvePar = sort.casting.recipe?.found_by;
+    const nombres = nombresDeLaRecette(c.lecteur, prix.skills);
     return [{
       key,
       nom: ctx.ruleNameByKey[key] ?? key,
@@ -72,6 +76,8 @@ export async function atelierDeMagieVu(supabase: TypedClient, p: { entityId: str
       points: prix.points,
       affine: affinage(recetteDuSort(c.catalogue, sort).cost, c.magie!.recettes[key] ?? 0),
       effort: prix.effort,
+      attaque: nombres.attackBonus,
+      dd: nombres.saveDc,
       competences: prix.skills.map((k) => ({ nom: nomDe.get(k) ?? k, niveau: c.lecteur.propres[k] ?? 0 })),
       ...(trouvePar ? { trouvePar } : {}),
     }];

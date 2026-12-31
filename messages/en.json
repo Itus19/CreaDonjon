@@ -7740,7 +7740,15 @@
     "sansNom": "Name this spell to search for it.",
     "trouve": "{sort} is found. It enters the spellbook.",
     "manque": "The spell slips away.",
-    "melangeAppris": "These two elements give: {nom}."
+    "melangeAppris": "These two elements give: {nom}.",
+    "selonCompetences": "1d20 + the spell's skills",
+    "aForcer": "to force, Will {dd}",
+    "payeEnPoints": "paid in points",
+    "plusDePoints": "Not enough magic points: resting restores them.",
+    "horsDAtteinte": "This spell is too far beyond what the character masters.",
+    "sortsConnus": "Known spells",
+    "petitsSorts": "Small spells",
+    "grandsSorts": "Other spells"
   },
   "liens": {
     "etats": {

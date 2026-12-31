@@ -2,8 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getLocale } from "next-intl/server";
 import { guardSheetActionRoute } from "@/lib/characterActions/routeGuard";
 import { castSpellSchema } from "@/lib/characterActions/schemas";
-import { castSpell } from "@/src/server/services/characterActions";
+import { castSpell, resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { annonceDeTeleportation } from "@/src/server/services/teleportationTable";
+import { payerALaTable, REFUS_DE_PAYER_FR } from "@/src/server/services/magieDuMonde";
+import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { lumiereDuLanceurEnPlace } from "@/src/server/services/combatPerception";
@@ -24,11 +26,17 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const { supabase, userId, entityId, body } = guard;
 
   const locale = (await getLocale()) as Locale;
+  // V5-42 : la magie du monde se paie en points avant de partir ; forcé et brisé, le sort ne part pas.
+  const fiche = await resolveCharacterActionContext(supabase, entityId, body.campaignId, locale);
+  const paye = fiche && (await payerALaTable(supabase, { ctx: fiche, campaignId: body.campaignId, callerId: userId, cle: body.spellKey, locale, moteur: MOTEUR_DES_AFFLICTIONS }));
+  if (paye && "refus" in paye) return NextResponse.json({ error: REFUS_DE_PAYER_FR[paye.refus] }, { status: 409 });
+  if (paye && !paye.part) return NextResponse.json({ faits: paye.faits }, { status: 200 });
   const result = await castSpell(supabase, {
     entityId,
     campaignId: body.campaignId,
     spellKey: body.spellKey,
-    slotLevel: body.slotLevel,
+    slotLevel: paye ? paye.niveau : body.slotLevel,
+    ...(paye ? { free: true } : {}),
     critical: body.critical,
     ...(body.convertTo ? { convertirEn: body.convertTo } : {}),
     actorUserId: userId,
@@ -46,7 +54,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const callerIsGm = campaign ? await isWorldAdmin(supabase, { worldId: campaign.worldId, userId }) : false;
     const tp = result.teleport;
     const annonce = await annonceDeTeleportation(supabase, { campaignId: body.campaignId, entityId, entityName: tp.lanceur, cause: tp.nom, porteeM: tp.range_m, decrit: tp.to === "described", compagnons: tp.companions, callerIsGm, regle: body.spellKey, userId });
-    return NextResponse.json({ ...result, ...(annonce ? { annonces: [annonce] } : {}) }, { status: 200 });
+    return NextResponse.json({ ...result, ...(annonce ? { annonces: [annonce] } : {}), ...(paye ? { faits: paye.faits } : {}) }, { status: 200 });
   }
-  return NextResponse.json(result, { status: 200 });
+  return NextResponse.json({ ...result, ...(paye ? { faits: paye.faits } : {}) }, { status: 200 });
 }
