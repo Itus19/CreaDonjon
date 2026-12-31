@@ -140,6 +140,7 @@ const LECTURES: Partial<Record<FaitNarrable["sorte"], Lecture>> = {
   gages_finis: (f): Lu[] => (f.acteur ? [{ symbole: "pc_gages_finis", ordre: 11, poids: 8, situation: { issue: f.issue ?? null }, noms: { qui: accordableDe(f.acteur) } }] : []),
   // Un loyer payé ne se raconte pas ; un mois dû, ou la porte, se dit avec ses chiffres.
   logis: (f): Lu[] => (f.texte && f.issue !== "reussite" ? [{ texte: f.texte, ordre: 11, poids: 8 }] : []),
+  logis_choisi: (f): Lu[] => (f.texte ? [{ texte: f.texte, ordre: 1, poids: INDISPENSABLE }] : []),
   nouvelle_apprise: (f): Lu[] => (f.texte ? [{ symbole: "pc_nouvelle", ordre: 12, poids: 8 }, { texte: f.texte, ordre: 13, poids: 8 }] : []),
   nouvelle_annoncee: () => [{ symbole: "pc_annonce", ordre: 12, poids: INDISPENSABLE }],
 };

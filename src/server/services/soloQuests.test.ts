@@ -25,10 +25,16 @@ const patchs: { entityId: string; patch: unknown }[] = [];
 const echanges: unknown[] = [];
 let quetesDuMonde: Record<string, unknown>[] = [];
 let amitie: number | undefined = undefined;
+let metierDeMira = "artisan";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignById: async () => ({ id: "c", mode: "solo", gm_user_id: "u" }) }));
-vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene }));
+vi.mock("@/src/server/repos/sceneStates", () => ({
+  getSceneState: async () => scene,
+  putSceneState: async (_s: unknown, p: { state: unknown }) => {
+    scene = p.state;
+  },
+}));
 vi.mock("@/src/server/repos/sessions", () => ({
   listJournalDesQuetes: async () => journal,
   nextEventSeq: async () => 10,
@@ -41,6 +47,7 @@ vi.mock("@/src/server/repos/blocks", () => ({
   getBlockById: async () => bloc,
   listBlocksByTypeForEntities: async () => [{ entity_id: "pj", data: { classes: [{ level: 2 }] } }],
   listBlocksOfTypeForWorld: async () => quetesDuMonde,
+  listBlocksByTypesForEntities: async () => [{ entity_id: MIRA, block_type: "personality", data: { __v: 1, poles: [], motive: null, routine: metierDeMira } }],
 }));
 vi.mock("@/src/server/repos/aiProposals", () => ({
   insertAiProposal: async (_s: unknown, p: { kind: string; targetEntityId: string | null }) => {
@@ -183,6 +190,30 @@ describe("cocherDansLaQuete", () => {
     expect(evenements[0]).toMatchObject({ quest_change: { from: "in_progress", to: "succeeded", objective_ids: ["o1"] }, quest_before: { block_id: BLOC, data: rapporter }, others_inventory_before: [{ entity_id: "pj", inventory: sac }] });
     expect(patchs).toEqual([{ entityId: "pj", patch: { xp: 100 } }]);
     expect(echanges).toEqual([{ give: [], receive: [{ kind: "coins", coin: "gp", amount: 10 }] }]);
+  });
+
+  it("V4-351 : ce que le donneur ne peut pas payer reste dû, et se garde dans la scène ; au réglage simple, tout est payé", async () => {
+    sac = { __v: 1, items: [] };
+    const promise = { ...rapporter, rewards: [{ id: "r2", text: "9000 po", grant: { kind: "coins" as const, coin: "gp", amount: 9_000 } }] };
+    const enVille = (services: boolean) => ({
+      ...sceneAvec([MIRA]), time: { day: 3, hour: 10, minute: 0 },
+      life: {
+        locationId: "l", placeType: "inn", workers: [], agenda: [], regime: null, computed: [], news: [],
+        settlement: { __v: 1, seed: 7, siteId: "port", population: 3_000, zone: "bourg", wealth: "correcte", biome: "grassland", peoples: [], trades: [], history_present: { stability: 0.5, famine: null, epidemic: null, refugees: 0, war: null, ...(services ? { services: { wealth: 1, food: 1, labour: 1, skilled: 1 } } : {}) } },
+      },
+    });
+    scene = enVille(false);
+    await cocher(promise);
+    expect(echanges).toEqual([{ give: [], receive: [{ kind: "coins", coin: "gp", amount: 9_000 }] }]);
+    expect(scene).not.toHaveProperty("maisons");
+    echanges.length = 0;
+    scene = enVille(true);
+    const r = await cocher(promise);
+    const dette = (scene as { maisons: Record<string, { dettes: { cause: string; due: boolean; resteCp: number; nom: string }[] }> }).maisons.pj!.dettes[0]!;
+    expect(dette).toMatchObject({ cause: "reward", due: false, nom: "Mira" });
+    const recu = (echanges as { receive: { coin: string; amount: number }[] }[]).flatMap((e) => e.receive).reduce((n, l) => n + l.amount * { cp: 1, sp: 10, ep: 50, gp: 100, pp: 1_000 }[l.coin]!, 0);
+    expect(recu + dette.resteCp).toBe(900_000);
+    expect(r).toMatchObject({ ok: true, fait: expect.stringContaining("doit encore") });
   });
 
   it("une quête déjà réussie ne se recoche pas : la récompense n'est remise qu'une fois", async () => {

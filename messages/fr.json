@@ -2629,6 +2629,16 @@
       "jour": "Jour {jour}",
       "plusAncien": "Plus ancien"
     },
+    "logis": {
+      "titre": "Te loger",
+      "quartier": "Quartier",
+      "rent": "Au mois",
+      "lodger": "Chambre",
+      "own": "Acheter",
+      "regler": "Régler",
+      "partir": "Partir",
+      "ecrire": "Écrire : « {phrase} »"
+    },
     "maison": {
       "titre": "Ta maison",
       "gestes": {
