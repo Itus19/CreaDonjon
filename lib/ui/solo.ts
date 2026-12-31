@@ -118,6 +118,12 @@ export function ficheAAfficher<T>(entree: { calculee: T; rulesetPret: boolean; r
   return entree.serveur;
 }
 
+/**
+ * V5-27 — sans classes, la fiche se lit sur les heures de pratique, que seul le
+ * serveur connaît : la sienne remplace celle que le navigateur calcule.
+ */
+export const ficheDuJeu = <T extends { competences?: unknown }>(calculee: T, serveur: T | null | undefined): T => (serveur?.competences ? serveur : calculee);
+
 const CLES_JAUGES: (keyof JaugesBande)[] = [
   "ac", "hpCurrent", "hpMax", "pctPv", "level", "exhaustion", "pctEpuisement",
   "chargeKg", "capaciteKg", "pctCharge", "encombre", "xpDansNiveau", "xpVersSuivant", "pctXp", "aTerre", "mort",

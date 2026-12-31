@@ -301,10 +301,10 @@ Un sort à 1 point est **gratuit** quand ses deux compétences atteignent 5.
 | Points de vie, états, positions, zones | le combat | existe |
 | Objets, portes, serrures | réparer, ouvrir, verrouiller, briser | existe |
 | Lieux, voyages, plans | téléportation, portails | existe |
-| Ce qu'une personne porte, passages dissimulés | voir à travers, trouver ce qui est caché | à brancher sur Révéler |
-| Attitude, psyché, secrets des PNJ | charmer, apaiser existent ; lire les pensées | à créer |
-| Ce que chaque PNJ sait du personnage | effacer un souvenir | à créer |
-| Météo | pluie, brouillard, foudre | à créer |
+| Ce qu'une personne porte, passages dissimulés | voir à travers, trouver ce qui est caché | existe (V5-40) |
+| Attitude, psyché, secrets des PNJ | charmer, apaiser existent ; lire les pensées | existe (V5-40) |
+| Ce que chaque PNJ sait du personnage | effacer un souvenir | existe (V5-40) |
+| Météo | dégager, pluie, brouillard, orage | existe (V5-40) |
 | Horloge et calendrier | figer, vieillir, remonter d'un round ; au-delà, des points de retour du monde | à créer, lourd |
 | Prix et denrées | transmuter, faire pousser | à créer |
 | Population et lieux d'une région | catastrophe | à créer |
@@ -381,5 +381,5 @@ Ils s'inscrivent au **registre** de V4-417, dans les domaines de `specs/debut-de
 
 - Le nom définitif des règles (« Règles CreaDonjon » en attendant).
 - Tous les chiffres *(à régler)*.
-- Les écrans : la fiche sans classe, la création, l'atelier de sorts, le grimoire, la fin de séance du MJ. Chacun passe par des esquisses avant tout code.
+- Les écrans : la fiche sans classe, la création, la fin de séance du MJ (l'atelier de sorts et le grimoire : V5-33). Chacun passe par des esquisses avant tout code.
 - Les listes elles-mêmes, que l'auteur retouche dans son ruleset.

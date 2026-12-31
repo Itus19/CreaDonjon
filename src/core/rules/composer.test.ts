@@ -7,6 +7,7 @@ import { composer, contrecoup, effortDuSort, melangeCache, plafondDuSort, zCompo
 import { runEffectList } from "./effectList";
 import { heuresPour } from "./pratique";
 import { CLES_DE_POUVOIR, niveauDuCout, pouvoirDe } from "./pouvoirsMagiques";
+import { spellSummary } from "./spellCast";
 import { effectsV1ToV2 } from "./spellForm";
 import { parseFormula } from "../formula";
 
@@ -53,7 +54,7 @@ describe("V5-31 — composer", () => {
   it("chaque pouvoir qui se joue donne une fiche de sort valide, sur chaque forme qu'il admet", () => {
     for (const pouvoir of CLES_DE_POUVOIR) {
       const p = pouvoirDe(pouvoir);
-      const base = { intention: `i-${p.verbe}`, elements: ["e-tout"], pouvoir, tranches: 2, etat: p.besoins?.includes("etat") ? ETAT_D_ESSAI : undefined, metres: p.besoins?.includes("metres") ? 6 : undefined, niveau: 3, ordre: "flee" };
+      const base = { intention: `i-${p.verbe}`, elements: ["e-tout"], pouvoir, tranches: 2, etat: p.besoins?.includes("etat") ? ETAT_D_ESSAI : undefined, metres: p.besoins?.includes("metres") ? 6 : undefined, niveau: 3, ordre: "flee", ciel: "storm" };
       if (p.manque) {
         expect(refus(base)).toEqual({ raison: "brique_absente", ticket: p.manque });
         continue;
@@ -69,6 +70,20 @@ describe("V5-31 — composer", () => {
         expect(r.sort.cout).toBeGreaterThanOrEqual(1);
       }
     }
+  });
+
+  it("voir à travers ne laisse aucune sauvegarde ; les pensées et les souvenirs se défendent par la Volonté ; le ciel dure (V5-40)", () => {
+    const sort = (pouvoir: string, plus: Record<string, unknown> = {}) => {
+      const p = pouvoirDe(pouvoir as Parameters<typeof pouvoirDe>[0]);
+      return faire({ intention: `i-${p.verbe}`, elements: ["e-tout"], pouvoir, duree: p.dure ? "hour" : "instant", ...plus } as Parameters<typeof faire>[0]);
+    };
+    const effets = (s: ReturnType<typeof sort>) => JSON.stringify(s.effects);
+    expect(effets(sort("see_through"))).not.toContain("saving_throw");
+    for (const p of ["read_mind", "forget"]) expect(effets(sort(p))).toMatch(/"saving_throw".*"wis"/);
+    expect(effets(sort("weather", { ciel: "fog" }))).toContain('"sky":"fog"');
+    expect(spellSummary(zEffectsBlockData.parse(sort("see_through").effects)).genre).toBe("probe");
+    expect(spellSummary(zEffectsBlockData.parse(sort("weather", { ciel: "fog" }).effects)).genre).toBe("world");
+    expect(spellSummary(zEffectsBlockData.parse(sort("forget").effects)).genre).toBe("save");
   });
 
   it("chaque réglage se paie, et le détail le dit", () => {

@@ -101,6 +101,7 @@ import { sensDe, type ZoneDeCombat } from "@/src/core/rules/deplacementForce";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { aurasMagiquesAPortee } from "@/src/server/services/spellDetection";
 import { finDEffetsSolo, releverSolo, revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
+import { espritsTouches } from "@/src/server/services/sortsSurLEsprit";
 import { leMondeRepondEnSolo } from "@/src/server/services/mondeRepondAuxSortsSolo";
 import { serverRng } from "@/src/server/services/rng";
 import { evaluate } from "@/src/core/formula/evaluate";
@@ -1228,6 +1229,9 @@ export async function castSoloSpell(
         } else if (ligne && debout) facts.push(`${cible.label} n'a plus de Réaction : pas de fuite.`);
       }
     }
+    // V5-40 : les pensées lues et le souvenir effacé, chez qui a raté sa sauvegarde ; joués une fois le tour écrit (`espritDuTour`).
+    const esprits = espritsTouches(resolus, (id) => cibles.find((c) => c.id === id)?.label ?? id);
+    if (esprits.length > 0) detail.esprit = esprits;
     // V4-114 (C18) : l'ordre imposé (Injonction, Suggestion, Confusion) est un effet posé sur la ligne de combat du porteur,
     // que le tour des PNJ lit avant son but de combat. Hors combat, il n'y a pas de tour à prendre : le récit le raconte.
     const conduites = poses.filter((a) => a.conduct);
@@ -1389,16 +1393,18 @@ export async function castSoloSpell(
       // La durée part avec le tour : la boucle tient le sort ouvert dans la scène et redit les auras tant qu'il dure.
       detail.detect = { auras: auras.length, rounds: spell.durationRounds };
     }
-  } else if ((spell.genre === "raise" || spell.genre === "end_effect") && params.campaignId) {
+  } else if ((spell.genre === "raise" || spell.genre === "end_effect" || spell.genre === "probe") && params.campaignId) {
     // V4-112 (C17, C20) : l'exécuteur résout l'effet avec les nombres du lanceur (PV rendus, niveau d'emplacement,
     // bonus d'incantation) ; le service lit la cible et le noyau tranche (`verdictDeRelevee`, `dissiper`).
     const visee = cibles[0] ?? null;
-    if (spell.genre === "raise" && !visee) return { error: "spell_needs_target" };
+    if (spell.genre !== "end_effect" && !visee) return { error: "spell_needs_target" };
     const cibleId = visee?.id ?? ctx.entityId;
     cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false, jeu: { casterId: ctx.entityId, cibles: [{ id: cibleId, etat: { conditions: [], features: [], numbers: {} } }] } });
     if ("error" in cast) return { error: spellError(cast.error) };
     facts.push(`${who} lance ${spell.label}${visee ? ` sur ${visee.label}` : ""}.`);
     const label = visee?.label ?? who;
+    // V5-40 : ce que le sort lit ou efface se joue une fois le tour écrit (`espritDuTour`).
+    if (spell.genre === "probe") detail.esprit = espritsTouches(cast.jeu?.effects ?? [], () => label);
     for (const e of cast.jeu?.effects ?? []) {
       if (e.action === "raise_dead") {
         const releve = await releverSolo(supabase, { campaignId: params.campaignId, spellKey: spell.key, casterId: ctx.entityId, spellLabel: spell.label, targetId: cibleId, targetLabel: label, resolu: e });

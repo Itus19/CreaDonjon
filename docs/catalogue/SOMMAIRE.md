@@ -33,7 +33,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `ouverture` | Scène d'ouverture | ChoixOuverture.tsx | 2 |
 | `depart-solo` | Départ d'une partie solo : étapes et personnages tirés | PlayerShell.tsx (CoquilleSoloHorsJeu) · ChooseCharacterScreen.tsx · ContenuCartePersonnageTire.tsx · V3.2-205, 206 | 6 |
 
-## Fiche.dc.html (219 Ko, 28 sections)
+## Fiche.dc.html (221 Ko, 29 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -43,6 +43,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `jets` | Boutons de jet | InventoryPanel.tsx (ActionButton) · ActionsTab.tsx | 10 |
 | `fiche-courte` | Fiche courte d'une règle | components/rules/FicheCourte.tsx (BoutonInfo · FicheCourte) · V4-164 | 5 |
 | `source-de-magie` | Source de magie (V4-134) | components/blocks/SourceDeMagie.tsx · MagicTab.tsx · lib/ui/sourceDeMagie.ts | 4 |
+| `atelier-de-sorts` | Atelier de sorts et grimoire (V5-33) | components/blocks/MagieDuMonde.tsx · ComposerUnSort.tsx · lib/ui/atelierDeMagieApi.ts | 3 |
 | `choix-rouverts` | Choix rouverts par le repos | components/blocks/ChoixRouverts.tsx | 4 |
 | `icones-des` | Icônes de dés | components/shared/DieIcon.tsx | 4 |
 | `nom-table` | Nom pour la table (AG-12) | app/m/…/f/[entitySlug]/EditEntityForm.tsx (en-tête de la fiche, sous les alias) | 3 |

@@ -10,6 +10,7 @@ const MANQUE: Readonly<Record<Besoin, string>> = {
   metres: "la distance",
   niveau: "la force de la magie à défaire",
   ordre: "l'ordre à donner",
+  ciel: "le temps à appeler",
 };
 
 export function refusDeComposerFr(r: RefusDeComposer): string {
