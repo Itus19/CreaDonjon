@@ -165,6 +165,8 @@ export const CRANS_DES_LIEUX_PROFONDS = ["rares", "ordinaires", "nombreux"] as c
 export const CRANS_DE_LETALITE = ["mesuree", "monde"] as const;
 /** Un niveau vidé le reste, ou se repeuple après une année, après une saison. */
 export const CRANS_DE_REPEUPLEMENT = ["jamais", "lent", "vif"] as const;
+/** V4-358 (§32.5) — aucune énigme, une à un niveau sur trois, une par niveau. */
+export const CRANS_DES_ENIGMES = ["aucune", "quelques", "nombreuses"] as const;
 
 /** V4-349 — le réglage de monde des services (ADR 0208). */
 export const CRANS_DES_SERVICES = ["simple", "alive"] as const;
@@ -217,6 +219,8 @@ export const zAbstractWorld = z
     letalite: z.enum(CRANS_DE_LETALITE).optional(),
     /** V4-357 — quand un niveau vidé se repeuple ; absent : jamais. */
     repeuplement: z.enum(CRANS_DE_REPEUPLEMENT).optional(),
+    /** V4-358 — les énigmes des lieux profonds ; absent : aucune. */
+    enigmes: z.enum(CRANS_DES_ENIGMES).optional(),
     /** V4-375 — chaque peuple a sa langue, et l'on ne se comprend pas partout ; absent : tout le monde se comprend. V4-380 : l'histoire ne le lit que pour sa couche des langues. */
     langues: z.enum(CRANS_DE_LANGUES).optional(),
     /** V4-274 — les personnes rencontrées : `figees` (absent), des photographies ; `vivantes`, leur vie avance à chaque saison. L'histoire ne le lit pas. */

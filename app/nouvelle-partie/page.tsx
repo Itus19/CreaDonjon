@@ -24,9 +24,10 @@ export default async function NouvellePartiePage({ searchParams }: { searchParam
   const mondeInitial = demande.success && mondes.some((m) => m.id === demande.data) ? demande.data : null;
   // AG-18 : bases officielles puis rulesets de la personne, jamais les copies propres à un autre monde (comme l'accueil).
   const rulesetsCreation = (rulesets ?? []).filter((r) => r.is_official_base || r.copied_from_ruleset_id === null).map((r) => ({ id: r.id, name: r.name, is_official_base: r.is_official_base }));
+  const parDefaut = (rulesets ?? []).find((r) => r.is_official_base && r.base_system === "dnd_srd_52")?.id ?? rulesetsCreation[0]?.id ?? null;
   return (
     <div className="h-dvh overflow-y-auto px-4 py-6 font-sans">
-      <NouvellePartie rulesets={rulesetsCreation} mondes={mondes} graineInitiale={drawGameSeed()} mondeInitial={mondeInitial} />
+      <NouvellePartie rulesets={rulesetsCreation} rulesetParDefaut={parDefaut} mondes={mondes} graineInitiale={drawGameSeed()} mondeInitial={mondeInitial} />
     </div>
   );
 }

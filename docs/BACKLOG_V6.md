@@ -1,7 +1,7 @@
 # Backlog V6 — La refonte graphique
 
 **Version :** 1.0 — 30 décembre 2026
-**Ouvert à la demande de l'auteur** (fil « Auditer l'interface et son esthétique »). **Il ne démarre pas avant la fin du backlog V5**, sauf demande de l'auteur. Deux tickets n'attendent rien : V6-18 (la vitesse) et V6-19 (les petits défauts).
+**Ouvert à la demande de l'auteur** (fil « Auditer l'interface et son esthétique »). **Il vient en dernier** (choix de l'auteur, 31 décembre) : il ne démarre pas avant la fin du backlog V5, pour que tous les écrans existent quand on les redessine et qu'aucun ne soit oublié. D'ici là, un écran nouveau reste simple, et son ticket l'ajoute à la carte des écrans (V6-5). Deux tickets n'attendent rien : V6-18 (la vitesse) et V6-19 (les petits défauts).
 
 ## La cible
 

@@ -98,9 +98,10 @@ Le pilier le plus en retard est la durée, et il ne dépend pas du modèle d'IA.
 6. Le moteur donne à raconter (V4-21 à 24, V4-26).
 7. Tenir la durée : toutes les règles de D&D 2024 jouables, classe par classe, sous-classes de l'auteur comprises ; puis la mémoire de l'histoire et la variété.
 
-**Ensuite**
-- **V5, le hors ligne** (`docs/BACKLOG_V5.md`) : c'est l'étape C, la base embarquée dans l'app, sans Docker, puis l'échange des sauvegardes et le wiki de la table hors ligne. La base en ligne devient le portail des joueurs et le nuage des sauvegardes.
-- **Les règles personnelles** de l'auteur : un ruleset hérité du ruleset officiel (règle 18), quand le solo D&D 2024 tient.
+**Ensuite** (rangé le 31 décembre 2026 : trois backlogs, pas de V7)
+- **Le V4 se ferme** : il termine la simulation, la plume du moteur, le butin assemblé et le socle du début de partie, et ne reçoit plus de thème.
+- **V5, le jeu s'agrandit** (`docs/BACKLOG_V5.md`) : les règles personnelles de l'auteur (sans classes, `specs/regles-sans-classes.md`) et la carte du monde à la pièce, en parallèle ; puis les images du monde ; puis le hors ligne, l'étape C (la base embarquée dans l'app, sans Docker, l'échange des sauvegardes, le wiki de la table hors ligne). Toute idée nouvelle y entre.
+- **V6, la refonte graphique** (`docs/BACKLOG_V6.md`) : en dernier, écran par écran, quand tous les écrans existent.
 
 - **Un monde neuf à chaque partie** (but à long terme de l'auteur) : une carte générée et des siècles d'histoire émergente, avec des mœurs qui dérivent et s'influencent, des crises aux réponses multiples, des langues de nommage, des classes et des institutions, l'intime et la violence des sociétés (V4-35 à 52), et des traits qui suivent les peuples (V4-32 à 34). Après le récit et les règles jouables.
 

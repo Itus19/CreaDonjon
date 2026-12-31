@@ -1,5 +1,6 @@
 import { laLangue } from "@/src/i18n/languesFr";
 import { MOTIF_FR } from "@/src/i18n/cultureFr";
+import type { Mecanisme } from "@/src/core/rules/mecanismes";
 import type { Batisseur, SigneDeLOccupant, TraceDeLaChute } from "@/src/core/worldgen/history/donjons/batisseurs";
 import type { Alerte } from "@/src/core/worldgen/history/donjons/danger";
 import type { AuFond, Besoin } from "@/src/core/worldgen/history/donjons/ecologie";
@@ -105,6 +106,18 @@ const TRACE_DE_COMPAGNIE = {
   morts: "Des corps équipés pour l'aventure, une plaque au cou.",
 } as const;
 
+/** V4-358 : un mécanisme d'énigme, tel qu'on le voit en entrant. */
+export const MECANISME_FR: Readonly<Record<Mecanisme, { nom: string; vue: string }>> = {
+  key_lock: { nom: "Une serrure", vue: "Une seule serrure, et des clés pendues ailleurs, chacune avec un nom." },
+  lever_order: { nom: "Des leviers", vue: "Des leviers sortent du mur, sous des plaques gravées. Ils tiennent en place une fois tirés." },
+  weight_plate: { nom: "Une dalle", vue: "Une dalle s'enfonce un peu sous le doigt. À côté, douze pains de plomb, tous de cinq kilos." },
+  symbol_match: { nom: "Des roues", vue: "Des roues de pierre, qui montrent chacune un signe à la fois." },
+  light_beam: { nom: "Un miroir", vue: "Quatre vasques à huile, un miroir sur un pivot, et quatre figures gravées en face." },
+  water_level: { nom: "Des vannes", vue: "Un bassin gradué, une année gravée à chaque cran, et trois vannes : une petite, une moyenne, une grande." },
+  password: { nom: "Une porte qui écoute", vue: "Un pavillon de bronze sort du mur, à hauteur de bouche." },
+  offering: { nom: "Une table d'offrande", vue: "Une table de pierre, creusée en son milieu." },
+};
+
 /** V4-357 : ce que garde le fond, pour le MJ et le récit, jamais dit avant d'y être. */
 export const FOND_FR: Readonly<Record<AuFond, string>> = {
   buried_ruler: "La personne qu'on a enterrée là, et sa garde.",
@@ -138,11 +151,13 @@ export const TRESOR_FR: Readonly<Record<SourceDeTresor, string>> = {
   lost_company: "l'équipement d'une compagnie perdue",
 };
 
+type CeQueLeJourMontre = Pick<NiveauVivant, "alerte" | "traces" | "groupes"> & { enigme?: Pick<NonNullable<NiveauVivant["enigme"]>, "salle" | "mecanisme" | "cles"> | null };
+
 /** Ce qui va avec la énième salle d'un genre dans le niveau. */
 const enieme = (liste: readonly string[], numero: number): string | undefined => liste[Math.min(numero, liste.length) - 1];
 
 /** Ce qu'on voit d'une salle ; les pièces de V4-43 gardent leur texte. `dites` : une trace ou un signe se dit une fois par niveau. */
-function vueDeLaSalle(s: Salle, portes: Niveau["portes"], entree: boolean, dites: Set<string>, vivant: Pick<NiveauVivant, "alerte" | "traces" | "groupes"> | null): string {
+function vueDeLaSalle(s: Salle, portes: Niveau["portes"], entree: boolean, dites: Set<string>, vivant: CeQueLeJourMontre | null): string {
   const uneFois = (phrase: string): string => {
     if (dites.has(phrase)) return "";
     dites.add(phrase);
@@ -159,6 +174,8 @@ function vueDeLaSalle(s: Salle, portes: Niveau["portes"], entree: boolean, dites
     entree && vivant?.alerte ? ALERTE_FR[vivant.alerte] : "",
     entree && vivant?.traces.some((t) => t.portes) ? TRACE_DE_COMPAGNIE.portes : "",
     s.role === "trial" && vivant?.traces.some((t) => t.perdue) ? TRACE_DE_COMPAGNIE.morts : "",
+    vivant?.enigme?.salle === s.id ? MECANISME_FR[vivant.enigme.mecanisme].vue : "",
+    vivant?.enigme?.cles === s.id && !s.etat.videe ? "Des clés pendent à un clou, chacune avec un nom." : "",
     s.motif ? `Partout, le même signe : ${MOTIF_FR[s.motif]}.` : "",
     s.grave ? `Des mots sont gravés, dans ${laLangue(s.grave)}.` : "",
     ...(s.etat.laisse ?? []).map((x) => `On y a laissé : ${x.qty > 1 ? `${x.label} (${x.qty})` : x.label}.`),
@@ -174,7 +191,7 @@ function vueDeLaSalle(s: Salle, portes: Niveau["portes"], entree: boolean, dites
  * lisent comme n'importe quelle pièce. `vivant` (V4-357) ajoute ce que le jour
  * montre : le signe du danger, le passage d'une compagnie.
  */
-export function piecesDuNiveau(n: Niveau, vivant: Pick<NiveauVivant, "alerte" | "traces" | "groupes"> | null = null): Room[] {
+export function piecesDuNiveau(n: Niveau, vivant: CeQueLeJourMontre | null = null): Room[] {
   const dites = new Set<string>();
   return n.salles.map((s, k): Room => {
     const texte = s.batisseur ? SALLES_FR[s.batisseur] : null;

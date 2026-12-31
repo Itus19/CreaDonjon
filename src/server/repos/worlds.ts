@@ -448,11 +448,18 @@ export async function deleteWorldRow(supabase: TypedClient, worldId: string): Pr
 
 export async function insertWorld(
   supabase: TypedClient,
-  params: { ownerId: string; name: string; slug: string }
+  params: { ownerId: string; name: string; slug: string; calendar?: Json; defaultRulesetId?: string }
 ): Promise<WorldSummary> {
   const { data, error } = await supabase
     .from("worlds")
-    .insert({ owner_id: params.ownerId, name: params.name, slug: params.slug })
+    .insert({
+      owner_id: params.ownerId,
+      name: params.name,
+      slug: params.slug,
+      // V4-421 : le calendrier et les règles naissent avec le monde, dans la même écriture.
+      ...(params.calendar !== undefined ? { calendar: params.calendar } : {}),
+      ...(params.defaultRulesetId !== undefined ? { default_ruleset_id: params.defaultRulesetId } : {}),
+    })
     .select(WORLD_SUMMARY_COLUMNS)
     .single();
   if (error) throw new Error(error.message);

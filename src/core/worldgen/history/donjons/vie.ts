@@ -7,6 +7,7 @@ import type { LieuDAventure } from "../lieuxAventure";
 import { contenuDuLieu, type Occupant } from "../pagesDesLieux";
 import { alerteDuRang, dangerDuNiveau, indiceDuNiveau, pense, rangDuPersonnage, type Alerte, type Danger } from "./danger";
 import { besoinDuGroupe, fondDuLieu, groupesDuNiveau, rapportEntre, type AuFond, type Besoin, type Groupe, type OccupantVivant, type Rapport } from "./ecologie";
+import { autresChemins, enigmeDuNiveau, type AutreChemin, type Enigme } from "./enigmes";
 import { avecLesEcarts, niveauDe, type Niveau } from "./niveau";
 import { profondeurDe } from "./profondeur";
 import { apresLaFuite, repeuplementDuNiveau, tracesDesCompagnies, type Alentour, type Passage, type TraceDeCompagnie } from "./retour";
@@ -37,6 +38,8 @@ export interface NiveauVivant {
   artefacts: Artefact[];
   fond: AuFond | null;
   traces: TraceDeCompagnie[];
+  /** V4-358 : l'énigme dont la porte est encore fermée, et tout ce qui l'ouvre autrement. */
+  enigme: (Enigme & { chemins: AutreChemin[] }) | null;
 }
 
 export function niveauVivant(p: {
@@ -88,6 +91,10 @@ export function niveauVivant(p: {
   // Qui tenait le niveau est parti avec ce qu'il gardait ; un trésor caché, il ne l'avait pas trouvé.
   const emporte = partis.has(`n${rang}-g0`);
   const videe = new Set(niveau.salles.filter((s) => s.etat.videe).map((s) => s.id));
+  const enigme = enigmeDuNiveau(lieu, tire, p);
+  const fermee = enigme !== null && niveau.liens.some((l) => l.acces === "closed" && l.salles.every((k) => enigme.porte.includes(niveau.salles[k]!.id)));
+  // Le mécanisme dont le piège est parti ne fait plus que revenir à zéro.
+  const piegeParti = ecarts.some((e) => e.kind === "trap" && e.room === enigme?.salle);
   return {
     niveau,
     danger,
@@ -97,5 +104,6 @@ export function niveauVivant(p: {
     artefacts: profondeur > 1 && niveau.fond ? contenu.artefacts : [],
     fond: profondeur > 1 && niveau.fond ? (fondDuLieu(lieu, contenu, resume)?.quoi ?? null) : null,
     traces,
+    enigme: enigme && fermee ? { ...enigme, piege: piegeParti ? null : enigme.piege, chemins: autresChemins(niveau, enigme, groupes) } : null,
   };
 }

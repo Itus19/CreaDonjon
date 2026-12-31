@@ -6258,7 +6258,7 @@
       "graineAide": "Same seed and same starting world: same people, same starting weather. It can't change once the game starts.",
       "retirer": "Reroll",
       "regles": "Ruleset",
-      "reglesSource": "The copied world's rules.",
+      "reglesSource": "The rules are those of the copied world: they follow it.",
       "source": "Starting world",
       "sourceVierge": "A blank world",
       "sourceCopie": "Copy of one of your worlds",
@@ -6443,6 +6443,8 @@
       "intro": "Everything has a default: you can start right away, and everything can change mid-game, except the seed and the starting world.",
       "lancer": "Start the game",
       "lancement": "Starting…",
+      "reessayer": "Try again",
+      "echec": "The game was not created, and nothing was kept: {raison}",
       "retour": "◁ Home",
       "erreur": "The game couldn't be created."
     },
