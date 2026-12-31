@@ -44,3 +44,17 @@ describe("ajouterRetouchesAuPlan", () => {
     expect(ecritures).toMatchObject([{ spaces: { "@lieu": [{ kind: "remove", id: "x" }, { kind: "add", id: "recit-bougie" }] } }]);
   });
 });
+
+describe("V5-13 — le tirage sous lequel un lieu est retouché", () => {
+  const dansSonBatiment = () =>
+    ajouterRetouchesAuPlan({} as SupabaseClient<Database>, { locationId: "taverne", spaceKey: "@lieu", edits: [bougie], callerId: "u", changeSource: "user", scene: { locationId: "taverne", batiment: { locationId: "taverne", w: 12, d: 9, street: "south" } } });
+
+  it("se note à la première retouche, et ne change plus", async () => {
+    await dansSonBatiment();
+    expect(creations).toMatchObject([{ data: { tirage: 2 } }]);
+    // Un lieu retouché du temps de l'ancien tirage le garde.
+    blocPlan = { id: "b", version: 3, display: {}, data: { __v: 1, spaces: { "@lieu": [{ kind: "remove", id: "x" }] } }, visibility_level: "gm", visibility_scope_id: null };
+    await dansSonBatiment();
+    expect(ecritures[0]).not.toHaveProperty("tirage");
+  });
+});

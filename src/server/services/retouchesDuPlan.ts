@@ -1,7 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { DEFAULT_SPACE_PLAN_BLOCK_DATA, withEdit, zSpacePlanBlockData, type PlanEdit, type SpacePlanBlockData } from "@/src/core/worldgen/spacePlanEdits";
+import type { SceneState } from "@/src/core/rules/scene";
+import { aDesRetouches, DEFAULT_SPACE_PLAN_BLOCK_DATA, withEdit, zSpacePlanBlockData, type PlanEdit, type SpacePlanBlockData } from "@/src/core/worldgen/spacePlanEdits";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { createBlockWithData, updateBlockContent } from "@/src/server/services/blocks";
 
@@ -14,9 +15,11 @@ type TypedClient = SupabaseClient<Database>;
  */
 export async function ajouterRetouchesAuPlan(
   supabase: TypedClient,
-  p: { locationId: string; spaceKey: string; edits: readonly PlanEdit[]; callerId: string; changeSource: "user" | "ai" },
+  p: { locationId: string; spaceKey: string; edits: readonly PlanEdit[]; callerId: string; changeSource: "user" | "ai"; /** V5-13 : la scène, qui dit si les pièces du lieu suivent son bâtiment. */ scene?: Pick<SceneState, "locationId" | "batiment"> },
 ): Promise<{ ok: true } | { ok: false; reason: "forbidden" | "conflict" }> {
-  const ajoute = (data: SpacePlanBlockData) => p.edits.reduce((acc, e) => withEdit(acc, p.spaceKey, e), data);
+  // V5-13 : la première retouche dit sous quel tirage elle est posée ; les suivantes le gardent.
+  const auBatiment = p.scene?.batiment?.locationId === p.locationId;
+  const ajoute = (data: SpacePlanBlockData) => p.edits.reduce((acc, e) => withEdit(acc, p.spaceKey, e), auBatiment && !aDesRetouches(data) ? { ...data, tirage: 2 as const } : data);
   const [bloc] = await listBlocksByTypesForEntities(supabase, [p.locationId], ["space_plan"]);
   if (bloc) {
     const lu = zSpacePlanBlockData.safeParse(bloc.data);

@@ -314,6 +314,8 @@ Une case de champ nourrit donc de 50 à 80 personnes : un hectare et demi par t�
 
 La contrée rend à la ville ce que son plan ignore aujourd'hui : de quel côté est la mer, par où entre et sort le fleuve, dans quelles directions partent les liens. Le plan de ville le reçoit en entrée (V5-13) au lieu de tirer la côte au hasard. Les portes regardent les voies ; un bourg-pont a son pont.
 
+**Fait (V5-13).** Le site s'écrit une fois sur la page de la ville (`settlement.site` : `sea`, `river`, `roads`, des directions en degrés, 0 au nord), à l'import ou à la naissance de la page. **C'est lui qui choisit le tirage** : une ville sans site garde l'ancien plan au bâtiment près ; une ville qui en a un suit sa carte et sa société. Un réimport doit donc l'écrire, et une ville qui en reçoit un change de plan. Avant cela, ses lieux ont leur place notée dans `settlement.places` (ADR 0222, point 5) : un point en mètres depuis le centre et l'enveloppe du bâtiment. Sous 500 âmes, sans mur ni citadelle, c'est un village.
+
 ### 12.5 Les retouches
 
 Un seul type de bloc, `map_edits`, réservé au MJ, pour les trois paliers du haut. Sa forme :
@@ -341,10 +343,10 @@ Un seul type de bloc, `map_edits`, réservé au MJ, pour les trois paliers du ha
 
 **La règle.**
 
-1. **Le besoin** d'un lieu : la somme des surfaces minimales de ses pièces fermées (le bas de la fourchette de leur gabarit), plus 15 % pour les murs et les passages.
-2. **Le choix du bâtiment** : dans les quartiers voulus, d'abord ceux dont la surface, comptée sur trois étages au plus, couvre le besoin ; à défaut le plus grand libre. L'ordre de création des pages reste la règle entre deux lieux.
+1. **Le besoin** d'un lieu : la somme des surfaces minimales de ses pièces fermées (le bas de la fourchette de leur gabarit), plus 15 % pour les murs et les passages au sol, et 60 % sur l'ensemble : des pièces ne pavent jamais tout un étage (mesuré sur Anteau).
+2. **Le choix du bâtiment** : dans les quartiers voulus, d'abord ceux dont la surface, comptée sur trois étages au plus, couvre le besoin et dont le rectangle loge la salle ; à défaut le plus grand libre. L'ordre de création des pages reste la règle entre deux lieux.
 3. **L'enveloppe** : le rectangle orienté qui tient dans l'empreinte. Le nombre d'étages est le besoin divisé par sa surface, de un à trois ; une cave s'y ajoute si le bloc en nomme une.
-4. **La découpe** : la pièce ouverte au public (salle commune, nef, boutique) au rez-de-chaussée, côté rue ; le reste par tranches alternées, à proportion des surfaces voulues. Chaque pièce reçoit ainsi une largeur et une profondeur, **données** à `drawSpacePlan` au lieu d'être tirées.
+4. **La découpe** : la pièce ouverte au public (salle commune, nef, boutique) au rez-de-chaussée, côté rue ; les autres se posent une par une, dans l'ordre de la page, dans le plus petit reste qui leur suffit : une pièce ajoutée en cours de partie ne déplace jamais celles qu'on a visitées (V5-13 ; l'idée d'abord, des tranches alternées, redistribuait tout l'étage). Chaque pièce reçoit ainsi une largeur et une profondeur, **données** à `drawSpacePlan` au lieu d'être tirées.
 5. **Les sorties** : deux pièces mitoyennes ont leur porte sur leur mur commun ; l'escalier relie deux étages ; la sortie « dehors » est sur le côté de la rue (`rueDevant`). La prose ne parle toujours pas d'une porte que le plan n'a pas.
 6. **Quand ça ne tient pas** (un lieu trop grand pour toute maison de la ville) : les dimensions retombent dans la fourchette du gabarit, et le plan du lieu se dessine en schéma, hors échelle. Le tirage n'échoue jamais.
 7. **Le wiki l'emporte** : deux champs facultatifs d'une pièce, `floor` (l'étage) et `next_to` (ses voisines), sans changer `__v`, disent ce que la découpe ne doit pas deviner.
