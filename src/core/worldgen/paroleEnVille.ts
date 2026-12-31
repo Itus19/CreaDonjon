@@ -94,6 +94,9 @@ const CHEZ_LUI: Readonly<Record<string, InteretDuFait>> = {
   pacte: SERT(),
 };
 
+/** V4-379 — ce que fait au pouvoir d'une ville un genre de nouvelle arrivée chez lui. */
+export const effetSurLePouvoir = (genre: string) => (CHEZ_LUI[genre] ?? RIEN).pouvoir;
+
 /** Qui une nouvelle sert ou blesse, vu de la ville où on l'entend. */
 export function interetDeLaNouvelle(genre: string, cityId: string, p: Pick<ParoleDIci, "memeEtat" | "perdues" | "gagnees">): InteretDuFait {
   if (genre === GENRE_DE_LA_DEFAITE) return p.perdues.has(cityId) ? BLESSE("defeat") : p.gagnees.has(cityId) ? SERT() : RIEN;
