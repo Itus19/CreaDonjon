@@ -8,6 +8,7 @@ import { zTrigger } from "../../rules/triggers";
 import { SKILLS } from "../../rules/abilities";
 import { zGiftBlockData, zOriginBlockData } from "./birthBlocks";
 import { TAILLES } from "../../rules/tailles";
+import { zMagieDeCompetence } from "./magicBlocks";
 import { zActivationBlockData, zCoverageBlockData, zRuleResourcesBlockData } from "./playable";
 import { SAVE_OUTCOMES, zDurableEffect } from "./effectVocabulary";
 import { zCreatureActionPlay, zCreatureEntryId, zCreatureUsage } from "./creatureBlocks";
@@ -721,7 +722,8 @@ export type LanguageBlockData = z.infer<typeof zLanguageBlockData>;
 /** Les quatre compétences de fond : Vigueur, Réflexes, Volonté, Puissance (specs/regles-sans-classes.md §2.4). */
 export const SKILL_CORES = ["vigor", "reflexes", "will", "power"] as const;
 export type SkillCore = (typeof SKILL_CORES)[number];
-export const ROLES_DE_COMPETENCE = ["shield", "armor", "unarmed"] as const;
+/** `channeling` (V5-30) : elle tient la réserve de magie que déclare le bloc `resources` de sa fiche, quand la magie vient du monde. */
+export const ROLES_DE_COMPETENCE = ["shield", "armor", "unarmed", "channeling"] as const;
 const zCle = z.string().min(1).max(120);
 /**
  * Une technique : une aptitude du ruleset, citée par sa clé, jamais recopiée (règle 18). `tiers` dit à quels niveaux de
@@ -744,12 +746,14 @@ export const zSkillBlockData = z.object({
   trains: z.enum(SKILL_CORES).optional(),
   checks: z.array(z.enum(SKILLS)).max(18).optional(),
   weapons: z.array(zCle).max(100).optional(),
-  roles: z.array(z.enum(ROLES_DE_COMPETENCE)).max(3).optional(),
+  roles: z.array(z.enum(ROLES_DE_COMPETENCE)).max(4).optional(),
   /** Le niveau au-delà duquel un livre n'apprend plus rien (les armes, le corps : 3). */
   book_max: z.number().int().min(0).max(100).optional(),
   techniques: z.array(zTechnique).max(40).optional(),
   /** V5-47 : les débuts des métiers qui en vivent (« forger »), comme sur une origine. */
   trades: z.array(z.string().min(2).max(40)).max(40).optional(),
+  /** V5-31 : ce qu'elle apporte à la magie composée : un élément, une intention, ou le puits. */
+  magic: zMagieDeCompetence.optional(),
 });
 export type SkillBlockData = z.infer<typeof zSkillBlockData>;
 

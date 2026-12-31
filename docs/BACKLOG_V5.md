@@ -62,8 +62,8 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-27](backlog-v5/04-les-regles-sans-classes/27-la-fiche-a-l-ecran.md) | ☐ | Fable, puis Sonnet | sans | La fiche de personnage sans classe, à l'écran | V4-439 |
 | [V5-28](backlog-v5/04-les-regles-sans-classes/28-les-ages-de-la-vie.md) | ☑ | Opus | sans | Les âges de la vie et le jet de vieillesse | V4-440 |
 | [V5-29](backlog-v5/04-les-regles-sans-classes/29-s-entrainer.md) | ☑ | Opus | sans | S'entraîner : un geste long, un maître, un livre | V4-441 |
-| [V5-30](backlog-v5/04-les-regles-sans-classes/30-les-points-de-magie.md) | ☐ | Opus | sans | Les points de magie : la Canalisation et sa réserve | V4-442 |
-| [V5-31](backlog-v5/04-les-regles-sans-classes/31-composer-un-sort.md) | ☐ | Opus | sans | Composer un sort : intention, élément, réglages | V4-443 |
+| [V5-30](backlog-v5/04-les-regles-sans-classes/30-les-points-de-magie.md) | ☑ | Opus | sans | Les points de magie : la Canalisation et sa réserve | V4-442 |
+| [V5-31](backlog-v5/04-les-regles-sans-classes/31-composer-un-sort.md) | ☑ | Opus | sans | Composer un sort : intention, élément, réglages | V4-443 |
 | [V5-32](backlog-v5/04-les-regles-sans-classes/32-decouvrir-nommer-affiner.md) | ☐ | Opus | sans | Les recettes : découvrir, nommer, affiner, enseigner | V4-444 |
 | [V5-33](backlog-v5/04-les-regles-sans-classes/33-l-atelier-de-sorts-et-le-grimoire.md) | ☐ | Fable, puis Sonnet | sans | L'atelier de sorts et le grimoire, à l'écran | V4-445 |
 | [V5-34](backlog-v5/04-les-regles-sans-classes/34-la-foi-la-ferveur-et-la-faveur.md) | ☐ | Opus | sans | La foi : Ferveur, Faveur, prières, faute et pénitence | V4-446 |

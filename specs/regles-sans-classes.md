@@ -208,6 +208,8 @@ Vaut quand le domaine `magie` a la source `monde`. Avec la source `regles`, la p
 | Ce qu'on lance | tout ce qu'on sait composer | les prières du protecteur, recettes fixes de ses domaines |
 | Prix | des années d'étude | des obligations ; les rompre ferme le puits |
 
+**Dans le code** (V5-30, `src/core/rules/magie.ts`) : le puits intérieur est une ressource ordinaire (brique A2), écrite dans le bloc `resources` de la compétence qui a le rôle `channeling` ; ses formules lisent le niveau de cette compétence (`class.level`). `short_rest_amount` dit ce qu'un repos court rend d'une ressource du repos long. Un don change les points par niveau (`channeling_points`), une tare ferme le puits (`caps` à 0). Rien n'apparaît tant que la source du domaine `magie` n'est pas `monde`.
+
 ### 7.2 Composer
 
 Un sort = une **intention** × un **élément** × des **réglages**. Le moteur en tire une charge d'effets du vocabulaire commun et la joue par l'exécuteur unique : l'IA ne décide de rien (règle 8).
@@ -215,6 +217,29 @@ Un sort = une **intention** × un **élément** × des **réglages**. Le moteur 
 - **Dix éléments** (compétences) : Feu, Eau, Air, Terre, Lumière, Ombre, Vie, Esprit, Espace, Temps. Chacun donne un type de dégâts et la sauvegarde demandée.
 - **Douze intentions** (compétences) : Blesser, Soigner, Protéger, Entraver, Déplacer, Percevoir, Tromper, Contraindre, Transformer, Créer, Défaire, Renforcer. Chacune correspond à des briques du catalogue.
 - **Mélanges** : deux éléments donnent un mélange (vapeur, foudre, lave, plantes, illusion…), au niveau du plus faible des deux. Table fermée, donnée du ruleset, **cachée** tant que la personne n'a pas essayé.
+
+**Les pouvoirs** (V5-31, `src/core/rules/pouvoirsMagiques.ts`). Entre l'intention et l'effet, une table fermée de pouvoirs, chacun traduit en briques. L'élément dit lesquels il ouvre, et sur quels états il agit : ce sont des données de sa fiche (`skill.magic`). Un pouvoir en italique n'a pas encore sa brique et se refuse en mots.
+
+| Intention | Pouvoirs | Coût de départ | Briques |
+|---|---|---|---|
+| Blesser | un coup, qui peut porter en plus un état ou une poussée | la force | dégâts, sauvegarde ou attaque |
+| Soigner | rendre des points de vie ; lever un état ; relever qui vient de mourir | la force ; l'état ; 5 | soin, fin d'effet, relever |
+| Protéger | des points de vie temporaires ; résister à un type de dégâts ; +2 à la CA ; verrouiller | la force ; 3 ; 1 ; 3 | PV temporaires, effet qui dure, objet |
+| Entraver | un état ; ralentir de moitié | l'état ; 1 | effet qui dure |
+| Déplacer | pousser ou attirer (3 m par point) ; voler ; se téléporter à 10 m, à 150 m, vers un lieu connu, sur un autre plan | — ; 3 ; 2, 5, 9, 10 | déplacement forcé, téléportation, voyage |
+| Percevoir | la magie à 9 m ; le noir ; l'invisible ; *à travers* ; *les pensées* | 1 ; 1 ; 3 | révéler, effet qui dure |
+| Tromper | rendre invisible ; une image ; *effacer un souvenir* | 3 ; 3 | effet qui dure, illusion |
+| Contraindre | charmer, effrayer ou pire ; donner un ordre d'un tour | l'état ; 2 | effet qui dure, conduite |
+| Transformer | agrandir, rapetisser ; réparer ; *changer la matière* ; *vieillir* | 1 ; 1 | effet qui dure, objet |
+| Créer | de la lumière ; *le temps qu'il fait* | 1 | effet qui dure |
+| Défaire | dissiper un sort d'un niveau donné ; lever une malédiction ; ouvrir ; briser ; *remonter le temps* | celui d'un sort de ce niveau ; 5 ; 3 ; 3 | fin d'effet, objet |
+| Renforcer | +1d4 aux attaques et aux sauvegardes, ou −1d4 à qui s'y oppose ; hâter | 1 ; 3 | effet qui dure |
+
+**États** : léger, À terre, Assourdi, Empoisonné, Charmé, Effrayé, Empoigné ; lourd, Aveuglé, Entravé, Neutralisé ; extrême, Paralysé, Étourdi, Inconscient, Pétrifié. Un état lourd ou extrême tenu par la concentration se combat à la fin de chaque tour.
+
+**Sorts de référence**, tenus par les tests : Boule de feu 5 (la charge exacte du SRD), Trait de feu 2, Vague qui repousse 2, Soins 2, Bouclier 2, Cécité 4, Paralysie 8, Saut dans la brume 3, Bénédiction sur trois personnes 4, Hâte 4, Invisibilité d'une heure 4, Détection de la magie 1, Dissipation d'un sort de niveau 3 : 5.
+
+Un sort composé est une **fiche de sort ordinaire** (`spell_casting` et `effects`) : son niveau, pour qui le contre ou le dissipe, est celui du sort que son coût égale.
 
 ### 7.3 Le coût
 
@@ -231,12 +256,15 @@ Somme des réglages, minimum 1. Échelle calée sur les points de sort du Guide 
 | Garantie (touche sans jet, pas de sauvegarde) ; vitesse (action bonus, réaction) | +1 ; +1 |
 | Téléportation : 10 m ; 150 m ; lieu connu ; autre plan | 2 ; 5 ; 9 ; 10 |
 
+Précisé au code (V5-31) : « à vue » vaut 45 m ; un doublement entamé se paie ; 1 minute se tient par la concentration, les durées plus longues non ; ce qui ne se fait que sur soi ne coûte pas moins d'y rester ; un cône ou une ligne qui double coûte +2, comme un rayon.
+
 Un sort à 1 point est **gratuit** quand ses deux compétences atteignent 5.
 
 ### 7.4 Le plafond, forcer, le rituel
 
 - **Plafond** : le coût ne dépasse pas le niveau de la plus faible compétence engagée.
-- **Forcer** : jusqu'à 5 points au-dessus, sur un jet de Volonté contre `10 + coût`. Échec : un **contrecoup** tiré sur une table (brique G4).
+- Seul un niveau **vraiment pratiqué** compte ici, jamais la moitié d'une voisine : un élément neuf a un plafond de 0, et se tente en forçant.
+- **Forcer** : jusqu'à 5 points au-dessus, sur un jet de Volonté contre `10 + coût`. Échec : un **contrecoup** tiré sur une table (brique G4), écrite sur la fiche de la Canalisation ; ses dégâts lisent le dépassement (`overcast`).
 - **Rituel** : plusieurs personnes mettent leurs points en commun ; le plafond de qui mène monte de 1 à chaque doublement du nombre de participants ou d'heures.
 
 ### 7.5 Les recettes

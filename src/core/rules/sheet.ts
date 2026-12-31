@@ -46,8 +46,9 @@ import { containsDice } from "../formula/inspect";
 // qui l'importait de `sheet.ts` continue de le faire.
 export { ABILITIES, ABILITY_LABELS, SKILL_ABILITIES, SKILLS, type Ability, type Skill } from "./abilities";
 import { TAILLES, type Taille } from "./tailles";
+import { puitsInterieur } from "./magie";
 import { lectureSousDons, pvParVigueur, type DonsPortes } from "./dons";
-import { bonusDeMaitriseAuNiveau, competencesDemandees, D20_DU_TALENT_FIABLE, lecteurDeCompetences, niveauDeLaTechnique, talentFiable, FOND_DE_LA_CARACTERISTIQUE, fichesDesCompetences, PALIERS_D_ARMURE, PV_DE_DEPART, PV_PAR_VIGUEUR, type CatalogueDeCompetences, type CompetenceDeLaFiche, type NiveauLu } from "./competences";
+import { bonusDeMaitriseAuNiveau, competencesDemandees, D20_DU_TALENT_FIABLE, lecteurDeCompetences, niveauDeLaTechnique, talentFiable, FOND_DE_LA_CARACTERISTIQUE, fichesDesCompetences, PALIERS_D_ARMURE, PV_DE_DEPART, PV_PAR_VIGUEUR, type CatalogueDeCompetences, type CompetenceDeLaFiche, type LecteurDeCompetences, type NiveauLu } from "./competences";
 import { ABILITIES, ABILITY_LABELS, SKILL_ABILITIES, SKILLS, type Ability, type Skill } from "./abilities";
 
 // --- Modificateurs et empilement (§B4) -----------------------------------
@@ -290,6 +291,8 @@ export interface SheetResource {
   regain?: RuleResource["regain"];
   /** V4-111 (brique A5) : ce que rend une recharge, tiré par le serveur ; absent, tout. */
   recharge_amount?: RuleResource["recharge_amount"];
+  /** V5-30 : ce que rend un repos court à une ressource du repos long, déjà calculé. */
+  short_rest_amount?: number;
   /** V4-111 (brique A5) : le jet de la dernière charge (l'objet détruit ou devenu ordinaire). */
   last_charge?: RuleResource["last_charge"];
   /** V4-197 (Présage) : le dé tiré et noté à chaque Repos long. */
@@ -346,6 +349,8 @@ export interface ResolvedRuleset {
   competences?: CatalogueDeCompetences;
   /** V5-25 : les dons et les tares de cette personne, avec leur fiche ; lus avec `competences` seulement. */
   dons?: DonsPortes;
+  /** V5-30 : la magie de cette partie vient du monde (`sourcesDeLaPartie`) : qui canalise a sa réserve de points. Absent : les sorts et les emplacements du ruleset. */
+  magieDuMonde?: true;
 }
 
 export interface ClassLevel {
@@ -1729,7 +1734,7 @@ export function characterSheet(
   // V4-402 : les déclencheurs des objets actifs, que le serveur fait partir avec ceux des aptitudes.
   const itemTriggers = equipment.filter(objetActif).flatMap((e) => e.triggers ?? []);
 
-  const resources = computeResources({ build, ruleset, features, equipment, abilities, proficiencyBonus, totalLevel, spellSaveDc: spellcasting?.saveDc, warnings });
+  const resources = computeResources({ build, ruleset, features, equipment, abilities, proficiencyBonus, totalLevel, spellSaveDc: spellcasting?.saveDc, pratique, warnings });
 
   return {
     ...(pratique ? { competences: fichesDesCompetences(ruleset.competences!, pratique) } : {}),
@@ -1831,6 +1836,8 @@ function computeResources(p: {
   proficiencyBonus: number;
   totalLevel: number;
   spellSaveDc: number | undefined;
+  /** V5-30 : la lecture des compétences, dans un ruleset sans classes. */
+  pratique: LecteurDeCompetences | null;
   warnings: Warning[];
 }): SheetResource[] {
   const base: Record<string, number> = { level: p.totalLevel, proficiency: p.proficiencyBonus };
@@ -1842,6 +1849,7 @@ function computeResources(p: {
     ...p.equipment
       .filter(objetActif)
       .map((e) => ({ key: e.key, classKey: null, resources: e.resources ?? [] })),
+    ...(p.pratique && p.ruleset.magieDuMonde ? puitsInterieur(p.ruleset.competences ?? [], p.pratique, p.ruleset.dons ?? []) : []).map((s) => ({ key: s.key, classKey: null, technique: s.niveau, resources: s.resources })),
   ];
 
   const byKey = new Map<string, SheetResource>();
@@ -1855,8 +1863,10 @@ function computeResources(p: {
     }
     for (const r of src.resources) {
       let max: number;
+      let auReposCourt = 0;
       try {
         max = Math.max(0, Math.floor(evaluate(r.max, refs, SANS_DE, "average").value));
+        if (r.short_rest_amount) auReposCourt = Math.max(0, Math.floor(evaluate(r.short_rest_amount, refs, SANS_DE, "average").value));
       } catch (err) {
         max = 0;
         p.warnings.push({
@@ -1870,6 +1880,7 @@ function computeResources(p: {
           key: r.key, label: r.label, max, recharge: r.recharge,
           ...(r.regain ? { regain: r.regain } : {}),
           ...(r.recharge_amount ? { recharge_amount: r.recharge_amount } : {}),
+          ...(auReposCourt > 0 ? { short_rest_amount: auReposCourt } : {}),
           ...(r.last_charge ? { last_charge: r.last_charge } : {}),
           ...(r.rest_value ? { rest_value: r.rest_value } : {}),
           source: src.key,

@@ -1,4 +1,4 @@
-# ☐ V5-31 — Composer un sort : intention, élément, réglages · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V5-31 — Composer un sort : intention, élément, réglages · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
@@ -14,10 +14,20 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] « Blesser + Feu, 8d6, rayon 6 m » coûte 5 et donne la même charge que Boule de feu (test).
-- [ ] Feu 4 et Blesser 9 plafonnent le sort à 4 points (test).
-- [ ] Forcer de 6 points est refusé ; forcer de 3 demande un jet de Volonté contre 10 + coût (test).
+- [x] « Blesser + Feu, 8d6, rayon 6 m » coûte 5 et donne la même charge que Boule de feu (test).
+- [x] Feu 4 et Blesser 9 plafonnent le sort à 4 points (test).
+- [x] Forcer de 6 points est refusé ; forcer de 3 demande un jet de Volonté contre 10 + coût (test).
 
 **Dépend de.** V5-30.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (31 décembre 2026, sans migration)
+- `src/core/rules/composer.ts` : une composition donne une fiche de sort ordinaire et son coût poste par poste, ou un refus avec sa raison (dite par `src/i18n/magieFr.ts`). Le plafond, l'effort et le contrecoup y sont aussi.
+- `src/core/rules/pouvoirsMagiques.ts` : la table fermée intention × pouvoir × briques, reprise au §7.2 de la spécification avec treize sorts de référence. Elle tient lieu des lignes directrices.
+- Éléments, intentions, mélanges et contrecoup sont des données de la fiche de compétence (`skill.magic`).
+
+**Limites**
+- La protection des mages (CA de base 13) attend le choix de l'auteur : elle n'est pas dans la table.
+- Un sort a un seul pouvoir ; seul un coup porte en plus un état et une poussée.
+- Sept pouvoirs attendent leur brique, faite par V5-40 et V5-41 : le temps, l’esprit, la matière et le ciel. Agir sur un lieu qu'on ne voit pas (+4) n'a pas de brique non plus.
+- Les murs, les zones qui restent et les créatures appelées existent en briques mais n'ont pas encore de pouvoir : à ajouter à la table quand l'usage le demandera.
+- Lancer le sort en jeu : V5-32.
