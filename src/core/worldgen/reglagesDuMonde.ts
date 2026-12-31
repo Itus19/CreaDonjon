@@ -12,6 +12,7 @@ import { CRANS_DE_SAVOIRS } from "./savoirs";
 import { CRANS_DE_PAROLE } from "./voix";
 import { CRANS_DE_LANGUES } from "./parlers";
 import { CRANS_DE_PERSONNES } from "./sieges";
+import { CRANS_DES_VIES } from "./filDeVieEtat";
 import { CRANS_DES_SERVICES, type AbstractWorld } from "./world";
 
 /**
@@ -40,10 +41,12 @@ export const zReglagesDuMonde = z.object({
   langues: z.enum(CRANS_DE_LANGUES).optional(),
   /** V4-362 — les figures de l'histoire : `effacees` (un nom, des dates), `mobiles` (un caractère, une vie, des raisons). */
   personnes: z.enum(CRANS_DE_PERSONNES).optional(),
+  /** V4-274 — les personnes rencontrées : `figees` (des photographies), `vivantes` (leur vie avance entre deux visites). */
+  vies: z.enum(CRANS_DES_VIES).optional(),
 });
 export type ReglagesDuMonde = z.infer<typeof zReglagesDuMonde>;
 
-export const REGLAGES_PAR_DEFAUT = { politique: "simple", diplomatie: "simple", parente: "simple", guilde: "none", ombre: "simple", travail: "simple", savoirs: "simple", services: "simple", finances: "simple", parole: "simple", rangs: "letters", coutumes: "simple", langues: "simple", personnes: "effacees" } as const satisfies Required<ReglagesDuMonde>;
+export const REGLAGES_PAR_DEFAUT = { politique: "simple", diplomatie: "simple", parente: "simple", guilde: "none", ombre: "simple", travail: "simple", savoirs: "simple", services: "simple", finances: "simple", parole: "simple", rangs: "letters", coutumes: "simple", langues: "simple", personnes: "effacees", vies: "figees" } as const satisfies Required<ReglagesDuMonde>;
 
 /** Le monde avec ces réglages ; un réglage absent garde la valeur du monde. */
 export function avecLesReglages(world: AbstractWorld, r: ReglagesDuMonde | undefined): AbstractWorld {

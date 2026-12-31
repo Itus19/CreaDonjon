@@ -3,8 +3,8 @@
  * (l'app est donc installée) : `npm run essayer:maj`.
  *
  * Construit la version suivante, la sert depuis cette machine comme GitHub le
- * ferait, et répond aux questions de l'app par la touche Entrée :
- *   1. un fichier qui ne correspond pas à sa somme est refusé ;
+ * ferait, et ne touche à rien : l'app se met à jour seule (ADR 0217).
+ *   1. un fichier qui ne correspond pas à sa somme est refusé, et l'app s'ouvre ;
  *   2. la bonne version se télécharge, s'installe et redémarre.
  */
 import { execFileSync, spawn } from "node:child_process";
@@ -36,18 +36,11 @@ function exiger(vrai, quoi) {
   }
 }
 
-async function jusqua(condition, secondes, entreTemps = () => undefined) {
+async function jusqua(condition, secondes) {
   for (const fin = Date.now() + secondes * 1000; Date.now() < fin; await attendre(500)) {
     if (condition()) return true;
-    entreTemps();
   }
   return condition();
-}
-
-/** Entrée : le bouton par défaut de la question affichée. */
-function repondreOui() {
-  const commande = "$w = New-Object -ComObject WScript.Shell; if ($w.AppActivate('CreaDonjon')) { $w.SendKeys('{ENTER}') }";
-  execFileSync("powershell", ["-NoProfile", "-Command", commande]);
 }
 
 function fermerTout() {
@@ -56,9 +49,12 @@ function fermerTout() {
 }
 
 rmSync(suivante, { recursive: true, force: true });
+// La même recette, sauf l'adresse des mises à jour : une fois installée, elle ne doit pas se remplacer à son tour par la version de GitHub.
+const recette = join(dossier, "recette.yml");
+writeFileSync(recette, readFileSync(join(POSTE, "electron-builder.yml"), "utf8").replace(/^publish:[\s\S]*$/m, "publish:\n  provider: generic\n  url: http://127.0.0.1:49151\n"));
 execFileSync(
   process.execPath,
-  [join(POSTE, "node_modules/electron-builder/cli.js"), "--win", "--x64", "--publish", "never", `-c.extraMetadata.version=${version}`, "-c.directories.output=sortie-suivante"],
+  [join(POSTE, "node_modules/electron-builder/cli.js"), "--config", recette, "--win", "--x64", "--publish", "never", `-c.extraMetadata.version=${version}`, "-c.directories.output=sortie-suivante"],
   { cwd: POSTE, stdio: "inherit" },
 );
 
@@ -78,14 +74,15 @@ writeFileSync(join(installe, "resources", "app-update.yml"), `provider: generic\
 const lancer = () => spawn(exe, [], { env: { ...process.env, POSTE_DOSSIER: dossier }, stdio: "ignore", detached: true }).unref();
 
 lancer();
-exiger(await jusqua(() => /mise à jour : .*sha512/i.test(journal()), 90, repondreOui), "un fichier qui ne correspond pas à sa somme est refusé");
+exiger(await jusqua(() => /mise à jour : .*sha512/i.test(journal()), 90), "un fichier qui ne correspond pas à sa somme est refusé");
+exiger(await jusqua(() => journal().includes("fenêtre ouverte"), 90), "l'app s'ouvre quand même dans sa version actuelle");
 fermerTout();
 await attendre(3000);
 
 annonce = bonne;
 lancer();
-exiger(await jusqua(() => journal().includes(`version ${version} téléchargée et vérifiée`), 90, repondreOui), `la version ${version} se télécharge`);
-exiger(await jusqua(() => journal().includes(`CreaDonjon ${version} démarre`), 120, repondreOui), `la version ${version} s'installe et redémarre seule`);
+exiger(await jusqua(() => journal().includes("mise à jour : téléchargée et vérifiée"), 90), `la version ${version} se télécharge`);
+exiger(await jusqua(() => journal().includes(`CreaDonjon ${version} démarre`), 120), `la version ${version} s'installe et redémarre seule`);
 exiger(await jusqua(() => journal().split(`CreaDonjon ${version} démarre`).at(-1).includes("fenêtre ouverte"), 60), "elle s'ouvre");
 fermerTout();
 site.close();

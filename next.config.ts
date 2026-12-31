@@ -115,6 +115,12 @@ const nextConfig: NextConfig = {
     // trop lourde"). Relevee a 27 Mo pour laisser passer nos propres
     // uploads jusqu'a leur plafond prevu, sans changer ce plafond lui-meme.
     proxyClientMaxBodySize: "27mb",
+    // L'app installée ne lit une page que quand on l'ouvre (ADR 0217). Par
+    // defaut, Next charge toutes les pages au demarrage : sur un poste ou
+    // l'antivirus controle chaque fichier, la premiere fenetre attendait plus
+    // d'une minute. Mesure sur le serveur construit : 23 Mo lus avant l'ecran
+    // de connexion, 7 Mo sans ce chargement.
+    ...(process.env.CONSTRUIRE_LE_POSTE === "1" ? { preloadEntriesOnStart: false } : {}),
   },
 };
 

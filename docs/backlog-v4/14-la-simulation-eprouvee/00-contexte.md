@@ -39,7 +39,7 @@ L'aventure  V4-290 (guilde d'aventure) et V4-291 (donjons profonds), ensemble, a
 Brancher    V4-289 (une route coupée vide l'étal : petit, peut partir tout de suite)
 Éprouver, suite  V4-285 (ranger à part) ─▶ V4-286 (villes voisines), après le banc
 Les langues V4-376 (cran des règles) ─▶ V4-377 (chaque personne) ─▶ V4-378 (conversation) ─▶ V4-379 (interprète)   [audit du 31 décembre]
-            V4-380 (couche de l'histoire, conception validée le 31 décembre) ─▶ V4-381 (naître, mourir) ─▶ V4-382 (wiki), V4-383 (lire)
+            V4-380 (couche de l'histoire, conception validée le 31 décembre) ─▶ V4-381 (naître, mourir) ─▶ V4-382 (wiki), V4-383 (lire), V4-425 (le pouvoir, la résistance, le rayonnement)
 Fait        V4-265 ─▶ V4-266 (le présent sort de l'histoire)
             V4-267 ─▶ V4-268 (les personnes qui pèsent)
 ```
@@ -109,7 +109,7 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-271](271-les-coutumes-en-jeu.md) | ☑ | Opus | sans | Les coutumes se voient et se vivent en partie (lignes directrices : Fable) |
 | [V4-272](272-des-moeurs-de-depart-qui-sortent-de-la-terre.md) | ☐ | Opus | sans | Des mœurs de départ penchées par le milieu et par l'espèce |
 | [V4-273](273-concevoir-le-fil-de-vie-des-personnes.md) | ☑ | Fable | sans | Concevoir le fil de vie : les personnes rencontrées ont une vie qui avance |
-| [V4-274](274-le-fil-de-vie-des-personnes.md) | ☐ | Opus | sans | Les personnes rencontrées vivent entre deux visites (lignes directrices : Fable) |
+| [V4-274](274-le-fil-de-vie-des-personnes.md) | ☑ | Opus | sans | Les personnes rencontrées vivent entre deux visites (lignes directrices : Fable) |
 | [V4-275](275-le-savoir-comme-monnaie.md) | ☐ | Opus | sans | Le savoir comme monnaie : un secret se vend au groupe qui le cherche, et le renom paie un enseignement |
 | [V4-276](276-concevoir-les-lois-et-la-contestation.md) | ☑ | Fable | sans | Concevoir les lois, leurs effets et la contestation, pour toute forme de société |
 | [V4-277](277-les-lois-et-la-contestation.md) | ☑ | Opus | sans | Les lois ont des gagnants et des perdants, et on les conteste (lignes directrices : Fable) |

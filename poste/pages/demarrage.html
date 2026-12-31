@@ -2,44 +2,61 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<!-- Une page fixe : aucun réseau. Le style et le script ci-dessous seulement. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>CreaDonjon</title>
+<!-- Une page fixe : aucun réseau. Le style, le script et l'image ci-dessous seulement. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Antre Nous</title>
 <style>
-  :root { color-scheme: dark; }
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #14181b; color: #efeae0; font: 15px/1.55 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; }
-  main { width: min(420px, calc(100vw - 48px)); }
-  h1 { margin: 0 0 28px; font-size: 30px; font-weight: 600; letter-spacing: -.01em; }
-  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-  li { display: flex; align-items: center; gap: 12px; color: #a9a290; }
-  li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #6c675b; flex: none; }
-  li.encours { color: #efeae0; }
-  li.encours::before { background: #dea645; box-shadow: none; animation: pouls 1.4s ease-in-out infinite; }
-  li.faite::before { background: #a9a290; box-shadow: none; }
-  @keyframes pouls { 50% { opacity: .35; } }
-  @media (prefers-reduced-motion: reduce) { li.encours::before { animation: none; } }
-  h2 { margin: 0 0 8px; font-size: 18px; font-weight: 600; }
-  p { margin: 0 0 24px; color: #c9c2b2; }
+  :root { color-scheme: dark; --or: #dea645; --encre: #f4efe4; --doux: #d3ccbd; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: #0e151a; color: var(--encre); font: 16px/1.5 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; }
+  #fonds img { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.6s ease-in-out; }
+  #fonds img.vue { opacity: 1; }
+  /* L'image teinte, le voile garantit la lisibilité du texte posé dessus. */
+  #voile { position: fixed; inset: 0; background: linear-gradient(#0a101533 12%, #0a1015b8 50%, #0a1015f5 78%); }
+  main { position: fixed; left: clamp(24px, 6vw, 88px); right: clamp(24px, 6vw, 88px); bottom: clamp(24px, 7vh, 64px); }
+  .titre { display: flex; align-items: center; gap: 22px; margin-bottom: clamp(24px, 5vh, 48px); }
+  .logo { display: grid; place-items: center; width: clamp(56px, 8vw, 96px); aspect-ratio: 1; border-radius: 22%; background: var(--or); color: #140d03; flex: none; }
+  .logo svg { width: 66%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  h1 { margin: 0; font-size: clamp(32px, 6vw, 68px); line-height: 1.1; font-weight: 650; letter-spacing: -.015em; }
+  .ligne { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; }
+  .ligne > * { margin: 0; }
+  #texte { font-size: 18px; }
+  #part { font-size: 18px; font-variant-numeric: tabular-nums; }
+  #barre { height: 6px; margin: 10px 0; border-radius: 9px; background: #ffffff2e; overflow: hidden; }
+  #barre i { display: block; height: 100%; width: 100%; border-radius: 9px; background: var(--or); transform-origin: left; transition: transform .4s ease-out; }
+  #barre.vague i { width: 30%; animation: va 1.6s ease-in-out infinite; }
+  @keyframes va { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+  #detail, footer { color: var(--doux); font-size: 14px; }
+  #detail { min-height: 1.5em; }
+  a { color: var(--encre); }
+  #passer { font-size: 14px; text-underline-offset: 3px; flex: none; }
+  h2 { margin: 0 0 6px; font-size: 21px; font-weight: 600; }
+  #panne p { margin: 0 0 22px; max-width: 62ch; color: var(--doux); }
   nav { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  a { color: #efeae0; text-decoration: none; border-radius: 999px; padding: 8px 16px; box-shadow: inset 0 0 0 1px #4a463d; }
-  a:hover { background: #211f1b; }
-  a.fort { background: #dea645; color: #100a03; box-shadow: none; font-weight: 600; }
-  a.fort:hover { background: #e9b75f; }
-  a:focus-visible { outline: 2px solid #dea645; outline-offset: 2px; }
-  #retard { margin: 24px 0 0; font-size: 13px; }
-  footer { margin-top: 32px; font-size: 12px; color: #a9a290; }
-  [hidden] { display: none; }
+  nav a { text-decoration: none; border-radius: 999px; padding: 8px 16px; background: #0e151acc; box-shadow: inset 0 0 0 1px #8b8475; }
+  nav a:hover { background: #29302f; }
+  nav a.fort { background: var(--or); color: #100a03; box-shadow: none; font-weight: 600; }
+  nav a.fort:hover { background: #e9b75f; }
+  a:focus-visible { outline: 2px solid var(--or); outline-offset: 3px; border-radius: 6px; }
+  nav a:focus-visible { border-radius: 999px; }
+  footer { margin-top: 14px; }
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { #barre i, #fonds img { transition: none; } #barre.vague i { width: 100%; animation: none; opacity: .5; } }
 </style>
 </head>
 <body>
+<div id="fonds" aria-hidden="true"></div>
+<div id="voile"></div>
 <main>
-  <h1>CreaDonjon</h1>
-  <ol id="etapes" aria-live="polite">
-    <li>Démarrage de l'app</li>
-    <li>Connexion à la base en ligne</li>
-    <li>Ouverture de tes mondes</li>
-  </ol>
-  <p id="retard" role="status" hidden>Le premier lancement est plus long : Windows vérifie les fichiers de l'app. Les suivants seront plus rapides.</p>
+  <div class="titre">
+    <div class="logo"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4 L41 14 L41 34 L24 44 L7 34 L7 14 Z M24 15 L35 32 L13 32 Z M24 15 L7 14 M24 15 L41 14 M24 15 L24 4 M35 32 L41 14 M35 32 L41 34 M35 32 L24 44 M13 32 L7 14 M13 32 L7 34 M13 32 L24 44"/></svg></div>
+    <h1>Antre Nous</h1>
+  </div>
+  <section id="etape">
+    <div class="ligne"><p id="texte" role="status"></p><p id="part" aria-hidden="true"></p></div>
+    <div id="barre" role="progressbar" aria-labelledby="texte" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <div class="ligne"><p id="detail"></p><a id="passer" href="poste:passer" hidden>Jouer sans attendre</a></div>
+  </section>
   <section id="panne" role="alert" hidden>
     <h2></h2>
     <p></p>
@@ -53,23 +70,40 @@
   <footer id="version"></footer>
 </main>
 <script>
+  const un = (id) => document.getElementById(id);
+
+  // Le carrousel : l'image suivante se fond sur la précédente, qui part ensuite.
+  async function montrerFond(adresse) {
+    const image = new Image();
+    image.alt = "";
+    image.src = adresse;
+    await image.decode();
+    un("fonds").append(image);
+    image.getBoundingClientRect();
+    image.className = "vue";
+    setTimeout(() => { while (un("fonds").firstElementChild !== image && image.isConnected) un("fonds").firstElementChild.remove(); }, 1700);
+  }
+
   // Appelée par le processus principal (src/electron/fenetre.ts) ; du texte, jamais du HTML.
   function montrer(etat) {
-    document.getElementById("version").textContent = "Version " + etat.version;
-    const panne = document.getElementById("panne");
-    panne.hidden = !etat.panne;
-    document.getElementById("retard").hidden = !!etat.panne || !etat.retard;
-    document.getElementById("etapes").hidden = !!etat.panne;
+    un("version").textContent = "Version " + etat.version;
+    un("panne").hidden = !etat.panne;
+    un("etape").hidden = !!etat.panne;
     if (etat.panne) {
-      panne.querySelector("h2").textContent = etat.panne.titre;
-      panne.querySelector("p").textContent = etat.panne.phrase;
-      document.getElementById("continuer").hidden = !etat.panne.continuer;
+      un("panne").querySelector("h2").textContent = etat.panne.titre;
+      un("panne").querySelector("p").textContent = etat.panne.phrase;
+      un("continuer").hidden = !etat.panne.continuer;
       return;
     }
-    [...document.querySelectorAll("#etapes li")].forEach((li, i) => {
-      li.className = i < etat.etape ? "faite" : i === etat.etape ? "encours" : "";
-      li.toggleAttribute("aria-current", i === etat.etape);
-    });
+    // Réécrire le même texte le ferait relire à chaque avancée du téléchargement.
+    if (un("texte").textContent !== etat.texte) un("texte").textContent = etat.texte;
+    un("detail").textContent = etat.detail || "";
+    un("passer").hidden = !etat.passer;
+    const barre = un("barre"), connue = typeof etat.part === "number", pourcent = Math.round((etat.part || 0) * 100);
+    barre.classList.toggle("vague", !connue);
+    barre.firstElementChild.style.transform = connue ? "scaleX(" + etat.part + ")" : "";
+    if (connue) barre.setAttribute("aria-valuenow", pourcent); else barre.removeAttribute("aria-valuenow");
+    un("part").textContent = connue ? pourcent + " %" : "";
   }
 </script>
 </body>

@@ -97,7 +97,8 @@ export type Symbole = keyof typeof SYMBOLES;
  * Le combat (V4-313), une famille à part : un symbole en « pc_ » se dit aux trois personnes du récit.
  * « @qui » frappe, « @cible » reçoit ; « @arme » manque quand le lexique ne connaît pas l'arme.
  */
-const COUP_RECU = ["sujet", "@qui", "@arme"];
+/** « @cible » y est le personnage, à la personne du récit : « te laisse », « lui laisse » (V4-386). */
+const COUP_RECU = ["sujet", "@qui", "@cible", "@arme"];
 export const SYMBOLES_DU_COMBAT = {
   pc_frappe: ["sujet", "@cible", "@arme"],
   pc_plaie: ["@cible", "@arme"],
@@ -105,10 +106,10 @@ export const SYMBOLES_DU_COMBAT = {
   pc_garde: COUP_RECU,
   coup: ["@qui", "@cible", "@arme"],
   coup_garde: ["@qui", "@cible", "@arme"],
-  /** Ce que fait le coup, sans son sujet, mais complet : « laisse une blessure profonde ». */
-  blesse: [],
+  /** Ce que fait le coup, sans son sujet, mais complet : « lui laisse une blessure profonde ». */
+  blesse: ["@cible"],
   /** Ce que fait celui qui le prend, sans son sujet : « accuse le coup ». */
-  encaisse: [],
+  encaisse: ["@cible"],
   abat: ["@cible"],
   allie_tombe: ["@cible"],
   pc_tombe: ["sujet"],
@@ -124,7 +125,7 @@ export const SYMBOLES_DU_COMBAT = {
   etat: ["@cible"],
   pc_etat: ["sujet"],
   resiste: ["@cible"],
-  pc_resiste: ["sujet"],
+  pc_resiste: ["sujet", "@cible"],
   subit: ["@cible"],
   soin: ["@qui", "@cible"],
   pc_soin: ["sujet", "@qui"],

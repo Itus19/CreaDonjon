@@ -68,5 +68,5 @@ export async function offreFaceAuManque(supabase: TypedClient, p: { worldId: str
   const { scene } = p;
   if (!scene?.life || scene.life.locationId !== scene.locationId) return { kind: "bonus", bonus: 0 };
   const enManque = idsEnManque(await humeursIci(supabase, { worldId: p.worldId, scene })).has(p.npcId);
-  return { kind: "bonus", bonus: bonusDOffre(conditionDuPnj(scene.life, scene.time.day, { ...fiche, enManque }).condition) };
+  return { kind: "bonus", bonus: bonusDOffre(conditionDuPnj(scene.life, scene.time.day, { ...fiche, enManque }, scene.vies).condition) };
 }

@@ -6,7 +6,7 @@ import { conditionsVraies, estUneCondition, type EtatDuCombat, type Situation, t
 import { situationDuFait, type Circonstance, type FaitNarrable, type Ref } from "./fait";
 import { grammairesParPersonne } from "./gesteDuPersonnage";
 import { developper, enMemoire, retenir, type Demande, type Developpee } from "./grammaire";
-import { INDISPENSABLE, longueurVisee, planifier, sEnchaine, attaqueDe, type ElementDuRecit } from "./plan";
+import { INDISPENSABLE, longueurVisee, planifier, redites, sEnchaine, attaqueDe, type ElementDuRecit } from "./plan";
 import type { SymboleDuCombat } from "./symboles";
 import { TOURNURES_DU_COMBAT } from "@/src/i18n/plume";
 import { ARMES_DU_COMBAT, CREATURES_DU_COMBAT } from "@/src/i18n/plume/lexiqueDuCombatFr";
@@ -265,12 +265,15 @@ export function direLeCombat(c: CombatADire): CombatDit | null {
   let personnageDit = false;
   const phrases: string[] = [];
   const tournures: string[] = [];
+  /** Ce que ce tour a déjà dit, coup après coup. */
+  const ecrites: string[] = [];
   let avant: { texte: string; attaque: string } | null = null;
 
   const ecrire = (d: Dire, rang: string, derniere: Ref | undefined): Developpee | null => {
     const noms: Record<string, Accordable> = {};
     if (d.qui) noms.qui = nomDeLaCreature(d.qui, nommees);
-    if (d.cible) noms.cible = nomDeLaCreature(d.cible, nommees);
+    // Le personnage touché se reprend à la personne du récit : « te laisse », « lui laisse ».
+    if (d.cible) noms.cible = { ...nomDeLaCreature(d.cible, nommees), ...(d.cible.estLePersonnage && c.personne !== "il" ? { personne: c.personne } : {}) };
     const arme = d.arme ? nomDeLArme(d.arme) : null;
     if (arme) noms.arme = arme;
     // Une nuée, des rats : les tournures sont au singulier, la ligne du moteur suffit.
@@ -289,6 +292,7 @@ export function direLeCombat(c: CombatADire): CombatDit | null {
       rng: new SeededRng(deriveSeed(c.graine, "combat", c.tour, rang, d.symbole)),
       ...(repris && d.symbole === "abat" ? { garder: (t) => t.si.includes("repris") } : {}),
       convient: (texte) => sEnchaine(avant, texte, attendues),
+      gene: (texte) => redites(ecrites, texte, attendues),
     };
     const dit = developper(grammaire, demande);
     if (!dit) return null;
@@ -296,6 +300,7 @@ export function direLeCombat(c: CombatADire): CombatDit | null {
     tournures.push(...dit.tournures);
     for (const r of [d.qui, d.cible]) if (r) nommees.set(r.id, base(r.nom));
     if (sujet && dit.texte.includes(sujet)) personnageDit = true;
+    ecrites.push(dit.texte);
     avant = { texte: dit.texte, attaque: attaqueDe(dit.texte, attendues) };
     return dit;
   };

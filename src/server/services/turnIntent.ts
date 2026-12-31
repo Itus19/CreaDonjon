@@ -108,7 +108,7 @@ import { cleDUsage } from "@/src/core/rules/npcSpells";
 import { lancerUnSortPaye } from "@/src/server/services/npcSpellCasting";
 import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
-import { villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
+import { sceneAGarder, villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
 import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import type { CarteAuMarche } from "@/src/core/economie/prix";
 import { commerceDIci, marchander, type CommerceDIci } from "@/src/server/services/comptoir";
@@ -868,7 +868,7 @@ async function journalTurn(
     kind: params.kind,
     actor: "player",
     actorUserId: params.callerId,
-    payload: { __v: 1, ...params.payload, ...(suite ? { suite_du_tour: true } : {}), undo_before: { entity_id: params.entityId, runtime, scene, inventory, ...releveDuTour } } as unknown as Json,
+    payload: { __v: 1, ...params.payload, ...(suite ? { suite_du_tour: true } : {}), undo_before: { entity_id: params.entityId, runtime, scene: scene && sceneAGarder(scene), inventory, ...releveDuTour } } as unknown as Json,
   });
   return event.id;
 }

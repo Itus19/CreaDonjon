@@ -14,6 +14,7 @@ import { CRANS_DE_TRAVAIL } from "./travail";
 import { CRANS_DE_SAVOIRS } from "./savoirs";
 import { CRANS_DE_COUTUMES } from "./coutumes";
 import { CRANS_DE_LANGUES } from "./parlers";
+import { CRANS_DES_VIES } from "./filDeVieEtat";
 import { CRANS_DE_PERSONNES } from "./sieges";
 import { CRANS_DE_PAROLE } from "./voix";
 import { zEspeceDePeuple } from "./longevite";
@@ -198,6 +199,8 @@ export const zAbstractWorld = z
     coutumes: z.enum(CRANS_DE_COUTUMES).optional(),
     /** V4-375 — chaque peuple a sa langue, et l'on ne se comprend pas partout ; absent : tout le monde se comprend. V4-380 : l'histoire ne le lit que pour sa couche des langues. */
     langues: z.enum(CRANS_DE_LANGUES).optional(),
+    /** V4-274 — les personnes rencontrées : `figees` (absent), des photographies ; `vivantes`, leur vie avance à chaque saison. L'histoire ne le lit pas. */
+    vies: z.enum(CRANS_DES_VIES).optional(),
     /** V4-362 — les figures ont un caractère, une vie et des raisons ; absent : effacées. L'histoire n'en est pas changée. */
     personnes: z.enum(CRANS_DE_PERSONNES).optional(),
     /** V4-349 — le prix des services et des gages sort de la ville (`economie/services.ts`) ; absent : simple, la table des règles. */

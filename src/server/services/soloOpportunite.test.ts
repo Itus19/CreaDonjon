@@ -39,6 +39,7 @@ vi.mock("@/src/server/repos/combats", () => ({
   ],
 }));
 vi.mock("@/src/server/services/characterActions", () => ({
+  armeDuPersonnage: () => ({ label: "Épée longue", weapon: { damageType: "slashing" } }),
   resolveCharacterActionContext: async () => ({
     sheet: { abilities: { str: { mod: 2 } }, proficiencyBonus: 2 },
     inventoryData: {

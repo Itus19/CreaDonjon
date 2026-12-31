@@ -1,7 +1,7 @@
 import { normalizeForMatching } from "../linker/normalize";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import { deriveSeed } from "../worldgen/seed";
-import { comprend, parentes, parlersDIci, type Comprehension, type Parler, type ParlersDeVille } from "../worldgen/parlers";
+import { comprend, langueInterdite, languePublique, parentes, parlersDIci, type Comprehension, type Parler, type ParlersDeVille } from "../worldgen/parlers";
 import type { Voix } from "../worldgen/voixListe";
 import { JOURS_D_UNE_LANGUE } from "./etudes";
 import { enRoute } from "./compagnie";
@@ -103,7 +103,7 @@ export function traducteurDe(scene: SceneState, pc: string, langues: readonly st
 export function langueDUnInterprete(scene: SceneState, pc: string): Parler | null {
   const page = pageDesLangues(scene);
   const connues = new Set((languesConnues(scene, pc) ?? []).map((l) => l.key));
-  return page ? (parlersDIci(page).find((x) => x.key !== page.people.key && connues.has(x.key)) ?? null) : null;
+  return page ? (parlersDIci(page).find((x) => x.key !== languePublique(page).key && connues.has(x.key)) ?? null) : null;
 }
 
 /** De quel côté penche qui a appris cette langue ici : le commerce, la cour ou le rite (choix maison). */
@@ -136,17 +136,22 @@ export function comprisIci(scene: SceneState | null | undefined, pc: string): Co
   const connues = languesConnues(scene, pc);
   if (!scene || !page || !connues || scene.voyage) return null;
   if (scene.langues?.[pc]?.sort === "speaks" || ceQuIlComprend(scene, pc, page.people) === "fluent" || (page.rules && !page.isolated)) return "fluent";
-  const par = traducteurDe(scene, pc, [page.people.key]);
+  // V4-425 : là où la loi interdit la langue des gens d'ici, tout se dit en public dans celle de la cour.
+  const publique = languePublique(page);
+  if (ceQuIlComprend(scene, pc, publique) === "fluent") return "fluent";
+  const par = traducteurDe(scene, pc, [publique.key]);
   if (par?.sorte === "compagnon") return "fluent";
-  const autres = [page.trade, ...(page.others ?? [])].filter((x) => x !== undefined);
-  return ceQuIlComprend(scene, pc, page.people) === "half" || autres.some((x) => comprend(x, connues) === "fluent") || par !== null ? "half" : "none";
+  const autres = [page.trade, page.policy === "official" ? page.court : undefined, ...(page.others ?? [])].filter((x) => x !== undefined);
+  return ceQuIlComprend(scene, pc, publique) === "half" || autres.some((x) => comprend(x, connues) === "fluent") || par !== null ? "half" : "none";
 }
 
-/** V4-376 — au cran des règles, la langue que les gens d'ici parlent entre eux quand ce n'est pas le commun, et s'il la parle. */
-export function langueEntreSoi(scene: SceneState | null | undefined, pc: string): { langue: Parler; parlee: boolean } | null {
+/** V4-376 — la langue que les gens d'ici parlent entre eux quand ce n'est pas celle qui sert en public, et s'il la parle : au cran des règles, une autre que le commun ; V4-425, celle que la loi interdit. */
+export function langueEntreSoi(scene: SceneState | null | undefined, pc: string): { langue: Parler; parlee: boolean; interdite?: true } | null {
   const page = pageDesLangues(scene);
-  if (!scene || scene.voyage || !page?.rules || page.people.key === LE_COMMUN.key) return null;
-  return { langue: page.people, parlee: scene.langues?.[pc]?.sort === "speaks" || comprend(page.people, languesConnues(scene, pc) ?? []) === "fluent" };
+  if (!scene || scene.voyage || !page) return null;
+  const interdite = langueInterdite(page) !== null;
+  if (!interdite && (!page.rules || page.people.key === LE_COMMUN.key)) return null;
+  return { langue: page.people, ...(interdite ? { interdite: true as const } : {}), parlee: scene.langues?.[pc]?.sort === "speaks" || comprend(page.people, languesConnues(scene, pc) ?? []) === "fluent" };
 }
 
 /** Une moitié des nouvelles, toujours la même pour une même nouvelle. */

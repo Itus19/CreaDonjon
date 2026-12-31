@@ -3,7 +3,7 @@ import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import type { Parler, ParlersDeVille } from "../worldgen/parlers";
 import { nouvellesEtudes } from "./etudes";
 import { comprisAuComptoir, comprisDe, languesDeLaPersonne, languesDuPresent, parleLaLangueDesSiens, type PersonneQuiParle } from "./languesDUnePersonne";
-import { comprisIci, parvientIci } from "./langues";
+import { comprisIci, langueEntreSoi, parvientIci } from "./langues";
 import type { SceneState } from "./scene";
 import { gensDuLieu } from "./sceneLife";
 import { MONDE_ESSAI } from "../worldgen/history/mondeEssai";
@@ -124,5 +124,25 @@ describe("se comprendre entre deux personnes", () => {
     expect(parleLaLangueDesSiens(s(), pc, { id: "e1", langues: "Commun, Nain" })).toBe(false);
     expect(parleLaLangueDesSiens(s("dwarvish"), pc, { id: "e1", langues: "Commun, Nain" })).toBe(true);
     expect(parleLaLangueDesSiens(scene(MONDE), pc, { id: "e1" })).toBe(false);
+  });
+});
+
+describe("une langue interdite, une langue officielle (V4-425)", () => {
+  const loi = (policy: ParlersDeVille["policy"]): ParlersDeVille => ({ people: vrien, court: elfe, policy });
+  const scene = (page: ParlersDeVille, origine: Parler): SceneState =>
+    ({ locationId: "m", present: [], sketches: [], time: { day: 10, hour: 9, minute: 0 }, life: { locationId: "m", cityId: "v", settlement: ville(page, 500) }, langues: { pj: { origine, choisies: [], regles: [], dites: [] } } }) as unknown as SceneState;
+
+  it("sous l'interdit, tout le monde parle celle de la cour en public ; officielle, on l'entend à demi", () => {
+    expect(dites(qui(), ville(loi("forbidden"), 500))).toEqual(["c-vrie:fluent", "c-elfe:fluent"]);
+    expect(dites(qui(), ville(loi("official"), 500))).toEqual(["c-vrie:fluent", "c-elfe:half"]);
+    expect(dites(qui(), ville(loi("recognized"), 500))).toEqual(["c-vrie:fluent"]);
+    expect([comprisIci(scene(loi("forbidden"), elfe), "pj"), comprisIci(scene(loi("official"), elfe), "pj"), comprisIci(scene(loi("recognized"), elfe), "pj")]).toEqual(["fluent", "half", "none"]);
+  });
+  it("qui parle la langue interdite entend ce qui se dit à voix basse, et l'on se confie plus volontiers", () => {
+    expect(langueEntreSoi(scene(loi("forbidden"), vrien), "pj")).toEqual({ langue: vrien, interdite: true, parlee: true });
+    expect(langueEntreSoi(scene(loi("forbidden"), elfe), "pj")).toEqual({ langue: vrien, interdite: true, parlee: false });
+    expect(langueEntreSoi(scene(loi("official"), vrien), "pj")).toBeNull();
+    // Une ville qui parle déjà comme la cour n'a rien à cacher.
+    expect(langueEntreSoi(scene({ people: elfe, court: elfe, policy: "forbidden" }, elfe), "pj")).toBeNull();
   });
 });

@@ -962,7 +962,7 @@ export async function castSoloSpell(
     facts.push(
       verdict === null || acVise === null || !target
         ? ligneDuSort
-        : dire({ sorte: "coup", texte: ligneDuSort, acteur: ref(ctx.entityId, who, { estLePersonnage: true }), cible: ref(target.id, target.label), moyen: { cle: "", nom: spell.label }, issue: verdict !== "hit" ? (attack.isCriticalFail ? "fumble" : "echec") : attack.isCritical ? "critique" : "reussite", mesures: { total: attack.total, dd: acVise }, circonstances: ["sort"] })
+        : dire({ sorte: "coup", texte: ligneDuSort, acteur: ref(ctx.entityId, who, { estLePersonnage: true }), cible: ref(target.id, target.label), moyen: { cle: typeDegats?.toLowerCase() ?? "", nom: spell.label }, issue: verdict !== "hit" ? (attack.isCriticalFail ? "fumble" : "echec") : attack.isCritical ? "critique" : "reussite", mesures: { total: attack.total, dd: acVise }, circonstances: ["sort"] })
     );
     detail.attack = { expression: attack.expression, total: attack.total, critical: attack.isCritical, critical_fail: attack.isCriticalFail, trace: attack.trace };
     detail.ac = acVise;

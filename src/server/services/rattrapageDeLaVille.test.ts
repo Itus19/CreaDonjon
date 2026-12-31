@@ -6,6 +6,7 @@ import { yearLength } from "@/src/core/calendar/sortKey";
 import type { HistorySummary } from "@/src/core/schemas/blocks/historySummary";
 import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { initialRegime, type RegimeBlockData } from "@/src/core/worldgen/regime";
+import { zViesSuivies } from "@/src/core/worldgen/filDeVieEtat";
 import { emptyScene, type SceneState } from "@/src/core/rules/scene";
 import { nouvellesNonDites, phraseDeNouvelle, type SceneLife } from "@/src/core/rules/sceneLife";
 import { buildTurnContext, type TurnContextInput } from "@/src/core/ai/turnContext";
@@ -193,6 +194,25 @@ describe("rattraperLaVilleDeLaScene (V3.2-201)", () => {
     expect(horsSecrets).toContain("s'est vidée");
     expect(horsSecrets).not.toContain("1000000");
     expect(bloc).toContain("population 1000000 →");
+  });
+
+  it("V4-274 : au réglage « vivantes », les personnes rencontrées ont vécu et cela se dit ; « figées », la scène n'en garde rien", async () => {
+    const gens = Array.from({ length: 40 }, (_, k) => ({ id: `00000000-0000-4000-8000-${String(k).padStart(12, "0")}`, nom: `Personne ${k}`, ville: "page-hornver", seed: k + 1, age: 40, adulte: 18, vie: 90, depuis: 344 * 4, depart: { bourse: 1, dette: 1, toit: "rent", travail: "precarious", metier: "journalier", sante: "well", faim: false, cran: 0, epuisees: [], repit: false, choc: false, absente: null, unie: false, enfants: 0 }, ordinaire: { bourse: 1, toit: "rent", travail: "precarious" }, gestes: [], faits: [] }));
+    const lues = zViesSuivies.parse({ gens, maux: {} });
+    const vieux = await arriver(scene(HIVER, { vies: lues }));
+    expect(vieux.vies).toBeUndefined();
+
+    remplir();
+    const g = base.get("gen")!;
+    base.set("gen", { ...g, data: { ...(g.data as object), world: { ...MONDE_ESSAI, vies: "vivantes" } } });
+    ecritures.length = 0;
+    const apres = await arriver(scene(HIVER, { vies: lues }));
+    expect(apres.vies!.gens.every((v) => v.depuis === 354 * 4 + 3)).toBe(true);
+    const nouvelles = apres.life!.news.filter((n) => n.id.startsWith("vie-"));
+    expect(nouvelles.length).toBeGreaterThan(0);
+    expect(nouvelles.length).toBeLessThanOrEqual(3);
+    // Rien de plus n'est écrit que sans elles.
+    expect(ecritures.slice(0, 3)).toEqual(["+world_pages", "+world_season", "gen"]);
   });
 
   it("hors de la ville du retour, le secret du MJ s'efface", async () => {
