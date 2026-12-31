@@ -76,7 +76,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-41](backlog-v5/04-les-regles-sans-classes/41-les-poignees-du-temps-et-de-la-matiere.md) | ☐ | Opus | sans | Briques nouvelles : le temps, la transmutation, la catastrophe | V4-453 |
 | [V5-42](backlog-v5/04-les-regles-sans-classes/42-le-sort-compose-a-la-table.md) | ☐ | Fable, puis Sonnet | sans | À la table : les heures accordées par le MJ et le sort composé | V4-454 |
 | [V5-43](backlog-v5/04-les-regles-sans-classes/43-les-monstres-dans-les-regles.md) | ☑ | Opus | sans | Les monstres du SRD dans les règles sans classes | V4-455 |
-| [V5-44](backlog-v5/04-les-regles-sans-classes/44-gabarits-et-traits-d-elite.md) | ☐ | Opus | sans | Fabriquer des créatures : gabarits, traits d'élite, assembleur | V4-456 |
+| [V5-44](backlog-v5/04-les-regles-sans-classes/44-gabarits-et-traits-d-elite.md) | ☑ | Opus | sans | Fabriquer des créatures : gabarits, traits d'élite, assembleur | V4-456 |
 | [V5-45](backlog-v5/04-les-regles-sans-classes/45-les-creatures-uniques.md) | ☐ | Opus | sans | Les créatures uniques : une grammaire de corps | V4-457 |
 | [V5-46](backlog-v5/04-les-regles-sans-classes/46-les-creatures-vivent-dans-le-monde.md) | ☐ | Opus | sans | Les créatures apprennent, naissent quelque part et se découvrent | V4-458 |
 | [V5-47](backlog-v5/04-les-regles-sans-classes/47-les-pnj-sans-classe.md) | ☐ | Opus | sans | Les PNJ dans les règles sans classes | V4-459 |
