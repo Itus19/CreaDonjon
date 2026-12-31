@@ -5,6 +5,7 @@ import { servicesDeLaScene } from "@/src/core/economie/servicesDeLaScene";
 import { affaireDuDelit, retenirLAffaire } from "@/src/core/reputation/justice";
 import { REGISTRE_VIDE, retenirLaRecette } from "@/src/core/reputation/savoirVendu";
 import { formeDeSociete, villeDuPresent } from "@/src/core/worldgen/groupes";
+import { estUneLangueDesRegles, LE_COMMUN } from "@/src/core/rules/languesDesRegles";
 import { joursDeLaLangue, languesConnues, languesDIciAApprendre, nommeLaLangue } from "@/src/core/rules/langues";
 import { canCastSpell } from "@/src/core/rules/castableSpells";
 import {
@@ -157,6 +158,8 @@ function direCeQuiSApprend(ici: Ici, qui: QuiApprend): string {
 /** Sait-il lire cette langue ? Là où chaque peuple a la sienne (V4-375), celles qu'il parle ; ailleurs, celle d'ici et celles qu'il a apprises. */
 function litLaLangue(p: { scene: SceneState; pc: string; ici: Ici | null; comprend: boolean }, langue: LangueEcrite): boolean {
   const parlees = languesConnues(p.scene, p.pc);
+  // V4-376 : au cran des règles, la langue d'un peuple (un livre trouvé avant de changer le réglage) n'existe plus : c'est du commun.
+  if (parlees?.[0]?.key === LE_COMMUN.key && !estUneLangueDesRegles(langue.key)) return true;
   return saitLire(p.scene.etudes?.[p.pc], langue, { peupleDIci: p.ici && !parlees ? peupleDIci(p.ici.ville) : null, comprendTout: p.comprend }) || (parlees?.some((x) => x.key === langue.key) ?? false);
 }
 

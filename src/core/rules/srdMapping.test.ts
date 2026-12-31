@@ -32,7 +32,6 @@ import {
   parseItemCost,
   parseItemWeight,
   parseWeaponData,
-  SRD_LANGUAGES,
   weaponDataFromBlock,
   weightFromQuantity,
 } from "./srdMapping";
@@ -289,14 +288,6 @@ const ACOLYTE_LANGUAGE_OPTIONS_ROWS = [
     }),
   },
 ];
-
-describe("SRD_LANGUAGES", () => {
-  it("porte les 16 langues standard du SRD (identiques 2014/2024, verifie contre data/srd/*.json)", () => {
-    expect(SRD_LANGUAGES).toHaveLength(16);
-    expect(SRD_LANGUAGES).toContain("common");
-    expect(SRD_LANGUAGES).toContain("undercommon");
-  });
-});
 
 describe("extractLanguageChoice", () => {
   it("lit le nombre de langues au choix d'un historique (Acolyte : 2)", () => {

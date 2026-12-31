@@ -5903,10 +5903,6 @@
         "aChoisir": "À choisir : {objet}"
       }
     },
-    "langues": {
-      "thieves-cant": "Argot des voleurs",
-      "druidic": "Druidique"
-    },
     "choixDeNiveau": "Choix de niveau",
     "languesAcquises": "Acquis d'office : {liste} ; choisissez-en {n, plural, one {une autre} =2 {deux autres} =3 {trois autres} other {# autres}}.",
     "sousClasse": {
@@ -6476,6 +6472,8 @@
         "titre": "Les langues",
         "simple": "Simples",
         "simpleAide": "Tout le monde se comprend ; les langues ne colorent que les noms et le récit.",
+        "rules": "Comme dans les règles",
+        "rulesAide": "Le commun se parle partout et suffit pour tout. Chaque espèce parle la sienne entre soi : qui la connaît entend ce qui se dit au marché et reçoit plus vite les confidences. Le personnage parle les langues de sa fiche.",
         "peoples": "Par peuple",
         "peoplesAide": "Chaque peuple a sa langue, chaque région sa langue de commerce. Là où personne ne comprend le personnage : pas de marchandage, un désavantage pour convaincre, des nouvelles et des coutumes apprises à moitié. Une langue s'apprend, et un interprète s'engage à la journée."
       },

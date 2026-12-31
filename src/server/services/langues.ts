@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { gageDuJour } from "@/src/core/economie/services";
 import { servicesDeLaScene } from "@/src/core/economie/servicesDeLaScene";
 import { canCastSpell } from "@/src/core/rules/castableSpells";
-import { AMES_D_UN_INTERPRETE, comprisIci, joursDeLaLangue, languesAChoisir, languesConnues, languesDeDepart, languesDIciAApprendre, langueNommee, paroleDesLangues, villeDite } from "@/src/core/rules/langues";
+import { AMES_D_UN_INTERPRETE, comprisIci, joursDeLaLangue, langueEntreSoi, languesAChoisir, languesConnues, languesDeDepart, languesDIciAApprendre, languesTenues, langueNommee, paroleDesLangues, villeDite } from "@/src/core/rules/langues";
 import type { LanguesDuPersonnage } from "@/src/core/rules/languesEtat";
 import type { SceneState } from "@/src/core/rules/scene";
 import { villeDeLaScene } from "@/src/core/rules/sceneLife";
@@ -50,13 +50,14 @@ export async function vivreSesLangues(supabase: TypedClient, p: QuiJoue & { scen
   const ville = scene.life?.settlement;
   const page = ville?.history_present?.languages;
   if (!cityId || !ville || !page || scene.activeCombatId) return { scene, faits: [], repondu: false };
-  const connu = scene.langues?.[pc];
+  // Le réglage a changé en cours de partie : ses langues repartent de celui-ci.
+  const connu = languesTenues(scene.langues?.[pc], page);
   const depart = connu ?? languesDeDepart(ville, p.fiche.speciesKey ?? null);
   if (!depart) return { scene, faits: [], repondu: false };
   const avec = (l: LanguesDuPersonnage): SceneState => ({ ...scene, langues: { ...(scene.langues ?? {}), [pc]: l } });
   let l = selonLaFiche(depart, p.fiche);
   const faits: string[] = [];
-  if (!connu) faits.push(note(LANGUES_FR.depart([l.origine, ...(l.commerce && l.commerce.key !== l.origine.key ? [l.commerce] : [])])));
+  if (!connu) faits.push(note(LANGUES_FR.depart(page.rules ? (languesConnues(avec(l), pc) ?? []) : [l.origine, ...(l.commerce && l.commerce.key !== l.origine.key ? [l.commerce] : [])])));
 
   // À l'arrivée, on dit une fois ce qu'on parle ici, et ce que la ville pense d'une langue d'ailleurs.
   if (!l.dites.includes(cityId)) {
@@ -65,6 +66,8 @@ export async function vivreSesLangues(supabase: TypedClient, p: QuiJoue & { scen
       const cran = coutumesVivantes(ville) ? jugementDeLaPratique("foreign_tongue", ville) : null;
       faits.push(note(LANGUES_FR.ici(page.people, compris)), ...(cran && rangDeCran(cran) >= rangDeCran("frowned") ? [note(LANGUES_FR.usage(phraseDeLaCoutume({ pratique: "foreign_tongue", cran })))] : []));
     }
+    const entreSoi = compris === "fluent" ? langueEntreSoi(avec(l), pc) : null;
+    if (entreSoi) faits.push(note(entreSoi.parlee ? LANGUES_FR.entreSoiParlee(entreSoi.langue) : LANGUES_FR.entreSoi(entreSoi.langue)));
     l = villeDite(l, cityId);
   }
 
@@ -109,7 +112,7 @@ export async function lireTesLangues(supabase: TypedClient, p: { campaignId: str
   const cityId = scene && villeDeLaScene(scene);
   const page = scene?.life?.settlement.history_present?.languages;
   const compris = comprisIci(scene, pc);
-  const l = scene?.langues?.[pc];
+  const l = scene && page ? languesTenues(scene.langues?.[pc], page) : null;
   if (!scene || !cityId || !page || !compris || !l) return [];
   const loue = l.interprete?.cityId === cityId && l.interprete.jusqua >= scene.time.day ? l.interprete.jusqua - scene.time.day : null;
   const offert = compris !== "fluent" && scene.life!.settlement.population >= AMES_D_UN_INTERPRETE;
@@ -120,6 +123,7 @@ export async function lireTesLangues(supabase: TypedClient, p: { campaignId: str
       nom: (await listEntitiesByIds(supabase, [cityId]))[0]?.name ?? "Ici",
       langue: page.people,
       compris,
+      entreSoi: langueEntreSoi(scene, pc),
       inconnues: languesDIciAApprendre(scene, pc).map((langue) => ({ langue, jours: joursDeLaLangue(scene, pc, langue) })),
       interprete: loue !== null ? { jours: loue } : offert ? { cp: gageDuJour(servicesDeLaScene(scene), true) } : null,
       libre: scene.etudes?.[pc]?.lecon === undefined,

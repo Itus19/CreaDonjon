@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
-import { SRD_LANGUAGES, type LanguageKey } from "@/src/core/rules/srdMapping";
+import { SRD_LANGUAGES, type LanguageKey } from "@/src/core/rules/languesDesRegles";
 import { LANGUAGE_LABELS_FR, modifierTargetLabel } from "@/src/i18n/fr";
 import type { RemainingChoiceView, TraitGrantView } from "./useResolvedRuleset";
 import type { ResolvedChipView } from "./useReferenceChips";

@@ -460,6 +460,7 @@ Sources : le poids de la cour, du négoce, du rite et de l'école dans le recul 
 - **Une personne** parle le commun et la langue de son espèce ; une créature, ce que dit sa ligne « Langues » (V4-183, inchangé).
 - **Le personnage** parle les langues de sa fiche. Rien ne se tire.
 - **Ce que le commun permet** : tout (aucun désavantage, on marchande), sauf dans un hameau sans route d'une autre espèce, où l'on ne vous comprend qu'à demi. **Ce que la langue des gens d'ici ajoute** : on entend la voix du marché quand elle se tient dans cette langue (§9.2), et une confidence demande un cran de confiance de moins. Choix maison : le SRD ne dit rien de ce que fait une langue hors de la magie.
+- **En jeu depuis V4-376** : `src/core/rules/languesDesRegles.ts` (la liste, lue dans `data/srd/langues-2024.json`), `src/core/worldgen/parlersDesRegles.ts` (la ville). Un hameau : moins de 200 âmes ; une espèce compte à partir d'un vingtième des gens.
 - **Les langues rares** n'arrivent que par une créature, un livre, une inscription ou une aptitude (V4-383).
 
 #### 1.10 quater Qui parle quoi, en face (les deux crans, V4-377 à V4-379)

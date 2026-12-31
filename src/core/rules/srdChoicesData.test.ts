@@ -71,12 +71,20 @@ describe("les choix SRD écrits à la main", () => {
     expect(RAW.sage.presets).toEqual({ "magic-initiate.list": ["wizard"] });
   });
 
+  it("V4-376 — Druide : le druidique est acquis", () => {
+    expect(RAW["druid-druidic"].presets).toEqual({ "druid-druidic.druidic": ["druidic"] });
+  });
+
   it("V3.1-49 — Roublard : l'Expertise porte sur des compétences maîtrisées (deux au niveau 1, deux au niveau 6)", () => {
     const grants = RAW["rogue-expertise"].grants as ChoiceGrant[];
     expect(grants.map((g) => [g.id, g.count, g.at_level ?? 1, g.from])).toEqual([
       ["skills", 2, 1, { kind: "skill", expertise: true }],
       ["skills-6", 2, 6, { kind: "skill", expertise: true }],
     ]);
+  });
+
+  it("V4-376 — Druide : le druidique est acquis", () => {
+    expect(RAW["druid-druidic"].presets).toEqual({ "druid-druidic.druidic": ["druidic"] });
   });
 
   it("V3.1-49 — Roublard : l'Argot des voleurs est acquis, une langue de plus au choix", () => {

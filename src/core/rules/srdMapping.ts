@@ -313,35 +313,6 @@ export function backgroundFeatKeyFromBlock(data: BackgroundBlockData): string | 
 }
 
 
-/**
- * Les 16 langues standard du SRD (verifie identique contre `data/srd/srd-2014.json`
- * et `srd-2024.json`, categorie `Languages`) — meme statut que `ABILITIES`/`SKILLS`
- * (sheet.ts) : vocabulaire de base fige du systeme, pas une donnee importee.
- * Une variante avec des langues maison est hors perimetre tant qu'aucune UI
- * d'edition de regle n'existe (V1-D2) — importer `Languages` en `ruleset_entries`
- * pour ce seul cas aurait ete une generalisation prematuree (CLAUDE.md, "regle
- * des trois").
- */
-export const SRD_LANGUAGES = [
-  "common",
-  "dwarvish",
-  "elvish",
-  "giant",
-  "gnomish",
-  "goblin",
-  "halfling",
-  "orc",
-  "abyssal",
-  "celestial",
-  "draconic",
-  "deep-speech",
-  "infernal",
-  "primordial",
-  "sylvan",
-  "undercommon",
-] as const;
-export type LanguageKey = (typeof SRD_LANGUAGES)[number];
-
 export interface LanguageChoice {
   count: number;
 }
