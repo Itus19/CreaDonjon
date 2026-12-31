@@ -364,5 +364,5 @@ Ils s'inscrivent au **registre** de V4-417, dans les domaines de `specs/debut-de
 
 - Le nom définitif des règles (« Règles CreaDonjon » en attendant).
 - Tous les chiffres *(à régler)*.
-- Les écrans : la fiche sans classe, la création, l'atelier de sorts, le grimoire, la fin de séance du MJ. Chacun passe par des esquisses avant tout code.
+- Les écrans : la fiche sans classe, la création, la fin de séance du MJ (l'atelier de sorts et le grimoire : V5-33). Chacun passe par des esquisses avant tout code.
 - Les listes elles-mêmes, que l'auteur retouche dans son ruleset.

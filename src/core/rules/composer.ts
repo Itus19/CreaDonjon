@@ -6,7 +6,7 @@ import type { NatureMagique } from "../schemas/rule-blocks/magicBlocks";
 import { SPELL_DAMAGE_TYPES } from "../schemas/rule-blocks/spellBlocks";
 import { CIELS } from "../weather/cielAppele";
 import type { Ability } from "./abilities";
-import type { CatalogueDeCompetences, CompetenceDuJeu, LecteurDeCompetences } from "./competences";
+import type { CompetenceDuJeu, LecteurDeCompetences } from "./competences";
 import { FOND_DE_LA_CARACTERISTIQUE } from "./competences";
 import { CLES_DE_POUVOIR, coutDeLaPoussee, coutDeLEtat, des, ETATS_MAGIQUES, niveauDuCout, ORDRES_MAGIQUES, pousser, pouvoirDe, type Besoin, type Pouvoir, type ReglagesDuPouvoir, type Verbe } from "./pouvoirsMagiques";
 import { halfOf } from "./spellForm";
@@ -96,16 +96,19 @@ const ATTAQUE: FormulaNode = { op: "ref", name: "spell_attack_bonus" };
 /** La sauvegarde du SRD qui parle pour une compétence de fond : la première qui s'y rabat. */
 const sauvegardeDe = (n: NatureMagique): Ability => (["dex", "con", "str", "wis"] as const).find((a) => FOND_DE_LA_CARACTERISTIQUE[a] === n.save)!;
 
+/** Ce que composer lit d'un jeu de règles : le catalogue entier au serveur, celui de l'atelier à l'écran. */
+export type CatalogueMagique = readonly Pick<CompetenceDuJeu, "key" | "name" | "magic">[];
+
 interface Lu {
-  intention: CompetenceDuJeu;
-  elements: CompetenceDuJeu[];
+  intention: CatalogueMagique[number];
+  elements: CatalogueMagique[number][];
   pouvoir: Pouvoir;
   nature: NatureMagique;
   melange?: { key: string; name: string };
 }
 
 /** Ce que deux éléments font ensemble, écrit sur l'un ou sur l'autre ; `null` : rien. */
-export function melangeDe(catalogue: CatalogueDeCompetences, a: string, b: string) {
+export function melangeDe(catalogue: CatalogueMagique, a: string, b: string) {
   const de = (x: string, y: string) => {
     const m = catalogue.find((c) => c.key === x)?.magic;
     return m?.kind === "element" ? m.mixes?.find((k) => k.with === y) : undefined;
@@ -113,10 +116,10 @@ export function melangeDe(catalogue: CatalogueDeCompetences, a: string, b: strin
   return de(a, b) ?? de(b, a) ?? null;
 }
 
-function lire(catalogue: CatalogueDeCompetences, c: Composition): Lu | RefusDeComposer {
+function lire(catalogue: CatalogueMagique, c: Composition): Lu | RefusDeComposer {
   const intention = catalogue.find((x) => x.key === c.intention);
   if (intention?.magic?.kind !== "intention") return { raison: "intention_inconnue", cle: c.intention };
-  const elements: CompetenceDuJeu[] = [];
+  const elements: CatalogueMagique[number][] = [];
   for (const cle of c.elements) {
     const e = catalogue.find((x) => x.key === cle);
     if (e?.magic?.kind !== "element") return { raison: "element_inconnu", cle };
@@ -231,7 +234,7 @@ function incantation(c: Composition, l: Lu, cout: number): SpellCastingBlockData
 }
 
 /** Le sort que donne cette composition, ou pourquoi elle ne se peut pas. `nom` : ce que porte qui est sous son effet. */
-export function composer(catalogue: CatalogueDeCompetences, c: Composition, nom: string): { ok: true; sort: SortCompose } | { ok: false; refus: RefusDeComposer } {
+export function composer(catalogue: CatalogueMagique, c: Composition, nom: string): { ok: true; sort: SortCompose } | { ok: false; refus: RefusDeComposer } {
   const l = lire(catalogue, c);
   if ("raison" in l) return { ok: false, refus: l };
   const refus = verifier(c, l);
@@ -265,7 +268,7 @@ export function effortDuSort(cout: number, plafond: number): Effort {
 const secouer = (etat: string, de: number): DurableEffect => ({ id: `contrecoup-${etat}`, label: { fr: "Contrecoup" }, conditions: [etat], modifiers: [], ends_on: [], duration: { unit: "minute", amount: 1 }, concentration: false, token: null, repeat_save: { ability: "wis", dc: { op: "num", value: 10 + de } } }) as DurableEffect;
 
 /** Le contrecoup de ce ruleset, avec le dépassement que lisent ses formules ; `null` : il n'en a pas. */
-export function contrecoup(catalogue: CatalogueDeCompetences, de: number): { effects: EffectNode[]; durable: DurableEffect[]; refs: Record<string, number> } | null {
+export function contrecoup(catalogue: CatalogueMagique, de: number): { effects: EffectNode[]; durable: DurableEffect[]; refs: Record<string, number> } | null {
   const puits = catalogue.map((c) => c.magic).find((m) => m?.kind === "well");
   if (puits?.kind !== "well" || puits.backlash.action !== "roll_table") return null;
   const overcast = Math.max(1, de);

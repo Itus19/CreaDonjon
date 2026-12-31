@@ -30,6 +30,7 @@ import { SKILL_LABELS_FR } from "@/src/i18n/fr";
 import CharacterSheetHeader from "./CharacterSheetHeader";
 import ActionsTab, { type PreparedSpellView } from "./ActionsTab";
 import { activationsDeLaFiche } from "./activationsDeLaFiche";
+import MagieDuMonde from "./MagieDuMonde";
 import MagicTab, { type KnownSpellView } from "./MagicTab";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import InventoryTab from "./InventoryTab";
@@ -808,7 +809,7 @@ export default function PlayableCharacterSheet({
               onChange={setTab}
               aria-label="Sections de la fiche"
               items={(["actions", "inventaire", "atelier", "magie", "traits", "maitrise"] as Tab[])
-                .filter((t) => (t !== "magie" || spellcasting) && (t !== "atelier" || !apercu))
+                .filter((t) => (t !== "magie" || spellcasting || sheet.magieDuMonde) && (t !== "atelier" || !apercu))
                 .map((t) => ({ value: t, label: TAB_LABELS[t] }))}
             />
           </div>
@@ -876,7 +877,17 @@ export default function PlayableCharacterSheet({
               />
             )}
 
-            {tab === "magie" && spellcasting && (
+            {tab === "magie" && sheet.magieDuMonde && (
+            <MagieDuMonde
+              worldSlug={worldSlug}
+              entityId={entityId}
+              campaignId={campaignId}
+              relireQuand={remote}
+              noms={new Map(sortedKnownSpells.flatMap((s) => (s.known.ref.kind === "rule" ? [[s.known.ref.key, s.label] as const] : [])))}
+              apres={() => void reloadRemote()}
+            />
+          )}
+          {tab === "magie" && !sheet.magieDuMonde && spellcasting && (
               <MagicTab
                 worldSlug={worldSlug}
                 sortedKnownSpells={sortedKnownSpells}
