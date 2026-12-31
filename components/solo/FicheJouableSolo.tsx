@@ -51,7 +51,7 @@ import { relireAuRetour } from "@/lib/ui/relireAuRetour";
 import type { CommandesFiche } from "@/lib/ui/commandesFiche";
 import type { JaugesBande } from "@/lib/ui/solo";
 import type { ConversationVue } from "@/lib/solo/types";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { segmentPlainText } from "@/src/core/rules/concealedMarks";
 import { MOTS_FAIM, MOTS_SOIF, type JaugeFaim, type JaugeSoif } from "@/src/core/rules/survival";
@@ -396,6 +396,8 @@ export default function FicheJouableSolo({
     currencySystem,
     objetsMagiques,
     weight,
+    equipment,
+    cost,
   } = useCharacterSheetContext(worldSlug, character, inventory, spellcasting);
 
   // V4-166 : les jets ciblés de la table (appelés toujours, règle des hooks ; utilisés seulement avec `jetsALaTable`).
@@ -880,7 +882,7 @@ export default function FicheJouableSolo({
           {tab === "actions" && apresActions}
 
           {tab === "inventaire" && (
-            <FicheJouableSac onPhrase={champDuTour ? proposerUnePhrase : undefined} worldSlug={worldSlug} objetsMagiques={objetsMagiques} inventory={inventory} onUpdateInventory={updateInventory} itemChips={itemChips} encumbrance={sheet.encumbrance} currencySystem={currencySystem} lumieres={lumieresDuSac} identification={{ occupe: busy, onGeste: identifierUnObjet }} rangement={{ poidsParCle: weight, onGeste: rangerDansLeSac, occupe: busy }} />
+            <FicheJouableSac onPhrase={champDuTour ? proposerUnePhrase : undefined} worldSlug={worldSlug} objetsMagiques={objetsMagiques} inventory={inventory} onUpdateInventory={updateInventory} itemChips={itemChips} encumbrance={sheet.encumbrance} currencySystem={currencySystem} lumieres={lumieresDuSac} identification={{ occupe: busy, onGeste: identifierUnObjet }} donnees={{ armes: weaponByKey, armures: equipment, prix: cost, poids: weight }} force={sheet.abilities.str.score} rangement={{ poidsParCle: weight, onGeste: rangerDansLeSac, occupe: busy }} />
           )}
 
           {tab === "atelier" && !jetsALaTable && (

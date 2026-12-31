@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import EmptyState from "@/components/shell/EmptyState";
+import PanneauDuDonjon from "@/components/solo/PanneauDuDonjon";
 import PlanDeLaPiece from "@/components/plan/PlanDeLaPiece";
 import { retenir, type SouvenirPlan, type VueDuPlanRecue } from "@/lib/plan/dessinPlan";
 import { effetsMeteo, type Calques } from "@/lib/carte/calques";
@@ -40,6 +41,8 @@ export default function OngletPlan({ campaignId, ciel, cleScene }: { campaignId:
     setSouvenir(s);
     setEtat({ kind: "plan", vue });
   }, []);
+  // V4-359 : quelques pas dans la pièce ne changent rien au niveau, et la réponse ne le redit pas.
+  const apresUnPas = useCallback((vue: VueDuPlanRecue, avant: Etat) => recevoir(avant.kind === "plan" && avant.vue.donjon ? { ...vue, donjon: avant.vue.donjon } : vue), [recevoir]);
 
   useEffect(() => {
     let annule = false;
@@ -73,7 +76,7 @@ export default function OngletPlan({ campaignId, ciel, cleScene }: { campaignId:
           body: JSON.stringify({ x: Math.round(point.x * 100) / 100, y: Math.round(point.y * 100) / 100 }),
         });
         const corps: unknown = await res.json().catch(() => null);
-        if (res.ok) recevoir(corps as VueDuPlanRecue);
+        if (res.ok) apresUnPas(corps as VueDuPlanRecue, etat);
         else setRefus(messageDe(corps) ?? t("refus"));
       } catch (e) {
         console.error("Déplacement sur le plan en échec", e);
@@ -82,7 +85,7 @@ export default function OngletPlan({ campaignId, ciel, cleScene }: { campaignId:
         setOccupe(false);
       }
     },
-    [campaignId, recevoir, t]
+    [campaignId, apresUnPas, etat, t]
   );
 
   if (etat.kind === "chargement") return <p className="text-sm text-ink-muted">{t("chargement")}</p>;
@@ -90,6 +93,7 @@ export default function OngletPlan({ campaignId, ciel, cleScene }: { campaignId:
   if (etat.kind === "vide") return <EmptyState title={t("sansPlan")} description={etat.message} />;
   return (
     <div className="flex h-full min-h-80 flex-col gap-2">
+      {etat.vue.donjon && <PanneauDuDonjon donjon={etat.vue.donjon} />}
       <PlanDeLaPiece vue={etat.vue} souvenir={souvenir ?? retenir(null, etat.vue)} meteo={meteo} onDeplacer={deplacer} occupe={occupe} className="flex-1" />
       {refus ? (
         <p role="status" className="text-xs text-danger">

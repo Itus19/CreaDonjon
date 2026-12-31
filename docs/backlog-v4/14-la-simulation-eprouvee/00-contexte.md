@@ -133,7 +133,7 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-295](295-tenir-un-atelier-ou-une-echoppe.md) | ☑ | Opus | sans | Tenir un atelier ou une échoppe : produire, vendre, tenir ses comptes |
 | [V4-296](296-les-personnes-qu-on-emploie.md) | ☑ | Opus | sans | Les personnes qu'on emploie : embaucher, payer, former, perdre |
 | [V4-297](297-deleguer-une-fonction.md) | ☑ | Opus | sans | Déléguer : confier une fonction à quelqu'un et recevoir ses comptes |
-| [V4-298](298-gouverner-tenir-une-charge-publique.md) | ☐ | Opus | sans | Gouverner : tenir une charge publique, du conseil de ville au trône |
+| [V4-298](298-gouverner-tenir-une-charge-publique.md) | ☑ | Opus | sans | Gouverner : tenir une charge publique, du conseil de ville au trône |
 | [V4-299](299-le-volet-mes-charges-et-les-ecrans-de-gestion.md) | ☐ | Sonnet | sans | Le volet « Mes charges » et les écrans de gestion : biens, commerce, personnes, compagnie |
 | [V4-300](300-l-ecran-de-gouvernement.md) | ☐ | Sonnet | sans | L'écran de gouvernement, le même de la maison au royaume |
 | [V4-301](301-les-pnj-gerent-comme-le-personnage.md) | ☑ | Opus | sans | Les PNJ gèrent comme le personnage : rivaux, concurrents, voisins |
@@ -172,7 +172,7 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-356](356-les-niveaux-et-les-salles-tires-a-l-entree.md) | ☑ | Opus | sans | Les niveaux et les salles tirés à l'entrée (lignes directrices : Fable) |
 | [V4-357](357-le-danger-l-ecologie-et-le-temps-du-donjon.md) | ☑ | Opus | sans | Le danger, l'écologie et le temps du donjon (lignes directrices : Fable) |
 | [V4-358](358-les-enigmes-que-le-moteur-verifie.md) | ☑ | Opus | sans | Les énigmes que le moteur vérifie (lignes directrices : Fable) |
-| [V4-359](359-le-donjon-en-jeu.md) | ☐ | Sonnet | sans | Le donjon en jeu : descendre, la réglette des niveaux et les réglages (lignes directrices : Fable) |
+| [V4-359](359-le-donjon-en-jeu.md) | ☑ | Sonnet | sans | Le donjon en jeu : descendre, la réglette des niveaux et les réglages (lignes directrices : Fable) |
 | [V4-360](360-le-grand-donjon.md) | ☐ | Opus | sans | Le grand donjon : un lieu que tient une puissance, et la ville qui en vit (lignes directrices : Fable) |
 | [V4-361](361-le-fil-de-vie-se-voit.md) | ☑ | Sonnet | sans | Le fil de vie se voit : les phrases du retour et la page de la personne (lignes directrices : Fable) |
 | [V4-362](362-les-sieges-et-le-mobile-apres-coup.md) | ☑ | Opus | sans | Les sièges, leurs titulaires et le mobile après coup (lignes directrices : Fable) |

@@ -96,7 +96,7 @@ async function faireNaitre(supabase: TypedClient, p: { worldId: string; callerId
   const npc = { entityId: page.entity.id, archetype: ARCHETYPE, seed: qui.graine, callerId: p.callerId };
   const fiche = await giveNpcSheet(supabase, { worldId: p.worldId, ...npc });
   if (!fiche.ok) console.warn(`Pas de fiche allégée pour une personne du milieu (${fiche.reason})`);
-  const affaires = await giveNpcGear(supabase, { ...npc, wealth: p.scene.life?.settlement.wealth ?? "correcte" });
+  const affaires = await giveNpcGear(supabase, { worldId: p.worldId, ...npc, ville: p.scene.life?.settlement });
   if (!affaires.ok) console.warn("Pas d'équipement pour une personne du milieu");
   return { cle: qui.cle, siteId: qui.siteId, entityId: page.entity.id, nom: qui.nom, metier: qui.metier };
 }

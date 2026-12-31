@@ -1,5 +1,5 @@
 import donnees from "../../../data/srd/armes-et-armures-2024.json";
-import { armeDuSac, MECANIQUE_SURE } from "../butin/objetAssemble";
+import { MECANIQUE_SURE } from "../butin/recette";
 import { SKILL_ABILITIES, SKILLS, type Ability } from "./abilities";
 import type { ArmorTraining } from "../schemas/rule-blocks/featBlocks";
 import type { Modifier } from "./sheet";
@@ -182,14 +182,6 @@ export const ARME_IMPROVISEE = {
  */
 export function allongeDesArmesTenues(armes: readonly Pick<WeaponData, "properties" | "isRanged">[], /** V4-197 (`reach.unarmed`) : l'allonge en plus à mains nues. */ mainsNuesM = 0): number {
   return Math.max(allongeEnMetres([]) + mainsNuesM, ...armes.filter((a) => !a.isRanged).map((a) => allongeEnMetres(a.properties)));
-}
-
-/** V4-189 — les armes du sac que le personnage tient en main (équipées, dont la fiche résout). */
-export function armesEnMain(p: { inventoryData?: InventoryBlockData | null; weaponByKey?: Readonly<Record<string, WeaponData | null>> }): WeaponData[] {
-  return (p.inventoryData?.items ?? []).flatMap((i) => {
-    const w = i.equipped ? armeDuSac(p.weaponByKey, i) : null;
-    return w ? [w] : [];
-  });
 }
 
 /** V4-189 — la propriété que porte une arme improvisée : sans maîtrise (le bonus de maîtrise ne s'ajoute pas). */

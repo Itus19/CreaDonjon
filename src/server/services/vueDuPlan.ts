@@ -14,6 +14,8 @@ import { planViewOf, type PlanView } from "@/src/core/rules/planView";
 import { ARMES_DU_PNJ, auSolDeLaPiece } from "@/src/core/rules/auSol";
 import { deNom } from "@/src/core/plume/accord";
 import { ambientIn } from "@/src/core/rules/searchReach";
+import type { VueDuDonjon } from "@/src/i18n/vueDuDonjonFr";
+import { lireLeDonjon } from "@/src/server/services/vueDuDonjon";
 import type { Point } from "@/src/core/rules/geometry";
 import { getCampaignById, getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
@@ -61,6 +63,8 @@ type TypedClient = SupabaseClient<Database>;
 export type VueDuPlan = PlanView & {
   /** Le lieu et l'espace : la clé sous laquelle le client garde son souvenir des cases vues. */
   cle: string;
+  /** V4-359 : dans un lieu à plusieurs niveaux seulement. */
+  donjon?: VueDuDonjon;
 };
 
 export type VueDuPlanResult =
@@ -164,7 +168,20 @@ function vueDuCombat(ctx: Contexte, rows: LignesDuCombat, fiche: Fiche): VueDuPl
 export async function loadVueDuPlan(supabase: TypedClient, params: { campaignId: string; userId: string }): Promise<VueDuPlanResult> {
   const r = await lireLeContexte(supabase, params);
   if (!r.ok) return r;
-  return { ok: true, view: await vueDepuis(supabase, params.campaignId, r.ctx) };
+  const { scene, pcId } = r.ctx;
+  const fiche = await resolveCharacterActionContext(supabase, pcId, params.campaignId, "fr");
+  const [vue, donjon] = await Promise.all([vueDepuis(supabase, params.campaignId, r.ctx, fiche), fiche ? leDonjon(supabase, { ...params, scene, pcId, fiche }) : null]);
+  return { ok: true, view: { ...vue, ...(donjon ? { donjon } : {}) } };
+}
+
+/** Une réglette illisible n'enlève pas le plan. */
+async function leDonjon(supabase: TypedClient, p: Parameters<typeof lireLeDonjon>[1]): Promise<VueDuDonjon | null> {
+  try {
+    return await lireLeDonjon(supabase, p);
+  } catch (e) {
+    console.error("Niveaux du lieu illisibles pour le plan", p.scene.locationId, e);
+    return null;
+  }
 }
 
 /**

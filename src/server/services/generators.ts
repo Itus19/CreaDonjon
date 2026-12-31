@@ -7,6 +7,7 @@ import { zGeneratorBlockData, type GeneratorBlockData } from "@/src/core/schemas
 import { isProseSlot, isFragmentNameSlot, type GeneratorTableSlotTier } from "@/src/core/generators/types";
 import { drawOnce, drawMultiple, buildFilteredTable } from "@/src/core/tables/roll";
 import { composeFragmentName } from "@/src/core/generators/nameFragments";
+import { CLE_DES_ASSEMBLES } from "@/src/core/generators/contenu/butin";
 import { sectionFournie, sectionVierge, tableFournie } from "@/src/core/generators/contenu";
 import { getBlockById, insertBlock, listBlocksForEntity, maxDisplayOrder } from "@/src/server/repos/blocks";
 import { chercherDansLesBlocs, resolveCascade, type ChercherTable } from "@/src/server/services/tables";
@@ -182,13 +183,14 @@ function tableRetouchee(key: string, duMonde: ChercherTable): boolean {
 }
 
 /** Les tables du monde d'abord, le contenu fourni ensuite, pour les seules sections de l'outil MJ (un generateur de fiche n'a que ses tables). */
-function chercherAvecLeFourni(blocks: readonly BlocLu[], sectionKey: string | undefined): ChercherTable {
+function chercherAvecLeFourni(blocks: readonly BlocLu[], sectionKey: string | undefined, rng: Rng): ChercherTable {
   const duMonde = chercherDansLesBlocs(blocks);
   if (!sectionKey || !toolForSectionKey(sectionKey)) return duMonde;
   return (key) => {
     const trouvee = duMonde(key);
     if (trouvee) return trouvee;
-    const fournie = tableFournie(key);
+    // V4-404 : la table des objets assembles est neuve a chaque tirage ; elle seule prend une graine.
+    const fournie = tableFournie(key, key === CLE_DES_ASSEMBLES ? rng.nextInt(2 ** 31) : 0);
     return fournie ? { __v: 1, ...fournie } : null;
   };
 }
@@ -244,7 +246,7 @@ export async function drawTableSlotsFromGeneratorBlock(
   if (!block || block.block_type !== "generator") return null;
   const data = zGeneratorBlockData.parse(block.data);
   const blocks = await listBlocksForEntity(supabase, block.entity_id);
-  const chercher = chercherAvecLeFourni(blocks, data.key);
+  const chercher = chercherAvecLeFourni(blocks, data.key, rng);
   const { generator, vierge } = sectionDuMonde(data, chercher);
   if (options?.seulementDuMj && vierge) {
     const { variantKeys } = resolveGeneratorVariant(data.key ? toolForSectionKey(data.key) : undefined, options.variant ?? {}, rng);
@@ -266,7 +268,7 @@ export async function drawGeneratorSection(
   options?: OptionsDeTirage
 ): Promise<GeneratorTableDraw | null> {
   const blocks = params.entityId ? await listBlocksForEntity(supabase, params.entityId) : [];
-  const chercher = chercherAvecLeFourni(blocks, params.sectionKey);
+  const chercher = chercherAvecLeFourni(blocks, params.sectionKey, rng);
   for (const block of blocks) {
     if (block.block_type !== "generator") continue;
     const parsed = zGeneratorBlockData.safeParse(block.data);

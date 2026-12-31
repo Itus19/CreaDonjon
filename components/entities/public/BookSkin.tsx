@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { filterEntityTree, type EntityTreeGroup } from "@/src/core/entity-tree/build-tree";
 import { useTranslations } from "next-intl";
 import EntityTree from "@/components/shell/EntityTree";

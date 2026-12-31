@@ -1,4 +1,6 @@
 import { ANS_SANS_SOLDE, peutPrendreLeTrone } from "../../depense";
+import type { FamilleDeDenree } from "../../../economie/familles";
+import type { Politique } from "../../../economie/politiques";
 import { ASSIETTES } from "../../finances";
 import { ANS_DE_REMISE, budgetDe, garnison, impotRessenti, leveeDe, paieLePoste } from "./coffres";
 import { agit, blessureDe, corruptionDe, degreApres, degreMax, degreSuivant, DEGRES, EMEUTE, griefContre, griefsDe, issueDe, SUPPLIQUE, SUPPLIQUE_OUBLIEE, type BlessuresDuPouvoir, type Issue, type MesuresDeContestation } from "../../contestation";
@@ -467,7 +469,7 @@ function retirer(state: WorldSimState, t: TravailContestations, e: number, loi: 
 }
 
 /** Ce que le MJ a écrit du pouvoir d'un État : ses axes, et ses lois dans chacune de ses villes. Sans régime encore (le réglage vient de s'allumer), les axes attendent l'année d'après. */
-export function ecrireLePouvoir(state: WorldSimState, e: number, ecrit: PouvoirEcrit): void {
+export function ecrireLePouvoir(state: WorldSimState, e: number, ecrit: PouvoirEcrit, edits: readonly EditEcrit[] = []): void {
   const rangs = state.regimes?.axes[e];
   if (rangs) state.regimes!.axes[e] = regimeEnRangs(avecLeRegimeEcrit(regimeDepuisRangs(rangs), ecrit.axes));
   for (const { law, posed } of ecrit.laws) {
@@ -477,6 +479,19 @@ export function ecrireLePouvoir(state: WorldSimState, e: number, ecrit: PouvoirE
       else oter(state, i, law);
     }
   }
+  const enVigueur = state.edits?.enVigueur[e];
+  if (!enVigueur) return;
+  for (const { politique, famille, pose } of edits) {
+    if (pose === enVigueur.some((x) => x.politique === politique && x.famille === famille)) continue;
+    const autres = state.edits!.enVigueur[e]!.filter((x) => (pose ? x.famille !== famille : x.famille !== famille || x.politique !== politique));
+    state.edits!.enVigueur[e] = pose && autres.length < EDITS_MAX ? [...autres, { politique, famille, depuis: state.year, cause: "demande", calme: 0 }] : autres;
+  }
+}
+/** V4-298 : un édit que le personnage au trône pose ou lève ; il vaut dans l'histoire comme celui d'un PNJ. */
+export interface EditEcrit {
+  politique: Politique;
+  famille: FamilleDeDenree;
+  pose: boolean;
 }
 
 /** Le groupe qui parle le plus fort demande ; un refus devient un grief, et la contestation commence à la supplique, puisqu'on l'a dit tout haut. */

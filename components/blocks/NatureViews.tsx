@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { useTranslations } from "next-intl";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import type { PlaceFindsBlockData, PlaceFossils, PlaceMagic, SpeciesBlockData } from "@/src/core/schemas/blocks/nature";

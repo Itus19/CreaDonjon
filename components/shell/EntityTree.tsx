@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import Link, { useLinkStatus } from "next/link";
+import { useLinkStatus } from "next/link";
+import Link from "@/components/shared/Lien";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {

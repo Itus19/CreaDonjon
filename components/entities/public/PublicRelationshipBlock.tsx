@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import RelationshipRadar from "@/components/entities/psyche/RelationshipRadar";
 import PublicSouvenirsTable, { type PublicSouvenirRow } from "./PublicSouvenirsTable";
 import { type RelationshipAxisKey } from "@/src/core/psyche/keys";

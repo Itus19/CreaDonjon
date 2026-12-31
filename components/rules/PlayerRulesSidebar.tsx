@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useWorldRuleEntriesEtat } from "@/components/blocks/useWorldRuleEntries";

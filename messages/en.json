@@ -1,5 +1,11 @@
 {
+  "erreurDePage": {
+    "titre": "This page could not be displayed",
+    "aide": "The connection may have dropped for a moment.",
+    "reessayer": "Try again"
+  },
   "shell": {
+    "chronologie": "Timeline",
     "enCoursDEcriture": "being written",
     "atelier": "Workshop",
     "mesMondes": "My worlds",
@@ -2267,6 +2273,26 @@
     "echecPnjRevenus": "NPCs back from the dead: error — {message}"
   },
   "solo": {
+    "donjon": {
+      "ici": "here",
+      "aller": "Where to go",
+      "illisible": "An inscription, in a language the character cannot read: {langue}.",
+      "marques": "The marks on the wall, bottom to top: {liste}.",
+      "rangee": {
+        "roue": "Wheel {n}",
+        "figure": "The figures",
+        "elements": "What can be touched"
+      },
+      "sansCle": "The bag holds no key to this lock.",
+      "champ": {
+        "password": "The word to say",
+        "offering": "What to lay down, as named in the bag",
+        "weight_plate": "How many lead weights"
+      },
+      "essayer": "Write this attempt",
+      "indices": "What the character knows",
+      "autrement": "Get past another way"
+    },
     "vies": {
       "titre": "What happened to them",
       "mjTitre": "Life threads (GM)",
@@ -2748,6 +2774,10 @@
     "confies": {
       "titre": "What you entrust",
       "gestes": { "confier": "Entrust", "retirer": "Take back", "verifier": "Check the books", "expertiser": "Pay for a second look", "reclamer": "Claim what is missing", "plaider": "Go to court", "tenir": "Order: hold", "etendre": "Order: grow", "epargner": "Order: save" }
+    },
+    "gouverne": {
+      "titre": "What you govern",
+      "gestes": { "briguer_council": "The council", "briguer_judge": "Judge", "briguer_guard": "The guard", "briguer_collector": "Taxes", "briguer_fief": "A fief", "briguer_state": "The throne", "usurper": "Seize the throne", "parler": "Speak to the crowd", "offrir": "Buy a round", "promettre": "Promise it", "appui": "Ask for their support", "prendre": "Pass this law", "lever": "Lift this law", "ceder": "Give in", "acheter": "Buy off the leaders", "reprimer": "Send the guard", "quitter": "Leave office", "hand_fair": "Fair", "hand_lenient": "Lenient", "hand_harsh": "Harsh", "favours_refused": "Refuse", "favours_taken": "Accept", "local_tax_usual": "Usual", "local_tax_low": "Low", "local_tax_high": "Heavy", "labour_due_usual": "Usual", "labour_due_none": "None", "labour_due_heavy": "Heavy", "guard_usual": "Usual", "guard_few": "Few", "guard_many": "Many", "tax_usual": "Usual", "tax_low": "Low", "tax_high": "Heavy", "spending_usual": "Usual", "spending_spare": "Tight", "spending_generous": "Generous" }
     },
     "gens": {
       "titre": "Your people",
@@ -3968,6 +3998,7 @@
     }
   },
   "planCombat": {
+    "toutRanger": "Put everything away",
     "outil": {"zone": "Area", "mur": "Wall", "deplacer": "Move", "terrain": "Terrain", "pieges": "Traps"},
     "peinture": {"terrain": {"pinceaux": "What you paint", "consigne": "Tap or drag over the squares; use two fingers or the wheel to zoom."}, "pieges": {"pinceaux": "The trap to paint", "consigne": "Tap a square to trap it, tap it again to clear it."}, "peintes": "{n, plural, one {1 square painted} other {# squares painted}}", "effacees": "{n, plural, one {1 cleared} other {# cleared}}", "rien": "Nothing changed yet."},
     "pose": {"titre": "Placing on the plan", "annuler": "Cancel", "valider": "Confirm", "surLePlan": "Over to the plan: tap, then confirm.", "depuisSoi": "The area starts from your token.", "ajuster": "Tap elsewhere to adjust, or confirm.", "ajusterFin": "Tap elsewhere to move the end, or confirm.", "ajusterBord": "Tap elsewhere to change the radius, or confirm.", "ajusterMurQuiPousse": "Tap a caught creature to change the side it is pushed to, or confirm.", "coudesComplets": "{nom}: its full length is drawn. Confirm, or cancel to start over.", "arrivee": "Tap where you arrive, {m, number} m away at most.", "saut": "Tap where {nom} lands.", "sauter": "Jump: {nom}", "pris": "{n, plural, =0 {Nobody is caught.} one {1 creature caught.} other {# creatures caught.}}", "libre": "Unoccupied and in range. The server checks that you can see it.", "refus": {"too_far": "Too far: outside the range circle.", "occupied": "Occupied: choose an unoccupied space.", "unseen": "You cannot see this point.", "no_position": "Your token is not on the map: the GM places it first."}},
@@ -4397,6 +4428,32 @@
     "enAttente": "Waiting for the saving throw…"
   },
   "fiche": {
+    "donjon": {
+      "aide": "GM only. An empty field lets the history of the place decide. Rooms are written in the “Rooms” block.",
+      "profondeur": "Number of levels",
+      "fond": "What the last one keeps",
+      "auto": "History decides",
+      "niveau": "Level {n}",
+      "reponses": "Accepted answers: {liste}",
+      "retirer": "Remove",
+      "duNiveau": "Level",
+      "question": "What is carved on the door",
+      "lesReponses": "The answers that open it, separated by commas",
+      "dejaPris": "This level already has its puzzle.",
+      "poser": "Place",
+      "annuler": "Cancel",
+      "ajouter": "Add a puzzle",
+      "fonds": {
+        "buried_ruler": "The grave of a fallen power",
+        "flooded_vein": "A flooded vein",
+        "unearthed_thing": "What should have stayed buried",
+        "plague_pit": "The plague pit",
+        "garrison_pay": "The garrison's pay",
+        "sealed_shrine": "A sealed shrine",
+        "town_cistern": "The great cistern of the town",
+        "power_lair": "The lair of a power"
+      }
+    },
     "tirageAuChoix": {"titre": "Two rolls: {table}", "note": "Nothing applies before the choice. The same window is open for the GM and the player.", "garder": "Keep", "rien": "Nothing", "erreur": "The roll could not be kept.", "dejaGarde": "One of the two rolls is already kept."},
     "armeDAptitude": {"enPlus": "{nom} (Bonus Action)", "enPlusDetail": "After an attack with the blade this turn", "portee": "Thrown {normale}/{longue} m", "botte": "Mastery: {botte}", "proprietes": {"finesse": "Finesse", "light": "Light", "thrown": "Thrown", "reach": "Reach"}, "bottes": {"vex": "Vex", "nick": "Nick", "sap": "Sap", "slow": "Slow", "topple": "Topple", "push": "Push", "graze": "Graze", "cleave": "Cleave"}},
     "regime": {
@@ -5115,6 +5172,8 @@
         }
       },
       "questionnaire": {
+        "appliquerEtOuvrir": "Apply and open",
+        "appliquerEtContinuer": "Apply and continue",
         "titre": "Psyche questionnaire: {nom}",
         "intro": "Ten dilemmas, no right answer: each choice shapes a trait. Everything can be corrected by hand on the sheet afterwards.",
         "progression": "Dilemma {n} of {total}",
@@ -6539,6 +6598,61 @@
       "erreur": "This setting couldn't be saved."
     },
     "histoire": {
+      "donjons": {
+        "titre": "Dungeons",
+        "detail": "Set each thing separately",
+        "aujourdhui": "As today",
+        "aujourdhuiAide": "A tomb, a mine or a ruin has a single level, and its danger follows the character.",
+        "classiques": "Classic",
+        "classiquesAide": "One place in two goes down, three levels at most. A puzzle now and then, and what you cleared fills again within a year.",
+        "sans_pitie": "Deep and merciless",
+        "sans_pitieAide": "Every place goes as deep as its history calls for. Danger no longer follows the character, every level has its puzzle, and a season is enough to fill it again.",
+        "sur_mesure": "Custom",
+        "sur_mesureAide": "Each setting is chosen separately, below.",
+        "profondeur": {
+          "titre": "How deep",
+          "plats": "One level",
+          "platsAide": "You go in, you come out: nobody goes down.",
+          "ordinaires": "Three at most",
+          "ordinairesAide": "The history of the place decides, never beyond three levels.",
+          "profonds": "What history calls for",
+          "profondsAide": "A mine dug for three centuries has six levels; a camp still has one."
+        },
+        "lieuxProfonds": {
+          "titre": "How many go down",
+          "rares": "One in four",
+          "raresAide": "Most places keep a single level.",
+          "ordinaires": "One in two",
+          "ordinairesAide": "You cannot tell beforehand whether a place goes down.",
+          "nombreux": "All",
+          "nombreuxAide": "Any place with a long enough history has several levels."
+        },
+        "letalite": {
+          "titre": "Danger",
+          "mesuree": "Fits the character",
+          "mesureeAide": "What lives there is within reach, and gets harsher as you go down.",
+          "monde": "The place's own",
+          "mondeAide": "Danger is what it is: the signs at the entrance say so, and some places kill whoever enters too early."
+        },
+        "enigmes": {
+          "titre": "Puzzles",
+          "aucune": "None",
+          "aucuneAide": "A closed door can be forced, picked or bypassed.",
+          "quelques": "Some",
+          "quelquesAide": "One level in three has a mechanism, whose answer lies in the history of the world.",
+          "nombreuses": "One per level",
+          "nombreusesAide": "Each level has its own; you can always force, bypass or use magic."
+        },
+        "repeuplement": {
+          "titre": "A cleared place",
+          "jamais": "Stays empty",
+          "jamaisAide": "What the character killed does not come back, and nothing takes its place.",
+          "lent": "Fills again in a year",
+          "lentAide": "Something else settles in with time, if the region has any.",
+          "vif": "Fills again in a season",
+          "vifAide": "Three months are enough, if the region has any."
+        }
+      },
       "titre": "The world's history",
       "aideDepart": "What history simulates. The more it simulates, the longer it takes to compute; everything can be changed during play.",
       "aideEnCours": "Takes effect from the next year: the past is never rewritten.",
@@ -6662,6 +6776,13 @@
         "rulesAide": "Everything costs the book price everywhere; only a law, a tax or a ban changes that.",
         "scarcity": "By scarcity",
         "scarcityAide": "Each town pays dearly for what it lacks and little for what it has plenty of; a war or a cut road shows on the stalls."
+      },
+      "butin": {
+        "titre": "Weapons and armour",
+        "manual": "From the rules",
+        "manualAide": "A longsword is the same everywhere; magic items are those of the rule sheets.",
+        "assembled": "Assembled",
+        "assembledAide": "Every weapon and armour has its material, its craftsmanship and sometimes its magic, depending on who carries it and the town it was made in. Items already found do not change."
       },
       "guilde": {
         "titre": "The adventurers' guild",
@@ -6986,6 +7107,105 @@
     "aAcheter": "To buy with the materials",
     "uneAutreArme": "Another weapon…",
     "uneAutreArmure": "Another armor…",
-    "choisisLaBase": "choose the weapon or armor to place it on"
+    "choisisLaBase": "choose the weapon or armor to place it on",
+    "matiere": "Material",
+    "traits": "Wanted traits",
+    "traitsMax": "{max, plural, one {# trait at most} other {# traits at most}}, in order of preference: the quality decides how many the item carries.",
+    "risque": "Craft {metier}: the work fails if the die shows {de} or less on the last day.",
+    "sansRisque": "Craft {metier}: the work cannot fail.",
+    "commandes": "Order from a workshop",
+    "commandePrete": "Ready to pick up",
+    "commandeAilleurs": "Ready in {ville}",
+    "commandeAilleursSansNom": "Ready, in another town",
+    "commandeAttente": "{jours, plural, one {Ready in # day} other {Ready in # days}}",
+    "retirer": "Pick up",
+    "commanderQuoi": "Which item?",
+    "devisEnCours": "Asking for a quote…",
+    "aucunAtelier": "No workshop here.",
+    "factureDeLAtelier": "The local workshop promises: {facture}. Paid in advance.",
+    "colMatiere": "Material",
+    "colPrix": "Price",
+    "colDelai": "Time",
+    "delai": "{jours, plural, one {# day} other {# days}}",
+    "commander": "Order",
+    "traitsDeLAtelier": "{max, plural, =0 {This workshop adds no craft trait.} one {This workshop adds # trait at most.} other {This workshop adds # traits at most.}}"
+  },
+  "butin": {
+    "rarete": {
+      "ordinary": "ordinary",
+      "common": "common",
+      "uncommon": "uncommon",
+      "rare": "rare",
+      "very_rare": "very rare",
+      "legendary": "legendary"
+    },
+    "auMoins": "at least {rarete}",
+    "aReconnaitre": "to be recognised",
+    "liens": "{n, plural, one {Attunement} other {Attunement: # bonds}}",
+    "harmonise": "attuned",
+    "eveille": "awakened",
+    "peutEtre": "Something is still to be recognised",
+    "portee": "Worn",
+    "ouvrir": "See the card of {nom}",
+    "fiche": "Where each number comes from",
+    "carte": "Back to the card",
+    "regle": "See the rule sheet: {nom}",
+    "fermer": "Close",
+    "force": "Strength {n}",
+    "tuAs": "(you have {n})",
+    "discretion": "disadvantage on Stealth",
+    "provenance": "{ville}, year {annee}",
+    "provenanceSansAnnee": "{ville}",
+    "provenanceSansVille": "year {annee}",
+    "strate": {
+      "base": "Base",
+      "matiere": "Material",
+      "facture": "Craft",
+      "proprietes": "Properties",
+      "prerequis": "Requirements",
+      "capacite": "Capacity",
+      "provenance": "Origin",
+      "valeur": "Value"
+    },
+    "employee": "{n} of {total}",
+    "employeeAuMoins": "at least {n} of {total}",
+    "plusEveils": "{n, plural, one {plus one awakening} other {plus # awakenings}}",
+    "eveil": "Awakening",
+    "accord": "attuned to {elements}",
+    "rien": "None",
+    "faits": {
+      "fragile": "breaks on a 1",
+      "unbreakable": "does not break",
+      "light": "no minimum Strength, no Stealth penalty",
+      "rusts": "rusts"
+    },
+    "element": {
+      "fire": "Fire",
+      "water": "Water",
+      "air": "Air",
+      "earth": "Earth",
+      "light": "Light",
+      "shadow": "Shadow",
+      "life": "Life",
+      "mind": "Mind",
+      "space": "Space",
+      "time": "Time"
+    },
+    "intention": {
+      "harm": "Harm",
+      "heal": "Heal",
+      "protect": "Protect",
+      "hinder": "Hinder",
+      "move": "Move",
+      "perceive": "Perceive",
+      "deceive": "Deceive",
+      "compel": "Compel",
+      "transform": "Transform",
+      "create": "Create",
+      "undo": "Undo",
+      "strengthen": "Strengthen"
+    },
+    "points": "{n, plural, one {# point} other {# points}}",
+    "rend": "{n, plural, one {gives back # point} other {gives back # points}}"
   }
 }

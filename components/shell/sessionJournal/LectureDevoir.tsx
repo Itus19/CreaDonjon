@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import type { EtatLigne } from "@/lib/ui/livreDeSessions";
 
 export const LIBELLE_ETAT: Record<EtatLigne, string> = {

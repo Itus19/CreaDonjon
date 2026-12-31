@@ -106,6 +106,18 @@ export type JourneeDeRoute = z.infer<typeof zJourneeDeRoute>;
 /** Un voyage plus long garde ses derniers jours ; le premier dit toujours quand il a commencé. */
 export const JOURNEES_AU_CARNET = 90;
 
+/**
+ * V5-11 — ce qu'un voyage emprunte à la campagne : le village ou le hameau d'où
+ * l'on part, celui où l'on va, et les chemins qui y mènent, calculés sur la
+ * contrée au départ et figés pour le trajet (la géométrie ne se relit jamais en
+ * chemin). `siteId` : la ville dont c'est le pays. `trace` : les cases, à plat.
+ */
+export const zCampagneDuVoyage = z.object({
+  lieux: z.array(z.object({ id: z.string().min(1).max(64), name: z.string().min(1).max(120), siteId: z.string().min(1).max(64), population: z.number().int().min(0) })).max(2),
+  liens: z.array(z.object({ a: z.string().min(1).max(64), b: z.string().min(1).max(64), km: z.number().positive(), terrain: z.enum(TRAVEL_TERRAINS), trace: z.array(z.number().int()).max(240) })).max(3),
+});
+export type CampagneDuVoyage = z.infer<typeof zCampagneDuVoyage>;
+
 export const zVoyage = z.object({
   originSiteId: z.string().min(1).max(64),
   destinationSiteId: z.string().min(1).max(64),
@@ -145,6 +157,8 @@ export const zVoyage = z.object({
   annee: z.object({ longueur: z.number().positive(), decalage: z.number() }).optional(),
   /** V4-315 — le carnet de route, un jour par ligne. Absent : un voyage commencé avant lui. */
   carnet: z.array(zJourneeDeRoute).max(JOURNEES_AU_CARNET).optional(),
+  /** V5-11 — les chemins de campagne que ce voyage emprunte ; absent, il ne suit que les routes de la carte. */
+  campagne: zCampagneDuVoyage.optional(),
   /** Pourquoi la route s'est arrêtée au dernier tour. */
   arret: z.enum(["soir", "nuit", "imprevu", "relais", "depart"]).nullable(),
 });

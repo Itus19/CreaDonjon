@@ -42,6 +42,12 @@ describe("la vue de la fiche de créature (V4-60, esquisse E)", () => {
     expect(v.pucesSecondaires).toContain("Vue aveugle 18 m, vision dans le noir 36 m");
   });
 
+  it("dans un jeu sans classes, le danger remplace le FP : face au personnage, puis en nombres (V5-43)", () => {
+    const puces = (danger: StatBlockBlockData["danger"]) => vueCreature({ statBlock: { ...stat, danger } }).puces.map((p) => p.texte).slice(3);
+    expect(puces({ attack: 14, damage_per_round: 55, face: { danger: "deadly", against: "Aldric", falls_in: 24, fells_in: 1 } })).toEqual(["Pour Aldric : danger mortel", "Tombe en 24 rounds, l'emporte en 1 round", "55 dégâts par round, +14 pour toucher"]);
+    expect(puces({ attack: 0, damage_per_round: 0, face: { danger: "harmless", against: null, falls_in: null, fells_in: null } })).toEqual(["Pour le groupe : sans danger", "0 dégâts par round, +0 pour toucher"]);
+  });
+
   it("une carte par action, groupée par moment, avec ses chiffres et son usage", () => {
     expect(v.groupes.map((g) => g.cle)).toEqual(["action", "reaction"]);
     const [multi, saignee, souffle] = v.groupes[0]!.cartes;

@@ -28,3 +28,6 @@ export const zObjetFait = z.strictObject({
   deeds: z.array(z.strictObject({ year: z.number().int(), kind: zCle, ref: z.string().min(1).max(160).optional() })).max(12).optional(),
 });
 export type ObjetFait = z.infer<typeof zObjetFait>;
+
+/** Une arme à mécanique sûre : elle ignore Chargement une fois par tour (lue par `attaquesSelonChargement`). */
+export const MECANIQUE_SURE = "sure-lock";

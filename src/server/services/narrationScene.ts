@@ -5,7 +5,7 @@ import { suiveursAvecFamilier } from "@/src/core/rules/familier";
 import { mortsQuiSuivent } from "@/src/core/rules/mortsAnimes";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import type { GameTime } from "@/src/core/rules/scene";
+import type { GameTime, SceneState } from "@/src/core/rules/scene";
 import { marquerDites } from "@/src/core/rules/sceneLife";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { setScene } from "@/src/server/services/soloScene";
@@ -38,6 +38,17 @@ export async function advanceSceneAfterNarration(supabase: TypedClient, params: 
   return null;
 }
 
+/** Qui suit le personnage quand il quitte un endroit : lui-même, ceux que la phrase invite, son familier, ses gens et sa compagnie. */
+export function quiSuitLePersonnage(scene: SceneState, playerEntityId: string, followers: string[]): Set<string> {
+  // V3.2-220 : le familier suit son maître, sauf parti en éclaireur.
+  // V4-97 : les personnes à gages suivent qui les paie, sans que le récit ait à le dire.
+  const aGages = (scene.gages?.[playerEntityId] ?? []).map((e) => e.entityId);
+  // V4-354 : et les membres de sa compagnie, sauf qui est resté à la ville.
+  const siens = enRoute(scene.compagnies?.[playerEntityId]).map((m) => m.entityId);
+  // V4-195 : les morts-vivants animés qui obéissent encore suivent leur maître.
+  return new Set([playerEntityId, ...suiveursAvecFamilier(followers, scene.familiers?.[playerEntityId]), ...aGages, ...siens, ...mortsQuiSuivent(scene, playerEntityId), ...[compagnonQuiSuit(scene.compagnons, playerEntityId)].filter((x): x is string => x !== null)]);
+}
+
 /**
  * V3.2-19 — Un déplacement vers un lieu voisin, appliqué
  * par la même fonction que le panneau de scène (`setScene` : découverte du
@@ -53,13 +64,7 @@ export async function moveSceneAfterNarration(
 ): Promise<boolean> {
   const scene = await getSceneState(supabase, params.campaignId);
   if (!scene || scene.activeCombatId || scene.locationId === params.locationId) return false;
-  // V3.2-220 : le familier suit son maître, sauf parti en éclaireur.
-  // V4-97 : les personnes à gages suivent qui les paie, sans que le récit ait à le dire.
-  const aGages = (scene.gages?.[params.playerEntityId] ?? []).map((e) => e.entityId);
-  // V4-354 : et les membres de sa compagnie, sauf qui est resté à la ville.
-  const siens = enRoute(scene.compagnies?.[params.playerEntityId]).map((m) => m.entityId);
-  // V4-195 : les morts-vivants animés qui obéissent encore suivent leur maître.
-  const suivent = new Set([params.playerEntityId, ...suiveursAvecFamilier(params.followers, scene.familiers?.[params.playerEntityId]), ...aGages, ...siens, ...mortsQuiSuivent(scene, params.playerEntityId), ...[compagnonQuiSuit(scene.compagnons, params.playerEntityId)].filter((x): x is string => x !== null)]);
+  const suivent = quiSuitLePersonnage(scene, params.playerEntityId, params.followers);
   // V3.2-28 : seuls ceux de la même pièce peuvent suivre.
   const present = presentsIci(scene).map((p) => p.entityId).filter((id) => suivent.has(id));
   await setScene(supabase, { campaignId: params.campaignId, worldId: params.worldId, locationId: params.locationId, present, callerId: params.callerId, sessionId: params.sessionId, pcEntityId: params.playerEntityId });

@@ -30,7 +30,7 @@ import { chronometre } from "@/lib/mesure/chrono";
 import { flanerDansLaScene } from "@/src/server/services/ruesDeLaScene";
 import { lireFlanerie } from "@/src/core/worldgen/ville/flanerie";
 import { rueDuPlanCourant } from "@/src/core/worldgen/ville/marcheEnVille";
-import { FLANERIE_FR, RETREAT_VERBS_FR } from "@/src/i18n/fr";
+import { FLANERIE_FR, MARCHE_FR, RETREAT_VERBS_FR } from "@/src/i18n/fr";
 import { estRetraite, reactionLibreCeRound } from "@/src/core/rules/opportunite";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -66,6 +66,7 @@ import { eventsForAttack, eventsForDropToZero } from "@/src/core/rules/gameEvent
 import type { AttackRollResult } from "@/src/core/rules/action";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { armeDuPersonnage, itemLabel, resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { apprendreDuTour } from "@/src/server/services/pratique";
 import { attaquesParActionAvec } from "@/src/core/rules/pacteDeLaLame";
 import { setItemEquipped } from "@/src/server/services/inventoryActions";
 import { objetsTenus } from "@/src/core/rules/composantes";
@@ -144,13 +145,17 @@ import { applyResolvedEffects, fireActorTriggers } from "@/src/server/services/t
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { posOf } from "@/src/server/services/zonesLecture";
 import { frapperLePanVise, lirePanVise } from "@/src/server/services/pansDeMur";
-import { entrerDansLeLieu } from "@/src/server/services/lieuxAventure";
+import { niveauIci, type NiveauCourant } from "@/src/core/rules/donjonsEtat";
+import { estUnPas } from "@/src/core/worldgen/history/donjons/marche";
+import { EN_JEU_FR } from "@/src/i18n/donjonsFr";
+import { arriverDansUnLieu, toucheLeNiveau, tourDansLeDonjon, quiDescend, type TourDeDonjon } from "@/src/server/services/donjon";
 import { defendreLaSource, faireSurgirLaMenace } from "@/src/server/services/rencontresDeMenace";
 import { consignerLesRuines, faireVivreLesIntrigues, weekOfDay } from "@/src/server/services/intrigues";
 import { faireVivreLAnneeDeJeu } from "@/src/server/services/mondeApresLePresent";
 import { annoncerLaNouvelle, connaitreLesDelais } from "@/src/server/services/nouvelles";
 import { rattraperLaVilleDeLaScene } from "@/src/server/services/rattrapageDeLaVille";
 import { getSessionEventById } from "@/src/server/repos/sessions";
+import { retenirLesPas } from "@/src/core/worldgen/contree/pas";
 import { jetDeCompetenceDuServeur, preparerLaRoute, type TourDeRoute } from "@/src/server/services/voyage";
 import { faireSurgirLaRencontre } from "@/src/server/services/embuscade";
 import { laMimiqueSeRevele } from "@/src/server/services/mimiqueSolo";
@@ -161,13 +166,14 @@ import { suivreLesAvances } from "@/src/server/services/avancesDuTour";
 import { repondreAuPouvoir, vivreSesDevoirs } from "@/src/server/services/devoirs";
 import { vivreLesCoutumes } from "@/src/server/services/coutumes";
 import { repondreDeSesGens } from "@/src/server/services/emploi";
+import { repondreDeSonPouvoir, vivreDeSonPouvoir } from "@/src/server/services/gouverner";
 import { repondreDeSesDelegations } from "@/src/server/services/delegation";
 import { repondreDeSonCommerce } from "@/src/server/services/commerceDuPersonnage";
 import { repondreDeSonTroupeau } from "@/src/server/services/troupeauDuPersonnage";
 import { repondreDeSesBiens } from "@/src/server/services/biens";
 import { repondreAuCredit, vivreSesPrets } from "@/src/server/services/credit";
 import { vivreDeSesFonctions } from "@/src/server/services/fonctions";
-import { litIci, repondreSurLeSavoir, vivreDeSesEtudes } from "@/src/server/services/etudes";
+import { repondreSurLeSavoir, vivreDeSesEtudes } from "@/src/server/services/etudes";
 import { repondreAuTravail, vivreDeSonTravail } from "@/src/server/services/metier";
 import { repondrePourLaMaison, vivreEnMaison } from "@/src/server/services/maisonDuPersonnage";
 import { repondrePourLeLogis } from "@/src/server/services/logement";
@@ -500,6 +506,8 @@ export async function playTurn(
     ficheEncoreJuste(params.choice.kind) ? ctx : undefined
   );
   marque("application (applyResolvedTurn)");
+  // V5-20 : après le journal, qui a relevé l'état d'avant : « annuler ce tour » rend aussi ces heures.
+  await apprendreDuTour(supabase, ctx, record.detail);
   const { tourDuPj, ...joue } = turn;
   // V4-64 (ADR 0151) : en combat, le tour du personnage est une suite de gestes ; les PNJ ne jouent qu'à sa fin.
   if (tourDuPj) {
@@ -696,6 +704,7 @@ async function finishEncashedTurn(
     // V3.2-274 : la fiche lue par la résolution ; elle n'a rien écrit dans ce qu'elle dérive.
     outcome.ctx
   );
+  if (outcome.ctx) await apprendreDuTour(supabase, outcome.ctx, outcome.record.detail);
   const { tourDuPj, ...lu } = turn;
   // V4-125 : les Frappes malicieuses, une fois les dégâts écrits (Assommer prend fin aux dégâts : ceux du coup n'y comptent pas).
   const faitsDesFrappes = outcome.frappes && outcome.ctx ? await jouerFrappes(supabase, { ctx: outcome.ctx, pending: outcome.frappes, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale }) : [];
@@ -1288,6 +1297,9 @@ async function appliquerLeTour(
   let appatSuivi: { lanceurId: string; complices: string[]; dejoue: boolean } | null = null;
   // V3.2-227 : la route a ouvert un combat ce tour.
   let embuscade = false;
+  // V4-359 : le niveau de donjon où ce tour commence, et ce que le tour y a fait.
+  let niveau: NiveauCourant | null = null;
+  let donjon: TourDeDonjon | null = null;
   // V4-240 : sur une route où une menace rôde, ce sont ses créatures qui surgissent, d'après leur fiche.
   const surgirSurLaRoute = ({ menaceId, ...r }: Parameters<typeof faireSurgirLaRencontre>[1] & { menaceId?: string }) =>
     r.genre === "menace" ? (menaceId ? faireSurgirLaMenace(supabase, { ...r, blockId: menaceId, aLaSource: false }) : Promise.resolve({ faits: [], creatures: [], noms: [], combat: false })) : faireSurgirLaRencontre(supabase, r);
@@ -1496,7 +1508,14 @@ async function appliquerLeTour(
         }
       }
       // V4-20 — le déplacement que la phrase dit, lu par le moteur AVANT le récit (une lecture seulement pour une phrase de mouvement).
-      if (!echange && !enRoute && !sommeil && !pause && !fabrication && !traque && !depecage && !os?.minutes && minutesEcrites === null) {
+      // V4-359 : dans un niveau de donjon, on marche de salle en salle par ses passages (`donjon.ts`, une fois la scène écrite).
+      niveau = niveauIci(scene);
+      if (niveau && niveau.rang > 1 && route?.minutes === null && !sceneBefore?.voyage) {
+        route = null;
+        faitsDuPlan.push(EN_JEU_FR.dAbordRemonter);
+      }
+      const pasDansLeNiveau = niveau !== null && estUnPas(params.text, MARCHE_FR);
+      if (!echange && !enRoute && !sommeil && !pause && !fabrication && !traque && !depecage && !os?.minutes && minutesEcrites === null && (niveau === null || niveau.written === true)) {
         try {
           deplacementLu = await lireLeDeplacementDuTour(supabase, { scene, text: params.text, worldId: ctx.worldId, campaignId: params.campaignId, callerId: params.callerId });
         } catch (e) {
@@ -1506,7 +1525,7 @@ async function appliquerLeTour(
       }
       // Un départ en voyage refusé (« je me rends au temple » sans lieu de la carte) ne contredit pas un pas dans la ville.
       if (deplacementLu && deplacementLu.lu.kind !== "ambigu" && route && route.minutes === null && !sceneBefore?.voyage) route = null;
-      const trajet = deplacementLu?.lu.kind === "lieu" ? "lieu" : deplacementLu && deplacementLu.lu.kind !== "ambigu" ? "piece" : null;
+      const trajet = pasDansLeNiveau ? "piece" : deplacementLu?.lu.kind === "lieu" ? "lieu" : deplacementLu && deplacementLu.lu.kind !== "ambigu" ? "piece" : null;
       const minutes = echange?.minutes ?? fabrication?.minutes ?? route?.minutes ?? (sommeil ? (nuit?.minutesDormies ?? sommeil.minutes) : pause ? pause.minutes : (traque?.minutes ?? os?.minutes ?? (depecage ? MINUTES_DE_CUEILLETTE : null) ?? minutesEcrites ?? minutesDeFouille ?? (recolte?.heure ? MINUTES_DE_CUEILLETTE : null) ?? minutesDuSort ?? minutesForTurn(scene, params.text, trajet)));
       // V3.2-106 — avant que l'horloge avance : les repas du tour comptent pour la journée où ils sont pris.
       const achat = rubriqueAchetee(record.detail.trade);
@@ -1698,6 +1717,10 @@ async function appliquerLeTour(
         faitsDeLaVie = [...faitsDeLaVie, ...fonctions.faits];
         // V4-301 — son commerce en a ruiné un autre : la ville s'en souvient, et une histoire peut en naître.
         await consignerLesRuines(supabase, { scene, worldId: ctx.worldId, campaignId: params.campaignId, callerId: params.callerId, sessionEventId: record.eventId ?? null, pcEntityId: params.entityId, victimes: fonctions.ruines });
+        // V4-298 — le vote attendu, et l'année de qui gouverne ici.
+        const regne = await vivreDeSonPouvoir(supabase, { scene, campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, pcName: ctx.entityName, callerId: params.callerId });
+        scene = regne.scene;
+        faitsDeLaVie = [...faitsDeLaVie, ...regne.faits];
         // V4-335 — les échéances des prêts, une fois la journée payée.
         const prets = await vivreSesPrets(supabase, { scene, campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, pcName: ctx.entityName, callerId: params.callerId, sessionEventId: record.eventId ?? null, fiche: ctx });
         defautDeCredit = (prets.scene.credits?.[params.entityId]?.marques.length ?? 0) > (scene.credits?.[params.entityId]?.marques.length ?? 0);
@@ -1754,7 +1777,9 @@ async function appliquerLeTour(
       }
       if ((explicite || sommeil || pause || minutesDuSort !== null) && minutes > 0) elapsedChange = dire({ sorte: "temps_passe", mesures: { minutes }, texte: phraseDuree(minutes, scene.time) });
       if (enRoute && route) {
-        const suite: typeof scene = { ...scene, voyage: route.voyage };
+        // V5-11 : la scène retient les pas faits hors des routes de la carte.
+        const pas = route.pas ? retenirLesPas(scene.contreeWalked, route.pas.pays, route.pas.cases) : undefined;
+        const suite: typeof scene = { ...scene, voyage: route.voyage, ...(pas ? { contreeWalked: pas } : {}) };
         if (!route.voyage) delete suite.voyage;
         scene = suite;
       }
@@ -2021,13 +2046,15 @@ async function appliquerLeTour(
         const commerce = gens.faits.length > 0 ? { scene: gens.scene, faits: [] } : await repondreDeSonCommerce(supabase, { ...qui, scene: gens.scene, outils: ctx.sheet.toolProficiencies });
         // V4-297 — ce qu'il confie à quelqu'un, reprend, vérifie ou réclame.
         const confie = commerce.faits.length > 0 ? { scene: commerce.scene, faits: [] } : await repondreDeSesDelegations(supabase, { ...qui, scene: commerce.scene, jet: jetDeCompetenceDuServeur(ctx.sheet.skills) });
+        // V4-298 — briguer une charge, faire campagne, prendre une loi, répondre à la colère.
+        const regne = maison.faits.length + biens.faits.length + gens.faits.length + commerce.faits.length + confie.faits.length === 0 ? await repondreDeSonPouvoir(supabase, { ...qui, scene: confie.scene, jet: jetDeCompetenceDuServeur(ctx.sheet.skills) }) : { scene: confie.scene, faits: [] };
         // V4-387 — un enfant : en vouloir un, le nommer, le confier, renoncer.
-        const enfants = maison.faits.length + biens.faits.length + gens.faits.length + commerce.faits.length + confie.faits.length === 0 ? await suivreLesEnfants(supabase, { ...qui, scene: confie.scene }) : { scene: confie.scene, faits: [] };
+        const enfants = maison.faits.length + biens.faits.length + gens.faits.length + commerce.faits.length + confie.faits.length + regne.faits.length === 0 ? await suivreLesEnfants(supabase, { ...qui, scene: regne.scene }) : { scene: regne.scene, faits: [] };
         const intime = await suivreLIntime(supabase, { ...qui, scene: enfants.scene });
         scene = intime.scene;
-        faitsDeLaJustice.push(...maison.faits, ...logis.faits, ...biens.faits, ...gens.faits, ...commerce.faits, ...confie.faits, ...enfants.faits, ...intime.faits);
+        faitsDeLaJustice.push(...maison.faits, ...logis.faits, ...biens.faits, ...gens.faits, ...commerce.faits, ...confie.faits, ...regne.faits, ...enfants.faits, ...intime.faits);
         // V4-388 — la cour, le baiser, la nuit : ce qu'il demande, ce qu'on lui demande, et la réponse.
-        if (intime.faits.length + enfants.faits.length === 0) {
+        if (intime.faits.length + enfants.faits.length + regne.faits.length === 0) {
           const avances = await suivreLesAvances(supabase, { ...qui, scene, interlocuteur: echange?.npcId ?? null });
           scene = avances.scene;
           faitsDeLaJustice.push(...avances.faits);
@@ -2037,15 +2064,15 @@ async function appliquerLeTour(
         scene = milieux.scene;
         faitsDeLaJustice.push(...milieux.faits);
         // V4-342 — ce qu'il répond au pouvoir (son impôt, l'appel, un engagement), et à qui soigne.
-        const pouvoir = await repondreAuPouvoir(supabase, { ...qui, scene, fiche: ctx });
+        const pouvoir = regne.faits.length === 0 ? await repondreAuPouvoir(supabase, { ...qui, scene, fiche: ctx }) : { scene, faits: [] };
         scene = pouvoir.scene;
         faitsDeLaJustice.push(...pouvoir.faits);
         // V4-334 — son travail et le secours, si personne n'a déjà répondu à la même phrase.
         // V4-345 — ce qu'il apprend, lit ou transmet : ces phrases-là nomment un savoir, un livre ou une leçon.
-        const savoir = maison.faits.length + logis.faits.length + enfants.faits.length + pouvoir.faits.length === 0 ? await repondreSurLeSavoir(supabase, { ...qui, scene, fiche: ctx }) : { scene, faits: [] };
+        const savoir = maison.faits.length + logis.faits.length + regne.faits.length + enfants.faits.length + pouvoir.faits.length === 0 ? await repondreSurLeSavoir(supabase, { ...qui, scene, fiche: ctx }) : { scene, faits: [] };
         scene = savoir.scene;
         faitsDeLaJustice.push(...savoir.faits);
-        if (maison.faits.length + logis.faits.length + confie.faits.length + enfants.faits.length + pouvoir.faits.length + savoir.faits.length === 0) {
+        if (maison.faits.length + logis.faits.length + confie.faits.length + regne.faits.length + enfants.faits.length + pouvoir.faits.length + savoir.faits.length === 0) {
           const travail = await repondreAuTravail(supabase, { ...qui, scene, fiche: ctx });
           scene = travail.scene;
           faitsDeLaJustice.push(...travail.faits);
@@ -2137,6 +2164,22 @@ async function appliquerLeTour(
         console.error("Esquisse de pièce non ancrée", e);
       }
     }
+    // V4-359 — un pas, une porte, une fouille, un mécanisme ou une prise dans un niveau de donjon. Aucune lecture quand la phrase n'y touche pas.
+    if (niveau && !sceneDeplacee && !scene.activeCombatId && !versLieu && toucheLeNiveau(niveau, scene, { text: params.text, detail: record.detail })) {
+      try {
+        const sessionId = record.eventId ? (await getSessionEventById(supabase, record.eventId))?.session_id : undefined;
+        donjon = await tourDansLeDonjon(supabase, { ...quiDescend(params, ctx, scene), text: params.text, detail: record.detail, ctx, ...(sessionId ? { sessionId } : {}) });
+        if (donjon) {
+          faitsDuPlan = [...faitsDuPlan, ...donjon.faits];
+          embuscade = embuscade || donjon.combat;
+          sceneDeplacee = donjon.bouge;
+          scene = (await getSceneState(supabase, params.campaignId)) ?? scene;
+        }
+      } catch (e) {
+        // Le tour passe d'abord : le niveau reste comme il était.
+        console.error("Tour dans un donjon non joué", e);
+      }
+    }
     // V3.2-228 — à la halte, la scène est au campement ; repartir le quitte (la page de la route n'a pas de pièces).
     if (route && route.minutes !== null && scene) {
       const campement = { locationId: scene.locationId, name: CAMPEMENT, description: "Un feu de camp au bord du chemin.", anchored: false };
@@ -2190,7 +2233,7 @@ async function appliquerLeTour(
   }
 
   // V4-240 — le personnage vient d'entrer dans la ruine où une menace a sa source : ses créatures la défendent.
-  if (scene?.locationId && scene.locationId !== sceneBefore?.locationId && !embuscade && !scene.activeCombatId && !route?.rencontre) {
+  if (scene?.locationId && scene.locationId !== sceneBefore?.locationId && !donjon && !embuscade && !scene.activeCombatId && !route?.rencontre) {
     try {
       const surgie = await defendreLaSource(supabase, {
         worldId: ctx.worldId,
@@ -2213,19 +2256,9 @@ async function appliquerLeTour(
     // V4-43 — un lieu d'aventure : la première fois, ce qu'on y voit et ce qui y est caché naissent, et ce qui l'occupe se défend.
     if (!embuscade) {
       try {
-        const surgie = await entrerDansLeLieu(supabase, {
-          worldId: ctx.worldId,
-          campaignId: params.campaignId,
-          callerId: params.callerId,
-          pcEntityId: params.entityId,
-          locale: params.locale,
-          pcLevel: Math.max(1, ctx.characterData.classes.reduce((n, c) => n + c.level, 0)),
-          perceptionPassive: ctx.sheet.passives.perception.value,
-          locationId: scene.locationId,
-          saitLire: litIci(scene, params.entityId, ctx),
-        });
+        const surgie = await arriverDansUnLieu(supabase, { ...quiDescend(params, ctx, scene), locationId: scene.locationId });
         faitsDuPlan = [...faitsDuPlan, ...surgie.faits];
-        if (surgie.creatures.length > 0) embuscade = surgie.combat;
+        embuscade = surgie.combat;
       } catch (e) {
         console.error("Lieu d'aventure non ouvert à l'arrivée", e);
       }

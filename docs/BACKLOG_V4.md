@@ -353,7 +353,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-295](backlog-v4/14-la-simulation-eprouvee/295-tenir-un-atelier-ou-une-echoppe.md) | ☑ | Opus | sans | Tenir un atelier ou une échoppe : produire, vendre, tenir ses comptes | V4-293, V4-281 (conception), V4-296 |
 | [V4-296](backlog-v4/14-la-simulation-eprouvee/296-les-personnes-qu-on-emploie.md) | ☑ | Opus | sans | Les personnes qu'on emploie : embaucher, payer, former, perdre | V4-293, V4-274, V4-288 (conception) |
 | [V4-297](backlog-v4/14-la-simulation-eprouvee/297-deleguer-une-fonction.md) | ☑ | Opus | sans | Déléguer : confier une fonction à quelqu'un et recevoir ses comptes | V4-293, V4-296 |
-| [V4-298](backlog-v4/14-la-simulation-eprouvee/298-gouverner-tenir-une-charge-publique.md) | ☐ | Opus | sans | Gouverner : tenir une charge publique, du conseil de ville au trône | V4-293, V4-277, V4-262, V4-263 |
+| [V4-298](backlog-v4/14-la-simulation-eprouvee/298-gouverner-tenir-une-charge-publique.md) | ☑ | Opus | sans | Gouverner : tenir une charge publique, du conseil de ville au trône | V4-293, V4-277, V4-262, V4-263 |
 | [V4-299](backlog-v4/14-la-simulation-eprouvee/299-le-volet-mes-charges-et-les-ecrans-de-gestion.md) | ☐ | Sonnet | sans | Le volet « Mes charges » et les écrans de gestion : biens, commerce, personnes, compagnie | V4-294 à 297 |
 | [V4-300](backlog-v4/14-la-simulation-eprouvee/300-l-ecran-de-gouvernement.md) | ☐ | Sonnet | sans | L'écran de gouvernement, le même de la maison au royaume | V4-298 ; V4-299 pour l'accès |
 | [V4-301](backlog-v4/14-la-simulation-eprouvee/301-les-pnj-gerent-comme-le-personnage.md) | ☑ | Opus | sans | Les PNJ gèrent comme le personnage : rivaux, concurrents, voisins | V4-293, V4-268 ; V4-262 |
@@ -392,7 +392,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-356](backlog-v4/14-la-simulation-eprouvee/356-les-niveaux-et-les-salles-tires-a-l-entree.md) | ☑ | Opus | sans | Les niveaux et les salles tirés à l'entrée (lignes directrices : Fable) |
 | [V4-357](backlog-v4/14-la-simulation-eprouvee/357-le-danger-l-ecologie-et-le-temps-du-donjon.md) | ☑ | Opus | sans | Le danger, l'écologie et le temps du donjon (lignes directrices : Fable) |
 | [V4-358](backlog-v4/14-la-simulation-eprouvee/358-les-enigmes-que-le-moteur-verifie.md) | ☑ | Opus | sans | Les énigmes que le moteur vérifie (lignes directrices : Fable) |
-| [V4-359](backlog-v4/14-la-simulation-eprouvee/359-le-donjon-en-jeu.md) | ☐ | Sonnet | sans | Le donjon en jeu : descendre, la réglette des niveaux et les réglages (lignes directrices : Fable) |
+| [V4-359](backlog-v4/14-la-simulation-eprouvee/359-le-donjon-en-jeu.md) | ☑ | Sonnet | sans | Le donjon en jeu : descendre, la réglette des niveaux et les réglages (lignes directrices : Fable) |
 | [V4-360](backlog-v4/14-la-simulation-eprouvee/360-le-grand-donjon.md) | ☐ | Opus | sans | Le grand donjon : un lieu que tient une puissance, et la ville qui en vit (lignes directrices : Fable) |
 | [V4-361](backlog-v4/14-la-simulation-eprouvee/361-le-fil-de-vie-se-voit.md) | ☑ | Sonnet | sans | Le fil de vie se voit : les phrases du retour et la page de la personne (lignes directrices : Fable) |
 | [V4-362](backlog-v4/14-la-simulation-eprouvee/362-les-sieges-et-le-mobile-apres-coup.md) | ☑ | Opus | sans | Les sièges, leurs titulaires et le mobile après coup (lignes directrices : Fable) |
@@ -439,13 +439,13 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-390](backlog-v4/15-la-plume-du-moteur/390-la-violence-dite-sans-fard.md) | ☑ | Opus | sans | La violence dite sans fard : où le coup porte, ce qu'il laisse, les morts que l'on trouve | — |
 | [V4-400](backlog-v4/17-le-butin-assemble/400-concevoir-le-butin-assemble.md) | ☑ | Fable | sans | Concevoir le butin assemblé : base, matière, facture, propriétés, provenance | — |
 | [V4-401](backlog-v4/17-le-butin-assemble/401-la-recette-sur-la-ligne-du-sac.md) | ☑ | Opus | sans | Un objet a une matière et une facture, et ça se sent en jeu | — |
-| [V4-402](backlog-v4/17-le-butin-assemble/402-le-fonds-de-proprietes-et-la-rarete.md) | ☐ | Opus | sans | Un objet porte des propriétés tirées d'un fonds, et sa rareté s'en déduit | — |
-| [V4-403](backlog-v4/17-le-butin-assemble/403-la-provenance.md) | ☐ | Opus | sans | Un objet vient de quelque part : un peuple, une ville, une époque | — |
-| [V4-404](backlog-v4/17-le-butin-assemble/404-les-sources-de-butin-et-le-tirage.md) | ☐ | Opus | sans | Ce que portent les gens et ce que gardent les lieux est tiré pièce par pièce | — |
-| [V4-405](backlog-v4/17-le-butin-assemble/405-le-nom-de-l-objet.md) | ☐ | Opus | sans | Un objet se nomme tout seul, et s'accorde | — |
-| [V4-406](backlog-v4/17-le-butin-assemble/406-la-fiche-de-l-objet-assemble.md) | ☐ | Sonnet | sans | La carte de butin au sac, la fiche en strates sur la page | — |
+| [V4-402](backlog-v4/17-le-butin-assemble/402-le-fonds-de-proprietes-et-la-rarete.md) | ☑ | Opus | sans | Un objet porte des propriétés tirées d'un fonds, et sa rareté s'en déduit | — |
+| [V4-403](backlog-v4/17-le-butin-assemble/403-la-provenance.md) | ☑ | Opus | sans | Un objet vient de quelque part : un peuple, une ville, une époque | — |
+| [V4-404](backlog-v4/17-le-butin-assemble/404-les-sources-de-butin-et-le-tirage.md) | ☑ | Opus | sans | Ce que portent les gens et ce que gardent les lieux est tiré pièce par pièce | — |
+| [V4-405](backlog-v4/17-le-butin-assemble/405-le-nom-de-l-objet.md) | ☑ | Opus | sans | Un objet se nomme tout seul, et s'accorde | — |
+| [V4-406](backlog-v4/17-le-butin-assemble/406-la-fiche-de-l-objet-assemble.md) | ☑ | Sonnet | sans | La carte de butin au sac, la fiche en strates sur la page | — |
 | [V4-407](backlog-v4/17-le-butin-assemble/407-jauger-reconnaitre-lire.md) | ☐ | Opus | sans | Jauger la facture, reconnaître une propriété, lire l'inscription | — |
-| [V4-408](backlog-v4/17-le-butin-assemble/408-fabriquer-et-commander-un-objet-assemble.md) | ☐ | Opus | sans | Fabriquer en choisissant la matière, et commander à un atelier | — |
+| [V4-408](backlog-v4/17-le-butin-assemble/408-fabriquer-et-commander-un-objet-assemble.md) | ☑ | Opus | sans | Fabriquer en choisissant la matière, et commander à un atelier | — |
 | [V4-409](backlog-v4/17-le-butin-assemble/409-le-marche-suit.md) | ☐ | Opus | sans | Les étals vendent ce que la ville sait faire, au prix de sa matière | — |
 | [V4-410](backlog-v4/17-le-butin-assemble/410-l-objet-gagne-une-histoire.md) | ☐ | Opus | sans | Un objet garde ses faits, prend un nom et peut s'éveiller | — |
 | [V4-411](backlog-v4/17-le-butin-assemble/411-artefacts-et-panoplies.md) | ☐ | Opus | sans | Les artefacts de l'histoire et leurs panoplies sont composés, plus copiés | — |

@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import PersonalityRadar from "@/components/entities/psyche/PersonalityRadar";
 import PoleBars from "@/components/entities/psyche/PoleBars";
 import SouvenirsPsyche, {

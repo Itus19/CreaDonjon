@@ -1,3 +1,10 @@
+import { TABLES_DU_BUTIN } from "../../butin/tables";
+import { lireDefaut, lirePropriete } from "../../butin/proprietes";
+import { tirerDeRarete } from "../../butin/sources";
+import { nomAssemble } from "@/src/i18n/butinFr";
+import type { Rarete } from "../../rules/fabricationSrd";
+import type { RandomTableData, TableEntry } from "../../tables/types";
+import { deriveSeed } from "../../worldgen/seed";
 import type { GeneratorData } from "../types";
 import { tableDEntrees } from "./ecrire";
 
@@ -13,6 +20,11 @@ export const SECTIONS_BUTIN: readonly GeneratorData[] = [
     key: "butin-objets",
     slots: [{ key: "objets", table: "butin-objets-magiques", count: 4, tier: { axis: "rarity", match: "ceiling" } }],
     template: "{objets}",
+  },
+  {
+    key: "butin-assembles",
+    slots: [{ key: "assembles", table: "butin-objets-assembles", count: 2, tier: { axis: "rarity", match: "ceiling" } }],
+    template: "{assembles}",
   },
 ];
 
@@ -297,3 +309,27 @@ export const TABLES_BUTIN = [
     ),
   ),
 ];
+
+/** V4-404 — la clé de la table que le moteur écrit à chaque tirage. */
+export const CLE_DES_ASSEMBLES = "butin-objets-assembles";
+const RARETES: readonly (readonly [tier: string, Rarete])[] = [["commun", "common"], ["peu-commun", "uncommon"], ["rare", "rare"], ["tres-rare", "very_rare"], ["legendaire", "legendary"]];
+const PAR_RARETE = 3;
+
+/**
+ * V4-404 — des armes, des armures et des bijoux assemblés pièce par pièce, à chaque rareté : leur nom, puis ce qu'ils
+ * font. Même graine, même table.
+ */
+export function tableDesAssembles(graine: number): RandomTableData {
+  const entrees = RARETES.flatMap(([tier, rarete]) =>
+    Array.from({ length: PAR_RARETE }, (_, i): TableEntry[] => {
+      const o = tirerDeRarete(rarete, deriveSeed(graine >>> 0, "outil-du-mj", i));
+      if (!o) return [];
+      const effets = [
+        ...(o.made.props ?? []).map((p) => lirePropriete(TABLES_DU_BUTIN.proprietes.get(p.key)!, p.set).texte),
+        ...(o.made.flaws ?? []).map((d) => `défaut : ${lireDefaut(TABLES_DU_BUTIN.defauts.get(d.key)!, d.set).texte}`),
+      ];
+      return [{ range: { min: 1, max: 1 }, weight: 1, text: `${nomAssemble(o.base.nom, o)} : ${effets.join(" ; ")}`, tier, refs: [{ kind: "rule", key: o.base.key }] }];
+    }).flat(),
+  );
+  return tableDEntrees(CLE_DES_ASSEMBLES, entrees);
+}

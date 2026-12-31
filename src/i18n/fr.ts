@@ -34,7 +34,8 @@ import { ABILITY_LABELS, type ModifierOp, type Skill } from "@/src/core/rules/sh
 import { modifierTargetOption, type ModifierTargetCategory } from "@/src/core/rules/modifierTargets";
 import { langueDesRegles, SRD_LANGUAGES, type LanguageKey } from "@/src/core/rules/languesDesRegles";
 import type { IntentVerb } from "@/src/core/rules/intent";
-import { splitCp, type TradeVerb } from "@/src/core/rules/tradeIntent";
+import { splitCp } from "@/src/core/rules/currency";
+import type { TradeVerb } from "@/src/core/rules/tradeIntent";
 import type { PersonalityPoleKey, RelationshipAxisKey, WorldviewPoleKey } from "@/src/core/psyche/keys";
 import type { PoleEnds } from "@/src/core/psyche/poles";
 
@@ -124,6 +125,8 @@ export const INTENT_VERBS_FR: IntentVerb[] = [
       "tirer",
     ],
   },
+  // V4-359 : on tire aussi un levier, une chaîne ou une porte, et ce n'est pas un tir.
+  { kind: "weapon_attack", neutral: true, terms: ["tire", "tirer"].flatMap((v) => ["le levier", "les leviers", "un levier", "chaque levier", "sur le levier", "sur les leviers", "la chaine", "sur la chaine", "la porte", "sur la porte", "le verrou", "la manette", "la corde", "sur la corde"].map((o) => `${v} ${o}`)) },
   { kind: "skill_check", actionId: "investigation", terms: ["fouille", "fouiller", "inspecte", "inspecter", "examine", "examiner"] },
   { kind: "skill_check", actionId: "perception", terms: ["guette", "guetter", "scrute", "scruter", "ecoute", "ecouter", "tends l'oreille", "tendre l'oreille"] },
   // V3.2-46 (retour de jeu, Mabelle) : « j'essaie de déterminer si elle semble
@@ -490,6 +493,14 @@ export const DEPLACEMENT_FR = {
   dehors: ["dehors", "la rue", "a l'exterieur", "l'exterieur", "au grand air"],
   avec: ["avec", "j'emmene", "emmene", "emmener", "on emmene"],
   invitations: ["suis-moi", "suivez-moi", "suis moi", "suivez moi", "accompagne-moi", "accompagnez-moi", "m'accompagner", "me suivre", "nous accompagner", "nous suivre", "viens avec moi", "venez avec moi"],
+} as const;
+
+/** V4-359 — les mots de la marche dans un niveau de lieu d'aventure, en plus de ceux du déplacement ; sans accents. */
+export const MARCHE_FR = {
+  ...DEPLACEMENT_FR,
+  descendre: ["je descends", "je descend", "je redescends", "on descend", "on redescend", "nous descendons", "descendre", "redescendre", "plus bas"],
+  remonter: ["je monte", "je remonte", "on monte", "on remonte", "nous montons", "nous remontons", "monter", "remonter"],
+  avancer: ["j'avance", "on avance", "nous avancons", "avancer", "je continue", "on continue", "continuer", "j'explore", "on explore", "explorer", "plus loin", "la suite du niveau"],
 } as const;
 
 export const TRADE_VERBS_FR: TradeVerb[] = [

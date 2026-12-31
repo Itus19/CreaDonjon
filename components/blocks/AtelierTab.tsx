@@ -4,7 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import ProgressionTable from "@/components/rules/layouts/ProgressionTable";
 import { ErreurLancer } from "@/lib/ui/outilDes";
-import { phraseDeTravail } from "@/lib/ui/atelierPhrases";
+import CommandesDeLAtelier from "@/components/blocks/CommandesDeLAtelier";
+import TraitsVoulus from "@/components/blocks/TraitsVoulus";
+import { phraseDeFabrication, phraseDeTravail } from "@/lib/ui/atelierPhrases";
 import { jouerLaFabrication, lireAides, lireAtelier, lireAutresBases, lireMagiques } from "@/lib/ui/atelierApi";
 import type { AideVue, AtelierVu, GroupeAFabriquer, LigneAFabriquer, OuvrageVu } from "@/src/server/services/fabrication";
 import { formatCpFr } from "@/src/i18n/fr";
@@ -15,6 +17,8 @@ const CHAMP = "rounded-md border border-edge bg-panel-sunken px-2 py-1 text-xs t
 
 /** La valeur de l'option « Une autre arme… » du menu « Poser sur ». */
 const AUTRES = "__autres";
+
+const signe = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
 
 const messageDe = (e: unknown, parDefaut: string) => (e instanceof ErreurLancer || e instanceof Error ? e.message : parDefaut);
 
@@ -93,9 +97,9 @@ export default function AtelierTab({
     envoyerAuJeu?.(phrase);
   }
 
-  function declarer(l: LigneAFabriquer) {
+  function declarer(l: LigneAFabriquer, make?: { material: string; traits?: string[] }) {
     if (envoyerAuJeu) return envoyer(l.phrase);
-    void jouer(l.genre === "parchemin" ? { kind: "declarer", spellKey: l.sortCle! } : { kind: "declarer", itemKey: l.cle, ...(l.baseCle ? { baseKey: l.baseCle } : {}) });
+    void jouer(l.genre === "parchemin" ? { kind: "declarer", spellKey: l.sortCle! } : { kind: "declarer", itemKey: l.cle, ...(l.baseCle ? { baseKey: l.baseCle } : {}), ...(make ? { make } : {}) });
   }
 
   async function chargerAutres(cle: string) {
@@ -187,6 +191,10 @@ export default function AtelierTab({
         </section>
       )}
 
+      {(atelier.commandes.enCours.length > 0 || atelier.commandes.bases.length > 0) && envoyerAuJeu && (
+        <CommandesDeLAtelier entityId={entityId} campaignId={campaignId} commandes={atelier.commandes} occupe={occupe} envoyer={envoyer} />
+      )}
+
       <section aria-label={t("fabriquer")} className="flex flex-col gap-3">
         <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t("fabriquer")}</h3>
         {groupes.length === 0 && <p className="text-sm text-ink-muted">{t("aucunOutil")}</p>}
@@ -224,11 +232,14 @@ function TableDeLignes({
   solo: boolean;
   autres: Record<string, LigneAFabriquer[] | "chargement" | "erreur">;
   chargerAutres: (cle: string) => void;
-  onFabriquer: (l: LigneAFabriquer) => void;
+  onFabriquer: (l: LigneAFabriquer, make?: { material: string; traits?: string[] }) => void;
 }) {
   const t = useTranslations("fabrication");
   // La base choisie pour chaque objet +N (clé de l'objet -> clé de la base).
   const [choix, setChoix] = useState<Record<string, string>>({});
+  // V4-408 : la matière et les traits choisis pour chaque objet assemblé.
+  const [matieres, setMatieres] = useState<Record<string, string>>({});
+  const [traits, setTraits] = useState<Record<string, string[]>>({});
   return (
     <div className="flex flex-col gap-1">
       <h4 className="text-sm font-semibold text-ink">{groupe.titre}</h4>
@@ -243,7 +254,18 @@ function TableDeLignes({
           const lues = autres[ligne.cle];
           const toutes = [...(ligne.variantes ?? []), ...(Array.isArray(lues) ? lues : [])];
           // Un objet +N se joue par sa variante : la ligne de la base choisie ; sans choix, la ligne attend.
-          const l: LigneAFabriquer = ligne.recoit ? (toutes.find((v) => v.baseCle === choix[ligne.cle]) ?? { ...ligne, prixCp: 0, jours: 0, refus: [t("choisisLaBase")], phrase: "" }) : ligne;
+          const voulus = traits[ligne.cle] ?? [];
+          const matiere = ligne.choix?.matieres.find((m) => m.cle === matieres[ligne.cle]) ?? ligne.choix?.matieres[0];
+          const make = matiere ? { material: matiere.cle, ...(voulus.length > 0 ? { traits: voulus } : {}) } : undefined;
+          const l: LigneAFabriquer = matiere
+            ? {
+                ...ligne,
+                prixCp: matiere.prixCp,
+                jours: matiere.jours,
+                refus: matiere.refus,
+                phrase: phraseDeFabrication(ligne.nom, matiere.mots, (ligne.choix?.traits ?? []).filter((x) => voulus.includes(x.cle)).sort((a, b) => voulus.indexOf(a.cle) - voulus.indexOf(b.cle)).map((x) => x.nom)),
+              }
+            : ligne.recoit ? (toutes.find((v) => v.baseCle === choix[ligne.cle]) ?? { ...ligne, prixCp: 0, jours: 0, refus: [t("choisisLaBase")], phrase: "" }) : ligne;
           // En solo, une ligne sans phrase (un « +N » dont on ne sait pas écrire la phrase) se joue en la disant dans le fil.
           const sansPhrase = solo && l.phrase === "";
           const refuse = l.refus.length > 0 || sansPhrase;
@@ -278,6 +300,17 @@ function TableDeLignes({
                       {!Array.isArray(lues) && <option value={AUTRES}>{lues === "chargement" ? t("chargement") : t(ligne.recoit === "armor" ? "uneAutreArmure" : "uneAutreArme")}</option>}
                     </select>
                   )}
+                  {ligne.choix && matiere && (
+                    <>
+                      <select aria-label={t("matiere")} value={matiere.cle} onChange={(e) => setMatieres((c) => ({ ...c, [ligne.cle]: e.target.value }))} className={`${CHAMP} mt-1 w-fit max-w-full`}>
+                        {ligne.choix.matieres.map((m) => (
+                          <option key={m.cle} value={m.cle}>{m.nom}</option>
+                        ))}
+                      </select>
+                      <TraitsVoulus traits={ligne.choix.traits} voulus={voulus} max={3} changer={(v) => setTraits((c) => ({ ...c, [ligne.cle]: v }))} />
+                      <small className="text-xs text-ink-muted">{ligne.choix.metier < 9 ? t("risque", { metier: signe(ligne.choix.metier), de: 9 - ligne.choix.metier }) : t("sansRisque", { metier: signe(ligne.choix.metier) })}</small>
+                    </>
+                  )}
                   {refuse && <small className="text-xs text-danger">{`${raisons.join(" ; ")}.`.replace(/^./, (c) => c.toUpperCase())}</small>}
                 </span>
               ),
@@ -287,7 +320,7 @@ function TableDeLignes({
             {
               key: "geste",
               value: (
-                <button type="button" className={BOUTON} disabled={occupe || refuse} title={refuse ? raisons.join(" ; ") : undefined} onClick={() => onFabriquer(l)}>
+                <button type="button" className={BOUTON} disabled={occupe || refuse} title={refuse ? raisons.join(" ; ") : undefined} onClick={() => onFabriquer(l, make)}>
                   {t("fabriquerBouton")}
                 </button>
               ),

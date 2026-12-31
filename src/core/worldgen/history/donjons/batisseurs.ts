@@ -25,6 +25,7 @@ interface BatisseurDef {
   grave?: true;
 }
 
+/** Un camp et un village ne descendent que si le MJ l'écrit (V4-359) : des caves et des galeries. */
 export const BATISSEURS_DEF: Readonly<Record<Batisseur, BatisseurDef>> = {
   corridor: { genres: "tous", plan: "galerie", max: 3 },
   // L'escalier et le fond ne se tirent pas : le graphe dit où ils sont.
@@ -33,19 +34,19 @@ export const BATISSEURS_DEF: Readonly<Record<Batisseur, BatisseurDef>> = {
   store: { genres: "tous", plan: "salle-ruinee", max: 2 },
   chapel: { genres: ["temple", "tombeau", "lazaret", "forteresse"], plan: "salle-ruinee", max: 2, grave: true },
   crypt: { genres: ["tombeau", "temple"], plan: "crypte", max: 2, grave: true },
-  well: { genres: ["forteresse", "ville_morte", "mine"], plan: "salle-ruinee", max: 2 },
-  collapse: { genres: ["mine", "ville_morte", "antre"], plan: "galerie", max: 2 },
-  flooded: { genres: ["mine", "ville_morte"], plan: "galerie", max: 2 },
+  well: { genres: ["forteresse", "ville_morte", "mine", "village"], plan: "salle-ruinee", max: 2 },
+  collapse: { genres: ["mine", "ville_morte", "antre", "camp", "village"], plan: "galerie", max: 2 },
+  flooded: { genres: ["mine", "ville_morte", "village"], plan: "galerie", max: 2 },
   nest: { genres: ["antre"], plan: "galerie", max: 2 },
-  cell: { genres: ["forteresse", "temple"], plan: "crypte", max: 2 },
-  barracks: { genres: ["forteresse", "lazaret", "mine"], plan: "salle-ruinee", max: 2 },
+  cell: { genres: ["forteresse", "temple", "camp"], plan: "crypte", max: 2 },
+  barracks: { genres: ["forteresse", "lazaret", "mine", "camp"], plan: "salle-ruinee", max: 2 },
   forge: { genres: ["forteresse", "mine", "ville_morte"], plan: "salle-ruinee", max: 2 },
   archive: { genres: ["temple", "forteresse", "ville_morte"], plan: "salle-ruinee", max: 2, grave: true },
-  kitchen: { genres: ["forteresse", "lazaret", "temple"], plan: "salle-ruinee", max: 2 },
+  kitchen: { genres: ["forteresse", "lazaret", "temple", "village"], plan: "salle-ruinee", max: 2 },
   great_hall: { genres: ["forteresse", "ville_morte", "antre"], plan: "salle-ruinee", max: 2 },
-  vault: { genres: ["forteresse", "tombeau", "ville_morte"], plan: "crypte", max: 2 },
+  vault: { genres: ["forteresse", "tombeau", "ville_morte", "village"], plan: "crypte", max: 2 },
   shaft: { genres: ["mine"], plan: "galerie", max: 2 },
-  gallery: { genres: ["mine"], plan: "galerie", max: 2 },
+  gallery: { genres: ["mine", "camp"], plan: "galerie", max: 2 },
   sanctum: { genres: "tous", plan: "crypte", max: 1, grave: true },
 };
 

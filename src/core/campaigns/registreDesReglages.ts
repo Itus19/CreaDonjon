@@ -77,6 +77,7 @@ const DU_MONDE: Readonly<Record<keyof ReglagesDuMonde, EntreeDuRegistre>> = {
   langues: carte({ domaine: "langues" }),
   services: carte({ domaine: "prix" }),
   denrees: carte({ domaine: "prix" }),
+  butin: carte({ domaine: "objets" }),
 };
 
 export const REGISTRE = {
@@ -117,6 +118,7 @@ export function defautsDuProfil(sources: Sources): ReglagesDuMonde {
     langues: SOURCES_DES_REGLAGES.langues[sources.langues],
     services: sources.prix === "monde" ? SOURCES_DES_REGLAGES.services.monde : SOURCES_DES_REGLAGES.services.regles,
     denrees: sources.prix === "monde" ? PRECISE.denrees.monde : PRECISE.denrees.regles,
+    butin: sources.objets === "monde" ? SOURCES_DES_REGLAGES.butin.monde : SOURCES_DES_REGLAGES.butin.regles,
   };
 }
 

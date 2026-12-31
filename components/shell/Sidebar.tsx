@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { EntityTreeGroup, EntityTreeNode } from "@/src/core/entity-tree/build-tree";

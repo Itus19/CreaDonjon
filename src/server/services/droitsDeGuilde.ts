@@ -17,10 +17,12 @@ export interface GuildeDuMonde {
   /** `null` : un monde sans carte, où seul le MJ pose les maisons. */
   cran: CranDeGuilde | null;
   rangs: JeuDeRangs;
+  /** V4-404 — les primes comptent-elles un objet assemblé ? */
+  butin: "manual" | "assembled";
 }
 export async function guildeDuMonde(supabase: TypedClient, worldId: string): Promise<GuildeDuMonde> {
   const r = await lireLesReglagesDuMonde(supabase, worldId);
-  return { cran: r === null ? null : (r.guilde ?? "none"), rangs: r?.rangs ?? "letters" };
+  return { cran: r === null ? null : (r.guilde ?? "none"), rangs: r?.rangs ?? "letters", butin: r?.butin ?? "manual" };
 }
 
 /** La maison de la guilde dans cette ville, telle que son histoire la garde. */

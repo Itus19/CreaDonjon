@@ -218,7 +218,11 @@ export const GENERATOR_TOOLS: readonly GeneratorToolConfig[] = [
     // Pas de `promote` : un butin n'est pas une entite (contrairement a
     // Taverne/Échoppe/PNJ) — une liste d'objets a copier dans les notes de
     // seance, meme discipline que "Noms" (aucune fiche a en tirer).
-    sections: [{ key: "butin-objets", label: "Objets magiques" }],
+    sections: [
+      { key: "butin-objets", label: "Objets magiques" },
+      // V4-404 : tires piece par piece par le moteur (`core/butin/`).
+      { key: "butin-assembles", label: "Objets assemblés" },
+    ],
     variants: [
       {
         key: "rarity",
