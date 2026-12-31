@@ -179,6 +179,30 @@ Demande de l'auteur : l'image d'un lieu sert aussi sur sa page du wiki, où elle
 
 **Proposition.** Une image par lieu, générée en 768×512 et agrandie quatre fois aussitôt. On garde la grande pour la page du wiki, et l'interface en tire une version réduite pour le fond de scène (V6-21).
 
+## 9. En pied, par âge, en WebP, et dans l'installateur (essai du 31 décembre, suite)
+
+Demandes de l'auteur. Planches : `personnages-en-pied.jpg`, `ages-par-espece.jpg`, `orque-et-aasimar-affines.jpg` ; consignes dans `pied.json`, `ages.json`, `affine2.json`.
+
+**En pied (tout le corps).** Possible : « full body portrait of…, standing, entire figure from head to feet visible », en 512×768, 8 à 9 secondes. Ce que l'essai montre :
+
+- La silhouette, la tenue et l'arme viennent bien pour les onze espèces.
+- Le visage ne fait plus qu'une cinquantaine de pixels : il perd ses détails, et le recadrer après agrandissement donne une vignette molle. **Le buste et le pied sont donc deux images**, et rien ne garantit que ce soit trait pour trait la même personne.
+- La petite taille ne se lit pas sans repère : le nain et le halfelin en pied ont l'air de personnes de taille ordinaire.
+- Le fond uni se perd (un décor apparaît), un animal s'invite une fois sur trois, et le mot « tail » du tieffelin a produit un chat rouge. Le gnome retombe dans le gnome de jardin.
+- Les femmes en armure sortent souvent jambes nues : écrire la tenue en entier.
+
+**Les âges.** Enfant, jeune, adulte, vieux : les quatre viennent nettement pour les dix espèces essayées, en écrivant l'âge en chiffres et un mot de visage (« child, 8 years old, round childish face » ; « very old elderly, 80 years old, deep wrinkles »). C'est le réglage le plus fiable de tout l'essai. Le halo de l'aasimar et les marques du goliath se perdent chez l'enfant.
+
+**L'orque et l'aasimar.**
+
+- Orque : les défenses ne viennent que si la bouche les montre. « strong underbite with big boar tusks sticking up from the lower lip » ou « open snarling mouth showing two long lower fangs » marchent pour un homme ; pour une femme elles restent absentes dans cet essai.
+- Aasimar : « wingless » retire les ailes à tous les essais. Le halo, les cheveux pâles et l'or donnent l'air céleste ; les yeux lumineux ne viennent jamais.
+- La consigne seule a atteint sa limite sur ces deux points et sur la peau grise du goliath. Le levier suivant est un complément entraîné par espèce (LoRA), à étudier dans V4-367.
+
+**WebP.** Le modèle rend des pixels, le format ne change pas le temps de génération ; il allège le disque, l'envoi et l'affichage. À qualité 80 : un portrait 512×512 pèse 24 Ko (381 Ko en PNG), un paysage 768×512 38 Ko, l'image agrandie 3072×2048 195 Ko (5,3 Mo en PNG). L'encodage prend moins d'une demi-seconde. Tout s'enregistre en WebP.
+
+**Dans l'installateur.** Le moteur d'images (bibliothèque OpenVINO) peut être livré dans l'app installée : rien d'autre à installer, ni Python ni programme à part. Le modèle (4,5 Go) ne peut pas être dans le fichier de l'installateur : ce format et les fichiers de publication GitHub s'arrêtent à 2 Go, et chaque mise à jour le retéléchargerait. L'app le télécharge elle-même la première fois qu'on allume les images, avec une barre de progression (V4-370).
+
 ## Sources
 
 - FastSD CPU, temps publiés sur processeur et mémoire par modèle : https://github.com/rupeshs/fastsdcpu
