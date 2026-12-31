@@ -52,6 +52,9 @@ const zAzgaarReligion = z.object({
   i: z.number().int(),
   name: z.string(),
   type: z.string().nullish(),
+  /** V4-384 — « Polytheism », et « Napsahaikaa, The Mother of the Word ». */
+  form: z.string().nullish(),
+  deity: z.string().nullish(),
   culture: z.number().int().nullish(),
   center: z.number().int().nullish(),
   removed: z.boolean().optional(),
@@ -466,6 +469,8 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
       kind: RELIGION_KIND[r.type ?? ""] ?? "folk",
       cultureId: cultureId(r.culture ?? undefined),
       centerSiteId: r.center != null && pack.cells[r.center]?.burg ? `b-${pack.cells[r.center]!.burg}` : null,
+      ...(r.form?.trim() ? { form: r.form.trim().slice(0, 60) } : {}),
+      ...(r.deity?.trim() ? { deity: r.deity.trim().slice(0, 200) } : {}),
     }));
   const religionIds = new Set(religions.map((r) => r.id));
   const religionDe = (i: number | undefined) => (i !== undefined && religionIds.has(`r-${i}`) ? `r-${i}` : undefined);

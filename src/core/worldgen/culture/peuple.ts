@@ -1,4 +1,5 @@
 import type { SettlementBlockData } from "../../schemas/blocks/settlement";
+import { deriveSeed } from "../seed";
 import { graineDuPeuple, peupleDeLaVille, tirerPlusieurs, tirerPondere, unAlea, v0 } from "./tirage";
 
 /**
@@ -79,6 +80,9 @@ function motifsDe(graine: number, climat: number | null): Motif[] {
   if (climat !== null && climat >= 18) for (const m of MOTIFS_DU_CHAUD) poids[m] += 3;
   return tirerPlusieurs(graine, "motifs", poids, unAlea(graine, "nb-motifs") < 0.5 ? 2 : 3);
 }
+
+/** V4-384 — les signes d'un peuple sans ville : les mêmes que ceux que ses villes montrent. */
+export const motifsDuPeuple = (monde: number, peuple: string, climat: number | null): Motif[] => motifsDe(deriveSeed(monde, "culture", peuple, "formes"), climat);
 
 function artsDe(graine: number, ville: Pick<SettlementBlockData, "history_present">): Art[] {
   const eloquence = v0(ville, "eloquence");

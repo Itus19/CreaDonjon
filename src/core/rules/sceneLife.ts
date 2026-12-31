@@ -1,3 +1,4 @@
+import { doctrineEnBref } from "@/src/i18n/doctrineFr";
 import { phraseDeLaDepense, phraseDeLImpot, phraseDesArmesIci } from "../../i18n/financesFr";
 import { direLaFoi, direLesEcarts, foiDeLaPersonne } from "../worldgen/courants";
 import { seCacheIci } from "../worldgen/enversEnVille";
@@ -586,6 +587,7 @@ export function secretDesFois(scene: SceneState | null, pnj: readonly { entityId
   const usages = direLesEcarts(premiere!.ways);
   const lignes = [
     `La foi la plus suivie : ${direLaFoi(premiere!)}${usages ? ` ; ${usages}` : ""}.`,
+    ...[doctrineEnBref(premiere!)].filter((x) => x !== null),
     ...autres.map((f) => `${f.status === "hidden" ? "Pourchassé, on le pratique en cachette" : "Admis à côté"} : ${direLaFoi(f)}${f.ways.length > 0 ? ` ; ${direLesEcarts(f.ways)}` : ""}.`),
   ];
   // Seule une foi qui n'est pas celle de tout le monde vaut d'être dite.

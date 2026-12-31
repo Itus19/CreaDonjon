@@ -4423,6 +4423,7 @@
       "puissanceIci": "son repaire est ici",
       "magie": "Magie",
       "marqueDeLaTerre": "Terre marquée",
+      "doctrine": "Ce qu'elle implique",
       "foiStatuts": { "first": "la plus suivie", "tolerated": "admise", "hidden": "pratiquée en cachette" },
       "peines": "Peines",
       "travail": "Travail",
@@ -5607,6 +5608,15 @@
       "fermer": "Fermer le panneau des ères",
       "erreur": "Impossible d'enregistrer les ères."
     }
+  },
+  "doctrine": {
+    "nature": "Nature",
+    "signe": "Son signe est {signe}.",
+    "dogmes": "Dogmes",
+    "valeurs": "Valeurs",
+    "rites": "Rites",
+    "condamne": "Elle condamne",
+    "admet": "Elle admet"
   },
   "creation": {
     "foi": {

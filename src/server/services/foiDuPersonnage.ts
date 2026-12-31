@@ -3,15 +3,22 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import { zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
-import { foisDuMonde, infoboxAvecLaFoi, type FoiProposee } from "@/src/core/worldgen/foisDuMonde";
+import { doctrinesDAvant, foisDuMonde, infoboxAvecLaFoi, type FoiProposee } from "@/src/core/worldgen/foisDuMonde";
 import { foiEcrite } from "@/src/core/worldgen/lieuxDeCulte";
-import { getFaithsForWorld, insertBlock, listBlocksByTypeForEntities, updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
+import { getFaithsForWorld, getOldFaithSourcesForWorld, insertBlock, listBlocksByTypeForEntities, updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
 
 type TypedClient = SupabaseClient<Database>;
 
 /** Complément de V4-326 — les fois que l'assistant propose : celles du monde généré, une ou deux lectures légères (docs/QUOTAS.md). Vide : saisie libre. */
 export async function listerLesFois(supabase: TypedClient, worldId: string): Promise<FoiProposee[]> {
   return foisDuMonde(await getFaithsForWorld(supabase, worldId));
+}
+
+/** V4-384 — les mêmes, avec de quoi dire leurs dieux et leurs dogmes : un monde d'avant ce ticket les déduit au prix d'une ou deux lectures de plus. */
+export async function listerLesFoisEtLeurDoctrine(supabase: TypedClient, worldId: string): Promise<FoiProposee[]> {
+  const brut = await getFaithsForWorld(supabase, worldId);
+  if (!brut?.creeds || brut.doctrines) return foisDuMonde(brut);
+  return foisDuMonde({ ...brut, doctrines: doctrinesDAvant(await getOldFaithSourcesForWorld(supabase, worldId)) });
 }
 
 async function infoboxesDe(supabase: TypedClient, entityId: string) {

@@ -1088,6 +1088,21 @@ Tous les vingt-cinq ans, un courant peut **s'éteindre** (moins de 0,03 % des fi
 
 À 2 000 ans, **deux familles réunies ne dépassent pas 60 % des fidèles**, et une famille au moins compte trois courants vivants : le test le vérifie sur dix graines. Sur dix histoires d'Anteau : 22 à 39 % pour les deux premières, 29 à 39 courants vivants sur 40 à 48 nés, 17 à 92 guerres au nom de la foi. La couche `courants` prend 0,2 à 0,4 s ; le budget d'ensemble est l'affaire de V4-233.
 
+### 25.7 Ce qu'une foi enseigne (V4-384)
+
+Code : `doctrineFaits.ts`, `doctrine.ts`, `src/i18n/doctrineFr.ts`. Rien n'est écrit d'avance, et la doctrine elle-même n'est pas gardée : le présent garde des **faits** (`present.doctrines`, au même rang que `creeds`), et `doctrineDe` en déduit le reste à chaque lecture (règle 16).
+
+| Ce qu'on en dit | D'où cela sort | Change avec l'histoire |
+|---|---|---|
+| la forme (douze) | la carte (`form`), sinon tirée selon le genre de la religion | non |
+| les dieux et leur domaine | le dieu de la carte (son épithète dit son domaine), puis les formes du peuple, son climat, la forme de la foi ; les noms sont dans la langue du peuple | non : un courant garde ceux de sa mère |
+| l'après, l'heure de la prière, l'offrande | tirés, pesés par la forme et le premier dieu | non |
+| le signe, la naissance, la majorité, le deuil, les arts | la culture du peuple où elle est née (`culture/`) | peu |
+| les valeurs et leurs dogmes | ce que tiennent ses fidèles, surtout ce qui les distingue du monde, puis ses écarts (§25.3) et ceux de sa lignée qu'elle n'a pas reniés | oui |
+| ce qu'elle condamne et ce qu'elle admet | les pratiques jugées par ces valeurs (`specs/societes.md` §1), là où elle s'écarte du jugement commun | oui |
+
+Une histoire d'avant V4-384 n'a pas ces faits : l'assistant de création les déduit de ce qu'elle garde (`doctrinesDAvant`), avec les mêmes dieux.
+
 ## 26. Les puissances et la magie (V4-42, 28 décembre)
 
 Un dragon, un archimage, une terre hantée ne sont ni un État ni un peuple, et pèsent sur les deux. Code : `src/core/worldgen/puissances.ts` (les données et les phrases), `history/sim/puissances.ts` (la couche).

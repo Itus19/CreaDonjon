@@ -160,7 +160,7 @@ export function foisDuResume(resume: HistorySummary | undefined, siteId: string 
   const siennes = resume?.present?.faiths?.find((f) => f[0] === siteId)?.[1] ?? [];
   return siennes.flatMap(([rang, share, statut]) => {
     const c = resume!.present!.creeds?.[rang];
-    return c ? [{ id: c[0], name: c[1], family: c[2], share, status: STATUTS_DE_FOI[statut]!, ways: c[3].map((x) => CLES_D_ECARTS[x]!) }] : [];
+    return c ? [{ id: c[0], name: c[1], family: c[2], share, status: STATUTS_DE_FOI[statut]!, ways: c[3].map((x) => CLES_D_ECARTS[x]!), ...(resume!.present!.doctrines?.[rang] ? { doctrine: resume!.present!.doctrines[rang] } : {}) }] : [];
   });
 }
 
