@@ -478,17 +478,18 @@ export type DisponibiliteDesMatieres = { ok: true } | { ok: false; raison: strin
  * se garde, et aucun nouvel essai n'a lieu avant sept jours : redemander le
  * même jour rend la même réponse.
  */
-export function matieresDisponibles(p: { graine: string; lieuId: string | null; taille: TailleDeLieu | null; cle: string; jour: number; essais: readonly EssaiDeMatieres[]; /** V4-275 : la recette dit chez qui trouver les matières : plus rien ne se tire. */ recette?: boolean; tables?: TablesDeFabrication }): DisponibiliteDesMatieres {
+export function matieresDisponibles(p: { graine: string; lieuId: string | null; taille: TailleDeLieu | null; cle: string; jour: number; essais: readonly EssaiDeMatieres[]; /** V4-275 : la recette dit chez qui trouver les matières : plus rien ne se tire. */ recette?: boolean; /** V4-345 : `present`, des forges d'ici font les armes de maître ; `absent`, personne ici ne sait les faire. Absent : le monde ne le dit pas. */ savoirFaire?: "present" | "absent"; tables?: TablesDeFabrication }): DisponibiliteDesMatieres {
   const tables = p.tables ?? FABRICATION_SRD;
   if (!p.lieuId || !p.taille) return { ok: false, raison: "aucun marchand ici : pas de matières à acheter" };
-  if (p.recette) return { ok: true };
+  if (p.recette || p.savoirFaire === "present") return { ok: true };
   const attente = tables.disponibilite.joursAvantNouvelEssai;
   const rate = p.essais.find((e) => e.key === p.cle && e.location_id === p.lieuId && p.jour < e.day + attente);
   if (rate) {
     const dans = rate.day + attente - p.jour;
     return { ok: false, raison: `les matières n'étaient pas à vendre ici ; nouvel essai dans ${dans} jour${dans > 1 ? "s" : ""}` };
   }
-  const pourcent = p.taille === "ville" ? tables.disponibilite.villePourcent : tables.disponibilite.autrePourcent;
+  // Choix maison : là où personne ne sait le beau métal, une ville n'est pas mieux pourvue qu'un bourg.
+  const pourcent = p.taille === "ville" && p.savoirFaire !== "absent" ? tables.disponibilite.villePourcent : tables.disponibilite.autrePourcent;
   const tirage = new SeededRng(seedFromId(`fabrication:${p.graine}:${p.lieuId}:${p.cle}:${p.jour}`)).nextInt(100);
   if (tirage < pourcent) return { ok: true };
   return { ok: false, raison: `les matières ne sont pas à vendre ici ; nouvel essai dans ${attente} jours`, essai: { key: p.cle, location_id: p.lieuId, day: p.jour } };

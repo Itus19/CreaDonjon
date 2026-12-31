@@ -1,6 +1,6 @@
 import { RESSOURCES, type Ressource } from "../../milieu";
 import { CLES_DE_TRACES } from "../../reponses";
-import { exigencesDe, type Savoir, type VilleDuSavoir } from "../../savoirs";
+import { CHAMPS_MINIMUM, COMMERCE_MINIMUM, exigencesDe, type Savoir, type VilleDuSavoir } from "../../savoirs";
 import type { WorldSimState } from "./etat";
 import type { MondeSim } from "./monde";
 import { forceDe } from "./societe";
@@ -14,8 +14,6 @@ import { forceDe } from "./societe";
  * âmes ou un port.
  */
 
-const CHAMPS = 0.2;
-const COMMERCE = 2_000;
 const BANNIE = CLES_DE_TRACES.indexOf("magic_ban");
 
 export function villeDuSavoirDe(state: WorldSimState, monde: MondeSim, i: number, s: Savoir): VilleDuSavoir {
@@ -34,13 +32,13 @@ export function villeDuSavoirDe(state: WorldSimState, monde: MondeSim, i: number
   return {
     population: pop,
     ressources,
-    champs: (monde.fertilite[i] ?? 0) >= CHAMPS,
+    champs: (monde.fertilite[i] ?? 0) >= CHAMPS_MINIMUM,
     eau: monde.riviere[i] === 1,
     port,
     temple: forceDe(state, i, "temple_order") > 0,
     magie: state.puissances?.magie[i] ?? 0,
     magieInterdite: traces.some((x) => x[0] === BANNIE),
-    commerce: pop >= COMMERCE || port,
+    commerce: pop >= COMMERCE_MINIMUM || port,
     villesDeLEtat,
     savoirs: new Set(traces.map((x) => CLES_DE_TRACES[x[0]]!)),
   };

@@ -51,6 +51,7 @@ import { FABRICATION_SRD, type CategorieHorsListe } from "@/src/core/rules/fabri
 import type { TailleDeLieu } from "@/src/core/rules/servicesSrd";
 import { tailleDuLieu } from "@/src/core/rules/sortsPayants";
 import type { SceneState } from "@/src/core/rules/scene";
+import { savoirsDeLaPage } from "@/src/core/worldgen/savoirsEnVille";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { presentsIci } from "@/src/core/rules/scenePresence";
 import { SEUIL_D_AMITIE } from "@/src/core/rules/releve";
@@ -275,6 +276,12 @@ export interface TourDeFabrication {
   faits: string[];
 }
 
+/** V4-345 : une arme ou une armure enchantée demande le beau métal ; la ville le sait ou non, là où le savoir vit. */
+function savoirFaireIci(scene: SceneState, plan: PlanDOuvrage): { savoirFaire?: "present" | "absent" } {
+  const ici = plan.outils.includes("smiths-tools") && scene.life?.locationId === scene.locationId ? savoirsDeLaPage(scene.life.settlement) : null;
+  return ici ? { savoirFaire: ici.savoirs.some((s) => s.savoir === "fine_metal") ? "present" : "absent" } : {};
+}
+
 function tailleDeLaScene(scene: SceneState): TailleDeLieu | null {
   const s = scene.life && scene.life.locationId === scene.locationId ? scene.life.settlement : null;
   return s ? tailleDuLieu({ population: s.population, zone: s.zone }) : null;
@@ -418,7 +425,7 @@ export async function tourDeFabrication(
     const deQuoi = reliquat ? "restes de bête" : pied ? "matières altérées" : "plantes du sac";
     const reste = cout - (apport?.valeurCp ?? 0);
     if (plan.matieresATrouver) {
-      const dispo = matieresDisponibles({ graine: params.campaignId, lieuId: scene.locationId, taille, cle: plan.cle, jour: scene.time.day, essais: inventaire.crafting?.checks ?? [], recette: scene.savoir?.recettes.includes(plan.cle) ?? false });
+      const dispo = matieresDisponibles({ graine: params.campaignId, lieuId: scene.locationId, taille, cle: plan.cle, jour: scene.time.day, essais: inventaire.crafting?.checks ?? [], recette: scene.savoir?.recettes.includes(plan.cle) ?? false, ...savoirFaireIci(scene, plan) });
       if (!dispo.ok) {
         if (dispo.essai && charge) {
           const ecrit = await writeInventory(supabase, charge, retenirLEssai(inventaire, dispo.essai), params.callerId);

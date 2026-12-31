@@ -27,7 +27,7 @@ import { COMMERCES_DE_L_OMBRE, ENCADRE, INTERDIT } from "./vice";
 export const REGLAGES_DE_L_OMBRE = ["simple", "alive"] as const;
 export type ReglageDeLOmbre = (typeof REGLAGES_DE_L_OMBRE)[number];
 
-/** Liste fermée (§6.2). `knowledge` attend les savoirs interdits de V4-343 : aucune ville n'en rend encore. */
+/** Liste fermée (§6.2). `knowledge` (V4-345) : un savoir que la ville garde, et qu'il est interdit d'en sortir. */
 export const GENRES_D_INTERDIT = ["goods", "substance", "vice", "faith", "current", "magic", "custom", "union", "love", "knowledge", "dissent", "people", "flight"] as const;
 export type GenreDInterdit = (typeof GENRES_D_INTERDIT)[number];
 
@@ -89,6 +89,8 @@ export interface VilleDeLEnvers {
   grief: number;
   /** Une bande de contrebandiers tient un de ses chemins. */
   contrebandiers: boolean;
+  /** V4-345 : les savoirs que son État ou une guilde y garde (`estGarde`). Absent dans l'histoire et au réglage `savoirs` simple. */
+  gardes?: readonly string[];
   /** V4-338 : un village de fugitifs vit sur un de ses chemins. */
   fugitifs?: boolean;
   port: boolean;
@@ -130,6 +132,7 @@ export function interditsDe(v: VilleDeLEnvers): Interdit[] {
   if (v.usages?.acceptance === "repressed") ajouter("love", "same_gender");
   if (oppositionInterdite(v)) ajouter("dissent", "power", depuis("strong_rule"));
   if (peuplesEcartes(v)) for (const g of v.groupes) if (g.genre === "people") ajouter("people", g.cle, depuis("persecution"));
+  for (const s of v.gardes ?? []) ajouter("knowledge", s);
   if (v.asservis > 0) ajouter("flight", "bondage");
   ajouter("flight", "sentence");
   if (v.traces.has("debt_bondage") || (v.servitude && statutDeForme(v.servitude, "debt_bondage") !== INTERDITE)) ajouter("flight", "debt", depuis("debt_bondage"));
@@ -154,6 +157,8 @@ const PENCHANTS = {
   trade: { base: -0.1, poids: { freedom: -0.4, commerce: -0.3, law: 0.3 } },
   beyond_custom: { base: 0.15, poids: { union_choice: -0.6, kinship: 0.3, piety: 0.2 } },
   second: { base: 0.2, poids: { couple: -0.8, piety: 0.2 } },
+  // V4-345 : on veut d'un savoir gardé là où l'on aime apprendre, le neuf et le commerce.
+  guarded: { base: 0.1, poids: { knowledge: -0.4, novelty: -0.3, commerce: -0.2 } },
   bondage: { base: 0, poids: { freedom: -0.6, mutual_aid: -0.3, rank: 0.3 } },
   sentence: { base: 0.3, poids: { freedom: -0.4, mutual_aid: -0.2, law: 0.3 } },
   debt: { base: 0.2, poids: { mutual_aid: -0.4, oath: 0.4, commerce: 0.2 } },
@@ -199,7 +204,7 @@ export function demandeDeLInterdit(v: VilleDeLEnvers, i: Pick<Interdit, "genre" 
     case "dissent":
       return borner(Math.max(v.grief, v.traces.has("hidden_resistance") ? GRIEF_DE_LA_RESISTANCE : 0));
     case "knowledge":
-      return 0;
+      return demandeDuPenchant(v, "guarded");
   }
 }
 
@@ -242,6 +247,8 @@ const QUI_Y_TIENT: Readonly<Partial<Record<GenreDInterdit, readonly Cible[]>>> =
   // Des rivaux de métier : on prend leur place, leur étal, leur maison.
   people: ["owners", "guild"],
   flight: ["owners", "arms"],
+  // Qui tient un savoir tient un pouvoir.
+  knowledge: ["guild", "owners"],
 };
 /** Le clergé réclame l'interdit du vin là où l'on prie beaucoup (`demandeDe`). */
 const PIETE_QUI_RECLAME = 0.3;

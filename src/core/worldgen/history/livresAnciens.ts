@@ -1,0 +1,51 @@
+import type { HistorySummary } from "../../schemas/blocks/historySummary";
+import type { Livre, LangueEcrite } from "../../rules/etudesEtat";
+import type { AbstractWorld } from "../world";
+import { deriveSeed } from "../seed";
+import { deNom, type GenreDeLieu, type LieuDAventure } from "./lieuxAventure";
+
+/**
+ * V4-345 (`specs/societes.md` §8.6) — le livre qu'un lieu d'aventure a gardé.
+ * Il porte l'une de trois choses : le savoir de la ville morte, une recette, ou
+ * un fait. Rien n'en est écrit avant d'être lu : l'objet dit d'où il vient et
+ * dans quelle langue, et le reste se relit de l'histoire (règle 5). Module PUR.
+ */
+
+/** La chance, en centièmes, qu'un lieu sans savoir ait gardé un livre, et ce qu'il porte (choix maison). */
+const GARDE_UN_LIVRE: Readonly<Partial<Record<GenreDeLieu, { chance: number; porte: readonly ("recipe" | "fact")[] }>>> = {
+  ville_morte: { chance: 30, porte: ["fact", "recipe"] },
+  temple: { chance: 40, porte: ["fact", "recipe"] },
+  tombeau: { chance: 30, porte: ["fact"] },
+  lazaret: { chance: 40, porte: ["recipe"] },
+  forteresse: { chance: 20, porte: ["fact"] },
+};
+
+/** Le peuple dont le lieu garde les inscriptions ; `null` : la carte n'en dit rien. */
+function langueDuLieu(lieu: LieuDAventure, world: AbstractWorld): LangueEcrite | null {
+  const peupleDe = (id: string | null) => (id === null ? null : ((world.freeSites ?? []).find((f) => f.id === id)?.cultureId ?? world.sites.find((s) => s.id === id)?.cultureId ?? null));
+  // Une ruine dont la carte ne dit pas le peuple parlait comme la ville la plus proche.
+  const cle = peupleDe(lieu.ruinSiteId) ?? peupleDe(lieu.anchorSiteId);
+  const peuple = cle === null ? undefined : world.cultures.find((c) => c.id === cle);
+  return peuple ? { key: peuple.id, name: peuple.name } : null;
+}
+
+/** Le livre du lieu, tel qu'on le trouve ; `null` : aucun, ou un monde où le savoir est resté simple. */
+export function livreDuLieu(lieu: LieuDAventure, world: AbstractWorld, resume: HistorySummary): Livre | null {
+  const porte = ceQuePorte(lieu, world, resume);
+  const language = porte && langueDuLieu(lieu, world);
+  return language ? { from: lieu.id, language } : null;
+}
+
+/** Ce que porte le livre de ce lieu : le même à chaque lecture. */
+export function ceQuePorte(lieu: LieuDAventure, world: AbstractWorld, resume: HistorySummary): NonNullable<Livre["read"]> | null {
+  if (resume.present?.knowledge !== 1) return null;
+  const savoir = lieu.ruinSiteId === null ? undefined : resume.ruinLore?.find(([id]) => id === lieu.ruinSiteId)?.[1];
+  if (savoir) return { kind: "knowledge", knowledge: savoir };
+  const g = GARDE_UN_LIVRE[lieu.genre];
+  const graine = deriveSeed(world.seed, "history:livre", lieu.id);
+  if (!g || graine % 100 >= g.chance) return null;
+  return { kind: g.porte[Math.floor(graine / 100) % g.porte.length]! };
+}
+
+/** Ce qu'on en voit sans savoir le lire. */
+export const nomDuLivre = (l: Pick<Livre, "language">): string => `Livre ancien, dans la langue du peuple ${deNom(l.language.name)}`;

@@ -9,6 +9,8 @@ import { loiDeLaVille } from "./loi";
 import { effetsSur, estUneTraceLoi, type Loi } from "./lois";
 import { effectiveEquilibrium, initialRegime, type RegimeValues } from "./regime";
 import { regimeDepuisRangs } from "./regimeAxes";
+import { estGarde } from "./savoirs";
+import { savoirsDeLaPage } from "./savoirsEnVille";
 import { ADMISE, FORMES_DE_SERVITUDE, statutDeForme } from "./servitude";
 import { COMMERCES_DE_L_OMBRE, LIBRE, STATUTS_LEGAUX } from "./vice";
 
@@ -68,6 +70,12 @@ function puniesDeLaPage(s: SettlementBlockData): VilleDeLEnvers["punies"] {
   });
 }
 
+/** Les savoirs qu'on garde ici : en sortir un est un délit (§8.3). */
+function gardesDeLaPage(s: SettlementBlockData): Pick<VilleDeLEnvers, "gardes"> {
+  const gardes = (savoirsDeLaPage(s)?.savoirs ?? []).flatMap((x) => (estGarde(x.keeper) ? [x.savoir] : []));
+  return gardes.length > 0 ? { gardes } : {};
+}
+
 /** La page d'une ville, prête pour `interditsDe`, `enversDe` et `refugesDe`. */
 export function villeDeLEnversDeLaPage(s: SettlementBlockData, autour: AutourDeLaPage = {}): VilleDeLEnvers {
   const h = s.history_present;
@@ -97,6 +105,7 @@ export function villeDeLEnversDeLaPage(s: SettlementBlockData, autour: AutourDeL
     grief: griefDeLaPage(s, groupes, present.valeurs),
     contrebandiers: (h?.bands ?? []).some((b) => b.genre === "contrebandiers"),
     fugitifs: (h?.bands ?? []).some((b) => b.genre === "fugitifs"),
+    ...gardesDeLaPage(s),
     port: s.townFeatures?.port === true,
     liens: autour.liens ?? [],
   };

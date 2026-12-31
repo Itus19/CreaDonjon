@@ -12,7 +12,7 @@ import { melangerReligions, religionPremiere, schismesDeLAnDernier } from "./rel
 import { oubliDesSavoirs } from "./maisons";
 import { effetDesInstitutions, forceDe } from "./societe";
 import { compterLeScandale, jugementsDuPeuple } from "./scandales";
-import { ANS_SANS_USAGE, estUnNouveauSavoir, estUnSavoir, peutTenir, portePar, type Keeper, type Porteur, type Savoir } from "../../savoirs";
+import { ANS_SANS_USAGE, estUnNouveauSavoir, estUnSavoir, issueDuPassage, peutTenir, portePar, type Keeper, type Porteur, type Savoir } from "../../savoirs";
 import { ADMISE, FORMES_DE_SERVITUDE } from "../../servitude";
 import { villeDuSavoirDe } from "./savoirs";
 
@@ -470,7 +470,8 @@ const FORCE_RETROUVEE = 0.5;
 function passer(state: WorldSimState, monde: MondeSim, i: number, j: number, x: TraceSim, year: number, porteur: Porteur, emit: Emit, because: readonly string[]): boolean {
   const r = state.reponses!;
   const savoir = CLES_DE_TRACES[x[0]] as Savoir;
-  if (!state.sites[j].founded || r.traces[j].some((y) => y[0] === x[0]) || !admiseIci(state, monde, j)(savoir)) return false;
+  // Qui le tenait a été regardé avant d'arriver ici (`porter`) : le reste est la règle du personnage aussi (V4-345).
+  if (!state.sites[j].founded || issueDuPassage({ porteur, keeper: null, deja: r.traces[j].some((y) => y[0] === x[0]), admise: () => admiseIci(state, monde, j)(savoir) }) !== "prend") return false;
   poser(state, j, x[0], 0.6 * x[1] + 0.2, year, x[3], 1);
   if (!r.traces[j].some((y) => y[0] === x[0])) return false;
   emit({ kind: "knowledge_passed", year, knowledge: savoir, fromSiteId: monde.siteIds[i], siteId: monde.siteIds[j], carrier: porteur }, { kind: "savoir", because: [...because] });

@@ -2663,6 +2663,10 @@
       "titre": "What you owe",
       "gestes": { "rendre": "Pay back", "demander": "Ask who lends" }
     },
+    "savoir": {
+      "titre": "Your knowledge",
+      "gestes": { "apprendre": "Learn it", "ecole": "Attend the school", "arreter": "Give up", "lire": "Read it", "scribe": "Pay a scribe", "langue": "Learn the language", "porter": "Teach it here", "remettre": "Hand over the treatise", "vendre": "Sell it" }
+    },
     "metier": {
       "titre": "Your work",
       "gestes": { "embaucher": "Hire on", "exercer": "Practise your trade", "piece": "Take a piece of work", "commune": "Give your days", "entrer": "Ask to be admitted", "quitter": "Leave", "secours": "Ask for relief" }
@@ -4383,6 +4387,7 @@
       "metiers": "Trades",
       "moeurs": "Customs",
       "unions": "Couples and unions",
+      "savoirs": "Knowledge",
       "traces": "Laws and customs",
       "ressources": "Resources",
       "terre": "Land",

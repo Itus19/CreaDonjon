@@ -157,6 +157,7 @@ import { suivreLIntime } from "@/src/server/services/intime";
 import { repondreAuPouvoir, vivreSesDevoirs } from "@/src/server/services/devoirs";
 import { vivreLesCoutumes } from "@/src/server/services/coutumes";
 import { repondreAuCredit, vivreSesPrets } from "@/src/server/services/credit";
+import { repondreSurLeSavoir, vivreDeSesEtudes } from "@/src/server/services/etudes";
 import { repondreAuTravail, vivreDeSonTravail } from "@/src/server/services/metier";
 import { repondrePourLaMaison, vivreEnMaison } from "@/src/server/services/maisonDuPersonnage";
 import { repondrePourLeLogis } from "@/src/server/services/logement";
@@ -1672,6 +1673,10 @@ async function appliquerLeTour(
         const travail = await vivreDeSonTravail(supabase, { scene, campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, callerId: params.callerId, sessionEventId: record.eventId ?? null });
         scene = travail.scene;
         faitsDeLaVie = [...faitsDeLaVie, ...travail.faits];
+        // V4-345 — la leçon du jour.
+        const etudes = await vivreDeSesEtudes(supabase, { scene, campaignId: params.campaignId, pcEntityId: params.entityId, callerId: params.callerId });
+        scene = etudes.scene;
+        faitsDeLaVie = [...faitsDeLaVie, ...etudes.faits];
         // V4-335 — les échéances des prêts, une fois la journée payée.
         const prets = await vivreSesPrets(supabase, { scene, campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, pcName: ctx.entityName, callerId: params.callerId, sessionEventId: record.eventId ?? null, fiche: ctx });
         defautDeCredit = (prets.scene.credits?.[params.entityId]?.marques.length ?? 0) > (scene.credits?.[params.entityId]?.marques.length ?? 0);
@@ -1988,7 +1993,11 @@ async function appliquerLeTour(
         scene = pouvoir.scene;
         faitsDeLaJustice.push(...pouvoir.faits);
         // V4-334 — son travail et le secours, si personne n'a déjà répondu à la même phrase.
-        if (maison.faits.length + logis.faits.length + pouvoir.faits.length === 0) {
+        // V4-345 — ce qu'il apprend, lit ou transmet : ces phrases-là nomment un savoir, un livre ou une leçon.
+        const savoir = maison.faits.length + logis.faits.length + pouvoir.faits.length === 0 ? await repondreSurLeSavoir(supabase, { ...qui, scene, fiche: ctx }) : { scene, faits: [] };
+        scene = savoir.scene;
+        faitsDeLaJustice.push(...savoir.faits);
+        if (maison.faits.length + logis.faits.length + pouvoir.faits.length + savoir.faits.length === 0) {
           const travail = await repondreAuTravail(supabase, { ...qui, scene, fiche: ctx });
           scene = travail.scene;
           faitsDeLaJustice.push(...travail.faits);

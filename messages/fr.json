@@ -2664,6 +2664,10 @@
       "titre": "Ce que tu dois",
       "gestes": { "rendre": "Rembourser", "demander": "Demander qui prête" }
     },
+    "savoir": {
+      "titre": "Ton savoir",
+      "gestes": { "apprendre": "L'apprendre", "ecole": "Suivre l'école", "arreter": "Abandonner", "lire": "Le lire", "scribe": "Payer un scribe", "langue": "Apprendre la langue", "porter": "L'enseigner ici", "remettre": "Remettre le traité", "vendre": "Le vendre" }
+    },
     "metier": {
       "titre": "Ton travail",
       "gestes": { "embaucher": "T'embaucher", "exercer": "Exercer ton métier", "piece": "Prendre un ouvrage", "commune": "Donner tes journées", "entrer": "Demander l'entrée", "quitter": "Quitter", "secours": "Demander du secours" }
@@ -4385,6 +4389,7 @@
       "metiers": "Métiers",
       "moeurs": "Mœurs",
       "unions": "Couples et unions",
+      "savoirs": "Savoirs",
       "traces": "Lois et coutumes",
       "ressources": "Ressources",
       "terre": "Terre",

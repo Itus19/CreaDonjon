@@ -24,6 +24,7 @@ import { zMores } from "../../worldgen/moeurs";
 import { NB_NOUVELLES_VALEURS, zValues } from "../../worldgen/valeurs";
 import { CONDUITES, GENRES_DE_PUISSANCE } from "../../worldgen/puissances";
 import { TEINTES } from "../../nature/teintes";
+import { SAVOIRS } from "../../worldgen/savoirs";
 import { CLES_DE_TRACES, CRISES, TRACES_MAX } from "../../worldgen/reponses";
 
 /**
@@ -491,6 +492,8 @@ export const zHistorySummary = z.object({
   oldNames: z.array(z.tuple([zId, zAnnee, z.string().min(1).max(120)])).max(10_000).optional(),
   /** V4-43 — les lieux d'aventure ; absents d'un résumé écrit avant ce ticket. */
   places: z.array(zResumeLieu).max(5_000).optional(),
+  /** V4-345 — le savoir que garde la ruine de chaque ville morte. Absent au réglage `savoirs` simple, et d'un résumé écrit avant ce ticket. */
+  ruinLore: z.array(z.tuple([zId, z.enum(SAVOIRS)])).max(5_000).optional(),
   /** V4-45 — les faits dont chaque camp garde sa version ; absents d'un résumé écrit avant ce ticket. */
   accounts: z.array(zResumeRecit).max(500).optional(),
   /** V4-45 — les noms effacés, et qui s'en souvient ; absents d'un résumé écrit avant ce ticket. */

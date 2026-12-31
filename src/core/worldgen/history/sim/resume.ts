@@ -29,6 +29,7 @@ import type { MondeSim } from "./monde";
 import { corpsDuPresent } from "./corps";
 import type { WorldSimState } from "./etat";
 import { CLES_DE_TRACES, CRISES } from "../../reponses";
+import { estUnSavoir } from "../../savoirs";
 import { intimatesAuRang, moresAuRang, valuesAuRang } from "./moeurs";
 import { passagesDe } from "./passages";
 import { sousEmbargo } from "./economie";
@@ -156,7 +157,13 @@ export function resumeDeLHistoire(sim: Simulation, world: AbstractWorld, climate
   });
   const grudges: HistorySummary["grudges"] = [...parCle.values()].map(([a, b, v, poids, source]) => [a, b, v, arrondi2(poids), source]);
 
-  return { __v: 1, startYear: sim.startYear, presentYear: state.presentYear, climate, towns, states, ruins, grudges, present: presentDeLaSimulation(sim, world) };
+  // V4-345 : ce que garde chaque ruine, à retrouver en jeu. Rien au réglage `savoirs` simple.
+  const ruinLore = ruins.flatMap(([siteId]): NonNullable<HistorySummary["ruinLore"]> => {
+    const garde = state.reponses?.ruines?.[monde.siteIds.indexOf(siteId)];
+    const cle = garde && CLES_DE_TRACES[garde[0]];
+    return cle && estUnSavoir(cle) ? [[siteId, cle]] : [];
+  });
+  return { __v: 1, startYear: sim.startYear, presentYear: state.presentYear, climate, towns, states, ruins, ...(ruinLore.length > 0 ? { ruinLore } : {}), grudges, present: presentDeLaSimulation(sim, world) };
 }
 
 /** Une famine finie depuis moins de tant d'années pèse encore sur les prix (V3.2-195). */

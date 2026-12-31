@@ -157,6 +157,11 @@ async function raconterUnLieu(
   return { phrase: `On raconte : ${dit.texte}`, id: lieu.id };
 }
 
+/** V4-345 — ce qu'une chronique ancienne dit d'un lieu des environs de cette ville, dont le personnage ne savait rien ; `null` : il n'y en a pas. */
+export async function lieuDUneChronique(supabase: TypedClient, p: { worldId: string; campaignId: string; callerId: string; siteId: string; jour: number }): Promise<string | null> {
+  return (await raconterUnLieu(supabase, { worldId: p.worldId, campaignId: p.campaignId, userId: p.callerId, siteId: p.siteId, jour: p.jour, texte: null }))?.phrase.replace(/^On raconte : /, "") ?? null;
+}
+
 /** À l'auberge, à la taverne ou au marché, la chance (en pour cent) qu'on parle d'un lieu des environs, tirée une fois par endroit et par jour. */
 const CHANCE_D_UNE_HISTOIRE = 40;
 
@@ -274,6 +279,13 @@ export async function prendreCeQuOnATrouve(
   const ids = new Set<string>();
   const ordinaires: typeof demandes = [];
   for (const i of demandes) {
+    // V4-345 — un livre ancien garde sa langue et le lieu où il dormait : il ne passe pas par l'échange ordinaire.
+    if (i.book) {
+      const range = await rangerUneLigne(supabase, { entityId: p.entityId, ligne: { id: crypto.randomUUID(), qty: 1, label: "label" in i ? i.label : "Livre ancien", book: i.book }, actorUserId: p.callerId, provenance: { locationId: scene.locationId, jour: scene.time.day } });
+      if ("error" in range) console.error("Livre ancien non rangé dans le sac", p.entityId, range.error);
+      else ids.add(i.id);
+      continue;
+    }
     const artefact = carte && artefactDeLaLigne(i, carte.map);
     if (!artefact) ordinaires.push(i);
     else if (await prendreLArtefact(supabase, { ...p, worldId: p.world.id, carte, artefact, provenance: { locationId: scene.locationId, jour: scene.time.day } })) ids.add(i.id);
