@@ -81,7 +81,7 @@ const cote = (m: Marche | null, f: FamilleDeDenree): DenreeAuMarche => m?.[f] ??
 
 // ——— La clientèle ———————————————————————————————————————————————————————————————
 
-interface Vendeur {
+export interface Vendeur {
   mains: number;
   prix: PrixDeCommerce;
 }
@@ -169,6 +169,14 @@ function gagnerait(prix: PrixDeCommerce, mains: number, rue: Rue, enFace: Vendeu
   return Math.min(mains, clientele!) * (FACTEUR_DE_PRIX[prix] - part);
 }
 
+/** V4-301 — ce que laisse chaque prix à une affaire qu'un PNJ tient, rapporté à ce que vaut la saison au prix d'usage ; `enFace` : le commerce du personnage, s'il y en a un du même métier. */
+export function attenduDesPrix(metier: MetierDeCommerce, v: VilleDesFonctions, marche: Marche | null, enFace: Vendeur | null): Record<PrixDeCommerce, number> {
+  const rue = rueDe(metier, v, marche);
+  const vaut = MAINS_DU_VOISIN * (1 - METIERS[metier].part);
+  const de = (prix: PrixDeCommerce) => gagnerait(prix, MAINS_DU_VOISIN, rue, enFace ?? { mains: MAINS_DU_VOISIN, prix: "usual" }, METIERS[metier].part) / vaut;
+  return { low: de("low"), usual: de("usual"), high: de("high") };
+}
+
 /**
  * Le voisin choisit son prix à la saison : celui qui lui rapporte le plus,
  * pesé par son caractère (il ne change que si cela en vaut la peine), jamais
@@ -184,20 +192,27 @@ export function prixDuVoisin(n: Voisin, p: { rue: Rue; enFace: Vendeur; metier: 
   return mieux && mieux.gain > ici * flegme ? mieux.prix : n.prix;
 }
 
-export type FaitDuVoisin = { quoi: "baisse" | "monte" | "revient" | "ferme" | "ouvre"; nom: string };
+export type FaitDuVoisin = {
+  quoi: "baisse" | "monte" | "revient" | "ferme" | "ouvre";
+  nom: string;
+  /** V4-301 — de qui c'est la vie, si la partie la suit. */
+  id?: string;
+  /** Sans le commerce du personnage, il aurait vécu : c'est lui qui l'a ruiné. */
+  parToi?: true;
+};
 
 /** Ce que fait le voisin après cette saison. Un an presque sans clientèle, et il ferme ; un an plus tard, quelqu'un reprend. */
-function voisinApres(n: Voisin, p: { rue: Rue; moi: Vendeur; metier: MetierDeCommerce; corps: boolean; clientele: number; graine: number; nom: (graine: number) => string }): { voisin: Voisin; fait: FaitDuVoisin | null } {
+function voisinApres(n: Voisin, p: { rue: Rue; moi: Vendeur; metier: MetierDeCommerce; corps: boolean; clientele: number; graine: number; sansMoi: number; nom: (graine: number) => string }): { voisin: Voisin; fait: FaitDuVoisin | null } {
   if (n.ferme !== undefined) {
     if (n.ferme + 1 < SAISONS_CREUSES) return { voisin: { ...n, ferme: n.ferme + 1 }, fait: null };
     const neuf = voisinDe(deriveSeed(p.graine, "reprise"), p.nom);
     return { voisin: neuf, fait: { quoi: "ouvre", nom: neuf.nom } };
   }
   const creuses = p.clientele < MAINS_DU_VOISIN / 2 ? n.creuses + 1 : 0;
-  if (creuses >= SAISONS_CREUSES) return { voisin: { ...n, creuses: 0, ferme: 0 }, fait: { quoi: "ferme", nom: n.nom } };
+  if (creuses >= SAISONS_CREUSES) return { voisin: { ...n, creuses: 0, ferme: 0 }, fait: { quoi: "ferme", nom: n.nom, ...(n.id ? { id: n.id } : {}), ...(p.sansMoi >= MAINS_DU_VOISIN / 2 ? { parToi: true as const } : {}) } };
   const prix = prixDuVoisin(n, { rue: p.rue, enFace: p.moi, metier: p.metier, corps: p.corps });
   const pas = PRIX_DE_COMMERCE.indexOf(prix) - PRIX_DE_COMMERCE.indexOf(n.prix);
-  return { voisin: { ...n, prix, creuses }, fait: pas === 0 ? null : { quoi: prix === "usual" ? "revient" : pas < 0 ? "baisse" : "monte", nom: n.nom } };
+  return { voisin: { ...n, prix, creuses }, fait: pas === 0 ? null : { quoi: prix === "usual" ? "revient" : pas < 0 ? "baisse" : "monte", nom: n.nom, ...(n.id ? { id: n.id } : {}) } };
 }
 export const voisinDe = (seed: number, nom: (graine: number) => string): Voisin => ({ nom: nom(seed), seed, prix: "usual", creuses: 0 });
 
@@ -286,7 +301,7 @@ export function vivreUnCommerce(t: FonctionTenue, equipe: FonctionTenue | null, 
       out.gens.arrets += e.arrets;
       gens = e.tenue;
     }
-    const v = voisinApres(c.voisin, { rue, moi, metier: c.metier, corps, clientele: sienne!, graine, nom: p.nom });
+    const v = voisinApres(c.voisin, { rue, moi, metier: c.metier, corps, clientele: sienne!, sansMoi: partager(rue.demande, [enFace, { mains: rue.autres, prix: "usual" }])[0]!, graine, nom: p.nom });
     if (v.fait) out.voisin.push(v.fait);
     tenue = { ...regle.tenue, commerce: { ...c, reserveCp: saison.resteCp, voisin: v.voisin } };
   }

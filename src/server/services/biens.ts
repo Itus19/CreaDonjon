@@ -163,9 +163,11 @@ export async function repondreDeSesBiens(supabase: TypedClient, p: QuiJoue & { s
   const poser = (n: FonctionTenue) => poserLesTenues(scene, pc, tenues.map((x) => (x === t ? n : x)));
   switch (parole.geste) {
     case "vendre": {
-      const cp = prixDeRevente(t, ici.v);
+      // V4-301 : quelqu'un d'ici en a offert un prix, et l'offre tient encore.
+      const offre = t.offre && t.offre.jusqua >= saison ? t.offre : null;
+      const cp = offre ? Math.max(0, offre.cp - t.duCp) : prixDeRevente(t, ici.v);
       if (!(await bouger(supabase, p, cp))) return rien;
-      return { scene: poserLesTenues(scene, pc, rendre(tenues, f.id), [t]), faits: [note(BIENS_FR.vendu(f, cp))] };
+      return { scene: poserLesTenues(scene, pc, rendre(tenues, f.id), [t]), faits: [note(BIENS_FR.vendu(f, cp, offre?.nom))] };
     }
     case "louer": {
       if (!MURS.has(f.objet)) return seulement(BIENS_FR.seLoue);

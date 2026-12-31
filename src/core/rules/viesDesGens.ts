@@ -1,9 +1,15 @@
+import type { Marche } from "../economie/prix";
+import { gererJusqua, PRIME_D_UNE_OFFRE, rivalPour } from "../fonctions/choisir";
+import { PRIX_DE_COMMERCE, cranDe, type FonctionTenue, type PrixDeCommerce, type Voisin } from "../fonctions/fonction";
+import { prixDeRevente } from "../fonctions/posseder";
+import { FACTEUR_DE_PRIX } from "../fonctions/tenir";
+import { villeDesFonctions } from "../fonctions/ville";
 import { aPlat } from "../psyche/gestesDuTour";
 import type { DeedGravity, DeedKind } from "../reputation/natures";
 import { direLeFaitDeVie, nomDeLaVie, phraseDuFil } from "../../i18n/filDeVieFr";
 import type { SettlementBlockData, SettlementHistoryPresent } from "../schemas/blocks/settlement";
 import { conditionDe, ligneRouge, PENTES, type PsycheDeCondition } from "../worldgen/condition";
-import { departDuFil, estCache, filDe, poidsDuFait, type FaitDeVie, type FilDeVie } from "../worldgen/filDeVie";
+import { departDuFil, estCache, filDe, poidsDuFait, psycheDeLaVie, type FaitDeVie, type FilDeVie } from "../worldgen/filDeVie";
 import { garderLesFaits, VIES_PAR_PARTIE, VIES_PAR_VILLE, type GesteSurUneVie, type Mal, type VieSuivie, type ViesSuivies } from "../worldgen/filDeVieEtat";
 import { nEstPlusLa } from "../worldgen/viesDansLeLieu";
 import type { SceneState } from "./scene";
@@ -66,7 +72,7 @@ export function rencontrer(scene: SceneState, fiches: readonly (FicheDeCondition
       const figee = condition.statut === "enslaved" || personne.archetype === null || personne.archetype === "voyageur";
       const ordinaire = departDuFil(conditionDe(personne, sansFamine(life.settlement)), personne.archetype);
       const psyche = psycheUtile(f.psyche);
-      return [{
+      const vie: VieSuivie = {
         id: f.entityId,
         nom: f.name.slice(0, 160) || "Cette personne",
         ...(sansPage ? { sansNom: true as const, lieu: life.locationId } : {}),
@@ -83,7 +89,10 @@ export function rencontrer(scene: SceneState, fiches: readonly (FicheDeCondition
         ordinaire: { bourse: ordinaire.bourse, toit: ordinaire.toit, travail: ordinaire.travail },
         gestes: [],
         faits: [],
-      }];
+      };
+      // V4-301 : ce qu'elle tient, réglé comme elle l'avait réglé avant la rencontre.
+      const { gestion } = gererJusqua(vie, { depuis: saison, jusqua: saison, psyche: psycheDeLaVie(vie), ville: villeDesFonctions(life.settlement), marche: null, commerce: null, convoites: [] });
+      return [gestion ? { ...vie, gestion } : vie];
     });
   return nouvelles.length === 0 ? scene : { ...scene, vies: { ...vies, gens: dansLesPlafonds([...vies.gens, ...nouvelles], ville) } };
 }
@@ -212,6 +221,21 @@ export function avancerUneVie(v: VieSuivie, p: { settlement: SettlementBlockData
   return { vie: { ...suite, depart: fil.etat, faits, ...(fil.aidee || v.aidee ? { aidee: true as const } : {}) }, fil };
 }
 
+/** V4-301 — combien de saisons une offre tient. */
+const SAISONS_D_UNE_OFFRE = 2;
+const MURS_A_VENDRE: ReadonlySet<string> = new Set(["house", "shop"]);
+/** Les murs que le personnage possède ici, et que personne ne lui dispute. */
+const mursDIci = (scene: SceneState, ville: string): FonctionTenue[] =>
+  Object.values(scene.fonctions ?? {}).flatMap((l) => l.filter((t) => t.fonction.genre === "owner" && t.fonction.cityId === ville && MURS_A_VENDRE.has(t.fonction.objet) && !t.usurpee && !t.occupee));
+/** Le commerce du personnage ici, tel que les autres le voient. */
+function commerceEnVue(scene: SceneState, ville: string) {
+  const ici = Object.values(scene.fonctions ?? {}).flat().filter((x) => x.fonction.cityId === ville && !x.usurpee);
+  const t = ici.find((x) => x.commerce);
+  if (!t?.commerce) return null;
+  const mains = 1 + (ici.find((x) => x.employes)?.employes?.length ?? 0);
+  return { voisinId: t.commerce.voisin.id, vu: { metier: t.commerce.metier, vendeur: { mains, prix: cranDe(t.fonction, "price") as PrixDeCommerce } } };
+}
+
 /** Au plus trois nouvelles de personnes connues par retour (§20.9). */
 export const NOUVELLES_DES_GENS = 3;
 
@@ -219,24 +243,39 @@ export const NOUVELLES_DES_GENS = 3;
  * Les vies de la ville avancent jusqu'à la saison `quand` : ce que chacune est
  * devenue est désormais son point de départ, et ce qui a le plus changé se dit.
  */
-export function avancerLesVies(scene: SceneState, p: { ville: string; settlement: SettlementBlockData; quand: number }): { vies: ViesSuivies; nouvelles: { id: string; phrase: string }[] } {
+export function avancerLesVies(scene: SceneState, p: { ville: string; settlement: SettlementBlockData; quand: number; marche?: Marche | null }): { vies: ViesSuivies; nouvelles: { id: string; phrase: string }[]; fonctions: SceneState["fonctions"] } {
   const avant = scene.vies ?? VIES_VIDES;
   const maux = mauxDeLaVille(avant.maux[p.ville], p.settlement.history_present, p.quand);
   const suivis = suitLePersonnage(scene);
   const nouvelles: { v: VieSuivie; f: FaitDeVie; phrase: string }[] = [];
+  // V4-301 : ce que chacune tient, elle le règle à la saison, comme le personnage règle le sien.
+  const lieu = villeDesFonctions(p.settlement);
+  const commerce = commerceEnVue(scene, p.ville);
+  const murs = mursDIci(scene, p.ville);
+  const offres = new Map<string, NonNullable<FonctionTenue["offre"]>>();
   const gens = avant.gens.map((v): VieSuivie => {
     if (v.ville !== p.ville) return v;
-    const { vie, fil } = avancerUneVie(v, { settlement: p.settlement, maux, quand: p.quand, avecLePersonnage: suivis.has(v.id) });
-    if (!fil) return vie;
+    const { vie: vecue, fil } = avancerUneVie(v, { settlement: p.settlement, maux, quand: p.quand, avecLePersonnage: suivis.has(v.id) });
+    if (!fil) return vecue;
+    // Le commerce d'en face se règle avec celui du personnage (`tenir.ts`), pas deux fois.
+    const g = commerce && commerce.voisinId === v.id ? null : gererJusqua(vecue, { depuis: v.depuis, jusqua: p.quand, psyche: psycheDeLaVie(v), ville: lieu, marche: p.marche ?? null, commerce: commerce?.vu ?? null, convoites: murs.filter((t) => !t.offre && !offres.has(t.fonction.id)).map((t) => t.fonction.id) });
+    const vie: VieSuivie = g ? { ...vecue, gestion: g.gestion ?? undefined, faits: garderLesFaits([...vecue.faits, ...g.faits.map((f) => ({ ...f, dit: false }))]) } : vecue;
+    const voulu = g?.veut ? murs.find((t) => t.fonction.id === g.veut) : undefined;
+    if (voulu) offres.set(voulu.fonction.id, { nom: nomDeLaVie(v).slice(0, 160), cp: Math.max(1, Math.round(prixDeRevente({ ...voulu, duCp: 0 }, lieu) * PRIME_D_UNE_OFFRE)), jusqua: p.quand + SAISONS_D_UNE_OFFRE });
     // Les gestes et la mort en jeu comptent déjà dans le départ ; un fait par genre suffit à raconter une absence.
-    const lourds = [...fil.faits].sort((a, b) => poidsDuFait(b) - poidsDuFait(a) || b.saison - a.saison);
+    const lourds = [...fil.faits, ...((g?.faits ?? []) as FaitDeVie[])].sort((a, b) => poidsDuFait(b) - poidsDuFait(a) || b.saison - a.saison);
     const dit = lourds.find((f) => !estCache(f) && poidsDuFait(f) >= 2 && !(f.quoi === "departure" && fil.etat.absente === null) && direLeFaitDeVie(nomDeLaVie(v), f, fil.etat) !== null);
     if (dit) nouvelles.push({ v, f: dit, phrase: direLeFaitDeVie(nomDeLaVie(v), dit, fil.etat)! });
     return vie;
   });
   const dites = nouvelles.sort((a, b) => poidsDuFait(b.f) - poidsDuFait(a.f) || b.f.saison - a.f.saison).slice(0, NOUVELLES_DES_GENS);
   const apprises = new Map(dites.map((n) => [n.v.id, n.f]));
+  const touche = (t: FonctionTenue) => offres.has(t.fonction.id) || (t.offre !== undefined && t.offre.jusqua < p.quand);
+  const fonctions = scene.fonctions && Object.values(scene.fonctions).flat().some(touche)
+    ? Object.fromEntries(Object.entries(scene.fonctions).map(([pc, l]) => [pc, l.map((t) => (touche(t) ? { ...t, offre: offres.get(t.fonction.id) } : t))]))
+    : scene.fonctions;
   return {
+    fonctions,
     vies: {
       gens: gens.map((v) => {
         const f = apprises.get(v.id);
@@ -262,4 +301,49 @@ export function secretDesVies(scene: SceneState | null, presents: readonly { id:
       return text === "" ? [] : [{ name: p.name, text }];
     })
     .slice(0, VIES_DITES);
+}
+
+/**
+ * V4-301 — ce que les prix de qui tient ce lieu font à sa carte : 1, l'usage.
+ * On ne le sait que d'une personne suivie : les autres restent au prix du lieu.
+ */
+export function facteurDeQuiTient(scene: SceneState): number {
+  const [vies, life] = [scene.vies, scene.life];
+  if (!vies || !life || life.locationId !== scene.locationId) return 1;
+  const deLaMaison = new Set(life.workers.map((w) => w.entityId));
+  const chef = vies.gens.find((v) => v.chef && v.gestion?.genre === "keeper" && (v.lieu === life.locationId || deLaMaison.has(v.id)) && !nEstPlusLa(v));
+  const prix = chef?.gestion?.decisions.price;
+  return PRIX_DE_COMMERCE.includes(prix as PrixDeCommerce) ? FACTEUR_DE_PRIX[prix as PrixDeCommerce] : 1;
+}
+
+/** V4-301 — le commerce d'en face est à quelqu'un que le personnage connaît, s'il en est un du même genre ici ; sinon, `null`. */
+export function voisinConnu(scene: SceneState, ville: string, objet: string, seed: number): Voisin | null {
+  const v = rivalPour((scene.vies?.gens ?? []).filter((x) => !nEstPlusLa(x)), ville, objet);
+  if (!v) return null;
+  const prix = v.gestion!.decisions.price as PrixDeCommerce;
+  return { id: v.id, nom: v.nom.slice(0, 120), seed, prix: PRIX_DE_COMMERCE.includes(prix) ? prix : "usual", creuses: 0 };
+}
+
+/** Qui tenait le commerce d'en face est mort, parti, ou n'a plus d'affaire : quelqu'un d'autre l'a repris. Une vie qu'on ne suit plus n'est pas partie pour autant. */
+export function voisinParti(scene: SceneState, n: Voisin): boolean {
+  if (!n.id || n.ferme !== undefined) return false;
+  const v = scene.vies?.gens.find((x) => x.id === n.id);
+  return v !== undefined && (nEstPlusLa(v) || v.gestion?.genre !== "keeper");
+}
+
+/** V4-301 — ce qui arrive au commerce d'en face arrive à qui le tient : ses prix, ou la fermeture, avec sa cause. */
+export function apresLeVoisin(vies: ViesSuivies, id: string, p: { saison: number; prix: PrixDeCommerce; ferme: "you" | "hard_times" | null }): ViesSuivies {
+  return {
+    ...vies,
+    gens: vies.gens.map((v): VieSuivie => {
+      if (v.id !== id || !v.gestion) return v;
+      const avec = (quoi: FaitDeVie["quoi"], cause: FaitDeVie["cause"]) => garderLesFaits([...v.faits, { saison: p.saison, quoi, cause, dit: true }]);
+      if (p.ferme) {
+        const bourse = Math.max(0, v.depart.bourse - 1);
+        return { ...v, chef: undefined, gestion: undefined, depart: { ...v.depart, bourse, travail: "none" }, faits: avec("shop_closes", p.ferme) };
+      }
+      if (p.prix === (v.gestion.decisions.price ?? "usual")) return v;
+      return { ...v, gestion: { ...v.gestion, decisions: { ...v.gestion.decisions, price: p.prix } }, faits: avec(`price:${p.prix}`, "custom") };
+    }),
+  };
 }

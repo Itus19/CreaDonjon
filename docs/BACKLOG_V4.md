@@ -356,7 +356,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-298](backlog-v4/14-la-simulation-eprouvee/298-gouverner-tenir-une-charge-publique.md) | ☐ | Opus | sans | Gouverner : tenir une charge publique, du conseil de ville au trône | V4-293, V4-277, V4-262, V4-263 |
 | [V4-299](backlog-v4/14-la-simulation-eprouvee/299-le-volet-mes-charges-et-les-ecrans-de-gestion.md) | ☐ | Sonnet | sans | Le volet « Mes charges » et les écrans de gestion : biens, commerce, personnes, compagnie | V4-294 à 297 |
 | [V4-300](backlog-v4/14-la-simulation-eprouvee/300-l-ecran-de-gouvernement.md) | ☐ | Sonnet | sans | L'écran de gouvernement, le même de la maison au royaume | V4-298 ; V4-299 pour l'accès |
-| [V4-301](backlog-v4/14-la-simulation-eprouvee/301-les-pnj-gerent-comme-le-personnage.md) | ☐ | Opus | sans | Les PNJ gèrent comme le personnage : rivaux, concurrents, voisins | V4-293, V4-268 ; V4-262 |
+| [V4-301](backlog-v4/14-la-simulation-eprouvee/301-les-pnj-gerent-comme-le-personnage.md) | ☑ | Opus | sans | Les PNJ gèrent comme le personnage : rivaux, concurrents, voisins | V4-293, V4-268 ; V4-262 |
 | [V4-325](backlog-v4/14-la-simulation-eprouvee/325-le-trone-se-voit-en-ville.md) | ☑ | Opus | sans | Le trône se voit en ville : qui règne, et un trouble qui se sent |
 | [V4-326](backlog-v4/14-la-simulation-eprouvee/326-chaque-foi-a-son-lieu.md) | ☑ | Opus | sans | Chaque foi a son lieu : temples, chapelles et cultes cachés |
 | [V4-327](backlog-v4/14-la-simulation-eprouvee/327-la-terre-a-bout-se-voit.md) | ☑ | Opus | sans | La terre à bout se voit : réserve, étal et raison dite |

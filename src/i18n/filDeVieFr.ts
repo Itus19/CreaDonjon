@@ -18,6 +18,23 @@ const PARCE_QUE: Readonly<Record<CauseDeVie, string>> = {
   kin: "",
   illness: "après une maladie",
   luck: "",
+  need: "faute d'argent",
+  custom: "pour la clientèle",
+  gain: "parce que cela rapporte",
+  care: "par égard pour les autres",
+  hard_times: "le temps que la ville aille mieux",
+  fear: "par prudence",
+  firm: "par goût de l'ordre",
+};
+/** V4-301 — ce qu'une personne décide de ce qu'elle tient. Absent : cela ne se dit pas à qui joue. */
+const DECIDE: Readonly<Record<string, string>> = {
+  "price:low": "a baissé ses prix", "price:usual": "fait de nouveau les prix d'usage", "price:high": "a monté ses prix",
+  "rent:low": "a baissé les loyers de ses maisons", "rent:usual": "demande de nouveau les loyers d'usage", "rent:high": "a monté les loyers de ses maisons",
+  "upkeep:none": "laisse ses maisons se dégrader", "upkeep:usual": "entretient de nouveau ses maisons", "upkeep:good": "fait réparer ses maisons",
+  "dues:low": "demande moins aux fidèles", "dues:usual": "demande aux fidèles ce qui se fait", "dues:high": "demande davantage aux fidèles",
+  "admission:open": "ouvre son temple à qui veut", "admission:usual": "reçoit au temple comme avant", "admission:closed": "choisit de plus près qui entre au temple",
+  "hand:fair": "fait garder la ville comme avant", "hand:lenient": "a dit à la garde d'être plus douce", "hand:harsh": "a dit à la garde d'être plus dure",
+  buys_house: "a acheté une maison de plus en ville", offers: "voudrait acheter des murs à toi",
 };
 const avec = (phrase: string, cause: CauseDeVie): string => `${phrase}${PARCE_QUE[cause] ? `, ${PARCE_QUE[cause]}` : ""}.`;
 
@@ -62,8 +79,10 @@ function leFaitDeVie(nom: string, f: Pick<FaitDeVie, "quoi" | "cause">, etat: Pi
       return avec(`${nom} mendie`, f.cause);
     case "sell_goods":
       return avec(`${nom} a vendu une partie de ses biens`, f.cause);
+    case "shop_closes":
+      return f.cause === "you" ? `${nom} a fermé son commerce : tu lui as pris sa clientèle.` : `${nom} a fermé son commerce.`;
     default:
-      return null;
+      return DECIDE[f.quoi] ? avec(`${nom} ${DECIDE[f.quoi]}`, f.cause) : null;
   }
 }
 
@@ -88,6 +107,7 @@ const DIT_AU_MJ: Partial<Record<FaitDeVie["quoi"], string>> = {
   take_bribe: "a accepté un pot-de-vin, et le cache",
   inform: "a dénoncé quelqu'un contre de l'argent, et le cache",
   steal: "a volé pour vivre, et le cache",
+  "favours:taken": "se laisse acheter dans sa charge, et le cache",
   seek_work: "a cherché du travail et en a trouvé",
 };
 

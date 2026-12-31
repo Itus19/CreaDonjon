@@ -45,7 +45,7 @@ export const BIENS_FR = {
   rienAVendre: (objet: BienEnVente) => `Personne ne vend ${mots(objet).un} ici.`,
   deja: (f: Fonction) => `Le personnage a déjà ${mots(f.objet).un}${ou(f)}.`,
   trop: "Le personnage tient déjà tout ce qu'une personne peut tenir : rien n'est conclu.",
-  vendu: (f: Fonction, cp: number) => `Le personnage vend ${leBien(f)}, ${formatCpFr(cp)}.`,
+  vendu: (f: Fonction, cp: number, a?: string) => `Le personnage vend ${leBien(f)}${a ? ` à ${a}` : ""}, ${formatCpFr(cp)}.`,
   loue: (f: Fonction, qui: string) => `${maj(qui)} loue désormais ${leBien(f)}.`,
   personne: "Personne ne prend de bail en ce moment : la ville a d'autres soucis.",
   refuse: (qui: string, pourquoi: "chez_soi" | "trop_pauvre") => (pourquoi === "chez_soi" ? `${qui} a déjà sa maison, et décline.` : `${qui} n'a pas de quoi payer ce loyer.`),
@@ -114,6 +114,7 @@ export function texteDuBien(t: FonctionTenue, use: string): string {
   const etat = !deMurs(f.objet) ? "" : t.occupee ? " : des gens s'y sont installés" : use === "live" ? (f.objet === "shop" ? " : ton commerce y est" : " : tu y loges") : use === "empty" ? " : vide" : l ? ` : ${l.nom} la loue` : " : en location";
   const doit = l && l.duCp > 0 ? ` et doit ${formatCpFr(l.duCp)}${l.cause ? ` (${CAUSE[l.cause]})` : ""}` : "";
   const du = t.duCp > 0 ? `. Restent à payer dessus ${formatCpFr(t.duCp)}, sans quoi le bien sera saisi` : "";
-  return `${nomDuBien(f)}${etat}${doit}${du}.`;
+  const offre = t.offre ? ` On t'en offre ${formatCpFr(t.offre.cp)} : l'offre vient de ${t.offre.nom}.` : "";
+  return `${nomDuBien(f)}${etat}${doit}${du}.${offre}`;
 }
 export const texteAVendre = (f: Fonction, cp: number): string => `À vendre ici : ${mots(f.objet).un}${ou(f)}, ${formatCpFr(cp)}.`;

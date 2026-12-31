@@ -1,4 +1,5 @@
 import { SeededRng } from "../dice/rng";
+import type { RaisonDeGestion } from "../fonctions/choisir";
 import { marcheDuDessous, porteOuverte } from "../economie/logement";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import { AISANCES, bandeQuiRecrute, PART_EPARGNEE, pentesDuFil, psycheCalculee, venteDeSoiPossible, type Condition, type Pente, type PsycheDeCondition } from "./condition";
@@ -15,10 +16,12 @@ import { deriveSeed } from "./seed";
  * ville. Module PUR.
  */
 
-export type CauseDeVie = "you" | Mal | "poverty" | "hunger" | "street" | "age" | "trade" | "heart" | "kin" | "illness" | "luck";
+export type CauseDeVie = "you" | Mal | "poverty" | "hunger" | "street" | "age" | "trade" | "heart" | "kin" | "illness" | "luck" | RaisonDeGestion;
+/** V4-301 — ce qu'elle décide de ce qu'elle tient : « price:low », ou l'un de ces trois gestes. */
+export type GesteDeGestion = `${string}:${string}` | "buys_house" | "offers" | "shop_closes";
 export interface FaitDeVie {
   saison: number;
-  quoi: EvenementDeVie | Pente;
+  quoi: EvenementDeVie | Pente | GesteDeGestion;
   cause: CauseDeVie;
 }
 export interface FilDeVie {
@@ -350,8 +353,13 @@ function evenement(e: EtatDeVie, v: VieSuivie, s: number, u: number, mal: Readon
   }
 }
 
+/** V4-301 — ce qui se voit d'une décision. Une charge qui se vend n'est pas là : cela se cache (`estCache`). */
+const DE_LA_GESTION: Readonly<Record<string, number>> = {
+  shop_closes: 8, offers: 6, buys_house: 4, "price:low": 3, "price:usual": 2, "price:high": 3, "rent:low": 3, "rent:usual": 2, "rent:high": 3, "upkeep:none": 1, "upkeep:usual": 1, "upkeep:good": 1,
+  "dues:low": 3, "dues:usual": 2, "dues:high": 3, "admission:open": 2, "admission:usual": 1, "admission:closed": 2, "hand:fair": 2, "hand:lenient": 3, "hand:harsh": 3,
+};
 /** Ce qui compte dans une vie, du plus lourd au plus léger : c'est cet ordre que suit ce qu'on en dit. */
-const POIDS: Readonly<Record<string, number>> = { death: 10, departure: 9, ruin: 8, return: 7, sell_self: 9, steal: 6, injury: 5, bereavement: 5, wedding: 5, birth: 5, promotion: 5, illness: 4, inform: 0, take_bribe: 0, borrow: 0, ask_help: 3, beg: 3, sell_goods: 2, seek_work: 1 };
+const POIDS: Readonly<Record<string, number>> = { death: 10, departure: 9, ruin: 8, return: 7, sell_self: 9, steal: 6, injury: 5, bereavement: 5, wedding: 5, birth: 5, promotion: 5, illness: 4, inform: 0, take_bribe: 0, borrow: 0, ask_help: 3, beg: 3, sell_goods: 2, seek_work: 1, ...DE_LA_GESTION };
 export const poidsDuFait = (f: Pick<FaitDeVie, "quoi">): number => POIDS[f.quoi] ?? 0;
 /** Ce qu'elle cache (§16.5) : une dette, une dénonciation, un pot-de-vin. Cela ne se dit jamais à qui joue. */
 export const estCache = (f: Pick<FaitDeVie, "quoi">): boolean => poidsDuFait(f) === 0;

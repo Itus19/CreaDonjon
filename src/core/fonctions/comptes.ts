@@ -203,6 +203,27 @@ function effetDesDecisions(f: Pick<Fonction, "genre" | "decisions">): Required<E
 export const somme = (l: readonly LigneDeCompte[]): number => l.reduce((n, x) => n + x.cp, 0);
 export const arrondies = (l: readonly LigneDeCompte[]): LigneDeCompte[] => l.flatMap((x) => (Math.round(x.cp) > 0 ? [{ quoi: x.quoi, cp: Math.round(x.cp) }] : []));
 
+/**
+ * V4-301 — ce qu'on peut attendre d'une saison ordinaire, sans tirer ce qui
+ * arrivera : c'est ce que pèse qui décide. En parts de ce que la chose vaut par
+ * saison ; `risque` : la part qu'on peut craindre de perdre.
+ */
+export function attenduDe(f: Fonction, v: VilleDesFonctions): { solde: number; risque: number } {
+  const base = baseDe(f, v);
+  const d = effetDesDecisions(f);
+  const vaut = somme(base.recettes);
+  if (vaut <= 0) return { solde: 0, risque: 0 };
+  let perd = 0;
+  let coute = 0;
+  for (const r of RISQUES[f.genre]) {
+    const chance = Math.min(CHANCE_MAX, r.chance * d.risques * (r.pire && v[r.pire] ? 2 : 1));
+    perd += chance * (r.perd ?? 0);
+    coute += chance * (r.coute ?? 0);
+  }
+  const rentre = vaut * d.recettes * Math.max(0, 1 - perd);
+  return { solde: (rentre - somme(base.couts) * d.couts - impotSur(v, base.assiettes, rentre) - vaut * coute) / vaut, risque: d.recettes * perd + coute };
+}
+
 /** La graine d'une fonction pour une saison : elle vient de la chose tenue, jamais de qui la tient. */
 export const graineDeSaison = (graineDeLaVille: number, f: Pick<Fonction, "id">, saison: number): number => deriveSeed(graineDeLaVille, "fonction", f.id, saison);
 
