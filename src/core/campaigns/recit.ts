@@ -8,7 +8,7 @@ import { VOIX_ECRITES, type VoixEcrites } from "../plume/voix";
  * thèmes durs, coupés par défaut comme elles. Il vit dans
  * `campaigns.table_settings.recit` (jsonb, aucune migration) et ne voyage
  * que jusqu'à la consigne du modèle : le moteur n'en lit rien, sauf ce que
- * la plume lit pour écrire : `personne`, `voix` (V4-309), `registre_plume` (V4-308), `richesse_plume` et `causes_plume` (V4-316), et `violence_crue`.
+ * la plume lit pour écrire : `personne`, `voix` (V4-309), `registre_plume` (V4-308), `richesse_plume` et `causes_plume` (V4-316), `violence_crue`, et le ton de l'intime (V4-388).
  *
  * V3.2-174 — Chaque contenu mature a un ton préréglé (`MATURE_TONES` :
  * pudique, romancé, cru) qui choisit une consigne écrite d'avance
@@ -71,6 +71,11 @@ export type MatureContent = keyof typeof MATURE_CONTENTS;
 export type CranDeViolence = MatureTone;
 export const cranDeViolence = (r: Pick<RecitSettings, "violence_crue" | "ton_violence">): CranDeViolence => (r.violence_crue ? r.ton_violence : "modest");
 
+/** V4-388 — Le ton des scènes intimes ; `null` : le réglage est éteint, l'issue se dit en une phrase et rien de plus. */
+export const cranDeLIntime = (r: Pick<RecitSettings, "scenes_intimes" | "ton_intime">): MatureTone | null => (r.scenes_intimes ? r.ton_intime : null);
+/** V4-388 — Les étapes d'une nuit se jouent une à une aux deux tons qui les racontent ; le pudique s'arrête au seuil. */
+export const joueLesEtapes = (r: Pick<RecitSettings, "scenes_intimes" | "ton_intime">): boolean => r.scenes_intimes && r.ton_intime !== "modest";
+
 export interface RecitSettings {
   /** V4-225 — `aucun` : le moteur seul, aucune IA appelée. */
   cran: RecitCran;
@@ -96,6 +101,8 @@ export interface RecitSettings {
   scenes_intimes: boolean;
   /** V3.2-174 — le ton préréglé des scènes intimes. */
   ton_intime: MatureTone;
+  /** V4-388 — au ton cru : les tournures les plus explicites, celles que l'auteur a fournies (V4-389). Coupé par défaut. */
+  intime_explicite: boolean;
   /** Les précisions de la table, ajoutées au ton. */
   style_intime: string;
   /** V3.2-91 — la violence montrée (blessures, sang). Coupée par défaut. */
@@ -127,6 +134,7 @@ export const DEFAULT_RECIT: RecitSettings = {
   registre: REGISTRE_PAR_DEFAUT,
   scenes_intimes: false,
   ton_intime: DEFAULT_MATURE_TONE,
+  intime_explicite: false,
   style_intime: "",
   violence_crue: false,
   ton_violence: DEFAULT_MATURE_TONE,
@@ -149,6 +157,7 @@ export const zRecitPatch = z
     registre: z.string().max(REGISTRE_MAX).optional(),
     scenes_intimes: z.boolean().optional(),
     ton_intime: zMatureTone.optional(),
+    intime_explicite: z.boolean().optional(),
     style_intime: z.string().max(STYLE_MATURE_MAX).optional(),
     violence_crue: z.boolean().optional(),
     ton_violence: zMatureTone.optional(),
@@ -185,6 +194,7 @@ export function parseRecit(raw: unknown): RecitSettings {
     registre: typeof source.registre === "string" ? source.registre.slice(0, REGISTRE_MAX) : DEFAULT_RECIT.registre,
     scenes_intimes: source.scenes_intimes === true,
     ton_intime: lireTon(source.ton_intime),
+    intime_explicite: source.intime_explicite === true,
     style_intime: lireStyle(source.style_intime),
     violence_crue: source.violence_crue === true,
     ton_violence: lireTon(source.ton_violence),
@@ -208,6 +218,7 @@ export function mergeRecit(current: RecitSettings, patch: RecitPatch | undefined
     registre: patch.registre ?? current.registre,
     scenes_intimes: patch.scenes_intimes ?? current.scenes_intimes,
     ton_intime: patch.ton_intime ?? current.ton_intime,
+    intime_explicite: patch.intime_explicite ?? current.intime_explicite,
     style_intime: patch.style_intime ?? current.style_intime,
     violence_crue: patch.violence_crue ?? current.violence_crue,
     ton_violence: patch.ton_violence ?? current.ton_violence,

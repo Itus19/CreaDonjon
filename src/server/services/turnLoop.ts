@@ -156,6 +156,7 @@ import { laMimiqueSeRevele } from "@/src/server/services/mimiqueSolo";
 import { lAppatSeReferme } from "@/src/server/services/appatSolo";
 import { suivreLesEnfants } from "@/src/server/services/enfantsDuPersonnage";
 import { suivreLIntime } from "@/src/server/services/intime";
+import { suivreLesAvances } from "@/src/server/services/avancesDuTour";
 import { repondreAuPouvoir, vivreSesDevoirs } from "@/src/server/services/devoirs";
 import { vivreLesCoutumes } from "@/src/server/services/coutumes";
 import { repondreDeSesGens } from "@/src/server/services/emploi";
@@ -2013,6 +2014,12 @@ async function appliquerLeTour(
         const intime = await suivreLIntime(supabase, { ...qui, scene: enfants.scene });
         scene = intime.scene;
         faitsDeLaJustice.push(...maison.faits, ...logis.faits, ...biens.faits, ...gens.faits, ...enfants.faits, ...intime.faits);
+        // V4-388 — la cour, le baiser, la nuit : ce qu'il demande, ce qu'on lui demande, et la réponse.
+        if (intime.faits.length + enfants.faits.length === 0) {
+          const avances = await suivreLesAvances(supabase, { ...qui, scene, interlocuteur: echange?.npcId ?? null });
+          scene = avances.scene;
+          faitsDeLaJustice.push(...avances.faits);
+        }
         // V4-339 — les milieux de l'ombre : y être, s'y faire introduire, les couvrir ou les livrer.
         const milieux = await suivreLesMilieux(supabase, { ...qui, scene, lanceDesSorts: ctx.sheet.spellcasting !== undefined || ctx.sheet.grantedSpells.length > 0 });
         scene = milieux.scene;

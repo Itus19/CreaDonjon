@@ -434,7 +434,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-374](backlog-v4/15-la-plume-du-moteur/374-le-journal-d-une-longue-partie.md) | ☑ | Opus | sans | Le journal d'une longue partie : lire la fin, et ne plus s'arrêter à mille événements | — |
 | [V4-323](backlog-v4/15-la-plume-du-moteur/323-retirer-l-ancien-recit-structure.md) | ☐ | Opus | **avec** | Retirer l'ancien récit structuré : un seul chemin, moins de code | — |
 | [V4-386](backlog-v4/15-la-plume-du-moteur/386-la-blessure-dit-qui-et-comment.md) | ☑ | Opus | sans | La blessure dit qui elle touche et comment : la cible et la nature du coup dans la phrase | — |
-| [V4-388](backlog-v4/15-la-plume-du-moteur/388-l-intime-raconte-par-le-moteur.md) | ☐ | Opus | sans | L'intime raconté par le moteur : la cour, le baiser, la nuit, décidés sans IA | — |
+| [V4-388](backlog-v4/15-la-plume-du-moteur/388-l-intime-raconte-par-le-moteur.md) | ☑ | Opus | sans | L'intime raconté par le moteur : la cour, le baiser, la nuit, décidés sans IA | — |
 | [V4-389](backlog-v4/15-la-plume-du-moteur/389-ecrire-les-tournures-de-l-intime.md) | ☐ | Fable | sans | Écrire les tournures de l'intime, aux trois tons | — |
 | [V4-390](backlog-v4/15-la-plume-du-moteur/390-la-violence-dite-sans-fard.md) | ☑ | Opus | sans | La violence dite sans fard : où le coup porte, ce qu'il laisse, les morts que l'on trouve | — |
 | [V4-365](backlog-v4/16-les-images-du-monde/365-etudier-un-generateur-d-images-leger.md) | ☑ | Fable | sans | Étudier un générateur d'images léger : ce que ça demande, ce que ça rend, trois propositions | — |

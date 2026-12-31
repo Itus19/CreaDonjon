@@ -180,14 +180,14 @@ async function dejaFait(supabase: TypedClient, p: ParamsDesGestes, g: GesteDuTou
   return fois(premier.cause) > fois(`${SOUVENIR_ANNULE_PREFIXE}${premier.cause}`);
 }
 
-async function seanceDe(supabase: TypedClient, eventId: string): Promise<string> {
+export async function seanceDe(supabase: TypedClient, eventId: string): Promise<string> {
   const event = await getSessionEventById(supabase, eventId);
   if (!event) throw new Error(`Événement du tour introuvable : ${eventId}`);
   return event.session_id;
 }
 
 /** Les dernières phrases de la personne qui joue, avant ce tour, la plus récente d'abord. */
-async function phrasesPrecedentes(supabase: TypedClient, eventId: string): Promise<string[]> {
+export async function phrasesPrecedentes(supabase: TypedClient, eventId: string): Promise<string[]> {
   const events = await listRecentEventsByKinds(supabase, await seanceDe(supabase, eventId), ["player_action", "roll"], TOURS_RELUS + 1);
   return events
     .filter((e) => e.id !== eventId && e.actor === "player")

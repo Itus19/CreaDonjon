@@ -426,6 +426,20 @@ Trois crans, lus par `cranDeViolence` : `modest` dit l'issue, `romantic` nomme l
 - Une plaie connue se dit toujours : une tournure qui l'oublierait est écartée.
 - La scène garde les corps et les blessures graves (`scene.blessures`). Un corps se décrit une fois (facette `seen:body_…` sur le lieu), d'après sa cause et son âge.
 
+### 13 sexies. L'intime (V4-388)
+
+Une avance est une **demande** : un geste, de quelqu'un à quelqu'un. Le noyau y répond (`src/core/psyche/avances.ts`), la plume raconte ensuite. Adultes seulement, d'âges connus (règle de V4-49) : sinon, aucun fait `intime` n'existe, dans aucun sens.
+
+- **L'échelle** : `regard`, `cour`, `contact`, `baiser`, `declaration`, `invitation`, `nuit` ; puis, dans une nuit accordée, `approche`, `devetir`, `caresses`, `actes`, `jouissance`, `apres`. Chaque étape se demande et s'accorde à son tour ; « je continue » demande la suivante.
+- **La réponse** sort sans aucun dé, dans cet ordre : refus déjà donné, rancune, orientation, union en cours, lien (des seuils qui montent avec le geste, à dix points près selon la pudeur et la légèreté), présence de témoins, puis ce qu'on ralentit une fois. Quatre issues : `reussite`, `partielle` (« pas ici », « pas encore », « plus lentement », « autre chose »), `echec`, `fumble` (offense). La cause est au journal (`seuil` du fait).
+- **Un refus arrête**, sans rancune, jusqu'au lendemain. Y revenir blesse, laisse un haut fait et se juge selon la loi du lieu.
+- **La symétrie** : une personne éprise fait le premier pas quand on lui parle, une fois par jour, et seulement un geste qu'elle accepterait. Réglage éteint, elle n'en fait pas.
+- **À trois**, chaque personne répond pour soi, et chacune doit l'admettre (son style, ou l'usage du lieu). Un accessoire ne se dit que s'il est dans le sac.
+- **Les suites** : souvenirs (une fois par geste et par jour), conjoint présent, rumeur là où les usages y voient un scandale, garde là où la loi punit ces unions. Aucun lien n'est écrit au wiki : l'union reste à la demande en mariage.
+- **Le ton** (`cran:`) : `modest` s'arrête à la porte et reprend au matin, les étapes ne s'y jouent pas ; `romantic` et `raw` les racontent. Éteint : une phrase. Une tournure d'étape (`pc_intime_etape`) ne se demande qu'à un fait accordé, et toute réponse porte sa condition `issue:` (tests).
+- **Le niveau explicite** a son fichier (`src/i18n/plume/intimeCruFr.ts`, vide tant que l'auteur n'a rien remis) et son réglage, qui ne se montre que s'il y a des phrases ; il se replie sur le cru direct.
+- **Ce qui n'y est pas** : hors d'un lieu habité, l'âge adulte des espèces n'est pas connu, donc rien n'a lieu. L'anatomie n'est pas donnée à la plume (V4-389). Un enfant ne vient pas d'une nuit : c'est une demande à part, dite et accordée (V4-387).
+
 ## 14. Écrire une tournure (V4-314)
 
 1. Trouver le symbole au compteur : c'est lui qui dit où la plume est pauvre.
