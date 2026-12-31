@@ -3,8 +3,8 @@ import type { DeedGravity, DeedKind } from "../reputation/natures";
 import { direLeFaitDeVie, nomDeLaVie, phraseDuFil } from "../../i18n/filDeVieFr";
 import type { SettlementBlockData, SettlementHistoryPresent } from "../schemas/blocks/settlement";
 import { conditionDe, ligneRouge, PENTES, type PsycheDeCondition } from "../worldgen/condition";
-import { departDuFil, estCache, filDe, poidsDuFait, type FaitDeVie } from "../worldgen/filDeVie";
-import { FAITS_GARDES, VIES_PAR_PARTIE, VIES_PAR_VILLE, type GesteSurUneVie, type Mal, type VieSuivie, type ViesSuivies } from "../worldgen/filDeVieEtat";
+import { departDuFil, estCache, filDe, poidsDuFait, type FaitDeVie, type FilDeVie } from "../worldgen/filDeVie";
+import { garderLesFaits, VIES_PAR_PARTIE, VIES_PAR_VILLE, type GesteSurUneVie, type Mal, type VieSuivie, type ViesSuivies } from "../worldgen/filDeVieEtat";
 import { nEstPlusLa } from "../worldgen/viesDansLeLieu";
 import type { SceneState } from "./scene";
 import { conditionDuPnj, graineCalculee, personneQuiReste, villeDeLaScene, type FicheDeCondition } from "./sceneLife";
@@ -30,7 +30,7 @@ function psycheUtile(p: PsycheDeCondition): VieSuivie["psyche"] {
 }
 
 /** Qui suit le personnage : sa vie est la sienne, elle n'avance pas sans lui. */
-const suitLePersonnage = (scene: SceneState): ReadonlySet<string> =>
+export const suitLePersonnage = (scene: SceneState): ReadonlySet<string> =>
   new Set([
     ...Object.keys(scene.compagnons ?? {}),
     ...Object.values(scene.compagnons ?? {}).map((c) => c.entityId),
@@ -201,6 +201,17 @@ export function mauxDeLaVille(connus: ViesSuivies["maux"][string] | undefined, h
   return out.slice(-12);
 }
 
+/** Une vie avance jusqu'à la saison `quand` : l'état atteint devient son départ, et ce qu'elle a vécu s'ajoute à ses faits. `fil` : ce qui vient d'arriver, `null` si elle est restée la même. */
+export function avancerUneVie(v: VieSuivie, p: { settlement: SettlementBlockData; maux: ViesSuivies["maux"][string]; quand: number; avecLePersonnage: boolean }): { vie: VieSuivie; fil: FilDeVie | null } {
+  if (v.depuis >= p.quand) return { vie: v, fil: null };
+  const suite: VieSuivie = { ...v, ...(v.age === undefined ? {} : { age: v.age + Math.floor((p.quand - v.depuis) / 4) }), depuis: p.quand, gestes: [], avantLeMj: undefined };
+  // Avec le personnage, sa vie est celle de la route : elle reprendra d'ici.
+  if (p.avecLePersonnage) return { vie: suite, fil: null };
+  const fil = filDe(v, p.quand, { ville: p.settlement, maux: p.maux });
+  const faits = garderLesFaits([...v.faits, ...fil.faits.map((f) => ({ saison: f.saison, quoi: f.quoi, cause: f.cause, dit: false }))]);
+  return { vie: { ...suite, depart: fil.etat, faits, ...(fil.aidee || v.aidee ? { aidee: true as const } : {}) }, fil };
+}
+
 /** Au plus trois nouvelles de personnes connues par retour (§20.9). */
 export const NOUVELLES_DES_GENS = 3;
 
@@ -214,18 +225,14 @@ export function avancerLesVies(scene: SceneState, p: { ville: string; settlement
   const suivis = suitLePersonnage(scene);
   const nouvelles: { v: VieSuivie; f: FaitDeVie; phrase: string }[] = [];
   const gens = avant.gens.map((v): VieSuivie => {
-    if (v.ville !== p.ville || v.depuis >= p.quand) return v;
-    const passees = p.quand - v.depuis;
-    const age = v.age === undefined ? {} : { age: v.age + Math.floor(passees / 4) };
-    // Avec le personnage, sa vie est celle de la route : elle reprendra d'ici.
-    if (suivis.has(v.id)) return { ...v, depuis: p.quand, gestes: [] };
-    const fil = filDe(v, p.quand, { ville: p.settlement, maux });
+    if (v.ville !== p.ville) return v;
+    const { vie, fil } = avancerUneVie(v, { settlement: p.settlement, maux, quand: p.quand, avecLePersonnage: suivis.has(v.id) });
+    if (!fil) return vie;
     // Les gestes et la mort en jeu comptent déjà dans le départ ; un fait par genre suffit à raconter une absence.
     const lourds = [...fil.faits].sort((a, b) => poidsDuFait(b) - poidsDuFait(a) || b.saison - a.saison);
     const dit = lourds.find((f) => !estCache(f) && poidsDuFait(f) >= 2 && !(f.quoi === "departure" && fil.etat.absente === null) && direLeFaitDeVie(nomDeLaVie(v), f, fil.etat) !== null);
     if (dit) nouvelles.push({ v, f: dit, phrase: direLeFaitDeVie(nomDeLaVie(v), dit, fil.etat)! });
-    const faits = [...v.faits, ...fil.faits.map((f) => ({ saison: f.saison, quoi: f.quoi, cause: f.cause, dit: false }))];
-    return { ...v, ...age, depuis: p.quand, depart: fil.etat, gestes: [], faits: faits.slice(-FAITS_GARDES), ...(fil.aidee || v.aidee ? { aidee: true as const } : {}) };
+    return vie;
   });
   const dites = nouvelles.sort((a, b) => poidsDuFait(b.f) - poidsDuFait(a.f) || b.f.saison - a.f.saison).slice(0, NOUVELLES_DES_GENS);
   const apprises = new Map(dites.map((n) => [n.v.id, n.f]));
