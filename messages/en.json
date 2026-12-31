@@ -7129,5 +7129,83 @@
     "delai": "{jours, plural, one {# day} other {# days}}",
     "commander": "Order",
     "traitsDeLAtelier": "{max, plural, =0 {This workshop adds no craft trait.} one {This workshop adds # trait at most.} other {This workshop adds # traits at most.}}"
+  },
+  "butin": {
+    "rarete": {
+      "ordinary": "ordinary",
+      "common": "common",
+      "uncommon": "uncommon",
+      "rare": "rare",
+      "very_rare": "very rare",
+      "legendary": "legendary"
+    },
+    "auMoins": "at least {rarete}",
+    "aReconnaitre": "to be recognised",
+    "liens": "{n, plural, one {Attunement} other {Attunement: # bonds}}",
+    "harmonise": "attuned",
+    "eveille": "awakened",
+    "peutEtre": "Something is still to be recognised",
+    "portee": "Worn",
+    "ouvrir": "See the card of {nom}",
+    "fiche": "Where each number comes from",
+    "carte": "Back to the card",
+    "regle": "See the rule sheet: {nom}",
+    "fermer": "Close",
+    "force": "Strength {n}",
+    "tuAs": "(you have {n})",
+    "discretion": "disadvantage on Stealth",
+    "provenance": "{ville}, year {annee}",
+    "provenanceSansAnnee": "{ville}",
+    "provenanceSansVille": "year {annee}",
+    "strate": {
+      "base": "Base",
+      "matiere": "Material",
+      "facture": "Craft",
+      "proprietes": "Properties",
+      "prerequis": "Requirements",
+      "capacite": "Capacity",
+      "provenance": "Origin",
+      "valeur": "Value"
+    },
+    "employee": "{n} of {total}",
+    "employeeAuMoins": "at least {n} of {total}",
+    "plusEveils": "{n, plural, one {plus one awakening} other {plus # awakenings}}",
+    "eveil": "Awakening",
+    "accord": "attuned to {elements}",
+    "rien": "None",
+    "faits": {
+      "fragile": "breaks on a 1",
+      "unbreakable": "does not break",
+      "light": "no minimum Strength, no Stealth penalty",
+      "rusts": "rusts"
+    },
+    "element": {
+      "fire": "Fire",
+      "water": "Water",
+      "air": "Air",
+      "earth": "Earth",
+      "light": "Light",
+      "shadow": "Shadow",
+      "life": "Life",
+      "mind": "Mind",
+      "space": "Space",
+      "time": "Time"
+    },
+    "intention": {
+      "harm": "Harm",
+      "heal": "Heal",
+      "protect": "Protect",
+      "hinder": "Hinder",
+      "move": "Move",
+      "perceive": "Perceive",
+      "deceive": "Deceive",
+      "compel": "Compel",
+      "transform": "Transform",
+      "create": "Create",
+      "undo": "Undo",
+      "strengthen": "Strengthen"
+    },
+    "points": "{n, plural, one {# point} other {# points}}",
+    "rend": "{n, plural, one {gives back # point} other {gives back # points}}"
   }
 }

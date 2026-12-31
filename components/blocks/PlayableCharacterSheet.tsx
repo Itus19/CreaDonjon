@@ -918,6 +918,7 @@ export default function PlayableCharacterSheet({
                 worldSlug={worldSlug}
                 inventory={inventory}
                 onUpdateInventory={onUpdateInventory}
+                force={sheet.abilities.str.score}
                 strMod={sheet.abilities.str.mod}
                 dexMod={sheet.abilities.dex.mod}
                 proficiencyBonus={sheet.proficiencyBonus}

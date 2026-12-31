@@ -7126,5 +7126,83 @@
     "delai": "{jours, plural, one {# jour} other {# jours}}",
     "commander": "Commander",
     "traitsDeLAtelier": "{max, plural, =0 {Cet atelier ne pose aucun trait de facture.} one {Cet atelier pose # trait au plus.} other {Cet atelier pose # traits au plus.}}"
+  },
+  "butin": {
+    "rarete": {
+      "ordinary": "ordinaire",
+      "common": "commun",
+      "uncommon": "peu commun",
+      "rare": "rare",
+      "very_rare": "très rare",
+      "legendary": "légendaire"
+    },
+    "auMoins": "au moins {rarete}",
+    "aReconnaitre": "à reconnaître",
+    "liens": "{n, plural, one {Harmonisation} other {Harmonisation : # liens}}",
+    "harmonise": "harmonisé",
+    "eveille": "éveillé",
+    "peutEtre": "Quelque chose reste à reconnaître",
+    "portee": "Porté",
+    "ouvrir": "Voir la carte de {nom}",
+    "fiche": "D'où vient chaque chiffre",
+    "carte": "Revenir à la carte",
+    "regle": "Voir la fiche de règle : {nom}",
+    "fermer": "Fermer",
+    "force": "Force {n}",
+    "tuAs": "(tu as {n})",
+    "discretion": "désavantage en Discrétion",
+    "provenance": "{ville}, an {annee}",
+    "provenanceSansAnnee": "{ville}",
+    "provenanceSansVille": "an {annee}",
+    "strate": {
+      "base": "Base",
+      "matiere": "Matière",
+      "facture": "Facture",
+      "proprietes": "Propriétés",
+      "prerequis": "Prérequis",
+      "capacite": "Capacité",
+      "provenance": "Provenance",
+      "valeur": "Valeur"
+    },
+    "employee": "{n} sur {total}",
+    "employeeAuMoins": "au moins {n} sur {total}",
+    "plusEveils": "{n, plural, one {plus un éveil} other {plus # éveils}}",
+    "eveil": "Éveil",
+    "accord": "s'accorde avec {elements}",
+    "rien": "Aucune",
+    "faits": {
+      "fragile": "se brise sur un 1",
+      "unbreakable": "ne se brise pas",
+      "light": "ni Force minimale ni gêne en Discrétion",
+      "rusts": "rouille"
+    },
+    "element": {
+      "fire": "le Feu",
+      "water": "l'Eau",
+      "air": "l'Air",
+      "earth": "la Terre",
+      "light": "la Lumière",
+      "shadow": "l'Ombre",
+      "life": "la Vie",
+      "mind": "l'Esprit",
+      "space": "l'Espace",
+      "time": "le Temps"
+    },
+    "intention": {
+      "harm": "Blesser",
+      "heal": "Soigner",
+      "protect": "Protéger",
+      "hinder": "Entraver",
+      "move": "Déplacer",
+      "perceive": "Percevoir",
+      "deceive": "Tromper",
+      "compel": "Contraindre",
+      "transform": "Transformer",
+      "create": "Créer",
+      "undo": "Défaire",
+      "strengthen": "Renforcer"
+    },
+    "points": "{n, plural, one {# point} other {# points}}",
+    "rend": "{n, plural, one {rend # point} other {rend # points}}"
   }
 }

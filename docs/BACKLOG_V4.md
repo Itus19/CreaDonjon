@@ -443,7 +443,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-403](backlog-v4/17-le-butin-assemble/403-la-provenance.md) | ☑ | Opus | sans | Un objet vient de quelque part : un peuple, une ville, une époque | — |
 | [V4-404](backlog-v4/17-le-butin-assemble/404-les-sources-de-butin-et-le-tirage.md) | ☑ | Opus | sans | Ce que portent les gens et ce que gardent les lieux est tiré pièce par pièce | — |
 | [V4-405](backlog-v4/17-le-butin-assemble/405-le-nom-de-l-objet.md) | ☑ | Opus | sans | Un objet se nomme tout seul, et s'accorde | — |
-| [V4-406](backlog-v4/17-le-butin-assemble/406-la-fiche-de-l-objet-assemble.md) | ☐ | Sonnet | sans | La carte de butin au sac, la fiche en strates sur la page | — |
+| [V4-406](backlog-v4/17-le-butin-assemble/406-la-fiche-de-l-objet-assemble.md) | ☑ | Sonnet | sans | La carte de butin au sac, la fiche en strates sur la page | — |
 | [V4-407](backlog-v4/17-le-butin-assemble/407-jauger-reconnaitre-lire.md) | ☐ | Opus | sans | Jauger la facture, reconnaître une propriété, lire l'inscription | — |
 | [V4-408](backlog-v4/17-le-butin-assemble/408-fabriquer-et-commander-un-objet-assemble.md) | ☑ | Opus | sans | Fabriquer en choisissant la matière, et commander à un atelier | — |
 | [V4-409](backlog-v4/17-le-butin-assemble/409-le-marche-suit.md) | ☐ | Opus | sans | Les étals vendent ce que la ville sait faire, au prix de sa matière | — |

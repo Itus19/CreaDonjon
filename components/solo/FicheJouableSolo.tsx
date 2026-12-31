@@ -396,6 +396,8 @@ export default function FicheJouableSolo({
     currencySystem,
     objetsMagiques,
     weight,
+    equipment,
+    cost,
   } = useCharacterSheetContext(worldSlug, character, inventory, spellcasting);
 
   // V4-166 : les jets ciblés de la table (appelés toujours, règle des hooks ; utilisés seulement avec `jetsALaTable`).
@@ -880,7 +882,7 @@ export default function FicheJouableSolo({
           {tab === "actions" && apresActions}
 
           {tab === "inventaire" && (
-            <FicheJouableSac onPhrase={champDuTour ? proposerUnePhrase : undefined} worldSlug={worldSlug} objetsMagiques={objetsMagiques} inventory={inventory} onUpdateInventory={updateInventory} itemChips={itemChips} encumbrance={sheet.encumbrance} currencySystem={currencySystem} lumieres={lumieresDuSac} identification={{ occupe: busy, onGeste: identifierUnObjet }} rangement={{ poidsParCle: weight, onGeste: rangerDansLeSac, occupe: busy }} />
+            <FicheJouableSac onPhrase={champDuTour ? proposerUnePhrase : undefined} worldSlug={worldSlug} objetsMagiques={objetsMagiques} inventory={inventory} onUpdateInventory={updateInventory} itemChips={itemChips} encumbrance={sheet.encumbrance} currencySystem={currencySystem} lumieres={lumieresDuSac} identification={{ occupe: busy, onGeste: identifierUnObjet }} donnees={{ armes: weaponByKey, armures: equipment, prix: cost, poids: weight }} force={sheet.abilities.str.score} rangement={{ poidsParCle: weight, onGeste: rangerDansLeSac, occupe: busy }} />
           )}
 
           {tab === "atelier" && !jetsALaTable && (

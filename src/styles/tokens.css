@@ -88,6 +88,12 @@
   --players:     oklch(0.76 0.11 240);
   /* V3.1-144 : les PV temporaires (anneau de l'initiative, planche « Décidé · initiative »). Même luminance que --players dans chaque thème. */
   --hp-temp:     oklch(0.76 0.13 235);
+  /* V4-406 — la rareté d'un objet assemblé, au nom de la carte de butin ; le mot est toujours écrit. Même clarté que --hp-temp dans chaque mode ; l'ordinaire et le commun prennent les encres. */
+  --rarity-uncommon: oklch(0.76 0.12 145);
+  --rarity-rare: oklch(0.76 0.12 250);
+  --rarity-very-rare: oklch(0.76 0.12 305);
+  --rarity-legendary: oklch(0.76 0.12 88);
+  --rarity-artifact: oklch(0.76 0.12 185);
 
   /* Ecoles de magie (specs/coquille-et-design.md §1 amende — ADR 0002) :
      quatrieme categorie semantique sanctionnee, memes L/C que les trois
@@ -168,6 +174,11 @@
   --gm:          oklch(0.80 0.11 45);
   --players:     oklch(0.80 0.11 240);
   --hp-temp:     oklch(0.80 0.13 235);
+  --rarity-uncommon: oklch(0.80 0.12 145);
+  --rarity-rare: oklch(0.80 0.12 250);
+  --rarity-very-rare: oklch(0.80 0.12 305);
+  --rarity-legendary: oklch(0.80 0.12 88);
+  --rarity-artifact: oklch(0.80 0.12 185);
 
   --school-abjuration:    oklch(0.80 0.11 195);
   --school-conjuration:   oklch(0.80 0.11 60);
@@ -224,6 +235,11 @@
   --gm:          oklch(0.22 0.11 45);
   --players:     oklch(0.22 0.11 240);
   --hp-temp:     oklch(0.22 0.13 235);
+  --rarity-uncommon: oklch(0.22 0.12 145);
+  --rarity-rare: oklch(0.22 0.12 250);
+  --rarity-very-rare: oklch(0.22 0.12 305);
+  --rarity-legendary: oklch(0.22 0.12 88);
+  --rarity-artifact: oklch(0.22 0.12 185);
 
   --school-abjuration:    oklch(0.22 0.11 195);
   --school-conjuration:   oklch(0.22 0.11 60);
@@ -281,6 +297,11 @@
   --gm:          oklch(0.36 0.11 45);
   --players:     oklch(0.36 0.11 240);
   --hp-temp:     oklch(0.36 0.13 235);
+  --rarity-uncommon: oklch(0.36 0.12 145);
+  --rarity-rare: oklch(0.36 0.12 250);
+  --rarity-very-rare: oklch(0.36 0.12 305);
+  --rarity-legendary: oklch(0.36 0.12 88);
+  --rarity-artifact: oklch(0.36 0.12 185);
 
   --school-abjuration:    oklch(0.36 0.11 195);
   --school-conjuration:   oklch(0.36 0.11 60);
@@ -347,6 +368,11 @@
   --gm: oklch(0.85 0.13 45);
   --players: oklch(0.85 0.13 240);
   --hp-temp: oklch(0.85 0.15 235);
+  --rarity-uncommon: oklch(0.85 0.12 145);
+  --rarity-rare: oklch(0.85 0.12 250);
+  --rarity-very-rare: oklch(0.85 0.12 305);
+  --rarity-legendary: oklch(0.85 0.12 88);
+  --rarity-artifact: oklch(0.85 0.12 185);
   --school-abjuration: oklch(0.85 0.15 195);
   --school-conjuration: oklch(0.85 0.15 60);
   --school-divination: oklch(0.85 0.15 240);
@@ -378,6 +404,11 @@
     --gm: oklch(0.85 0.13 45);
     --players: oklch(0.85 0.13 240);
     --hp-temp: oklch(0.85 0.15 235);
+    --rarity-uncommon: oklch(0.85 0.12 145);
+    --rarity-rare: oklch(0.85 0.12 250);
+    --rarity-very-rare: oklch(0.85 0.12 305);
+    --rarity-legendary: oklch(0.85 0.12 88);
+    --rarity-artifact: oklch(0.85 0.12 185);
   --hp-temp: oklch(0.85 0.15 235);
     --school-abjuration: oklch(0.85 0.15 195);
     --school-conjuration: oklch(0.85 0.15 60);
