@@ -5,7 +5,8 @@ import { z } from "zod";
 import { zBlockReference, type BlockReference } from "../schemas/blocks/reference";
 import { bourseEnMots } from "./ficheDecouverte";
 import { isPsycheFacet } from "../psyche/psycheDecouverte";
-import { defensesEnMots } from "./reveler";
+import { regenerationDesTraits } from "./legendaires";
+import { defensesEnMots, faiblessesEnMots } from "./reveler";
 import { estIncantation, FACETTE_MAGIE, incantationDuPnj, sortsReconnus } from "./npcSpells";
 
 /**
@@ -70,7 +71,10 @@ export function playerViewOfStatblock(data: StatblockBlockData, known: ReadonlyS
   if (known.has(FACETTE_MAGIE)) view.magic = true;
   if (known.has(FACETTE_DEFENSES)) {
     const d = data.defenses ?? {};
-    view.defenses = defensesEnMots({ immunites: d.damage_immunities ?? [], resistances: d.damage_resistances ?? [], vulnerabilites: d.damage_vulnerabilities ?? [], etats: d.condition_immunities ?? [] });
+    view.defenses = [
+      ...defensesEnMots({ immunites: d.damage_immunities ?? [], resistances: d.damage_resistances ?? [], vulnerabilites: d.damage_vulnerabilities ?? [], etats: d.condition_immunities ?? [] }),
+      ...faiblessesEnMots({ dex: data.abilities.dex, wis: data.abilities.wis, regeneration: regenerationDesTraits(data.traits) }),
+    ];
   }
   const siens = new Set(incantationDuPnj(data.actions)?.sorts.map((s) => s.key) ?? []);
   const reconnus = sortsReconnus(known).filter((k) => siens.has(k));

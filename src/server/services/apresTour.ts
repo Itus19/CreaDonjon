@@ -19,6 +19,7 @@ import { negoceApresTour } from "@/src/server/services/comptoir";
 import { raconterUneHistoire } from "@/src/server/services/conteurs";
 import { prendreCeQuOnATrouve, repondreSurLesLieux } from "@/src/server/services/lieuxAventure";
 import { repondreSurLesCultes } from "@/src/server/services/lieuxDeCulte";
+import { repondreSurLesCreatures } from "@/src/server/services/uniquesEnJeu";
 import { repondreSurLeVice } from "@/src/server/services/lieuxDuVice";
 import { milieuCherche } from "@/src/server/services/milieux";
 import { paroleAuDe } from "@/src/server/services/bruits";
@@ -325,6 +326,9 @@ async function jouerLesSuites(supabase: TypedClient, p: ParamsApresTour): Promis
       if (histoire.facts.length > 0) return histoire;
       const lieu = await repondreSurLesLieux(supabase, { worldId: world.id, campaignId, callerId, entityId, text: p.text });
       if (lieu.facts.length > 0) return lieu;
+      // V5-45 — « une bête rôde-t-elle par ici ? » : une créature que personne n'a écrite, dans la version de cette ville.
+      const creature = await repondreSurLesCreatures(supabase, { worldId: world.id, campaignId, callerId, entityId, text: p.text });
+      if (creature.facts.length > 0) return creature;
       // V4-217 — « où trouver un tripot ? » : un lieu du vice de la ville, ouvert ou caché.
       const vice = await repondreSurLeVice(supabase, { worldId: world.id, campaignId, callerId, entityId, text: p.text });
       if (vice.facts.length > 0) return vice;

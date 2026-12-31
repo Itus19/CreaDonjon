@@ -20,6 +20,8 @@ import { marchesDe } from "@/src/server/services/marche";
 import type { GenreDeRencontre } from "@/src/core/voyage/rencontre";
 import type { RegimeValues } from "@/src/core/worldgen/regime";
 import type { TravelTerrain } from "@/src/core/voyage/terrain";
+import { celleQuiRode, uniquesDuMonde } from "@/src/core/nature/uniques";
+import { estVivante, presenterLUnique, type UniqueSurLeChemin } from "@/src/server/services/uniquesEnJeu";
 import { readTableSettings } from "@/src/server/services/tableSettings";
 
 type TypedClient = SupabaseClient<Database>;
@@ -30,7 +32,7 @@ const REVEIL_ETOUFFE = 15;
 
 export interface NuitDuSommeil extends NuitCoupee {
   /** V3.2-227 — une rencontre hostile de la route, à faire prendre corps. */
-  rencontre?: { genre: GenreDeRencontre; terrain: TravelTerrain; seed: number; danger: RoadDanger; /** V4-78 : les bêtes de la contrée. */ pays?: BetesDuPays["rencontre"]; /** V4-240 : le bloc de la menace dont les créatures surgissent. */ menaceId?: string; /** V4-216 : la bande qui tient cette route. */ bande?: BandeEnRoute; /** V5-46 : la terre où naissent ces créatures. */ naissance?: { terre: TerreDeNaissance } };
+  rencontre?: { genre: GenreDeRencontre; terrain: TravelTerrain; seed: number; danger: RoadDanger; /** V4-78 : les bêtes de la contrée. */ pays?: BetesDuPays["rencontre"]; /** V4-240 : le bloc de la menace dont les créatures surgissent. */ menaceId?: string; /** V4-216 : la bande qui tient cette route. */ bande?: BandeEnRoute; /** V5-46 : la terre où naissent ces créatures. */ naissance?: { terre: TerreDeNaissance }; /** V5-45 : la créature unique qui rôde dans cette contrée. */ unique?: UniqueSurLeChemin };
 }
 
 /**
@@ -68,13 +70,18 @@ export async function nuitDuSommeil(
     const naissance = contree && marches && terre ? { naissance: { terre: terreDuSite(marches, contree.id, terre) } } : {};
     const betes = contree ? betesDuPays(contree, dateDeNature(scene.time.day, p.calendrier ?? CALENDRIER_SANS_SAISONS, contree.climat.latitude), scene.prelevements ?? [], terre) : null;
     const lieu = { cle, kind: troncon.kind, terrain, kmDeLaVille: Math.min(voyage.kmFaits, troncon.km - voyage.kmFaits), regime: (voyage.regime ?? null) as RegimeValues | null, ...(menace ? { menace: menace.stage } : {}), ...(tenue ? { tenue } : {}), ...(troncon.trafic ? { trafic: traficDuJour(troncon, scene.time.day, voyage.annee) } : {}), ...(betes ? { betes: betes.facteur } : {}) };
+    // V5-45 : une fois sur cinq, c'est la créature unique de la contrée, tant qu'elle vit.
+    const celleDeCetteNuit = (graineDeLaNuit: number): { unique?: UniqueSurLeChemin } => {
+      const u = contree && marches ? celleQuiRode(uniquesDuMonde(marches.world, marches.history).filter((x) => estVivante(scene, x)), contree.id, graineDeLaNuit) : null;
+      return u && marches ? { unique: presenterLUnique(marches, u) } : {};
+    };
     let rencontre: NuitDuSommeil["rencontre"];
     const tirer = (fin: GameTime): EvenementDeNuit | null => {
       const tire = imprevuALHeure({ worldSeed: graine, lieu, danger, day: fin.day, hour: fin.hour, dort: true });
       const type = tire ? typeImprevu(tire.key) : null;
       if (!tire || !type) return null;
       if (tire.genre === "hostile") {
-        rencontre = tire.key === "menace" && menace ? { genre: "menace", terrain, seed: tire.seed, danger, menaceId: menace.blockId, ...naissance } : tire.key === "brigands" ? { genre: "brigands", terrain, seed: tire.seed, danger, ...(bande && tenue === "bande" ? { bande } : {}) } : { genre: "bete", terrain, seed: tire.seed, danger, pays: betes?.rencontre, ...naissance };
+        rencontre = tire.key === "menace" && menace ? { genre: "menace", terrain, seed: tire.seed, danger, menaceId: menace.blockId, ...naissance } : tire.key === "brigands" ? { genre: "brigands", terrain, seed: tire.seed, danger, ...(bande && tenue === "bande" ? { bande } : {}) } : { genre: "bete", terrain, seed: tire.seed, danger, pays: betes?.rencontre, ...naissance, ...celleDeCetteNuit(tire.seed) };
         const phrase = (tire.key === "brigands" ? phraseDeLEmbuscade(bande) : null) ?? type.phrase;
         return { phrase: `Dans la nuit, ${phrase.charAt(0).toLowerCase()}${phrase.slice(1)}`, reveil: null };
       }

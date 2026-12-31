@@ -225,6 +225,14 @@ export const zConvoqueEnScene = z.object({
 });
 export type ConvoqueEnScene = z.infer<typeof zConvoqueEnScene>;
 
+/** V5-45 — ce que la scène retient d'une créature unique. `villes` : celles dont le personnage a entendu la version. */
+export interface UniqueConnue {
+  entityId: string;
+  cle?: string;
+  villes: string[];
+  morte?: number;
+}
+
 export interface SceneState {
   /**
    * V3-B2 : passe de 1 a 2 en ajoutant `budgets`. V3-C2 : passe de 2 a 3 en
@@ -701,6 +709,11 @@ export interface SceneState {
   bandeCroisee?: { id: string; chef: string; effectif: number; repaire: string; creatures: string[]; chefId?: string };
   /** V4-216 — les chefs de bande déjà croisés, par bande : les recroiser, c'est retrouver la même page. */
   chefsDeBande?: Record<string, { entityId: string; nom: string }>;
+  /**
+   * V5-45 — les créatures uniques dont le personnage a entendu parler ou qu'il a vues : leur page, leur clé (dès la
+   * première rencontre), les villes dont il a la version, et le jour de leur mort.
+   */
+  uniques?: Record<string, UniqueConnue>;
   /** V3.2-229 — un sommeil interrompu, par personnage : ce qui a été dormi, combien d'interruptions, l'heure du réveil. */
   sommeilCoupe?: Record<string, { dormies: number; interruptions: number; fin: GameTime }>;
   /**
@@ -1134,6 +1147,7 @@ export const zSceneState = z.object({
   menace: z.object({ blockId: z.string().min(1).max(64), aLaSource: z.boolean(), creatures: z.array(z.string().min(1).max(64)).min(1).max(16) }).optional(),
   bandeCroisee: z.object({ id: z.string().min(1).max(200), chef: z.string().min(1).max(120), effectif: z.number().int().min(0), repaire: z.string().min(1).max(300), creatures: z.array(z.string().min(1).max(64)).min(1).max(16), chefId: z.string().min(1).max(64).optional() }).optional(),
   chefsDeBande: z.record(z.string(), z.object({ entityId: z.string().min(1).max(64), nom: z.string().min(1).max(120) })).optional(),
+  uniques: z.record(z.string().max(200), z.object({ entityId: z.string().min(1).max(64), cle: z.string().min(1).max(120).optional(), villes: z.array(z.string().min(1).max(160)).max(200), morte: z.number().int().optional() })).optional(),
   sommeilCoupe: z.record(z.string(), z.object({ dormies: z.number().int().nonnegative(), interruptions: z.number().int().positive(), fin: zGameTime })).optional(),
   hantises: z
     .record(z.string(), z.array(z.object({ entityId: z.string().max(200), nom: z.string().max(200), dc: z.number().int().min(1).max(40), dernierJour: z.number().int().optional() })).max(20))

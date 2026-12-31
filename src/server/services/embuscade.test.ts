@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
+import { soucheDeLUnique } from "@/src/core/rules/creatureUnique";
 import { emptyScene, type SceneState } from "@/src/core/rules/scene";
 
 /** V3.2-227 — la base est simulée ; on vérifie ce qui naît, ce qui entre dans la scène, et le combat. */
@@ -187,5 +188,22 @@ describe("faireSurgirLaRencontre (V3.2-227)", () => {
     await faireSurgirLaRencontre(supabase, params(10));
     expect(demandees).toEqual(["wolf"]);
     assemblee = false;
+  });
+
+  it("V5-45 : une créature unique prend la place de la rencontre, seule ; aucune réserve n'en pâtit", async () => {
+    const souche = soucheDeLUnique(3);
+    const unique = { unique: { id: "unique:x", cause: "cursed_place" as const, siteId: "v", annee: 1, lieuId: null, souche }, titre: "Vharn, le serpent de cendre", origine: "Née d'une terre maudite." };
+    const forte = { ...params(10), genre: "menace" as const, lieu: [{ key: "zombie", xp: 450, nom: "Zombie" }], pcLevel: 6 };
+    const r = await faireSurgirLaRencontre(supabase, { ...forte, unique });
+    expect(r.noms).toEqual([unique.titre]);
+    expect(r.combat).toBe(true);
+    expect(base.scene.uniques?.["unique:x"]).toMatchObject({ entityId: r.creatures[0], cle: expect.stringMatching(/^unique-/) });
+    expect(base.pages).toEqual([unique.titre]);
+    expect(base.blocs).toBe(3);
+    // Trop peu de danger pour elle : la rencontre reste ce qu'elle était ; seule dans son lieu, personne.
+    base.scene = emptyScene("route");
+    const faible = { ...params(10), genre: "menace" as const, lieu: [{ key: "zombie", xp: 25, nom: "Zombie" }] };
+    expect((await faireSurgirLaRencontre(supabase, { ...faible, unique })).noms[0]).toMatch(/^Zombie/);
+    expect((await faireSurgirLaRencontre(supabase, { ...faible, unique: { ...unique, seule: true } })).creatures).toEqual([]);
   });
 });

@@ -36,6 +36,7 @@ import { lireLaVieDuLieu } from "@/src/server/services/sceneLife";
 import { enHeures } from "@/src/core/worldgen/agenda";
 import { faireNaitreAlentour } from "@/src/server/services/lieuxAlentour";
 import { faireVivreLesIntrigues } from "@/src/server/services/intrigues";
+import { recitDUniqueALArrivee } from "@/src/server/services/uniquesEnJeu";
 import { chansonALArrivee } from "@/src/server/services/conteurs";
 import { histoireDeLieuALArrivee } from "@/src/server/services/lieuxAventure";
 import { rumeurDePrixALArrivee } from "@/src/server/services/comptoir";
@@ -354,6 +355,12 @@ export async function setScene(
       scene = await histoireDeLieuALArrivee(supabase, { worldId: params.worldId, campaignId: params.campaignId, callerId: params.callerId, scene });
     } catch (e) {
       console.error("Histoire d'un lieu à l'arrivée non lue", e);
+    }
+    // V5-45 — ou d'une créature que personne n'a écrite.
+    try {
+      scene = await recitDUniqueALArrivee(supabase, { worldId: params.worldId, campaignId: params.campaignId, callerId: params.callerId, scene });
+    } catch (e) {
+      console.error("Récit d'une créature unique à l'arrivée non lu", e);
     }
     // V4-45 — sinon, une chanson ou une veillée y dit un fait d'autrefois, dans la version du pays.
     if (params.pcEntityId) {
