@@ -133,4 +133,8 @@ Signalé par V4-308 : les deux registres relisaient plus que le sobre. 363 tourn
 
 Le soutenu reste au-dessus de la cible. Les plus relus y sont encore la lumière faible, le décor, l'arrivée, le départ et la venue d'une personne, et la nuit. `npm run plume:banc` ne mesure que l'âpre : le chiffre du soutenu vient d'un script jetable.
 
+### Relecture de l'auteur, 31 décembre 2026 — la blessure imprécise
+
+L'auteur a relevé « L'attaque du loup atteint son but et entame un peu » : entame un peu quoi ? Dix-huit fins de phrase de blessure attendaient un complément ou ne nommaient pas leur effet (« entame », « se fait sentir », « porte », « compte », « coûte cher »). Elles sont remplacées, à la même place dans leur lot, par des fins complètes (« laisse une blessure légère », « laisse une douleur sourde »). Les registres âpre et soutenu n'avaient qu'une ou deux fins par gravité, relues sans cesse : 42 de plus. La règle est ajoutée en tête de `combatFr.ts`. Dire qui est blessé et si le coup tranche, perce ou écrase demande une case que le moteur ne donne pas : ticket V4-384.
+
 **Relecture de l'auteur** : à faire sur la page de lecture, lots 1 à 6.
