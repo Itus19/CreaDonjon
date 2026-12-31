@@ -29,6 +29,7 @@ import { zMaisonDuPersonnage, type MaisonDuPersonnage } from "./maisonDuPersonna
 import { zCoutumesDuPersonnage, type CoutumesDuPersonnage } from "./coutumesEtat";
 import { zDevoirs, type Devoirs } from "./devoirsEtat";
 import { zFonctionsTenues, type FonctionTenue } from "../fonctions/fonction";
+import { zDonjons, type Donjons } from "./donjonsEtat";
 import { zEtudes, type Etudes } from "./etudesEtat";
 import { rangerLesVies, zViesSuivies, type ViesSuivies } from "../worldgen/filDeVieEtat";
 import { zLanguesDuPersonnage, type LanguesDuPersonnage } from "./languesEtat";
@@ -612,6 +613,8 @@ export interface SceneState {
   etudes?: Record<string, Etudes>;
   /** V4-274 — les vies qui avancent (réglage de monde `vies`) ; absent : chacun reste une photographie. */
   vies?: ViesSuivies;
+  /** V4-356 (`specs/histoire-du-monde.md` §32.2) : ce qu'on a changé dans chaque niveau des lieux d'aventure ; le niveau, lui, se retire. */
+  donjons?: Donjons;
   langues?: Record<string, LanguesDuPersonnage>;
   bruits?: Bruits;
   /** V4-335 (`specs/societes.md` §5.8) : par personnage, ce qu'il doit, ce qu'on lui doit, et les villes où l'on sait qu'il ne rend pas. */
@@ -1058,6 +1061,8 @@ export const zSceneState = z.object({
   metiers: z.record(z.string(), zMetier).optional(),
   etudes: z.record(z.string(), zEtudes).optional(),
   vies: zViesSuivies.optional(),
+  /** V4-356 : les écarts des niveaux visités des lieux d'aventure. */
+  donjons: zDonjons.optional(),
   /** V4-375 : les langues de chaque personnage, l'interprète loué, et les villes dont on lui a dit la langue. */
   langues: z.record(z.string(), zLanguesDuPersonnage).optional(),
   /** V4-348 : les bruits lancés dans la partie, avec leur auteur et leur vérité ; jamais envoyé au client. */

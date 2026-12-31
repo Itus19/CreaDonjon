@@ -156,6 +156,11 @@ export const zWorldWarAnchor = z.object({
 });
 export type WorldWarAnchor = z.infer<typeof zWorldWarAnchor>;
 
+/** V4-356 (`specs/histoire-du-monde.md` §32.10) — jusqu'où descendent les lieux d'aventure : un niveau, trois au plus, ou la table entière. */
+export const CRANS_DE_PROFONDEUR = ["plats", "ordinaires", "profonds"] as const;
+/** Combien de lieux prennent leur profondeur : un sur quatre, un sur deux, tous. */
+export const CRANS_DES_LIEUX_PROFONDS = ["rares", "ordinaires", "nombreux"] as const;
+
 /** V4-349 — le réglage de monde des services (ADR 0208). */
 export const CRANS_DES_SERVICES = ["simple", "alive"] as const;
 
@@ -197,6 +202,10 @@ export const zAbstractWorld = z
     parole: z.enum(CRANS_DE_PAROLE).optional(),
     /** V4-271 — les coutumes se voient et se jugent en partie ; absent : discrètes. L'histoire ne le lit pas. */
     coutumes: z.enum(CRANS_DE_COUTUMES).optional(),
+    /** V4-356 — combien de niveaux les lieux d'aventure peuvent avoir ; absent : `plats`, un seul. L'histoire ne le lit pas. */
+    profondeur: z.enum(CRANS_DE_PROFONDEUR).optional(),
+    /** V4-356 — combien de lieux prennent leur profondeur ; sans objet quand ils sont plats. */
+    lieuxProfonds: z.enum(CRANS_DES_LIEUX_PROFONDS).optional(),
     /** V4-375 — chaque peuple a sa langue, et l'on ne se comprend pas partout ; absent : tout le monde se comprend. V4-380 : l'histoire ne le lit que pour sa couche des langues. */
     langues: z.enum(CRANS_DE_LANGUES).optional(),
     /** V4-274 — les personnes rencontrées : `figees` (absent), des photographies ; `vivantes`, leur vie avance à chaque saison. L'histoire ne le lit pas. */
