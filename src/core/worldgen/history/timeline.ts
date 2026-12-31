@@ -8,6 +8,7 @@ import { CATALOGUE_DES_CORPS, nomDuCorps, PHRASE_DE_LA_FIN_D_UN_CORPS } from "..
 import { CATALOGUE_DES_PACTES, direLePacte, PHRASE_DE_LA_FIN, PHRASE_DU_PAIEMENT } from "../pactes";
 import { LOIS_DE_FAMILLE, type CauseDeBascule, type ConditionDeParente, type LoiDeFamille } from "../parente";
 import { phraseDeLaBascule, phraseDeParente } from "../../../i18n/parenteFr";
+import { phraseDuChangementDeLangue } from "../../../i18n/languesFr";
 import { PERTE_FR, PORTEUR_FR } from "../../../i18n/savoirsFr";
 import { CAUSE_DU_TRAVAIL_FR, phraseDeLaBasculeDuTravail, VISAGE_DU_GRIEF_FR } from "../../../i18n/travailFr";
 import { DECLENCHEUR_FR, direLInterdit, DOU_CELA_REVIENT, POURQUOI_AU_JOUR, TENANT_FR, TITRE_DE_LA_RAFLE, violenceVisait } from "../../../i18n/enversFr";
@@ -541,6 +542,18 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         kind: "society",
         title: `Les maisons changent d'usage à ${siteName.get(event.siteId) ?? event.siteId}`,
         summary: `${phraseDeParente(event.axis, event.to)} ${phraseDeLaBascule(cause)}`,
+        visibility,
+        scope: "detail",
+      };
+    }
+    // V4-380 — une ville a changé de langue : laquelle, et ce qui l'y a menée.
+    if (event.kind === "language_shift") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `On change de langue à ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: phraseDuChangementDeLangue(event),
         visibility,
         scope: "detail",
       };
