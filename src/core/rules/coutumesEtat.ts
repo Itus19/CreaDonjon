@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CLES_DE_PRATIQUES } from "../worldgen/coutumes";
+import { GESTES_DE_FETE } from "../worldgen/culture/gestesDeFete";
 
 /**
  * V4-271 (`specs/societes.md` §1.12) — ce qu'une partie retient du personnage
@@ -25,8 +26,8 @@ export const zVilleVue = z.object({
   froid: z.object({ force: z.number().int().min(1).max(60), jusqua: zJour }).optional(),
   /** On lui a déjà offert le toit d'office. */
   riteDit: z.literal(true).optional(),
-  /** La fête du jour déjà dite, pour ne la dire qu'une fois. */
-  feteDite: zJour.optional(),
+  /** Ce qu'on fête aujourd'hui, lu une fois par jour de jeu : le nom de la fête, et si l'on chôme ou jeûne. */
+  fetes: z.object({ jour: zJour, noms: z.array(z.string().min(1).max(200)).max(6), gestes: z.array(z.enum(GESTES_DE_FETE)).max(GESTES_DE_FETE.length) }).optional(),
 });
 export type VilleVue = z.infer<typeof zVilleVue>;
 

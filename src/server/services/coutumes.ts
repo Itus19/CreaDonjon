@@ -20,6 +20,7 @@ import { estAdulteDIntimite, maturiteParDefaut } from "@/src/core/worldgen/intim
 import { jugementDeLaPratique } from "@/src/core/worldgen/jugementDesCoutumes";
 import { loiDeLaVille } from "@/src/core/worldgen/loi";
 import { valeurDe } from "@/src/core/worldgen/valeurs";
+import { nomDeLaFete } from "@/src/i18n/cultureFr";
 import { AGE_INCONNU_FR, CHANGE_FR, DEJA_FR, PHRASE_DU_GESTE, PHRASES_DE_COUTUME, phraseDeLaCoutume, phraseDeLaFeteDuJour, phraseDeLaTenueDIci, phraseDesFetesAVenir, phraseDeSaTenue, phraseDuManquement, RITE_FR, scandaleDeCoutume, type LigneDeCoutume } from "@/src/i18n/coutumesFr";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
@@ -86,7 +87,7 @@ export interface TourDeCoutume extends QuiJoue {
  * manquement, il demande les usages, il accepte ou décline l'hospitalité.
  *
  * Coût (docs/QUOTAS.md) : rien hors d'une ville aux coutumes vivantes. Sinon le
- * calendrier une fois par jour de jeu et par achat ; la fiche quand il se dévêt,
+ * calendrier une fois par jour de jeu ; la fiche quand il se dévêt,
  * une révision du sac quand il change de tenue ; le réglage des contenus matures
  * quand il y a quelque chose à dire ; un haut fait pour un scandale.
  */
@@ -122,11 +123,16 @@ export async function vivreLesCoutumes(supabase: TypedClient, p: TourDeCoutume):
   let vue = vueDeLaVille(c, cityId);
 
   // La fête du jour se dit une fois ; à l'arrivée, on voit d'abord comment les gens s'habillent.
-  const nouveauJour = vue.feteDite !== jour;
-  const fetes = nouveauJour || p.echange || /mang|din|soup|command|avale|devore/i.test(p.texte) ? fetesDuJour(ville, await lireLeCalendrier(), sceneCalendarDate(jour, await lireLeCalendrier())) : [];
-  if (!vue.vue) faits.push(note(phraseDeLaTenueDIci(tenueDeLaVille(ville, { fete: fetes.length > 0 }), await matures())));
-  if (nouveauJour) faits.push(...fetes.map((f) => note(phraseDeLaFeteDuJour(f))));
-  vue = { ...vue, vue: true, feteDite: jour };
+  const duJour: string[] = [];
+  if (vue.fetes?.jour !== jour) {
+    const fetes = fetesDuJour(ville, await lireLeCalendrier(), sceneCalendarDate(jour, await lireLeCalendrier())).slice(0, 6);
+    duJour.push(...fetes.map((f) => note(phraseDeLaFeteDuJour(f))));
+    vue = { ...vue, fetes: { jour, noms: fetes.map(nomDeLaFete), gestes: [...new Set(fetes.flatMap((f) => f.gestes))] } };
+  }
+  const fetes = [{ gestes: vue.fetes?.gestes ?? [] }];
+  if (!vue.vue) faits.push(note(phraseDeLaTenueDIci(tenueDeLaVille(ville, { fete: (vue.fetes?.noms.length ?? 0) > 0 }), await matures())));
+  faits.push(...duJour);
+  vue = { ...vue, vue: true };
 
   // Le rite d'hospitalité : sa réponse, sa demande, ou l'offre de qui reçoit.
   const rite = await leRite(supabase, p, { scene, cityId, ville, c, resident: habiteIci(scene, pc, cityId), dejaOffert: vue.riteDit === true });
@@ -150,7 +156,7 @@ export async function vivreLesCoutumes(supabase: TypedClient, p: TourDeCoutume):
   const tenue = tenueDuPersonnage(items, noms);
   const actes = manquementsDesActes({ texte: rite.refuse ? `${p.texte} Je refuse le repas.` : p.texte, sort: p.sort, echange: p.echange, fetes, serment: p.defaut || abandonDansLaPhrase(p.texte), hote: trahis.length > 0 }, ville, loi);
   const releve = releverLesManquements(vue, {
-    tenue: manquementsDeLaTenue({ ...tenue, marques: marquesVisibles(p.fiche.characterData, tenue) }, ville, loi),
+    tenue: manquementsDeLaTenue({ ...tenue, marques: marquesVisibles(p.fiche.characterData, tenue) }, ville, loi, scene.life?.placeType === "bathhouse"),
     actes, jour, heure, temoins: presents.length + esquisses,
     excusable: excuseLesGensDAilleurs(valeurDe(ville.history_present, "openness") ?? 0, habiteIci(scene, pc, cityId)),
   });

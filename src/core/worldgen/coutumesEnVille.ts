@@ -6,7 +6,7 @@ import { CRANS, PRATIQUES, rangDeCran, reprobation, type Cran, type Pratique, ty
 import { fetesDeLAnnee, type Fete } from "./culture/fetes";
 import { beteInterdite, cultureDuPeuple, type Motif } from "./culture/peuple";
 import { CORPS, tenueDeLaVille, type Corps, type Tenue } from "./culture/tenue";
-import { jugementDeLaPratique } from "./jugementDesCoutumes";
+import { jugementDeLaPratique, jugementsDeLaVille } from "./jugementDesCoutumes";
 import type { LoiDeLaVille } from "./loi";
 import { deriveSeed } from "./seed";
 import type { CoutumesDuPersonnage, VilleVue } from "../rules/coutumesEtat";
@@ -38,8 +38,8 @@ export function fetesDuJour(ville: SettlementBlockData, calendrier: CalendarConf
   const semaine = weekdayIndexForDate(date, calendrier);
   return fetesDeLAnnee(ville, calendrier).filter((f) => (f.jourDeLaSemaine !== undefined ? f.jourDeLaSemaine === semaine : f.jour !== null && (((ici - jourDeLAn(calendrier, f.jour.mois, f.jour.jour)) % an) + an) % an < f.duree));
 }
-export const onChome = (fetes: readonly Fete[]): boolean => fetes.some((f) => f.gestes.includes("rest"));
-export const onJeune = (fetes: readonly Fete[]): boolean => fetes.some((f) => f.gestes.includes("fast"));
+export const onChome = (fetes: readonly Pick<Fete, "gestes">[]): boolean => fetes.some((f) => f.gestes.includes("rest"));
+export const onJeune = (fetes: readonly Pick<Fete, "gestes">[]): boolean => fetes.some((f) => f.gestes.includes("fast"));
 
 /** Les prochaines fêtes à date fixe, la plus proche d'abord, dans combien de jours ; le jour chômé de la semaine n'y est pas. */
 export function prochainesFetes(ville: SettlementBlockData, calendrier: CalendarConfig | null, date: Date | null, n: number): { fete: Fete; dans: number }[] {
@@ -93,10 +93,15 @@ const seVoit = (m: Manquement): boolean => m.sens === "omis" || rangDeCran(m.cra
 const dansLOrdre = (ms: Manquement[]): Manquement[] => ms.filter(seVoit).sort((a, b) => rangDeCran(b.cran) - rangDeCran(a.cran));
 
 /** Ce que sa tenue a contre l'usage d'ici, le plus grave d'abord. `marques` : il porte des marques sur le corps, et elles se voient. */
-export function manquementsDeLaTenue(tenue: TenueDuPersonnage & { marques?: boolean }, ville: SettlementBlockData, loi?: LoiDeLaVille): Manquement[] {
+export function manquementsDeLaTenue(tenue: TenueDuPersonnage & { marques?: boolean }, ville: SettlementBlockData, loi?: LoiDeLaVille, aLEtuve = false): Manquement[] {
   const juge = (p: Pratique) => jugementDeLaPratique(p, ville, loi);
   const nudite = juge("public_nudity");
   const out: Manquement[] = [];
+  // À l'étuve, c'est l'usage du bain qui juge, et rien d'autre : on y va comme tout le monde.
+  if (aLEtuve) {
+    const bain = juge("nude_bathing");
+    return dansLOrdre(tenue.corps === "nude" ? [{ pratique: "nude_bathing", sens: "fait", cran: bain }] : bain === "due" ? [omission("nude_bathing", ville)] : []).filter((m) => m.cran !== "private");
+  }
   if (tenue.corps === "nude") out.push({ pratique: "public_nudity", sens: "fait", cran: nudite });
   else if (tenue.corps === "barely") out.push({ pratique: "public_nudity", sens: "fait", cran: plusDoux(nudite) });
   else if (nudite === "due") out.push(omission("public_nudity", ville));
@@ -125,6 +130,17 @@ const SORTS: Partial<Record<Pratique, readonly string[]>> = {
 const NOMS_DE_LA_BETE: Partial<Record<Motif, RegExp>> = {
   stag: /\b(cerf|biche|venaison|gibier|chevreuil)\b/, raven: /\b(corbeau|corneille)\b/, horse: /\b(cheval|jument|poulain)\b/, bee: /\b(miel|hydromel)\b/, wolf: /\bloup\b/, serpent: /\b(serpent|anguille|vipere)\b/,
 };
+/** La bête interdite ici est-elle nommée dans ce texte ? */
+function nommeLaBete(texte: string, ville: SettlementBlockData): boolean {
+  const bete = beteInterdite(cultureDuPeuple(ville));
+  return (bete && NOMS_DE_LA_BETE[bete]?.test(normalizeForMatching(texte))) === true;
+}
+/** Là où la manger se punit, personne ne sert la bête interdite. */
+export const servie = (plat: string, ville: SettlementBlockData): boolean =>
+  !coutumesVivantes(ville) || !nommeLaBete(plat, ville) || rangDeCran(jugementDeLaPratique("forbidden_meat", ville)) < rangDeCran("punished");
+/** Un jour chômé, les échoppes ferment là où vendre se paie ; ailleurs on vend, et cela se remarque. */
+export const echoppesFermees = (ville: SettlementBlockData, fetes: readonly Pick<Fete, "gestes">[]): boolean =>
+  coutumesVivantes(ville) && onChome(fetes) && rangDeCran(jugementDeLaPratique("work_on_rest_day", ville)) >= rangDeCran("shunned");
 /** Les rubriques d'une ardoise où l'on mange. */
 const REPAS: ReadonlySet<string> = new Set(["starters", "mains", "desserts"]);
 const MANGE = /\bje (?:mange|devore|goute|avale|croque|dine|dejeune|soupe|commande|me fais servir|me ressers)\b/;
@@ -136,7 +152,7 @@ const GESTES: readonly [Pratique, RegExp][] = [
 ];
 
 /** Ce que le personnage vient de faire contre l'usage : un sort, un achat, un geste dit avec les mots d'une liste fermée. */
-export function manquementsDesActes(p: { texte: string; sort?: string | null; echange?: { groupe: string | null; article: string } | null; fetes: readonly Fete[]; serment?: boolean; hote?: boolean }, ville: SettlementBlockData, loi?: LoiDeLaVille): Manquement[] {
+export function manquementsDesActes(p: { texte: string; sort?: string | null; echange?: { groupe: string | null; article: string } | null; fetes: readonly Pick<Fete, "gestes">[]; serment?: boolean; hote?: boolean }, ville: SettlementBlockData, loi?: LoiDeLaVille): Manquement[] {
   const t = normalizeForMatching(p.texte).replace(/[’']/g, " ").replace(/\s+/g, " ");
   const nie = /\bje ne\b|\bje n\b/.test(t);
   const faits = new Set<Pratique>();
@@ -144,9 +160,7 @@ export function manquementsDesActes(p: { texte: string; sort?: string | null; ec
   if (!nie) for (const [pratique, r] of GESTES) if (r.test(t)) faits.add(pratique);
   const mange = (!nie && MANGE.test(t)) || REPAS.has(p.echange?.groupe ?? "");
   if (mange) {
-    const bete = beteInterdite(cultureDuPeuple(ville));
-    const mots = bete && NOMS_DE_LA_BETE[bete];
-    if (mots && mots.test(`${t} ${normalizeForMatching(p.echange?.article ?? "")}`)) faits.add("forbidden_meat");
+    if (nommeLaBete(`${t} ${p.echange?.article ?? ""}`, ville)) faits.add("forbidden_meat");
     if (onJeune(p.fetes)) faits.add("break_fast");
   }
   if (p.echange && onChome(p.fetes)) faits.add("work_on_rest_day");
@@ -247,3 +261,11 @@ export const pratiquesConnues = (facettes: Iterable<string>): Pratique[] => {
   const sues = new Set(facettes);
   return EN_JEU.filter((p) => sues.has(facetteDeLaPratique(p)));
 };
+
+/** Pour le bloc du MJ : chaque pratique rangée sous son cran, les affaires privées et les façons d'enterrer qu'on n'attend pas mises à part. */
+export function coutumesParCran(ville: SettlementBlockData, loi?: LoiDeLaVille): { cran: Cran; pratiques: Pratique[] }[] {
+  const juges = Object.entries(jugementsDeLaVille(ville, loi)) as [Pratique, Cran][];
+  return CRANS.filter((c) => c !== "private")
+    .map((cran) => ({ cran, pratiques: juges.filter(([p, c]) => c === cran && (cran === "due" || !MANIERES.has(p))).map(([p]) => p) }))
+    .filter((g) => g.pratiques.length > 0);
+}

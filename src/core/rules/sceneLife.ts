@@ -24,8 +24,10 @@ import type { RepereDeLAnnee } from "../worldgen/passages";
 import type { Currency, CurrencyDelta } from "./currency";
 import { amitieDansLaVille, phraseDesMoeurs, type Mores } from "../worldgen/moeurs";
 import { deriveSeed } from "../worldgen/seed";
-import { coutumesMarquantes, coutumesVivantes, tenueDe } from "../worldgen/coutumesEnVille";
+import type { GesteDeFete } from "../worldgen/culture/fetes";
+import { coutumesMarquantes, coutumesVivantes, echoppesFermees, tenueDe } from "../worldgen/coutumesEnVille";
 import { tenueDeLaVille } from "../worldgen/culture/tenue";
+import { GESTE_DE_FETE_FR } from "../../i18n/cultureFr";
 import { phraseDeLaCoutume, phraseDeLaTenueDe, phraseDeLaTenueDIci } from "../../i18n/coutumesFr";
 import { loiDeLaVille, phraseDeLaGarde, phraseDesPeines } from "../worldgen/loi";
 import { phraseDeLAffaire } from "../reputation/justice";
@@ -651,6 +653,17 @@ export function secretDeLIntime(scene: SceneState | null, scenesIntimes: boolean
 
 /** V4-271 — au plus tant de présents dont la tenue se dit. */
 const TENUES_DITES = 2;
+/** V4-271 — la fête du jour dans la ville de la scène, lue au premier tour du jour (`services/coutumes.ts`). */
+export function feteDansLaScene(scene: SceneState): { noms: string[]; gestes: GesteDeFete[] } | null {
+  const cityId = scene.life?.locationId === scene.locationId ? scene.life.cityId : null;
+  if (!cityId) return null;
+  for (const c of Object.values(scene.coutumes ?? {})) {
+    const f = c.villes[cityId]?.fetes;
+    if (f && f.jour === scene.time.day && f.noms.length > 0) return f;
+  }
+  return null;
+}
+
 /**
  * V4-271 (`societes.md` §1.12) — les coutumes du lieu, réservées au récit :
  * trois au plus, et l'habit de deux présents adultes. Jamais un mot sur la
@@ -667,8 +680,11 @@ export function secretDesCoutumes(scene: SceneState | null, mature: boolean, pnj
   const gens = [...pnj.map((n) => ({ name: n.name, seed: deriveSeed(ville.seed, "tenue", n.entityId), adulte: estAdulteDIntimite(n.age, maturiteParDefaut(ville)) })), ...calcules];
   const tenues = gens.flatMap((g) => { const t = tenueDe(g, ville); return t ? (phraseDeLaTenueDe(g.name, t, mature) ?? []) : []; }).slice(0, TENUES_DITES);
   const usages = coutumesMarquantes(ville, loiDeLaVille(ville, regimeDeLaVie(life))).slice(0, 3).map((c) => phraseDeLaCoutume(c, mature));
+  // La fête du jour, lue par le moteur au premier tour du jour.
+  const duJour = feteDansLaScene(scene);
+  const fete = duJour && duJour.noms.length > 0 ? `Aujourd'hui, c'est ${duJour.noms.join(" et ")} : ${duJour.gestes.map((g) => GESTE_DE_FETE_FR[g]).join(", ")}.${!duJour.gestes.includes("rest") ? "" : echoppesFermees(ville, [duJour]) ? " Les échoppes et le marché sont fermés." : " Peu d'échoppes ouvrent, et qui vend le fait à mi-voix."}` : "";
   const ton = mature ? "" : " À dire sobrement, sans décrire un corps.";
-  return [{ name: "Les usages d'ici", text: `${[phraseDeLaTenueDIci(tenueDeLaVille(ville), mature), ...tenues, ...usages].join(" ")} Cela se voit aux gens, sans qu'on l'explique ; seul un fait du tour dit ce qu'on reproche au personnage.${ton}` }];
+  return [{ name: "Les usages d'ici", text: `${[phraseDeLaTenueDIci(tenueDeLaVille(ville), mature), ...tenues, ...usages, fete].filter(Boolean).join(" ")} Cela se voit aux gens, sans qu'on l'explique ; seul un fait du tour dit ce qu'on reproche au personnage.${ton}` }];
 }
 
 /**

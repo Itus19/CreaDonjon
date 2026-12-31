@@ -1,5 +1,6 @@
 import type { Cran, Pratique } from "@/src/core/worldgen/coutumes";
 import type { EN_JEU, Manquement, SuiteDuManquement } from "@/src/core/worldgen/coutumesEnVille";
+import { NOUVELLES_VALEURS, type NouvelleValeur } from "@/src/core/worldgen/valeurs";
 import type { Fete } from "@/src/core/worldgen/culture/fetes";
 import type { GesteDHospitalite } from "@/src/core/worldgen/culture/peuple";
 import type { Tenue } from "@/src/core/worldgen/culture/tenue";
@@ -44,6 +45,22 @@ export function phraseDeLaCoutume(c: { pratique: Pratique; cran: Cran }, mature 
     case "punished": return `${Maj(x)} se paie devant la loi.`;
     case "unthinkable": return `${Maj(x)}, personne ici n'imagine qu'on puisse le faire.`;
   }
+}
+
+/** Les valeurs d'une ville en mots, du côté − puis du côté +, accordés à « ville » ; jamais un nombre. */
+const VALEUR_FR: Record<NouvelleValeur, readonly [string, string]> = {
+  modesty: ["pudique", "à l'aise avec le corps"], law: ["attachée à l'arrangement", "attachée à la loi écrite"], oath: ["intéressée", "fidèle à la parole donnée"], kinship: ["individuelle", "attachée aux maisons"],
+  candour: ["rusée", "franche"], decorum: ["sans façons", "à cheval sur les formes"], merriment: ["austère", "réjouie"], labour: ["portée au loisir", "travailleuse"], craft: ["utilitaire", "éprise de bel ouvrage"],
+  commerce: ["dédaigneuse du négoce", "fière de son négoce"], nature: ["rude avec la terre", "ménagère de la terre"], knowledge: ["méfiante du savoir", "curieuse du savoir"], rank: ["égalitaire", "attachée au rang"],
+  eloquence: ["laconique", "éloquente"], sacrifice: ["prudente", "prête au sacrifice"], ancestors: ["tournée vers les vivants", "proche de ses morts"], purity: ["indifférente à la souillure", "réglée par le pur et l'impur"], concord: ["querelleuse", "éprise de concorde"],
+};
+/** Les valeurs les plus marquées (cinq au plus), la plus forte d'abord. */
+export function traitsDesValeurs(values: readonly number[], max = 5): { mot: string; fort: boolean }[] {
+  return NOUVELLES_VALEURS.map((cle, i) => ({ cle, v: values[i] ?? 0, i }))
+    .filter((x) => Math.abs(x.v) >= 3)
+    .sort((a, b) => Math.abs(b.v) - Math.abs(a.v) || a.i - b.i)
+    .slice(0, max)
+    .map(({ cle, v }) => ({ mot: `${Math.abs(v) >= 6 ? "très " : ""}${VALEUR_FR[cle][v > 0 ? 1 : 0]}`, fort: Math.abs(v) >= 6 }));
 }
 
 // ——— Ce que les gens relèvent —————————————————————————————————————————————
@@ -116,6 +133,8 @@ export function phraseDeLaFeteDuJour(f: Fete): string {
 /** Les fêtes de l'année, pour la page de la ville : leurs noms et ce qu'on y fait. */
 export const phraseDesFetesDeLAnnee = (fetes: readonly Fete[]): string[] =>
   fetes.length === 0 ? [] : [`On fête ici ${fetes.map((f) => `${nomDeLaFete(f)}${f.gestes.length > 0 ? ` (${f.gestes.map((g) => GESTE_DE_FETE_FR[g]).join(", ")})` : ""}`).join(" ; ")}.`];
+/** Les mêmes, une par ligne, pour le bloc du MJ. */
+export const phrasesDesFetesUneAUne = (fetes: readonly Fete[]): string[] => [...new Set(fetes.map((f) => `${Maj(nomDeLaFete(f))}${f.gestes.length > 0 ? ` : ${f.gestes.map((g) => GESTE_DE_FETE_FR[g]).join(", ")}` : ""}.`))];
 export const phraseDesFetesAVenir = (fetes: readonly { fete: Fete; dans: number }[]): string | null =>
   fetes.length === 0 ? null : `Les fêtes à venir : ${fetes.map(({ fete, dans }) => `${nomDeLaFete(fete)} (${dans === 0 ? "aujourd'hui" : dans === 1 ? "demain" : `dans ${dans} jours`})`).join(", ")}.`;
 

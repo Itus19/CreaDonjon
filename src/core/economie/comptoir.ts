@@ -1,7 +1,8 @@
 import { normalizeForMatching } from "../linker/normalize";
 import { priceCp, prixMultiplie } from "../rules/priceList";
 import { esquissesIci, presentsIci } from "../rules/scenePresence";
-import { archetypeCalcule, gensDevantLui, graineCalculee } from "../rules/sceneLife";
+import { echoppesFermees } from "../worldgen/coutumesEnVille";
+import { archetypeCalcule, feteDansLaScene, gensDevantLui, graineCalculee } from "../rules/sceneLife";
 import { villeDeLaScene, type SceneState } from "../rules/scene";
 import type { TradeItemEntry, TradeOfferEntry } from "../rules/tradeIntent";
 import { familleDeLObjet } from "./objets";
@@ -35,6 +36,9 @@ export function marcheDeLaScene(scene: SceneState): string {
 export function comptoirOuvert(scene: SceneState, archetypes: ReadonlyMap<string, string | null> = new Map()): boolean {
   if (scene.activeCombatId) return false;
   const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
+  // V4-271 : un jour chômé, là où vendre se paie, tout est fermé.
+  const fete = feteDansLaScene(scene);
+  if (life && fete && echoppesFermees(life.settlement, [fete])) return false;
   if (life?.placeType === "market" && marcheOuvertA(scene.time.hour)) return true;
   const metiers = new Map((life?.workers ?? []).map((w) => [w.entityId, w.archetype ?? null]));
   if (presentsIci(scene).some((p) => MARCHANDS.has(archetypes.get(p.entityId) ?? metiers.get(p.entityId) ?? ""))) return true;

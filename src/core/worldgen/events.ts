@@ -275,9 +275,9 @@ function windowLength(type: EventType): number {
 
 /** Le nombre de places d'une sorte dans une ville (une estimation par taille, pour savoir si l'événement a lieu dans celle du personnage). */
 const PLACES_PER_ZONE: Record<SettlementZone, Record<EventPlace, number>> = {
-  bourg: { inn: 1, tavern: 1, temple: 1, market: 1, barracks: 1, workshop: 3, hermitage: 1, embassy: 1, smoking_den: 1, gambling_house: 1, brothel: 1, fighting_pit: 1, street: 4 },
-  ville: { inn: 4, tavern: 8, temple: 3, market: 2, barracks: 2, workshop: 15, hermitage: 1, embassy: 1, smoking_den: 2, gambling_house: 3, brothel: 3, fighting_pit: 1, street: 30 },
-  capitale: { inn: 15, tavern: 30, temple: 8, market: 5, barracks: 5, workshop: 60, hermitage: 1, embassy: 1, smoking_den: 5, gambling_house: 5, brothel: 5, fighting_pit: 5, street: 120 },
+  bourg: { inn: 1, tavern: 1, temple: 1, market: 1, barracks: 1, workshop: 3, hermitage: 1, embassy: 1, bathhouse: 1, burial_ground: 1, smoking_den: 1, gambling_house: 1, brothel: 1, fighting_pit: 1, street: 4 },
+  ville: { inn: 4, tavern: 8, temple: 3, market: 2, barracks: 2, workshop: 15, hermitage: 1, embassy: 1, bathhouse: 1, burial_ground: 1, smoking_den: 2, gambling_house: 3, brothel: 3, fighting_pit: 1, street: 30 },
+  capitale: { inn: 15, tavern: 30, temple: 8, market: 5, barracks: 5, workshop: 60, hermitage: 1, embassy: 1, bathhouse: 1, burial_ground: 1, smoking_den: 5, gambling_house: 5, brothel: 5, fighting_pit: 5, street: 120 },
 };
 
 /** La visibilité tirée selon l'emprise (§7.3). */

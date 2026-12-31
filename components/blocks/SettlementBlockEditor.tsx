@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { BoutonPetit, ChampListe } from "@/components/rules/briques/ContexteBriques";
+import { BoutonPetit, ChampListe, ChampTexte } from "@/components/rules/briques/ContexteBriques";
 import { remplacerA, retirerA } from "@/lib/ui/briquesRegle";
 import Checkbox from "@/components/shared/Checkbox";
 import { BIOMES } from "@/src/core/worldgen/biomes";
@@ -10,6 +10,14 @@ import { FAMILLES_DE_DENREES, nomDeLaFamille } from "@/src/core/economie/famille
 import { effetDeLaPolitique, NOM_DE_POLITIQUE, phraseDeLEdit, POLITIQUES, type PolitiqueDuLieu } from "@/src/core/economie/politiques";
 import { BONDS, OWNERS, type Secteur } from "@/src/core/worldgen/travail";
 import { travailDeLaPage } from "@/src/core/worldgen/travailEnVille";
+import { CLES_DE_PRATIQUES, CRANS, type Cran, type Pratique } from "@/src/core/worldgen/coutumes";
+import { FETES_ECRITES_MAX, type CoutumesEcrites, type FeteEcrite } from "@/src/core/worldgen/coutumesEcrites";
+import { coutumesVivantes } from "@/src/core/worldgen/coutumesEnVille";
+import { GESTES_DE_FETE } from "@/src/core/worldgen/culture/gestesDeFete";
+import { jugementDeLaPratique } from "@/src/core/worldgen/jugementDesCoutumes";
+import { PORTRAITS } from "@/src/core/worldgen/nomsDesPortraits";
+import { CRAN_FR, PRATIQUE_FR } from "@/src/i18n/coutumesFr";
+import { GESTE_DE_FETE_FR, PORTRAIT_FR } from "@/src/i18n/cultureFr";
 import { NOM_DE_SECTEUR, NOM_DU_LIEN, OWNER_FR } from "@/src/i18n/travailFr";
 import { politiquesDeLaVille, SETTLEMENT_WEALTH, SETTLEMENT_ZONES, type SettlementBlockData, type SettlementShare } from "@/src/core/schemas/blocks/settlement";
 
@@ -26,7 +34,8 @@ function tirerUneGraine(): number {
  * habitants, elle se tire d'un geste mais ne se saisit pas. V4-40 : les
  * ressources de la terre se cochent. V4-87 : le commerce suit l'État, ou ce que
  * le MJ règle ici, une politique par denrée. V4-334 : à qui est chaque secteur
- * et comment on y travaille, laissé à l'histoire ou réglé ici.
+ * et comment on y travaille, laissé à l'histoire ou réglé ici. V4-271 : les coutumes, un
+ * portrait et des fêtes que le MJ écrit, là où les coutumes vivent.
  */
 export default function SettlementBlockEditor({ data, onChange }: { data: SettlementBlockData; onChange: (d: SettlementBlockData) => void }) {
   const t = useTranslations("fiche.ville");
@@ -147,6 +156,87 @@ export default function SettlementBlockEditor({ data, onChange }: { data: Settle
     );
   }
 
+  /** V4-271 — les coutumes, là où elles vivent : un jugement par pratique, un portrait, des fêtes. Écrit ici, cela l'emporte partout. */
+  function coutumesEditables() {
+    if (!coutumesVivantes(data)) return null;
+    const ecrites = data.customs ?? {};
+    const maj = (suite: CoutumesEcrites) => {
+      const garde: CoutumesEcrites = {
+        ...(suite.crans && Object.keys(suite.crans).length > 0 ? { crans: suite.crans } : {}),
+        ...(suite.fetes && suite.fetes.length > 0 ? { fetes: suite.fetes } : {}),
+        ...(suite.portrait ? { portrait: suite.portrait } : {}),
+      };
+      const bloc = { ...data, customs: garde };
+      if (Object.keys(garde).length === 0) delete (bloc as SettlementBlockData).customs;
+      onChange(bloc);
+    };
+    const crans = Object.entries(ecrites.crans ?? {}) as [Pratique, Cran][];
+    const poserLesCrans = (liste: readonly [Pratique, Cran][]) => maj({ ...ecrites, crans: Object.fromEntries(liste) });
+    const libres = CLES_DE_PRATIQUES.filter((p) => !ecrites.crans?.[p]);
+    const fetes = ecrites.fetes ?? [];
+    const poserLesFetes = (liste: FeteEcrite[]) => maj({ ...ecrites, fetes: liste });
+    const nombre = (texte: string, max: number): number | null => {
+      const n = Number(texte);
+      return Number.isInteger(n) && n >= 1 && n <= max ? n : null;
+    };
+    return (
+      <div role="group" aria-label={t("coutumes")} className="flex flex-col gap-2">
+        <span className="text-xs text-ink-soft">{t("coutumes")}</span>
+        <p className="text-xs text-ink-muted">{t("coutumesAide")}</p>
+        {crans.map(([pratique, cran], i) => (
+          <div key={pratique} className="grid grid-cols-[2fr_1fr_auto] items-end gap-2">
+            <ChampListe
+              libelle={t("pratique")}
+              valeur={pratique}
+              options={CLES_DE_PRATIQUES.filter((p) => p === pratique || libres.includes(p)).map((p) => ({ value: p, label: PRATIQUE_FR[p] }))}
+              onChange={(v) => poserLesCrans(remplacerA(crans, i, [CLES_DE_PRATIQUES.find((p) => p === v) ?? pratique, cran]))}
+            />
+            <ChampListe libelle={t("jugement")} valeur={cran} options={CRANS.map((c) => ({ value: c, label: CRAN_FR[c] }))} onChange={(v) => poserLesCrans(remplacerA(crans, i, [pratique, CRANS.find((c) => c === v) ?? cran]))} />
+            <button type="button" onClick={() => poserLesCrans(retirerA(crans, i))} className="pb-2 text-xs text-danger hover:underline">
+              {t("retirer")}
+            </button>
+          </div>
+        ))}
+        {libres[0] && (
+          <div>
+            <BoutonPetit onClick={() => poserLesCrans([...crans, [libres[0]!, jugementDeLaPratique(libres[0]!, data)]])}>{t("ajouterCoutume")}</BoutonPetit>
+          </div>
+        )}
+        <ChampListe
+          libelle={t("portrait")}
+          valeur={ecrites.portrait ?? ""}
+          options={[{ value: "", label: t("portraitSelonLHistoire") }, { value: "none", label: t("portraitAucun") }, ...PORTRAITS.map((p) => ({ value: p, label: PORTRAIT_FR[p] }))]}
+          onChange={(v) => maj({ ...ecrites, portrait: v === "none" ? "none" : PORTRAITS.find((p) => p === v) })}
+        />
+        <span className="text-xs text-ink-soft">{t("fetes")}</span>
+        {fetes.map((f, i) => (
+          <div key={i} className="flex flex-col gap-2 rounded-lg border border-edge bg-panel-sunken p-3">
+            <div className="grid grid-cols-2 items-end gap-2 @md:grid-cols-[2fr_1fr_1fr_1fr_auto]">
+              <ChampTexte libelle={t("feteNom")} valeur={f.nom} onChange={(nom) => poserLesFetes(remplacerA(fetes, i, { ...f, nom: nom.slice(0, 80) }))} />
+              <ChampTexte mecanique libelle={t("feteMois")} valeur={String(f.mois)} onChange={(v) => poserLesFetes(remplacerA(fetes, i, { ...f, mois: nombre(v, 40) ?? f.mois }))} />
+              <ChampTexte mecanique libelle={t("feteJour")} valeur={String(f.jour)} onChange={(v) => poserLesFetes(remplacerA(fetes, i, { ...f, jour: nombre(v, 100) ?? f.jour }))} />
+              <ChampTexte mecanique libelle={t("feteDuree")} valeur={String(f.duree)} onChange={(v) => poserLesFetes(remplacerA(fetes, i, { ...f, duree: nombre(v, 30) ?? f.duree }))} />
+              <button type="button" onClick={() => poserLesFetes(retirerA(fetes, i))} className="pb-2 text-xs text-danger hover:underline">
+                {t("retirer")}
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink">
+              {GESTES_DE_FETE.map((g) => {
+                const coche = f.gestes.includes(g);
+                return <Checkbox key={g} label={GESTE_DE_FETE_FR[g]} checked={coche} onChange={() => poserLesFetes(remplacerA(fetes, i, { ...f, gestes: GESTES_DE_FETE.filter((x) => (x === g ? !coche : f.gestes.includes(x))) }))} />;
+              })}
+            </div>
+          </div>
+        ))}
+        {fetes.length < FETES_ECRITES_MAX && (
+          <div>
+            <BoutonPetit onClick={() => poserLesFetes([...fetes, { nom: t("feteSansNom"), mois: 1, jour: 1, duree: 1, gestes: [] }])}>{t("ajouterFete")}</BoutonPetit>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   function suivreLEtat() {
     const suite = { ...data };
     delete suite.policies;
@@ -185,6 +275,7 @@ export default function SettlementBlockEditor({ data, onChange }: { data: Settle
       {listeEditable("trades", t("metiers"), t("ajouterMetier"))}
       {travailEditable()}
       {commerceEditable()}
+      {coutumesEditables()}
       <div className="flex items-center gap-3 text-xs text-ink-soft">
         <span>
           {t("graine")} : <span className="font-mech text-ink">{data.seed}</span>

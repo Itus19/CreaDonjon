@@ -3,6 +3,7 @@ import type { InfoboxBlockData } from "../schemas/blocks/infobox";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import { direLaFoi, type FoiDeVille } from "./courants";
 import { lireLaFoi } from "./lieuxDeCulte";
+import { lieuxDesCoutumes, type LieuDeCoutume } from "./lieuxDesCoutumes";
 import { lieuxDesPactes } from "./diplomatieEnVille";
 import type { OccupantPlaceType } from "./occupants";
 import { deriveSeed } from "./seed";
@@ -21,13 +22,15 @@ import { deriveSeed } from "./seed";
  * V4-279 : une ambassade par pays lié à celui de la capitale, et la maison d'une
  * ligue, d'une compagnie, d'un ordre ou d'une confrérie (`diplomatieEnVille.ts`).
  *
+ * V4-271 : là où les coutumes vivent, les lieux qui en naissent (`lieuxDesCoutumes.ts`).
+ *
  * Module PUR.
  */
 
 const GENRES = ["inn", "tavern", "market", "temple", "workshop", "barracks"] as const satisfies readonly OccupantPlaceType[];
 export type GenreDeLieuOrdinaire = (typeof GENRES)[number];
 /** Ceux qui se tirent du rang de la ville, et ceux que lui valent ses pactes. */
-type GenreDeLieu = GenreDeLieuOrdinaire | "embassy";
+type GenreDeLieu = GenreDeLieuOrdinaire | "embassy" | LieuDeCoutume["type"];
 
 export interface LieuOrdinaire {
   type: GenreDeLieu;
@@ -107,7 +110,7 @@ export function lieuxOrdinaires(ville: SettlementBlockData): LieuOrdinaire[] {
     });
     return type === "temple" && lieux.length > 0 ? [...lieux, ...lesChapelles(ville.seed, chapelles, tous, m.length, premier)] : lieux;
   });
-  return [...deTous, ...lieuxDesPactes(ville.history_present?.diplomacy)];
+  return [...deTous, ...lieuxDesPactes(ville.history_present?.diplomacy), ...lieuxDesCoutumes(ville)];
 }
 
 /** Une chapelle par foi admise à côté de la première. Son nom suit la foi et non son rang : il ne change pas quand une autre foi naît ou s'éteint. */
