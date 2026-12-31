@@ -2152,6 +2152,8 @@ Chaque voix donne au fait un **biais**, parmi cinq, fermés :
 
 **Ce qui est tu arrive quand même**, plus tard : un sujet interdit ne passe ni par le crieur ni par les lettres, il arrive par le marché et les colporteurs, au **double** du délai des routes (choix maison). Une ville isolée sous censure peut ignorer une défaite pendant une saison.
 
+**Précisions du code (V4-346, choix maison).** Une légitimité est basse sous −20 (sur −100 à 100). La loi ne craint aucun des six sujets : une charte violée n'est pas une nouvelle. Le proscrit se tait là où la trace `persecution` est posée. La sédition vaut une amende sous des sujets interdits, la geôle sous permis (le bannissement sans geôle), un cran de plus sous un tribunal de la foi ou un pouvoir sans partage. Le théâtre d'une fête et le barde payé prennent le biais de qui paie ; sans payeur, la troupe dit la version officielle et le colporteur dit vrai.
+
 ### 9.5 Le dit et le pensé
 
 L'écart entre ce qui se dit et ce qui se pense n'est pas une grandeur de plus : c'est la **cascade** du §6.8, vue d'en bas. Sous `watch`, la voix `market` rend la version officielle à qui n'a pas la confiance des gens ; le grief, lui, monte sans se montrer. Trois conséquences, sans règle nouvelle :

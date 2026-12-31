@@ -11,6 +11,7 @@ import { CRANS_DE_POLITIQUE } from "./regimeAxes";
 import { CRANS_DE_FINANCES } from "./finances";
 import { CRANS_DE_TRAVAIL } from "./travail";
 import { CRANS_DE_SAVOIRS } from "./savoirs";
+import { CRANS_DE_PAROLE } from "./voix";
 import { zEspeceDePeuple } from "./longevite";
 import { zRessources } from "./milieu";
 
@@ -176,6 +177,8 @@ export const zAbstractWorld = z
     travail: z.enum(CRANS_DE_TRAVAIL).optional(),
     /** V4-343 — seize savoirs qui exigent ce qu'il faut pour naître ; absent : simple, les onze d'avant. */
     savoirs: z.enum(CRANS_DE_SAVOIRS).optional(),
+    /** V4-346 — les voix d'une ville et ce que le pouvoir fait de la parole ; absent : simple, les nouvelles d'avant. */
+    parole: z.enum(CRANS_DE_PAROLE).optional(),
     /** V4-349 — le prix des services et des gages sort de la ville (`economie/services.ts`) ; absent : simple, la table des règles. */
     services: z.enum(CRANS_DES_SERVICES).optional(),
     /** V4-340 — l'impôt, la dépense et la levée lus sur le régime de chaque État ; absent : simple, les comptes d'avant. */
