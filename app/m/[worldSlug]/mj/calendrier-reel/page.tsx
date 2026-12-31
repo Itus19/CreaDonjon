@@ -6,7 +6,7 @@ import SchedulingMjPanel from "@/components/shell/scheduling/SchedulingMjPanel";
 import RegisterPrimaryWindow from "@/components/shell/RegisterPrimaryWindow";
 
 /**
- * Outil MJ "Calendrier réel" (V2.1-4) — distinct du "Calendrier ingame"
+ * Outil MJ "Calendrier réel" (V2.1-4) — distinct du "Calendrier du monde"
  * (dates de fiction, `mj/calendrier`) : planification réelle des séances,
  * disponibilités des joueuses, historique des parties jouées.
  */

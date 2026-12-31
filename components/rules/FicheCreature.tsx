@@ -51,10 +51,10 @@ function Carte({ c }: { c: CarteAction }) {
       {c.jouee ? (
         <details className="text-xs text-ink-muted">
           <summary className="cursor-pointer select-none">{t("texteDeLaRegle")}</summary>
-          <p className="mt-1 whitespace-pre-line text-sm text-ink-soft">{renderMarkdownBoldText(c.texte, c.cle)}</p>
+          <div className="mt-1 whitespace-pre-line text-sm text-ink-soft">{renderMarkdownBoldText(c.texte, c.cle)}</div>
         </details>
       ) : (
-        <p className="whitespace-pre-line text-sm text-ink-soft">{renderMarkdownBoldText(c.texte, c.cle)}</p>
+        <div className="whitespace-pre-line text-sm text-ink-soft">{renderMarkdownBoldText(c.texte, c.cle)}</div>
       )}
     </div>
   );
