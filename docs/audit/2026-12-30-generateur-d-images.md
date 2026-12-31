@@ -197,11 +197,11 @@ Demandes de l'auteur. Planches : `personnages-en-pied.jpg`, `ages-par-espece.jpg
 
 - Orque : les défenses ne viennent que si la bouche les montre. « strong underbite with big boar tusks sticking up from the lower lip » ou « open snarling mouth showing two long lower fangs » marchent pour un homme ; pour une femme elles restent absentes dans cet essai.
 - Aasimar : « wingless » retire les ailes à tous les essais. Le halo, les cheveux pâles et l'or donnent l'air céleste ; les yeux lumineux ne viennent jamais.
-- La consigne seule a atteint sa limite sur ces deux points et sur la peau grise du goliath. Le levier suivant est un complément entraîné par espèce (LoRA), à étudier dans V4-367.
+- La consigne seule a atteint sa limite sur ces deux points et sur la peau grise du goliath. Le levier suivant est un complément entraîné par espèce (LoRA), à étudier dans V5-55.
 
 **WebP.** Le modèle rend des pixels, le format ne change pas le temps de génération ; il allège le disque, l'envoi et l'affichage. À qualité 80 : un portrait 512×512 pèse 24 Ko (381 Ko en PNG), un paysage 768×512 38 Ko, l'image agrandie 3072×2048 195 Ko (5,3 Mo en PNG). L'encodage prend moins d'une demi-seconde. Tout s'enregistre en WebP.
 
-**Dans l'installateur.** Le moteur d'images (bibliothèque OpenVINO) peut être livré dans l'app installée : rien d'autre à installer, ni Python ni programme à part. Le modèle (4,5 Go) ne peut pas être dans le fichier de l'installateur : ce format et les fichiers de publication GitHub s'arrêtent à 2 Go, et chaque mise à jour le retéléchargerait. L'app le télécharge elle-même la première fois qu'on allume les images, avec une barre de progression (V4-370).
+**Dans l'installateur.** Le moteur d'images (bibliothèque OpenVINO) peut être livré dans l'app installée : rien d'autre à installer, ni Python ni programme à part. Le modèle (4,5 Go) ne peut pas être dans le fichier de l'installateur : ce format et les fichiers de publication GitHub s'arrêtent à 2 Go, et chaque mise à jour le retéléchargerait. L'app le télécharge elle-même la première fois qu'on allume les images, avec une barre de progression (V5-58).
 
 ## Sources
 
