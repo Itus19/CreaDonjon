@@ -123,7 +123,7 @@ export function phraseDeLaLecon(s: SuiteDeLaLecon, outil: NomDOutil): string {
     case "bourse":
       return `Le personnage n'a pas les ${formatCpFr(s.prixCp)} de sa leçon du jour : elle attendra.`;
     case "appris":
-      return `Le personnage a fini ses leçons : ${s.lecon.quoi.genre === "langue" ? `il lit désormais ${ceQuOnApprend(s.lecon.quoi)}` : `il sait ${ceQuOnApprend(s.lecon.quoi)}`}${s.outil ? `, et la maîtrise de cet outil lui est acquise : ${outil(s.outil)}` : ""}.`;
+      return `Le personnage a fini ses leçons : ${s.lecon.quoi.genre === "langue" ? `il parle et lit désormais ${ceQuOnApprend(s.lecon.quoi)}` : `il sait ${ceQuOnApprend(s.lecon.quoi)}`}${s.outil ? `, et la maîtrise de cet outil lui est acquise : ${outil(s.outil)}` : ""}.`;
   }
 }
 

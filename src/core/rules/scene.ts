@@ -29,6 +29,7 @@ import { zMaisonDuPersonnage, type MaisonDuPersonnage } from "./maisonDuPersonna
 import { zCoutumesDuPersonnage, type CoutumesDuPersonnage } from "./coutumesEtat";
 import { zDevoirs, type Devoirs } from "./devoirsEtat";
 import { zEtudes, type Etudes } from "./etudesEtat";
+import { zLanguesDuPersonnage, type LanguesDuPersonnage } from "./languesEtat";
 import { zBruits, type Bruits } from "./bruitsEtat";
 import { zMetier, type Metier } from "./metierEtat";
 import { zCredit, type Credit } from "./creditEtat";
@@ -607,6 +608,7 @@ export interface SceneState {
   metiers?: Record<string, Metier>;
   /** V4-345 (`specs/societes.md` §8.8) : par personnage, sa leçon, les savoirs et les langues qu'il a appris, ceux qu'il a portés ailleurs. */
   etudes?: Record<string, Etudes>;
+  langues?: Record<string, LanguesDuPersonnage>;
   bruits?: Bruits;
   /** V4-335 (`specs/societes.md` §5.8) : par personnage, ce qu'il doit, ce qu'on lui doit, et les villes où l'on sait qu'il ne rend pas. */
   credits?: Record<string, Credit>;
@@ -1049,6 +1051,8 @@ export const zSceneState = z.object({
   devoirs: z.record(z.string(), zDevoirs).optional(),
   metiers: z.record(z.string(), zMetier).optional(),
   etudes: z.record(z.string(), zEtudes).optional(),
+  /** V4-375 : les langues de chaque personnage, l'interprète loué, et les villes dont on lui a dit la langue. */
+  langues: z.record(z.string(), zLanguesDuPersonnage).optional(),
   /** V4-348 : les bruits lancés dans la partie, avec leur auteur et leur vérité ; jamais envoyé au client. */
   bruits: zBruits.optional(),
   credits: z.record(z.string(), zCredit).optional(),

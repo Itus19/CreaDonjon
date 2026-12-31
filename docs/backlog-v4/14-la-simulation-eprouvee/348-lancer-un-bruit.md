@@ -39,4 +39,4 @@ Aucun texte de modèle ne crée ni ne change un bruit : le récit le raconte, le
 - Un bruit ne change pas encore le prix de l'étal de la personne visée ; sur une personne, il ne marque que les présents du wiki qui l'entendent.
 - Enlever ou tuer une voix sont des gestes du jeu, avec leurs suites ; ils n'étouffent pas d'eux-mêmes un bruit.
 - Un PNJ ne lance un bruit qu'en riposte ; les placards et les prêches des groupes restent ceux de V4-347.
-- La langue d'une ville ne gêne pas encore qui placarde : V4-375.
+- La langue d'une ville gêne qui placarde depuis V4-375.

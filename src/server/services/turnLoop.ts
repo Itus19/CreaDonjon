@@ -162,6 +162,7 @@ import { repondreAuTravail, vivreDeSonTravail } from "@/src/server/services/meti
 import { repondrePourLaMaison, vivreEnMaison } from "@/src/server/services/maisonDuPersonnage";
 import { repondrePourLeLogis } from "@/src/server/services/logement";
 import { suivreLesMilieux } from "@/src/server/services/milieux";
+import { vivreSesLangues } from "@/src/server/services/langues";
 import { reglerLesBruits, repondreSurLaParole } from "@/src/server/services/bruits";
 import { jugerLesActes, prisALaPorte, risqueDuTrafic, suivreLaJustice, type ActeVu } from "@/src/server/services/justice";
 import { repondreAuRacket } from "@/src/server/services/racket";
@@ -1981,9 +1982,11 @@ async function appliquerLeTour(
         // V4-348 — ce qu'il fait dire, dément ou fait taire. La phrase a sa réponse : elle n'est ni une demande, ni un paiement.
         const compte = await reglerLesBruits(supabase, { ...lui, scene });
         const parole = await repondreSurLaParole(supabase, { ...lui, scene: compte.scene, texte: params.text });
-        scene = parole.scene;
-        faitsDeLaJustice.push(...compte.faits, ...parole.faits);
-        const qui = { ...lui, texte: parole.faits.length > 0 ? "" : params.text };
+        // V4-375 — ce qu'il comprend d'ici, l'interprète qu'il engage, la langue qu'il dit parler.
+        const langues = await vivreSesLangues(supabase, { ...lui, scene: parole.scene, texte: parole.faits.length > 0 ? "" : params.text, fiche: ctx });
+        scene = langues.scene;
+        faitsDeLaJustice.push(...compte.faits, ...parole.faits, ...langues.faits);
+        const qui = { ...lui, texte: parole.faits.length > 0 || langues.repondu ? "" : params.text };
         // V4-331 — et ce qu'il répond à sa maison : une proposition, une dette, sa part de travail.
         const maison = await repondrePourLaMaison(supabase, { ...qui, scene });
         // V4-351 — son logis : le prendre, le quitter, régler ce qu'il doit.

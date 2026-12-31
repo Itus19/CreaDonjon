@@ -2685,6 +2685,10 @@
       "titre": "Ton travail",
       "gestes": { "embaucher": "T'embaucher", "exercer": "Exercer ton métier", "piece": "Prendre un ouvrage", "commune": "Donner tes journées", "entrer": "Demander l'entrée", "quitter": "Quitter", "secours": "Demander du secours" }
     },
+    "langues": {
+      "titre": "Tes langues",
+      "gestes": { "interprete": "Engager un interprète", "connait": "Je la parle déjà", "apprendre": "L'apprendre" }
+    },
     "bruits": {
       "titre": "Tes bruits",
       "gestes": { "courir": "Faire courir un bruit", "crieur": "Payer un crieur", "barde": "Payer un barde", "troupe": "Payer une troupe", "placard": "Placarder", "precher": "Faire prêcher", "dementir": "Démentir", "taire": "Faire taire" }
@@ -6467,6 +6471,13 @@
         "simpleAide": "Les nouvelles voyagent par les routes et se déforment avec la distance, sans que personne ne les dise ni ne les taise.",
         "alive": "Vivante",
         "aliveAide": "Chaque ville a ses voix (le crieur, le prêche, le marché, les colporteurs, les lettres, les murs, les tréteaux) ; le pouvoir tait certains sujets, fait dire sa version, surveille, et punit la sédition."
+      },
+      "langues": {
+        "titre": "Les langues",
+        "simple": "Simples",
+        "simpleAide": "Tout le monde se comprend ; les langues ne colorent que les noms et le récit.",
+        "peoples": "Par peuple",
+        "peoplesAide": "Chaque peuple a sa langue, chaque région sa langue de commerce. Là où personne ne comprend le personnage : pas de marchandage, un désavantage pour convaincre, des nouvelles et des coutumes apprises à moitié. Une langue s'apprend, et un interprète s'engage à la journée."
       },
       "savoirs": {
         "titre": "Les savoirs",

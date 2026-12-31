@@ -1,4 +1,6 @@
 import "server-only";
+import { comprisIci } from "@/src/core/rules/langues";
+import { LANGUES_FR } from "@/src/i18n/languesFr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import {
@@ -263,16 +265,18 @@ function lireLesCours(entityId: string, data: unknown): KnownPricesBlockData {
 
 /**
  * « Je marchande » : la compétence et le DD du jet, quand il y a ici de quoi
- * marchander. `"deja"` : l'essai du jour est passé dans ce lieu. `null` : rien
+ * marchander. `"deja"` : l'essai du jour est passé dans ce lieu. `"incompris"`
+ * (V4-375) : personne ici ne comprend le personnage. `null` : rien
  * à marchander, la phrase suit son cours.
  */
-export async function ddPourMarchander(supabase: TypedClient, p: { campaignId: string; phrase: string }): Promise<{ competence: "persuasion" | "intimidation"; dc: number } | "deja" | null> {
+export async function ddPourMarchander(supabase: TypedClient, p: { campaignId: string; entityId: string; phrase: string }): Promise<{ competence: "persuasion" | "intimidation"; dc: number } | "deja" | "incompris" | null> {
   const lu = marchandageDansLaPhrase(p.phrase);
   if (!lu) return null;
   const scene = await getSceneState(supabase, p.campaignId);
   if (!scene || scene.activeCombatId) return null;
   if (!comptoirOuvert(scene) && !vendSousLeManteau(scene) && !contactPresent(scene) && (await listBlocksByTypeForEntities(supabase, [scene.locationId], "price_list")).length === 0) return null;
   if (scene.marchandage?.lieu === scene.locationId && scene.marchandage.jour === scene.time.day) return "deja";
+  if (comprisIci(scene, p.entityId) === "none") return "incompris";
   return { competence: lu.competence, dc: DD_DU_MARCHANDAGE };
 }
 
@@ -432,11 +436,12 @@ export async function rumeurDePrixALArrivee(supabase: TypedClient, p: { worldId:
  */
 export async function negoceApresTour(
   supabase: TypedClient,
-  p: { worldId: string; campaignId: string; callerId: string; entityId: string; text: string; detail: Record<string, unknown>; marchandage: "automatique" | "deja" | null }
+  p: { worldId: string; campaignId: string; callerId: string; entityId: string; text: string; detail: Record<string, unknown>; marchandage: "automatique" | "deja" | "incompris" | null }
 ): Promise<{ facts: string[]; sceneARelire: boolean }> {
   const facts: string[] = [];
   let sceneARelire = false;
   if (p.marchandage === "deja") facts.push(dire({ sorte: "note", texte: "Les prix ont déjà été discutés ici aujourd'hui : ils ne bougeront plus avant demain." }));
+  if (p.marchandage === "incompris") facts.push(dire({ sorte: "note", texte: LANGUES_FR.incompris }));
   if (p.marchandage === "automatique") {
     const fait = await marchander(supabase, { campaignId: p.campaignId, callerId: p.callerId, phrase: p.text, marge: 0 });
     if (fait) {

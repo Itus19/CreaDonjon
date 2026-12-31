@@ -4,6 +4,8 @@ import { ageFromCharacter } from "@/src/core/genealogy/lifeDates";
 import { npcNomme } from "@/src/core/ai/npcAddressed";
 import type { CalendarConfig } from "@/src/core/calendar/types";
 import type { DeedKind } from "@/src/core/reputation/natures";
+import { comprisIci } from "@/src/core/rules/langues";
+import { LANGUES_FR } from "@/src/i18n/languesFr";
 import { HOTES_MAX, sansCoutumes, type CoutumesDuPersonnage } from "@/src/core/rules/coutumesEtat";
 import { sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
 import { amitieDansLaScene, regimeDeLaVie, villeDeLaScene } from "@/src/core/rules/sceneLife";
@@ -218,16 +220,19 @@ async function apprendre(supabase: TypedClient, p: QuiJoue, cityId: string, face
 const MARQUANTES = 4;
 /** Première demande : les quatre plus marquantes, et celles à quoi il manque ; la suivante, le reste et les fêtes. */
 async function direLesCoutumes(supabase: TypedClient, p: TourDeCoutume, v: { cityId: string; ville: SettlementBlockData; loi: ReturnType<typeof loiDeLaVille>; tenue: TenueDuPersonnage; calendrier: CalendarConfig; jour: number; mature: boolean }): Promise<string[]> {
-  const toutes = coutumesMarquantes(v.ville, v.loi);
+  // V4-375 : dans une langue qu'il ne parle pas, il n'en saisit que la moitié ; le reste s'apprend une fois la langue sue.
+  const aMoitie = (comprisIci(p.scene, p.pcEntityId) ?? "fluent") !== "fluent";
+  const moitie = (phrase: string) => (aMoitie ? `${phrase} ${LANGUES_FR.coutumesAMoitie}` : phrase);
+  const toutes = coutumesMarquantes(v.ville, v.loi).filter((_, i) => !aMoitie || i % 2 === 0);
   const manque = manquementsDeLaTenue(v.tenue, v.ville, v.loi).filter((m) => rangDeCran(m.cran) >= rangDeCran("frowned"));
   const dabord = [...toutes.slice(0, MARQUANTES), ...manque.filter((m) => !toutes.slice(0, MARQUANTES).some((t) => t.pratique === m.pratique)).map((m) => ({ pratique: m.pratique, cran: jugementDeLaPratique(m.pratique, v.ville, v.loi) }))];
   const phrases = (liste: typeof toutes) => liste.map((x) => phraseDeLaCoutume(x, v.mature)).join(" ");
   const nouvelles = await apprendre(supabase, p, v.cityId, [...dabord.map((x) => facetteDeLaPratique(x.pratique)), FACETTE_DE_LA_VILLE]);
-  if (nouvelles.length > 0) return [note(`On explique au personnage les coutumes d'ici. ${phrases(dabord)}`)];
+  if (nouvelles.length > 0) return [note(moitie(`On explique au personnage les coutumes d'ici. ${phrases(dabord)}`))];
   const reste = toutes.filter((x) => !dabord.some((d) => d.pratique === x.pratique));
-  await apprendre(supabase, p, v.cityId, [...reste.map((x) => facetteDeLaPratique(x.pratique)), FACETTE_DES_FETES]);
-  const fetes = phraseDesFetesAVenir(prochainesFetes(v.ville, v.calendrier, sceneCalendarDate(v.jour, v.calendrier), 4));
-  return [note(`On en dit davantage au personnage. ${[phrases(reste.length > 0 ? reste : dabord), fetes].filter(Boolean).join(" ")}`)];
+  await apprendre(supabase, p, v.cityId, [...reste.map((x) => facetteDeLaPratique(x.pratique)), ...(aMoitie ? [] : [FACETTE_DES_FETES])]);
+  const fetes = aMoitie ? "" : phraseDesFetesAVenir(prochainesFetes(v.ville, v.calendrier, sceneCalendarDate(v.jour, v.calendrier), 4));
+  return [note(moitie(`On en dit davantage au personnage. ${[phrases(reste.length > 0 ? reste : dabord), fetes].filter(Boolean).join(" ")}`))];
 }
 
 async function faireScandale(supabase: TypedClient, p: TourDeCoutume & { sessionEventId: string }, m: Manquement, presents: string[], esquisses: number): Promise<void> {

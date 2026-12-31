@@ -6,6 +6,7 @@ import {
   blesseSonSujet, bruitsVides, bruitVise, courtIci, DD_DE_LA_MENACE, ddDuBruit, ddDuDementi, dementir, estVrai, etouffer, faitsDesBruits, interetDuBruit, JOURNEES_DE_LA_VOIX, JOURNEES_DU_SILENCE, lancerUnBruit,
   lireLaParole, menace, nomsPropres, parleDeja, refusDeLaVoix, remplacer, sujetDuBruit, sujetTouche, VOIX_DU_GESTE, voixPayee, type Bruit, type Bruits, type FaitTenu, type GesteDeLaParole,
 } from "@/src/core/rules/bruits";
+import { comprisIci } from "@/src/core/rules/langues";
 import { villeDeLaScene as siteDeLaScene, type SceneState } from "@/src/core/rules/scene";
 import { regimeDeLaVie } from "@/src/core/rules/sceneLife";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
@@ -17,6 +18,7 @@ import { loiDeLaVille } from "@/src/core/worldgen/loi";
 import { risqueDeDire } from "@/src/core/worldgen/paroleEnVille";
 import type { Voix } from "@/src/core/worldgen/voix";
 import { BRUIT_FR, ditDeLaRiposte, lignesDesBruits, SOUVENIR_DU_BRUIT, type LigneDeBruit } from "@/src/i18n/bruitsFr";
+import { LANGUES_FR } from "@/src/i18n/languesFr";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { listEntitiesByIds, searchEntitiesInWorld } from "@/src/server/repos/entities";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
@@ -100,6 +102,8 @@ async function projet(supabase: TypedClient, p: { scene: SceneState | null; worl
   }
 
   if (!lu.dit) return non(BRUIT_FR.queDire);
+  // V4-375 : sans langue commune, il faut payer quelqu'un qui le dise.
+  if (lu.geste !== "pay" && comprisIci(scene, p.pcEntityId) === "none") return non(LANGUES_FR.bruitIncompris);
   const voix = lu.geste === "pay" ? voixPayee(p.texte) : VOIX_DU_GESTE[lu.geste];
   const pages = lu.geste === "write" ? [...nomsPropres(lu.dit), ...nomsPropres(p.texte.slice(1))].slice(0, 4) : nomsPropres(lu.dit);
   const noms = new Map((await listEntitiesByIds(supabase, [i.cityId, p.pcEntityId])).map((e) => [e.id, e.name]));

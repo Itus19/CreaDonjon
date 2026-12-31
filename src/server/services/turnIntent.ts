@@ -93,6 +93,7 @@ import { resolveBlockReferences } from "@/src/server/services/referenceChips";
 import { fraisJusquA } from "@/src/core/nature/traque";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import type { CleDeSujet, EchangeDuTour } from "@/src/core/rules/conversation";
+import { comprisIci } from "@/src/core/rules/langues";
 import { charmeeParLaSource, COMPETENCES_SOCIALES, DEMANDES, noterInfluenceRatee, type Demande } from "@/src/core/rules/influence";
 import { cibleDuTestSolo } from "@/src/server/services/rodeurSolo";
 import { marquesDeLaCibleSolo, secondeProie } from "@/src/server/services/rodeurEnCombat";
@@ -1823,6 +1824,14 @@ export async function proposeIntentRequest(
   if (choice.kind === "skill_check" && (COMPETENCES_SOCIALES as readonly string[]).includes(choice.actionId) && target && (await charmeeParLePj(supabase, { campaignId: params.campaignId, pjEntityId: params.entityId, targetId: target.id }))) {
     basis.advantage = combinerTous(basis.advantage ?? choice.advantage, "advantage");
     basis.what = `${basis.what} (${target.label} est sous son charme : avantage)`;
+  }
+  // V4-375 : convaincre des gens dont on ne parle pas la langue se fait avec un désavantage.
+  if (choice.kind === "skill_check" && (COMPETENCES_SOCIALES as readonly string[]).includes(choice.actionId)) {
+    const scene = await getSceneState(supabase, params.campaignId);
+    if (scene && !scene.activeCombatId && comprisIci(scene, params.entityId) === "none") {
+      basis.advantage = combinerTous(basis.advantage ?? choice.advantage, "disadvantage");
+      basis.what = `${basis.what} (on parle ici une langue que ${ctx.entityName} ne comprend pas : désavantage)`;
+    }
   }
   // La Tromperie garde son DD opposé (V3.2-82) ; les autres influences prennent celui de la règle.
   const ddInfluence = influence?.kind === "test" && (params.sujet || !(choice.kind === "skill_check" && choice.actionId === "deception")) ? influence.dd : null;

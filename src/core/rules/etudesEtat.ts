@@ -11,7 +11,8 @@ import { SAVOIRS } from "../worldgen/savoirs";
 const zId = z.string().min(1).max(200);
 const zJour = z.number().int().min(0);
 const zSavoir = z.enum(SAVOIRS);
-export const zLangueEcrite = z.object({ key: zId, name: z.string().min(1).max(200) });
+/** `from` : le peuple dont est né celui qui la parle (V4-375). */
+export const zLangueEcrite = z.object({ key: zId, name: z.string().min(1).max(200), from: zId.optional() });
 export type LangueEcrite = z.infer<typeof zLangueEcrite>;
 
 /** Qui enseigne (§8.8). `neighbours` : ce que tout le monde sait ici. */

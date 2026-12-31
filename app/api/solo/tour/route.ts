@@ -329,7 +329,7 @@ export async function POST(request: NextRequest) {
   // V4-86 : « je marchande » devant un comptoir ou une carte — Persuasion ou Intimidation, un essai par jour et par lieu.
   const marchandage =
     !reponseQuete && !aTerre && ddNegociation === null && campaignId && !parsed.data.corrected && (received.kind === "free" || (received.kind === "skill_check" && received.dc === null))
-      ? await ddPourMarchander(supabase, { campaignId, phrase: parsed.data.text })
+      ? await ddPourMarchander(supabase, { campaignId, entityId: parsed.data.entityId, phrase: parsed.data.text })
       : null;
   // V4-102 : « j'estime la valeur de la cape » — Arcanes ou Histoire, un seul essai par objet.
   const estimation =
@@ -406,7 +406,7 @@ export async function POST(request: NextRequest) {
     choice = { kind: "skill_check", actionId: bruit.competence, targetId: null, advantage: "normal", dc: bruit.dc, bruit: true };
   } else if (competenceNegociation && ddNegociation !== null) {
     choice = { kind: "skill_check", actionId: competenceNegociation, targetId: null, advantage: "normal", dc: ddNegociation };
-  } else if (marchandage === "deja") {
+  } else if (marchandage === "deja" || marchandage === "incompris") {
     choice = { kind: "free" };
   } else if (marchandage !== null) {
     choice = { kind: "skill_check", actionId: marchandage.competence, targetId: null, advantage: "normal", dc: marchandage.dc, marchandage: true };
@@ -598,7 +598,7 @@ export async function POST(request: NextRequest) {
       reponseQuete,
       aTerre: Boolean(aTerre),
       negociation: ddNegociation !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? { marge: 0 } : null,
-      marchandage: marchandage === "deja" ? "deja" : marchandage !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? "automatique" : null,
+      marchandage: marchandage === "deja" || marchandage === "incompris" ? marchandage : marchandage !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? "automatique" : null,
       estimation: estimationSansDe,
       marcheNoir: typeof marcheNoir === "string" ? marcheNoir : marcheNoir !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? "reussie" : null,
       milieu: milieu === null ? null : milieu.issue === "deja" ? { ban: milieu.ban, issue: "deja" } : common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? { ban: milieu.ban, issue: "reussie" } : null,

@@ -40,6 +40,8 @@ import { CLES_DE_TRACES, CRISES, TRACES_MAX } from "../../worldgen/reponses";
 const zId = z.string().min(1).max(120);
 const zStatutLegal = z.number().int().min(0).max(4);
 const zAnnee = z.number().int();
+/** V4-375 — un peuple, par son rang dans `languages.peoples`. */
+const zRangDePeuple = z.number().int().min(0).max(499);
 const zRang = (liste: readonly unknown[]) => z.number().int().min(0).max(liste.length - 1);
 
 /** `[année, État]` : un maître successif ; `null` : la ville est libre. */
@@ -231,6 +233,19 @@ export const zHistoryPresent = z.object({
   speech: z.literal(1).optional(),
   /** V4-271 : le réglage `coutumes` vit dans ce monde : on y voit et on y juge les usages (`societes.md` §1.12). Absent au réglage « discrètes ». */
   customs: z.literal(1).optional(),
+  /**
+   * V4-375 (`specs/societes.md` §1.10) — qui parle quoi : les peuples (`[id, nom, celui dont il est né]`), puis par rang de peuple la langue
+   * de commerce de chaque région, celle de cour de chaque État, celle de culte de chaque religion, et les langues savantes. Absent au réglage « simple ».
+   */
+  languages: z
+    .object({
+      peoples: z.array(z.tuple([zId, z.string().min(1).max(200), zId.nullable()])).max(500),
+      trade: z.array(z.tuple([zId, zRangDePeuple])).max(5_000),
+      courts: z.array(z.tuple([zId, zRangDePeuple])).max(2_000),
+      cults: z.array(z.tuple([z.string().min(1).max(240), zRangDePeuple])).max(1_000),
+      scholarly: z.array(z.tuple([z.string().min(1).max(60), zRangDePeuple])).max(12),
+    })
+    .optional(),
   /** V4-338 : `[État, ce que les trafics versent à sa garde (0 à 10), []]` ou `[ville, 0, les interdits qu'une rafle y a visés depuis moins de dix ans]`. */
   shadows: z.array(z.tuple([zId, z.number().int().min(0).max(10), z.array(z.string().max(200)).max(40)])).max(5_000).optional(),
   /**

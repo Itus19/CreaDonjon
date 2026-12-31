@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import Choix from "./Choix";
+import { CRANS_DE_LANGUES } from "@/src/core/worldgen/parlers";
 import { corpsPermis, CRANS_DE_GUILDE } from "@/src/core/worldgen/guilde";
 import { JEUX_DE_RANGS } from "@/src/core/rules/rangs";
 import { REGLAGES_PAR_DEFAUT, type ReglagesDuMonde as Reglages } from "@/src/core/worldgen/reglagesDuMonde";
@@ -27,6 +28,7 @@ export default function ReglagesDuMonde({ valeurs, onChange, occupe }: { valeurs
       <Choix libelle={t("savoirs.titre")} options={POLITIQUES.map((x) => ({ valeur: x, texte: t(`savoirs.${x}`) }))} actuelle={v.savoirs} aide={t(`savoirs.${v.savoirs}Aide`)} occupe={occupe} onChange={(savoirs) => onChange({ savoirs })} />
       <Choix libelle={t("coutumes.titre")} options={POLITIQUES.map((x) => ({ valeur: x, texte: t(`coutumes.${x}`) }))} actuelle={v.coutumes} aide={t(`coutumes.${v.coutumes}Aide`)} occupe={occupe} onChange={(coutumes) => onChange({ coutumes })} />
       <Choix libelle={t("parole.titre")} options={POLITIQUES.map((x) => ({ valeur: x, texte: t(`parole.${x}`) }))} actuelle={v.parole} aide={t(`parole.${v.parole}Aide`)} occupe={occupe} onChange={(parole) => onChange({ parole })} />
+      <Choix libelle={t("langues.titre")} options={CRANS_DE_LANGUES.map((x) => ({ valeur: x, texte: t(`langues.${x}`) }))} actuelle={v.langues} aide={t(`langues.${v.langues}Aide`)} occupe={occupe} onChange={(langues) => onChange({ langues })} />
       <Choix libelle={t("services.titre")} options={POLITIQUES.map((x) => ({ valeur: x, texte: t(`services.${x}`) }))} actuelle={v.services} aide={t(`services.${v.services}Aide`)} occupe={occupe} onChange={(services) => onChange({ services })} />
       <Choix libelle={t("guilde.titre")} options={CRANS_DE_GUILDE.map((x) => ({ valeur: x, texte: t(`guilde.${x}`) }))} actuelle={v.guilde} aide={t(corpsPermis(v.guilde) && v.diplomatie === "simple" ? "guilde.sansAlliances" : `guilde.${v.guilde}Aide`)} occupe={occupe} onChange={(g) => onChange({ guilde: g })} />
       {v.guilde !== "none" && v.guilde !== "mercenary" && (

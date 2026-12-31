@@ -203,20 +203,20 @@ describe("lotsPourLeRecit", () => {
 describe("marchander", () => {
   it("un seul essai par jour et par lieu ; la réussite baisse les prix d'ici jusqu'au lendemain", async () => {
     const avant = (await lire(base.scene)).comptoir!.lots;
-    expect(await ddPourMarchander(supabase, { campaignId: "c", phrase: "je marchande les prix" })).toEqual({ competence: "persuasion", dc: 15 });
+    expect(await ddPourMarchander(supabase, { campaignId: "c", entityId: "pc", phrase: "je marchande les prix" })).toEqual({ competence: "persuasion", dc: 15 });
     expect(await marchander(supabase, { campaignId: "c", callerId: "u", phrase: "je marchande les prix", marge: 6 })).toMatchObject({ sorte: "marchandage", moyen: { cle: "achat", nom: "belle" }, mesures: { pourcent: 10 }, texte: expect.stringContaining("10 % de moins") });
     const apres = (await lire(base.scene)).comptoir!.lots;
     expect(apres.reduce((s, l) => s + l.priceCp, 0)).toBeLessThan(avant.reduce((s, l) => s + l.priceCp, 0));
-    expect(await ddPourMarchander(supabase, { campaignId: "c", phrase: "je marchande les prix" })).toBe("deja");
+    expect(await ddPourMarchander(supabase, { campaignId: "c", entityId: "pc", phrase: "je marchande les prix" })).toBe("deja");
     const demain = { ...base.scene!, time: { day: 21, hour: 10, minute: 0 } };
     expect((await lire(demain)).comptoir!.lots).toEqual(avant);
   });
 
   it("sans marché, sans marchand ni carte, la phrase suit son cours ; une carte des prix suffit", async () => {
     base.scene = auMarche(10, "v-hornver", "inn");
-    expect(await ddPourMarchander(supabase, { campaignId: "c", phrase: "je marchande" })).toBeNull();
+    expect(await ddPourMarchander(supabase, { campaignId: "c", entityId: "pc", phrase: "je marchande" })).toBeNull();
     base.carteDuLieu = true;
-    expect(await ddPourMarchander(supabase, { campaignId: "c", phrase: "je marchande" })).not.toBeNull();
+    expect(await ddPourMarchander(supabase, { campaignId: "c", entityId: "pc", phrase: "je marchande" })).not.toBeNull();
   });
 });
 
