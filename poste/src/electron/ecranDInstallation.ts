@@ -9,10 +9,12 @@ import { noter, noterErreur } from "./journal";
  * l'app. L'app doit alors être fermée : `poste/aide/EcranInstallation.cs`
  * prend sa place à l'écran, avec la dernière image de l'écran de démarrage.
  *
- * Il tourne depuis le dossier temporaire, jamais depuis celui de l'app :
- * Windows refuserait de remplacer un dossier dont un programme est ouvert.
+ * Il tourne depuis son propre dossier, jamais depuis celui de l'app : Windows
+ * refuserait de remplacer un dossier dont un programme est ouvert. Pas `TEMP` :
+ * l'app rouverte par l'installateur peut en recevoir un autre, et ne
+ * retrouverait pas le témoin à effacer (vu à l'essai Windows).
  */
-const dossier = () => join(app.getPath("temp"), "antre-nous-installation");
+const dossier = () => join(process.env.LOCALAPPDATA ?? app.getPath("temp"), "antre-nous-installation");
 const temoin = () => join(dossier(), "en-cours");
 const ATTENTE_MS = 8000;
 

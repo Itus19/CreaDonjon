@@ -16,7 +16,7 @@ Windows ne remplace pas un programme ouvert. L'app se fermait donc une bonne min
 
 ## Décision
 
-`poste/aide/EcranInstallation.cs`, une dizaine de Ko, sans dépendance ni réseau. L'app photographie son écran de démarrage, copie ce programme dans le dossier temporaire et le lance ; il montre la photo à la même place, avec la barre qui bouge. L'app rouverte efface un fichier témoin, et il se ferme.
+`poste/aide/EcranInstallation.cs`, une dizaine de Ko, sans dépendance ni réseau. L'app photographie son écran de démarrage, copie ce programme dans un dossier à lui (`%LOCALAPPDATA%`) et le lance ; il montre la photo à la même place, avec la barre qui bouge. L'app rouverte efface un fichier témoin, et il se ferme.
 
 ## Conséquences
 

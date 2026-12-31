@@ -76,7 +76,7 @@ sealed class Ecran : Form
     void Avancer()
     {
         if (!File.Exists(temoin) || DateTime.UtcNow - debut > Limite) Close();
-        else Invalidate(barre);
+        else Invalidate(Rectangle.Inflate(barre, 2, 2)); // le lissage déborde d'un pixel, qui laisserait une traînée
     }
 
     protected override void OnPaint(PaintEventArgs e)
