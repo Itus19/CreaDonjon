@@ -95,6 +95,8 @@ const MAIN_KIND_BY_PLACE: Record<OccupantPlaceType, SpaceKind> = {
   workshop: "atelier",
   hermitage: "piece",
   embassy: "piece",
+  bathhouse: "salle-commune",
+  burial_ground: "place",
   smoking_den: "salle-commune",
   gambling_house: "salle-commune",
   brothel: "salle-commune",

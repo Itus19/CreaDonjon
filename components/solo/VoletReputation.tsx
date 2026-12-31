@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import CarteAGestes from "@/components/solo/CarteAGestes";
 import TonLogis from "@/components/solo/TonLogis";
+import type { LigneDeCoutume } from "@/src/i18n/coutumesFr";
 import OngletGuilde from "@/components/solo/OngletGuilde";
 import Tabs, { TabPanel } from "@/components/shared/Tabs";
 import type { VueDeLaGuilde } from "@/src/i18n/guildeFr";
@@ -33,6 +34,7 @@ type TaReputation = {
   /** V4-355 : `null` dans un monde sans guilde : le volet reste d'un seul tenant. */
   guilde: VueDeLaGuilde | null;
   credit: LigneDeCredit[];
+  tenue: LigneDeCoutume[];
 };
 
 type Etat = { statut: "chargement" } | { statut: "erreur" } | { statut: "pret"; donnees: TaReputation };
@@ -50,6 +52,7 @@ export default function VoletReputation({ campaignId }: { campaignId: string }) 
   const tMaison = useTranslations("solo.maison");
   const tMilieux = useTranslations("solo.milieux");
   const tDevoirs = useTranslations("solo.devoirs");
+  const tTenue = useTranslations("solo.tenue");
   const tCredit = useTranslations("solo.credit");
   const tMetier = useTranslations("solo.metier");
   const tGuilde = useTranslations("solo.guilde");
@@ -75,12 +78,13 @@ export default function VoletReputation({ campaignId }: { campaignId: string }) 
 
   if (etat.statut === "chargement") return <p className="text-sm text-ink-muted">{t("chargement")}</p>;
   if (etat.statut === "erreur") return <p className="text-sm text-ink-muted">{t("erreur")}</p>;
-  const { villes, credit, devoirs, travail, maison, logis, milieux, guilde } = etat.donnees;
-  const rien = villes.length === 0 && credit.length === 0 && devoirs.length === 0 && travail.length === 0 && maison.length === 0 && !logis && milieux.length === 0;
+  const { villes, tenue, credit, devoirs, travail, maison, logis, milieux, guilde } = etat.donnees;
+  const rien = villes.length === 0 && tenue.length === 0 && credit.length === 0 && devoirs.length === 0 && travail.length === 0 && maison.length === 0 && !logis && milieux.length === 0;
   const parle = rien ? (
     <p className="text-sm text-ink-muted">{t("vide")}</p>
   ) : (
     <div className="flex flex-col gap-4">
+      <CarteAGestes titre={tTenue("titre")} lignes={tenue} geste={(c) => tTenue(`gestes.${c}`)} />
       <CarteAGestes titre={tDevoirs("titre")} lignes={devoirs} geste={(c) => tDevoirs(`gestes.${c}`)} />
       <CarteAGestes titre={tMetier("titre")} lignes={travail} geste={(c) => tMetier(`gestes.${c}`)} />
       <CarteAGestes titre={tCredit("titre")} lignes={credit} geste={(c) => tCredit(`gestes.${c}`)} />

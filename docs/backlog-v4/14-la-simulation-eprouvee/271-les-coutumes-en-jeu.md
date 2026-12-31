@@ -1,4 +1,4 @@
-# ☐ V4-271 — Les coutumes se voient et se vivent en partie (lignes directrices : Fable) · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-271 — Les coutumes se voient et se vivent en partie (lignes directrices : Fable) · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -25,10 +25,25 @@ Dans l'ordre :
 **Sous-tâches Haiku** : libellés, planche du catalogue.
 
 **Critères d'acceptation**
-- [ ] Dans un pays naturiste, le personnage habillé est remarqué, et dans un pays pudique le personnage nu encourt la peine de la loi (tests du noyau, puis à l'écran).
-- [ ] Le réglage des contenus matures coupé : les mêmes faits, dits sobrement.
-- [ ] Aucune coutume ne se montre en nombre.
+- [x] Dans un pays naturiste, le personnage habillé est remarqué, et dans un pays pudique le personnage nu encourt la peine de la loi (tests du noyau et du tour ; à voir à l'écran dans une vraie partie).
+- [x] Le réglage des contenus matures coupé : les mêmes faits, dits sobrement.
+- [x] Aucune coutume ne se montre en nombre.
 
 **Dépend de.** V4-270.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (31 décembre 2026).
+
+Aucune migration : ce que la ville a vu du personnage vit dans l'état de la scène (champ facultatif `coutumes`), et « Annuler ce tour » le défait ; sa tenue vit dans son équipement et nulle part ailleurs. Au réglage « Coutumes » *discrètes* (défaut), rien ne change.
+
+- **Les règles** (`worldgen/coutumesEnVille.ts`, `rules/tenue.ts`) : la tenue du personnage déduite de son sac ; celle d'une personne présente, jamais pour une personne mineure ou d'âge inconnu ; les fêtes du jour ; à quoi le personnage manque, et ce qui s'ensuit : rien, regards, excuse, scandale, avertissement, peine.
+- **Le tour** (`services/coutumes.ts`) : « Je retire mes vêtements », « Je me couvre la tête », « Je range mes armes » changent l'équipement ; la ville relève un manquement par tour, une fois par jour chacun ; la peine passe par la même justice que l'ombre des lois. Le rite d'hospitalité s'offre, s'accepte, se refuse, et le lien d'hôte garde l'amitié.
+- **Demander les coutumes** : quatre marquantes et celles auxquelles le personnage manque, puis le reste et les fêtes.
+- **Les lieux** (`worldgen/lieuxDesCoutumes.ts`) : étuve, champ des morts (ou columbarium, tour, grève), maison des hôtes, champ clos. Deux sortes de lieux de plus, l'étuve et le lieu des morts ; à l'étuve, seul l'usage du bain juge.
+- **Les fêtes** : dites au premier tour du jour, au récit et à la carte. Un jour chômé, marché et marchands ferment là où vendre est au moins mis au ban ; ailleurs on vend, et cela se remarque. Une carte ne propose pas la bête interdite là où la manger se punit.
+- **L'écran** : la carte « Ta tenue et l'usage » en tête de « Ta réputation » (`CarteAGestes`), et dans le bloc « Ville » du MJ les valeurs en puces, les coutumes par jugement, le portrait, la tenue, les fêtes, ce que la ville a de propre ; le MJ écrit une coutume, un portrait, des fêtes, et ce qu'il écrit l'emporte partout. Pas d'esquisse : les formes existaient.
+
+**Choix maison** (à régler au jeu). Un scandale refroidit de 8 pendant un jour, de 20 pendant sept ; on prévient une heure avant de punir une tenue ou une arme ; un pays ouvert excuse une fois qui n'y habite pas ; l'hôte y gagne 15 d'amitié et en perd 40 à être trahi ; un bâton n'est pas une arme visible ; un lieu de coutume demande cinq cents âmes, sauf celui des morts.
+
+**Écarts.** Le scandale reprend le haut fait `profanation`, avec sa phrase à lui : un genre de plus demandait une migration. La garde ne vient que si la loi connaît un délit ; sinon une coutume « punie » fait scandale. Le lien d'hôte vit dans la partie, pas dans un bloc de relation.
+
+**Limites.** « Vaut pour tout l'État » n'est pas fait : le MJ écrit chaque ville. La foule et l'événement de la ville ne changent pas un jour de fête : la fête est dite, elle n'est pas un événement de `events.ts`. Le premier tour d'un jour chômé, l'étal peut encore paraître ouvert (la fête se lit pendant ce tour). `foreign_tongue` attend V4-287 ; tuer qui se rend, le duel et les trophées ne sont pas jugés ; l'ivresse ne se lit que dans la phrase. Pas encore joué dans une vraie partie.

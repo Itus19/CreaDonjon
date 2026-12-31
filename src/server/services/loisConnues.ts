@@ -5,6 +5,12 @@ import { editsConnus, estUneFacetteDEdit, phraseDeLEdit } from "@/src/core/econo
 import { politiquesDeLaVille, zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { delitsDeLaVille, loiDeLaVille, loisConnues, nomDuDelit, peineEnMots, peinesGroupees } from "@/src/core/worldgen/loi";
 import { phrasesDesUsages, usagesConnus, usagesDeLIntime } from "@/src/core/worldgen/intime";
+import { coutumesVivantes, FACETTE_DE_LA_VILLE, FACETTE_DES_FETES, pratiquesConnues } from "@/src/core/worldgen/coutumesEnVille";
+import { fetesDeLAnnee } from "@/src/core/worldgen/culture/fetes";
+import { singulariteDeLaVille } from "@/src/core/worldgen/culture/singularite";
+import { jugementDeLaPratique } from "@/src/core/worldgen/jugementDesCoutumes";
+import { phraseDeLaCoutume, phraseDesFetesDeLAnnee } from "@/src/i18n/coutumesFr";
+import { phrasesDeLaSingularite } from "@/src/i18n/cultureFr";
 import { axesConnus, axesSinguliers } from "@/src/core/worldgen/parente";
 import { parenteDeLaPage } from "@/src/core/worldgen/parenteEnVille";
 import { phrasesDeLaParente } from "@/src/i18n/parenteFr";
@@ -45,8 +51,9 @@ export async function lireLesLoisConnues(supabase: TypedClient, p: { campaignId:
   const connus = loisConnues(facettes ?? []);
   const usagesSus = usagesConnus(facettes ?? []);
   const axesSus = axesConnus(facettes ?? []);
+  const pratiquesSues = pratiquesConnues(facettes ?? []);
   const unEdit = [...(facettes ?? [])].some(estUneFacetteDEdit);
-  if (connus.length === 0 && !unEdit && usagesSus.length === 0 && axesSus.length === 0) return null;
+  if (connus.length === 0 && !unEdit && usagesSus.length === 0 && axesSus.length === 0 && pratiquesSues.length === 0) return null;
   const [bloc] = await listBlocksByTypeForEntities(supabase, [p.entityId], "settlement");
   const ville = bloc ? zSettlementBlockData.safeParse(bloc.data) : null;
   if (!ville?.success) {
@@ -61,6 +68,13 @@ export async function lireLesLoisConnues(supabase: TypedClient, p: { campaignId:
   const parente = parenteDeLaPage(ville.data);
   const singuliers = parente ? axesSinguliers(parente).filter((a) => axesSus.includes(a)) : [];
   const usages = [...(usagesDeLaVille === null ? [] : phrasesDesUsages(usagesDeLaVille, usagesSus)), ...(parente ? phrasesDeLaParente(parente, singuliers) : [])];
+  // V4-271 : les coutumes apprises, là où elles vivent ; puis ce que la ville a de singulier et ses fêtes, une fois demandés.
+  if (coutumesVivantes(ville.data)) {
+    const sues = new Set(facettes ?? []);
+    usages.push(...pratiquesSues.map((pratique) => phraseDeLaCoutume({ pratique, cran: jugementDeLaPratique(pratique, ville.data) }, false)));
+    if (sues.has(FACETTE_DE_LA_VILLE)) usages.push(...phrasesDeLaSingularite(singulariteDeLaVille(ville.data)));
+    if (sues.has(FACETTE_DES_FETES)) usages.push(...phraseDesFetesDeLAnnee(fetesDeLAnnee(ville.data)));
+  }
   // L'édit appris a pu être levé depuis.
   if (lois.length === 0 && commerce.length === 0 && usages.length === 0) return null;
   return { lois, commerce, usages, resteAApprendre: connus.length < delitsDeLaVille({ peines }).length };

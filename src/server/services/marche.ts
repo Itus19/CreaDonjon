@@ -9,6 +9,8 @@ import { villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
 import { carteDuPays, paysDeLaSemaine, type CarteDuLieu, type PaysDeLaSemaine } from "@/src/core/nature/carteDuPays";
 import { contreeDuSite, type Contree } from "@/src/core/nature/reserve";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
+import { feteDansLaScene } from "@/src/core/rules/sceneLife";
+import { echoppesFermees, servie } from "@/src/core/worldgen/coutumesEnVille";
 import { GAME_SEED_NONE } from "@/src/core/worldgen/gameSeed";
 import { zSettlementBlockData, type SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { prixMultiplie, suitLePays } from "@/src/core/rules/priceList";
@@ -203,7 +205,11 @@ export async function carteDeLaScene(supabase: TypedClient, p: { worldId: string
   const carte = await carteAuMarche(supabase, { worldId: p.worldId, locationId: p.scene.locationId, campaignId: p.campaignId, carte: p.carte, scene: p.scene });
   const facteur = facteurDeLaScene(p.scene, "achat");
   const ferme = p.carte.shop === "market" && !marcheOuvertA(p.scene.time.hour);
-  const offers = ferme ? carte.offers.filter((o) => !o.local) : carte.offers;
+  const ville = p.scene.life?.locationId === p.scene.locationId ? p.scene.life.settlement : null;
+  const fete = feteDansLaScene(p.scene);
+  const chome = p.carte.shop !== undefined && ville !== null && fete !== null && echoppesFermees(ville, [fete]);
+  // V4-271 : un jour chômé ferme l'étal ; et l'on ne sert pas la bête interdite là où la manger se punit.
+  const offers = carte.offers.filter((o) => !((ferme || chome) && o.local) && (ville === null || servie(o.label, ville)));
   return { ...carte, offers: facteur === 1 ? offers : offers.map((o) => ({ ...o, price: prixMultiplie(o.price, facteur) })) };
 }
 

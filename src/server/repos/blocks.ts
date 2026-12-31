@@ -401,7 +401,7 @@ export async function getTonguesForWorld(supabase: TypedClient, worldId: string)
 }
 
 /** Une clé oubliée ici se lit comme « absente » : le réglage paraîtrait revenir à son défaut. */
-const REGLAGES_DU_MONDE = ["politique", "diplomatie", "parente", "guilde", "travail", "savoirs", "services", "ombre", "finances", "parole", "rangs"] as const;
+const REGLAGES_DU_MONDE = ["politique", "diplomatie", "parente", "guilde", "travail", "savoirs", "services", "ombre", "finances", "parole", "rangs", "coutumes"] as const;
 
 /** V4-277 — Les réglages de l'histoire d'un monde généré, sans le reste du bloc : quelques octets. `null` pour un monde sans carte, ou pour qui ne peut pas la lire (RLS). */
 export async function getWorldSettingsRaw(supabase: TypedClient, worldId: string): Promise<Record<(typeof REGLAGES_DU_MONDE)[number], Json | null> | null> {

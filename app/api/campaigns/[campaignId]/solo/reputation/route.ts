@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import type { Locale } from "@/src/i18n/request";
+import { lireTaTenue } from "@/src/server/services/coutumes";
 import { lireCeQueTuDois } from "@/src/server/services/credit";
 import { lireTesDevoirs } from "@/src/server/services/devoirs";
 import { lireTaGuilde } from "@/src/server/services/guildeDuPersonnage";
@@ -36,8 +37,9 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   // V4-342 : ce que le pouvoir lui demande, et ce qu'il a promis.
   // V4-351 : son toit et ce qui se loue ici, là où les prix suivent la ville.
   // V4-335 : ce qu'il doit et ce qu'on lui doit, ardoises comprises.
+  // V4-271 : comment il se montre ici, là où les coutumes vivent.
   // V4-334 : son travail, ou ce qui s'offre ici à qui en cherche.
   // V4-355 : sa place dans la guilde ; `null` dans un monde sans guilde, et l'onglet n'existe pas.
-  const [credit, devoirs, travail, maison, logis, milieux, guilde] = await Promise.all([lireCeQueTuDois(supabase, qui), lireTesDevoirs(supabase, qui), lireTonTravail(supabase, { ...qui, locale: (await getLocale()) as Locale }), lireTaMaison(supabase, qui), lireTonLogis(supabase, qui), lireTesMilieux(supabase, qui), lireTaGuilde(supabase, qui)]);
-  return NextResponse.json({ ...lu, credit, devoirs, travail, maison, logis, milieux, guilde }, { status: 200 });
+  const [tenue, credit, devoirs, travail, maison, logis, milieux, guilde] = await Promise.all([lireTaTenue(supabase, qui), lireCeQueTuDois(supabase, qui), lireTesDevoirs(supabase, qui), lireTonTravail(supabase, { ...qui, locale: (await getLocale()) as Locale }), lireTaMaison(supabase, qui), lireTonLogis(supabase, qui), lireTesMilieux(supabase, qui), lireTaGuilde(supabase, qui)]);
+  return NextResponse.json({ ...lu, tenue, credit, devoirs, travail, maison, logis, milieux, guilde }, { status: 200 });
 }

@@ -29,7 +29,7 @@ import { deriveSeed } from "./seed";
  * tirés du personnel, dans l'ordre (décision 4 de la spec).
  */
 
-export const OCCUPANT_PLACE_TYPES = ["inn", "tavern", "temple", "market", "barracks", "workshop", "hermitage", "smoking_den", "gambling_house", "brothel", "fighting_pit", "embassy"] as const;
+export const OCCUPANT_PLACE_TYPES = ["inn", "tavern", "temple", "market", "barracks", "workshop", "hermitage", "smoking_den", "gambling_house", "brothel", "fighting_pit", "embassy", "bathhouse", "burial_ground"] as const;
 export type OccupantPlaceType = (typeof OCCUPANT_PLACE_TYPES)[number];
 
 export interface OccupantPlace {
@@ -207,6 +207,23 @@ const TEMPLATES: Record<OccupantPlaceType, PlaceTemplate> = {
     regulars: { count: NONE, pool: NO_POOL },
     lodgers: NONE,
     passing: { count: { bourg: 0, ville: 1, capitale: 1 }, pool: [{ key: "messager", share: 1 }] },
+  },
+  // V4-271 — l'étuve : on y vient de toute la ville ; et là où l'on mène ses morts.
+  bathhouse: {
+    kind: "work",
+    head: { trade: "bath_keeper", archetype: "personnel_de_lieu", lives: true },
+    staff: { trade: "bath_staff", archetype: "personnel_de_lieu", max: { modeste: 1, correcte: 1, reputee: 2 } },
+    regulars: { count: { bourg: 2, ville: 3, capitale: 5 }, pool: [{ key: "journalier", share: 2 }, { key: "artisan", share: 2 }, { key: "vieillard", share: 2 }] },
+    lodgers: NONE,
+    passing: { count: { bourg: 0, ville: 1, capitale: 2 }, pool: [{ key: "marchand_ambulant", share: 1 }] },
+  },
+  burial_ground: {
+    kind: "work",
+    head: { trade: "gravekeeper", archetype: "personnel_de_lieu", lives: true },
+    staff: null,
+    regulars: { count: NONE, pool: NO_POOL },
+    lodgers: NONE,
+    passing: { count: NONE, pool: NO_POOL },
   },
   // V4-217 — les lieux du vice : on y passe ses soirées comme à la taverne.
   smoking_den: {

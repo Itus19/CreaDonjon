@@ -2655,6 +2655,10 @@
       "titre": "Your duties",
       "gestes": { "payer": "Pay", "travailler": "Do the days", "servir": "Report for duty", "remplacant": "Pay someone in your place", "quitter": "Leave", "engager": "Enlist" }
     },
+    "tenue": {
+      "titre": "Your dress and local custom",
+      "gestes": { "undress": "Undress", "lighten": "Dress lightly", "dress": "Get dressed", "cover_head": "Cover your head", "veil": "Veil yourself", "bare_head": "Bare your head", "sheathe": "Put weapons away", "arm": "Take weapons back", "ask": "Ask about customs", "accept_rite": "Accept", "decline_rite": "Decline" }
+    },
     "credit": {
       "titre": "What you owe",
       "gestes": { "rendre": "Pay back", "demander": "Ask who lends" }
@@ -4405,6 +4409,24 @@
       "institutions": "Institutions",
       "commerce": "Trade",
       "commerceLibre": "The State leaves trade free.",
+      "valeurs": "Values",
+      "coutumes": "Customs",
+      "portrait": "Portrait",
+      "tenue": "Dress",
+      "fetes": "Feasts",
+      "singularite": "What sets it apart",
+      "coutumesAide": "What is written here overrides history everywhere in play. The rest follows the town's values.",
+      "pratique": "Practice",
+      "jugement": "Judgement",
+      "ajouterCoutume": "Write a custom",
+      "portraitSelonLHistoire": "As history has it",
+      "portraitAucun": "No portrait",
+      "feteNom": "Feast name",
+      "feteMois": "Month",
+      "feteJour": "Day",
+      "feteDuree": "Length (days)",
+      "feteSansNom": "New feast",
+      "ajouterFete": "Add a feast",
       "commerceLibreMj": "Nothing is regulated here, whatever the State decides.",
       "politique": "Policy",
       "denree": "Goods",
@@ -6408,6 +6430,13 @@
         "simpleAide": "Every state earns the same income, pays the same army and saves the rest.",
         "alive": "Alive",
         "aliveAide": "Who pays taxes, who collects them and who bears arms depend on each state. Power spends for the people it listens to; when its coffers are empty it cuts, and an unpaid army mutinies."
+      },
+      "coutumes": {
+        "titre": "Customs",
+        "simple": "Discreet",
+        "simpleAide": "Each town has its ways and laws, but nobody judges what your character wears or does.",
+        "alive": "Alive",
+        "aliveAide": "You see how people dress and what they celebrate. Breaking a custom draws looks, a scandal or the guard, depending on the town."
       },
       "parole": {
         "titre": "Speech",

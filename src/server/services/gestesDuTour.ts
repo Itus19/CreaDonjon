@@ -149,7 +149,7 @@ export async function retenirLesGestes(supabase: TypedClient, p: ParamsDesGestes
   const faits = gestes.flatMap((g) => (g.hautFait ? [{ ...g.hautFait, victimeTemoin: true }] : []));
   await ecrireHautsFaits(supabase, ou, faits);
   await servirUneIntrigue(supabase, p, gestes);
-  return { gestes: gestes.length, actes: faits.map((f) => ({ kind: f.kind, gravity: f.gravity, temoins: nombreDeTemoins(ou, f) })) };
+  return { gestes: gestes.length, actes: faits.map((f) => ({ kind: f.kind, gravity: f.gravity, temoins: nombreDeTemoins(ou, f), victimId: f.victimId })) };
 }
 
 /**

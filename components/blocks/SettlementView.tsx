@@ -2,6 +2,13 @@ import { phraseDeLaDepense, phraseDeLImpot, phraseDesArmesIci } from "@/src/i18n
 import { phraseDuSecours, phraseDuTravail } from "@/src/i18n/travailFr";
 import { travailDeLaPage } from "@/src/core/worldgen/travailEnVille";
 import { direLaFoi, direLesEcarts } from "@/src/core/worldgen/courants";
+import { coutumesParCran, coutumesVivantes } from "@/src/core/worldgen/coutumesEnVille";
+import { fetesDeLAnnee } from "@/src/core/worldgen/culture/fetes";
+import { singulariteDeLaVille } from "@/src/core/worldgen/culture/singularite";
+import { tenueDeLaVille } from "@/src/core/worldgen/culture/tenue";
+import { portraitsDe } from "@/src/core/worldgen/portraits";
+import { CRAN_FR, phraseDeLaTenueDIci, phrasesDesFetesUneAUne, PRATIQUE_FR, traitsDesValeurs } from "@/src/i18n/coutumesFr";
+import { phrasesDeLaSingularite, PORTRAIT_FR } from "@/src/i18n/cultureFr";
 import { useTranslations } from "next-intl";
 import { phraseDuTrone, phraseDuTrouble } from "@/src/core/worldgen/succession";
 import { NOM_DE_RESSOURCE, RUINES_DE_TERRE } from "@/src/core/worldgen/milieu";
@@ -35,6 +42,7 @@ import { politiquesDeLaVille, type SettlementBlockData, type SettlementShare } f
  * V4-49 : ses usages des couples et des unions, une phrase par ligne.
  * V4-39 : ce qui frappe dans ses classes, puis ses institutions, une ligne chacune, avec leur origine et leur poids en mots.
  * V4-279 : les pactes de son pays et les corps qu'on y trouve, une ligne chacun.
+ * V4-271 : là où les coutumes vivent, ses valeurs en puces, ses coutumes groupées par jugement, son portrait, sa tenue, ses fêtes et ce qu'elle a de propre.
  * V4-47 : ses peines, une ligne par peine, puis sa garde.
  */
 export default function SettlementView({ data }: { data: SettlementBlockData }) {
@@ -80,6 +88,18 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
   const parente = parenteDeLaPage(data);
   const familles = parente ? phrasesDeLaParente(parente, axesSinguliers(parente)) : [];
   const loi = loiDeLaVille(data);
+  // V4-271 : ses coutumes, là où elles vivent ; ce que le MJ a écrit y est déjà.
+  const vivantes = coutumesVivantes(data);
+  const valeurs = vivantes ? traitsDesValeurs(data.history_present?.values ?? []) : [];
+  const portraits = vivantes ? portraitsDe(data) : [];
+  const vecu = vivantes
+    ? [
+        { libelle: t("portrait"), textes: portraits.length > 0 ? [`Une ville ${portraits.map((p) => PORTRAIT_FR[p]).join(", ")}.`] : [] },
+        { libelle: t("tenue"), textes: [phraseDeLaTenueDIci(tenueDeLaVille(data), true)] },
+        { libelle: t("fetes"), textes: phrasesDesFetesUneAUne(fetesDeLAnnee(data)) },
+        { libelle: t("singularite"), textes: phrasesDeLaSingularite(singulariteDeLaVille(data)) },
+      ].filter((x) => x.textes.length > 0)
+    : [];
   const violence = violenceDeLaVille(data, null, loi);
   const commerce = politiquesDeLaVille(data);
   const fois = data.history_present?.faiths ?? [];
@@ -133,6 +153,46 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
           </dd>
         </div>
       )}
+      {valeurs.length > 0 && (
+        <div className="contents">
+          <dt className={libelle}>{t("valeurs")}</dt>
+          <dd className="flex flex-wrap items-center gap-1.5">
+            {valeurs.map((v) => (
+              <span key={v.mot} className={`rounded-full border px-2 py-0.5 text-xs ${v.fort ? "border-accent/60 text-accent" : "border-edge text-ink-soft"}`}>
+                {v.mot}
+              </span>
+            ))}
+          </dd>
+        </div>
+      )}
+      {vivantes && (
+        <div className="contents">
+          <dt className={libelle}>{t("coutumes")}</dt>
+          <dd>
+            <ul className="space-y-0.5">
+              {coutumesParCran(data, loi).map(({ cran, pratiques }) => (
+                <li key={cran} className="text-ink">
+                  {pratiques.map((p) => PRATIQUE_FR[p]).join(", ")} <span className="text-ink-muted">· {CRAN_FR[cran]}</span>
+                </li>
+              ))}
+            </ul>
+          </dd>
+        </div>
+      )}
+      {vecu.map((x) => (
+        <div key={x.libelle} className="contents">
+          <dt className={libelle}>{x.libelle}</dt>
+          <dd>
+            <ul className="space-y-0.5">
+              {x.textes.map((texte) => (
+                <li key={texte} className="text-ink">
+                  {texte}
+                </li>
+              ))}
+            </ul>
+          </dd>
+        </div>
+      ))}
       <div className="contents">
         <dt className={libelle}>{t("peines")}</dt>
         <dd>

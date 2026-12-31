@@ -155,6 +155,7 @@ import { laMimiqueSeRevele } from "@/src/server/services/mimiqueSolo";
 import { lAppatSeReferme } from "@/src/server/services/appatSolo";
 import { suivreLIntime } from "@/src/server/services/intime";
 import { repondreAuPouvoir, vivreSesDevoirs } from "@/src/server/services/devoirs";
+import { vivreLesCoutumes } from "@/src/server/services/coutumes";
 import { repondreAuCredit, vivreSesPrets } from "@/src/server/services/credit";
 import { repondreAuTravail, vivreDeSonTravail } from "@/src/server/services/metier";
 import { repondrePourLaMaison, vivreEnMaison } from "@/src/server/services/maisonDuPersonnage";
@@ -394,6 +395,14 @@ function rubriqueAchetee(trade: unknown): PriceListGroup | null {
   const t = trade as { direction?: unknown; status?: unknown; group?: unknown };
   if (t.direction !== "buy" || t.status === "short") return null;
   return PRICE_LIST_GROUPS.find((g) => g === t.group) ?? null;
+}
+
+/** V4-271 — l'achat ou la vente conclus ce tour, ou `null` : un jour chômé, faire affaire se remarque. */
+function echangeConclu(trade: unknown): { groupe: string | null; article: string } | null {
+  if (typeof trade !== "object" || trade === null) return null;
+  const t = trade as { direction?: unknown; status?: unknown; group?: unknown; label?: unknown };
+  if ((t.direction !== "buy" && t.direction !== "sell") || t.status === "short") return null;
+  return { groupe: typeof t.group === "string" ? t.group : null, article: typeof t.label === "string" ? t.label : "" };
 }
 
 /** V4-97 — le prix d'une nuit à l'auberge payée ce tour (retirée du train de vie du jour), 0 sinon. */
@@ -1174,6 +1183,8 @@ async function appliquerLeTour(
   // V3.2-166 (ADR 0136) — un coup du personnage qui met quelqu'un à terre devient un haut fait, que les présents ont vu.
   // Best-effort : le tour est déjà joué ; une ligne de plus lue seulement quand quelqu'un tombe.
   const actesVus: ActeVu[] = [];
+  // V4-271 : une ville vient d'apprendre qu'il ne rend pas ce qu'il doit.
+  let defautDeCredit = false;
   if (scene && record.eventId) {
     const coups = applied.changes.flatMap((c) => (c.kind === "hp" ? [{ who: c.who, from: c.from.current, to: c.to.current }] : []));
     try {
@@ -1190,7 +1201,7 @@ async function appliquerLeTour(
         anonymousWitnesses: esquissesIci(scene).length,
       };
       const faits = await releverLesCoups(supabase, ou, { combatId, agresseurId: scene.combatMinds?.agresseurId ?? null, coups });
-      actesVus.push(...faits.map((f) => ({ kind: f.kind, gravity: f.gravity, temoins: nombreDeTemoins(ou, f) })));
+      actesVus.push(...faits.map((f) => ({ kind: f.kind, gravity: f.gravity, temoins: nombreDeTemoins(ou, f), victimId: f.victimId })));
     } catch (erreur) {
       console.error("Haut fait du coup impossible à retenir", erreur);
     }
@@ -1663,6 +1674,7 @@ async function appliquerLeTour(
         faitsDeLaVie = [...faitsDeLaVie, ...travail.faits];
         // V4-335 — les échéances des prêts, une fois la journée payée.
         const prets = await vivreSesPrets(supabase, { scene, campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, pcName: ctx.entityName, callerId: params.callerId, sessionEventId: record.eventId ?? null, fiche: ctx });
+        defautDeCredit = (prets.scene.credits?.[params.entityId]?.marques.length ?? 0) > (scene.credits?.[params.entityId]?.marques.length ?? 0);
         scene = prets.scene;
         faitsDeLaVie = [...faitsDeLaVie, ...prets.faits];
       } catch (e) {
@@ -1990,6 +2002,16 @@ async function appliquerLeTour(
       } catch (e) {
         // Le tour passe d'abord : la demande restera sans réponse du moteur, le récit la verra comme une parole.
         console.error("Intime du lieu non suivi", e);
+      }
+      // V4-271 — les coutumes du lieu : sa tenue, ce qu'il fait contre l'usage, l'hospitalité qu'on lui offre.
+      try {
+        const sort = record.detail.fizzled || record.detail.countered ? null : ((record.detail.spell as { key?: string } | undefined)?.key ?? null);
+        const coutumes = await vivreLesCoutumes(supabase, { campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, pcName: ctx.entityName, callerId: params.callerId, sessionEventId: record.eventId ?? null, scene, texte: params.text, fiche: ctx, sort, echange: echangeConclu(record.detail.trade), victimes: actesVus.map((a) => ({ id: a.victimId ?? null, kind: a.kind })), defaut: defautDeCredit });
+        scene = coutumes.scene;
+        faitsDeLaJustice.push(...coutumes.faits);
+      } catch (e) {
+        // Le tour passe d'abord : l'usage bafoué se relèvera au prochain.
+        console.error("Coutumes du lieu non suivies", e);
       }
     }
     await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });

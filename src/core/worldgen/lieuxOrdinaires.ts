@@ -3,6 +3,7 @@ import type { InfoboxBlockData } from "../schemas/blocks/infobox";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import { direLaFoi, type FoiDeVille } from "./courants";
 import { lireLaFoi } from "./lieuxDeCulte";
+import { lieuxDesCoutumes, type LieuDeCoutume } from "./lieuxDesCoutumes";
 import { lieuxDesPactes } from "./diplomatieEnVille";
 import { formeDeLaMaison } from "./guilde";
 import type { OccupantPlaceType } from "./occupants";
@@ -22,13 +23,15 @@ import { deriveSeed } from "./seed";
  * V4-279 : une ambassade par pays lié à celui de la capitale, et la maison d'une
  * ligue, d'une compagnie, d'un ordre ou d'une confrérie (`diplomatieEnVille.ts`).
  *
+ * V4-271 : là où les coutumes vivent, les lieux qui en naissent (`lieuxDesCoutumes.ts`).
+ *
  * Module PUR.
  */
 
 const GENRES = ["inn", "tavern", "market", "temple", "workshop", "barracks"] as const satisfies readonly OccupantPlaceType[];
 export type GenreDeLieuOrdinaire = (typeof GENRES)[number];
 /** Ceux qui se tirent du rang de la ville, et ceux que lui valent ses pactes. */
-type GenreDeLieu = GenreDeLieuOrdinaire | "embassy";
+type GenreDeLieu = GenreDeLieuOrdinaire | "embassy" | LieuDeCoutume["type"];
 
 export interface LieuOrdinaire {
   type: GenreDeLieu;
@@ -109,7 +112,7 @@ export function lieuxOrdinaires(ville: SettlementBlockData): LieuOrdinaire[] {
     return type === "temple" && lieux.length > 0 ? [...lieux, ...lesChapelles(ville.seed, chapelles, tous, m.length, premier)] : lieux;
   });
   const desPactes = lieuxDesPactes(ville.history_present?.diplomacy);
-  return [...deTous, ...desPactes, ...laMaisonDAventure(ville).filter((m) => !desPactes.some((l) => l.name === m.name))];
+  return [...deTous, ...desPactes, ...laMaisonDAventure(ville).filter((m) => !desPactes.some((l) => l.name === m.name)), ...lieuxDesCoutumes(ville)];
 }
 
 /** V4-355 — la maison de la guilde d'aventure : le même lieu, qu'un corps la tienne ou qu'elle soit seule. Un panneau n'est pas un lieu : il est cloué chez d'autres. */

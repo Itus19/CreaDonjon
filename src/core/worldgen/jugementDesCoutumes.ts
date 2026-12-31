@@ -93,6 +93,8 @@ function cranDeLaServitude(ville: SettlementBlockData): Cran {
  * la ville quand l'appelant l'a déjà (elle se recalcule sinon).
  */
 export function jugementDeLaPratique(pratique: Pratique, ville: SettlementBlockData, loi?: LoiDeLaVille): Cran {
+  const ecrit = ville.customs?.crans?.[pratique];
+  if (ecrit) return ecrit;
   const def: PratiqueDef = PRATIQUES[pratique];
   const ailleurs = def.ailleurs;
   if (!ailleurs) return jugementPropre(pratique, ville);
