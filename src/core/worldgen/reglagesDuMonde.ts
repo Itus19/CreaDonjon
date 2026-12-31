@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CRANS_DE_COUTUMES } from "./coutumes";
 import { CRANS_DE_FINANCES } from "./finances";
 import { JEUX_DE_RANGS } from "../rules/rangs";
 import { CRANS_DE_GUILDE } from "./guilde";
@@ -31,10 +32,12 @@ export const zReglagesDuMonde = z.object({
   parole: z.enum(CRANS_DE_PAROLE).optional(),
   /** V4-355 — comment on y nomme les rangs de la guilde ; ne change rien à l'histoire. */
   rangs: z.enum(JEUX_DE_RANGS).optional(),
+  /** V4-271 — les coutumes en partie : `simple` (discrètes), `alive` (vivantes). */
+  coutumes: z.enum(CRANS_DE_COUTUMES).optional(),
 });
 export type ReglagesDuMonde = z.infer<typeof zReglagesDuMonde>;
 
-export const REGLAGES_PAR_DEFAUT = { politique: "simple", diplomatie: "simple", parente: "simple", guilde: "none", ombre: "simple", travail: "simple", savoirs: "simple", services: "simple", finances: "simple", parole: "simple", rangs: "letters" } as const satisfies Required<ReglagesDuMonde>;
+export const REGLAGES_PAR_DEFAUT = { politique: "simple", diplomatie: "simple", parente: "simple", guilde: "none", ombre: "simple", travail: "simple", savoirs: "simple", services: "simple", finances: "simple", parole: "simple", rangs: "letters", coutumes: "simple" } as const satisfies Required<ReglagesDuMonde>;
 
 /** Le monde avec ces réglages ; un réglage absent garde la valeur du monde. */
 export function avecLesReglages(world: AbstractWorld, r: ReglagesDuMonde | undefined): AbstractWorld {

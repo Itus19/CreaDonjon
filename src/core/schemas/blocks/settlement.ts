@@ -1,5 +1,6 @@
 import { zSocietePresente } from "../../worldgen/societe";
 import { zLabourEcrit, zSecteurPresent } from "../../worldgen/travail";
+import { zCoutumesEcrites } from "../../worldgen/coutumesEcrites";
 import { zValues } from "../../worldgen/valeurs";
 import { zServitudePresente } from "../../worldgen/servitude";
 import { avecLaLoiDesDrogues, zPolitiquesDuLieu, type PolitiqueDuLieu } from "../../economie/politiques";
@@ -158,6 +159,8 @@ export const zSettlementHistoryPresent = z.object({
   knowledge: z.literal(1).optional(),
   /** V4-346 : le réglage `parole` vit dans ce monde (`societes.md` §9.3). Absent au réglage « simple ». */
   speech: z.literal(1).optional(),
+  /** V4-271 : le réglage `coutumes` vit dans ce monde : on y voit et on y juge les usages (`societes.md` §1.12). Absent au réglage « discrètes ». */
+  customs: z.literal(1).optional(),
   /** V4-342 : ce que son État prend, qui porte ses armes, ce qu'il paie ; jamais un trésor. Absent au réglage « simple », et d'une ville libre. */
   finances: zFinancesDeVille.optional(),
   /** V4-334 : comment on travaille ici, le secteur qui pèse le plus d'abord (`worldgen/travailEnVille.ts`). Absent au réglage « simple ». */
@@ -196,6 +199,8 @@ export const zSettlementBlockData = z.object({
   kinship: zParenteEcrite.optional(),
   /** V4-332 : le régime de travail écrit à la main par le MJ, par secteur ; chaque axe écrit l'emporte, les autres se déduisent d'après lui. */
   labour: zLabourEcrit.optional(),
+  /** V4-271 : les coutumes, les fêtes et le portrait écrits à la main par le MJ ; ils l'emportent partout sur le calcul. */
+  customs: zCoutumesEcrites.optional(),
   peoples: z.array(zSettlementShare).max(32).refine(uniqueKeys, "Un peuple apparaît deux fois").default([]),
   trades: z.array(zSettlementShare).max(64).refine(uniqueKeys, "Un métier apparaît deux fois").default([]),
   /**

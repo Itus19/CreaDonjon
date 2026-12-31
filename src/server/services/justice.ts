@@ -29,6 +29,8 @@ export interface ActeVu {
   kind: DeedKind;
   gravity: DeedGravity;
   temoins: number;
+  /** V4-271 : à qui il l'a fait, quand on le sait : nuire à son hôte se juge à part. */
+  victimId?: string | null;
 }
 
 interface QuiEtOu {

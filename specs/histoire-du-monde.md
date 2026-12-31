@@ -1356,7 +1356,7 @@ La lignée la plus nombreuse d'une ville compte en moyenne 63 % de ses gens. L'h
 
 ## 31. La table des couches : ce qu'on en voit en jeu (V4-263, 30 décembre)
 
-*Écrit par Fable d'après la lecture du code et une recherche des lecteurs de chaque champ du présent, le 30 décembre. La colonne « en cent jours » attend le relevé du banc de partie entière (V4-262) : jusque-là, les verdicts sont ceux de la lecture, pas de la mesure.*
+*Écrit par Fable d'après la lecture du code et une recherche des lecteurs de chaque champ du présent, le 30 décembre. Le relevé du banc de partie entière (V4-262) est reporté au §31.6 : les verdicts du §31.2 sont ceux de la lecture, le §31.6 dit ce que la mesure en confirme.*
 
 Une couche qui ne change rien de perceptible coûte du réglage et du poids sans rendre le monde plus vrai pour qui joue (`docs/audit/2026-12-30-moteur-de-simulation.md` §5.1). Cette table dit, pour chacune des vingt-quatre couches de `COUCHES`, ce qu'elle laisse au présent, qui le lit, et ce que la personne qui joue en perçoit.
 
@@ -1397,7 +1397,7 @@ Une couche qui ne change rien de perceptible coûte du réglage et du poids sans
 
 ### 31.3 Ce que la lecture apprend
 
-- **Aucune couche n'est muette.** Toutes ont un lecteur hors de la simulation. La recommandation est donc de **n'en sortir aucune** du pas d'après le présent : il n'y a pas de carte à poser pour ce choix. Le relevé de V4-262 pourra le contredire : une couche lue par le code mais qui ne produit rien en cent jours de jeu sera rouverte ici.
+- **Aucune couche n'est muette.** Toutes ont un lecteur hors de la simulation. La recommandation est donc de **n'en sortir aucune** du pas d'après le présent : il n'y a pas de carte à poser pour ce choix. Le relevé de V4-262 ne le contredit pas (§31.6).
 - **Quatre couches n'arrivaient que par le récit** au relevé de V4-263 : `terres` (branchée, V4-327), `regnes` (branchée, V4-325), `religions` (hors pèlerins) et `courants` (branchées, V4-326). Elles pèsent sur l'histoire, mais en partie elles dépendent d'un modèle. C'est là qu'est le travail.
 - **Le bloc « Ville » du MJ et la frise ne comptent pas** comme « se voit » en solo : la personne qui joue n'a pas le bloc du MJ, et la frise dit le passé. Ils comptent à la table d'un MJ humain.
 - **Beaucoup de « se voit » sont indirects** (`politique`, `violences`, `reponses`) : la couche déplace une fréquence ou un seuil, et rien ne dit à la personne qui joue pourquoi. La raison donnée avec un prix (`prix.ts`) est le bon modèle : un effet, et sa cause en une phrase. La plume du moteur (thème 15) généralise ce canal.
@@ -1417,6 +1417,34 @@ Les fêtes de la foi (`specs/societes.md` §1.9) donneront aux religions un seco
 ### 31.5 La règle pour la suite
 
 Toute conception du thème 14 dit, pour chaque fait nouveau, lequel de ces canaux le porte : **une décision du moteur**, **un écran**, **un événement de la ville**, **une nouvelle**, **un fait pour la plume**, ou **le récit seul**. Un fait qui n'a que le récit seul est signalé comme tel, et ne se code pas avant d'avoir un autre canal.
+
+### 31.6 Ce que le relevé des cent jours en dit (31 décembre)
+
+Le banc a joué cent jours sur Anteau (`docs/historique/2026-12-30-banc-de-partie.md`) : une graine, un guerrier, une petite ville, au cran « sans récit ». Il compte les phrases qui **nomment** une couche ; une couche qui déplace un tirage sans se nommer compte zéro. Il date d'avant V4-325 à V4-327, V4-363 et les branchements en jeu du thème 14.
+
+| Couche | Phrases en cent jours | Dès le jour | Ce que cela dit |
+|---|---|---|---|
+| `economie` | 69 | 1 | confirmé |
+| `routes` | 17 | 9 | confirmé |
+| `edits` | 10, toujours la même | 9 | confirmé ; peu varié |
+| `nature` | 9 | 45 | confirmé |
+| `guerres` | 8 | 13 | confirmé |
+| `regnes` | 8 | 13 | confirmé, avant même V4-325 |
+| `politique` | 6, toujours la même | 13 | confirmé, de loin |
+| `religions` | 5, toujours la même | 16 | confirmé, avant V4-326 |
+| `population` | 3 | 1 | sous-compté : les présents en viennent, rangés sous « la ville au présent » |
+| `societe`, `catastrophes`, `bandes` | 1 chacune | 20, 24, 74 | rare |
+| `climat` | 0 | — | agit sans se nommer : la météo du jour, rangée sous « les mots eux-mêmes » |
+| `violences`, `reponses` | 0 | — | agissent sans se nommer : la fréquence des événements, les peines. Se lisent en demandant les lois, ce que le script ne fait pas |
+| `recoltes`, `monnaie` | 0 | — | attendent leur occasion : une disette, une monnaie affaiblie. La ville du script n'en avait pas |
+| `vice`, `servitude`, `puissances` | 0 | — | attendent qu'on aille les voir : un lieu du vice, un marché, une terre marquée. Le script n'y va pas |
+| `moeurs` | 0 | — | ne se disait que si l'on demandait ; depuis V4-271, la tenue, les regards et les fêtes la montrent sans qu'on demande, là où les coutumes vivent |
+| `terres`, `courants` | 0 | — | le relevé date d'avant leur branchement (V4-327, V4-326) |
+| `convergence` | 0 | — | par construction |
+
+**Verdict.** Aucune couche n'est à sortir du pas d'après le présent : les onze qui n'ont rien montré (hors `convergence`) ont toutes un canal sans modèle, et le relevé dit pourquoi il n'a pas servi. Mais les couches nommées font moins de 2 % des phrases : **le monde pèse plus qu'il ne se dit**. La suite est de dire la cause avec l'effet, comme un prix dit sa raison ; c'est le travail de la plume (thème 15), pas d'une couche de plus.
+
+**À refaire.** Au prochain passage du banc : plusieurs graines, une ville plus grande, et un script qui demande les lois et les coutumes, entre dans un lieu du vice et change de pays. Une couche encore à zéro alors qu'on est allé la chercher sera rouverte.
 
 ---
 

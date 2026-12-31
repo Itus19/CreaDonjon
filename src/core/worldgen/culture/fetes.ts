@@ -1,3 +1,4 @@
+import { GESTES_DE_FETE } from "./gestesDeFete";
 import type { CalendarConfig } from "../../calendar/types";
 import type { SettlementBlockData } from "../../schemas/blocks/settlement";
 import { semaineDeLAssemblee } from "../politiqueEnVille";
@@ -16,7 +17,7 @@ import { graineDuPeuple, tirerPlusieurs, unAlea, v0 } from "./tirage";
 
 export const GENRES_DE_FETE = ["longest_night", "longest_day", "sowing", "harvest", "dead_day", "faith", "fast", "games", "contest", "inverted", "rest_day", "remembrance", "fair", "assembly"] as const;
 export type GenreDeFete = (typeof GENRES_DE_FETE)[number];
-export const GESTES_DE_FETE = ["rest", "fast", "drink", "dance", "mask", "bathe", "visit_dead", "joust", "market", "fires", "welcome"] as const;
+export { GESTES_DE_FETE };
 export type GesteDeFete = (typeof GESTES_DE_FETE)[number];
 
 type Saison = "longest_night" | "longest_day" | "sowing" | "harvest";
@@ -31,11 +32,13 @@ export interface Fete {
   jourDeLaSemaine?: number;
   duree: number;
   gestes: GesteDeFete[];
+  /** V4-271 : le nom écrit par le MJ, pour une fête à lui. */
+  nom?: string;
   /** La foi qui la célèbre, pour une fête de la foi : la même partout où on la prie. */
   foi?: string;
 }
 
-type VilleDeFetes = Pick<SettlementBlockData, "seed" | "history_present">;
+type VilleDeFetes = Pick<SettlementBlockData, "seed" | "history_present"> & Pick<Partial<SettlementBlockData>, "customs">;
 
 /** Le jour de l'année (0 à L − 1) en `{ mois, jour }`. */
 function versLaDate(cal: Pick<CalendarConfig, "months">, jourDeLAn: number): { mois: number; jour: number } {
@@ -120,5 +123,7 @@ export function fetesDeLAnnee(ville: VilleDeFetes, calendrier?: Pick<CalendarCon
   // V4-277 : là où l'on vote ou s'assemble, un jour y est voué.
   const assemblee = semaineDeLAssemblee(ville.seed, ville.history_present?.politics);
   if (assemblee !== null) ajouter("assembly", (assemblee / 52) * longueur, 1);
+  // V4-271 : et celles que le MJ a écrites.
+  for (const f of ville.customs?.fetes ?? []) fetes.push({ genre: "fair", motif: null, nom: f.nom, jour: { mois: f.mois, jour: f.jour }, duree: f.duree, gestes: [...f.gestes] });
   return fetes;
 }

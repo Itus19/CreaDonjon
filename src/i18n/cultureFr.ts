@@ -62,7 +62,7 @@ const FORME_DU_NOM: Record<GenreDeFete, string> = {
 };
 /** Le Jour des morts et le Jour du souvenir se nomment seuls, les autres prennent leur motif. */
 const SANS_MOTIF: ReadonlySet<GenreDeFete> = new Set(["dead_day", "rest_day", "remembrance", "assembly"]);
-export const nomDeLaFete = (f: Pick<Fete, "genre" | "motif">): string => (SANS_MOTIF.has(f.genre) || f.motif === null ? FORME_DU_NOM[f.genre] : `${FORME_DU_NOM[f.genre]} ${MOTIF_DANS_UN_NOM[f.motif]}`);
+export const nomDeLaFete = (f: Pick<Fete, "genre" | "motif" | "nom">): string => f.nom ?? (SANS_MOTIF.has(f.genre) || f.motif === null ? FORME_DU_NOM[f.genre] : `${FORME_DU_NOM[f.genre]} ${MOTIF_DANS_UN_NOM[f.motif]}`);
 
 export const GESTE_DE_FETE_FR: Record<GesteDeFete, string> = {
   rest: "on chôme", fast: "on jeûne", drink: "on boit", dance: "on danse", mask: "on se masque", bathe: "on se baigne", visit_dead: "on visite ses morts",

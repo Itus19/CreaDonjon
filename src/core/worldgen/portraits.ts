@@ -1,3 +1,4 @@
+import { PORTRAITS, type Portrait } from "./nomsDesPortraits";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import { porteSesValeurs, rangDeCran, type Cran, type Pratique } from "./coutumes";
 import { fetesDeLAnnee } from "./culture/fetes";
@@ -13,11 +14,8 @@ import { NB_NOUVELLES_VALEURS, NB_VALEURS, rangDeValeur, valeurDe, type Valeur }
  * a aucun. Module PUR.
  */
 
-export const PORTRAITS = [
-  "naturist", "modest", "ascetic", "festive", "devout", "oathbound", "legalist", "feuding", "warrior", "peaceful", "mercantile",
-  "hospitable", "closed", "keepers_of_the_dead", "tombless", "woodland", "builder", "lettered", "pure", "equal", "corpse_eating",
-] as const;
-export type Portrait = (typeof PORTRAITS)[number];
+export { PORTRAITS };
+export type { Portrait };
 
 /**
  * « Haut » et « bas », réglés au banc d'Anteau (la spec dit ±0,5 et laisse le
@@ -76,6 +74,8 @@ type VilleDuPortrait = SettlementBlockData;
 
 /** Les portraits de la ville, au plus deux, les plus nets d'abord. */
 export function portraitsDe(ville: VilleDuPortrait): Portrait[] {
+  const ecrit = ville.customs?.portrait;
+  if (ecrit) return ecrit === "none" ? [] : [ecrit];
   if (!porteSesValeurs(ville)) return [];
   const juges = jugementsDeLaVille(ville);
   const culture = cultureDuPeuple(ville);
