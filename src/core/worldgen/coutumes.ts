@@ -1,5 +1,6 @@
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import type { CleDeTrace } from "./reponses";
+import { magieCouranteDeLaVille, SURCROIT_DE_LA_TORTURE } from "./savoirs";
 import { deriveSeed } from "./seed";
 import { rangDeValeur, valeursDe, type Valeur } from "./valeurs";
 
@@ -145,6 +146,8 @@ export interface JugeLeger {
   traces: ReadonlySet<CleDeTrace>;
   froid: number;
   rude: number;
+  /** V4-344 (§8.7) : la magie courante y contraint la vérité ; la torture pour savoir est jugée plus durement. */
+  verite?: boolean;
 }
 
 /** L'écart propre à une ville pour une pratique, tiré de sa graine (−ECART_LOCAL à ECART_LOCAL). */
@@ -183,12 +186,12 @@ export function reprobationLegere(pratique: Pratique, juge: JugeLeger, bruit: nu
     r += c.poids[k]! * (Number.isNaN(seuil) ? v : Math.max(0, v - seuil));
   }
   for (let k = 0; k < c.traces.length; k++) if (juge.traces.has(c.traces[k]![0])) r += c.traces[k]![1];
-  return r + c.froid * juge.froid + c.rude * juge.rude + bruit;
+  return r + c.froid * juge.froid + c.rude * juge.rude + bruit + (juge.verite && pratique === "torture_truth" ? SURCROIT_DE_LA_TORTURE : 0);
 }
 
 /** Le juge sans page d'une ville qui a une page. */
 export function jugeDeLaVille(ville: VilleQuiJuge): JugeLeger {
-  return { valeurs: valeursDe(ville.history_present).map((v) => v ?? 0), traces: new Set((ville.history_present?.traces ?? []).map((t) => t.key)), froid: froidDe(ville), rude: rudeDe(ville) };
+  return { valeurs: valeursDe(ville.history_present).map((v) => v ?? 0), traces: new Set((ville.history_present?.traces ?? []).map((t) => t.key)), froid: froidDe(ville), rude: rudeDe(ville), ...(magieCouranteDeLaVille(ville) ? { verite: true } : {}) };
 }
 
 /** La réprobation d'une pratique pesée par ses valeurs dans cette ville (sans ce qu'en disent la loi ou la servitude). */

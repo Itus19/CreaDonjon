@@ -157,6 +157,7 @@ export function idOf(event: HistoryEvent): string {
     case "state_fall":
       return eventId(event.kind, event.year, event.stateId);
     case "ruler_death":
+    case "ruler_raised":
       return eventId(event.kind, event.year, `${event.stateId}:${event.rulerOrdinal}`);
     case "eruption":
       return eventId(event.kind, event.year, event.volcanoId);
@@ -327,6 +328,7 @@ export function familleOf(event: HistoryEvent): Famille {
     case "exodus":
       return "population";
     case "ruler_death":
+    case "ruler_raised":
       return "regnes";
     // V4-44 : un trône disputé, divisé ou uni est affaire de politique ; une régence et un mariage, affaire de règne.
     case "succession":
@@ -402,6 +404,8 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
       return { etats: [], villes: [event.siteId] };
     case "knowledge_passed":
       return { etats: [], villes: [event.siteId, event.fromSiteId] };
+    case "ruler_raised":
+      return { etats: [event.stateId], villes: [event.siteId] };
     case "body_founded":
       return { etats: event.stateIds ?? (event.stateId === null ? [] : [event.stateId]), villes: [event.siteId, ...event.siteIds.filter((id) => id !== event.siteId)] };
     case "body_ended":

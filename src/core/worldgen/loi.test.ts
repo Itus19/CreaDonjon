@@ -141,3 +141,29 @@ describe("les délits et ce qu'on en sait", () => {
     expect(loisConnues(["law:fraud", "custom:acceptance", "ac", "law:murder", "law:inconnu"])).toEqual(["murder", "fraud"]);
   });
 });
+
+describe("la magie courante devant qui juge (V4-344, §8.7)", () => {
+  const base = { stability: 0, grip: 0, legitimacy: 0, cohesion: 0, prosperity: 0, crime: 0, corruption: 60 };
+  function magique(magic: "rare" | "known" | "everywhere", knowledge: boolean, traces: CleDeTrace[] = []): SettlementBlockData {
+    const v = ville({ traces });
+    return { ...v, history_present: { ...v.history_present!, magic, ...(knowledge ? { knowledge: 1 as const } : {}) } };
+  }
+
+  it("la vérité contrainte fait tomber le privilège de l'argent, au réglage vivant seulement", () => {
+    expect(loiDeLaVille(magique("known", false), base).privilege).toBe("rich");
+    expect(loiDeLaVille(magique("rare", true), base).privilege).toBe("rich");
+    const vivante = loiDeLaVille(magique("known", true), base);
+    expect(vivante.privilege).toBe("none");
+    expect(vivante.veriteContrainte).toBe(true);
+    expect(phraseDeLaGarde(vivante)).toContain("les témoignages s'y éprouvent par la magie");
+    // L'interdit de la magie l'éteint.
+    expect(loiDeLaVille(magique("everywhere", true, ["magic_ban"]), base).privilege).toBe("rich");
+  });
+
+  it("là où rappeler un mort n'est pas mis au ban, tuer un rappelé se juge comme des coups", () => {
+    const loi = loiDeLaVille(magique("everywhere", true), base);
+    expect(loi.meurtreDuRappele).toBe(loi.peines.assault);
+    expect(phraseDeLaGarde(loi)).toContain("se juge comme des coups");
+    expect(loiDeLaVille(magique("everywhere", false), base).meurtreDuRappele).toBeUndefined();
+  });
+});

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CLES_DE_TRACES, REPONSES, TRACES } from "./reponses";
-import { exigencesDe, keeperDe, langueDeLEcrit, lettres, NOUVEAUX_SAVOIRS, peutTenir, SAVOIRS, type VilleDuDetenteur, type VilleDuSavoir } from "./savoirs";
+import { CHANCE_DU_RAPPEL, exigencesDe, keeperDe, magieCourante, placeCourante, langueDeLEcrit, lettres, NOUVEAUX_SAVOIRS, peutTenir, SAVOIRS, type VilleDuDetenteur, type VilleDuSavoir } from "./savoirs";
 
 /** Une ville qui réunit tout : rien ne lui manque. */
 const pleine: VilleDuSavoir = {
@@ -99,5 +99,17 @@ describe("qui sait, et qui lit (V4-343, §8.3)", () => {
     expect(langueDeLEcrit({ ecrit: "trade", venuDAilleurs: false, distinctes: true })).toBe("people");
     expect(langueDeLEcrit({ ecrit: "clergy", venuDAilleurs: true, distinctes: false })).toBe("people");
     expect(langueDeLEcrit({ ecrit: null, venuDAilleurs: false, distinctes: true })).toBeNull();
+  });
+});
+
+describe("la magie courante (V4-344, §8.7)", () => {
+  it("de vrais mages, et pas d'interdit", () => {
+    expect(magieCourante(0.39, false)).toBe(false);
+    expect(magieCourante(0.4, false)).toBe(true);
+    expect(magieCourante(0.9, true)).toBe(false);
+    expect(placeCourante("rare", false)).toBe(false);
+    expect(placeCourante("known", false)).toBe(true);
+    expect(placeCourante(undefined, false)).toBe(false);
+    expect(CHANCE_DU_RAPPEL.everywhere).toBeGreaterThan(CHANCE_DU_RAPPEL.known);
   });
 });

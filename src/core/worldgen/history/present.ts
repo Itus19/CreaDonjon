@@ -101,6 +101,8 @@ export interface PresentDeVille {
   services: NonNullable<SettlementHistoryPresent["services"]> | null;
   /** V4-337 — la règle de l'envers vaut dans ce monde (`envers.ts`). */
   ombre: { graft?: number; raided?: string[] } | null;
+  /** V4-344 — le réglage `savoirs` vit dans ce monde. */
+  savoirsVivants: boolean;
   /** V4-217 — les parts de ceux qui consomment et des commerces du vice (0 à 0,4), et le statut légal de chaque commerce de l'ombre (`COMMERCES_DE_L_OMBRE`) ; `null` pour une histoire plus ancienne. */
   vice: { consommateurs: number; poids: number; statuts: readonly number[] } | null;
 }
@@ -288,6 +290,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     parente: parenteDuResume(present.kinship, siteId),
     services: servicesDuResume(present.services, siteId),
     ombre: present.shadow === 1 ? ombreDuResume(present.shadows ?? [], siteId, maitre) : null,
+    savoirsVivants: present.knowledge === 1,
     vice: present.vice ? viceDe(present.vice, siteId, maitre) : null,
   };
 }
@@ -402,6 +405,7 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.parente ? { kinship: present.parente } : {}),
     ...(present.services ? { services: present.services } : {}),
     ...(present.ombre ? { shadow: present.ombre } : {}),
+    ...(present.savoirsVivants ? { knowledge: 1 as const } : {}),
     ...(present.vice ? { vice: { users: present.vice.consommateurs, weight: present.vice.poids, laws: [...present.vice.statuts] } } : {}),
   };
 }

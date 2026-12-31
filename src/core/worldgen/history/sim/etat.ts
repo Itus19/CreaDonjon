@@ -211,6 +211,8 @@ export interface StateSim {
   founded: boolean;
   /** Numéro du règne en cours (1 pour le premier). */
   reignOrdinal: number;
+  /** V4-344 (§8.7) : le règne dont le souverain a déjà été rappelé d'entre les morts ; on ne revient qu'une fois. */
+  rappele?: number;
   /** Année où le règne en cours finit ; `null` tant qu'elle n'est pas tirée. */
   reignEnd: number | null;
   /** V3.2-190, V3.2-191 — la stabilité, 0 à 1 (spec §5.6). */

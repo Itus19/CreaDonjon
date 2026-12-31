@@ -1,5 +1,8 @@
 import type { FormeDeSociete } from "./groupes";
 import type { Ressource } from "./milieu";
+import type { SettlementBlockData } from "../schemas/blocks/settlement";
+import type { Cran } from "./coutumes";
+import { MAGIE_CONNUE, PLACES_DE_LA_MAGIE, type PlaceDeLaMagie } from "./puissances";
 import type { CleDeTrace } from "./reponses";
 import type { Owner, Secteur } from "./travail";
 
@@ -225,3 +228,33 @@ export const PERTES_DE_SAVOIR = ["unused", "holders_left"] as const;
 export type PerteDeSavoir = (typeof PERTES_DE_SAVOIR)[number];
 /** Ce qu'il exige manque depuis tant d'années : il ne sert plus. */
 export const ANS_SANS_USAGE = 20;
+
+// ——— La magie courante (§8.7) ———————————————————————————————————————————————
+
+/**
+ * V4-344 — la magie courante : la ville a de vrais mages (`MAGIE_CONNUE`) et
+ * la loi ne l'a pas bannie. Elle seule rappelle un mort et contraint la vérité.
+ */
+export const magieCourante = (magie: number, bannie: boolean): boolean => magie >= MAGIE_CONNUE && !bannie;
+/** La même, d'après la place de la magie sur une page. */
+export const placeCourante = (place: PlaceDeLaMagie | undefined, bannie: boolean): boolean =>
+  place !== undefined && PLACES_DE_LA_MAGIE.indexOf(place) >= PLACES_DE_LA_MAGIE.indexOf("known") && !bannie;
+
+/** Ce que la vérité contrainte ajoute à la réprobation de la torture pour savoir : on peut s'en passer (choix maison). */
+export const SURCROIT_DE_LA_TORTURE = 0.2;
+
+/** La chance qu'un rappel réussisse et que le mort l'accepte, selon la place de la magie (choix maison). */
+export const CHANCE_DU_RAPPEL: Readonly<Record<"known" | "everywhere", number>> = { known: 0.4, everywhere: 0.6 };
+/** Combien d'années vit encore qui a été rappelé : de tant à tant de plus (choix maison). */
+export const ANS_APRES_LE_RAPPEL = [3, 10] as const;
+/**
+ * Le rappel d'un mort se tente seulement là où la pratique est au plus « mal
+ * vue » : mise au ban, punie ou impensable, personne n'ose.
+ */
+export const RAPPEL_PERMIS: ReadonlySet<Cran> = new Set<Cran>(["due", "accepted", "private", "frowned"]);
+
+/** La magie courante d'une page : le réglage `savoirs` vit dans son monde, ses mages sont connus, la loi ne les a pas bannis. */
+export function magieCouranteDeLaVille(ville: Pick<SettlementBlockData, "history_present">): boolean {
+  const h = ville.history_present;
+  return h?.knowledge === 1 && placeCourante(h.magic, (h.traces ?? []).some((t) => t.key === "magic_ban"));
+}

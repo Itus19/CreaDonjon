@@ -1,5 +1,7 @@
+import { deriveSeed } from "../../seed";
+import { CLES_DE_TRACES } from "../../reponses";
 import type { AbstractWorld } from "../../world";
-import { COUCHES, graineDeLAnnee, rngOf, type Couche } from "./couches";
+import { COUCHES, graineDeLAnnee, rngOf, tirage, type Couche } from "./couches";
 import { initialState, type WorldSimState } from "./etat";
 import { finishGuerres, stepGuerres, travailGuerres, type TravailGuerres } from "./guerres";
 import { stepRevoltes, travailRevoltes, type TravailRevoltes } from "./revoltes";
@@ -42,7 +44,9 @@ import { foyersInitiaux } from "./foyers";
 import { LOIS_DE_FAMILLE, type LoiDeFamille } from "../../parente";
 import { completerLesIntimes, completerLesValeurs, moeursInitiales, stepMoeurs, travailMoeurs, type TravailMoeurs } from "./moeurs";
 import { keeperDansLHistoire } from "./detenteurs";
-import type { Savoir } from "../../savoirs";
+import { ANS_APRES_LE_RAPPEL, CHANCE_DU_RAPPEL, magieCourante, RAPPEL_PERMIS, type Savoir } from "../../savoirs";
+import { placeDeLaMagie } from "../../puissances";
+import { cranDuRang, jugementsDeLAnnee, PRATIQUES_JUGEES_PAR_LA_SIMULATION } from "./scandales";
 import { oter, reponsesInitiales, stepReponses, travailReponses, type TravailReponses } from "./reponses";
 import { puissancesInitiales, stepPuissances, travailPuissances, type TravailPuissances } from "./puissances";
 import { stepViolences, travailViolences, violencesInitiales, type TravailViolences } from "./violences";
@@ -136,6 +140,34 @@ interface Context {
 
 type Step = (state: WorldSimState, year: number, ctx: Context) => void;
 
+/**
+ * V4-344 — le rappel d'un souverain mort, une fois par règne : sa capitale a
+ * une magie courante, y rappeler un mort n'est pas mis au ban, et le sort
+ * réussit (et le mort l'accepte) selon la place de la magie. Il vit alors
+ * encore quelques années.
+ */
+const MAGIE_BANNIE = CLES_DE_TRACES.indexOf("magic_ban");
+const RANG_DU_RAPPEL = PRATIQUES_JUGEES_PAR_LA_SIMULATION.indexOf("raise_dead");
+export function rappelerLeSouverain(state: WorldSimState, monde: MondeSim, e: number, year: number, seed: number): boolean {
+  const s = state.states[e]!;
+  if (s.rappele === s.reignOrdinal) return false;
+  const capitale = s.capitales.at(-1)?.[1];
+  const c = capitale === undefined ? -1 : monde.siteIds.indexOf(capitale);
+  if (c < 0 || !state.sites[c]!.founded) return false;
+  const magie = state.puissances?.magie[c] ?? 0;
+  const bannie = (state.reponses?.traces[c] ?? []).some((x) => x[0] === MAGIE_BANNIE);
+  if (!magieCourante(magie, bannie)) return false;
+  // Sans mœurs (une histoire d'avant elles), personne ne juge le rappel.
+  if (state.moeurs && !RAPPEL_PERMIS.has(cranDuRang(jugementsDeLAnnee(state, monde, c, year)[RANG_DU_RAPPEL]!))) return false;
+  const graine = deriveSeed(graineDeLAnnee(seed, "regnes", year), "rappels");
+  const place = placeDeLaMagie(magie) === "everywhere" ? "everywhere" : "known";
+  if (tirage(graine, e, 0) >= CHANCE_DU_RAPPEL[place]) return false;
+  const [min, max] = ANS_APRES_LE_RAPPEL;
+  s.rappele = s.reignOrdinal;
+  s.reignEnd = year + min + Math.floor(tirage(graine, e, 1) * (max - min + 1));
+  return true;
+}
+
 const regnes: Step = (state, year, { world, monde, travailPolitique, travailGuerres, travailParente, loiDeSuccession, emit, effets }) => {
   const trone: OutilsDuTrone = { graine: graineDeLAnnee(world.seed, "regnes", year), monde, politique: travailPolitique, guerres: travailGuerres, emit, ...(loiDeSuccession ? { loi: loiDeSuccession } : {}), ...(monde.parente === "alive" ? { filiation: (i) => lireLaParente(state, monde, travailParente, i, year, travailPolitique.enGuerre).parente.descent } : {}) };
   if (state.successions) assurerTaillePolitique(state, monde, travailPolitique);
@@ -146,6 +178,11 @@ const regnes: Step = (state, year, { world, monde, travailPolitique, travailGuer
     if (!s.founded) continue;
     // V4-220 : un souverain mort en jeu finit son règne ici, par la même porte qu'une mort de l'histoire.
     const tue = effets.souverains.get(e);
+    // V4-344 (§8.7) : là où la magie est courante, la cour tente de rappeler son souverain ; la succession ne s'ouvre qu'à l'échec ou au refus.
+    if (s.reignEnd === year && !tue && monde.savoirs === "alive" && rappelerLeSouverain(state, monde, e, year, world.seed)) {
+      emit({ kind: "ruler_raised", year, stateId: s.id, rulerOrdinal: s.reignOrdinal, siteId: s.capitales.at(-1)![1] }, { kind: "savoir", because: [] });
+      continue;
+    }
     if (s.reignEnd === year || tue) {
       emit({ kind: "ruler_death", year, stateId: s.id, rulerOrdinal: s.reignOrdinal }, tue);
       s.reignOrdinal += 1;
