@@ -1,0 +1,22 @@
+# ☐ V4-411 — Les artefacts de l'histoire et leurs panoplies sont composés, plus copiés · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+
+Thème : [17-le-butin-assemble](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
+
+**Objectif.** Les artefacts (V4-51) prennent leurs pouvoirs dans les fiches du Manuel. Une fois le ticket fait, avec le réglage « assemblé », le moteur compose leurs propriétés d'après qui les a faits et pourquoi, et réunit en panoplies les objets d'une même figure.
+
+**À faire.**
+- `history/natureDesArtefacts.ts` : composer dans le fonds de V4-402, sans toucher aux deux valeurs séparées (ce qu'il est, ce qu'on en dit).
+- Les panoplies : les artefacts d'une même figure ou d'un même ordre ; deux pièces, puis toutes, éveillent une propriété de plus.
+- Le poids du résumé du monde ne dépasse pas le budget de `specs/histoire-du-monde.md` §21.
+- Lire d'abord `specs/butin-procedural.md` (les sections citées) et l'ADR 0218.
+
+**Sous-tâches Haiku** : rien.
+
+**Critères d'acceptation**
+- [ ] L'artefact d'une figure qui pratiquait la magie pèse plus en moyenne que celui d'un chef de guerre, sur cent mondes (test, comme V4-51).
+- [ ] Porter deux pièces d'une panoplie active sa propriété, en ôter une l'éteint (test).
+- [ ] Au réglage « Manuel », rien ne change (test).
+
+**Dépend de.** V4-402, V4-410.
+
+**Ce qui a été fait** (à remplir à la clôture).

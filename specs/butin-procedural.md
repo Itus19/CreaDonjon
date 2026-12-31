@@ -1,0 +1,172 @@
+# Le butin assemblé
+
+**Version :** 0.1 — 31 décembre 2026 (proposition ; les chiffres sont un premier jet que le banc de V4-402 règle). **Tickets :** V4-400 à V4-413, `docs/backlog-v4/17-le-butin-assemble/`. **Décision :** ADR 0218 (proposée). **Document de conception pour l'auteur :** https://claude.ai/artifact/6N4jj1U6YMy3ShnLzNX8md, qui prolonge « Mes règles sans classes » (https://claude.ai/artifact/FU4QYYV2JuHg4xzMBng21G).
+
+Demande de l'auteur (31 décembre 2026) : « une création procédurale, émergente, d'objets, d'armes, d'artefacts, avec des niveaux de rareté un peu à la Diablo, ou à la Path of Exile, quelque chose qui soit hyper riche », pour le solo et pour ses règles personnelles.
+
+## 0. Sommaire
+
+1. Les principes · 2. La recette d'un objet · 3. Les matières · 4. La facture · 5. Les propriétés · 6. La rareté et la capacité · 7. La provenance · 8. Les sources et le tirage · 9. Reconnaître · 10. Fabriquer, commander, enchanter · 11. L'objet gagne une histoire · 12. Artefacts et panoplies · 13. Les deux rulesets · 14. Où vit le code · 15. Ce qui est écarté
+
+## 1. Les principes
+
+1. **Un objet est assemblé, pas tiré d'une liste** : une base, une matière, une facture, des propriétés, une provenance.
+2. **Une seule grammaire** pour trouver, fabriquer, commander, enchanter et éveiller un objet : le tirage du butin appelle les fonctions de l'atelier (la leçon de Caves of Qud).
+3. **La variété, pas l'inflation.** Le d20 ne supporte pas les nombres de Diablo : les bonus chiffrés restent petits (au plus +3 magique, +2 de facture, non cumulés) ; la richesse vient du nombre de propriétés possibles, de leurs conditions et de l'histoire de l'objet.
+4. **Jamais calé sur le personnage.** Le butin suit qui a fait l'objet (la provenance) et qui le possède (la source). Personne ne lâche ce qu'il ne portait pas : c'est la règle déjà tenue pour les PNJ (inventaire tiré une fois à la création de la page).
+5. **Le moteur décide, à graine fixe** (règles 8 et 9, ADR 0148). Tous les nombres viennent des tables ; l'IA ne nomme ni ne chiffre rien. Les noms sortent de la plume du moteur.
+6. **Rien de dérivé n'est gardé** (règle 16) : la ligne du sac garde la recette ; la rareté, la valeur, la capacité employée, les modificateurs se recalculent.
+7. **Le personnage ne voit que ce qu'il sait** (règle 5) : une propriété non reconnue ne quitte pas le serveur, comme l'estimation de V4-102 et la ligne non identifiée de V4-95.
+
+## 2. La recette d'un objet
+
+La ligne du bloc `inventory` (`src/core/schemas/blocks/inventory.ts`) garde `ref` (la base : la fiche d'équipement, inchangée) et gagne un champ facultatif `made` :
+
+```ts
+made: {
+  material: string,            // clé de matière (§3)
+  material_from?: string,      // un reste précis : `beast:<clé>` ou l'id d'une créature nommée
+  craft: "crude" | "common" | "careful" | "fine" | "master" | "masterpiece",
+  traits?: string[],           // traits de facture (§4.2), clés du fonds
+  props?: { key: string, set?: Record<string, number | string>, known?: true, awakened?: true }[],
+  flaws?: { key: string, set?: Record<string, number | string>, known?: true }[],
+  origin?: string,             // la provenance (§7) : `town:<id>@<année>` ou `figure:<id>`
+  maker?: string,              // la personne nommée, quand il y en a une
+  seed: number,
+  name?: string,               // le nom propre, quand il en a un
+  deeds?: { year: number, kind: string, ref?: string }[]   // les faits (§11), bornés à 12
+}
+```
+
+- C'est du JSON de bloc : aucune migration SQL. Une ligne sans `made` est un objet d'avant, lu comme aujourd'hui.
+- `made` et `magic` (ADR 0157, la fiche magique posée sur une base) s'excluent : un objet du Manuel reste une fiche, un objet assemblé porte sa recette. Le réglage de partie de V4-404 dit lequel le monde produit.
+- Toutes les lectures d'arme et d'armure passent déjà par `ref` : elles restent justes. Ce que `made` ajoute se lit par une seule fonction, `objetAssemble(ligne, tables)`, qui rend les modificateurs, activations et ressources dans le vocabulaire d'effets commun (ADR 0152), comme le ferait une fiche. Aucune brique nouvelle à l'étape 1.
+
+## 3. Les matières
+
+Une donnée du ruleset, livrée dans `data/butin/matieres.json` et surchargeable par le ruleset personnel (en base). Par matière : `key`, les familles de base qu'elle accepte (lame, armure de métal, bois, cuir, bijou…), `capacity`, `affinity` (éléments), `craft_min` (le niveau de métier demandé), `value_mult`, `goods` (la famille de denrées de `src/core/economie/familles.ts` d'où elle sort), et des effets sans magie exprimés en modificateurs existants (`fragile`, argent, mithral et adamantium : ceux des fiches du SRD).
+
+Première liste (document de conception, § « Les matières ») : os et silex, bronze, fer, acier, obsidienne, argent, cristal, matière altérée (V4-99, V4-100, V4-103), reste d'une bête (V4-100, capacité selon son danger), mithral, adamantium, fer d'étoile. Une propriété d'un élément accordé compte 1 point de moins **pour la capacité**, jamais pour la rareté.
+
+`economie/objets.ts` donne déjà la matière principale de chaque objet du SRD (fer, bois, étoffe) : c'est la matière par défaut d'une base.
+
+## 4. La facture
+
+### 4.1 Le jet
+
+Une fois, à la fin de l'ouvrage : d20 + le niveau de métier (règles sans classes) ou le jet d'outil (D&D 2024). Seuils 10, 15, 20, 25, 30, 35 : grossière, courante, soignée, fine, de maître, chef-d'œuvre ; sous 10, l'ouvrage est raté et la moitié de la matière perdue. La même fonction `factureDuJet(total)` sert au personnage, à un PNJ qui fabrique et au tirage du butin.
+
+| Facture | Arme | Armure, bouclier | Traits | Capacité | Valeur |
+|---|---|---|---|---|---|
+| grossière | −1 à l'attaque, se brise sur un 1 | −1 CA | 0 | −1 | × 0,5 |
+| courante | — | — | 0 | 0 | × 1 |
+| soignée | — | — | 1 | +1 | × 2 |
+| fine | +1 attaque | prérequis de port −1 | 1 | +2 | × 5 |
+| de maître | +1 attaque et dégâts | +1 CA | 2 | +4 | × 15 |
+| chef-d'œuvre | +2 attaque, +1 dégâts | +1 CA | 3, marque de l'artisan | +6 | × 50 |
+
+Le bonus de facture et un bonus magique de même nature ne se cumulent pas : le meilleur compte (un modificateur de source `craft`, écarté quand un modificateur magique de même cible est actif).
+
+### 4.2 Les traits de facture
+
+Des propriétés sans magie, du même fonds que le §5 avec `magic: false` : acérée, équilibrée, allégée, lestée, renforcée, ajustée, vite mise, dissimulée, mécanique sûre, de voyage, à chaton, ornée. Elles ne pèsent rien dans la rareté et la capacité, ne s'éteignent pas sous une antimagie, et se voient par « jauger » (§9). « Ornée » porte l'id d'un événement de l'histoire du monde.
+
+## 5. Les propriétés
+
+Un fonds fermé, `data/butin/proprietes.json`, validé par Zod. Par propriété :
+
+- `key`, `family` (un objet ne porte jamais deux propriétés de la même famille), `tags` (où elle se pose : arme, armure, bouclier, bijou, bâton, consommable…),
+- `intent` et `element` : sa lecture dans la grammaire des sorts des règles sans classes (douze intentions, dix éléments). Ce sont des étiquettes tant que la grammaire n'est pas codée ;
+- `bind` : `once` (usage unique), `charges`, `constant`, `on_hit`, `when_hit` ; `when` : une condition facultative (genre de créature, nuit, terre, porteur blessé), qui retire 1 ou 2 points ;
+- `weight` : son poids en points de magie, en formule des réglages (`set`) ;
+- `effects` : ce qu'elle fait, en modificateurs, activations et ressources du vocabulaire commun. **Aucune propriété n'entre au fonds sans effets joués par le moteur.**
+
+Poids du premier jet : +1/+2/+3 à l'attaque et aux dégâts ou à la CA : 3/6/10 ; +1d4/+1d6/+2d6 d'un élément par coup : 2/3/6 ; résistance : 6 ; +1/+2 à une compétence : 1/3 ; avantage sur une compétence : 3 ; voir dans le noir / l'invisible : 2/6 ; +3 m / marcher sur l'eau / voler : 2/3/8 ; état sur un coup, léger/lourd : 3/7 ; technique de compétence (ou aptitude) prêtée ou changée : 6. Usage unique : la moitié du coût du sort ; à charges : le coût du sort +1 (jusqu'à 3 charges) ou +2 (jusqu'à 7).
+
+Les **défauts** (`flaws`) sont au même fonds, avec un poids négatif : voyante, bruyante, vouée, assoiffée (1) ; liée à une terre, capricieuse, vorace, jalouse (la malédiction de V4-95), lourde à l'âme (2).
+
+Le même fonds sert aux traits d'élite des monstres du générateur de créatures (hors de ce thème) : on ne l'écrit qu'une fois.
+
+## 6. La rareté et la capacité
+
+- **Rareté** = la somme des poids bruts des propriétés magiques (sans défauts, sans accord), lue sur l'échelle : 0 ordinaire ; 1-2 commun ; 3-5 peu commun ; 6-9 rare ; 10-14 très rare ; 15 et plus légendaire. `artifact` est réservé aux objets de l'histoire (§12). Ce sont les raretés que lisent déjà `connaisseurs.ts`, `fabricationSrd.ts` et `identification.ts`.
+- **Capacité** = celle de la matière + celle de la facture. La somme des poids, accord et défauts déduits, ne la dépasse pas. Seuls un éveil (§11) et un artefact passent au-dessus.
+- **Le banc de calibrage** (V4-402) réécrit les objets magiques du SRD dans le fonds et mesure la part dont la rareté calculée retombe sur la rareté écrite ; cible : 80 % au moins, les écarts listés.
+- **Harmonisation** : demandée à partir de 6 points. Sous D&D 2024, la limite de trois reste.
+
+## 7. La provenance
+
+`provenanceDe(monde, lieu, année, graine)` rend, sans rien garder :
+
+- les matières possibles et leurs poids de tirage (l'abondance des denrées de la ville, V4-84, à l'époque dite) ;
+- la distribution des niveaux d'artisan (taille de la ville, corps de métiers et école de V4-39, savoirs de V4-36 et V4-344) ;
+- la part d'objets enchantés et la distribution des niveaux de qui enchante (la place de la magie de la ville, V4-42 ; plafonnée par le réglage de présence de la magie) ;
+- les éléments favoris (domaines des dieux de la foi locale, V4-384 ; empreinte magique de la contrée, V4-98) ;
+- la langue des inscriptions et la façon de nommer (V4-37, V4-375 et suivants).
+
+Un objet ordinaire n'a pas de provenance gardée : il est du lieu où on le trouve.
+
+## 8. Les sources et le tirage
+
+Une source rend une valeur à dépenser et une provenance :
+
+| Source | Branchement |
+|---|---|
+| une personne | l'inventaire tiré à la création de sa page : son arme et son armure sont assemblées d'après son métier, sa fortune et ses niveaux |
+| une bête | ses restes (V4-100) : des matières, jamais un objet fini |
+| un monstre qui amasse | ce que l'histoire dit qu'il a pris ; chaque pièce garde la provenance de sa victime |
+| un lieu d'aventure | par niveau et par salle (V4-356), d'après ses occupants successifs |
+| un étal, un atelier | ce que ses artisans savent faire (§10) |
+| une récompense | plafonnée par V4-351 |
+
+Le tirage `tirerUnObjet(source, graine)` : base → matière → facture (un niveau d'artisan tiré, puis `factureDuJet`) → enchantements (y en a-t-il, niveau de qui enchante, propriétés pesées par les étiquettes et les éléments favoris, sous la capacité) → défauts → nom. Paresseux : à la découverte, comme tout ce qui émerge d'agrégats. Même graine, même objet.
+
+Un **réglage de partie** `butin` : `manual` (les fiches du ruleset, comme aujourd'hui) ou `assembled`. Modifiable en cours de partie ; les objets déjà tirés ne changent pas.
+
+## 9. Reconnaître
+
+Trois gestes, qui étendent V4-95 :
+
+- **Jauger** (le métier de la base ; l'outil sous D&D 2024) : matière, facture, traits de facture.
+- **Reconnaître** (Arcanes, DD 10 + le poids) : une propriété à la fois ; `known` passe à vrai sur la ligne. Une propriété reconnue une fois l'est sur tout objet futur : le savoir est gardé avec le personnage (une page « propriété » du wiki de la partie, découverte). Une propriété qui s'est manifestée trois fois est reconnue sans jet.
+- **Lire** (la langue de l'inscription) : le nom et la provenance.
+
+Tant qu'une propriété n'est pas connue, le navigateur ne reçoit que « une propriété inconnue » ; ses effets constants jouent.
+
+## 10. Fabriquer, commander, enchanter
+
+- **Fabriquer** étend V4-89 (`rules/fabrication.ts`) : le plan d'ouvrage gagne la matière et les traits choisis ; le dernier jour lance `factureDuJet`. Les jours et le coût se multiplient par la valeur de la matière.
+- **Commander** : un atelier du monde fait l'objet au niveau de ses artisans, dans un délai ; c'est la commande de V4-102 ouverte aux objets ordinaires et aux bases.
+- **Enchanter, sertir, défaire, étudier** (V4-412) attendent la grammaire des sorts : enchanter, c'est lancer le sort avec la durée permanente (poids + 6 points, sous le plafond de la plus faible compétence engagée ; au-delà, un rituel). Sous D&D 2024, la fabrication d'objets magiques de V4-89 reste la règle.
+
+## 11. L'objet gagne une histoire
+
+`deeds` garde au plus douze faits. Un haut fait (tuer une créature nommée ou unique, clore une guerre ou une intrigue, une nuit sur une terre marquée, dix ans au même poing, survivre à qui le portait) donne un nom propre et une page du wiki, et tire une chance d'**éveil** : une propriété du fonds liée au fait, posée hors capacité (`awakened`). Rare, décidé par le moteur, borné à deux éveils par objet. Les objets des figures de l'histoire arrivent en partie avec leurs faits.
+
+## 12. Artefacts et panoplies
+
+Avec le réglage `assembled`, `natureDesArtefacts.ts` (V4-51) compose les pouvoirs d'un artefact dans le fonds, d'après qui l'a fait et pourquoi, au lieu de choisir des fiches par rareté ; les deux valeurs séparées (ce qu'il est, ce qu'on en dit) ne changent pas. Une **panoplie** réunit les objets d'une même figure ou d'un même ordre : deux pièces, puis toutes, éveillent une propriété de plus.
+
+## 13. Les deux rulesets
+
+| | D&D 2024 | Règles sans classes |
+|---|---|---|
+| Le jet de facture | jet d'outil (caractéristique + maîtrise) | d20 + niveau du métier |
+| Les prérequis | ceux de la fiche de base | compétences : groupe d'armes pour le bonus de facture (3, 6, 9), Puissance, Port d'armure |
+| Enchanter | fabrication d'objets magiques (V4-89) | le sort permanent (V4-412) |
+| Niveaux tirés de la provenance | ramenés à un bonus d'outil et à un niveau de lanceur | des niveaux de compétence |
+
+Les étapes 1 à 3 ne dépendent pas des règles sans classes.
+
+## 14. Où vit le code
+
+Tout le calcul est PUR, dans `src/core/butin/` (recette, matières, facture, fonds, rareté, tirage, provenance, hauts faits), tests d'abord. Les données dans `data/butin/`. Les lectures du monde passent par les services existants ; aucune requête nouvelle hors `src/server/repos/**`. Le tirage est paresseux et ne lit que ce que la scène a déjà chargé : il ne coûte aucune requête de plus par tour (`docs/QUOTAS.md`).
+
+**Contenu de règles.** Les tables de ce thème sont écrites par nous, sans texte d'un manuel : elles sont livrées avec l'app, comme `data/nature/`. Ce que l'auteur y ajoute de sa main vit en base, dans son ruleset personnel, jamais dans Git (`specs/ruleset-personnel.md`).
+
+## 15. Ce qui est écarté
+
+- L'usure et la durabilité (seules les matières fragiles se brisent).
+- Les mots runiques et les orbes : les gestes du §10 les remplacent.
+- Le butin calé sur le niveau du personnage, et la « chance magique ».
+- Toute propriété décrite par l'IA.
