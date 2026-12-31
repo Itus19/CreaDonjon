@@ -13,8 +13,8 @@ const ERROR_RESPONSES = {
   item_not_found: { message: "Cet objet n'est pas dans l'inventaire.", status: 404 },
   unknown_coin: { message: "Cette pièce n'existe pas dans le système monétaire de ce monde.", status: 400 },
   kept_item: { message: "Un effet retient cet objet : impossible de s'en séparer avant Délivrance des malédictions.", status: 409 },
-  // V4-125 : la limite d'harmonisation (3, ou 4 avec Utilisation d'objets magiques).
-  attunement_full: { message: "Harmonisation impossible : la limite d'objets harmonisés est atteinte. Retirez-en un d'abord.", status: 400 },
+  // V4-125, V5-51 : la limite d'harmonisation de la partie ; le nombre s'ajoute au message plus bas.
+  attunement_full: { message: "Lien impossible : la limite d'objets liés est atteinte, délies-en un d'abord.", status: 400 },
   // V4-95 : le message vient du service (le nom de la malédiction) ; celui-ci est le repli.
   cursed: { message: "Une malédiction retient cet objet : le lien ne se rompt qu'après Délivrance des malédictions.", status: 409 },
 } as const;
@@ -28,7 +28,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const result = await setItemEquipped(supabase, { entityId, itemId: body.itemId, equipped: body.equipped, attuned: body.attuned, actorUserId: userId, campaignId: body.campaignId });
   if ("error" in result) {
     const { message, status } = ERROR_RESPONSES[result.error];
-    return NextResponse.json({ error: result.message ?? message }, { status });
+    return NextResponse.json({ error: result.message ?? ("limit" in result && result.limit !== undefined ? `${message} (${result.limit} au plus)` : message) }, { status });
   }
   // V4-183, V4-185 : en combat, pendant son tour, équiper ou ranger se compte (interaction, action pour un bouclier, minutes pour une armure ; jamais bloquant).
   if (body.equipped !== undefined) {

@@ -3,6 +3,7 @@ import type { FamilleDeDenree } from "../economie/familles";
 import type { ArmorData, WeaponData } from "../rules/srdMapping";
 import { FABRICATION_SRD } from "../rules/fabricationSrd";
 import { resolveDeclaredModifiers } from "../rules/modificateursDeclares";
+import { NIVEAU_DE_LA_FACTURE } from "../rules/prerequisPratiques";
 import type { EquippedItem, FeatureSpell, Modifier } from "../rules/sheet";
 import type { InventoryBlockData, InventoryItem } from "../schemas/blocks/inventory";
 import { lireDefaut, lirePropriete, type EffetsLus } from "./proprietes";
@@ -101,11 +102,13 @@ export function valeurDe(item: InventoryItem, prixDeBaseCp: number, tables: Tabl
 }
 
 /** V4-402 : ce que font les propriétés et les défauts d'une recette ; une clé que le fonds ne connaît plus est muette. */
-export function effetsDuFonds(made: ObjetFait, tables: TablesDuButin = TABLES_DU_BUTIN): EffetsLus[] {
+export function effetsDuFonds(made: ObjetFait, tables: TablesDuButin = TABLES_DU_BUTIN): (EffetsLus & { enclos?: FeatureSpell["enclos"] })[] {
   return [
     ...proprietesDe(made).flatMap((p) => {
       const lue = tables.proprietes.get(p.key);
-      return lue ? [lirePropriete(lue, p.set).effets] : [];
+      if (!lue) return [];
+      const { effets, poids, element } = lirePropriete(lue, p.set);
+      return [effets.spells.length > 0 ? { ...effets, enclos: { poids, element } } : effets];
     }),
     ...(made.flaws ?? []).flatMap((d) => {
       const lu = tables.defauts.get(d.key);
@@ -198,7 +201,7 @@ export interface ObjetAssemble {
   /** Combien de gemmes il reçoit (V4-430). */
   chatons: number;
   /** V4-402 : ce que ses propriétés donnent de plus à l'objet équipé (le lien, les sorts enclos, les déclencheurs). */
-  equipement: Pick<EquippedItem, "requiresAttunement" | "spells" | "triggers">;
+  equipement: Pick<EquippedItem, "requiresAttunement" | "spells" | "triggers" | "allegement">;
 }
 
 /**
@@ -220,9 +223,12 @@ export function objetAssemble(
 
   const cran = FACTURES.indexOf(item.made.craft);
   // Le bronze : la facture d'un tranchant compte un cran de moins.
-  const auTranchant = EFFETS[FACTURES[Math.max(0, cran - (matiere.craft_shift ?? 0))]!];
+  const factureDuTranchant = FACTURES[Math.max(0, cran - (matiere.craft_shift ?? 0))]!;
+  const auTranchant = EFFETS[factureDuTranchant];
+  // V5-51 : sans classes, ce bonus demande un niveau dans la compétence de l'arme.
+  const demande = factureDuTranchant in NIVEAU_DE_LA_FACTURE ? { demande: NIVEAU_DE_LA_FACTURE[factureDuTranchant as keyof typeof NIVEAU_DE_LA_FACTURE] } : {};
   const chiffres = [
-    ...(lu.arme ? [...ajoute("attack.weapon", auTranchant.attaque, true), ...ajoute("damage.weapon", auTranchant.degats, true)] : []),
+    ...(lu.arme ? [...ajoute("attack.weapon", auTranchant.attaque, true), ...ajoute("damage.weapon", auTranchant.degats, true)].map((m) => ({ ...m, ...demande })) : []),
     ...(lu.armure ? ajoute("ac", EFFETS[item.made.craft].ca, false) : []),
   ];
   const famille = famillesDeBase(base).find((f) => matiere.modifiers?.[f]);
@@ -232,7 +238,7 @@ export function objetAssemble(
   const sue = item.identified === false && item.made.props ? { ...item.made, props: item.made.props.filter((p) => p.known || !muets(p.key)) } : item.made;
   const fonds = effetsDuFonds(sue, tables);
   const sorts: FeatureSpell[] = fonds.flatMap((e) =>
-    e.spells.map((s) => ({ key: s.key, atLevel: 0, alwaysPrepared: true, mentalAbility: true as const, freeCast: { uses: s.uses, refresh: "long_rest" as const } })),
+    e.spells.map((s) => ({ key: s.key, atLevel: 0, alwaysPrepared: true, mentalAbility: true as const, freeCast: { uses: s.uses, refresh: "long_rest" as const }, ...(e.enclos ? { enclos: e.enclos } : {}) })),
   );
   const declencheurs = fonds.flatMap((e) => e.triggers.map((t) => ({ ...t, id: `${lu.source}:${t.id}` })));
   return {
@@ -247,6 +253,7 @@ export function objetAssemble(
       ...(liensDe(item.made, tables) > 0 ? { requiresAttunement: true } : {}),
       ...(sorts.length > 0 ? { spells: sorts } : {}),
       ...(declencheurs.length > 0 ? { triggers: declencheurs } : {}),
+      ...(lu.armure && EFFETS[item.made.craft].force > 0 ? { allegement: EFFETS[item.made.craft].force } : {}),
     },
   };
 }

@@ -7,6 +7,7 @@ import { zSourcesChoisies, type SourcesChoisies } from "../rules/profil";
 import { PALIERS_DE_VIE, type PalierDeVie } from "../rules/servicesSrd";
 import { NATURE_NAMES, type NatureNames } from "../nature/reglages";
 import { lireDevoilements, type Devoilement } from "@/src/core/rules/monstresDevoiles";
+import { zHarmonisation, type Harmonisation } from "../rules/harmonisation";
 import { DEFAULT_RECIT, mergeRecit, parseRecit, zRecitPatch, type RecitSettings } from "./recit";
 
 /**
@@ -119,6 +120,8 @@ export interface CampaignTableSettings {
    * `public.end_own_turn` refuse alors la demande.
    */
   player_can_end_turn: boolean;
+  /** V5-51 : combien d'objets se lient et en combien de temps ; `null` : le défaut des règles (`harmonisationDeLaPartie`). */
+  harmonisation: Harmonisation | null;
   /** V5-62 : ce que la table voit de chaque monstre (clé de la fiche) ; absent : caché. */
   monstres_devoiles: Record<string, Devoilement>;
 }
@@ -146,6 +149,7 @@ export const DEFAULT_TABLE_SETTINGS: CampaignTableSettings = {
   sources: null,
   remote_plan_shown: false,
   player_can_end_turn: true,
+  harmonisation: null,
   monstres_devoiles: {},
 };
 
@@ -185,6 +189,8 @@ export const zCampaignTableSettings = z
     /** V4-76 : le nom des plantes et des bêtes, réglable en cours de partie. */
     solo_nature_names: z.enum(NATURE_NAMES).optional(),
     solo_destiny: z.enum(DESTINIES).optional(),
+    /** V5-51 : l'harmonisation, réglable en cours de partie ; `null` revient au défaut des règles. */
+    harmonisation: zHarmonisation.nullable().optional(),
   })
   .strict();
 export type CampaignTableSettingsPatch = z.infer<typeof zCampaignTableSettings>;
@@ -224,6 +230,7 @@ export function parseTableSettings(raw: unknown): CampaignTableSettings {
     remote_plan_shown: source.remote_plan_shown === true,
     // Seul un « false » écrit coupe le droit (même lecture que `end_own_turn`).
     player_can_end_turn: source.player_can_end_turn !== false,
+    harmonisation: zHarmonisation.safeParse(source.harmonisation).data ?? null,
     monstres_devoiles: lireDevoilements(source.monstres_devoiles),
   };
 }
@@ -262,6 +269,7 @@ export function mergeTableSettings(current: CampaignTableSettings, patch: Campai
     solo_road_danger: patch.solo_road_danger ?? current.solo_road_danger,
     solo_nature_names: patch.solo_nature_names ?? current.solo_nature_names,
     solo_destiny: patch.solo_destiny ?? current.solo_destiny,
+    harmonisation: patch.harmonisation !== undefined ? patch.harmonisation : current.harmonisation,
     world_seed: current.world_seed,
     source_world_id: current.source_world_id,
     save_base: current.save_base,

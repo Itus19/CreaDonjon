@@ -1,4 +1,5 @@
 import "server-only";
+import { epreuveDActivation, poidsDuSort, pratiqueLaMagie, type EpreuveDActivation } from "@/src/core/rules/prerequisPratiques";
 import { estNonIdentifie } from "@/src/core/rules/identification";
 import { jetDUtilisationDObjet, phraseDUtilisation } from "@/src/core/rules/utilisationDObjetsMagiques";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -6,6 +7,7 @@ import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import { resolveCheckRoll } from "@/src/core/rules/action";
+import { typesDeDegatsDuSort } from "@/src/core/rules/forcedSaveFailure";
 import { ABILITY_LABELS } from "@/src/core/rules/abilities";
 import { cleChargesObjet } from "@/src/core/rules/objetEquipable";
 import {
@@ -24,7 +26,7 @@ import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import type { RuleResource } from "@/src/core/schemas/rule-blocks/playable";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
-import { changeResourceUsage, recordRoll, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { changeResourceUsage, recordRoll, reussirLActivation, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { serverRng } from "@/src/server/services/rng";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
@@ -129,6 +131,8 @@ export type LancerDObjetPrepare = {
   attackBonus?: number;
   /** Le DD du test de niveau trop haut, `null` sans test. */
   testTropHaut: number | null;
+  /** V5-51 : sans classes, le jet d'Arcanes ou d'élément qui le remplace. */
+  epreuve?: EpreuveDActivation;
 };
 
 /** Le plus haut emplacement que le personnage sait dépenser (pacte compris) ; 0 pour qui n'en a pas. */
@@ -172,17 +176,19 @@ export async function preparerLancerDObjet(
   const classes = ctx.characterData.classes.flatMap((c) => (c.class.kind === "rule" ? [c.class.key] : []));
   const refus = refusDuLancerDObjet({
     lancer: sort.lancer,
-    objet: { requiresAttunement: magie?.requiresAttunement === true, attuned: item?.attuned === true, ...(magie?.attunementBy ? { attunementBy: magie.attunementBy } : {}) },
-    perso: { classes, lanceur: ctx.sheet.spellcasting !== undefined, listes: classes },
+    objet: { requiresAttunement: magie?.requiresAttunement === true && ctx.harmonisation.limit !== "none", attuned: item?.attuned === true, ...(magie?.attunementBy ? { attunementBy: magie.attunementBy } : {}) },
+    perso: { classes, lanceur: ctx.sheet.spellcasting !== undefined, listes: classes, ...(ctx.competences ? { pratiqueLaMagie: pratiqueLaMagie(ctx.competences.catalogue, ctx.competences.lecteur) } : {}) },
     listesDuSort: casting.data.classes,
     restantes,
     amount,
   });
   if (refus) return { ok: false, reason: refus };
   const niveau = niveauDuLancer(sort.lancer, casting.data.level, amount);
+  // V5-51 : x se passe de tout savoir ; le reste demande des Arcanes ou l'élément du sort.
+  const epreuve = ctx.competences && casting.data.level > 0 ? epreuveDActivation(ctx.competences.catalogue, ctx.competences.lecteur, { poids: poidsDuSort(niveau), degats: typesDeDegatsDuSort(fiche?.blocksByType.get("effects")) }) : null;
   return {
     ok: true,
-    prepare: { sort, niveau, amount, ...nombresFixes(sort.lancer, niveau), ...valeursEcrites(item), testTropHaut: ddDuTestTropHaut(sort.lancer, casting.data.level, plusHautEmplacement(ctx)) },
+    prepare: { sort, niveau, amount, ...nombresFixes(sort.lancer, niveau), ...valeursEcrites(item), testTropHaut: ctx.competences ? null : ddDuTestTropHaut(sort.lancer, casting.data.level, plusHautEmplacement(ctx)), ...(epreuve ? { epreuve } : {}) },
   };
 }
 
@@ -209,6 +215,10 @@ export async function payerLancerDObjet(
   }
   if (sort.lancer.consomme) faits.push(...(await consommerLaLigne(supabase, ctx, sort.inventoryId, sort.itemLabel)));
 
+  if (prepare.epreuve && !(await reussirLActivation(supabase, { ctx, epreuve: prepare.epreuve, objet: sort.itemLabel }))) {
+    faits.push(`${sort.itemLabel} ne répond pas : jet de ${prepare.epreuve.competence} raté contre DD ${prepare.epreuve.dc}.`);
+    return { part: false, faits };
+  }
   if (prepare.testTropHaut !== null) {
     const ability = ctx.sheet.spellcasting?.ability;
     const mod = ability ? ctx.sheet.abilityChecks[ability].mod : 0;

@@ -1036,6 +1036,7 @@ export type TargetedRollErrorReason =
   | "wild_shape_costly_material"
   /** V4-93 : une armure portée sans formation : pas de sorts. */
   | "armor_untrained"
+  | "item_not_mastered"
   /** V4-143 : lancé depuis une zone de Silence, un sort à composante verbale ne part pas. */
   | "mouth_not_free"
   /** V4-171 : l'Intervention divine refusée. */

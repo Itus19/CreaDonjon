@@ -115,9 +115,14 @@ export function tableauParNiveau(l: Pick<LancerDObjet, "dc" | "attackBonus">): {
   return Array.from({ length: 10 }, (_, level) => ({ level, ...nombresFixes(l, level) }));
 }
 
+/** Les classes dont la restriction, sans classes, veut dire « qui pratique la magie ». */
+const CLASSES_QUI_LANCENT: readonly string[] = ["bard", "cleric", "druid", "sorcerer", "warlock", "wizard"];
+
 /** Le personnage peut-il se lier à l'objet ? Sans restriction lisible : oui. */
-export function harmonisationPermise(by: AttunementBy | undefined, perso: { classes: readonly string[]; lanceur: boolean }): boolean {
+export function harmonisationPermise(by: AttunementBy | undefined, perso: { classes: readonly string[]; lanceur: boolean; /** V5-51 : sans classes, a-t-on pratiqué la magie ? Absent : un ruleset à classes. */ pratiqueLaMagie?: boolean }): boolean {
   if (!by) return true;
+  // V5-51 : sans classes, « réservé aux magiciens » demande d'avoir pratiqué la magie ; une classe d'armes ne réserve plus rien.
+  if (perso.pratiqueLaMagie !== undefined) return perso.pratiqueLaMagie || (by.spellcaster !== true && (by.classes ?? []).some((c) => !CLASSES_QUI_LANCENT.includes(c)));
   if (by.classes && by.classes.some((c) => perso.classes.includes(c))) return true;
   if (by.spellcaster && perso.lanceur) return true;
   return false;
@@ -143,7 +148,7 @@ export type RefusDuLancerDObjet =
 export function refusDuLancerDObjet(p: {
   lancer: LancerDObjet;
   objet: { requiresAttunement: boolean; attuned: boolean; attunementBy?: AttunementBy };
-  perso: { classes: readonly string[]; lanceur: boolean; listes: readonly string[] };
+  perso: { classes: readonly string[]; lanceur: boolean; listes: readonly string[]; pratiqueLaMagie?: boolean };
   /** Les listes de sorts (clés de classe) où figure le sort. */
   listesDuSort: readonly string[];
   /** Ce qui reste de chaque ressource de l'objet, par sa clé dans la fiche (`charges`). */
@@ -153,7 +158,7 @@ export function refusDuLancerDObjet(p: {
   if (p.objet.requiresAttunement && !p.objet.attuned) return "attunement_required";
   if (p.objet.requiresAttunement && !harmonisationPermise(p.objet.attunementBy, p.perso)) return "attunement_not_allowed";
   if (p.lancer.spell === SORT_INSCRIT) return "no_spell_inscribed";
-  if (p.lancer.surLaListe && !p.listesDuSort.some((l) => p.perso.listes.includes(l))) return "not_on_class_list";
+  if (p.lancer.surLaListe && p.perso.pratiqueLaMagie === undefined && !p.listesDuSort.some((l) => p.perso.listes.includes(l))) return "not_on_class_list";
   for (const c of chargesDuLancer(p.lancer, p.amount)) if ((p.restantes[c.key] ?? 0) < c.amount) return "no_charges";
   return null;
 }

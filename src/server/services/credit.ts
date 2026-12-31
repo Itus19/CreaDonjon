@@ -1,6 +1,7 @@
 import "server-only";
 import { droitsDuPersonnage } from "@/src/server/services/droitsDeGuilde";
 import { valeurDe as valeurAssemblee } from "@/src/core/butin/objetAssemble";
+import { ligneDeliee } from "@/src/core/rules/harmonisation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { itemCostPrice, priceCp } from "@/src/core/rules/priceList";
 import { BETES_DE_SOMME } from "@/src/core/economie/negoce";
@@ -224,7 +225,7 @@ export async function repondreAuCredit(supabase: TypedClient, p: QuiJoue & { sce
   if (gage === "sans_valeur") return seulement(CREDIT_FR.refus("surete"));
   const caution = /\b(?:caution|se porte garante?|repond(?:ra)? (?:de|pour) moi|garante?)\b/.test(simple(texte)) ? await presentNomme(supabase, p) : null;
   if (caution && !(await repondraitDeLui(supabase, p, caution.id))) return seulement(CREDIT_FR.cautionRefuse(caution.nom));
-  const r = emprunter(c, offres, { montantCp: sommeDite(texte), terme: termeDit(texte), gage: gage && { ...gage, ligne: { ...gage.ligne, qty: 1, equipped: false, attuned: false } }, caution, cache, chez: creancierNomme(texte) }, { cityId, jour });
+  const r = emprunter(c, offres, { montantCp: sommeDite(texte), terme: termeDit(texte), gage: gage && { ...gage, ligne: ligneDeliee({ ...gage.ligne, qty: 1, equipped: false }) }, caution, cache, chez: creancierNomme(texte) }, { cityId, jour });
   // Un refus dit aussi qui prête, et à quel prix : la phrase suivante peut choisir.
   if (typeof r === "string") return seulement(`${CREDIT_FR.refus(r)} ${phraseDesOffres(usure, offres, { cache, marque })}`);
   if (gage) {
