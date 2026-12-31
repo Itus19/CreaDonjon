@@ -294,8 +294,8 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
 
 function servicesDuResume(villes: NonNullable<HistorySummary["present"]>["services"], siteId: string): PresentDeVille["services"] {
   if (!villes) return null;
-  const [, wealth, food, labour, skilled] = villes.find((v) => v[0] === siteId) ?? [siteId, 100, 100, 100, 100];
-  return { wealth: wealth / 100, food: food / 100, labour: labour / 100, skilled: skilled / 100 };
+  const [, wealth, food, labour, skilled, murs] = villes.find((v) => v[0] === siteId) ?? [siteId, 100, 100, 100, 100];
+  return { wealth: wealth / 100, food: food / 100, labour: labour / 100, skilled: skilled / 100, ...(murs ? { walls: murs === 1 ? ("commons" as const) : ("crown" as const) } : {}) };
 }
 
 /** Une ville que le résumé ne nomme pas vit le cas ordinaire : aucun fait. */

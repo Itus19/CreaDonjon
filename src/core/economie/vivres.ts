@@ -17,9 +17,9 @@ export function avecLesVivres(world: AbstractWorld, resume: HistorySummary): His
     ...resume,
     present: {
       ...resume.present,
-      services: services.map(([siteId, richesse, , journee, qualifie]) => {
+      services: services.map(([siteId, richesse, , journee, qualifie, ...murs]) => {
         const marche = commerce.marche(siteId);
-        return [siteId, richesse, marche ? Math.round(100 * moyenneDesVivres(marche)) : 100, journee, qualifie];
+        return [siteId, richesse, marche ? Math.round(100 * moyenneDesVivres(marche)) : 100, journee, qualifie, ...murs];
       }),
     },
   };

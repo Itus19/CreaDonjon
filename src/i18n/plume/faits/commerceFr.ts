@@ -28,6 +28,8 @@ export const COMMERCE = {
   gages_verses: saLigne,
   /** `acteur` s'en va ; `issue` « echec » : faute de paie. */
   gages_finis: saLigne,
+  /** Un mois de loyer échu ; `moyen.cle` : le toit ; `issue` : payé (`reussite`), dû (`partielle`), mis dehors (`echec`) ; `mesures.pc`. */
+  logis: saLigne,
 
   /** Une nouvelle entendue, avec sa date : la plume la cite sans y toucher. */
   nouvelle_apprise: saLigne,

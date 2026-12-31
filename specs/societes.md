@@ -57,7 +57,7 @@ Toutes les conceptions du thème emploient ces mots dans ce sens, et n'en posent
 | **facteur des services** | Ce qui multiplie le prix d'un service des règles dans une ville, de 0,6 à 2 (§10.2). Calculé à la lecture. | à créer ; le facteur des denrées existe |
 | **gage du jour** | Le prix d'une journée de travail dans une ville : un seul chiffre pour la personne engagée, le personnage qui travaille et la condition d'un PNJ (§10.3). | les gages des règles existent |
 | **rapport de vie** | Le gage non qualifié d'ici divisé par le coût d'une journée de vie pauvre ici (§10.3). | à créer |
-| **toit** | L'une des sept façons d'être logé (§10.4). | à créer |
+| **toit** | L'une des sept façons d'être logé (§10.4). | `economie/logement.ts` (V4-350) |
 | **maison d'aventure** | L'institution de ville `adventurers_hall` : un panneau, un comptoir ou une salle (§11.2, §11.4). | à créer |
 | **guilde d'aventure** | Le corps `adventurers_guild` né de trois maisons fortes (§11.2). Gardé, comme tout corps. | à créer |
 | **rang** | L'un des sept rangs de guilde, déduit des quêtes de guilde réussies (§11.5). Jamais gardé. | à créer |
@@ -2305,6 +2305,8 @@ C'est par ce rapport, et par lui seul, qu'une disette ou une chute des gages att
 `toitDe(personne)` se **déduit** pour un PNJ (son aisance, sa parenté, son métier, le `landlord` de la ville) ; seul le toit **du personnage** est gardé, avec sa partie (où il loge, ce qu'il doit).
 
 **Acheter.** Une maison vaut **quinze ans de son loyer** (choix maison), au facteur du quartier. Il faut le droit de posséder ici (§2.6), et un vendeur : on n'achète rien là où `landlord` vaut `kin`, `commons`, `crown` ou `temple`. Tenir un bien, le louer à son tour, l'entretenir : V4-292.
+
+*Fait (V4-350) :* `economie/logement.ts` ; le toit d'un PNJ se lit dans sa condition, celui du personnage se garde dans la scène (`logis`). Une place forte est une citadelle dans un bourg de moins de mille âmes (choix maison). La ville ne garde qu'une chose, et seulement quand la page ne sait pas la déduire : la terre à la commune, ou un trône au plus haut de son emprise (`history_present.services.walls`). *Mesuré* sur Anteau : un journalier sur douze dort dehors. Choisir son toit, en acheter un et rendre son arriéré viennent avec V4-351.
 
 ### 10.5 Les récompenses
 
