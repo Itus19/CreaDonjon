@@ -589,7 +589,7 @@ describe("le savoir comme monnaie (V4-275)", () => {
     maitreArtisan();
     const savoir = { ventes: [{ fait: "fact-nouvelle-1", groupe: `metiers:${VILLE}`, heure: 1, renom: 9 }], depenses: [], recettes: [] };
     scene = { ...scene, savoir };
-    const proposees = async () => ((await cles(CORVIN, "ask")).npc?.sujets ?? []).map((x) => x.cle);
+    const proposees = async () => (await cles(CORVIN, "ask")).sujets.map((x) => x.cle);
     expect(await proposees()).not.toContain("ask-lecon");
     sansClasses.oui = true;
     try {
