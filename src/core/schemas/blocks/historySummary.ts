@@ -292,6 +292,8 @@ export const zHistoryPresent = z.object({
     .array(z.union([z.tuple([zId, z.number().int().min(0).max(2), z.union([z.literal(0), z.literal(1)]), z.union([z.literal(0), z.literal(1)])]), z.tuple([zId, z.number().int().min(0).max(2), z.union([z.literal(0), z.literal(1)]), z.union([z.literal(0), z.literal(1)]), z.number().int().min(0).max(100)])]))
     .max(5_000)
     .optional(),
+  /** V4-387 — le réglage « un enfant par un rite », dans un monde où la parenté vit ; absent : aucun. */
+  rites: z.enum(["rare", "common"]).optional(),
   /**
    * V4-277 (specs/societes.md §2) — le régime de chaque État vivant : `[État, ses huit axes, ses vestiges, ce qu'on y conteste]`, une contestation
    * étant `[ville, groupe, nom, loi, degré, année]`. Absent d'un monde au réglage « simple ».

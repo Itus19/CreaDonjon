@@ -28,6 +28,7 @@ export function parenteDuFoyer(ville: SettlementBlockData | undefined): ParenteD
     seuls: partSansConjoint(v, parente),
     lignage: (v.valeurs[rangDeValeur("kinship")] ?? 0) > SEUIL_DE_VALEUR,
     enfants: usagesDeLIntime(ville.history_present)!.children,
+    valeurs: v.valeurs,
     ...(loisQueLUsageContredit(v.lois, parente).includes("one_spouse") ? { uneSeuleReconnue: true as const } : {}),
   };
 }

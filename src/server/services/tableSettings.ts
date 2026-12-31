@@ -33,9 +33,9 @@ export async function readReglagesDuRecit(supabase: TypedClient, campaignId: str
 }
 
 /** V4-309 — ce que lit une réplique : la graine de la partie et le réglage des voix écrites, en une lecture. */
-export async function readReglagesDeLaParole(supabase: TypedClient, campaignId: string): Promise<{ graine: number; voix: VoixEcrites }> {
+export async function readReglagesDeLaParole(supabase: TypedClient, campaignId: string): Promise<{ graine: number; voix: VoixEcrites; themesDurs?: boolean }> {
   const lus = parseTableSettings(await getCampaignTableSettingsRaw(supabase, campaignId));
-  return { graine: lus.world_seed, voix: lus.recit.voix };
+  return { graine: lus.world_seed, voix: lus.recit.voix, themesDurs: lus.recit.themes_durs };
 }
 
 /**

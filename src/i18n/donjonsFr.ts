@@ -1,0 +1,139 @@
+import { laLangue } from "@/src/i18n/languesFr";
+import { MOTIF_FR } from "@/src/i18n/cultureFr";
+import type { Batisseur, SigneDeLOccupant, TraceDeLaChute } from "@/src/core/worldgen/history/donjons/batisseurs";
+import type { Niveau, Salle } from "@/src/core/worldgen/history/donjons/niveau";
+import type { Manieres } from "@/src/core/worldgen/coutumes";
+import type { Room } from "@/src/core/schemas/blocks/rooms";
+
+/**
+ * V4-356 (`specs/histoire-du-monde.md` §32.3) — les salles d'un niveau, en
+ * phrases : ce qu'on y voit, jamais ce qu'elles cachent. Le piège, un passage
+ * caché, un occupant et ce qu'une salle garde restent dans le `Niveau`, côté
+ * serveur (règle absolue 5).
+ */
+
+interface Texte {
+  /** Un nom par salle de ce genre dans un même niveau : autant que `BATISSEURS_DEF[…].max`. */
+  noms: readonly [string, ...string[]];
+  /** Ce qu'on y voit, un texte par nom : deux salles du même genre ne se décrivent pas pareil. */
+  vues: readonly [string, ...string[]];
+  /** Ce que le plan doit montrer, un objet par nom. */
+  objets?: readonly string[];
+}
+
+export const SALLES_FR: Readonly<Record<Batisseur, Texte>> = {
+  corridor: { noms: ["Le couloir", "Le couloir coudé", "Le long passage"], vues: ["Un passage de pierre où les pas résonnent.", "Le passage tourne deux fois ; on n'entend plus ce qu'on laisse derrière soi.", "Tout droit, sans une porte, plus loin que la lumière ne porte."] },
+  stair: { noms: ["Le bas des marches"], vues: ["Des marches usées descendent jusqu'ici ; le jour ne les suit pas."], objets: ["les marches"] },
+  guard_room: { noms: ["Le poste de garde", "Le second poste"], vues: ["Un banc de pierre, des crochets au mur, une vue droite sur qui arrive.", "Une table, deux tabourets, une meurtrière dans l'épaisseur du mur."], objets: ["un banc de pierre", "une meurtrière"] },
+  store: { noms: ["La réserve", "La réserve du fond"], vues: ["Des étagères, des caisses, une odeur de renfermé.", "Des jarres enterrées jusqu'au col, des bouchons de cire."], objets: ["des étagères", "des jarres"] },
+  chapel: { noms: ["La chapelle basse", "L'oratoire"], vues: ["Un autel étroit, des coupes noircies.", "Un agenouilloir usé, une niche vide."], objets: ["un autel étroit", "un agenouilloir"] },
+  crypt: { noms: ["Le caveau", "Le caveau ancien"], vues: ["Le plafond est bas, l'air ne bouge pas.", "Les voûtes sont plus grossières ici, et plus anciennes."] },
+  well: { noms: ["La salle du puits", "La citerne"], vues: ["Une margelle basse. Une pierre qu'on y jette met longtemps à répondre.", "Un bassin carré, une marche mouillée, un trait de calcaire où l'eau montait."], objets: ["la margelle", "le bassin"] },
+  collapse: { noms: ["L'éboulis", "La salle affaissée"], vues: ["Le plafond a cédé. On passe entre les blocs, de biais.", "Le sol penche vers un angle. Il faut se tenir au mur."], objets: ["un éboulis", "un sol qui penche"] },
+  flooded: { noms: ["La salle noyée", "Le boyau inondé"], vues: ["Une eau noire, dont on ne voit pas le fond.", "L'eau prend toute la largeur ; le plafond descend presque jusqu'à elle."], objets: ["l'eau noire", "l'eau noire"] },
+  nest: { noms: ["La tanière", "Le creux aux os"], vues: ["Une litière tassée, des os, une odeur de bête.", "Un creux dans la roche, tapissé d'os cassés."] },
+  cell: { noms: ["Les cellules", "La cellule du fond"], vues: ["Des portes étroites, avec un judas à hauteur d'œil.", "Un anneau au mur, des traits comptés à la pointe."], objets: ["une porte à judas", "un anneau au mur"] },
+  barracks: { noms: ["Le dortoir", "Le second dortoir"], vues: ["Des couchettes en rangs, les coffres au pied.", "Des paillasses roulées, des noms taillés dans le bois."], objets: ["des couchettes", "des paillasses roulées"] },
+  forge: { noms: ["La forge", "La petite forge"], vues: ["Un foyer froid, un bac de trempe vide.", "Une enclume étroite, des moules, du laitier par terre."], objets: ["un foyer froid", "une enclume"] },
+  archive: { noms: ["La salle des registres", "Le scriptorium"], vues: ["Des casiers du sol au plafond, des feuilles que l'humidité a collées.", "Des pupitres en rangs, de l'encre sèche au fond des godets."], objets: ["des casiers", "des pupitres"] },
+  kitchen: { noms: ["La cuisine", "L'office"], vues: ["Une cheminée large, une table entaillée.", "Des crochets, un évier de pierre, une rigole."], objets: ["une cheminée large", "un évier de pierre"] },
+  great_hall: { noms: ["La grande salle basse", "La salle aux piliers"], vues: ["Des piliers se perdent dans le noir. La voix revient de loin.", "Deux rangées de piliers, et entre elles un sol usé par les pas."], objets: ["des piliers", "des piliers"] },
+  vault: { noms: ["La chambre forte", "Le caveau aux coffres"], vues: ["Une porte épaisse, des murs sans une fissure.", "Des coffres scellés au sol, les couvercles relevés."], objets: ["une porte épaisse", "des coffres scellés"] },
+  shaft: { noms: ["Le pied du puits de mine", "Le second puits"], vues: ["Un treuil, une benne, et le vide au-dessus.", "Des échelles de fer, dont il manque des barreaux."], objets: ["un treuil", "des échelles de fer"] },
+  gallery: { noms: ["La galerie étayée", "La galerie de taille"], vues: ["Des étais noirs, des traces de pics dans la roche.", "Le filon court dans la paroi ; on s'est arrêté au milieu."], objets: ["un étai", "le filon"] },
+  sanctum: { noms: ["Le fond"], vues: ["Rien ne descend plus bas. Le silence, ici, a une épaisseur."] },
+};
+
+export const TRACE_FR: Readonly<Record<TraceDeLaChute, string>> = {
+  beds_and_bodies: "Des paillasses serrées ; sur certaines, il reste quelqu'un.",
+  chalked_walls: "On a passé les murs à la chaux, en hâte.",
+  barricade: "Une barricade de meubles, enfoncée d'un seul côté.",
+  empty_stores: "Il ne reste rien à manger, ni rien à lancer : on a tenu jusqu'au bout.",
+  tools_left: "Les outils sont posés comme à la fin d'une journée.",
+  hasty_props: "On a étayé vite, avec ce qu'on avait.",
+  hammered_images: "Les visages des images ont été martelés.",
+  walled_niches: "Des niches ont été murées, et pas par la même main.",
+  sealed_slabs: "Les dalles sont scellées au plomb ; le dernier sceau n'a pas de nom.",
+  withered_wreaths: "Des couronnes de fleurs, en poussière : personne n'est venu en apporter d'autres.",
+  broken_chains: "Des chaînes brisées, jetées contre le mur.",
+  torched: "On a mis le feu, exprès : la suie part de plusieurs endroits.",
+  polished_stone: "La pierre est polie, comme par des années de passage.",
+  fused_offerings: "Des offrandes fondues ensemble, métal et cire.",
+  warped_stone: "La pierre a coulé puis s'est figée de travers.",
+  packed_in_haste: "On a trié à la hâte : le lourd est resté.",
+  silt_and_cracks: "De la vase sèche, et une fissure qui court d'un mur à l'autre.",
+  stripped_bare: "On a tout emporté, jusqu'aux gonds.",
+};
+
+export const SIGNE_FR: Readonly<Record<SigneDeLOccupant, string>> = {
+  scratched_door: "Le bois est griffé, de l'intérieur.",
+  opened_graves: "Des dalles sont poussées de côté. La poussière est fraîche.",
+  gnawed_bones: "Des os rongés, dont certains sont encore clairs.",
+  lair: "Une litière, tiède encore.",
+  eaten_stone: "La pierre est rongée par endroits, comme par un acide.",
+  slick_floor: "Le sol luit, et colle aux semelles.",
+  swept_threshold: "Le seuil est balayé.",
+  worn_rounds: "Une ronde a creusé son chemin dans la poussière, toujours le même.",
+  barred_from_inside: "On a préparé de quoi barrer le passage, de l'intérieur.",
+  campfire: "Des braises, des couvertures, des restes de repas.",
+  painted_signs: "Des signes peints, et la peinture n'a pas séché partout.",
+  fresh_candles: "Des bougies neuves, plantées dans la cire des anciennes.",
+};
+
+const MORTS_FR: Readonly<Record<Manieres, string>> = {
+  bury: "Des fosses alignées, une dalle sur chacune.",
+  burn: "Des urnes, rangées par lignées.",
+  expose: "Des plateformes vides : on y laissait les morts à l'air, puis on descendait les os.",
+  keep_home: "Les morts sont assis, tournés vers la porte, comme chez eux.",
+};
+const PORTES_FR = { low: "Les portes sont basses : il faut se courber.", high: "Les portes et les marches sont trop hautes d'un bon tiers." } as const;
+
+/** Ce qui va avec la énième salle d'un genre dans le niveau. */
+const enieme = (liste: readonly string[], numero: number): string | undefined => liste[Math.min(numero, liste.length) - 1];
+
+/** Ce qu'on voit d'une salle ; les pièces de V4-43 gardent leur texte. `dites` : une trace ou un signe se dit une fois par niveau. */
+function vueDeLaSalle(s: Salle, portes: Niveau["portes"], entree: boolean, dites: Set<string>): string {
+  const uneFois = (phrase: string): string => {
+    if (dites.has(phrase)) return "";
+    dites.add(phrase);
+    return phrase;
+  };
+  const vues = [
+    s.batisseur ? enieme(SALLES_FR[s.batisseur].vues, s.numero)! : s.piece!.description,
+    // La taille des portes se remarque une fois, en arrivant.
+    entree && portes ? PORTES_FR[portes] : "",
+    s.morts ? MORTS_FR[s.morts] : "",
+    s.chute ? uneFois(TRACE_FR[s.chute]) : "",
+    // Un gîte abandonné n'est plus tiède.
+    s.signe && !s.etat.occupant ? uneFois(SIGNE_FR[s.signe]) : "",
+    s.motif ? `Partout, le même signe : ${MOTIF_FR[s.motif]}.` : "",
+    s.grave ? `Des mots sont gravés, dans ${laLangue(s.grave)}.` : "",
+    ...(s.etat.laisse ?? []).map((x) => `On y a laissé : ${x.qty > 1 ? `${x.label} (${x.qty})` : x.label}.`),
+  ];
+  // Une pièce peut avoir reçu beaucoup de choses : on coupe à une phrase entière, dans la borne d'une pièce.
+  let texte = "";
+  for (const v of vues) if (v !== "" && texte.length + v.length + 1 <= 600) texte = texte === "" ? v : `${texte} ${v}`;
+  return texte;
+}
+
+/** Les salles d'un niveau en pièces de lieu : la carte, le plan et le récit les lisent comme n'importe quelle pièce. */
+export function piecesDuNiveau(n: Niveau): Room[] {
+  const dites = new Set<string>();
+  return n.salles.map((s, k): Room => {
+    const texte = s.batisseur ? SALLES_FR[s.batisseur] : null;
+    const objet = enieme(texte?.objets ?? [], s.numero);
+    const objets = s.piece?.features ?? (objet ? [objet] : []);
+    return {
+      id: s.id,
+      name: texte ? enieme(texte.noms, s.numero)! : s.piece!.name,
+      description: vueDeLaSalle(s, n.portes, k === 0, dites),
+      kind: s.plan,
+      ...(s.plan === "cour-ruinee" ? { exposure: "outdoor" as const } : {}),
+      ...(objets.length > 0 ? { features: [...objets] } : {}),
+    };
+  });
+}
+
+/** « Le premier niveau », « le deuxième niveau ». */
+const RANGS = ["premier", "deuxième", "troisième", "quatrième", "cinquième", "sixième"] as const;
+export const nomDuNiveau = (rang: number): string => `Le ${RANGS[rang - 1] ?? `${rang}e`} niveau`;

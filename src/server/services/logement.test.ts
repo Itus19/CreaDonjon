@@ -5,6 +5,7 @@ import type { Database } from "@/src/types/database";
 
 /** V4-351 — le logis en jeu, base simulée : la phrase, la bourse, la scène, et ce que l'écran reçoit. */
 let bourse = 0;
+let loi: unknown = null;
 let enBase: SceneState | null = null;
 const mouvements: number[] = [];
 vi.mock("server-only", () => ({}));
@@ -17,13 +18,14 @@ vi.mock("@/src/server/services/maisonDuPersonnage", () => ({
     return true;
   },
 }));
+vi.mock("@/src/server/services/biens", () => ({ loiDeLAchat: async () => loi }));
 const { lireTonLogis, repondrePourLeLogis } = await import("./logement");
 const supabase = {} as SupabaseClient<Database>;
 const scene = (services: boolean): SceneState =>
   ({
     locationId: "l", time: { day: 3, hour: 10, minute: 0 }, present: [], sketches: [], room: null,
     life: {
-      locationId: "l", placeType: "inn", workers: [], agenda: [], regime: null, computed: [], news: [], quartiers: { ici: "gate", ville: ["castle", "gate", "market"] },
+      locationId: "l", cityId: "cite", placeType: "inn", workers: [], agenda: [], regime: null, computed: [], news: [], quartiers: { ici: "gate", ville: ["castle", "gate", "market"] },
       settlement: { __v: 1, seed: 7, siteId: "port", population: 8_000, zone: "ville", wealth: "correcte", biome: "grassland", peoples: [], trades: [], history_present: { stability: 0.5, famine: null, epidemic: null, refugees: 0, war: null, ...(services ? { services: { wealth: 1, food: 1, labour: 1, skilled: 1 } } : {}) } },
     },
   }) as unknown as SceneState;
@@ -32,6 +34,7 @@ const qui = { campaignId: "c", worldId: "w", pcEntityId: "pj", pcName: "Ilda", c
 describe("le logis en jeu", () => {
   beforeEach(() => {
     bourse = 100_000;
+    loi = null;
     mouvements.length = 0;
   });
 
@@ -46,6 +49,27 @@ describe("le logis en jeu", () => {
     expect(r.faits[0]).toContain("chambre chez l'habitant");
     enBase = r.scene;
     expect((await lireTonLogis(supabase, { campaignId: "c", userId: "u" }))!.actuel).toContain("quartier du marché");
+  });
+
+  it("le logis se garde à la ville, pas au site de la carte ; une partie d'avant y revient (V4-294)", async () => {
+    const r = await repondrePourLeLogis(supabase, { ...qui, scene: scene(true), texte: "Je m'installe chez l'habitant, quartier du marché." });
+    expect(r.scene.logis!.pj!.cityId).toBe("cite");
+    enBase = { ...r.scene, logis: { pj: { ...r.scene.logis!.pj!, cityId: "port" } } };
+    expect((await lireTonLogis(supabase, { campaignId: "c", userId: "u" }))!.actuel).toContain("quartier du marché");
+  });
+
+  it("une maison ne se vend pas à qui la loi écarte ; ni deux fois la même (V4-294)", async () => {
+    bourse = 100_000_000;
+    loi = { quoi: "rang", rang: "resident" };
+    const texte = "J'achète une maison, quartier du marché.";
+    expect((await repondrePourLeLogis(supabase, { ...qui, scene: scene(true), texte })).faits[0]).toContain("depuis une saison");
+    enBase = scene(true);
+    expect((await lireTonLogis(supabase, { campaignId: "c", userId: "u" }))!.quartiers[1]!.cases.map((x) => x.toit)).not.toContain("own");
+    loi = null;
+    expect((await repondrePourLeLogis(supabase, { ...qui, scene: scene(true), texte })).scene.logis!.pj!.toit).toBe("own");
+    expect(mouvements).toHaveLength(1);
+    // « Pour la louer » parle d'un bien, pas d'un toit.
+    expect((await repondrePourLeLogis(supabase, { ...qui, scene: scene(true), texte: "J'achète une maison pour la louer." })).faits).toEqual([]);
   });
 
   it("au réglage simple, ni carte ni logis ; et une phrase ordinaire ne lit rien", async () => {

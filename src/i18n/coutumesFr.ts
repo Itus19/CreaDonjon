@@ -26,9 +26,10 @@ export const PRATIQUE_FR: Record<Pratique, string> = {
   disturb_dead: "ouvrir une tombe", raise_dead: "rappeler un mort à la vie", speak_with_dead: "faire parler un mort", animate_dead: "relever un corps sans âme",
   refuse_shelter: "refuser le toit à qui le demande", harm_guest: "nuire à qui vous reçoit", blood_price: "payer le prix du sang",
   work_on_rest_day: "travailler ou vendre un jour chômé", skip_feast: "se tenir à l'écart d'une fête", wed_outsider: "s'unir hors de son peuple",
+  prevent_birth: "prendre des remèdes pour ne pas avoir d'enfant", end_pregnancy: "interrompre une grossesse", entrust_child: "confier son enfant à d'autres", abandon_child: "abandonner un enfant",
 };
 /** Les mêmes, quand la partie ne veut pas de contenus matures. */
-const SOBRE: Partial<Record<Pratique, string>> = { public_nudity: "sortir sans s'habiller", nude_bathing: "se baigner comme les gens d'ici", eat_sapient: "manger ce qu'on ne mange pas", animate_dead: "relever un corps", torture_show: "punir en public" };
+const SOBRE: Partial<Record<Pratique, string>> = { public_nudity: "sortir sans s'habiller", nude_bathing: "se baigner comme les gens d'ici", eat_sapient: "manger ce qu'on ne mange pas", animate_dead: "relever un corps", torture_show: "punir en public", end_pregnancy: "ne pas garder un enfant à naître" };
 const enMots = (p: Pratique, mature: boolean): string => (mature ? undefined : SOBRE[p]) ?? PRATIQUE_FR[p];
 /** Une pratique dite sans rien de cru : pour un écran qui ne connaît pas le réglage de la partie. */
 export const pratiqueSobre = (p: Pratique): string => enMots(p, false);

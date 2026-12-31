@@ -36,6 +36,10 @@ export const ANS_D_UN_OTAGE = 20;
 export const ANS_D_UNE_DEFAITE = 5;
 /** En dessous, un enfant ne sert pas de gage. */
 const AGE_D_UN_OTAGE = 8;
+/** V4-387 — Qui a donné revient quand l'enfant a vingt ans. */
+export const AGE_DU_RETOUR = 20;
+/** V4-387 — Combien de fois sur cent qui a porté veut garder l'enfant : par don, par contrat, sous la contrainte (choix maison). */
+export const VEUT_GARDER = { gift: 8, contract: 20, bondage: 50 } as const;
 /** Les querelles de maison actives par ville : une affaire de grandes familles à la fois, deux dans une ville agitée. */
 export const BORNE_DES_QUERELLES: Readonly<Record<IntrigueDensity, number>> = { calm: 1, ordinary: 1, turbulent: 2 };
 
@@ -57,6 +61,20 @@ export interface MaisonsDuRattrapage {
   /** Ceux qu'une querelle peut faire entrer en jeu sans qu'ils soient au vivier (mineurs, enfant caché, gens d'une autre ville). */
   reserve?: readonly CastPerson[];
   guerres?: readonly GuerreFinie[];
+  /** V4-387 — les enfants du personnage venus par quelqu'un d'autre, là où il se tient. */
+  enfantsDuPersonnage?: readonly EnfantPromis[];
+}
+
+export interface EnfantPromis {
+  id: string;
+  /** Le personnage. */
+  parentId: string;
+  /** Qui a porté, ou donné. */
+  avecId: string;
+  voie: "carried" | "donor";
+  contrat: boolean;
+  /** La semaine de son arrivée. */
+  semaine: number;
 }
 
 /** Qui a pris la place de qui, par l'issue d'une querelle. */
@@ -108,6 +126,7 @@ const QUI_PREND: Readonly<Record<string, readonly [string, string]>> = {
   tutelle_d_un_heritier: ["tuteur", "heritier"],
   enfant_cache_qui_se_revele: ["enfant", "heritier"],
   desherite_qui_revient: ["desherite", "chef"],
+  rang_conteste: ["contestataire", "enfant"],
 };
 
 /**
@@ -244,6 +263,9 @@ export function declencheursDeMaison(maison: MaisonDetaillee, f: FaitsDeMaison, 
     } else if (!UN_SEUL_HERITIER.has(cran) && (h.adultes.length >= 2 || (h.adultes.length === 0 && h.mineurs.length === 0 && h.fratrie.length >= 2))) {
       const [tenant, demandeur] = h.adultes.length >= 2 ? h.adultes : h.fratrie;
       ajoute({ templateKey: "part_refusee", about, urgent: true, roles: { demandeur: demandeur!.id, tenant: tenant!.id } });
+    } else if (h.adultes.length === 1 && h.adultes[0]!.voie && h.adultes[0]!.horsUnion && h.fratrie[0]) {
+      // V4-387 : l'enfant unique est venu par une voie que la ville ne reconnaît pas ; un proche lui conteste son rang.
+      ajoute({ templateKey: "rang_conteste", about, urgent: true, roles: { contestataire: h.fratrie[0].id, enfant: h.adultes[0]!.id } });
     } else if (h.adultes.length >= 2) dispute(h.adultes[0]!, h.adultes[1]!);
     else if (h.adultes.length === 0 && h.mineurs.length > 0) {
       if (h.fratrie[0]) ajoute({ templateKey: "tutelle_d_un_heritier", about, urgent: true, roles: { tuteur: h.fratrie[0].id, heritier: h.mineurs[0]!.id, ...(h.conjoint ? { parent_ecarte: h.conjoint.id } : {}) } });
@@ -263,6 +285,16 @@ export function declencheursDeMaison(maison: MaisonDetaillee, f: FaitsDeMaison, 
     if (majorite > semaine || !((majorite > 0 && recent(majorite)) || recent(semaineDeMort))) continue;
     const titre = (maison.foyers[c.parentId] ?? []).filter((m) => m.lien === "child" && m.vivant && present(m.id) && estAdulte(m, semaine) && !maison.desherites.includes(m.id) && !f.ecartes.has(m.id)).sort(parAge)[0];
     if (titre) ajoute({ templateKey: "enfant_cache_qui_se_revele", about: c.id, urgent: true, roles: { enfant: c.id, heritier: titre.id } });
+  }
+
+  // 2 bis (V4-387). L'enfant porté par une autre, né depuis peu, qu'elle veut garder ; qui a donné revient vingt ans après.
+  if (chef) {
+    for (const e of maison.foyers[chef] ?? []) {
+      if (e.lien !== "child" || !e.vivant || e.age === null || !present(e.id)) continue;
+      if (e.voie === "carried" && recent(semaineOuAtteint(e.age, e.naissance, 0)) && veutGarder(e.id, e.maniere)) ajoute({ templateKey: "enfant_garde", about: e.id, urgent: true, roles: { parent: chef } });
+      const retour = e.voie === "donor" ? semaineOuAtteint(e.age, e.naissance, AGE_DU_RETOUR) : null;
+      if (retour !== null && retour > 0 && recent(retour)) ajoute({ templateKey: "donneur_revient", about: e.id, urgent: false, roles: { parent: chef, enfant: e.id } });
+    }
   }
 
   // 3. La branche déshéritée revient quand la maison faiblit : son chef est mort, ou un des siens est ruiné.
@@ -324,6 +356,26 @@ export function declencheursDeMaison(maison: MaisonDetaillee, f: FaitsDeMaison, 
   return out;
 }
 
+/** Tiré une fois pour toutes avec l'enfant : le même enfant a toujours la même histoire. */
+const veutGarder = (enfantId: string, maniere: string | undefined): boolean =>
+  new SeededRng(deriveSeed(0, "garder", enfantId)).nextInt(100) < (maniere === "contract" || maniere === "bondage" ? VEUT_GARDER[maniere] : VEUT_GARDER.gift);
+
+/** V4-387 — les mêmes deux histoires, pour un enfant du personnage. */
+export function declencheursDuPersonnage(enfants: readonly EnfantPromis[], f: FaitsDeMaison, semaine: number): Declencheur[] {
+  const recent = (s: number) => s <= semaine && s > semaine - FENETRE_D_UN_FAIT;
+  return enfants.flatMap((e): Declencheur[] => {
+    if ([e.avecId, e.parentId].some((id) => f.horsJeu.has(id) || f.morts.has(id))) return [];
+    const commun = { houseId: e.parentId, about: e.id };
+    const d: Declencheur | null =
+      e.voie === "carried" && recent(e.semaine) && veutGarder(e.id, e.contrat ? "contract" : "gift")
+        ? { ...commun, templateKey: "enfant_garde", urgent: true, roles: { porteuse: e.avecId, parent: e.parentId } }
+        : e.voie === "donor" && recent(e.semaine + AGE_DU_RETOUR * 52)
+          ? { ...commun, templateKey: "donneur_revient", urgent: false, roles: { donneur: e.avecId, parent: e.parentId } }
+          : null;
+    return d && !f.ouverts.has(cleDuFait(d.templateKey, d.about)) ? [d] : [];
+  });
+}
+
 // ——— L'ouverture ———
 
 export interface ReglageDesQuerelles {
@@ -351,7 +403,7 @@ export interface QuerelleOuverte {
 export function ouvrirUneQuerelle(maisons: MaisonsDuRattrapage, f: FaitsDeMaison, vivier: CastPool, actives: readonly IntrigueState[], reglage: ReglageDesQuerelles, graine: number, gabarits: readonly IntrigueTemplate[] = HOUSE_TEMPLATES): QuerelleOuverte | null {
   const enCours = actives.filter((s) => s.status === "active");
   if (enCours.filter((s) => s.houseTrigger).length >= BORNE_DES_QUERELLES[reglage.density]) return null;
-  const tous = maisons.houses.flatMap((m) => declencheursDeMaison(m, f, reglage.semaine, { maisons }));
+  const tous = [...declencheursDuPersonnage(maisons.enfantsDuPersonnage ?? [], f, reglage.semaine), ...maisons.houses.flatMap((m) => declencheursDeMaison(m, f, reglage.semaine, { maisons }))];
   // Un mort dont seul le tort parle (tué par le personnage) est peut-être encore au vivier : il n'y joue plus.
   const vivants: CastPool = { ...vivier, people: vivier.people.filter((p) => !f.morts.has(p.id)) };
   const ids = new Map(vivants.people.map((p) => [p.id, p]));
@@ -364,7 +416,8 @@ export function ouvrirUneQuerelle(maisons: MaisonsDuRattrapage, f: FaitsDeMaison
     const ajoutes = poses.flatMap((id) => (ids.has(id) ? [] : reserve.has(id) ? [reserve.get(id)!] : []));
     const gens = new Map([...ids, ...ajoutes.map((p) => [p.id, p] as const)]);
     if (poses.some((id) => !gens.has(id)) || new Set(poses).size !== poses.length) continue;
-    if (reglage.occupes.has(d.roles[template.roles[0]!.key]!)) continue;
+    const meneur = d.roles[template.roles[0]!.key];
+    if (meneur !== undefined && reglage.occupes.has(meneur)) continue;
     const roleDuJoueur = template.roles.find((r) => gens.get(d.roles[r.key] ?? "")?.isPlayer);
     if (roleDuJoueur && !(reglage.playerMayTakeRoles && roleDuJoueur.playerEligible)) continue;
     const pool = ajoutes.length > 0 ? { ...vivants, people: [...vivants.people, ...ajoutes] } : vivants;
@@ -381,12 +434,17 @@ export function ouvrirUneQuerelle(maisons: MaisonsDuRattrapage, f: FaitsDeMaison
  * juge : le cadet part à un contre deux, la légitimité de la ville protège
  * l'aîné·e, et chaque soutien compte (point de départ, à régler). V4-329 : une
  * part refusée s'obtient une fois sur deux, et la légitimité aide qui la
- * demande. Les autres aboutissent, comme toute intrigue.
+ * demande. V4-387 : un enfant promis se garde, un rang se perd, une fois sur trois. Les autres aboutissent, comme toute intrigue.
  */
 export function issueDeLaQuerelle(state: IntrigueState, regime: Partial<Record<RegimeAggregate, number>>): "success" | "failure" {
   if (state.templateKey === "part_refusee") {
     const obtenue = 1 / 2 + (regime.legitimacy ?? 0) / 300;
     return new SeededRng(deriveSeed(state.seed, "part")).nextInt(10_000) / 10_000 < obtenue ? "success" : "failure";
+  }
+  // V4-387 : l'accord tient deux fois sur trois, et mieux là où l'on respecte le pouvoir ; l'enfant garde son rang de même.
+  if (state.templateKey === "enfant_garde" || state.templateKey === "rang_conteste") {
+    const rompu = 1 / 3 - (regime.legitimacy ?? 0) / 300;
+    return new SeededRng(deriveSeed(state.seed, state.templateKey)).nextInt(10_000) / 10_000 < Math.max(0.1, rompu) ? "success" : "failure";
   }
   if (state.templateKey !== "succession_disputee") return "success";
   const p = 1 / 3 - (regime.legitimacy ?? 0) / 300 + (state.roles.soutien_pretendant ? 0.2 : 0) - (state.roles.soutien_rival ? 0.2 : 0);

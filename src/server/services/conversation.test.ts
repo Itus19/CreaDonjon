@@ -57,7 +57,7 @@ vi.mock("@/src/server/repos/aiProposals", () => ({ insertAiProposal: async () =>
 vi.mock("@/src/server/services/accents", () => ({ accentEntendu: async () => accent }));
 vi.mock("@/src/server/repos/pcTitles", () => ({ listPcTitles: async () => surnoms }));
 vi.mock("@/src/server/services/absents", () => ({ absentsDontParler: async () => [{ id: "notable:ville:3", notableId: "notable:ville:3", label: "garde, d'âge mûr" }] }));
-vi.mock("@/src/server/services/famillesDeLaScene", () => ({ prochesDontParler: async () => ({ proches }) }));
+vi.mock("@/src/server/services/famillesDeLaScene", () => ({ prochesDontParler: async () => ({ proches, foyers: new Map() }) }));
 vi.mock("@/src/server/services/visibility", () => ({ buildViewerForWorld: async () => ({ kind: "gm" }) }));
 vi.mock("@/src/server/services/turnContext", () => ({
   knownAsByTarget: async () => new Map(),

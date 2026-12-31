@@ -159,6 +159,26 @@ Demande de l'auteur : des portraits fidèles aux espèces de Donjons et Dragons.
 - La même consigne avec une autre graine change beaucoup le résultat. Tirer deux à quatre essais et garder le premier par défaut, avec un bouton « Refaire », rattrape la plupart des ratés.
 - Une espèce maison, sans nom connu du modèle, ne viendra que par ses traits : elle sera moins fidèle. Un complément de style (LoRA) par espèce serait la suite, plus tard.
 
+## 8. Des images de lieu en HD ou en 4K (essai du 31 décembre)
+
+Demande de l'auteur : l'image d'un lieu sert aussi sur sa page du wiki, où elle s'affiche nette. Il la veut au moins en HD (1920×1080), si possible en 4K (3840×2160). Même machine d'essai (4 cœurs, 15 Go, sans carte graphique).
+
+| Chemin | Taille obtenue | Temps | Mémoire au plus haut |
+|---|---|---|---|
+| Générer en 768×512 (rappel) | 768×512 | 10 à 15 s | 8,2 Go |
+| Générer directement plus grand, SDXL Turbo | 1024×576 | 14 à 23 s | 10,2 Go |
+| Générer directement plus grand, SDXL Lightning | 1344×768 | 18 à 19 s | 11,4 Go |
+| **Générer en 768×512, puis agrandir quatre fois (agrandisseur léger)** | **3072×2048** | **+ 1 s** | **+ 0,3 Go** |
+| Générer en 768×512, puis agrandir quatre fois (agrandisseur lourd) | 3072×2048 | + 14 s | + 0,7 Go |
+
+- **Générer directement en grand ne tient pas sur 16 Go** à côté du reste : la mémoire monte à 10 ou 11 Go, et ces modèles ne dépassent pas 1344 pixels de large de toute façon.
+- **Agrandir après coup ne coûte presque rien.** L'agrandisseur léger (Real-ESRGAN « general x4v3 », licence BSD, un fichier de 5 Mo, lu par OpenVINO) rend 3072×2048 en une seconde. Le lourd (« x4plus », 67 Mo) est à peine plus fin sur une peinture.
+- **Ce que l'agrandissement fait et ne fait pas** (`agrandissement-detail.jpg`) : il rend les touches nettes au lieu de floues, il n'invente pas de détail. Sur un style peint, c'est propre ; l'image reste une peinture de 768 pixels vue de près.
+- **La vraie 4K** (3840 de large) demande de générer en 960×544 avant d'agrandir : un peu plus de temps et de mémoire, à mesurer sur la Surface (V4-366).
+- **Le poids** : 3072×2048 pèse 5 Mo en PNG et 640 Ko en JPEG. Sur le disque du poste, ce n'est rien. En ligne (1 Go de stockage, 5 Go de sortie par mois), mieux vaut n'envoyer qu'une version de 1920 de large.
+
+**Proposition.** Une image par lieu, générée en 768×512 et agrandie quatre fois aussitôt. On garde la grande pour la page du wiki, et l'interface en tire une version réduite pour le fond de scène (V6-21).
+
 ## Sources
 
 - FastSD CPU, temps publiés sur processeur et mémoire par modèle : https://github.com/rupeshs/fastsdcpu

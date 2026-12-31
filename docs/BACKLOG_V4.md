@@ -349,7 +349,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-291](backlog-v4/14-la-simulation-eprouvee/291-concevoir-les-donjons-profonds.md) | ☑ | Fable | sans | Concevoir les donjons profonds : étages, salles tirées à la demande, énigmes, trésors, réglables par monde | — |
 | [V4-292](backlog-v4/14-la-simulation-eprouvee/292-concevoir-la-place-du-personnage-dans-la-societe.md) | ☑ | Fable | sans | Concevoir la place du personnage dans la société : posséder, tenir une charge, fonder, régner | — |
 | [V4-293](backlog-v4/14-la-simulation-eprouvee/293-les-fonctions-tenues-dans-le-moteur.md) | ☑ | Opus | sans | Les fonctions tenues : un seul registre pour le personnage et les PNJ | V4-292 (conception), V4-281, V4-288 |
-| [V4-294](backlog-v4/14-la-simulation-eprouvee/294-posseder-et-louer-un-bien.md) | ☐ | Opus | sans | Posséder un bien : acheter, louer, entretenir, hériter | V4-293, V4-288 (conception) |
+| [V4-294](backlog-v4/14-la-simulation-eprouvee/294-posseder-et-louer-un-bien.md) | ☑ | Opus | sans | Posséder un bien : acheter, louer, entretenir, hériter | V4-293, V4-288 (conception) |
 | [V4-295](backlog-v4/14-la-simulation-eprouvee/295-tenir-un-atelier-ou-une-echoppe.md) | ☐ | Opus | sans | Tenir un atelier ou une échoppe : produire, vendre, tenir ses comptes | V4-293, V4-281 (conception), V4-296 |
 | [V4-296](backlog-v4/14-la-simulation-eprouvee/296-les-personnes-qu-on-emploie.md) | ☐ | Opus | sans | Les personnes qu'on emploie : embaucher, payer, former, perdre | V4-293, V4-274, V4-288 (conception) |
 | [V4-297](backlog-v4/14-la-simulation-eprouvee/297-deleguer-une-fonction.md) | ☐ | Opus | sans | Déléguer : confier une fonction à quelqu'un et recevoir ses comptes | V4-293, V4-296 |
@@ -389,7 +389,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-353](backlog-v4/14-la-simulation-eprouvee/353-les-rangs-et-le-tableau-de-quetes.md) | ☑ | Opus | sans | Les rangs et le tableau de quêtes (lignes directrices : Fable) |
 | [V4-354](backlog-v4/14-la-simulation-eprouvee/354-les-compagnies-la-sienne-et-les-autres.md) | ☑ | Opus | sans | Les compagnies : la sienne et les autres (lignes directrices : Fable) |
 | [V4-355](backlog-v4/14-la-simulation-eprouvee/355-la-guilde-en-jeu.md) | ☑ | Sonnet | sans | La guilde en jeu : la salle, le tableau, la plaque et l'onglet « Guilde » (lignes directrices : Fable) |
-| [V4-356](backlog-v4/14-la-simulation-eprouvee/356-les-niveaux-et-les-salles-tires-a-l-entree.md) | ☐ | Opus | sans | Les niveaux et les salles tirés à l'entrée (lignes directrices : Fable) |
+| [V4-356](backlog-v4/14-la-simulation-eprouvee/356-les-niveaux-et-les-salles-tires-a-l-entree.md) | ☑ | Opus | sans | Les niveaux et les salles tirés à l'entrée (lignes directrices : Fable) |
 | [V4-357](backlog-v4/14-la-simulation-eprouvee/357-le-danger-l-ecologie-et-le-temps-du-donjon.md) | ☐ | Opus | sans | Le danger, l'écologie et le temps du donjon (lignes directrices : Fable) |
 | [V4-358](backlog-v4/14-la-simulation-eprouvee/358-les-enigmes-que-le-moteur-verifie.md) | ☐ | Opus | sans | Les énigmes que le moteur vérifie (lignes directrices : Fable) |
 | [V4-359](backlog-v4/14-la-simulation-eprouvee/359-le-donjon-en-jeu.md) | ☐ | Sonnet | sans | Le donjon en jeu : descendre, la réglette des niveaux et les réglages (lignes directrices : Fable) |

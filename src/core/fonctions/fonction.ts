@@ -110,6 +110,10 @@ export type Fonction = z.infer<typeof zFonction>;
 export const SAISONS_PAR_AN = 4;
 export const JOURS_PAR_SAISON = 90;
 
+/** V4-294 (§12.3) — pourquoi un loyer ne rentre pas, de ce qui accable la ville à ce qui tient à la personne. */
+export const CAUSES_D_IMPAYE = ["famine", "epidemic", "war", "rent_too_high", "no_work", "poverty", "debt", "bad_year"] as const;
+export type CauseDImpaye = (typeof CAUSES_D_IMPAYE)[number];
+
 /**
  * Ce que le personnage tient, gardé avec la partie (champ facultatif de la
  * scène, sans migration ; « Annuler ce tour » le défait). Aucun compte n'est
@@ -124,6 +128,12 @@ export const zFonctionTenue = z.object({
   aCompter: z.number().int(),
   duCp: z.number().int().min(0),
   coffreCp: z.number().int().min(0),
+  /** V4-294 — la saison où l'on a commencé à devoir : au bout d'un an, on saisit. */
+  duDepuis: z.number().int().optional(),
+  /** V4-294 — qui loue ce bien, ce qu'elle doit, et pourquoi elle n'a pas payé. */
+  locataire: z.object({ id: z.string().min(1).max(160).optional(), nom: z.string().min(1).max(120), seed: z.number().int().min(0).max(0xffffffff), duCp: z.number().int().min(0), cause: z.enum(CAUSES_D_IMPAYE).optional() }).optional(),
+  /** V4-294 — vide trop longtemps : des gens s'y sont mis. */
+  occupee: z.literal(true).optional(),
 });
 export type FonctionTenue = z.infer<typeof zFonctionTenue>;
 /** Quatre biens au plus (V4-351), et de quoi tenir le reste. */

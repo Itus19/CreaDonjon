@@ -3,7 +3,8 @@ import { zIntrigueTemplate, type IntrigueTemplate, type IntrigueTemplateInput } 
 /**
  * V4-239 — Les gabarits de maison (specs/intrigues.md §18.3, ADR 0184) :
  * successions, tutelles, alliances, mariages, enfants cachés, déshérités,
- * otages ; V4-329 : la part refusée, là où la maison ne va pas à un seul.
+ * otages ; V4-387 : l'enfant qu'on ne rend pas, qui a donné et revient, le
+ * rang d'un enfant venu autrement ; V4-329 : la part refusée, là où la maison ne va pas à un seul.
  *
  * Un gabarit de maison ne se tire jamais au sort (liste à part, comme les
  * gabarits de suite) : un fait l'ouvre (`opensOn`), et `declencheursDeMaison`
@@ -218,6 +219,72 @@ const RAW: IntrigueTemplateInput[] = [
         { kind: "attitude", from: "origine", toward: "garde", affinity: -25, trust: -20 },
       ],
       failure: [{ kind: "wrong", wrong: "broken_oath", victim: "garde", author: "origine" }],
+    },
+  },
+  {
+    key: "enfant_garde",
+    label: "L'enfant qu'on ne rend pas",
+    summary: "Une personne a porté un enfant pour d'autres ; il est né, et elle veut le garder.",
+    opensOn: ["birth"],
+    roles: [
+      { key: "porteuse", kind: "instigator", label: "La personne qui a porté l'enfant", conditions: [{ kind: "age", adult: true }] },
+      { key: "parent", kind: "target", label: "La personne à qui l'enfant était promis", playerEligible: true, conditions: [{ kind: "age", adult: true }] },
+      { key: "proche", kind: "ally", label: "Quelqu'un de la maison qui s'en mêle", optional: true, conditions: [{ kind: "kin", degrees: ["sibling", "parent", "spouse"], to: "parent" }, { kind: "age", adult: true }] },
+    ],
+    stages: [
+      { key: "delai", label: "On demande encore quelques jours", weeks: { min: 1, max: 3 }, clues: [{ key: "volets", label: "Des volets fermés en plein jour, et une berceuse derrière", on: { place: "home", of: "porteuse" }, difficulty: "easy" }] },
+      { key: "refus", label: "Le refus", weeks: { min: 1, max: 4 }, clues: [{ key: "nourrice", label: "Une nourrice qu'on a renvoyée sans dire pourquoi", on: { place: "market" }, difficulty: "medium" }] },
+      { key: "depart", label: "L'accord, ou le départ", weeks: { min: 1, max: 2 }, clues: [{ key: "ballots", label: "Deux ballots prêts près d'une porte, dont un tout petit", on: { place: "street", of: "porteuse" }, difficulty: "medium" }] },
+    ],
+    outcomes: {
+      success: [
+        { kind: "wrong", wrong: "broken_oath", victim: "parent", author: "porteuse", gravity: "marquant" },
+        { kind: "attitude", from: "parent", toward: "porteuse", affinity: -25, trust: -30 },
+      ],
+      failure: [{ kind: "attitude", from: "porteuse", toward: "parent", affinity: -20, trust: -10 }],
+    },
+  },
+  {
+    key: "donneur_revient",
+    label: "Le retour de qui a donné",
+    summary: "Vingt ans après avoir aidé une maison à avoir un enfant, quelqu'un revient et demande à être reconnu.",
+    opensOn: ["coming_of_age"],
+    roles: [
+      { key: "donneur", kind: "instigator", label: "La personne qui a donné", conditions: [{ kind: "age", min: 38 }] },
+      { key: "parent", kind: "target", label: "La personne qui a élevé l'enfant", playerEligible: true, conditions: [{ kind: "age", adult: true }] },
+      { key: "enfant", kind: "witness", label: "L'enfant devenu adulte", optional: true, conditions: [{ kind: "kin", degrees: ["child"], to: "parent" }, { kind: "age", adult: true }] },
+    ],
+    stages: [
+      { key: "approche", label: "Des questions discrètes", weeks: { min: 2, max: 5 }, clues: [{ key: "questions", label: "Quelqu'un demande partout l'âge exact d'une personne de vingt ans", on: { place: "tavern" }, difficulty: "easy" }] },
+      { key: "rencontre", label: "La rencontre", weeks: { min: 1, max: 4 }, clues: [{ key: "ressemblance", label: "Deux profils semblables, de part et d'autre d'un étal", on: { place: "market" }, difficulty: "medium" }] },
+      { key: "demande", label: "La demande", weeks: { min: 1, max: 3 }, clues: [{ key: "lettre", label: "Une lettre relue trop souvent, aux plis usés", on: { place: "home", of: "parent" }, difficulty: "medium" }] },
+    ],
+    outcomes: {
+      success: [{ kind: "attitude", from: "parent", toward: "donneur", affinity: -15, trust: -10 }],
+      failure: [{ kind: "wrong", wrong: "dishonor", victim: "donneur", author: "parent" }],
+    },
+  },
+  {
+    key: "rang_conteste",
+    label: "Le rang contesté",
+    summary: "L'enfant de la maison y est venu par une autre voie ; à la mort du chef, un proche lui refuse sa place.",
+    opensOn: ["death"],
+    roles: [
+      { key: "contestataire", kind: "instigator", label: "Le proche qui conteste", conditions: [{ kind: "age", adult: true }] },
+      { key: "enfant", kind: "target", label: "L'enfant de la maison", playerEligible: true, conditions: [{ kind: "house", same: true, as: "contestataire" }, { kind: "age", adult: true }] },
+      { key: "temoin", kind: "witness", label: "Qui se souvient de l'accord", optional: true, conditions: [{ kind: "archetype", in: ["pretre", "vieillard", "personnel_de_lieu"] }] },
+    ],
+    stages: [
+      { key: "murmure", label: "On murmure", weeks: { min: 1, max: 4 }, clues: [{ key: "mots", label: "Un mot sur la naissance de quelqu'un, dit assez haut pour être entendu", on: { place: "temple" }, difficulty: "easy" }] },
+      { key: "preuve", label: "On cherche l'accord d'autrefois", weeks: { min: 2, max: 5 }, clues: [{ key: "contrat", label: "Un vieil accord sorti d'un coffre, et recopié en hâte", on: { place: "home", of: "enfant" }, difficulty: "medium" }] },
+      { key: "jugement", label: "La maison choisit", weeks: { min: 1, max: 3 }, clues: [{ key: "conseil", label: "Une tablée de famille où une chaise reste vide", on: { place: "home", of: "contestataire" }, difficulty: "easy" }] },
+    ],
+    outcomes: {
+      success: [
+        { kind: "wrong", wrong: "dispossession", victim: "enfant", author: "contestataire", gravity: "marquant" },
+        { kind: "attitude", from: "enfant", toward: "contestataire", affinity: -25, trust: -20 },
+      ],
+      failure: [{ kind: "attitude", from: "contestataire", toward: "enfant", affinity: -15, trust: -10 }],
     },
   },
 ];

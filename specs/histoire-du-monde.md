@@ -1488,7 +1488,7 @@ Question de l'auteur : simule-t-on bien les donjons ? Réponse du contrôle : on
 | Genre | Niveaux | Ce qui en ajoute |
 |---|---|---|
 | camp, village | 1 | rien : on n'y descend pas |
-| lazaret | 1 à 2 | une fosse, si l'épidémie a tué plus du quart de la ville |
+| lazaret | 1 à 2 | une fosse, si l'épidémie compte parmi les pires fléaux gardés de la ville (le résumé ne garde pas le nombre de morts) |
 | forteresse | 1 à 3 | des caves et des geôles, un niveau par siècle tenu |
 | temple | 1 à 3 | une crypte, si la foi a régné sur l'État ; un niveau scellé après un schisme |
 | tombeau | 2 à 4 | un niveau par siècle de règne de l'État tombé, quatre au plus |
@@ -1666,7 +1666,7 @@ Six réglages. Chacun a pour défaut le comportement d'aujourd'hui.
 | Réglage | Crans | Défaut |
 |---|---|---|
 | `profondeur` | `plats` (un niveau) · `ordinaires` (trois au plus) · `profonds` (la table du §32.2 entière) | `plats` |
-| `frequence` des lieux profonds | `rares` (un lieu sur quatre prend sa profondeur) · `ordinaires` (un sur deux) · `nombreux` (tous) | sans objet tant que `profondeur` vaut `plats` |
+| `lieuxProfonds`, leur fréquence | `rares` (un lieu sur quatre prend sa profondeur) · `ordinaires` (un sur deux) · `nombreux` (tous) | sans objet tant que `profondeur` vaut `plats` |
 | `grand_donjon` | `aucun` · `un` par monde · `plusieurs` (un par grande terre, trois au plus) | `aucun` |
 | `letalite` | `mesuree` · `monde` | `mesuree` |
 | `enigmes` | `aucune` · `quelques` (un niveau sur trois) · `nombreuses` (une par niveau) | `aucune` |
@@ -1714,7 +1714,7 @@ La mine d'Orsène, fermée il y a quatre-vingts ans par une crise après deux si
 
 **Aux jeux** (de mémoire, pour la méthode) : à Dwarf Fortress, un lieu tombé dont l'histoire se lit sur les murs ; à Caves of Qud, des bâtisseurs de salles par genre et des ruines nées de l'histoire ; à NetHack et à Brogue, des étages tirés, des occupants qui ont des rapports entre eux, et l'art de fuir ; à Darkest Dungeon, la lumière et l'usure ; aux vieux modules, la boucle, la seconde descente et le « donjon en cinq salles » ; à Legend of Grimrock et à The Witness, des énigmes dont l'état se vérifie sans juge. On laisse le donjon sans fin tiré sans cause, le butin qui tombe des monstres, et l'énigme dont la réponse est dans la tête de qui l'a écrite.
 
-- **Le poids.** Dans l'histoire et l'instantané : **rien de plus** (la profondeur se déduit). Avec la partie : les écarts des niveaux visités, quelques centaines d'octets par niveau. Un niveau se tire à l'entrée ; le temps de tirage **n'a pas été mesuré**, c'est un critère du ticket de code.
+- **Le poids.** Dans l'histoire et l'instantané : **rien de plus** (la profondeur se déduit). Avec la partie : les écarts des niveaux visités, quelques centaines d'octets par niveau. Un niveau se tire à l'entrée ; son tirage prend 0,06 ms en médiane, 2,1 ms au pire (V4-356, Anteau, 950 niveaux).
 - **Aucune couche nouvelle** (V4-261). Rien de gardé qui se recalcule (règle 16).
 - **Le code** : V4-356 (les niveaux et les salles tirés à l'entrée, les écarts), V4-357 (le danger, l'écologie, le temps), V4-358 (les énigmes), V4-359 (le donjon en jeu : descendre, la réglette, les réglages), V4-360 (le grand donjon, qui attend le banc V4-262).
 

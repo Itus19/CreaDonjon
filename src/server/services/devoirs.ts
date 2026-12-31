@@ -82,7 +82,7 @@ export async function appartenanceDuPersonnage(supabase: TypedClient, scene: Sce
     alliance: scene.maisons?.[pc]?.toits.some((t) => t.cityId === cityId) ?? false,
     jure: d?.service?.genre === "sworn" && d.service.cityId === cityId,
     fidele: loi.regime.belonging === "faith" && (await estFidele(supabase, pc, ville)),
-    proprietaire: toit === "own",
+    proprietaire: toit === "own" || (scene.fonctions?.[pc] ?? []).some((t) => t.fonction.genre === "owner" && t.fonction.cityId === cityId && (t.fonction.objet === "house" || t.fonction.objet === "shop" || t.fonction.objet === "land")),
   });
   return { appartenance, toit };
 }

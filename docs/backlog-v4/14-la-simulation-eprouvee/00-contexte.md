@@ -129,7 +129,7 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-291](291-concevoir-les-donjons-profonds.md) | ☑ | Fable | sans | Concevoir les donjons profonds : étages, salles tirées à la demande, énigmes, trésors, réglables par monde |
 | [V4-292](292-concevoir-la-place-du-personnage-dans-la-societe.md) | ☑ | Fable | sans | Concevoir la place du personnage dans la société : posséder, tenir une charge, fonder, régner |
 | [V4-293](293-les-fonctions-tenues-dans-le-moteur.md) | ☑ | Opus | sans | Les fonctions tenues : un seul registre pour le personnage et les PNJ |
-| [V4-294](294-posseder-et-louer-un-bien.md) | ☐ | Opus | sans | Posséder un bien : acheter, louer, entretenir, hériter |
+| [V4-294](294-posseder-et-louer-un-bien.md) | ☑ | Opus | sans | Posséder un bien : acheter, louer, entretenir, hériter |
 | [V4-295](295-tenir-un-atelier-ou-une-echoppe.md) | ☐ | Opus | sans | Tenir un atelier ou une échoppe : produire, vendre, tenir ses comptes |
 | [V4-296](296-les-personnes-qu-on-emploie.md) | ☐ | Opus | sans | Les personnes qu'on emploie : embaucher, payer, former, perdre |
 | [V4-297](297-deleguer-une-fonction.md) | ☐ | Opus | sans | Déléguer : confier une fonction à quelqu'un et recevoir ses comptes |
@@ -169,7 +169,7 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-353](353-les-rangs-et-le-tableau-de-quetes.md) | ☑ | Opus | sans | Les rangs et le tableau de quêtes (lignes directrices : Fable) |
 | [V4-354](354-les-compagnies-la-sienne-et-les-autres.md) | ☑ | Opus | sans | Les compagnies : la sienne et les autres (lignes directrices : Fable) |
 | [V4-355](355-la-guilde-en-jeu.md) | ☑ | Sonnet | sans | La guilde en jeu : la salle, le tableau, la plaque et l'onglet « Guilde » (lignes directrices : Fable) |
-| [V4-356](356-les-niveaux-et-les-salles-tires-a-l-entree.md) | ☐ | Opus | sans | Les niveaux et les salles tirés à l'entrée (lignes directrices : Fable) |
+| [V4-356](356-les-niveaux-et-les-salles-tires-a-l-entree.md) | ☑ | Opus | sans | Les niveaux et les salles tirés à l'entrée (lignes directrices : Fable) |
 | [V4-357](357-le-danger-l-ecologie-et-le-temps-du-donjon.md) | ☐ | Opus | sans | Le danger, l'écologie et le temps du donjon (lignes directrices : Fable) |
 | [V4-358](358-les-enigmes-que-le-moteur-verifie.md) | ☐ | Opus | sans | Les énigmes que le moteur vérifie (lignes directrices : Fable) |
 | [V4-359](359-le-donjon-en-jeu.md) | ☐ | Sonnet | sans | Le donjon en jeu : descendre, la réglette des niveaux et les réglages (lignes directrices : Fable) |

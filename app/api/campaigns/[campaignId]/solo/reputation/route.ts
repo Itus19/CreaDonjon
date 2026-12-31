@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import type { Locale } from "@/src/i18n/request";
 import { lireTaTenue } from "@/src/server/services/coutumes";
+import { lireCeQueTuPossedes } from "@/src/server/services/biens";
 import { lireCeQueTuDois } from "@/src/server/services/credit";
 import { lireTesDevoirs } from "@/src/server/services/devoirs";
 import { lireTaGuilde } from "@/src/server/services/guildeDuPersonnage";
@@ -45,7 +46,8 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   // V4-355 : sa place dans la guilde ; `null` dans un monde sans guilde, et l'onglet n'existe pas.
   // V4-348 : ce qu'il fait dire, ce qui se dit de lui ici, et les voix de la ville.
   // V4-375 : ce qu'il parle et ce qu'on parle ici, là où chaque peuple a sa langue.
+  // V4-294 : ses murs, sa terre, ses parts, et ce qui se vend ici dans ses moyens.
   const locale = (await getLocale()) as Locale;
-  const [tenue, credit, devoirs, travail, maison, logis, milieux, guilde, savoir, bruits, langues] = await Promise.all([lireTaTenue(supabase, qui), lireCeQueTuDois(supabase, qui), lireTesDevoirs(supabase, qui), lireTonTravail(supabase, { ...qui, locale }), lireTaMaison(supabase, qui), lireTonLogis(supabase, qui), lireTesMilieux(supabase, qui), lireTaGuilde(supabase, qui), lireTonSavoir(supabase, { ...qui, locale }), lireTesBruits(supabase, qui), lireTesLangues(supabase, qui)]);
-  return NextResponse.json({ ...lu, tenue, credit, devoirs, travail, maison, logis, milieux, guilde, savoir, bruits, langues }, { status: 200 });
+  const [tenue, biens, credit, devoirs, travail, maison, logis, milieux, guilde, savoir, bruits, langues] = await Promise.all([lireTaTenue(supabase, qui), lireCeQueTuPossedes(supabase, qui), lireCeQueTuDois(supabase, qui), lireTesDevoirs(supabase, qui), lireTonTravail(supabase, { ...qui, locale }), lireTaMaison(supabase, qui), lireTonLogis(supabase, qui), lireTesMilieux(supabase, qui), lireTaGuilde(supabase, qui), lireTonSavoir(supabase, { ...qui, locale }), lireTesBruits(supabase, qui), lireTesLangues(supabase, qui)]);
+  return NextResponse.json({ ...lu, tenue, biens, credit, devoirs, travail, maison, logis, milieux, guilde, savoir, bruits, langues }, { status: 200 });
 }

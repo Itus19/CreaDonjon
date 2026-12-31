@@ -32,11 +32,25 @@ const PUDIQUE = { modesty: -9, decorum: 7, purity: 5 };
 const NUE = { modesty: 9, decorum: -6, purity: -3 };
 
 describe("les pratiques et leur jugement gradué — V4-270 (§1.3, §1.4)", () => {
-  it("cinquante et une pratiques en sept familles, chacune jugée sur l'un des sept crans qu'elle permet", () => {
-    expect(CLES_DE_PRATIQUES).toHaveLength(51);
+  it("cinquante-cinq pratiques en sept familles, chacune jugée sur l'un des sept crans qu'elle permet", () => {
+    expect(CLES_DE_PRATIQUES).toHaveLength(55);
     expect(new Set(CLES_DE_PRATIQUES.map((k) => PRATIQUES[k].famille)).size).toBe(7);
     const v = ville({ valeurs: PUDIQUE });
     for (const p of CLES_DE_PRATIQUES) expect(CRANS).toContain(jugementDeLaPratique(p, v));
+  });
+
+  it("V4-387 : la limite des naissances fait admettre les remèdes, la prime les fait rejeter ; l'abandon est fui, sauf où la loi y pousse", () => {
+    const rang = (p: "prevent_birth" | "end_pregnancy" | "abandon_child", traces: string[], valeurs = {}) => {
+      const v = ville({ valeurs });
+      return rangDeCran(jugementDeLaPratique(p, { ...v, history_present: { ...v.history_present!, traces: traces.map((key) => ({ key })) } } as unknown as SettlementBlockData));
+    };
+    for (const p of ["prevent_birth", "end_pregnancy"] as const) {
+      expect(rang(p, ["birth_law"])).toBeLessThan(rang(p, []));
+      expect(rang(p, ["birth_reward"])).toBeGreaterThanOrEqual(rang(p, []));
+      expect(rang(p, [], { kinship: 9, freedom: -9 })).toBeGreaterThan(rang(p, [], { kinship: -9, freedom: 9 }));
+    }
+    expect(rang("abandon_child", [])).toBeGreaterThanOrEqual(rangDeCran("shunned"));
+    expect(rang("abandon_child", ["birth_law"])).toBeLessThan(rang("abandon_child", []));
   });
 
   it("une ville pudique punit la nudité en pleine rue, une ville au corps montré l'admet ; le bain nu y est même dû", () => {

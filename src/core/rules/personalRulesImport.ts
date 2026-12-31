@@ -16,6 +16,7 @@ import { FEAT_CATEGORIES, prerequisitesV1ToV2 } from "../schemas/rule-blocks/fea
 import type { ChoiceGrant } from "../schemas/rule-blocks/choices";
 import { ABILITIES, type Ability } from "./abilities";
 import { z } from "zod";
+import { FACONS_DE_NAITRE } from "../worldgen/longevite";
 import { validateBlockData, type BlockType, type EntryType } from "../schemas/rule-blocks";
 import { subclassFeatureEntryKey } from "./subclass";
 
@@ -499,6 +500,7 @@ const zSpeciesFields = z.object({
   speed: z.number().positive({ error: "vitesse absente (en pieds, comme le SRD)" }).optional(),
   lifespan: z.string().optional(),
   adult_age: z.number().int().min(1).max(5_000).optional(),
+  births: z.enum(FACONS_DE_NAITRE).optional(),
   traits: z.array(zSlug),
   /** V4-58 : une fiche de lignage nomme son espèce ; elle n'a alors ni taille ni vitesse à elle. */
   lineage_of: zSlug.optional(),
@@ -529,6 +531,7 @@ function buildSpecies(raw: RawRecord): Built {
         ...(fields.speed !== undefined ? { speed: { value: fields.speed, unit: "ft" } } : {}),
         lifespan: fields.lifespan,
         adult_age: fields.adult_age,
+        births: fields.births,
         traits: fields.traits.map((key) => ({ kind: "rule", key })),
       },
       150

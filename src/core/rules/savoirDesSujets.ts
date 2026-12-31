@@ -242,6 +242,8 @@ export interface FaitsDesSujetsFixes {
   offres: readonly string[];
   /** Les proches calculés de cette personne (V4-238). */
   proches: readonly { id: string; label: string }[];
+  /** V4-387 : ce qu'elle dit de ses enfants ; absent là où la parenté est restée simple. */
+  siens?: { enfants: string | null; perdus: string | null; cache: string | null };
   /** V4-325 : qui gouverne et la loi du trône, tels qu'on les sait ici, et la page de l'État qui reçoit ce qu'on en apprend ; absent sans trône. */
   trone?: { dit: string; etat: { id: string; label: string } | null };
 }
@@ -320,7 +322,12 @@ function etapesFixes(qui: QuiRepond, cle: SujetFixe, f: FaitsDesSujetsFixes, m: 
     case "me":
       return rumeursConnues(present, new Set()).map((r): Etape => ({ rang: rangDe(r.deedId), couche: "ouverte", sorte: "oui_dire", dit: `Voici le bruit qui court : ${r.claim}.`, nomme: [], effet: { genre: "reputation", deedId: r.deedId } }));
     case "family":
-      return f.proches.map((k, i): Etape => ({ rang: rangDe(k.id), couche: i === 0 ? "ouverte" : "reservee", sorte: i === 0 ? "renseigner" : "se_confier", dit: `J'ai ma famille ici : ${k.label}.`, nomme: [], proche: k }));
+      return [
+        ...(f.siens?.enfants ? [{ rang: rangDe("enfants"), couche: "ouverte" as const, sorte: "renseigner" as const, dit: f.siens.enfants, nomme: [] }] : []),
+        ...f.proches.map((k, i): Etape => ({ rang: rangDe(k.id), couche: i === 0 ? "ouverte" : "reservee", sorte: i === 0 ? "renseigner" : "se_confier", dit: `J'ai ma famille ici : ${k.label}.`, nomme: [], proche: k })),
+        ...(f.siens?.perdus ? [{ rang: rangDe("enfants-perdus"), couche: "reservee" as const, sorte: "se_confier" as const, dit: f.siens.perdus, nomme: [] }] : []),
+        ...(f.siens?.cache ? [{ rang: rangDe("enfants-cache"), couche: "gardee" as const, sorte: "se_confier" as const, dit: f.siens.cache, nomme: [], aProteger: true as const }] : []),
+      ];
     case "offer":
     case "ask":
       // V4-275 : `monnaieDuSavoir.ts` en dresse la liste et y répond.

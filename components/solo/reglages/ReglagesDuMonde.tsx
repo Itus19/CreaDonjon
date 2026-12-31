@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import Choix from "./Choix";
 import { CRANS_DE_LANGUES } from "@/src/core/worldgen/parlers";
+import { CRANS_DES_RITES } from "@/src/core/worldgen/parente";
 import { CRANS_DE_PERSONNES } from "@/src/core/worldgen/sieges";
 import { CRANS_DES_VIES } from "@/src/core/worldgen/filDeVieEtat";
 import { corpsPermis, CRANS_DE_GUILDE } from "@/src/core/worldgen/guilde";
@@ -24,6 +25,7 @@ export default function ReglagesDuMonde({ valeurs, onChange, occupe }: { valeurs
       <Choix libelle={t("politique.titre")} options={POLITIQUES.map((x) => ({ valeur: x, texte: t(`politique.${x}`) }))} actuelle={v.politique} aide={t(`politique.${v.politique}Aide`)} occupe={occupe} onChange={(politique) => onChange({ politique })} />
       <Choix libelle={t("diplomatie.titre")} options={POLITIQUES.map((x) => ({ valeur: x, texte: t(`diplomatie.${x}`) }))} actuelle={v.diplomatie} aide={t(`diplomatie.${v.diplomatie}Aide`)} occupe={occupe} onChange={(diplomatie) => onChange({ diplomatie })} />
       <Choix libelle={t("parente.titre")} options={POLITIQUES.map((x) => ({ valeur: x, texte: t(`parente.${x}`) }))} actuelle={v.parente} aide={t(`parente.${v.parente}Aide`)} occupe={occupe} onChange={(parente) => onChange({ parente })} />
+      {v.parente === "alive" && <Choix libelle={t("rites.titre")} options={CRANS_DES_RITES.map((x) => ({ valeur: x, texte: t(`rites.${x}`) }))} actuelle={v.rites} aide={t(`rites.${v.rites}Aide`)} occupe={occupe} onChange={(rites) => onChange({ rites })} />}
       <Choix libelle={t("ombre.titre")} options={POLITIQUES.map((x) => ({ valeur: x, texte: t(`ombre.${x}`) }))} actuelle={v.ombre} aide={t(`ombre.${v.ombre}Aide`)} occupe={occupe} onChange={(ombre) => onChange({ ombre })} />
       <Choix libelle={t("travail.titre")} options={POLITIQUES.map((x) => ({ valeur: x, texte: t(`travail.${x}`) }))} actuelle={v.travail} aide={t(`travail.${v.travail}Aide`)} occupe={occupe} onChange={(travail) => onChange({ travail })} />
       <Choix libelle={t("finances.titre")} options={POLITIQUES.map((x) => ({ valeur: x, texte: t(`finances.${x}`) }))} actuelle={v.finances} aide={t(`finances.${v.finances}Aide`)} occupe={occupe} onChange={(finances) => onChange({ finances })} />

@@ -119,6 +119,19 @@ describe("la saisie (V4-335)", () => {
     expect(apres.faits[0]).toContain("on lui prend et on vend");
     expect(apres.scene.credits!.pj).toMatchObject({ prets: [], marques: [] });
   });
+  it("sans bête, on prend son bien et on le vend de force ; il n'y loge plus (V4-294)", async () => {
+    const r = await dire(scene(OUVERTE, { maisons: { pj: { toits: [{ cityId: "cite" }] } } }), "J'emprunte 3 po à ma famille.");
+    base.bourse = 0;
+    const maison = { fonction: { id: "owner:m", genre: "owner", objet: "house", nom: "La maison", cityId: "cite", quartier: "slum", gens: 0, decisions: { use: "live" } }, depuis: 0, aCompter: 1, duCp: 0, coffreCp: 0 };
+    const logis = { cityId: "cite", toit: "own", quartier: "slum", parMoisCp: 0, prochaine: 1, impayes: 0, arriereCp: 0 };
+    const riche = zSettlementBlockData.parse({ ...OUVERTE, history_present: { ...OUVERTE.history_present, services: { wealth: 1, food: 1, labour: 1, skilled: 1 } } });
+    const apres = await auJour({ ...r.scene, life: { ...r.scene.life!, settlement: riche } }, 190, { fonctions: { pj: [maison] }, logis: { pj: logis } });
+    expect(apres.faits[0]).toContain("la maison dans les bas quartiers");
+    expect(base.bourse).toBeGreaterThan(0);
+    expect(apres.scene.fonctions!.pj).toEqual([]);
+    expect(apres.scene.logis!.pj!.toit).toBe("street");
+    expect(apres.scene.credits!.pj).toMatchObject({ prets: [], marques: [] });
+  });
 });
 
 describe("prêter, et les bords (V4-335)", () => {

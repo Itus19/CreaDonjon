@@ -225,7 +225,7 @@ export function ceQuElleTient(faits: Pick<FaitsDeFoi, "values" | "world" | "inhe
 const poids = <K extends string>(cles: readonly K[], plus: Partial<Record<K, number>>): Record<K, number> => Object.fromEntries(cles.map((k) => [k, 1 + (plus[k] ?? 0)])) as Record<K, number>;
 
 /** Les pratiques qu'une foi juge d'elle-même : ni la loi, ni la servitude, ni les manières de traiter ses morts. */
-const JUGEES = CLES_DE_PRATIQUES.filter((p) => (PRATIQUES[p] as PratiqueDef).ailleurs === undefined);
+const JUGEES = CLES_DE_PRATIQUES.filter((p) => { const { ailleurs, duFoyer }: PratiqueDef = PRATIQUES[p]; return ailleurs === undefined && !duFoyer; });
 /** Rejetée au moins tant, et au moins tant de plus que partout ailleurs. */
 const REJET = rangDeCran("frowned");
 const PLUS_QU_AILLEURS = 0.12;
