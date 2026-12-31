@@ -1,0 +1,246 @@
+import { aPlat } from "../psyche/gestesDuTour";
+import type { DeedGravity, DeedKind } from "../reputation/natures";
+import { direLeFaitDeVie, phraseDuFil } from "../../i18n/filDeVieFr";
+import type { SettlementBlockData, SettlementHistoryPresent } from "../schemas/blocks/settlement";
+import { conditionDe, ligneRouge, PENTES, type PsycheDeCondition } from "../worldgen/condition";
+import { departDuFil, estCache, filDe, poidsDuFait, type FaitDeVie } from "../worldgen/filDeVie";
+import { FAITS_GARDES, VIES_PAR_PARTIE, VIES_PAR_VILLE, type GesteSurUneVie, type Mal, type VieSuivie, type ViesSuivies } from "../worldgen/filDeVieEtat";
+import { nEstPlusLa } from "../worldgen/viesDansLeLieu";
+import type { SceneState } from "./scene";
+import { conditionDuPnj, villeDeLaScene, type FicheDeCondition } from "./sceneLife";
+
+/**
+ * V4-274 (specs/vie-du-monde.md §20) — les vies que la partie suit : qui y
+ * entre, ce que le personnage leur fait, et ce qui a changé quand il revient.
+ * Tout vit dans la scène (`scene.vies`), que « Annuler ce tour » rend telle
+ * quelle. Module PUR.
+ */
+
+export const VIES_VIDES: ViesSuivies = { gens: [], maux: {} };
+
+const POLES_UTILES = ["altruism_selfishness", "frankness_concealment", "impulse_prudence", "empathy_hardness", "curiosity_caution", "extraversion_reserve"] as const;
+const VALEURS_UTILES = ["wealth_honor", "order_freedom", "individual_collective"] as const;
+const garder = (cles: readonly string[], de: Readonly<Record<string, number | undefined>>) => Object.fromEntries(cles.flatMap((c) => (de[c] ? [[c, Math.round(de[c]!)]] : [])));
+
+/** Ce que le fil a besoin de savoir de sa psyché ; absent : rien n'est écrit, elle sera calculée. */
+function psycheUtile(p: PsycheDeCondition): VieSuivie["psyche"] {
+  const [poles, valeurs] = [garder(POLES_UTILES, p.poles), garder(VALEURS_UTILES, p.valeurs)];
+  const jamais = PENTES.filter((g) => ligneRouge(p.lignes, g));
+  return Object.keys(poles).length + Object.keys(valeurs).length + jamais.length === 0 ? undefined : { poles, valeurs, jamais };
+}
+
+/** Qui suit le personnage : sa vie est la sienne, elle n'avance pas sans lui. */
+const suitLePersonnage = (scene: SceneState): ReadonlySet<string> =>
+  new Set([
+    ...Object.keys(scene.compagnons ?? {}),
+    ...Object.values(scene.compagnons ?? {}).map((c) => c.entityId),
+    ...Object.values(scene.familiers ?? {}).map((c) => c.entityId),
+    ...Object.values(scene.mortsAnimes ?? {}).flatMap((m) => m.map((x) => x.entityId)),
+    ...Object.values(scene.compagnies ?? {}).flatMap((c) => c.membres.map((x) => x.entityId)),
+    ...Object.values(scene.gages ?? {}).flatMap((g) => g.map((x) => x.entityId)),
+  ]);
+
+/** La saison où l'on est dans la ville de la scène : celle de son dernier rattrapage. */
+const saisonIci = (scene: SceneState): number | null => {
+  const siteId = scene.life?.settlement.siteId;
+  return siteId ? (scene.visitesDesVilles?.[siteId]?.quand ?? null) : null;
+};
+
+/** Sa ville sans famine : ce qu'est sa vie ordinaire, vers laquelle elle remonte. */
+const sansFamine = (v: SettlementBlockData): SettlementBlockData => (v.history_present?.famine ? { ...v, history_present: { ...v.history_present, famine: null } } : v);
+
+/** Ces personnes entrent dans les vies suivies, à la saison de la rencontre (§20.2). Rien au réglage `figees`. */
+export function rencontrer(scene: SceneState, fiches: readonly (FicheDeCondition & { name: string })[]): SceneState {
+  const [vies, ville, saison, life] = [scene.vies, villeDeLaScene(scene), saisonIci(scene), scene.life];
+  if (!vies || !ville || saison === null || !life) return scene;
+  const suivis = suitLePersonnage(scene);
+  const connus = new Set(vies.gens.map((v) => v.id));
+  const nouvelles = fiches
+    .filter((f) => !connus.has(f.entityId) && !suivis.has(f.entityId))
+    .flatMap((f): VieSuivie[] => {
+      const { personne, condition } = conditionDuPnj(life, scene.time.day, f);
+      const figee = condition.statut === "enslaved" || personne.archetype === null || personne.archetype === "voyageur";
+      const ordinaire = departDuFil(conditionDe(personne, sansFamine(life.settlement)), personne.archetype);
+      const psyche = psycheUtile(f.psyche);
+      return [{
+        id: f.entityId,
+        nom: f.name.slice(0, 160) || "Cette personne",
+        ville,
+        seed: personne.seed,
+        ...(personne.chef ? { chef: true as const } : {}),
+        ...(figee ? { figee: true as const } : {}),
+        ...(personne.age === undefined ? {} : { age: personne.age }),
+        // `ageAdulte` compte un cinquième de la vie : l'inverse donne ce que vit son espèce.
+        ...(personne.adulte ? { adulte: personne.adulte, vie: Math.max(20, personne.adulte * 5) } : {}),
+        ...(psyche ? { psyche } : {}),
+        depuis: saison,
+        depart: departDuFil(condition, personne.archetype),
+        ordinaire: { bourse: ordinaire.bourse, toit: ordinaire.toit, travail: ordinaire.travail },
+        gestes: [],
+        faits: [],
+      }];
+    });
+  return nouvelles.length === 0 ? scene : { ...scene, vies: { ...vies, gens: dansLesPlafonds([...vies.gens, ...nouvelles], ville) } };
+}
+
+/** Au-delà des plafonds, les vies les moins récentes redeviennent calculées ; jamais celles de qui est mort ou loin, qui reviendrait par oubli. */
+function dansLesPlafonds(gens: VieSuivie[], ville: string): VieSuivie[] {
+  const oublier = (liste: VieSuivie[], trop: number): Set<string> => new Set(liste.map((v, k) => ({ v, k })).filter(({ v }) => !nEstPlusLa(v)).sort((a, b) => a.v.depuis - b.v.depuis || a.k - b.k).slice(0, Math.max(0, trop)).map(({ v }) => v.id));
+  const ici = gens.filter((v) => v.ville === ville);
+  const partis = oublier(ici, ici.length - VIES_PAR_VILLE);
+  const restent = gens.filter((v) => !partis.has(v.id));
+  const deTrop = oublier(restent, restent.length - VIES_PAR_PARTIE);
+  return restent.filter((v) => !deTrop.has(v.id)).slice(-VIES_PAR_PARTIE);
+}
+
+/** Un mois de vie modeste, une saison : ce que vaut un don pour qui le reçoit (choix maison, d'après le train de vie du SRD : 1 po par jour). */
+const MOIS_CP = 3_000;
+const forceDUneSomme = (cp: number): 0 | 1 | 2 | 3 => (cp >= 3 * MOIS_CP ? 3 : cp >= MOIS_CP ? 2 : cp >= MOIS_CP / 6 ? 1 : 0);
+const FORCE: Record<DeedGravity, 1 | 2 | 3> = { mineur: 1, notable: 2, marquant: 3, legendaire: 3 };
+/** Un vol ou une escroquerie dont on se souvient ont été manqués (`gestesFr.ts`) : ceux qui ont réussi viennent à part (`derobes`). */
+const ACTE: Partial<Record<DeedKind, GesteSurUneVie>> = { agression: "hurt", sauvetage: "helped", guerison: "helped", charite: "helped", protection: "helped", service_rendu: "helped", liberation: "helped" };
+
+export interface ActesDuTour {
+  actes: readonly { kind: DeedKind; gravity: DeedGravity; victimId?: string | null }[];
+  /** L'échange et le service du tour, tels que le détail les garde. */
+  trade?: unknown;
+  service?: unknown;
+  /** À qui il vient de prendre quelque chose sans être vu, et ce qu'il a pris. */
+  derobes?: readonly { id: string; objet: string | null }[];
+  /** La seule autre personne présente, quand il n'y en a qu'une : c'est à elle que l'on donne. */
+  seule?: string | null;
+}
+const SES_ECONOMIES = /bourse|\bor\b|argent|economi|coffre|caisse|recette|pieces|paie|salaire/;
+const champ = (o: unknown, cle: string): unknown => (typeof o === "object" && o !== null ? (o as Record<string, unknown>)[cle] : undefined);
+
+/** Ce que le tour a fait à des personnes suivies (§20.8) : `[qui, quoi, force]`. */
+export function gestesDuTourSurLesVies(t: ActesDuTour): [string, GesteSurUneVie, 1 | 2 | 3][] {
+  const out: [string, GesteSurUneVie, 1 | 2 | 3][] = t.actes.flatMap((a) => {
+    const g = ACTE[a.kind];
+    // Une gifle ne change pas une vie.
+    return g && a.victimId && !(g === "hurt" && a.gravity === "mineur") ? [[a.victimId, g, FORCE[a.gravity]]] : [];
+  });
+  for (const d of t.derobes ?? []) out.push([d.id, "robbed", d.objet !== null && SES_ECONOMIES.test(aPlat(d.objet)) ? 3 : 1]);
+  const [direction, statut, prix] = [champ(t.trade, "direction"), champ(t.trade, "status"), champ(t.trade, "price_cp")];
+  const recoit = t.actes.find((a) => a.kind === "charite")?.victimId ?? t.seule;
+  const force = typeof prix === "number" ? forceDUneSomme(prix) : 0;
+  if (direction === "give" && statut === "settled" && typeof recoit === "string" && force !== 0) out.push([recoit, "given", force]);
+  const [genre, qui, fait] = [champ(t.service, "kind"), champ(t.service, "entity_id"), champ(t.service, "status")];
+  if (typeof qui === "string" && genre === "hire" && fait === "hired") out.push([qui, "hired", 1]);
+  if (typeof qui === "string" && genre === "dismiss" && fait === "dismissed") out.push([qui, "dismissed", 1]);
+  return out;
+}
+
+/** Les gestes entrent dans les vies de qui les a reçus ; tuer quelqu'un endeuille ceux que la partie sait être ses proches (`proches`). */
+export function peserSurLesVies(scene: SceneState, t: ActesDuTour, proches: ReadonlyMap<string, readonly string[]> = new Map()): SceneState {
+  const { vies } = scene;
+  if (!vies || vies.gens.length === 0) return scene;
+  const saison = saisonIci(scene);
+  const morts = new Set(t.actes.flatMap((a) => (a.kind === "meurtre" && a.victimId ? [a.victimId] : [])));
+  const gestes = [...gestesDuTourSurLesVies(t), ...[...morts].flatMap((m) => (proches.get(m) ?? []).map((id): [string, GesteSurUneVie, 1] => [id, "bereaved", 1]))];
+  if (gestes.length === 0 && morts.size === 0) return scene;
+  let change = false;
+  const gens = vies.gens.map((v): VieSuivie => {
+    if (morts.has(v.id)) {
+      change = true;
+      return { ...v, depart: { ...v.depart, sante: "dead" } };
+    }
+    const siens = gestes.filter(([id]) => id === v.id);
+    if (siens.length === 0) return v;
+    change = true;
+    // Le même geste, répété dans la saison, ne compte qu'une fois : le plus fort.
+    const quand = saison ?? v.depuis;
+    let liste = v.gestes;
+    for (const [, g, force] of siens) {
+      const deja = liste.find(([s, x]) => s === quand && x === g);
+      liste = deja ? liste.map((x) => (x === deja ? [quand, g, Math.max(force, deja[2])] : x)) : [...liste, [quand, g, force]];
+    }
+    return { ...v, gestes: liste.slice(-12) };
+  });
+  return change ? { ...scene, vies: { ...vies, gens } } : scene;
+}
+
+const annee = (source: string): number | null => {
+  const m = /^[a-z_]+:(-?\d+):/.exec(source);
+  return m ? Number(m[1]) : null;
+};
+
+/** Les malheurs de la ville, tels que son présent les dit, ajoutés à ceux que la partie a déjà vus. */
+export function mauxDeLaVille(connus: ViesSuivies["maux"][string] | undefined, h: SettlementHistoryPresent | undefined, quand: number): ViesSuivies["maux"][string] {
+  const out = [...(connus ?? [])];
+  const poser = (m: Mal, debut: number, fin: number | null) => {
+    const i = out.findIndex(([g, a, b]) => g === m && (a === debut || b === null));
+    if (i >= 0) out[i] = [m, out[i]![1], fin];
+    else out.push([m, debut, fin]);
+  };
+  const finir = (m: Mal) => {
+    const i = out.findIndex(([g, , b]) => g === m && b === null);
+    if (i >= 0) out[i] = [m, out[i]![1], Math.max(out[i]![1], quand - 1)];
+  };
+  for (const m of ["famine", "epidemic"] as const) {
+    const f = h?.[m];
+    if (f) poser(m, f.since * 4, f.end === null ? null : f.end * 4 + 3);
+    else finir(m);
+  }
+  if (h?.war) poser("war", (annee(h.war) ?? Math.floor(quand / 4)) * 4, null);
+  else finir("war");
+  if ((h?.bands?.length ?? 0) > 0) poser("band", quand, null);
+  else finir("band");
+  return out.slice(-12);
+}
+
+/** Au plus trois nouvelles de personnes connues par retour (§20.9). */
+export const NOUVELLES_DES_GENS = 3;
+
+/**
+ * Les vies de la ville avancent jusqu'à la saison `quand` : ce que chacune est
+ * devenue est désormais son point de départ, et ce qui a le plus changé se dit.
+ */
+export function avancerLesVies(scene: SceneState, p: { ville: string; settlement: SettlementBlockData; quand: number }): { vies: ViesSuivies; nouvelles: { id: string; phrase: string }[] } {
+  const avant = scene.vies ?? VIES_VIDES;
+  const maux = mauxDeLaVille(avant.maux[p.ville], p.settlement.history_present, p.quand);
+  const suivis = suitLePersonnage(scene);
+  const nouvelles: { v: VieSuivie; f: FaitDeVie; phrase: string }[] = [];
+  const gens = avant.gens.map((v): VieSuivie => {
+    if (v.ville !== p.ville || v.depuis >= p.quand) return v;
+    const passees = p.quand - v.depuis;
+    const age = v.age === undefined ? {} : { age: v.age + Math.floor(passees / 4) };
+    // Avec le personnage, sa vie est celle de la route : elle reprendra d'ici.
+    if (suivis.has(v.id)) return { ...v, depuis: p.quand, gestes: [] };
+    const fil = filDe(v, p.quand, { ville: p.settlement, maux });
+    // Les gestes et la mort en jeu comptent déjà dans le départ ; un fait par genre suffit à raconter une absence.
+    const lourds = [...fil.faits].sort((a, b) => poidsDuFait(b) - poidsDuFait(a) || b.saison - a.saison);
+    const dit = lourds.find((f) => !estCache(f) && poidsDuFait(f) >= 2 && !(f.quoi === "departure" && fil.etat.absente === null) && direLeFaitDeVie(v.nom, f, fil.etat) !== null);
+    if (dit) nouvelles.push({ v, f: dit, phrase: direLeFaitDeVie(v.nom, dit, fil.etat)! });
+    const faits = [...v.faits, ...fil.faits.map((f) => ({ saison: f.saison, quoi: f.quoi, cause: f.cause, dit: false }))];
+    return { ...v, ...age, depuis: p.quand, depart: fil.etat, gestes: [], faits: faits.slice(-FAITS_GARDES), ...(fil.aidee || v.aidee ? { aidee: true as const } : {}) };
+  });
+  const dites = nouvelles.sort((a, b) => poidsDuFait(b.f) - poidsDuFait(a.f) || b.f.saison - a.f.saison).slice(0, NOUVELLES_DES_GENS);
+  const apprises = new Map(dites.map((n) => [n.v.id, n.f]));
+  return {
+    vies: {
+      gens: gens.map((v) => {
+        const f = apprises.get(v.id);
+        return f ? { ...v, faits: v.faits.map((x) => (x.saison === f.saison && x.quoi === f.quoi ? { ...x, dit: true } : x)) } : v;
+      }),
+      maux: Object.fromEntries(Object.entries({ ...avant.maux, [p.ville]: maux }).slice(-60)),
+    },
+    nouvelles: dites.map((n) => ({ id: `vie-${n.v.id}-${n.f.saison}`, phrase: n.phrase })),
+  };
+}
+
+/** Au plus tant de présents dont la vie se dit en un tour. */
+const VIES_DITES = 2;
+
+/** Réservé au MJ : ce que des présents ont vécu, ce qu'ils en cachent. */
+export function secretDesVies(scene: SceneState | null, presents: readonly { id: string; name: string }[]): { name: string; text: string }[] {
+  if (!scene?.vies) return [];
+  const par = new Map(scene.vies.gens.map((v) => [v.id, v]));
+  return presents
+    .flatMap((p) => {
+      const v = par.get(p.id);
+      const text = v ? phraseDuFil(p.name, v.faits.slice(-3) as unknown as FaitDeVie[], v.depart, v.aidee === true || v.gestes.some(([, g]) => g === "given" || g === "helped")) : "";
+      return text === "" ? [] : [{ name: p.name, text }];
+    })
+    .slice(0, VIES_DITES);
+}

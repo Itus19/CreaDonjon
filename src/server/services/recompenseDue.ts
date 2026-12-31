@@ -30,7 +30,7 @@ export async function lireLaBourseDuDonneur(supabase: TypedClient, p: { scene: S
   if (!donneurId || !scene?.life || !villeDeLaScene(scene) || !scene.life.settlement.history_present?.services) return null;
   const [fiche] = fichesDeCondition([{ entityId: donneurId, age: null }], await listBlocksByTypesForEntities(supabase, [donneurId], BLOCS_DE_CONDITION), new Map());
   if (!fiche) return null;
-  const { personne, condition } = conditionDuPnj(scene.life, scene.time.day, fiche);
+  const { personne, condition } = conditionDuPnj(scene.life, scene.time.day, fiche, scene.vies);
   const institution = institutionDeLaPersonne(personneDeSociete(personne, scene.life.settlement), scene.life.settlement);
   const commanditaire: Commanditaire = { aisance: condition.aisance, archetype: personne.archetype, institution: institution ? institution.force / 10 : null };
   return { donneurId, commanditaire, bourseCp: bourseDuCommanditaire(commanditaire) };

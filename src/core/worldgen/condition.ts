@@ -75,7 +75,7 @@ const MISERE_DE_LA_FAMINE = 0.5;
 /** Au-dessus, tout le monde descend d'un cran. */
 const VILLE_PAUVRE = 0.3;
 /** Une part de gens échappe au malheur de sa ville comme à sa chance. */
-const PART_EPARGNEE = 0.4;
+export const PART_EPARGNEE = 0.4;
 
 /** V4-349 — qui vit de ses bras : le rapport entre le gage et le prix de la vie d'ici décide de son aisance. */
 const VIT_DE_SES_BRAS: ReadonlySet<string> = new Set(["journalier", "personnel_de_lieu", "artisan", "pilier_de_bar"]);
@@ -225,11 +225,13 @@ export const DANS_LE_BESOIN = 50;
 export const bonusDOffre = (c: Condition): number => Math.floor(pression(c) / 20);
 
 /** Liste fermée (§16.3) : ce que le manque peut faire faire. */
-export const PENTES = ["take_bribe", "steal", "inform", "join_gang", "leave", "sell_self", "ask_help"] as const;
+export const PENTES = ["take_bribe", "steal", "inform", "join_gang", "leave", "sell_self", "ask_help", "seek_work", "sell_goods", "borrow", "beg"] as const;
 export type Pente = (typeof PENTES)[number];
+/** V4-274 — les pentes honnêtes : elles n'ont de sens que pour une vie qui avance (`filDeVie.ts`). Ailleurs, on ne les dit pas. */
+export const PENTES_DU_FIL: ReadonlySet<Pente> = new Set(["seek_work", "sell_goods", "borrow", "beg"]);
 
 /** Le seuil de pression de chaque pente, pour quelqu'un sans conviction. */
-const SEUIL: Record<Pente, number> = { ask_help: 40, take_bribe: 45, inform: 55, leave: 60, steal: 65, join_gang: 70, sell_self: 90 };
+const SEUIL: Record<Pente, number> = { ask_help: 40, take_bribe: 45, inform: 55, leave: 60, steal: 65, join_gang: 70, sell_self: 90, seek_work: 10, sell_goods: 25, borrow: 30, beg: 50 };
 
 /** Ce qu'une conviction à fond (±100) ajoute au seuil. `wealth_honor` : + honneur ; `order_freedom` : + liberté ; `individual_collective` : + collectif. */
 const CONVICTIONS: Record<Pente, Partial<Record<WorldviewPoleKey, number>>> = {
@@ -240,6 +242,10 @@ const CONVICTIONS: Record<Pente, Partial<Record<WorldviewPoleKey, number>>> = {
   leave: { individual_collective: 25 },
   sell_self: { order_freedom: 40, wealth_honor: 20 },
   ask_help: { wealth_honor: 20 },
+  seek_work: {},
+  sell_goods: {},
+  borrow: { wealth_honor: 25 },
+  beg: { wealth_honor: 30, individual_collective: -10 },
 };
 /** Et son tempérament : + altruisme, + franchise, − prudence retiennent la main. */
 const TEMPERAMENT: Record<Pente, Partial<Record<PersonalityPoleKey, number>>> = {
@@ -250,6 +256,10 @@ const TEMPERAMENT: Record<Pente, Partial<Record<PersonalityPoleKey, number>>> = 
   leave: { curiosity_caution: -15 },
   sell_self: {},
   ask_help: { extraversion_reserve: -15 },
+  seek_work: {},
+  sell_goods: {},
+  borrow: { impulse_prudence: -15 },
+  beg: { extraversion_reserve: -15 },
 };
 
 export interface PsycheDeCondition {
@@ -268,6 +278,10 @@ const LIGNE_ROUGE: Record<Pente, RegExp> = {
   leave: /quitter|abandonn|partir/,
   sell_self: /libert|esclav|servitude|se vendre|chaine/,
   ask_help: /mendi|demander (?:de l'aide|l'aumone)|quemand/,
+  seek_work: /(?!)/,
+  sell_goods: /vendre (?:ses|les) (?:biens|outils|meubles)|se separer de/,
+  borrow: /emprunt|\bdett|preteur|devoir (?:de l'argent|a)/,
+  beg: /mendi|aumone|quemand/,
 };
 const sansAccents = (t: string): string =>
   t
@@ -323,7 +337,12 @@ export const bandeQuiRecrute = (ville: SettlementBlockData): BandeDeVille | null
 
 /** Les pentes où cette personne en est, la plus facile d'abord. */
 export function pentesDe(c: Condition, psyche: PsycheDeCondition, ville: SettlementBlockData, enfant = false): Pente[] {
-  return PENTES.filter((g) => (g !== "sell_self" || venteDeSoiPossible(ville)) && (g !== "join_gang" || bandeQuiRecrute(ville) !== null) && pente(c, psyche, g, enfant)).sort((a, b) => SEUIL[a] - SEUIL[b]);
+  return PENTES.filter((g) => !PENTES_DU_FIL.has(g) && (g !== "sell_self" || venteDeSoiPossible(ville)) && (g !== "join_gang" || bandeQuiRecrute(ville) !== null) && pente(c, psyche, g, enfant)).sort((a, b) => SEUIL[a] - SEUIL[b]);
+}
+
+/** V4-274 — les onze pentes ouvertes à cette personne, la plus basse d'abord : ce qu'une vie qui avance peut prendre. */
+export function pentesDuFil(c: Condition, psyche: PsycheDeCondition, ville: SettlementBlockData, enfant = false): Pente[] {
+  return PENTES.filter((g) => (g !== "sell_self" || venteDeSoiPossible(ville)) && (g !== "join_gang" || bandeQuiRecrute(ville) !== null) && pente(c, psyche, g, enfant)).sort((a, b) => seuilDe(a, psyche) - seuilDe(b, psyche));
 }
 
 /** Prendrait-elle ce qui n'est pas à elle ? Un malfrat en vit ; les autres, quand le manque l'emporte sur les scrupules. */
@@ -385,6 +404,10 @@ const DE_LA_PENTE: Record<Pente, string> = {
   leave: "tout quitter",
   sell_self: "se vendre pour manger",
   ask_help: "demander de l'aide",
+  seek_work: "chercher du travail",
+  sell_goods: "vendre ses biens",
+  borrow: "emprunter",
+  beg: "mendier",
 };
 const SUR: Record<Surete, string> = { pledge: "contre un gage", surety: "avec une caution", word: "sur sa seule parole" };
 const DU_DEFAUT: Record<Exclude<EtapeDuDefaut["quoi"], "seized">, string> = {

@@ -6478,6 +6478,13 @@
         "alive": "Vivante",
         "aliveAide": "Chaque ville a ses voix (le crieur, le prêche, le marché, les colporteurs, les lettres, les murs, les tréteaux) ; le pouvoir tait certains sujets, fait dire sa version, surveille, et punit la sédition."
       },
+      "vies": {
+        "titre": "Les personnes rencontrées",
+        "figees": "Figées",
+        "figeesAide": "Rien ne leur arrive entre deux visites.",
+        "vivantes": "Vivantes",
+        "vivantesAide": "Leur vie avance à chaque saison : une disette, un deuil, des noces, une place perdue. Ce que ton personnage leur a fait compte en premier, et leur caractère décide de leur conduite. Au retour en ville, on te dit ce qui a changé. Prend effet à la saison suivante."
+      },
       "personnes": {
         "titre": "Les figures de l'histoire",
         "effacees": "Effacées",

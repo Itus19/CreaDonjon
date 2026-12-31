@@ -3,7 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { CalendarConfig } from "@/src/core/calendar/types";
 import { saisonDeLaSimulation, type SceneState } from "@/src/core/rules/scene";
-import { NEWS_KEPT } from "@/src/core/rules/sceneLife";
+import { NEWS_KEPT, presenceApresLesVies } from "@/src/core/rules/sceneLife";
+import { avancerLesVies } from "@/src/core/rules/viesDesGens";
 import { zSettlementBlockData, type SettlementHistoryPresent } from "@/src/core/schemas/blocks/settlement";
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
 import { WORLD_TIMELINE_KIND } from "@/src/core/timeline/worldTimeline";
@@ -49,6 +50,8 @@ type TypedClient = SupabaseClient<Database>;
  * V4-286 : ses voisines à trois jours de route (dix au plus) rattrapent dans
  * le même calcul et la même écriture ; arrivé dans une voisine déjà à jour,
  * seule sa page s'accorde, si son présent a changé.
+ * V4-274 : les vies des personnes rencontrées (réglage `vies`) avancent dans le
+ * même passage : du calcul seul, aucune lecture ni écriture de plus.
  */
 export async function rattraperLaVilleDeLaScene(
   supabase: TypedClient,
@@ -120,6 +123,17 @@ export async function rattraperLaVilleDeLaScene(
     if (!tenu || JSON.stringify([tenu.famine, tenu.epidemic]) !== JSON.stringify([page.famine, page.epidemic])) scene = await accorderLaVille(supabase, { userId: p.userId, cityId, scene, present: page });
   }
 
+  // V4-274 : les personnes rencontrées ici ont vécu, elles aussi ; ce qui a le plus changé se dit.
+  let desGens: { id: string; phrase: string }[] = [];
+  if (g.world.vies !== "vivantes") {
+    if (scene.vies) scene = sansVies(scene);
+  } else if (scene.life) {
+    const suite = avancerLesVies(scene, { ville: cityId, settlement: scene.life.settlement, quand });
+    desGens = suite.nouvelles;
+    scene = presenceApresLesVies({ ...scene, vies: suite.vies });
+    if (scene.life && desGens.length > 0) scene = { ...scene, life: { ...scene.life, news: [...scene.life.news, ...desGens.map((n) => ({ id: n.id.slice(0, 200), name: n.phrase.slice(0, 300), change: "event" as const, told: false }))].slice(-NEWS_KEPT) } };
+  }
+
   const v = laVisite({ instantane, world: g.world, siteId, quand, avant, rattrapage: ici.saisons > 0 ? ici : null });
   if (!v) return scene;
   scene = { ...scene, visitesDesVilles: garderLesVisites({ ...(scene.visitesDesVilles ?? {}), [siteId]: v.visite }) };
@@ -151,6 +165,12 @@ function sansRetour(scene: SceneState): SceneState {
   const suite = { ...scene };
   delete suite.retourEnVille;
   return suite;
+}
+
+function sansVies(scene: SceneState): SceneState {
+  const suite = { ...scene };
+  delete suite.vies;
+  return presenceApresLesVies(suite);
 }
 
 /** Les visites les plus récentes, `VISITES_GARDEES` au plus. */

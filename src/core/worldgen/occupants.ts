@@ -87,6 +87,8 @@ export interface WikiWorker {
    * au lieu de la première place libre du personnel.
    */
   seed?: number;
+  /** V4-274 — sa vie lui a fait perdre cette place : quelqu'un d'autre la tient. `regular` : on l'y croise encore. */
+  lost?: "gone" | "regular";
 }
 
 /** Plafond des gens attachés tirés (décision 6) ; les PNJ du wiki passent au-dessus, le wiki l'emporte. */
@@ -434,8 +436,12 @@ function fitUnderCap(staff: number, counts: { regular: number; lodger: number; p
   return fitted;
 }
 
-export function attachedPeople(settlement: SettlementBlockData, place: OccupantPlace, day: number, workers: readonly WikiWorker[] = [], annee?: RepereDeLAnnee): Occupant[] {
+export function attachedPeople(settlement: SettlementBlockData, place: OccupantPlace, day: number, tous: readonly WikiWorker[] = [], annee?: RepereDeLAnnee): Occupant[] {
   if (settlement.population === 0) return [];
+  // V4-274 : la place de qui n'y travaille plus revient à quelqu'un d'autre, tiré à part.
+  const workers = tous.filter((w) => w.lost === undefined);
+  const perdues = new Set(tous.flatMap((w) => (w.lost !== undefined && w.seed !== undefined ? [w.seed] : [])));
+  const placeDe = (graine: number) => (perdues.has(graine) ? deriveSeed(graine, "reprise") : graine);
   const template = TEMPLATES[place.type];
   const city = settlement.seed;
   const zone = settlement.zone;
@@ -444,13 +450,13 @@ export function attachedPeople(settlement: SettlementBlockData, place: OccupantP
 
   if (template.head) {
     const places = { work: here, [template.kind]: here, ...(template.head.lives ? { home: here } : {}) };
-    people.push(personFrom(settlement, "head", 0, deriveSeed(city, here, "head", 0), { trade: template.head.trade, archetype: template.head.archetype }, places));
+    people.push(personFrom(settlement, "head", 0, placeDe(deriveSeed(city, here, "head", 0)), { trade: template.head.trade, archetype: template.head.archetype }, places));
   }
   if (template.staff) {
     const count = between(1, template.staff.max[settlement.wealth], new SeededRng(deriveSeed(city, here, "staff", "count")));
     for (let rank = 0; rank < count; rank++) {
       const places = { work: here, [template.kind]: here };
-      people.push(personFrom(settlement, "staff", rank, deriveSeed(city, here, "staff", rank), { trade: template.staff.trade, archetype: template.staff.archetype }, places));
+      people.push(personFrom(settlement, "staff", rank, placeDe(deriveSeed(city, here, "staff", rank)), { trade: template.staff.trade, archetype: template.staff.archetype }, places));
     }
   }
 
@@ -476,7 +482,10 @@ export function attachedPeople(settlement: SettlementBlockData, place: OccupantP
   const fitted = fitUnderCap(people.length, { regular: template.regulars.count[zone], lodger: template.lodgers[zone], passing: passants.count }, ATTACHED_MAX + passants.plus);
 
   for (let rank = 0; rank < fitted.regular; rank++) {
-    people.push(personFrom(settlement, "regular", rank, deriveSeed(city, here, "regular", rank), { trade: null, archetype: null, pool: template.regulars.pool }, { [template.kind]: here }));
+    people.push(personFrom(settlement, "regular", rank, placeDe(deriveSeed(city, here, "regular", rank)), { trade: null, archetype: null, pool: template.regulars.pool }, { [template.kind]: here }));
+  }
+  for (const w of tous) {
+    if (w.lost === "regular") people.push({ ...personFrom(settlement, "regular", 0, w.seed ?? deriveSeed(city, "personne", w.entityId), { trade: null, archetype: "journalier" }, { [template.kind]: here }), entityId: w.entityId });
   }
 
   const visitors: { role: "lodger" | "passing"; count: number; maxDays: number; pool: ArchetypePool; places: Partial<Record<PlaceKind, string>> }[] = [

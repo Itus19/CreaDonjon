@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { gestesDuTour, jetDuTour, unGesteALire, type GesteDuTour, type SituationDuGeste, type TemoinDuGeste } from "@/src/core/psyche/gestesDuTour";
+import { derobesDuTour, gestesDuTour, jetDuTour, unGesteALire, type GesteDuTour, type SituationDuGeste, type TemoinDuGeste } from "@/src/core/psyche/gestesDuTour";
 import { SOUVENIR_ANNULE_PREFIXE } from "@/src/core/psyche/ressentiDuGeste";
 import { intrigueServie, peutServir } from "@/src/core/intrigues/contact";
 import type { SceneState } from "@/src/core/rules/scene";
@@ -49,6 +49,8 @@ export interface GestesRetenus {
   gestes: number;
   /** V4-47 — les actes notables et leurs témoins, que la loi du lieu jugera. */
   actes: ActeVu[];
+  /** V4-274 — ce qu'il vient de prendre sans être vu. */
+  derobes?: { id: string; objet: string | null }[];
 }
 
 const RIEN: GestesRetenus = { gestes: 0, actes: [] };
@@ -121,7 +123,8 @@ export async function retenirLesGestes(supabase: TypedClient, p: ParamsDesGestes
 
   const gestes: GesteDuTour[] = [];
   for (const g of gestesDuTour(situation)) if (!(g.uneFois && (await dejaFait(supabase, p, g)))) gestes.push(g);
-  if (gestes.length === 0) return RIEN;
+  const derobes = derobesDuTour(situation);
+  if (gestes.length === 0) return derobes.length === 0 ? RIEN : { ...RIEN, derobes };
 
   const eveilles = presents.filter((x) => x.eveille);
   await appliquerRessentis(supabase, {
@@ -149,7 +152,7 @@ export async function retenirLesGestes(supabase: TypedClient, p: ParamsDesGestes
   const faits = gestes.flatMap((g) => (g.hautFait ? [{ ...g.hautFait, victimeTemoin: true }] : []));
   await ecrireHautsFaits(supabase, ou, faits);
   await servirUneIntrigue(supabase, p, gestes);
-  return { gestes: gestes.length, actes: faits.map((f) => ({ kind: f.kind, gravity: f.gravity, temoins: nombreDeTemoins(ou, f), victimId: f.victimId })) };
+  return { gestes: gestes.length, ...(derobes.length > 0 ? { derobes } : {}), actes: faits.map((f) => ({ kind: f.kind, gravity: f.gravity, temoins: nombreDeTemoins(ou, f), victimId: f.victimId })) };
 }
 
 /**
