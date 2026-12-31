@@ -37,6 +37,7 @@ vi.mock("@/src/server/repos/rules", async (vrai) => ({
     }),
 }));
 vi.mock("@/src/server/repos/blocks", async (vrai) => ({ ...(await vrai<object>()), getCulturesForWorld: async () => monde.cultures }));
+vi.mock("./languesDuRuleset", () => ({ languesDuRuleset: async (_: unknown, id: string) => (id === PERSO ? [{ key: "regle:aasimarien", name: "Aasimarien", species: "aasimar" }] : []) }));
 vi.mock("./rules", () => ({
   entryNameFrom: (e: { entry_key: string }) => `en:${e.entry_key}`,
   speciesParentKey: (s: unknown) => (s as { race?: { index: string } } | undefined)?.race?.index,
@@ -59,7 +60,7 @@ beforeEach(() => {
 describe("les espèces d'un jeu de règles (V4-419)", () => {
   it("le ruleset de l'auteur : l'aasimar y est, une fiche retirée n'y est plus, un lignage n'est pas un peuple", async () => {
     expect(await especesDuRuleset(supabase, PERSO)).toEqual([
-      { key: "aasimar", name: "Aasimar", lifespan: 160, adult: 32 },
+      { key: "aasimar", name: "Aasimar", lifespan: 160, adult: 32, language: { key: "regle:aasimarien", name: "Aasimarien" } },
       { key: "elf", name: "Elfe", lifespan: 750, adult: 100 },
     ]);
   });

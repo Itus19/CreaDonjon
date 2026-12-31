@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { LangueDuJeu } from "@/src/core/rules/languesDesRegles";
 import type { ResolvedRuleset } from "@/src/core/rules/sheet";
 import type { ChoiceSource, FeatChoiceData } from "@/src/core/rules/choices";
 import type { ArmorData, ItemCost, WeaponData } from "@/src/core/rules/srdMapping";
@@ -43,6 +44,8 @@ export interface ResolvedRulesetView {
   remainingChoices: RemainingChoiceView[];
   proficiencies: TraitGrantView[];
   languages: TraitGrantView[];
+  /** V4-420 : toutes les langues du jeu de règles, pour les offrir et les nommer. */
+  gameLanguages: LangueDuJeu[];
   equipment: Record<string, ArmorData | null>;
   /** Donnees d'arme par cle de regle (onglet Actions, V1-C10) — se recalcule avec l'inventaire comme `equipment`, contrairement a l'ancienne source (`remote.weaponByKey`, un instantane fige au premier chargement). */
   weaponByKey: Record<string, WeaponData | null>;
@@ -84,6 +87,7 @@ const EMPTY: ResolvedRulesetView = {
   remainingChoices: [],
   proficiencies: [],
   languages: [],
+  gameLanguages: [],
   equipment: {},
   weaponByKey: {},
   weight: {},

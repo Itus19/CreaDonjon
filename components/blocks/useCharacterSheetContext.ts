@@ -25,8 +25,7 @@ import { itemLabel, itemRef } from "./inventoryItem";
 import { effetsDeLObjet } from "@/src/core/rules/objetEquipable";
 import { rulesetSelectionFromBlocks } from "@/lib/resolvedRuleset/selection";
 import type { ResolvedRuleset } from "@/src/core/rules/sheet";
-import { LANGUAGE_LABELS_FR } from "@/src/i18n/fr";
-import type { LanguageKey } from "@/src/core/rules/languesDesRegles";
+import type { LangueDuJeu } from "@/src/core/rules/languesDesRegles";
 
 export interface CharacterSheetContext {
   ruleset: ResolvedRuleset;
@@ -63,6 +62,8 @@ export interface CharacterSheetContext {
   languageChoices: Map<string, RemainingChoiceView>;
   /** Langues fixes + langues choisies (V1-C7), une seule liste pour l'affichage. */
   allLanguages: TraitGrantView[];
+  /** V4-420 : toutes les langues du jeu de règles, pour les offrir et les nommer. */
+  gameLanguages: LangueDuJeu[];
   /** Chips des objets d'inventaire references par une regle (onglet Inventaire/Actions) — nom traduit + lien de fiche. */
   itemChips: Map<string, ResolvedChipView>;
   /** Armes equipees dont la fiche de regle resout reellement (onglet Actions) — memes criteres que l'affichage attaque/degats. */
@@ -150,6 +151,7 @@ export function useCharacterSheetContext(
     remainingChoices,
     proficiencies,
     languages,
+    gameLanguages,
     equipment,
     weaponByKey,
     weight,
@@ -361,11 +363,11 @@ export function useCharacterSheetContext(
       const chosen = (character?.choices[choice.id] as string[] | undefined) ?? [];
       const source = choice.label.replace(/ — langues$/, "");
       for (const key of chosen) {
-        chosenGrants.push({ key, name: LANGUAGE_LABELS_FR[key as LanguageKey] ?? key, source });
+        chosenGrants.push({ key, name: gameLanguages.find((l) => l.key === key)?.name ?? key, source });
       }
     }
     return [...languages, ...chosenGrants];
-  }, [languages, languageChoices, character?.choices]);
+  }, [languages, gameLanguages, languageChoices, character?.choices]);
 
   const inventoryRefs = useMemo(
     () => (inventory?.items ?? []).map(itemRef).filter((r): r is BlockReference => r !== null),
@@ -456,6 +458,7 @@ export function useCharacterSheetContext(
     skillChoices,
     languageChoices,
     allLanguages,
+    gameLanguages,
     itemChips,
     equippedWeapons,
     buildChips,

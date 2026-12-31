@@ -27,6 +27,7 @@ export default function RuleToolWindowContent({ worldSlug, toolKey }: { worldSlu
   if (toolKey === "nouvel-objet") return <CreerUnObjet worldSlug={worldSlug} onDone={onDone} />;;
   if (toolKey === "nouvelle-sous-classe") return <CreerUneFiche worldSlug={worldSlug} entryType="subclass" onDone={onDone} />;
   if (toolKey === "nouvelle-espece") return <CreerUneFiche worldSlug={worldSlug} entryType="species" onDone={onDone} />;
+  if (toolKey === "nouvelle-langue") return <CreerUneFiche worldSlug={worldSlug} entryType="language" onDone={onDone} />;
   if (toolKey === "nouvel-etat") return <CreerUneFiche worldSlug={worldSlug} entryType="condition" onDone={onDone} />;
   if (toolKey === "nouveau-sort") return <CreerUneFiche worldSlug={worldSlug} entryType="spell" onDone={onDone} />;
   if (toolKey === "bac-a-sable-declencheurs") return <TriggerSandbox />;
