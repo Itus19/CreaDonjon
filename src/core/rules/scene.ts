@@ -28,6 +28,7 @@ import { zJustice, type Justice } from "../reputation/justice";
 import { zMaisonDuPersonnage, type MaisonDuPersonnage } from "./maisonDuPersonnage";
 import { zDevoirs, type Devoirs } from "./devoirsEtat";
 import { zMetier, type Metier } from "./metierEtat";
+import { zCredit, type Credit } from "./creditEtat";
 import { zMilieux, type Milieux } from "./milieuxEtat";
 import { zTrainDeVieEtat, type TrainDeVieEtat } from "./trainDeVie";
 import { zLogis, type Logis } from "../economie/logement";
@@ -597,6 +598,8 @@ export interface SceneState {
   devoirs?: Record<string, Devoirs>;
   /** V4-334 (`specs/societes.md` §5.11) : par personnage, son travail, les métiers et les communes qui l'ont reçu, son dernier secours. */
   metiers?: Record<string, Metier>;
+  /** V4-335 (`specs/societes.md` §5.8) : par personnage, ce qu'il doit, ce qu'on lui doit, et les villes où l'on sait qu'il ne rend pas. */
+  credits?: Record<string, Credit>;
   /** V4-97 — les personnes à gages de chaque personnage (`gages.ts`). */
   gages?: Record<string, Engagement[]>;
   /** V4-93 — les munitions tirées pendant le combat en cours, par personnage puis par ligne du sac ; la moitié revient à la fin. */
@@ -1028,6 +1031,7 @@ export const zSceneState = z.object({
   milieux: z.record(z.string(), zMilieux).optional(),
   devoirs: z.record(z.string(), zDevoirs).optional(),
   metiers: z.record(z.string(), zMetier).optional(),
+  credits: z.record(z.string(), zCredit).optional(),
   /** V4-97 : les personnes à gages de chaque personnage. */
   gages: z.record(z.string(), z.array(zEngagement).max(ENGAGES_MAX)).optional(),
   /** V4-93 : les munitions tirées pendant le combat en cours. */

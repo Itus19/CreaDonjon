@@ -155,6 +155,7 @@ import { laMimiqueSeRevele } from "@/src/server/services/mimiqueSolo";
 import { lAppatSeReferme } from "@/src/server/services/appatSolo";
 import { suivreLIntime } from "@/src/server/services/intime";
 import { repondreAuPouvoir, vivreSesDevoirs } from "@/src/server/services/devoirs";
+import { repondreAuCredit, vivreSesPrets } from "@/src/server/services/credit";
 import { repondreAuTravail, vivreDeSonTravail } from "@/src/server/services/metier";
 import { repondrePourLaMaison, vivreEnMaison } from "@/src/server/services/maisonDuPersonnage";
 import { repondrePourLeLogis } from "@/src/server/services/logement";
@@ -1659,6 +1660,10 @@ async function appliquerLeTour(
         const travail = await vivreDeSonTravail(supabase, { scene, campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, callerId: params.callerId, sessionEventId: record.eventId ?? null });
         scene = travail.scene;
         faitsDeLaVie = [...faitsDeLaVie, ...travail.faits];
+        // V4-335 — les échéances des prêts, une fois la journée payée.
+        const prets = await vivreSesPrets(supabase, { scene, campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, pcName: ctx.entityName, callerId: params.callerId, sessionEventId: record.eventId ?? null });
+        scene = prets.scene;
+        faitsDeLaVie = [...faitsDeLaVie, ...prets.faits];
       } catch (e) {
         // Le tour passe d'abord : le prochain minuit rattrapera les comptes.
         console.error("Train de vie et gages non comptés", e);
@@ -1974,6 +1979,12 @@ async function appliquerLeTour(
           const travail = await repondreAuTravail(supabase, { ...qui, scene, fiche: ctx });
           scene = travail.scene;
           faitsDeLaJustice.push(...travail.faits);
+          // V4-335 — emprunter, prêter, rendre.
+          if (travail.faits.length === 0) {
+            const credit = await repondreAuCredit(supabase, { ...qui, scene, fiche: ctx });
+            scene = credit.scene;
+            faitsDeLaJustice.push(...credit.faits);
+          }
         }
       } catch (e) {
         // Le tour passe d'abord : la demande restera sans réponse du moteur, le récit la verra comme une parole.
