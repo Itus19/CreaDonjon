@@ -53,7 +53,8 @@ describe("les recettes naissent de l'histoire (V5-38)", () => {
   });
 
   it("le reste de l'histoire est le même, à l'octet près", () => {
-    const { sorts: _s, ...sans } = monde;
+    const sans = { ...monde };
+    delete sans.sorts;
     const a = runSimulation(sans, { years: 300 });
     const b = runSimulation(monde, { years: 300 });
     const { recettes, ...etat } = b.state;
