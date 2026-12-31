@@ -136,6 +136,18 @@ function lireLaVerite(state: WorldSimState, monde: MondeSim, i: number): void {
   veriteIci = monde.savoirs === "alive" && magieCourante(state.puissances?.magie[i] ?? 0, TRACES_LUES[BANNIE] === 1);
 }
 
+/** La réprobation d'une pratique compilée, d'après ce que `lire` vient de lire de la ville. */
+function reprobationLue(c: (typeof COMPILEES)[number], froid: number, rude: number, bruit: number): number {
+  let r = c.base;
+  for (let q = 0; q < c.rangs.length; q++) {
+    const v = VALEURS_LUES[c.rangs[q]!]!;
+    const seuil = c.seuils[q]!;
+    r += c.poids[q]! * (Number.isNaN(seuil) ? v : Math.max(0, v - seuil));
+  }
+  for (let q = 0; q < c.traces.length; q++) if (TRACES_LUES[c.traces[q]![0]] === 1) r += c.traces[q]![1];
+  return r + c.froid * froid + c.rude * rude + bruit;
+}
+
 function juger(monde: MondeSim, i: number, peuple: number, out: Uint8Array, debut: number): void {
   const valeurs = VALEURS_LUES;
   const froid = froidDeLaTemperature(monde.T[i]);
@@ -148,14 +160,7 @@ function juger(monde: MondeSim, i: number, peuple: number, out: Uint8Array, debu
       out[debut + k] = RANG_DUE;
       continue;
     }
-    let r = c.base;
-    for (let q = 0; q < c.rangs.length; q++) {
-      const v = valeurs[c.rangs[q]!]!;
-      const seuil = c.seuils[q]!;
-      r += c.poids[q]! * (Number.isNaN(seuil) ? v : Math.max(0, v - seuil));
-    }
-    for (let q = 0; q < c.traces.length; q++) if (TRACES_LUES[c.traces[q]![0]] === 1) r += c.traces[q]![1];
-    r = r + c.froid * froid + c.rude * rude + bruits[i * JUGEES.length + k]! + (veriteIci && k === RANG_TORTURE ? SURCROIT_DE_LA_TORTURE : 0);
+    const r = reprobationLue(c, froid, rude, bruits[i * JUGEES.length + k]!) + (veriteIci && k === RANG_TORTURE ? SURCROIT_DE_LA_TORTURE : 0);
     out[debut + k] = rangPermis(rangBrutDeLaReprobation(r), c.permis);
   }
 }
@@ -198,6 +203,21 @@ function tableauDeLAnnee(state: WorldSimState, monde: MondeSim, i: number, year:
 export function jugementsDeLAnnee(state: WorldSimState, monde: MondeSim, i: number, year: number): Uint8Array {
   return tableauDeLAnnee(state, monde, i, year).subarray(i * JUGEES.length, (i + 1) * JUGEES.length);
 }
+
+/**
+ * V4-380 — combien la ville `i` rejette une pratique, de 0 (elle s'en
+ * accommode) à 1 (impensable). Lu sans passer par le souvenir de la décennie :
+ * le remplir plus tôt changerait ce que les autres couches y lisent.
+ */
+export function rejetDeLaPratique(state: WorldSimState, monde: MondeSim, i: number, pratique: Pratique): number {
+  const k = JUGEES.indexOf(pratique);
+  lire(state, i);
+  const froid = froidDeLaTemperature(monde.T[i]);
+  const r = reprobationLue(COMPILEES[k]!, froid, rudeDuLieu(monde.biome?.[i] ?? "grassland", froid), bruitsDe(monde, i)[i * JUGEES.length + k]!);
+  const rang = rangPermis(rangBrutDeLaReprobation(r), COMPILEES[k]!.permis);
+  return Math.max(0, rang - RANG_DISCRET) / (CRANS.length - 1 - RANG_DISCRET);
+}
+const RANG_DISCRET = CRANS.indexOf("private");
 
 /** Les jugements que porterait le peuple `k` dans la ville `i` : les mœurs de la ville, les valeurs nouvelles et la manière due du peuple. */
 export function jugementsDuPeuple(state: WorldSimState, monde: MondeSim, i: number, k: number): Uint8Array | null {

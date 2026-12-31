@@ -30,6 +30,7 @@ import { editsDeDepart, stepEdits } from "./edits";
 import { monnaieDeDepart, stepMonnaie } from "./monnaie";
 import { finishVice, stepVice, viceDeDepart } from "./vice";
 import { debutDeLaConvergence, planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
+import { languesInitiales, stepLangues, travailLangues, type TravailLangues } from "./langues";
 import { travailMigrations } from "./migrations";
 import { foiresInitiales } from "./foires";
 import { estUnPeuple } from "../../bandes";
@@ -127,6 +128,7 @@ interface Context {
   travailPuissances: TravailPuissances;
   travailContestations: TravailContestations;
   travailParente: TravailParente;
+  travailLangues: TravailLangues;
   /** V4-36 — le journal en cours : la couche des réponses y lit les crises de l'année. */
   journal: readonly SimEvent[];
   /** V4-44 (tests) — la même loi de succession pour tous. */
@@ -319,7 +321,10 @@ const societe: Step = (state, year, { world, monde, travailSociete: t, travailPo
 // V4-52 : la vie des courants, une fois l'année écrite : une crise, une succession, une conquête peuvent en faire naître un.
 const courants: Step = (state, year, { world, monde, travailReligions: t, journal, emit }) => stepCourants(state, year, graineDeLAnnee(world.seed, "courants", year), monde, t, journal, emit);
 
-const STEPS: Record<Couche, Step> = { climat, terres, catastrophes, recoltes, population, nature, economie, routes, bandes, monnaie, edits, vice, politique, regnes, guerres, religions, moeurs, puissances, reponses, violences, servitude, societe, courants, convergence };
+// V4-380 : les langues, une fois l'année écrite : elles lisent les gens, la cour, le négoce, la foi et l'école, et rien ne les lit. Sans dé ; rien hors du réglage « nées du monde ».
+const langues: Step = (state, year, { monde, travailEconomie: eco, travailLangues: t, emit }) => stepLangues(state, year, monde, eco, t, emit);
+
+const STEPS: Record<Couche, Step> = { climat, terres, catastrophes, recoltes, population, nature, economie, routes, bandes, monnaie, edits, vice, politique, regnes, guerres, religions, moeurs, puissances, reponses, violences, servitude, societe, courants, langues, convergence };
 
 /** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
 function ancres(year: number, { world, emit }: Context, startYear: number): void {
@@ -391,6 +396,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   if (actives.has("politique") && actives.has("economie") && monde.finances === "alive") state.finances = financesInitiales();
   if (actives.has("vice")) state.vice = viceDeDepart(monde.siteIds.length);
   if (actives.has("nature")) state.nature = natureInitiale(state, monde);
+  if (actives.has("langues") && world.langues === "peoples") state.langues = languesInitiales(world, monde, state);
   const journal: SimEvent[] = [];
   const ctx = contexte(world, monde, state, journal, actives);
   ctx.travailTerres.plan = planTerres;
@@ -481,6 +487,7 @@ function contexte(world: AbstractWorld, monde: MondeSim, state: WorldSimState, j
       ...(monde.parente === "alive" ? { parenteDe: (i, year, enGuerre) => lireLaParente(state, monde, tParente, i, year, enGuerre) } : {}),
     },
     travailParente: tParente,
+    travailLangues: travailLangues(world, monde),
     journal,
     travailNature: travailNature(state),
     travailEconomie: travailEconomie(state, monde),
@@ -648,6 +655,9 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   state.vice ??= viceDeDepart(monde.siteIds.length);
   // V4-79 : de même pour la nature, à l'équilibre avec les gens du jour.
   state.nature ??= natureInitiale(state, monde);
+  // V4-380 : le réglage des langues change en cours de partie comme les autres ; allumé, chaque peuple part de la sienne.
+  if (world.langues === "peoples") state.langues ??= languesInitiales(world, monde, state);
+  else delete state.langues;
   const ctx = contexte(world, monde, state, events, COUCHES_APRES);
   sansConvergence(ctx);
   ctx.faits = faits;

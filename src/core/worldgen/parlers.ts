@@ -14,15 +14,19 @@ export const CRANS_DE_LANGUES = ["simple", "rules", "peoples"] as const;
 export const zParler = z.object({ key: z.string().min(1).max(200), name: z.string().min(1).max(200), from: z.string().min(1).max(200).optional() });
 export type Parler = z.infer<typeof zParler>;
 
+/** V4-380 (§1.10 bis) — ce que pèse une langue au présent : première du négoce d'une région et en hausse, tenue, en baisse, sans plus une ville. */
+export const FORCES_DE_LANGUE = ["dominant", "established", "receding", "dead"] as const;
+export type ForceDeLangue = (typeof FORCES_DE_LANGUE)[number];
+
 /** Les langues d'une ville, sur sa page. */
 export const zParlersDeVille = z.object({
-  /** Celle du peuple le plus nombreux. */
+  /** Celle que le plus de gens d'ici parlent à la maison. */
   people: zParler,
-  /** Celles des autres peuples qui y comptent. */
+  /** Les autres qu'on y parle à la maison. */
   others: z.array(zParler).max(6).optional(),
-  /** Celle du peuple qui règne. */
+  /** Celle de la capitale. */
   court: zParler.optional(),
-  /** Celle de commerce de sa région : l'État qui y fait le plus de négoce. */
+  /** Celle de commerce de sa région : la plus pesée par le négoce de ses villes. */
   trade: zParler.optional(),
   /** Celle de sa première foi : la ville où la religion est née. */
   cult: zParler.optional(),

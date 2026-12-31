@@ -105,6 +105,8 @@ export const zSimSnapshot = z.object({
       vice: z.record(z.string(), z.unknown()).optional(),
       /** V4-79 — absente d'un instantané écrit avant : elle repart à l'équilibre à l'année suivante. */
       nature: z.record(z.string(), z.unknown()).optional(),
+      /** V4-380 — absentes d'un instantané écrit avant, et d'un monde où les langues ne vivent pas : chaque peuple part de la sienne. */
+      langues: z.record(z.string(), z.unknown()).optional(),
       rattrapage: z.object({ faitJusqua: z.array(z.number().int()), frappes: z.array(z.tuple([z.string(), z.number().int(), z.number()])), faits: z.array(z.tuple([z.string(), z.number()])).optional() }).optional(),
     })
     .strict(),

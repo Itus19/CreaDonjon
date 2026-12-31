@@ -30,7 +30,22 @@ describe("les langues au présent", () => {
       expect(pages.length).toBeGreaterThan(0);
       for (const p of pages) expect(zParlersDeVille.safeParse(p).success).toBe(true);
       expect(pages.some((p) => p.trade && p.court)).toBe(true);
+      // V4-380 : chaque langue a sa force, chaque ville vivante la sienne, et la page dit celle de l'histoire.
+      expect(languages!.strength).toHaveLength(world.cultures.length);
+      const villes = languages!.towns!.flatMap(([, ids]) => ids);
+      expect(new Set(villes).size).toBe(villes.length);
+      for (const [langues, ids] of languages!.towns!) for (const id of ids.slice(0, 2)) expect(presentDe(id, avec, "")!.parlers!.people.key).toBe(languages!.peoples[langues[0]!]![0]);
     }
+  });
+
+  it("un résumé d'avant la couche des langues : une ville y parle comme ses peuples", () => {
+    const avec = histoire({ ...MONDE_ESSAI, langues: "peoples" });
+    const { towns: _t, strength: _s, ...avant } = avec.present!.languages!;
+    void _t;
+    void _s;
+    const vieux = { ...avec, present: { ...avec.present!, languages: avant } };
+    expect(zHistorySummary.safeParse(vieux).success).toBe(true);
+    expect(presentDe("v-ostral", vieux, "")!.parlers!.people.key).toBe("c-vrie");
   });
 
   it("la langue savante d'une espèce va à son peuple que nul autre n'a fait naître", () => {

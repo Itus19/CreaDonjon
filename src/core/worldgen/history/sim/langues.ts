@@ -1,0 +1,350 @@
+import type { MoresAxis } from "../../moeurs";
+import { MORES_AXES, NB_AXES } from "../../moeurs";
+import type { Parler } from "../../parlers";
+import { CLES_DE_TRACES } from "../../reponses";
+import { langueDeLEcrit } from "../../savoirs";
+import { NB_NOUVELLES_VALEURS, NOUVELLES_VALEURS, type NouvelleValeur } from "../../valeurs";
+import type { AbstractWorld } from "../../world";
+import type { HistoryEvent } from "../simulate";
+import { keeperDansLHistoire } from "./detenteurs";
+import type { TravailEconomie } from "./economie";
+import type { WorldSimState } from "./etat";
+import type { Cause } from "./journal";
+import type { MondeSim } from "./monde";
+import { capitaleDe, religionPremiere } from "./religions";
+import { rejetDeLaPratique } from "./scandales";
+
+/**
+ * V4-380 (`specs/societes.md` §1.10 bis, ADR 0216) — la couche des langues. Un
+ * peuple est une origine, une langue est ce qu'on parle à la maison : la
+ * couche garde, ville par ville, la part de ses gens dont chaque langue est
+ * celle du foyer.
+ *
+ * - **Qui arrive apporte sa langue** : la part d'un peuple qui a grandi depuis
+ *   le pas d'avant parle la langue que ce peuple parle le plus dans le monde.
+ * - **L'attrait** d'une langue dans une ville : sa part ici, puis la cour, le
+ *   négoce, le rite et l'école (`POIDS_DE_L_ATTRAIT`), lus sur d'autres couches.
+ * - **La bascule** : à chaque pas, une part des autres locuteurs passe à la
+ *   langue de plus fort attrait, plus ou moins vite selon les valeurs.
+ *
+ * Elle ne tourne qu'au réglage `langues` « nées du monde », un an sur vingt,
+ * sans aucun dé, et aucune autre couche ne la lit : le reste de l'histoire n'en
+ * change pas. Une ville morte garde la langue qu'on y parlait en dernier.
+ */
+
+export const PAS_DES_LANGUES = 20;
+/** Ce que pèse chaque terme de l'attrait (choix maison, validés le 31 décembre). */
+export const POIDS_DE_L_ATTRAIT = { speakers: 1, court: 0.3, trade: 0.2, cult: 0.15, school: 0.15 } as const;
+/** À chaque pas, cette part des locuteurs des autres langues passe à celle de plus fort attrait. */
+export const BASCULE = 0.08;
+/** Sous cette part de la ville, une langue s'y éteint. */
+export const PART_QUI_S_ETEINT = 0.01;
+/** Une langue avance ou recule quand sa part du monde a bougé d'au moins tant, rapportée à elle-même : en dessous, elle tient. */
+const FREMISSEMENT = 0.01;
+
+/** `[rang de la langue ou du peuple, sa part de la ville]`, la plus grande d'abord. */
+export type Part = [number, number];
+
+export interface LanguesSim {
+  /** Les langues du monde ; au départ une par peuple, dans l'ordre de `monde.peupleIds`. */
+  liste: Parler[];
+  /** Par ville, les langues du foyer ; une ville morte garde celles de sa fin. */
+  parle: Part[][];
+  /** Par ville, la part de chaque peuple au pas d'avant : ce qui a grandi depuis est arrivé. */
+  peuples: Part[][];
+  /** Les locuteurs de chaque langue juste avant le dernier pas : ce qui dit si elle avance ou recule. */
+  locuteurs: number[];
+}
+
+export interface TravailLangues {
+  indiceDe: Map<string, number>;
+  /** La langue de rite de chaque religion de la carte : celle du peuple de la ville où elle est née. */
+  rites: Map<string, number>;
+}
+
+const RANG_ECRITURE = CLES_DE_TRACES.indexOf("writing");
+const axe = (a: MoresAxis) => MORES_AXES.indexOf(a);
+const valeur = (v: NouvelleValeur) => NOUVELLES_VALEURS.indexOf(v);
+const [OUVERTURE, ANCETRES, CONCORDE] = [axe("openness"), valeur("ancestors"), valeur("concord")];
+
+const parPart = (a: Part, b: Part): number => b[1] - a[1] || a[0] - b[0];
+
+export function travailLangues(world: AbstractWorld, monde: MondeSim): TravailLangues {
+  const rang = new Map(monde.peupleIds.map((id, k) => [id, k]));
+  const peupleDuSite = new Map(world.sites.map((s) => [s.id, s.cultureId]));
+  const rites = new Map<string, number>();
+  for (const r of world.religions ?? []) {
+    const k = r.centerSiteId ? rang.get(peupleDuSite.get(r.centerSiteId) ?? "") : undefined;
+    if (k !== undefined) rites.set(r.id, k);
+  }
+  return { indiceDe: new Map(monde.siteIds.map((id, i) => [id, i])), rites };
+}
+
+/** La langue de rite de la religion `k` (−1 : la carte ne dit pas où elle est née) ; un courant garde celle de la religion dont il descend. */
+export function riteDe(state: WorldSimState, t: TravailLangues, k: number): number {
+  const f = state.religions;
+  if (!f || k < 0) return -1;
+  let mere = k;
+  while (f.parent[mere]! >= 0) mere = f.parent[mere]!;
+  return t.rites.get(f.ids[mere]!) ?? -1;
+}
+
+/** Les parts de chaque peuple qui compte dans la ville `i` : sous un centième, ses gens ne pèsent pas sur ce qu'on y parle. */
+function peuplesDe(state: WorldSimState, monde: MondeSim, i: number): Part[] {
+  const p = state.population;
+  const out: Part[] = [];
+  for (let k = 0; k < monde.peupleIds.length; k++) {
+    const part = p.parts[i * p.nbParts + k]!;
+    if (part >= PART_QUI_S_ETEINT) out.push([k, part]);
+  }
+  return out;
+}
+
+/** Ramène les parts à un entier, sans les langues qui s'éteignent. */
+function normaliser(parts: Part[]): Part[] {
+  const total = parts.reduce((n, x) => n + x[1], 0);
+  const gardees = parts.filter((x) => x[1] >= PART_QUI_S_ETEINT * total);
+  const reste = gardees.reduce((n, x) => n + x[1], 0);
+  return reste > 0 ? gardees.map(([l, part]): Part => [l, part / reste]).sort(parPart) : [];
+}
+
+const ajouter = (parts: Part[], langue: number, part: number): void => {
+  const deja = parts.find((x) => x[0] === langue);
+  if (deja) deja[1] += part;
+  else parts.push([langue, part]);
+};
+
+/** La langue que chaque peuple parle le plus dans le monde ; la sienne s'il ne vit encore nulle part. */
+function languesDesPeuples(state: WorldSimState, monde: MondeSim, l: LanguesSim): number[] {
+  const K = monde.peupleIds.length;
+  const compte = new Float64Array(K * l.liste.length);
+  const p = state.population;
+  for (let i = 0; i < monde.siteIds.length; i++) {
+    if (!state.sites[i]!.founded) continue;
+    for (const [langue, part] of l.parle[i]!) {
+      const gens = p.pop[i]! * part;
+      for (let k = 0; k < K; k++) compte[k * l.liste.length + langue]! += gens * p.parts[i * p.nbParts + k]!;
+    }
+  }
+  return monde.peupleIds.map((_, k) => {
+    let premiere = k;
+    for (let x = 0; x < l.liste.length; x++) if (compte[k * l.liste.length + x]! > compte[k * l.liste.length + premiere]!) premiere = x;
+    return premiere;
+  });
+}
+
+/** Une ville sans peuple connu parle comme la plus grande de ses voisines, sinon comme le peuple le plus nombreux. */
+function langueDEmprunt(state: WorldSimState, monde: MondeSim, l: LanguesSim, i: number): number {
+  let source = -1;
+  for (const j of monde.voisins[i]!) if (state.sites[j]!.founded && l.parle[j]!.length > 0 && (source < 0 || state.population.pop[j]! > state.population.pop[source]!)) source = j;
+  if (source >= 0) return l.parle[source]![0]![0];
+  let premiere = 0;
+  for (let x = 1; x < l.locuteurs.length; x++) if (l.locuteurs[x]! > l.locuteurs[premiere]!) premiere = x;
+  return premiere;
+}
+
+/** Les langues qu'une ville neuve tient de ses peuples. */
+function languesDuBerceau(state: WorldSimState, monde: MondeSim, l: LanguesSim, i: number, duPeuple: readonly number[], peuples: readonly Part[]): Part[] {
+  const out: Part[] = [];
+  for (const [k, part] of peuples) ajouter(out, duPeuple[k]!, part);
+  return out.length > 0 ? normaliser(out) : [[langueDEmprunt(state, monde, l, i), 1]];
+}
+
+function compterLesLocuteurs(state: WorldSimState, l: LanguesSim): number[] {
+  const out = l.liste.map(() => 0);
+  l.parle.forEach((parts, i) => {
+    if (state.sites[i]!.founded) for (const [x, part] of parts) out[x] += state.population.pop[i]! * part;
+  });
+  return out.map(Math.round);
+}
+
+/** Chaque peuple part de sa langue : au début de l'histoire, et l'année où le réglage s'allume en cours de partie. */
+export function languesInitiales(world: Pick<AbstractWorld, "cultures">, monde: MondeSim, state: WorldSimState): LanguesSim {
+  const peuple = new Map(world.cultures.map((c) => [c.id, c]));
+  const liste = monde.peupleIds.map((id): Parler => {
+    const c = peuple.get(id)!;
+    return { key: id, name: c.name, ...(c.parentId ? { from: c.parentId } : {}) };
+  });
+  const l: LanguesSim = { liste, parle: monde.siteIds.map(() => []), peuples: monde.siteIds.map(() => []), locuteurs: liste.map(() => 0) };
+  if (liste.length === 0) return l;
+  const siennes = liste.map((_, k) => k);
+  // Deux passes : une ville sans peuple connu emprunte la langue d'une voisine, qui doit déjà avoir la sienne.
+  for (const connues of [true, false]) {
+    for (let i = 0; i < monde.siteIds.length; i++) {
+      if (!state.sites[i]!.founded) continue;
+      const peuples = peuplesDe(state, monde, i);
+      if (peuples.length > 0 !== connues) continue;
+      l.peuples[i] = peuples;
+      l.parle[i] = languesDuBerceau(state, monde, l, i, siennes, peuples);
+    }
+    l.locuteurs = compterLesLocuteurs(state, l);
+  }
+  return l;
+}
+
+/** La langue de cour d'un État : la première de sa capitale ; −1 si elle ne vit pas. */
+export function langueDeCour(state: WorldSimState, t: TravailLangues, l: LanguesSim, e: number): number {
+  const c = e < 0 ? -1 : capitaleDe(state, t, e);
+  return c >= 0 && state.sites[c]!.founded ? (l.parle[c]![0]?.[0] ?? -1) : -1;
+}
+
+/** La langue où s'enseigne l'écriture ; −1 : la ville n'écrit pas. */
+export function langueDeLEcole(state: WorldSimState, monde: MondeSim, i: number, siennes: { gens: number; cour: number; rite: () => number }): number {
+  const trace = (state.reponses?.traces[i] ?? []).find((x) => x[0] === RANG_ECRITURE);
+  if (trace === undefined) return -1;
+  const qui = langueDeLEcrit({ ecrit: keeperDansLHistoire(state, monde, i, "writing"), venuDAilleurs: trace[4] === 1, distinctes: true });
+  const voulue = qui === "faith" ? siennes.rite() : qui === "state" ? siennes.cour : siennes.gens;
+  return voulue < 0 ? siennes.gens : voulue;
+}
+
+/** Ce que les valeurs de la ville font à la bascule, de 0,5 (elles la freinent) à 2 (elles la pressent). */
+export function pressionDesValeurs(v: { openness: number; ancestors: number; concord: number; rejet: number }, versLesGensDIci: boolean): number {
+  const x = 0.5 * v.openness - 0.25 * v.ancestors - 0.25 * v.concord + (versLesGensDIci ? 0.5 * v.rejet : 0);
+  return Math.pow(2, Math.min(1, Math.max(-1, x)));
+}
+
+const TERMES = ["speakers", "court", "trade", "cult", "school"] as const;
+/** Ce qui a fait passer une ville d'une langue à une autre : les gens qui la parlent, la cour, le négoce, le rite, l'école. */
+export type RaisonDeLangue = (typeof TERMES)[number];
+const NB_TERMES = TERMES.length;
+const [LOCUTEURS, COUR, NEGOCE, RITE, ECOLE] = [0, 1, 2, 3, 4];
+const POIDS = TERMES.map((x) => POIDS_DE_L_ATTRAIT[x]);
+
+/** Ce que chaque langue a pour elle dans la ville `i`, terme par terme, déjà pesé : `NB_TERMES` nombres par langue, dans `out`. */
+function lireLesAttraits(out: Float64Array, p: { state: WorldSimState; monde: MondeSim; eco: Pick<TravailEconomie, "debut" | "volume">; l: LanguesSim; premieres: Int32Array; rites: readonly number[]; cour: number; i: number }): void {
+  const { state, monde, eco, l, premieres, rites, cour, i } = p;
+  out.fill(0);
+  const poser = (langue: number, terme: number, force: number) => {
+    if (langue >= 0) out[langue * NB_TERMES + terme]! += POIDS[terme]! * force;
+  };
+  for (const [langue, part] of l.parle[i]!) poser(langue, LOCUTEURS, part);
+  poser(cour, COUR, 1);
+  const voisins = monde.voisins[i]!;
+  const debut = eco.debut[i]!;
+  let total = 0;
+  for (let v = 0; v < voisins.length; v++) total += eco.volume[debut + v]!;
+  if (total > 0) for (let v = 0; v < voisins.length; v++) poser(premieres[voisins[v]!]!, NEGOCE, eco.volume[debut + v]! / total);
+  const f = state.religions;
+  if (f) for (let k = 0; k < rites.length; k++) poser(rites[k]!, RITE, f.parts[i * f.capacite + k]!);
+  const rite = () => (f ? (rites[religionPremiere(f, i)] ?? -1) : -1);
+  poser(langueDeLEcole(state, monde, i, { gens: premieres[i]!, cour, rite }), ECOLE, 1);
+}
+
+const attrait = (a: Float64Array, langue: number): number => {
+  let x = 0;
+  for (let q = 0; q < NB_TERMES; q++) x += a[langue * NB_TERMES + q]!;
+  return x;
+};
+
+/** Le terme qui a donné l'avantage à `vers` sur `de`. */
+function raisonDe(a: Float64Array, vers: number, de: number): RaisonDeLangue {
+  const ecart = (q: number) => a[vers * NB_TERMES + q]! - a[de * NB_TERMES + q]!;
+  let raison = LOCUTEURS;
+  for (let q = 1; q < NB_TERMES; q++) if (ecart(q) > ecart(raison)) raison = q;
+  return TERMES[raison]!;
+}
+
+export function stepLangues(state: WorldSimState, year: number, monde: MondeSim, eco: Pick<TravailEconomie, "debut" | "volume">, t: TravailLangues, emit: (event: HistoryEvent, cause?: Cause) => void): void {
+  const l = state.langues;
+  if (l === undefined || l.liste.length === 0 || year % PAS_DES_LANGUES !== 0) return;
+  const n = monde.siteIds.length;
+  l.locuteurs = compterLesLocuteurs(state, l);
+
+  // 1. Qui est arrivé depuis le pas d'avant apporte sa langue ; une ville née ou refondée depuis prend celle de ses peuples.
+  const duPeuple = languesDesPeuples(state, monde, l);
+  const avant = new Int32Array(n).fill(-1);
+  const premieres = new Int32Array(n).fill(-1);
+  for (const connues of [true, false]) {
+    for (let i = 0; i < n; i++) {
+      if (!state.sites[i]!.founded) continue;
+      const peuples = peuplesDe(state, monde, i);
+      if (peuples.length > 0 !== connues) continue;
+      const neuve = l.parle[i]!.length === 0 || (state.population.fondeeEn[i] ?? year) > year - PAS_DES_LANGUES;
+      if (neuve) l.parle[i] = languesDuBerceau(state, monde, l, i, duPeuple, peuples);
+      else {
+        avant[i] = l.parle[i]![0]![0];
+        const venus: Part[] = [];
+        let part = 0;
+        for (const [k, maintenant] of peuples) {
+          const venue = maintenant - (l.peuples[i]!.find((x) => x[0] === k)?.[1] ?? 0);
+          if (venue <= 0) continue;
+          part += venue;
+          ajouter(venus, duPeuple[k]!, venue);
+        }
+        if (part > 0) {
+          const parle = l.parle[i]!.map(([x, q]): Part => [x, q * Math.max(0, 1 - part)]);
+          for (const [x, q] of venus) ajouter(parle, x, q);
+          l.parle[i] = normaliser(parle);
+        }
+      }
+      l.peuples[i] = peuples;
+      premieres[i] = l.parle[i]![0]![0];
+    }
+  }
+
+  // 2. La bascule, sur les premières langues du début du pas : l'ordre des villes n'y change rien.
+  const cours = state.states.map((_, e) => langueDeCour(state, t, l, e));
+  const rites = (state.religions?.ids ?? []).map((_, k) => riteDe(state, t, k));
+  const a = new Float64Array(l.liste.length * NB_TERMES);
+  const m = state.moeurs;
+  for (let i = 0; i < n; i++) {
+    if (premieres[i]! < 0) continue;
+    const parle = l.parle[i]!;
+    // Une ville d'une seule langue n'a personne à faire changer.
+    if (parle.length > 1) {
+      const maitre = state.politique.maitre[i]!;
+      lireLesAttraits(a, { state, monde, eco, l, premieres, rites, cour: maitre < 0 ? -1 : cours[maitre]!, i });
+      let cible = parle[0]![0];
+      for (const [langue] of parle) if (attrait(a, langue) > attrait(a, cible)) cible = langue;
+      const lue = (tableau: readonly number[] | undefined, nb: number, k: number) => tableau?.[i * nb + k] ?? 0;
+      const versLesGensDIci = cible === premieres[i];
+      const presse = pressionDesValeurs(
+        {
+          openness: lue(m?.villes, NB_AXES, OUVERTURE),
+          ancestors: lue(m?.valeurs, NB_NOUVELLES_VALEURS, ANCETRES),
+          concord: lue(m?.valeurs, NB_NOUVELLES_VALEURS, CONCORDE),
+          rejet: versLesGensDIci && m ? rejetDeLaPratique(state, monde, i, "foreign_tongue") : 0,
+        },
+        versLesGensDIci
+      );
+      const part = BASCULE * presse;
+      let gagnes = 0;
+      for (const x of parle) {
+        if (x[0] === cible) continue;
+        gagnes += x[1] * part;
+        x[1] *= 1 - part;
+      }
+      parle.find((x) => x[0] === cible)![1] += gagnes;
+      l.parle[i] = normaliser(parle);
+    }
+    const premiere = l.parle[i]![0]![0];
+    if (avant[i]! < 0 || premiere === avant[i]) continue;
+    // Déjà première avant la bascule : ce sont les arrivées qui l'y ont mise.
+    const reason = premiere === premieres[i] ? "speakers" : raisonDe(a, premiere, avant[i]!);
+    emit({ kind: "language_shift", year, siteId: monde.siteIds[i]!, from: l.liste[avant[i]!]!, to: l.liste[premiere]!, reason }, { kind: "langue", because: [] });
+  }
+}
+
+/** Les langues au présent : une ville née ou refondée depuis le dernier pas y a déjà celles de ses peuples. */
+export function languesDuJour(state: WorldSimState, monde: MondeSim, l: LanguesSim): LanguesSim {
+  if (l.liste.length === 0) return l;
+  const dernierPas = Math.floor((state.year - 1) / PAS_DES_LANGUES) * PAS_DES_LANGUES;
+  const neuves = monde.siteIds.flatMap((_, i) => (state.sites[i]!.founded && (l.parle[i]!.length === 0 || (state.population.fondeeEn[i] ?? dernierPas) > dernierPas) ? [i] : []));
+  if (neuves.length === 0) return l;
+  const duPeuple = languesDesPeuples(state, monde, l);
+  const parle = [...l.parle];
+  for (const i of neuves) parle[i] = languesDuBerceau(state, monde, l, i, duPeuple, peuplesDe(state, monde, i));
+  return { ...l, parle };
+}
+
+/** Ce que fait une langue de sa part du monde depuis le pas d'avant. */
+export function elan(state: WorldSimState, l: LanguesSim): ("rising" | "steady" | "falling" | "silent")[] {
+  const ici = compterLesLocuteurs(state, l);
+  const total = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) || 1;
+  const [maintenant, alors] = [total(ici), total(l.locuteurs)];
+  return ici.map((x, k) => {
+    if (x === 0) return "silent";
+    const [p, q] = [x / maintenant, l.locuteurs[k]! / alors];
+    return p > q * (1 + FREMISSEMENT) ? "rising" : p < q * (1 - FREMISSEMENT) ? "falling" : "steady";
+  });
+}

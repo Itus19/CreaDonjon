@@ -1,6 +1,7 @@
 import type { Comprehension, Parler } from "@/src/core/worldgen/parlers";
 import { estUneLangueDesRegles, langueDesRegles } from "@/src/core/rules/languesDesRegles";
 import { deNom } from "@/src/core/worldgen/history/lieuxAventure";
+import type { RaisonDeLangue } from "@/src/core/worldgen/history/sim/langues";
 import { formatCpFr } from "@/src/i18n/fr";
 
 /** V4-375 — les langues en jeu, en phrases. */
@@ -37,6 +38,18 @@ export const LANGUES_FR = {
   bruitIncompris: "Personne ici ne comprend le personnage : ce bruit-là ne courrait pas. Il lui faudrait un interprète, ou payer quelqu'un qui le dise à sa place.",
   coutumesAMoitie: "Le personnage n'en saisit que la moitié.",
 } as const;
+
+// ——— Dans l'histoire (V4-380) ————————————————————————————————————————————————
+
+const RAISON_FR: Readonly<Record<RaisonDeLangue, string>> = {
+  speakers: "Les gens venus s'y installer la parlaient.",
+  court: "C'est la langue de qui gouverne.",
+  trade: "C'est la langue dans laquelle on y commerce.",
+  cult: "C'est la langue dans laquelle on y prie.",
+  school: "C'est la langue dans laquelle on y apprend à écrire.",
+};
+
+export const phraseDuChangementDeLangue = (e: { from: Pick<Parler, "key" | "name">; to: Pick<Parler, "key" | "name">; reason: RaisonDeLangue }): string => `On y parlait surtout ${laLangue(e.from)} ; on y parle désormais surtout ${laLangue(e.to)}. ${RAISON_FR[e.reason]}`;
 
 // ——— La carte « Tes langues » ——————————————————————————————————————————————————
 

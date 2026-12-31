@@ -369,7 +369,7 @@ function viceDe(v: NonNullable<NonNullable<HistorySummary["present"]>["vice"]>, 
   };
 }
 
-/** V4-375 — les langues d'une ville : celle de ses gens (`peoples`, le plus nombreux d'abord), du commerce de sa région, de son trône et de sa foi. */
+/** V4-375 — les langues d'une ville : celles de ses gens (V4-380 : ce que l'histoire en dit ; sinon celles de ses peuples, le plus nombreux d'abord), du commerce de sa région, de son trône et de sa foi. */
 export function parlersDuResume(resume: HistorySummary, siteId: string, regionId: string, maitre: string | null, peoples: readonly (readonly [string, number])[]): ParlersDeVille | null {
   const l = resume.present?.languages;
   if (!l) return null;
@@ -378,7 +378,8 @@ export function parlersDuResume(resume: HistorySummary, siteId: string, regionId
     return p && { key: p[0], name: p[1], ...(p[2] === null ? {} : { from: p[2] }) };
   };
   const deCle = <T extends string>(liste: readonly (readonly [T, number])[], cle: string | null | undefined) => parRang(liste.find((x) => x[0] === cle)?.[1]);
-  const [people, ...others] = [...peoples].sort((a, b) => b[1] - a[1]).flatMap(([id]) => parRang(l.peoples.findIndex((p) => p[0] === id)) ?? []);
+  const duFoyer = l.towns ? (l.towns.find(([, villes]) => villes.includes(siteId))?.[0] ?? []) : [...peoples].sort((a, b) => b[1] - a[1]).map(([id]) => l.peoples.findIndex((p) => p[0] === id));
+  const [people, ...others] = duFoyer.flatMap((k) => parRang(k) ?? []);
   if (!people) return null;
   const foi = resume.present?.faiths?.find((f) => f[0] === siteId)?.[1][0];
   const [trade, court, cult] = [deCle(l.trade, regionId), deCle(l.courts, maitre), deCle(l.cults, foi && resume.present?.creeds?.[foi[0]]?.[0])];
