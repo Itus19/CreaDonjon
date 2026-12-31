@@ -55,7 +55,7 @@ export default function ListeDesRetouches({ retouches, orphelines, nomDe, occupe
   };
   if (retouches.length === 0) return <p className="text-sm text-ink-soft">{t("aucune")}</p>;
   return (
-    <ul className="flex max-h-[28rem] flex-col gap-2 overflow-y-auto" data-testid="liste-des-retouches">
+    <ul className="zone-defilante flex max-h-[28rem] flex-col gap-2 overflow-y-auto" data-testid="liste-des-retouches">
       {[...retouches].reverse().map(({ siteId, retouche: r }) => {
         const perdue = orphelines.has(r.id);
         const adresse = { id: r.id, siteId };
