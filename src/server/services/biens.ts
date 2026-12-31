@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { npcNomme } from "@/src/core/ai/npcAddressed";
 import { landlordDeLaPage, loyerDe } from "@/src/core/economie/logement";
+import type { CompteDeSaison, Talent } from "@/src/core/fonctions/comptes";
 import { cranDe, type Fonction, type FonctionTenue } from "@/src/core/fonctions/fonction";
 import {
   bienDontIlParle, biensEnVente, gestesDuBien, louer, marcher, MURS, paroleDeBien, peutLouer, pourLouer, prixDeRevente, reglerLeBien, reprendre, vivreUnBien,
@@ -81,16 +82,17 @@ export async function loiDuLieu(supabase: TypedClient, scene: SceneState, p: { p
 // ——— Les saisons ——————————————————————————————————————————————————————————————————
 
 /** Les saisons passées d'un bien, et ce qu'il y a à en dire. */
-export function saisonsDUnBien(t: FonctionTenue, p: { saison: number; bourseCp: number; ville: SettlementBlockData; v: VilleDesFonctions; desNotres: boolean }): { tenue: FonctionTenue | null; bourseCp: number; faits: string[] } {
+export function saisonsDUnBien(t: FonctionTenue, p: { saison: number; bourseCp: number; ville: SettlementBlockData; v: VilleDesFonctions; desNotres: boolean; gere?: Talent }): { tenue: FonctionTenue | null; bourseCp: number; faits: string[]; comptes: CompteDeSaison[] } {
   const loue = MURS.has(t.fonction.objet) && cranDe(t.fonction, "use") === "let";
   // Un bien donné déjà loué, par le MJ : quelqu'un y est, sans nom.
   const avec: FonctionTenue = loue && !t.locataire ? { ...t, locataire: { nom: LOCATAIRE_SANS_NOM, seed: deriveSeed(p.ville.seed, "locataire", t.fonction.id), duCp: 0 } } : t;
-  const r = vivreUnBien(avec, { saison: p.saison, bourseCp: p.bourseCp, ville: p.v, page: p.ville, graine: p.ville.seed, talent: "fair", desNotres: p.desNotres });
-  if (r.comptes.length === 0) return { tenue: t, bourseCp: 0, faits: [] };
+  const r = vivreUnBien(avec, { saison: p.saison, bourseCp: p.bourseCp, ville: p.v, page: p.ville, graine: p.ville.seed, talent: p.gere ?? "fair", ...(p.gere ? { gere: true } : {}), desNotres: p.desNotres });
+  if (r.comptes.length === 0) return { tenue: t, bourseCp: 0, faits: [], comptes: [] };
   const qui = avec.locataire;
   return {
     tenue: r.tenue,
     bourseCp: r.bourseCp,
+    comptes: r.comptes,
     faits: [
       phraseDesSaisons(r.tenue ?? { ...avec, duCp: 0 }, r.comptes, r.bourseCp),
       ...(qui && r.impaye ? [phraseDeLImpaye(qui, r.impaye.cp, r.impaye.cause)] : []),
@@ -224,7 +226,7 @@ export async function lireCeQueTuPossedes(supabase: TypedClient, p: { campaignId
   const lieu = pageDIci(scene);
   const ici = lieu && landlordDeLaPage(lieu.ville) ? lieu : null;
   // La saison ne sert qu'à dater une maison d'avant le registre : elle ne se montre pas.
-  const siens = tenuesAccordees(scene, pc, 0).filter((t) => t.fonction.genre === "owner");
+  const siens = tenuesAccordees(scene, pc, 0).filter((t) => t.fonction.genre === "owner" && t.fonction.objet !== "herd");
   const ailleurs = [...new Set(siens.map((t) => t.fonction.cityId).filter((id) => id !== ici?.cityId))];
   const [noms, bourse] = await Promise.all([ailleurs.length > 0 ? listEntitiesByIds(supabase, ailleurs) : [], ici ? lireLaBourse(supabase, { campaignId: p.campaignId, pcEntityId: pc }) : 0]);
   const lignes = siens.map((t): LigneDeBien => {
@@ -232,7 +234,7 @@ export async function lireCeQueTuPossedes(supabase: TypedClient, p: { campaignId
     return {
       ...(dIci ? {} : { ville: noms.find((n) => n.id === t.fonction.cityId)?.name ?? "Quelque part" }),
       texte: texteDuBien(t, cranDe(t.fonction, "use")),
-      gestes: dIci ? gestesDuBien(t).map((cle) => ({ cle, phrase: phraseDuGeste(cle, t.fonction, t.occupee) })) : [],
+      gestes: dIci && !t.usurpee ? gestesDuBien(t).map((cle) => ({ cle, phrase: phraseDuGeste(cle, t.fonction, t.occupee) })) : [],
     };
   });
   if (!ici) return lignes;

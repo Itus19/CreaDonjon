@@ -1,3 +1,4 @@
+import type { AuFond } from "../../../schemas/blocks/dungeon";
 import { SeededRng } from "../../../dice/rng";
 import type { HistorySummary } from "../../../schemas/blocks/historySummary";
 import { GENRES_DE_PUISSANCE, type GenreDePuissance } from "../../puissances";
@@ -62,15 +63,22 @@ export function besoinDuGroupe(o: OccupantVivant, voisins: readonly OccupantViva
 // ——— Le fond ———
 
 /** Ce pour quoi le lieu a été scellé. */
-export const AU_FOND = ["buried_ruler", "flooded_vein", "unearthed_thing", "plague_pit", "garrison_pay", "sealed_shrine", "town_cistern", "power_lair"] as const;
-export type AuFond = (typeof AU_FOND)[number];
+export { AU_FOND, type AuFond } from "../../../schemas/blocks/dungeon";
 
 const DE_LA_PUISSANCE: Readonly<Record<GenreDePuissance, OccupantVivant>> = { dragon: "monstres", archmage: "gardiens", undead_lord: "morts", fiend: "adeptes", guardian: "gardiens" };
 /** Ce qui a vidé une ville y est parfois resté. */
 const DE_LA_CHUTE: Readonly<Partial<Record<Chute, OccupantVivant>>> = { epidemic: "morts", siege: "morts", spell: "vases" };
 
-/** Ce que garde le dernier niveau, et qui s'y tient ; `null` : le lieu ne descend pas. */
+/** Ce que garde le dernier niveau, et qui s'y tient ; `null` : le lieu ne descend pas. V4-359 : ce que le MJ a écrit l'emporte, et ce qui s'y tient reste celui de ce fond. */
 export function fondDuLieu(lieu: LieuDAventure, contenu: ContenuDuLieu, resume: HistorySummary): { quoi: AuFond; occupant: Occupant } | null {
+  const tire = fondDeLHistoire(lieu, contenu, resume);
+  const quoi = lieu.main?.bottom ?? tire?.quoi;
+  return quoi ? { quoi, occupant: tire?.quoi === quoi ? tire.occupant : QUI_TIENT_CE_FOND[quoi] } : null;
+}
+/** Quand le fond n'est pas celui que l'histoire donnait. */
+const QUI_TIENT_CE_FOND: Readonly<Record<AuFond, Occupant>> = { buried_ruler: "morts", flooded_vein: "vases", unearthed_thing: "monstres", plague_pit: "morts", garrison_pay: "morts", sealed_shrine: "gardiens", town_cistern: "monstres", power_lair: "monstres" };
+
+function fondDeLHistoire(lieu: LieuDAventure, contenu: ContenuDuLieu, resume: HistorySummary): { quoi: AuFond; occupant: Occupant } | null {
   const maudit = resume.present?.hallows?.some(([id, sacree]) => id === (lieu.ruinSiteId ?? lieu.anchorSiteId) && sacree === 0) ?? false;
   switch (lieu.genre) {
     case "camp":

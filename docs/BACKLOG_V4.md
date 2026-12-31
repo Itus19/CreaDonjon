@@ -352,7 +352,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-294](backlog-v4/14-la-simulation-eprouvee/294-posseder-et-louer-un-bien.md) | ☑ | Opus | sans | Posséder un bien : acheter, louer, entretenir, hériter | V4-293, V4-288 (conception) |
 | [V4-295](backlog-v4/14-la-simulation-eprouvee/295-tenir-un-atelier-ou-une-echoppe.md) | ☑ | Opus | sans | Tenir un atelier ou une échoppe : produire, vendre, tenir ses comptes | V4-293, V4-281 (conception), V4-296 |
 | [V4-296](backlog-v4/14-la-simulation-eprouvee/296-les-personnes-qu-on-emploie.md) | ☑ | Opus | sans | Les personnes qu'on emploie : embaucher, payer, former, perdre | V4-293, V4-274, V4-288 (conception) |
-| [V4-297](backlog-v4/14-la-simulation-eprouvee/297-deleguer-une-fonction.md) | ☐ | Opus | sans | Déléguer : confier une fonction à quelqu'un et recevoir ses comptes | V4-293, V4-296 |
+| [V4-297](backlog-v4/14-la-simulation-eprouvee/297-deleguer-une-fonction.md) | ☑ | Opus | sans | Déléguer : confier une fonction à quelqu'un et recevoir ses comptes | V4-293, V4-296 |
 | [V4-298](backlog-v4/14-la-simulation-eprouvee/298-gouverner-tenir-une-charge-publique.md) | ☐ | Opus | sans | Gouverner : tenir une charge publique, du conseil de ville au trône | V4-293, V4-277, V4-262, V4-263 |
 | [V4-299](backlog-v4/14-la-simulation-eprouvee/299-le-volet-mes-charges-et-les-ecrans-de-gestion.md) | ☐ | Sonnet | sans | Le volet « Mes charges » et les écrans de gestion : biens, commerce, personnes, compagnie | V4-294 à 297 |
 | [V4-300](backlog-v4/14-la-simulation-eprouvee/300-l-ecran-de-gouvernement.md) | ☐ | Sonnet | sans | L'écran de gouvernement, le même de la maison au royaume | V4-298 ; V4-299 pour l'accès |
@@ -392,7 +392,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-356](backlog-v4/14-la-simulation-eprouvee/356-les-niveaux-et-les-salles-tires-a-l-entree.md) | ☑ | Opus | sans | Les niveaux et les salles tirés à l'entrée (lignes directrices : Fable) |
 | [V4-357](backlog-v4/14-la-simulation-eprouvee/357-le-danger-l-ecologie-et-le-temps-du-donjon.md) | ☑ | Opus | sans | Le danger, l'écologie et le temps du donjon (lignes directrices : Fable) |
 | [V4-358](backlog-v4/14-la-simulation-eprouvee/358-les-enigmes-que-le-moteur-verifie.md) | ☑ | Opus | sans | Les énigmes que le moteur vérifie (lignes directrices : Fable) |
-| [V4-359](backlog-v4/14-la-simulation-eprouvee/359-le-donjon-en-jeu.md) | ☐ | Sonnet | sans | Le donjon en jeu : descendre, la réglette des niveaux et les réglages (lignes directrices : Fable) |
+| [V4-359](backlog-v4/14-la-simulation-eprouvee/359-le-donjon-en-jeu.md) | ☑ | Sonnet | sans | Le donjon en jeu : descendre, la réglette des niveaux et les réglages (lignes directrices : Fable) |
 | [V4-360](backlog-v4/14-la-simulation-eprouvee/360-le-grand-donjon.md) | ☐ | Opus | sans | Le grand donjon : un lieu que tient une puissance, et la ville qui en vit (lignes directrices : Fable) |
 | [V4-361](backlog-v4/14-la-simulation-eprouvee/361-le-fil-de-vie-se-voit.md) | ☑ | Sonnet | sans | Le fil de vie se voit : les phrases du retour et la page de la personne (lignes directrices : Fable) |
 | [V4-362](backlog-v4/14-la-simulation-eprouvee/362-les-sieges-et-le-mobile-apres-coup.md) | ☑ | Opus | sans | Les sièges, leurs titulaires et le mobile après coup (lignes directrices : Fable) |
@@ -408,7 +408,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-383](backlog-v4/14-la-simulation-eprouvee/383-lire-inscriptions-langues-mortes-et-secretes.md) | ☑ | Opus | sans | Lire : les inscriptions, les langues mortes et les langues secrètes (lignes directrices : Fable) |
 | [V4-425](backlog-v4/14-la-simulation-eprouvee/425-le-pouvoir-la-resistance-et-le-rayonnement-des-langues.md) | ☑ | Opus | sans | La langue d'une ville conquise : ce que le pouvoir en fait, la résistance, le rayonnement |
 | [V4-384](backlog-v4/14-la-simulation-eprouvee/384-les-dogmes-et-les-dieux-des-fois.md) | ☑ | Opus | sans | Les dogmes, les rites et les dieux des fois, déduits de l'histoire et montrés dès la création |
-| [V4-385](backlog-v4/14-la-simulation-eprouvee/385-le-troupeau-vit.md) | ☐ | Opus | sans | Le troupeau vit : naissances par saison, fourrage, hiver, pertes (lignes directrices : Fable) | V4-294 |
+| [V4-385](backlog-v4/14-la-simulation-eprouvee/385-le-troupeau-vit.md) | ☑ | Opus | sans | Le troupeau vit : naissances par saison, fourrage, hiver, pertes (lignes directrices : Fable) | V4-294 |
 | [V4-387](backlog-v4/14-la-simulation-eprouvee/387-les-naissances.md) | ☑ | Opus | sans | Les naissances : la richesse du foyer, les politiques, limiter, avoir un enfant autrement (lignes directrices : Fable) | V4-262 (en partie) |
 | [V4-302](backlog-v4/15-la-plume-du-moteur/302-concevoir-la-plume-du-moteur.md) | ☑ | Fable | sans | Concevoir la plume du moteur : les briques, leurs contrats, la règle « déduire, jamais inventer » | — |
 | [V4-303](backlog-v4/15-la-plume-du-moteur/303-le-fait-type.md) | ☑ | Opus | sans | Le fait typé : le moteur dit ce qui s'est passé en données, la phrase vient après (lignes directrices : Fable, V4-302) | — |

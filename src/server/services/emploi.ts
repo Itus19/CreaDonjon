@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { accorder, candidat, embaucher, employeNomme, fonctionDEmployeur, gagesDUneSaison, paroleDEmploi, refusDEmploi, reglerLEquipe, renvoyer, vivreUneEquipe, type GesteDEmploi } from "@/src/core/fonctions/employer";
+import type { CompteDeSaison } from "@/src/core/fonctions/comptes";
 import { cranDe, type FonctionTenue } from "@/src/core/fonctions/fonction";
 import { placesPourTravailler } from "@/src/core/fonctions/posseder";
 import { prendre, rangDeSaison } from "@/src/core/fonctions/registre";
@@ -47,26 +48,27 @@ const pageDIci = (scene: SceneState): { cityId: string; ville: SettlementBlockDa
   const cityId = villeDeLaScene(scene);
   return cityId && scene.life ? { cityId, ville: scene.life.settlement, v: villeDesFonctions(scene.life.settlement) } : null;
 };
-const equipeIci = (tenues: readonly FonctionTenue[], cityId: string) => tenues.find((t) => t.employes && t.fonction.cityId === cityId);
+const equipeIci = (tenues: readonly FonctionTenue[], cityId: string) => tenues.find((t) => t.employes && !t.usurpee && t.fonction.cityId === cityId);
 
 /** Ce que pensent de lui celles et ceux qui ont une page. */
 export async function amitiesDesGens(supabase: TypedClient, p: { campaignId: string; pcEntityId: string }, tenues: readonly FonctionTenue[]): Promise<Map<string, number>> {
-  return amitiesDe(supabase, p, tenues.flatMap((t) => (t.employes ?? []).flatMap((e) => (e.id ? [e.id] : []))));
+  return amitiesDe(supabase, p, tenues.flatMap((t) => [...(t.employes ?? []), ...(t.delegue ? [t.delegue] : [])].flatMap((e) => (e.id ? [e.id] : []))));
 }
-async function amitiesDe(supabase: TypedClient, p: { campaignId: string; pcEntityId: string }, ids: string[]): Promise<Map<string, number>> {
+export async function amitiesDe(supabase: TypedClient, p: { campaignId: string; pcEntityId: string }, ids: string[]): Promise<Map<string, number>> {
   if (ids.length === 0) return new Map();
   const lues = await listAttitudesTowardTarget(supabase, { campaignId: p.campaignId, sourceEntityIds: ids, targetEntityId: p.pcEntityId });
   return new Map(lues.flatMap((a) => { const n = (a.axes as Record<string, unknown> | null)?.friendship_hostility; return typeof n === "number" ? [[a.source_entity_id, n] as const] : []; }));
 }
 
 /** Les saisons passées d'une équipe, et ce qu'il y a à en dire. */
-export function saisonsDUneEquipe(t: FonctionTenue, p: { saison: number; bourseCp: number; ville: SettlementBlockData; v: VilleDesFonctions; places: number; vies: ViesSuivies | undefined; amities: ReadonlyMap<string, number> }): { tenue: FonctionTenue | null; bourseCp: number; faits: string[] } {
-  const r = vivreUneEquipe(t, { saison: p.saison, bourseCp: p.bourseCp, places: p.places, ville: p.v, page: p.ville, graine: p.ville.seed, vies: new Map((p.vies?.gens ?? []).map((v) => [v.id, v])), amities: p.amities });
-  if (r.comptes.length === 0) return { tenue: t, bourseCp: 0, faits: [] };
+export function saisonsDUneEquipe(t: FonctionTenue, p: { saison: number; bourseCp: number; ville: SettlementBlockData; v: VilleDesFonctions; places: number; gere?: boolean; vies: ViesSuivies | undefined; amities: ReadonlyMap<string, number> }): { tenue: FonctionTenue | null; bourseCp: number; faits: string[]; comptes: CompteDeSaison[] } {
+  const r = vivreUneEquipe(t, { saison: p.saison, bourseCp: p.bourseCp, places: p.places, ...(p.gere ? { gere: true } : {}), ville: p.v, page: p.ville, graine: p.ville.seed, vies: new Map((p.vies?.gens ?? []).map((v) => [v.id, v])), amities: p.amities });
+  if (r.comptes.length === 0) return { tenue: t, bourseCp: 0, faits: [], comptes: [] };
   const demandes = phraseDesDemandes(r.tenue?.employes ?? []);
   return {
     tenue: r.tenue,
     bourseCp: r.bourseCp,
+    comptes: r.comptes,
     faits: [
       phraseDesSaisons(r.tenue ?? { ...t, duCp: 0 }, r.comptes, r.bourseCp),
       ...phrasesDesDeparts(r.partis),

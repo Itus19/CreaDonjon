@@ -30,7 +30,7 @@ import { chronometre } from "@/lib/mesure/chrono";
 import { flanerDansLaScene } from "@/src/server/services/ruesDeLaScene";
 import { lireFlanerie } from "@/src/core/worldgen/ville/flanerie";
 import { rueDuPlanCourant } from "@/src/core/worldgen/ville/marcheEnVille";
-import { FLANERIE_FR, RETREAT_VERBS_FR } from "@/src/i18n/fr";
+import { FLANERIE_FR, MARCHE_FR, RETREAT_VERBS_FR } from "@/src/i18n/fr";
 import { estRetraite, reactionLibreCeRound } from "@/src/core/rules/opportunite";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -144,7 +144,10 @@ import { applyResolvedEffects, fireActorTriggers } from "@/src/server/services/t
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { posOf } from "@/src/server/services/zonesLecture";
 import { frapperLePanVise, lirePanVise } from "@/src/server/services/pansDeMur";
-import { entrerDansLeLieu } from "@/src/server/services/lieuxAventure";
+import { niveauIci, type NiveauCourant } from "@/src/core/rules/donjonsEtat";
+import { estUnPas } from "@/src/core/worldgen/history/donjons/marche";
+import { EN_JEU_FR } from "@/src/i18n/donjonsFr";
+import { arriverDansUnLieu, toucheLeNiveau, tourDansLeDonjon, quiDescend, type TourDeDonjon } from "@/src/server/services/donjon";
 import { defendreLaSource, faireSurgirLaMenace } from "@/src/server/services/rencontresDeMenace";
 import { faireVivreLesIntrigues, weekOfDay } from "@/src/server/services/intrigues";
 import { faireVivreLAnneeDeJeu } from "@/src/server/services/mondeApresLePresent";
@@ -162,11 +165,13 @@ import { suivreLesAvances } from "@/src/server/services/avancesDuTour";
 import { repondreAuPouvoir, vivreSesDevoirs } from "@/src/server/services/devoirs";
 import { vivreLesCoutumes } from "@/src/server/services/coutumes";
 import { repondreDeSesGens } from "@/src/server/services/emploi";
+import { repondreDeSesDelegations } from "@/src/server/services/delegation";
 import { repondreDeSonCommerce } from "@/src/server/services/commerceDuPersonnage";
+import { repondreDeSonTroupeau } from "@/src/server/services/troupeauDuPersonnage";
 import { repondreDeSesBiens } from "@/src/server/services/biens";
 import { repondreAuCredit, vivreSesPrets } from "@/src/server/services/credit";
 import { vivreDeSesFonctions } from "@/src/server/services/fonctions";
-import { litIci, repondreSurLeSavoir, vivreDeSesEtudes } from "@/src/server/services/etudes";
+import { repondreSurLeSavoir, vivreDeSesEtudes } from "@/src/server/services/etudes";
 import { repondreAuTravail, vivreDeSonTravail } from "@/src/server/services/metier";
 import { repondrePourLaMaison, vivreEnMaison } from "@/src/server/services/maisonDuPersonnage";
 import { repondrePourLeLogis } from "@/src/server/services/logement";
@@ -1287,6 +1292,9 @@ async function appliquerLeTour(
   let appatSuivi: { lanceurId: string; complices: string[]; dejoue: boolean } | null = null;
   // V3.2-227 : la route a ouvert un combat ce tour.
   let embuscade = false;
+  // V4-359 : le niveau de donjon où ce tour commence, et ce que le tour y a fait.
+  let niveau: NiveauCourant | null = null;
+  let donjon: TourDeDonjon | null = null;
   // V4-240 : sur une route où une menace rôde, ce sont ses créatures qui surgissent, d'après leur fiche.
   const surgirSurLaRoute = ({ menaceId, ...r }: Parameters<typeof faireSurgirLaRencontre>[1] & { menaceId?: string }) =>
     r.genre === "menace" ? (menaceId ? faireSurgirLaMenace(supabase, { ...r, blockId: menaceId, aLaSource: false }) : Promise.resolve({ faits: [], creatures: [], noms: [], combat: false })) : faireSurgirLaRencontre(supabase, r);
@@ -1495,7 +1503,14 @@ async function appliquerLeTour(
         }
       }
       // V4-20 — le déplacement que la phrase dit, lu par le moteur AVANT le récit (une lecture seulement pour une phrase de mouvement).
-      if (!echange && !enRoute && !sommeil && !pause && !fabrication && !traque && !depecage && !os?.minutes && minutesEcrites === null) {
+      // V4-359 : dans un niveau de donjon, on marche de salle en salle par ses passages (`donjon.ts`, une fois la scène écrite).
+      niveau = niveauIci(scene);
+      if (niveau && niveau.rang > 1 && route?.minutes === null && !sceneBefore?.voyage) {
+        route = null;
+        faitsDuPlan.push(EN_JEU_FR.dAbordRemonter);
+      }
+      const pasDansLeNiveau = niveau !== null && estUnPas(params.text, MARCHE_FR);
+      if (!echange && !enRoute && !sommeil && !pause && !fabrication && !traque && !depecage && !os?.minutes && minutesEcrites === null && (niveau === null || niveau.written === true)) {
         try {
           deplacementLu = await lireLeDeplacementDuTour(supabase, { scene, text: params.text, worldId: ctx.worldId, campaignId: params.campaignId, callerId: params.callerId });
         } catch (e) {
@@ -1505,7 +1520,7 @@ async function appliquerLeTour(
       }
       // Un départ en voyage refusé (« je me rends au temple » sans lieu de la carte) ne contredit pas un pas dans la ville.
       if (deplacementLu && deplacementLu.lu.kind !== "ambigu" && route && route.minutes === null && !sceneBefore?.voyage) route = null;
-      const trajet = deplacementLu?.lu.kind === "lieu" ? "lieu" : deplacementLu && deplacementLu.lu.kind !== "ambigu" ? "piece" : null;
+      const trajet = pasDansLeNiveau ? "piece" : deplacementLu?.lu.kind === "lieu" ? "lieu" : deplacementLu && deplacementLu.lu.kind !== "ambigu" ? "piece" : null;
       const minutes = echange?.minutes ?? fabrication?.minutes ?? route?.minutes ?? (sommeil ? (nuit?.minutesDormies ?? sommeil.minutes) : pause ? pause.minutes : (traque?.minutes ?? os?.minutes ?? (depecage ? MINUTES_DE_CUEILLETTE : null) ?? minutesEcrites ?? minutesDeFouille ?? (recolte?.heure ? MINUTES_DE_CUEILLETTE : null) ?? minutesDuSort ?? minutesForTurn(scene, params.text, trajet)));
       // V3.2-106 — avant que l'horloge avance : les repas du tour comptent pour la journée où ils sont pris.
       const achat = rubriqueAchetee(record.detail.trade);
@@ -2010,16 +2025,21 @@ async function appliquerLeTour(
         // V4-351 — son logis : le prendre, le quitter, régler ce qu'il doit.
         const logis = await repondrePourLeLogis(supabase, { ...qui, scene: maison.scene });
         // V4-294 — ce qu'il achète, loue ou vend, et ce qu'il répond à qui ne paie plus.
-        const biens = await repondreDeSesBiens(supabase, { ...qui, scene: logis.scene });
+        const terres = await repondreDeSesBiens(supabase, { ...qui, scene: logis.scene });
+        // V4-385 — les bêtes qu'il achète, garde ou vend.
+        const troupeau = terres.faits.length > 0 ? { scene: terres.scene, faits: [] } : await repondreDeSonTroupeau(supabase, { ...qui, scene: terres.scene });
+        const biens = { scene: troupeau.scene, faits: [...terres.faits, ...troupeau.faits] };
         // V4-296 — qui il embauche à la saison, renvoie, paie mieux ou moins.
         const gens = await repondreDeSesGens(supabase, { ...qui, scene: biens.scene });
         // V4-295 — l'atelier ou l'échoppe qu'il ouvre dans ses murs, ses prix, ses réserves.
         const commerce = gens.faits.length > 0 ? { scene: gens.scene, faits: [] } : await repondreDeSonCommerce(supabase, { ...qui, scene: gens.scene, outils: ctx.sheet.toolProficiencies });
+        // V4-297 — ce qu'il confie à quelqu'un, reprend, vérifie ou réclame.
+        const confie = commerce.faits.length > 0 ? { scene: commerce.scene, faits: [] } : await repondreDeSesDelegations(supabase, { ...qui, scene: commerce.scene, jet: jetDeCompetenceDuServeur(ctx.sheet.skills) });
         // V4-387 — un enfant : en vouloir un, le nommer, le confier, renoncer.
-        const enfants = maison.faits.length + biens.faits.length + gens.faits.length + commerce.faits.length === 0 ? await suivreLesEnfants(supabase, { ...qui, scene: commerce.scene }) : { scene: commerce.scene, faits: [] };
+        const enfants = maison.faits.length + biens.faits.length + gens.faits.length + commerce.faits.length + confie.faits.length === 0 ? await suivreLesEnfants(supabase, { ...qui, scene: confie.scene }) : { scene: confie.scene, faits: [] };
         const intime = await suivreLIntime(supabase, { ...qui, scene: enfants.scene });
         scene = intime.scene;
-        faitsDeLaJustice.push(...maison.faits, ...logis.faits, ...biens.faits, ...gens.faits, ...commerce.faits, ...enfants.faits, ...intime.faits);
+        faitsDeLaJustice.push(...maison.faits, ...logis.faits, ...biens.faits, ...gens.faits, ...commerce.faits, ...confie.faits, ...enfants.faits, ...intime.faits);
         // V4-388 — la cour, le baiser, la nuit : ce qu'il demande, ce qu'on lui demande, et la réponse.
         if (intime.faits.length + enfants.faits.length === 0) {
           const avances = await suivreLesAvances(supabase, { ...qui, scene, interlocuteur: echange?.npcId ?? null });
@@ -2039,7 +2059,7 @@ async function appliquerLeTour(
         const savoir = maison.faits.length + logis.faits.length + enfants.faits.length + pouvoir.faits.length === 0 ? await repondreSurLeSavoir(supabase, { ...qui, scene, fiche: ctx }) : { scene, faits: [] };
         scene = savoir.scene;
         faitsDeLaJustice.push(...savoir.faits);
-        if (maison.faits.length + logis.faits.length + enfants.faits.length + pouvoir.faits.length + savoir.faits.length === 0) {
+        if (maison.faits.length + logis.faits.length + confie.faits.length + enfants.faits.length + pouvoir.faits.length + savoir.faits.length === 0) {
           const travail = await repondreAuTravail(supabase, { ...qui, scene, fiche: ctx });
           scene = travail.scene;
           faitsDeLaJustice.push(...travail.faits);
@@ -2131,6 +2151,22 @@ async function appliquerLeTour(
         console.error("Esquisse de pièce non ancrée", e);
       }
     }
+    // V4-359 — un pas, une porte, une fouille, un mécanisme ou une prise dans un niveau de donjon. Aucune lecture quand la phrase n'y touche pas.
+    if (niveau && !sceneDeplacee && !scene.activeCombatId && !versLieu && toucheLeNiveau(niveau, scene, { text: params.text, detail: record.detail })) {
+      try {
+        const sessionId = record.eventId ? (await getSessionEventById(supabase, record.eventId))?.session_id : undefined;
+        donjon = await tourDansLeDonjon(supabase, { ...quiDescend(params, ctx, scene), text: params.text, detail: record.detail, ctx, ...(sessionId ? { sessionId } : {}) });
+        if (donjon) {
+          faitsDuPlan = [...faitsDuPlan, ...donjon.faits];
+          embuscade = embuscade || donjon.combat;
+          sceneDeplacee = donjon.bouge;
+          scene = (await getSceneState(supabase, params.campaignId)) ?? scene;
+        }
+      } catch (e) {
+        // Le tour passe d'abord : le niveau reste comme il était.
+        console.error("Tour dans un donjon non joué", e);
+      }
+    }
     // V3.2-228 — à la halte, la scène est au campement ; repartir le quitte (la page de la route n'a pas de pièces).
     if (route && route.minutes !== null && scene) {
       const campement = { locationId: scene.locationId, name: CAMPEMENT, description: "Un feu de camp au bord du chemin.", anchored: false };
@@ -2184,7 +2220,7 @@ async function appliquerLeTour(
   }
 
   // V4-240 — le personnage vient d'entrer dans la ruine où une menace a sa source : ses créatures la défendent.
-  if (scene?.locationId && scene.locationId !== sceneBefore?.locationId && !embuscade && !scene.activeCombatId && !route?.rencontre) {
+  if (scene?.locationId && scene.locationId !== sceneBefore?.locationId && !donjon && !embuscade && !scene.activeCombatId && !route?.rencontre) {
     try {
       const surgie = await defendreLaSource(supabase, {
         worldId: ctx.worldId,
@@ -2207,19 +2243,9 @@ async function appliquerLeTour(
     // V4-43 — un lieu d'aventure : la première fois, ce qu'on y voit et ce qui y est caché naissent, et ce qui l'occupe se défend.
     if (!embuscade) {
       try {
-        const surgie = await entrerDansLeLieu(supabase, {
-          worldId: ctx.worldId,
-          campaignId: params.campaignId,
-          callerId: params.callerId,
-          pcEntityId: params.entityId,
-          locale: params.locale,
-          pcLevel: Math.max(1, ctx.characterData.classes.reduce((n, c) => n + c.level, 0)),
-          perceptionPassive: ctx.sheet.passives.perception.value,
-          locationId: scene.locationId,
-          saitLire: litIci(scene, params.entityId, ctx),
-        });
+        const surgie = await arriverDansUnLieu(supabase, { ...quiDescend(params, ctx, scene), locationId: scene.locationId });
         faitsDuPlan = [...faitsDuPlan, ...surgie.faits];
-        if (surgie.creatures.length > 0) embuscade = surgie.combat;
+        embuscade = surgie.combat;
       } catch (e) {
         console.error("Lieu d'aventure non ouvert à l'arrivée", e);
       }

@@ -1,3 +1,4 @@
+import type { VueDuDonjon } from "@/src/i18n/vueDuDonjonFr";
 import type { PlanView, PlanViewExit, PlanViewFurniture, PlanViewGround, PlanViewPerson } from "@/src/core/rules/planView";
 import type { EffetsMeteo } from "@/lib/carte/calques";
 
@@ -41,7 +42,7 @@ export const COULEURS_PLAN = {
   auSol: "#e3b35c",
 } as const;
 
-export type VueDuPlanRecue = PlanView & { cle: string };
+export type VueDuPlanRecue = PlanView & { cle: string; donjon?: VueDuDonjon };
 
 export interface SouvenirPlan {
   cle: string;

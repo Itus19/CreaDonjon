@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { politiquesPoseesIci } from "@/src/core/economie/comptoir";
 import type { Marche } from "@/src/core/economie/prix";
+import type { CompteDeSaison, Talent } from "@/src/core/fonctions/comptes";
 import { cranDe, type FonctionTenue } from "@/src/core/fonctions/fonction";
 import { placesPourTravailler, reprendre } from "@/src/core/fonctions/posseder";
 import { prendre, rangDeSaison, rendre } from "@/src/core/fonctions/registre";
@@ -16,6 +17,7 @@ import type { ViesSuivies } from "@/src/core/worldgen/filDeVieEtat";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { refusDeLaLoi } from "@/src/i18n/biensFr";
 import { COMMERCE_FR, libelleDOuverture, phraseDOuverture, PHRASE_DE_COMMERCE, phrasesDuCommerce, texteAOuvrir, texteDuCommerce, type LigneDeCommerce } from "@/src/i18n/commerceFr";
+import { DELEGATION_FR } from "@/src/i18n/delegationFr";
 import { phraseDeLArret, phraseDesDemandes, phraseDesFormes, phrasesDesDeparts } from "@/src/i18n/emploiFr";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { getSceneState } from "@/src/server/repos/sceneStates";
@@ -58,29 +60,31 @@ export async function marcheDeLaScene(supabase: TypedClient, worldId: string, sc
 
 /** Les murs où ouvrir : une échoppe à soi, ici, ni louée ni occupée. */
 const mursLibres = (tenues: readonly FonctionTenue[], cityId: string) =>
-  tenues.find((t) => t.fonction.genre === "owner" && t.fonction.objet === "shop" && t.fonction.cityId === cityId && !t.occupee && cranDe(t.fonction, "use") !== "let");
+  tenues.find((t) => t.fonction.genre === "owner" && t.fonction.objet === "shop" && t.fonction.cityId === cityId && !t.occupee && !t.usurpee && cranDe(t.fonction, "use") !== "let");
 
 /** Les saisons passées d'un commerce et de l'équipe qui y travaille, et ce qu'il y a à en dire. */
 export function saisonsDUnCommerce(
   t: FonctionTenue,
   equipe: FonctionTenue | null,
-  p: { saison: number; bourseCp: number; ville: SettlementBlockData; v: VilleDesFonctions; places: number; marche: Marche | null; vies: ViesSuivies | undefined; amities: ReadonlyMap<string, number> },
-): { tenue: FonctionTenue | null; equipe: FonctionTenue | null; bourseCp: number; faits: string[] } {
+  p: { saison: number; bourseCp: number; ville: SettlementBlockData; v: VilleDesFonctions; places: number; marche: Marche | null; vies: ViesSuivies | undefined; amities: ReadonlyMap<string, number>; gere?: Talent },
+): { tenue: FonctionTenue | null; equipe: FonctionTenue | null; bourseCp: number; faits: string[]; comptes: CompteDeSaison[] } {
   const metier = t.commerce!.metier;
-  const r = vivreUnCommerce(t, equipe, { saison: p.saison, bourseCp: p.bourseCp, ville: p.v, page: p.ville, marche: p.marche, graine: p.ville.seed, places: p.places, vies: new Map((p.vies?.gens ?? []).map((v) => [v.id, v])), amities: p.amities, nom: (g) => nomDIci(p.ville, g) });
-  if (r.tenue === null) return { tenue: null, equipe, bourseCp: 0, faits: [COMMERCE_FR.fermeSansMurs(metier)] };
-  if (r.saisons.length === 0) return { tenue: t, equipe, bourseCp: 0, faits: [] };
+  const r = vivreUnCommerce(t, equipe, { saison: p.saison, bourseCp: p.bourseCp, ville: p.v, page: p.ville, marche: p.marche, graine: p.ville.seed, places: p.places, vies: new Map((p.vies?.gens ?? []).map((v) => [v.id, v])), amities: p.amities, nom: (g) => nomDIci(p.ville, g), ...(p.gere ? { gere: p.gere } : {}) });
+  if (r.tenue === null && !r.seul) return { tenue: null, equipe, bourseCp: 0, faits: [COMMERCE_FR.fermeSansMurs(metier)], comptes: [] };
+  if (r.saisons.length === 0) return { tenue: t, equipe, bourseCp: 0, faits: [], comptes: [] };
   const demandes = phraseDesDemandes(r.equipe?.employes ?? []);
   return {
     tenue: r.tenue,
     equipe: r.equipe,
     bourseCp: r.bourseCp,
+    comptes: r.saisons.map((s) => s.compte),
     faits: [
       ...phrasesDuCommerce(metier, r, p.marche?.[METIERS[metier].matiere]),
       ...phrasesDesDeparts(r.gens.partis),
       ...(r.gens.formes.length > 0 ? [phraseDesFormes(r.gens.formes)] : []),
       ...(r.gens.arrets > 0 ? [phraseDeLArret(r.gens.arrets)] : []),
       ...(demandes ? [demandes] : []),
+      ...(r.seul ? [DELEGATION_FR.decline("closed", t.fonction.nom)] : []),
     ],
   };
 }

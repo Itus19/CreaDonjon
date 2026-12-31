@@ -1,4 +1,5 @@
 import type { BienEnVente, GesteDeBien, Locataire, Marche, Perte } from "@/src/core/fonctions/posseder";
+import type { GesteDeTroupeau } from "@/src/core/fonctions/elever";
 import type { CauseDImpaye, Fonction, FonctionTenue } from "@/src/core/fonctions/fonction";
 import type { Exigence } from "@/src/core/fonctions/ville";
 import { formatCpFr } from "./fr";
@@ -90,7 +91,7 @@ export type CleDeGesteDeBien = GesteDeBien | "acheter";
 export interface LigneDeBien {
   ville?: string;
   texte: string;
-  gestes: { cle: CleDeGesteDeBien; phrase: string }[];
+  gestes: { cle: CleDeGesteDeBien | GesteDeTroupeau; phrase: string }[];
 }
 
 const lieuDit = (f: Pick<Fonction, "objet" | "quartier">) => (deMurs(f.objet) ? `, ${quartierFr(f.quartier).replace(/^(?:le|les) /, "")}` : "");
@@ -110,7 +111,7 @@ export function phraseDuGeste(geste: CleDeGesteDeBien, f: Pick<Fonction, "objet"
 /** Une ligne par bien : ce qu'on en fait, qui y est, ce qui est dû. */
 export function texteDuBien(t: FonctionTenue, use: string): string {
   const { fonction: f, locataire: l } = t;
-  const etat = !deMurs(f.objet) ? "" : t.occupee ? " : des gens s'y sont installés" : use === "live" ? " : tu y loges" : use === "empty" ? " : vide" : l ? ` : ${l.nom} la loue` : " : en location";
+  const etat = !deMurs(f.objet) ? "" : t.occupee ? " : des gens s'y sont installés" : use === "live" ? (f.objet === "shop" ? " : ton commerce y est" : " : tu y loges") : use === "empty" ? " : vide" : l ? ` : ${l.nom} la loue` : " : en location";
   const doit = l && l.duCp > 0 ? ` et doit ${formatCpFr(l.duCp)}${l.cause ? ` (${CAUSE[l.cause]})` : ""}` : "";
   const du = t.duCp > 0 ? `. Restent à payer dessus ${formatCpFr(t.duCp)}, sans quoi le bien sera saisi` : "";
   return `${nomDuBien(f)}${etat}${doit}${du}.`;

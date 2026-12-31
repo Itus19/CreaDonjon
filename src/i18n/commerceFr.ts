@@ -7,9 +7,10 @@ import { formatCpFr } from "./fr";
 
 /** V4-295 (`specs/societes.md` §12.2, §12.9) — le commerce du personnage, en mots : ce que le moteur a décidé, et les phrases que l'écran propose. */
 
-const NOM: Readonly<Record<MetierDeCommerce, string>> = {
+export const NOM_DU_METIER: Readonly<Record<MetierDeCommerce, string>> = {
   forge: "forge", carpentry: "menuiserie", weaving: "tissage", brewery: "brasserie", bakery: "boulangerie", jewelry: "bijouterie", apothecary: "apothicairerie", grocery: "épicerie", tavern: "taverne",
 };
+const NOM = NOM_DU_METIER;
 const UN = (m: MetierDeCommerce) => `${m === "weaving" ? "un" : "une"} ${NOM[m]}`;
 const LE = (m: MetierDeCommerce) => (/^[aeiouyé]/.test(NOM[m]) ? `L'${NOM[m]}` : `${m === "weaving" ? "Le" : "La"} ${NOM[m]}`);
 const PRIX: Readonly<Record<PrixDeCommerce, string>> = { low: "plus bas que l'usage", usual: "d'usage", high: "plus hauts que l'usage" };
