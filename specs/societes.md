@@ -2818,6 +2818,8 @@ Une **fonction** est ce qu'une personne **tient** : un bien, une affaire, des ge
 
 **Où cela se range.** Pour un PNJ, tenir une fonction se **déduit** : l'aubergiste tient l'auberge, le titulaire d'un siège (`specs/histoire-du-monde.md` §33) tient sa charge. Rien n'est gardé. Pour le personnage, ce qu'il tient et ce qu'il y a décidé se garde avec la partie ; les comptes se recalculent. Le ticket de code dit si un bloc existant suffit ; **un changement de schéma l'arrête et se demande**.
 
+**Précisions (V4-293).** Aucun changement de schéma : ce que le personnage tient se garde dans l'état de scène (`fonctions`), avec ce qui reste dû et le coffre d'un corps ; les comptes se recalculent. La graine vient de la chose tenue, jamais de qui la tient. Les leviers de la table qui se **règlent** ont deux ou trois crans (`LEVIERS`) ; ceux qui se **font** (vendre, embaucher, juger, déclarer la guerre) sont des gestes, posés par V4-294 à V4-298. L'argent va à la bourse, sauf celui d'un corps (son coffre) et d'un État (son trésor, que l'histoire tient déjà).
+
 ### 12.3 Posséder
 
 Six genres de bien : la maison, la terre, l'atelier ou l'échoppe, le navire, le troupeau, les parts (d'une compagnie à charte, d'une mine, d'un navire).

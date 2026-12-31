@@ -1,4 +1,4 @@
-# ☐ V4-293 — Les fonctions tenues : un seul registre pour le personnage et les PNJ · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-293 — Les fonctions tenues : un seul registre pour le personnage et les PNJ · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -14,10 +14,21 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - Le MJ humain peut donner ou retirer une fonction à la main.
 
 **Critères d'acceptation.**
-- [ ] Un test fait tenir la même fonction par le personnage puis par un PNJ, avec la même graine : mêmes comptes.
-- [ ] Une saison de vingt fonctions tenues coûte moins d'une milliseconde (mesuré).
-- [ ] Aucune valeur dérivée n'est stockée (règle 16).
+- [x] Un test fait tenir la même fonction par le personnage puis par un PNJ, avec la même graine : mêmes comptes.
+- [x] Une saison de vingt fonctions tenues coûte moins d'une milliseconde (mesuré).
+- [x] Aucune valeur dérivée n'est stockée (règle 16).
 
 **Conception** (V4-292, Fable, 30 décembre). `specs/societes.md` §12.2, §12.13 (les neuf fonctions, `compteDeSaison`, les quatre faits nouveaux). ADR 0213.
 
 **Dépend de.** V4-292 (conception), V4-281, V4-288.
+
+**Ce qui a été fait** (31 décembre).
+- `src/core/fonctions/` : `fonction.ts` (les neuf fonctions, ce qu'on y tient, leurs leviers à crans, la forme gardée), `ville.ts` (la ville telle qu'une fonction la lit, et ce que sa loi exige), `comptes.ts` (`compteDeSaison`), `registre.ts` (ce qu'un PNJ tient, qui se déduit ; ce que le personnage tient, et le rattrapage des saisons ; les faits).
+- En jeu, ce que le personnage tient vit dans la scène (`fonctions`, champ facultatif) : **aucun changement de schéma**, et « Annuler ce tour » le défait. Les saisons se comptent à minuit, quand il est dans la ville de la fonction ; ailleurs, elles attendent son retour.
+- Quatre faits de plus dans `sim/faits.ts`, avec leurs seuils ; ils s'écrivent au journal et à la frise, et ne changent rien d'autre à l'histoire.
+- Le MJ humain donne une fonction, en retire une ou compte les saisons (`/api/campaigns/[campaignId]/fonctions`), sans que la loi du lieu l'arrête.
+- Mesuré : une saison de vingt fonctions prend 0,07 à 0,12 ms.
+
+**Choix maison.** La saison entamée ne compte pas ; dix ans d'absence comptés au plus ; ce que la bourse ne couvre pas reste dû et se paie d'abord ensuite ; les cotisations d'un corps vont à son coffre ; le trésor d'un État n'est jamais à qui règne ; les crans des leviers, les risques et leurs parts (`LEVIERS`, `RISQUES`) ; l'impôt prend un dixième de ce que rapporte une fonction, sur la seule assiette du régime fiscal ; un présent aux siens vaut dix jours de vie pauvre.
+
+**Limites, portées par les tickets suivants.** Le MJ n'a pas encore d'écran pour donner ou retirer (V4-299). Le personnage n'acquiert encore rien de lui-même (V4-294 à V4-296, V4-298), et ses maisons d'avant (V4-351) entrent au registre avec V4-294. Le talent est moyen pour tout le monde (V4-296), et sans personne seul le déclin d'un bien est joué (V4-297). Les saisons passées au loin se comptent avec la ville telle qu'on la retrouve.
