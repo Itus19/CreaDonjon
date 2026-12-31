@@ -146,9 +146,9 @@ async function jouerLesSuites(supabase: TypedClient, p: ParamsApresTour): Promis
     // V3.2-94 — la réponse à l'offre, APRÈS le premier événement du tour : « Annuler ce tour » la défait.
     if (p.reponseQuete && !p.aTerre) {
       try {
-        const reponse = await repondreAOffreDeQuete(supabase, { campaignId, sessionId, callerId, decision: p.reponseQuete.decision, blockId: p.reponseQuete.blockId });
+        const reponse = await repondreAOffreDeQuete(supabase, { campaignId, sessionId, callerId, playerEntityId: entityId, decision: p.reponseQuete.decision, blockId: p.reponseQuete.blockId });
         if (reponse.ok) {
-          sortie.facts.push(reponse.fait);
+          sortie.facts.push(reponse.fait, ...(reponse.suites ?? []));
           // Acceptée, la quête entre dans la colonne Quêtes, rendue par la page.
           if (p.reponseQuete.decision === "accept") sortie.sceneARelire = true;
         } else console.warn(`Réponse à l'offre de quête non appliquée (${reponse.raison})`);
@@ -169,9 +169,9 @@ async function jouerLesSuites(supabase: TypedClient, p: ParamsApresTour): Promis
     // V3.2-95 — « j'abandonne la quête », puis les échecs que le moteur constate (donneur mort, délai passé).
     if (!p.reponseQuete && !p.aTerre && abandonDansLaPhrase(p.text)) {
       try {
-        const abandon = await abandonnerQueteParLaPhrase(supabase, { worldId: world.id, campaignId, sessionId, callerId, phrase: p.text });
+        const abandon = await abandonnerQueteParLaPhrase(supabase, { worldId: world.id, campaignId, sessionId, callerId, playerEntityId: entityId, phrase: p.text });
         if (abandon.ok) {
-          sortie.facts.push(abandon.fait);
+          sortie.facts.push(abandon.fait, ...(abandon.suites ?? []));
           sortie.sceneARelire = true;
         } else console.warn(`Abandon de quête non appliqué (${abandon.raison})`);
       } catch (erreur) {
@@ -179,7 +179,7 @@ async function jouerLesSuites(supabase: TypedClient, p: ParamsApresTour): Promis
       }
     }
     try {
-      const echecs = await constaterLesEchecs(supabase, { worldId: world.id, campaignId, sessionId, callerId });
+      const echecs = await constaterLesEchecs(supabase, { worldId: world.id, campaignId, sessionId, callerId, playerEntityId: entityId });
       sortie.facts.push(...echecs);
       if (echecs.length > 0) sortie.sceneARelire = true;
     } catch (erreur) {

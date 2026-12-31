@@ -10,8 +10,15 @@ import type { IntrigueState } from "@/src/core/intrigues/progress";
 import type { Destiny } from "@/src/core/intrigues/settings";
 import { axesDepuisJson } from "@/src/core/psyche/perception";
 import { dispositionEnvers, type Disposition } from "@/src/core/psyche/disposition";
-import { aQuiParle, aUnPanneau, confierait, demandeDuTravail, litUnPanneau, offreDuTour, tirerQueteLibre, type MondeDeLaQuete } from "@/src/core/rules/quetesDuTour";
+import { aQuiParle, aUnPanneau, confierait, demandeDuTravail, litUnPanneau, offreDuTour, tirerQueteLibre, afficheNommee, veutSInscrire, type MondeDeLaQuete } from "@/src/core/rules/quetesDuTour";
 import type { SceneState } from "@/src/core/rules/scene";
+import { COIN_VALUE_CP } from "@/src/core/rules/currency";
+import { auRegistre, type ChangementDePlaque } from "@/src/core/rules/registreDeGuilde";
+import { avisDuComptoir, estUnRefus, PART_DE_LA_CAUTION, rangDeLaCompagnie, RANGS, type AvisDuComptoir, type Rang } from "@/src/core/rules/rangs";
+import { SERVICES_SRD } from "@/src/core/rules/servicesSrd";
+import type { Affiche } from "@/src/core/rules/tableauDeQuetes";
+import { formatCpFr } from "@/src/i18n/fr";
+import { avisEnMots, GUILDE_FR, nomDuRang } from "@/src/i18n/tableauFr";
 import { choisirLesFils, filsProches, noterMontre, retirerLeFait, type ContexteDuTamis, type FilsDeLaScene } from "@/src/core/rules/tamisDuPresent";
 import { amitieDansLaScene } from "@/src/core/rules/sceneLife";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
@@ -31,10 +38,12 @@ import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { listJournalDesQuetes } from "@/src/server/repos/sessions";
 import { absentsDontParler } from "@/src/server/services/absents";
 import { readInventorySnapshot } from "@/src/server/services/inventoryActions";
-import { contrecarrerIntrigueDeQuete, demanderDeLAide } from "@/src/server/services/intrigues";
-import { demanderDeLAideContreUneMenace, lireLaPrime, menacesDesBlocs } from "@/src/server/services/menaces";
+import { contrecarrerIntrigueDeQuete, demanderDeLAide, lierLIntrigue } from "@/src/server/services/intrigues";
+import { demanderDeLAideContreUneMenace, lierLaMenace, lireLaPrime, menacesDesBlocs } from "@/src/server/services/menaces";
 import { personnageDuJoueur } from "@/src/server/services/soloFin";
-import { cocherDansLaQuete, estLeMjDeLaPartie, journal, lireLesQuetes, offrirQuete, type BlocDeQuete, type OffreDeQuete } from "@/src/server/services/soloQuests";
+import { bouger, lireLaBourse } from "@/src/server/services/maisonDuPersonnage";
+import { laMaisonIci, lireLeTableau, pageDeLaVille, type MaisonIci } from "@/src/server/services/tableauDeGuilde";
+import { cocherDansLaQuete, ecrireEvenement, estLeMjDeLaPartie, journal, lireLesQuetes, offrirQuete, type BlocDeQuete, type OffreAffichee, type OffreDeQuete } from "@/src/server/services/soloQuests";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { readGameSeed } from "@/src/server/services/tableSettings";
 import { knownAsByTarget, resolveMoveTargets } from "@/src/server/services/turnContext";
@@ -90,7 +99,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * quête à tirer lit les gens et les lieux autour. Le tamis du présent (V4-222) ne lit
  * que la scène déjà là ; un fil montré ajoute la graine et l'écriture de la scène,
  * trois fois par jour de jeu au plus, et une demande d'aide les lectures d'une offre. Remplace les écritures que le
- * récit structuré provoquait après coup.
+ * récit structuré provoquait après coup. Lire un tableau de la guilde
+ * (V4-353) : voir `lireLeTableau`.
  */
 export async function quetesDuTour(supabase: TypedClient, p: ParamsQuetesDuTour): Promise<QuetesDuTour> {
   const out: QuetesDuTour = { faits: [], sceneARelire: false, offre: false };
@@ -109,7 +119,7 @@ export async function quetesDuTour(supabase: TypedClient, p: ParamsQuetesDuTour)
         console.warn(`Étape de quête non cochée (${cochee.raison})`);
         continue;
       }
-      out.faits.push(cochee.fait);
+      out.faits.push(cochee.fait, ...(cochee.suites ?? []));
       out.sceneARelire = true;
     } catch (erreur) {
       console.error("Étapes de quête impossibles à constater", quete.bloc.id, erreur);
@@ -122,7 +132,7 @@ export async function quetesDuTour(supabase: TypedClient, p: ParamsQuetesDuTour)
       // V4-222 : quand personne n'a rien confié, une histoire du monde peut venir au-devant du personnage.
       const dit = offre ?? (await laisserVenirUnFil(supabase, p, { scene, quetes, gens, affaires }));
       if (dit) {
-        out.faits.push(dit.fait);
+        out.faits.push(...(dit.avant ?? []), dit.fait);
         out.offre = dit.posee;
       }
     } catch (erreur) {
@@ -207,6 +217,10 @@ async function faitsDuTour(
     morts: disparus,
     // Le lieu exact : une ville qui le contient n'est pas déduite.
     lieux: [t.scene.locationId],
+    // Un convoi mené, une foire gardée se constatent à l'échelle de la ville.
+    ville: pageDeLaVille(t.scene),
+    jour: t.scene.time.day,
+    pertesDesBandes: t.scene.faitsQuiPesent ?? [],
     parleA: new Set([interlocuteur, aQui].filter((x): x is string => x !== null)),
     dons: donne !== null && aQui !== null ? [{ objet: donne, a: aQui }] : [],
     menacesDetruites: new Set(affaires.menaces.filter((m) => m.status === "destroyed").map((m) => m.seed)),
@@ -229,12 +243,13 @@ interface Tablee {
   gens: () => Promise<Personne[]>;
   affaires: () => ReturnType<typeof lireLesAffaires>;
 }
-type Dit = { fait: string; posee: boolean };
+type Dit = { fait: string; posee: boolean; /** Ce qui se dit d'abord : la liste du tableau, l'avis du comptoir. */ avant?: string[] };
 
-const poser = (supabase: TypedClient, p: ParamsQuetesDuTour, offre: OffreDeQuete, nomDuDonneur?: string) =>
-  offrirQuete(supabase, { worldId: p.worldId, campaignId: p.campaignId, sessionId: p.sessionId, sessionEventId: p.eventId, callerId: p.callerId, playerEntityId: p.playerEntityId, offre, ...(nomDuDonneur ? { nomDuDonneur } : {}) });
+const poser = (supabase: TypedClient, p: ParamsQuetesDuTour, offre: OffreDeQuete, nomDuDonneur?: string, affiche?: OffreAffichee) =>
+  offrirQuete(supabase, { worldId: p.worldId, campaignId: p.campaignId, sessionId: p.sessionId, sessionEventId: p.eventId, callerId: p.callerId, playerEntityId: p.playerEntityId, offre, ...(nomDuDonneur ? { nomDuDonneur } : {}), ...(affiche ? { affiche } : {}) });
 
 async function offrirCeTour(supabase: TypedClient, p: ParamsQuetesDuTour, t: Tablee): Promise<Dit | null> {
+  if (veutSInscrire(p.text)) return sInscrire(supabase, p, t.scene);
   if (litUnPanneau(p.text)) return lireLePanneau(supabase, p, t);
   const { scene } = t;
   const parole = contientParole(p.text) || demandeDuTravail(p.text);
@@ -248,8 +263,8 @@ async function offrirCeTour(supabase: TypedClient, p: ParamsQuetesDuTour, t: Tab
     const dit = adresse ? await laPersonneOffre(supabase, p, t, { presents, dispositionDe, adresse, destiny: reglages.solo_destiny }) : null;
     if (dit) return dit;
   }
-  // En arrivant là où l'on affiche, la prime de la ville saute aux yeux.
-  return p.entre && (await panneauIci(supabase, scene)) ? prime(supabase, p, t) : null;
+  // En arrivant là où l'on affiche, la prime de la ville saute aux yeux ; où la guilde tient le tableau, elle passe par lui.
+  return p.entre && (await panneauIci(supabase, scene)) && !(await laMaisonIci(supabase, scene)) ? prime(supabase, p, t) : null;
 }
 
 const lireLesReglages = (supabase: TypedClient, p: ParamsQuetesDuTour) => getCampaignTableSettingsRaw(supabase, p.campaignId).then(parseTableSettings);
@@ -432,16 +447,109 @@ const JOURS_D_AFFICHAGE = 3;
 async function lireLePanneau(supabase: TypedClient, p: ParamsQuetesDuTour, t: Tablee): Promise<Dit> {
   const { scene } = t;
   if (!(await panneauIci(supabase, scene))) return { fait: dire({ sorte: "pas_de_panneau" }), posee: false };
+  const ici = await laMaisonIci(supabase, scene);
+  if (ici) {
+    const dit = await lireLeTableauDeLaGuilde(supabase, p, t, ici);
+    // Sans plaque, ou sans rien à prendre au tableau, il reste les annonces que chacun peut lire.
+    return dit.posee || dit.repond ? dit : lireUneAnnonce(supabase, p, t, [...(dit.avant ?? []), dit.fait]);
+  }
   const affiche = await prime(supabase, p, t);
-  if (affiche) return affiche;
+  return affiche ?? lireUneAnnonce(supabase, p, t);
+}
+
+async function lireUneAnnonce(supabase: TypedClient, p: ParamsQuetesDuTour, t: Tablee, avant?: string[]): Promise<Dit> {
+  const { scene } = t;
+  const dit = (d: Dit): Dit => (avant ? { ...d, avant } : d);
   const [graine, monde] = await Promise.all([readGameSeed(supabase, p.campaignId), t.gens().then((presents) => autourDIci(supabase, p, scene, presents))]);
   const annonce = tirerQueteLibre({ graine, cle: `${scene.locationId}|${Math.floor(scene.time.day / JOURS_D_AFFICHAGE)}`, donneur: null, monde, titresConnus: [] });
-  if (!annonce) return { fait: dire({ sorte: "panneau_sans_nouveaute" }), posee: false };
+  if (!annonce) return dit({ fait: dire({ sorte: "panneau_sans_nouveaute" }), posee: false });
   // Déjà lue et refusée, elle est toujours là ; acceptée ou finie, il n'y a rien de neuf.
   const lue = t.quetes.find((q) => q.titre === annonce.title);
   const res = await poser(supabase, p, lue ? { kind: "existante", blockId: lue.bloc.id, affichee: true } : { kind: "annonce", quete: annonce });
-  if (res.ok) return { fait: faitDAnnonce(res), posee: true };
-  return { fait: dire(res.raison === "deja_proposee" ? { sorte: "quete_en_attente", moyen: { cle: "", nom: annonce.title } } : { sorte: "panneau_sans_nouveaute" }), posee: false };
+  if (res.ok) return dit({ fait: faitDAnnonce(res), posee: true });
+  return dit({ fait: dire(res.raison === "deja_proposee" ? { sorte: "quete_en_attente", moyen: { cle: "", nom: annonce.title } } : { sorte: "panneau_sans_nouveaute" }), posee: false });
+}
+
+// ——— La guilde d'aventure (V4-353) ———
+
+/** Une semaine de vie modeste : ce que coûte l'inscription (`specs/societes.md` §11.3). */
+const INSCRIPTION_CP = 7 * SERVICES_SRD.trainDeVieCp.modeste;
+const guilde = (texte: string) => dire({ sorte: "guilde", texte });
+const rangEnMots = (rang: Rang) => nomDuRang(RANGS[rang]!.cle);
+const primeEnMots = (a: Affiche) => (a.primeCp > 0 ? formatCpFr(a.primeCp) : GUILDE_FR.sansPrime);
+
+/** Coût : la ville, le journal des quêtes et le sac ; un événement. */
+async function sInscrire(supabase: TypedClient, p: ParamsQuetesDuTour, scene: SceneState): Promise<Dit> {
+  const ici = await laMaisonIci(supabase, scene);
+  if (!ici || ici.maison.forme === "board") return { fait: guilde(GUILDE_FR.sansMaison), posee: false };
+  const registre = auRegistre(journal(await listJournalDesQuetes(supabase, p.sessionId)), p.playerEntityId);
+  if (registre.maison) return { fait: guilde(GUILDE_FR.dejaInscrit(rangEnMots(registre.rang))), posee: false };
+  const cout = formatCpFr(INSCRIPTION_CP);
+  const bourse = { pcEntityId: p.playerEntityId, campaignId: p.campaignId, callerId: p.callerId };
+  if ((await lireLaBourse(supabase, bourse)) < INSCRIPTION_CP || !(await bouger(supabase, bourse, -INSCRIPTION_CP))) return { fait: guilde(GUILDE_FR.inscriptionTropChere(cout)), posee: false };
+  const { cityId, nom } = ici.maison;
+  const change: ChangementDePlaque = { kind: "enrolled", pc: p.playerEntityId, house: cityId, name: nom };
+  await ecrireEvenement(supabase, { sessionId: p.sessionId, callerId: p.callerId, actor: "player", payload: { note: `Inscription à la guilde (${nom})`, guild_change: change } });
+  return { fait: guilde(GUILDE_FR.inscription(nom, rangEnMots(0), cout)), posee: false };
+}
+
+/** Ce qu'on lit d'un coup d'œil ; le reste est là, et se nomme. */
+const AFFICHES_LUES = 8;
+
+/**
+ * Le personnage lit le tableau : ce qui est affiché, puis la carte de
+ * l'affiche qu'il nomme, sinon de la première qu'on lui donnerait. À un
+ * comptoir, il faut une plaque, et le rang ; à un panneau, personne ne refuse
+ * et rien ne s'inscrit.
+ */
+async function lireLeTableauDeLaGuilde(supabase: TypedClient, p: ParamsQuetesDuTour, t: Tablee, ici: MaisonIci): Promise<Dit & { /** L'affiche que l'on nomme a sa réponse : rien d'autre à chercher. */ repond: boolean }> {
+  const { maison } = ici;
+  const [affiches, events] = await Promise.all([
+    t.affaires().then((affaires) => lireLeTableau(supabase, { worldId: p.worldId, campaignId: p.campaignId, callerId: p.callerId, playerEntityId: p.playerEntityId, scene: t.scene, quetes: t.quetes, affaires }, ici)),
+    listJournalDesQuetes(supabase, p.sessionId).then(journal),
+  ]);
+  const registre = auRegistre(events, p.playerEntityId);
+  const tientUnRegistre = maison.forme !== "board";
+  const inscrit = !tientUnRegistre || registre.maison !== null;
+  const jour = t.scene.time.day;
+  // V4-354 : le personnage est seul ; sa compagnie, c'est lui.
+  const avisDe = (a: Affiche): AvisDuComptoir => (tientUnRegistre && !a.pourTous ? avisDuComptoir({ quete: a.rang, compagnie: rangDeLaCompagnie([registre.rang]), taille: 1, aLEpreuve: registre.aLEpreuve }) : "ok");
+  const nommee = afficheNommee(p.text, affiches.map((a) => a.quete.title));
+  const visee = nommee === null ? null : affiches[nommee]!;
+  const prenables = affiches.filter((a) => !estUnRefus(avisDe(a)));
+  const lues = [...prenables, ...affiches.filter((a) => !prenables.includes(a))].slice(0, AFFICHES_LUES);
+  const liste = guilde(GUILDE_FR.tableau(maison.forme, lues.map((a) => GUILDE_FR.ligne({ rang: rangEnMots(a.rang), titre: a.quete.title, prime: primeEnMots(a), reste: a.echeance - jour }))));
+  // Qui nomme une affiche a déjà lu les autres.
+  const avant = visee ? [] : [liste];
+  const rien = (fait: string) => ({ fait, posee: false, repond: visee !== null, ...(avant.length > 0 && fait !== liste ? { avant } : {}) });
+  if (!inscrit) return rien(guilde(GUILDE_FR.sansPlaque(formatCpFr(INSCRIPTION_CP))));
+
+  const enAttente = new Set(offresEnAttente(events).map((o) => o.title));
+  const choisie = visee ?? prenables.find((a) => !enAttente.has(a.quete.title));
+  if (!choisie) return rien(liste);
+  const avis = avisDe(choisie);
+  if (estUnRefus(avis)) return rien(guilde(avisEnMots(avis)));
+  const { title } = choisie.quete;
+  if (enAttente.has(title)) return rien(dire({ sorte: "quete_en_attente", moyen: { cle: "", nom: title } }));
+
+  const caution = tientUnRegistre ? Math.round(choisie.primeCp * PART_DE_LA_CAUTION) : 0;
+  const offre: OffreAffichee = {
+    guilde: { rank: choisie.rang, deposit_cp: caution, house: maison.cityId, until: choisie.echeance, ...(choisie.confie ? { entrusts: choisie.confie } : {}), ...(tientUnRegistre ? {} : { unregistered: true as const }) },
+    primePo: Math.floor(choisie.primeCp / COIN_VALUE_CP.gp),
+    surLaCarte: GUILDE_FR.surLaCarte({ prime: primeEnMots(choisie), rang: rangEnMots(choisie.rang), caution: caution > 0 ? formatCpFr(caution) : null, reste: choisie.echeance - jour }),
+  };
+  const lue = t.quetes.find((q) => q.titre === title);
+  const res = await poser(supabase, p, lue ? { kind: "existante", blockId: lue.bloc.id, affichee: true } : { kind: "annonce", quete: choisie.quete }, undefined, offre);
+  if (!res.ok) {
+    console.warn(`Affiche non posée (${res.raison})`);
+    return rien(liste);
+  }
+  if (!lue && choisie.affaire) {
+    const lien = { worldId: p.worldId, campaignId: p.campaignId, sessionId: p.sessionId, callerId: p.callerId, seed: choisie.affaire.seed, questBlockId: res.blockId };
+    await (choisie.affaire.genre === "menace" ? lierLaMenace(supabase, lien) : lierLIntrigue(supabase, lien));
+  }
+  if (avis !== "ok") avant.push(guilde(avisEnMots(avis)));
+  return { fait: faitDAnnonce(res), posee: true, repond: true, avant: [...avant, guilde(choisie.fait)] };
 }
 
 // ——— À la main ———
@@ -466,6 +574,6 @@ export async function cocherALaMain(supabase: TypedClient, p: { campaignId: stri
   if (!seCocheALaMain(etape)) return { ok: false, raison: "verifiee_par_le_moteur" };
   const sessionId = await getOrOpenSessionForCampaign(supabase, p.campaignId);
   const cochee = await cocher(supabase, { worldId: qui.worldId, campaignId: p.campaignId, sessionId, callerId: p.callerId, playerEntityId: qui.entityId, actor: "player", quete, ids: [etape.id] });
-  if (cochee.ok) return cochee;
+  if (cochee.ok) return { ok: true, fait: [cochee.fait, ...(cochee.suites ?? [])].join(" "), reussie: cochee.reussie };
   return { ok: false, raison: cochee.raison === "etape_inconnue" ? "introuvable" : cochee.raison };
 }

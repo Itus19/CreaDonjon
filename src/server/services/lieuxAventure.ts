@@ -117,11 +117,13 @@ async function faireNaitreLeLieu(supabase: TypedClient, p: { worldId: string; us
   return entityId;
 }
 
-/** Le personnage entend parler d'un lieu : sa page naît la première fois, et entre dans ce qu'il connaît. */
-export async function faireConnaitreLeLieu(supabase: TypedClient, p: { worldId: string; campaignId: string; userId: string; carte: Carte; lieu: LieuDAventure }): Promise<void> {
-  if (pageConnue(p.carte.map, p.lieu) || !(await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.userId }))) return;
+/** Le personnage entend parler d'un lieu : sa page naît la première fois, et entre dans ce qu'il connaît. Rend sa page ; `null` : il n'en a pas. */
+export async function faireConnaitreLeLieu(supabase: TypedClient, p: { worldId: string; campaignId: string; userId: string; carte: Carte; lieu: LieuDAventure }): Promise<string | null> {
+  const connue = pageConnue(p.carte.map, p.lieu);
+  if (connue || !(await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.userId }))) return connue;
   const page = await faireNaitreLeLieu(supabase, p);
   if (page) await discoverEntity(supabase, { campaignId: p.campaignId, userId: p.userId, entityId: page, level: "mentioned" });
+  return page;
 }
 
 /**

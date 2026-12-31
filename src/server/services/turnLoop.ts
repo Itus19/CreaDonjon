@@ -154,6 +154,7 @@ import { faireSurgirLaRencontre } from "@/src/server/services/embuscade";
 import { laMimiqueSeRevele } from "@/src/server/services/mimiqueSolo";
 import { lAppatSeReferme } from "@/src/server/services/appatSolo";
 import { suivreLIntime } from "@/src/server/services/intime";
+import { repondreAuPouvoir, vivreSesDevoirs } from "@/src/server/services/devoirs";
 import { repondrePourLaMaison, vivreEnMaison } from "@/src/server/services/maisonDuPersonnage";
 import { repondrePourLeLogis } from "@/src/server/services/logement";
 import { suivreLesMilieux } from "@/src/server/services/milieux";
@@ -1649,6 +1650,10 @@ async function appliquerLeTour(
         const maison = await vivreEnMaison(supabase, { scene, campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, callerId: params.callerId });
         scene = maison.scene;
         faitsDeLaVie = [...faitsDeLaVie, ...maison.faits];
+        // V4-342 — l'impôt de l'année, l'appel aux armes et la solde, au même minuit.
+        const devoirs = await vivreSesDevoirs(supabase, { scene, campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, callerId: params.callerId, sessionEventId: record.eventId ?? null, fiche: ctx });
+        scene = devoirs.scene;
+        faitsDeLaVie = [...faitsDeLaVie, ...devoirs.faits];
       } catch (e) {
         // Le tour passe d'abord : le prochain minuit rattrapera les comptes.
         console.error("Train de vie et gages non comptés", e);
@@ -1955,6 +1960,10 @@ async function appliquerLeTour(
         const milieux = await suivreLesMilieux(supabase, { ...qui, scene, lanceDesSorts: ctx.sheet.spellcasting !== undefined || ctx.sheet.grantedSpells.length > 0 });
         scene = milieux.scene;
         faitsDeLaJustice.push(...milieux.faits);
+        // V4-342 — ce qu'il répond au pouvoir (son impôt, l'appel, un engagement), et à qui soigne.
+        const pouvoir = await repondreAuPouvoir(supabase, { ...qui, scene, fiche: ctx });
+        scene = pouvoir.scene;
+        faitsDeLaJustice.push(...pouvoir.faits);
       } catch (e) {
         // Le tour passe d'abord : la demande restera sans réponse du moteur, le récit la verra comme une parole.
         console.error("Intime du lieu non suivi", e);

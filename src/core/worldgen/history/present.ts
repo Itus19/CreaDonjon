@@ -1,3 +1,7 @@
+import { COMMANDS, LEVIES } from "../armes";
+import { POSTES } from "../depense";
+import { ASSIETTES, COLLECTORS, TAX_FORMS } from "../finances";
+import type { FinancesDeVille } from "../financesPresentes";
 import type { FaitsDeParente } from "../parente";
 import { FAMILLES_DE_DENREES } from "../../economie/familles";
 import type { PolitiquePresente } from "../politiqueEnVille";
@@ -99,6 +103,8 @@ export interface PresentDeVille {
   parente: FaitsDeParente | null;
   /** V4-349 — ce qui fixe ici le prix des services ; `null` au réglage « simple ». */
   services: NonNullable<SettlementHistoryPresent["services"]> | null;
+  /** V4-342 — ce que son État prend, qui porte ses armes, ce qu'il paie ; `null` au réglage « simple », et pour une ville libre. */
+  finances: FinancesDeVille | null;
   /** V4-337 — la règle de l'envers vaut dans ce monde (`envers.ts`). */
   ombre: { graft?: number; raided?: string[] } | null;
   /** V4-344 — le réglage `savoirs` vit dans ce monde. */
@@ -289,6 +295,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     monnaie: monnaie ? { prix: monnaie[1], source: monnaie[2] } : null,
     parente: parenteDuResume(present.kinship, siteId),
     services: servicesDuResume(present.services, siteId),
+    finances: financesDuResume(present.finances, siteId, maitre),
     ombre: present.shadow === 1 ? ombreDuResume(present.shadows ?? [], siteId, maitre) : null,
     savoirsVivants: present.knowledge === 1,
     vice: present.vice ? viceDe(present.vice, siteId, maitre) : null,
@@ -299,6 +306,25 @@ function servicesDuResume(villes: NonNullable<HistorySummary["present"]>["servic
   if (!villes) return null;
   const [, wealth, food, labour, skilled, murs] = villes.find((v) => v[0] === siteId) ?? [siteId, 100, 100, 100, 100];
   return { wealth: wealth / 100, food: food / 100, labour: labour / 100, skilled: skilled / 100, ...(murs ? { walls: murs === 1 ? ("commons" as const) : ("crown" as const) } : {}) };
+}
+
+function financesDuResume(f: NonNullable<HistorySummary["present"]>["finances"], siteId: string, maitre: string | null): FinancesDeVille | null {
+  const etat = f?.states.find((s) => s[0] === maitre);
+  if (!f || !etat) return null;
+  const [, assiette, forme, percepteur, levee, commande, payes, coupes, sansSolde] = etat;
+  const base = ASSIETTES[assiette]!;
+  return {
+    base: base === "land_tenancy" ? "land" : base,
+    ...(base === "land_tenancy" ? { tenancy: true as const } : {}),
+    form: TAX_FORMS[forme]!,
+    collector: COLLECTORS[percepteur]!,
+    levy: LEVIES[levee]!,
+    command: COMMANDS[commande]!,
+    funded: payes.map((p) => POSTES[p]!),
+    ...(coupes.length > 0 ? { cut: coupes.map((p) => POSTES[p]!) } : {}),
+    ...(sansSolde ? { unpaid: true as const } : {}),
+    ...(f.garrisons.includes(siteId) ? { garrison: true as const } : {}),
+  };
 }
 
 /** Une ville que le résumé ne nomme pas vit le cas ordinaire : aucun fait. */
@@ -404,6 +430,7 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.marqueDeLaTerre ? { hallow: present.marqueDeLaTerre } : {}),
     ...(present.parente ? { kinship: present.parente } : {}),
     ...(present.services ? { services: present.services } : {}),
+    ...(present.finances ? { finances: present.finances } : {}),
     ...(present.ombre ? { shadow: present.ombre } : {}),
     ...(present.savoirsVivants ? { knowledge: 1 as const } : {}),
     ...(present.vice ? { vice: { users: present.vice.consommateurs, weight: present.vice.poids, laws: [...present.vice.statuts] } } : {}),

@@ -34,7 +34,7 @@ export const DEMANDER_DU_TRAVAIL_FR = [
 export const PAS_UNE_DEMANDE_FR = ["pas besoin d'aide", "j'ai besoin d'aide", "j'ai besoin d'un coup de main", "j'ai deja du travail", "j'ai du travail", "j'ai trouve du travail"] as const;
 
 /** Les verbes qui lisent une annonce, et ce qui la porte. */
-export const LIRE_FR = ["lis", "lire", "regarde", "regarder", "consulte", "consulter", "examine", "examiner", "parcours", "parcourir", "etudie", "etudier", "jette un oeil", "jeter un oeil", "cherche", "chercher"] as const;
+export const LIRE_FR = ["lis", "lire", "regarde", "regarder", "consulte", "consulter", "examine", "examiner", "parcours", "parcourir", "etudie", "etudier", "jette un oeil", "jeter un oeil", "cherche", "chercher", "decroche", "decrocher", "choisis", "choisir"] as const;
 export const PANNEAU_FR = [
   "panneau d'affichage",
   "panneau d'annonces",
@@ -42,6 +42,9 @@ export const PANNEAU_FR = [
   "tableau d'affichage",
   "tableau d'annonces",
   "tableau des annonces",
+  "tableau de quetes",
+  "tableau des quetes",
+  "tableau de la guilde",
   "les annonces",
   "les affiches",
   "l'affiche",

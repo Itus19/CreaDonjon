@@ -114,6 +114,27 @@ describe("les unions hors de l'usage (V4-49)", () => {
   });
 });
 
+describe("les armes et l'occupation (V4-342)", () => {
+  const avec = (finances: object | undefined, p: Parameters<typeof ville>[0] = {}) => {
+    const v = ville(p);
+    return loiDeLaVille(finances ? zSettlementBlockData.parse({ ...v, history_present: { ...v.history_present, finances: { base: "heads", form: "coin", collector: "agents", levy: "paid", command: "ruler", funded: [], ...finances } } }) : v);
+  };
+  it("la désertion n'existe que là où l'on doit ses armes, et coûte la vie chez un peuple guerrier tenu de près", () => {
+    expect(avec(undefined).peines.desertion).toBe("tolerated");
+    expect(phraseDesPeines(avec(undefined).peines)).not.toContain("désertion");
+    expect(avec({ levy: "mercenaries" }).peines.desertion).toBe("tolerated");
+    expect(avec({}).peines.desertion).toBe("jail");
+    expect(avec({}, { mores: [0, -9, 0, 0, 0, 9], traces: ["strong_rule"] }).peines.desertion).toBe("death");
+  });
+  it("une ville occupée a une garde plus dure ; une garde qu'on ne paie plus se relâche et s'achète", () => {
+    const calme = avec({});
+    expect(avec({ garrison: true }).zele).toBeCloseTo(calme.zele + 0.1);
+    expect(phraseDeLaGarde(avec({ garrison: true }))).toContain("garnison");
+    expect(avec({ cut: ["guard"] }).zele).toBeLessThan(calme.zele);
+    expect(avec({ cut: ["guard"] }).corruption).toBeGreaterThan(calme.corruption);
+  });
+});
+
 describe("dire la loi", () => {
   it("groupe les délits de même peine, du plus lourd au plus léger", () => {
     expect(phraseDesPeines({ theft: "jail", murder: "death", jailbreak: "jail", public_magic: "tolerated" })).toBe(

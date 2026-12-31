@@ -1,4 +1,6 @@
 import type { Command, Levy, RegimeDesArmes } from "@/src/core/worldgen/armes";
+import type { Poste } from "@/src/core/worldgen/depense";
+import type { FinancesDeVille } from "@/src/core/worldgen/financesPresentes";
 import type { Collector, PorteDuSoin, PrixDuSoin, PublicDuSoin, RegimeFiscal, SoinOffert, TaxBase, TaxForm } from "@/src/core/worldgen/finances";
 
 /**
@@ -71,3 +73,24 @@ export function phraseDuSoin(s: SoinOffert): string {
   const texte = [PORTE_DU_SOIN_FR[s.porte], PUBLIC_FR[s.pour], direLePrixDuSoin(s.prix)].filter((x) => x !== null).join(", ");
   return `${texte.charAt(0).toUpperCase()}${texte.slice(1)}.`;
 }
+
+const POSTE_FR: Readonly<Record<Poste, string>> = { guard: "la garde", granaries: "les greniers", roads: "les routes", splendour: "le faste de la cour", dole: "les secours", care: "le soin" };
+const enListe = (l: readonly string[]) => (l.length < 2 ? (l[0] ?? "") : `${l.slice(0, -1).join(", ")} et ${l.at(-1)}`);
+/** « Le pouvoir paie la garde et les greniers ; il ne paie plus les routes. L'armée attend sa solde. » Des effets, jamais un trésor. */
+export function phraseDeLaDepense(f: FinancesDeVille): string {
+  const paye = f.funded.length > 0 ? `Le pouvoir paie ${enListe(f.funded.map((p) => POSTE_FR[p]))}` : "Le pouvoir ne rend rien de ce qu'il prend, hors son armée";
+  const coupe = f.cut && f.cut.length > 0 ? ` ; il ne paie plus ${enListe(f.cut.map((p) => POSTE_FR[p]))}` : "";
+  return `${paye}${coupe}.${f.unpaid ? " L'armée attend sa solde." : ""}`;
+}
+/** Qui porte les armes, et la garnison quand la ville a été prise. */
+export const phraseDesArmesIci = (f: FinancesDeVille): string => `${phraseDesArmes(f)}${f.garrison ? " La ville est occupée : une garnison du vainqueur la tient." : ""}`;
+
+/** Les axes que le MJ peut écrire dans une capitale, chaque valeur en mots courts. */
+export const AXES_DES_FINANCES = {
+  base: { heads: "les têtes", land: "la terre", harvest: "la récolte", gates: "les portes et les péages", sales: "les ventes", trades: "les métiers" } satisfies Record<TaxBase, string>,
+  form: FORME_FR,
+  collector: { agents: "des agents du pouvoir", farmed: "des fermiers d'impôt", houses: "les grandes maisons", communes: "les communes" } satisfies Record<Collector, string>,
+  levy: { raised: "des morts ou des créatures", slave_soldiers: "des captifs élevés pour les armes", caste: "une caste", sworn: "des gens liés par serment", mercenaries: "des compagnies louées", paid: "des soldats payés", all_adults: "toute personne adulte", all_free: "toute personne libre" } satisfies Record<Levy, string>,
+  command: { paymaster: "le capitaine qu'on paie", order: "un ordre militaire", houses: "les grandes maisons", captains: "des chefs élus ou éprouvés", ruler: "qui règne" } satisfies Record<Command, string>,
+} as const;
+export type AxeDesFinances = keyof typeof AXES_DES_FINANCES;

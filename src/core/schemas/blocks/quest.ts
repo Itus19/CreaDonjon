@@ -33,6 +33,12 @@ export const zQuestCheck = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("threat_destroyed"), seed: z.number().int().nonnegative() }),
   /** L'intrigue de cette graine est déjouée, ou qui la menait est mort. */
   z.object({ kind: z.literal("intrigue_foiled"), seed: z.number().int().nonnegative() }),
+  /** V4-353 — la bande (sur la carte) est dispersée, ou n'a plus son chef ; `strength` : ce qu'elle comptait quand la prime a été affichée. */
+  z.object({ kind: z.literal("band_broken"), band: z.string().min(1).max(200), strength: z.number().int().nonnegative() }),
+  /** V4-353 — le personnage est arrivé dans cette ville, avec ce qu'il y menait, ou en revient. */
+  z.object({ kind: z.literal("convoy_arrived"), entity_id: z.string().min(1) }),
+  /** V4-353 — il était encore dans cette ville ce jour-là : la garde a tenu. */
+  z.object({ kind: z.literal("guard_held"), entity_id: z.string().min(1), day: z.number().int().min(1) }),
 ]);
 export type QuestCheck = z.infer<typeof zQuestCheck>;
 

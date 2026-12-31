@@ -1,3 +1,4 @@
+import { phraseDeLaDepense, phraseDeLImpot, phraseDesArmesIci } from "../../i18n/financesFr";
 import { direLaFoi, direLesEcarts, foiDeLaPersonne } from "../worldgen/courants";
 import { seCacheIci } from "../worldgen/enversEnVille";
 import { degreDuCulte } from "../worldgen/lieuxDeCulte";
@@ -276,12 +277,15 @@ export function secretDuTrone(scene: SceneState | null): { name: string; text: s
 export function secretDuPouvoir(scene: SceneState | null): { name: string; text: string }[] {
   const h = scene !== null && scene.life?.locationId === scene.locationId ? scene.life.settlement.history_present : undefined;
   const regime = direLeRegimeDIci(h);
-  if (!h || regime === null) return [];
+  // V4-342 : ce qu'il prend, qui se bat pour lui, ce qu'il rend : le récit n'a pas à l'inventer.
+  const f = h?.finances;
+  const finances = f ? `${phraseDeLImpot(f)} ${phraseDesArmesIci(f)} ${phraseDeLaDepense(f)}` : "";
+  if (!h || (regime === null && finances === "")) return [];
   const affaires = (h.politics?.contests ?? []).flatMap((c) => {
     const cause = direLaCause(c);
     return cause === null ? [] : [c.degree < SUPPLIQUE ? `À mi-voix seulement : ${cause[0]!.toLowerCase()}${cause.slice(1)}` : `Au grand jour (${NOM_DU_DEGRE[DEGRES[c.degree]!].toLowerCase()}) : ${cause[0]!.toLowerCase()}${cause.slice(1)}`];
   });
-  return [{ name: "Le pouvoir", text: `${regime}${affaires.length > 0 ? ` ${affaires.join(" ")} Les gens d'ici prennent parti selon leur camp.` : ""} N'en parle que si l'on y vient.` }];
+  return [{ name: "Le pouvoir", text: `${[regime, finances].filter(Boolean).join(" ")}${affaires.length > 0 ? ` ${affaires.join(" ")} Les gens d'ici prennent parti selon leur camp.` : ""} N'en parle que si l'on y vient.` }];
 }
 
 /** V4-279 — le pacte le plus frais du pays, et le corps de plusieurs pays qu'on trouve ici, réservés au MJ : une phrase chacun. */

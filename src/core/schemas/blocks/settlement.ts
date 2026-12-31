@@ -13,6 +13,7 @@ import { FOIS_MAX, zFoiDeVille } from "../../worldgen/courants";
 import { MARQUES_MAX, zMarqueDeViolence } from "../../worldgen/violence";
 import { zIntimates } from "../../worldgen/intime";
 import { PLACES_DE_LA_MAGIE, zPuissancePresente, zTerreMarquee } from "../../worldgen/puissances";
+import { zFinancesDeVille } from "../../worldgen/financesPresentes";
 import { zMores } from "../../worldgen/moeurs";
 import { GENRES_DE_PASSAGE, SEMAINES_PAR_AN } from "../../worldgen/passages";
 import { zLangue } from "../../worldgen/langue";
@@ -155,6 +156,8 @@ export const zSettlementHistoryPresent = z.object({
   services: z.object({ wealth: z.number().min(0).max(10), food: z.number().min(0).max(10), labour: z.number().min(0).max(10), skilled: z.number().min(0).max(10), /** V4-350 : à qui sont les murs, quand la page ne peut pas le déduire seule : la commune, ou un trône qui tient tout. */ walls: z.enum(["commons", "crown"]).optional() }).optional(),
   /** V4-344 : le réglage `savoirs` vit dans ce monde ; la magie courante y change la loi (`societes.md` §8.7). Absent au réglage « simple ». */
   knowledge: z.literal(1).optional(),
+  /** V4-342 : ce que son État prend, qui porte ses armes, ce qu'il paie ; jamais un trésor. Absent au réglage « simple », et d'une ville libre. */
+  finances: zFinancesDeVille.optional(),
   /** V4-337 : la règle de l'envers (`envers.ts`) vaut dans ce monde. Absent au réglage « simple ». Jamais un envers : il se déduit. */
   shadow: z
     .object({

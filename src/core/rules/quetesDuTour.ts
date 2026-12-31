@@ -32,6 +32,22 @@ export function litUnPanneau(phrase: string): boolean {
   return contientUn(texte, LIRE_FR) && contientUn(texte, PANNEAU_FR);
 }
 
+/** « Je m'inscris à la guilde », « je demande une plaque » : la phrase donne son nom au registre. */
+export function veutSInscrire(phrase: string): boolean {
+  const texte = net(phrase);
+  return /\b(m'inscri(?:s|re)|inscrire mon nom|rejoin(?:s|dre)|demander? (?:une|ma) plaque)\b/.test(texte) && /\b(guilde|registre|plaque)\b/.test(texte);
+}
+
+/** L'affiche que la phrase nomme par son titre, ou par un mot long qui n'est que dans le sien. */
+export function afficheNommee(phrase: string, titres: readonly string[]): number | null {
+  const texte = net(phrase);
+  const entier = titres.findIndex((t) => texte.includes(net(t)));
+  if (entier >= 0) return entier;
+  const mots = titres.map((t) => new Set(net(t).match(/[\p{L}]{5,}/gu) ?? []));
+  const vises = mots.flatMap((m, i) => ([...m].some((x) => contientUn(texte, [x]) && mots.filter((autre) => autre.has(x)).length === 1) ? [i] : []));
+  return vises.length === 1 ? vises[0]! : null;
+}
+
 /** Les lieux où l'on affiche : là où passe du monde. Dehors, dans la ville, il y en a toujours un. */
 const LIEUX_A_PANNEAU = new Set(["inn", "tavern", "market", "barracks", "temple"]);
 export const aUnPanneau = (lieu: { placeType: string | null; dansLaVille: boolean }): boolean => lieu.dansLaVille || (lieu.placeType !== null && LIEUX_A_PANNEAU.has(lieu.placeType));

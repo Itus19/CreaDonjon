@@ -12,6 +12,8 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 5. Les compagnies rivales tirées à graine fixe ; `issueDeLaQuetePrise` à l'échéance ; la quête `rescue` qui en naît.
 6. La mort, la part de qui hérite, la relève (ADR 0130).
 
+7. Laissé par V4-353 : remplir `perdues` dans `lireLeTableau` (l'affiche `rescue`), donner au comptoir le vrai rang et la vraie taille de la compagnie (`lireLeTableauDeLaGuilde`), et l'observation de l'épreuve du rang C.
+
 À ne pas faire : un appel de modèle pour la décision d'un membre ; suivre des compagnies loin du personnage.
 
 **Critères d'acceptation**

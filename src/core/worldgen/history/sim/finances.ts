@@ -1,15 +1,17 @@
-import { coutDeLArmee, LEVIES, regimeDesArmes } from "../../armes";
+import { COMMANDS, coutDeLArmee, LEVIES, regimeDesArmes } from "../../armes";
 import { CRANS } from "../../coutumes";
 import { ANS_SANS_LE_POSTE, ANS_SANS_SOLDE, coupesDeLAnnee, ordreDesPostes, POSTES, postesPayes, PRIX_D_UN_POSTE, seMutine, TRACES_D_UN_POSTE, type Poste } from "../../depense";
 import { RECETTE_DANS_L_HISTOIRE } from "../../../economie/politiques";
-import { ASSIETTES, assietteDuGroupe, COLLECTORS, PERCEPTEURS, regimeFiscal, type EtatDesFinances } from "../../finances";
+import { ASSIETTES, assietteDuGroupe, COLLECTORS, PERCEPTEURS, regimeFiscal, TAX_FORMS, type EtatDesFinances } from "../../finances";
 import { formeDeSociete, groupesDe, type VilleDesGroupes } from "../../groupes";
 import { regimeDeDepart, type Regime } from "../../regimeAxes";
 import { CONDUITES } from "../../puissances";
 import { LOIS_DE_SUCCESSION } from "../../succession";
 import { regimeDeTravail } from "../../travail";
 import type { HistoryEvent } from "../simulate";
-import { ANS_DES_REFUGIES, type BudgetSim, type FinancesSim } from "./coffres";
+import type { HistorySummary } from "../../../schemas/blocks/historySummary";
+import { capitaleDe } from "./religions";
+import { ANS_DES_REFUGIES, budgetDe, garnison, type BudgetSim, type FinancesSim } from "./coffres";
 import { TRIBUT_MAX, TRIBUT_VASSAL } from "./guerres";
 import type { TravailContestations } from "./contestations";
 import { formeLueDansLHistoire } from "./formeLue";
@@ -152,6 +154,22 @@ function relireLeBudget(state: WorldSimState, monde: MondeSim, tp: TravailPoliti
     sansSolde: avant?.sansSolde ?? 0,
     remise: avant?.remise ?? null,
   };
+}
+
+/** V4-342 — ce que la page d'une ville dira de son État : ce qu'il a décidé, jamais ce qu'il a en caisse. */
+export function financesDuPresent(state: WorldSimState, monde: MondeSim, year: number): NonNullable<NonNullable<HistorySummary["present"]>["finances"]> {
+  const index = { indiceDe: new Map(monde.siteIds.map((id, i) => [id, i])) };
+  const states = state.states.flatMap((s, e): NonNullable<NonNullable<HistorySummary["present"]>["finances"]>["states"] => {
+    const b = budgetDe(state, e);
+    const c = b && s.founded && s.mort === null ? capitaleDe(state, index, e) : -1;
+    if (!b || c < 0) return [];
+    const guerre = state.guerres.enCours.some((w) => w.chefs.includes(e) || w.allies[0].includes(e) || w.allies[1].includes(e));
+    // La forme et le commandement ne sont pas dans le budget : ils se lisent à la capitale, sous la levée décidée.
+    const f = { ...etatDesFinancesDeLHistoire(state, monde, e, c, villeDuBudget(state, monde, c, guerre), year), armesEcrites: { levy: LEVIES[b.levee]! } };
+    const coupes = b.ordre.slice(b.payes).filter((p) => b.sans[p]! >= 1 && b.sans[p]! <= ANS_SANS_LE_POSTE);
+    return [[s.id, b.assiette, rang(TAX_FORMS, regimeFiscal(f).form), b.percepteur, b.levee, rang(COMMANDS, regimeDesArmes(f).command), b.ordre.slice(0, b.payes), coupes, b.sansSolde > 0 ? 1 : 0]];
+  });
+  return { states, garrisons: monde.siteIds.filter((_, i) => state.sites[i]!.founded && garnison(state, i)) };
 }
 
 export interface AnneeDesComptes {
