@@ -3013,6 +3013,8 @@
       },
       "lieu": {
         "pieces": "Pièces connues : {nom}",
+        "etage": "{n, plural, =-1 {Cave} =0 {Rez-de-chaussée} =1 {Premier étage} =2 {Deuxième étage} other {Niveau {n}}}",
+        "sansEtage": "Autres pièces",
         "aucunePiece": "Tu ne connais encore aucune pièce de ce lieu.",
         "phrase": "Je vais ici : {nom}.",
         "legende": "Les pièces que ton personnage connaît. Touche celle où tu veux aller : la phrase s'écrit, à toi de la jouer.",

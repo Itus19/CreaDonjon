@@ -50,6 +50,7 @@ import { CARTE_PROCHE_MAX, type LieuDeLaCarte } from "../worldgen/reveal";
 import { zDecouverteDifferee, DECOUVERTES_MAX, type DecouverteDifferee } from "../worldgen/pickpocket";
 import { zStoredRedThread, type StoredRedThread } from "../intrigues/redThread";
 import { zScenePositions, type ScenePositions } from "./scenePositions";
+import { zBatimentDeLaScene, type BatimentDeLaScene } from "../worldgen/ville/placesNotees";
 import { zRueDeLaScene, zTronconsParcourus, type RueDeLaScene } from "../worldgen/ville/marcheEnVille";
 import { zPasDansLaContree, type PasDansLaContree } from "../worldgen/contree/pas";
 import { zVoyage, type Voyage } from "../voyage/etat";
@@ -667,6 +668,8 @@ export interface SceneState {
   street?: RueDeLaScene;
   /** V3.2-163 — les tronçons parcourus, par ville : l'onglet Ville les montre. */
   streetsWalked?: Record<string, string[]>;
+  /** V5-13 — l'enveloppe du bâtiment du lieu où l'on est, figée à l'arrivée : ses pièces y tiennent. Absente (monde d'avant, lieu hors d'une ville) : elles se tirent sans bâtiment. */
+  batiment?: BatimentDeLaScene;
   /** V5-11 — les pas faits hors des routes de la carte, par pays : la carte de la contrée montre ce qui les borde. */
   contreeWalked?: PasDansLaContree;
   /** V3.2-225 (ADR 0139) — le voyage en cours, quand le personnage est sur la route. */
@@ -1100,6 +1103,7 @@ export const zSceneState = z.object({
   positions: zScenePositions.optional(),
   street: zRueDeLaScene.optional(),
   streetsWalked: zTronconsParcourus.optional(),
+  batiment: zBatimentDeLaScene.optional(),
   contreeWalked: zPasDansLaContree.optional(),
   voyage: zVoyage.optional(),
   /**

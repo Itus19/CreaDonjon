@@ -8,7 +8,9 @@ import { WORLD_TIMELINE_KIND } from "@/src/core/timeline/worldTimeline";
 import { royaumesNommesParLesRuines, sitesToReveal } from "@/src/core/worldgen/reveal";
 import { blocHistoire, entreesQuiCitent, histoireDe, TITRE_HISTOIRE, type SujetHistoire } from "@/src/core/worldgen/history/histoire";
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
-import { villeAuPresent } from "@/src/core/worldgen/toWorldExport";
+import { siteDeLaVille } from "@/src/core/worldgen/contree/siteDeLaVille";
+import { contreeDeLaCarte } from "@/src/server/services/contree";
+import { leSite, villeAuPresent } from "@/src/core/worldgen/toWorldExport";
 import { artefactsANaitre } from "@/src/core/worldgen/history/artefacts";
 import { TITRE_DU_CARACTERE } from "@/src/i18n/mobilesFr";
 import { ontDesMobiles } from "@/src/core/worldgen/sieges";
@@ -143,6 +145,10 @@ export async function creerLesPagesDesVilles(
     ],
     freshWorld: false,
   });
+  // V5-13 : ce que la carte dit du site de chaque ville qui naît (la mer, le fleuve, ses voies), d'après la contrée gardée en mémoire.
+  const contree = sites.length > 0 ? await contreeDeLaCarte(supabase, params.carte) : null;
+  const liens = map.world.travelLinks ?? map.world.links;
+  const siteDe = (id: string) => (contree ? siteDeLaVille(contree.geometrie, contree.monde, liens, id) : null);
   const pageDeVille = (k: number) => created[k];
   const pageDeRuine = (k: number) => created[sites.length + k];
   const pageDeRoyaume = (k: number) => created[sites.length + ruines.length + k];
@@ -190,7 +196,7 @@ export async function creerLesPagesDesVilles(
       entityId: pageDeVille(k).id,
       blockType: "settlement",
       display: defaultBlockDisplay("settlement", "Ville") as unknown as Json,
-      data: villeAuPresent(s, map.history, map.world) as unknown as Json,
+      data: { ...villeAuPresent(s, map.history, map.world), ...leSite(siteDe(s.id)) } as unknown as Json,
       displayOrder: 0,
       visibilityLevel: "gm",
       createdBy: params.userId,

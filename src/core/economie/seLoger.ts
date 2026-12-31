@@ -9,7 +9,7 @@ import type { VilleDesServices } from "./services";
  */
 
 /** Les quartiers où l'on loge du monde, du moins au plus cher. Le château, le temple et la caserne ne se louent pas. */
-export const QUARTIERS_A_LOUER = ["slum", "gate", "craftsmen", "market", "merchant", "patriciate"] as const satisfies readonly WardKind[];
+export const QUARTIERS_A_LOUER = ["slum", "gate", "craftsmen", "market", "merchant", "patriciate", "village"] as const satisfies readonly WardKind[];
 export type ToitAPrendre = Extract<GenreDeToit, "rent" | "lodger" | "own">;
 
 /** Ce qui se prend selon à qui sont les murs : là où ils sont aux siens, à la commune ou au trône, il ne reste à une personne d'ailleurs qu'une chambre chez l'habitant (choix maison). */
@@ -51,7 +51,7 @@ const AU_MOIS = /\b(?:logis|logement)\b|\bau mois\b/;
 const QUITTE = /\b(?:quitt\w*|rend\w*|laiss\w*) (?:mon|ce|le) (?:logis|logement)\b|\bquitt\w* (?:ma|la) chambre chez l'habitant\b/;
 const REGLE = /\b(?:regl\w*|pai\w*|pay\w*|rembours\w*|vers\w*|acquitt\w*)\b.{0,40}\b(?:loyers?|arrieres?|logeur|logeuse|proprietaire)\b/;
 const MOTS_DU_QUARTIER: Readonly<Record<(typeof QUARTIERS_A_LOUER)[number], RegExp>> = {
-  slum: /\b(?:bas quartiers?|bas-fonds|taudis)\b/, gate: /\bportes\b/, craftsmen: /\bartisans?\b/, market: /\b(?:marche|place)\b/, merchant: /\b(?:marchands?|negociants?)\b/, patriciate: /\b(?:beaux quartiers|patriciens?|nobles?)\b/,
+  slum: /\b(?:bas quartiers?|bas-fonds|taudis)\b/, gate: /\bportes\b/, craftsmen: /\bartisans?\b/, market: /\b(?:marche|place)\b/, merchant: /\b(?:marchands?|negociants?)\b/, patriciate: /\b(?:beaux quartiers|patriciens?|nobles?)\b/, village: /\bvillage\b/,
 };
 
 export type ParoleDeLogis = { geste: "prendre"; toit: ToitAPrendre; quartier: WardKind | null } | { geste: "quitter" } | { geste: "regler" };

@@ -1,5 +1,7 @@
+import { enveloppeDuBatiment } from "../lieu/enveloppe";
 import type { OccupantPlaceType } from "../occupants";
 import { deriveSeed } from "../seed";
+import type { PlaceNotee } from "./placesNotees";
 import type { PlanPoint, TownPlan } from "./planDeVille";
 import type { WardKind } from "./quartiers";
 
@@ -13,13 +15,25 @@ import type { WardKind } from "./quartiers";
  *   autres bâtiments restent anonymes jusqu'à ce qu'on y entre.
  * - Les lieux se servent dans l'ordre reçu (l'ordre de création des pages) :
  *   un lieu ajouté plus tard ne prend jamais le bâtiment d'un lieu plus ancien.
+ * - V5-13 : un lieu dont la page a noté la place la garde, quoi que devienne le
+ *   plan ; un lieu qui dit ses pièces cherche un bâtiment où elles tiennent.
  * - Une rue du plan se découpe en espaces d'au plus 40 m (§2), la place en est un.
  */
+
+/** V5-13 — ce qu'il faut à un lieu, en mètres : le petit et le grand côté de sa salle, sa surface au sol, et celle de toutes ses pièces. */
+export interface BesoinDUnLieu {
+  readonly petit: number;
+  readonly grand: number;
+  readonly sol: number;
+  readonly total: number;
+}
 
 export interface LieuARaccorder {
   readonly id: string;
   /** Le genre lu dans son infobox ou son nom (`placeTypeOf`) ; `null` pour une maison, un lieu sans genre. */
   readonly type: OccupantPlaceType | null;
+  /** V5-13 : la surface qu'il lui faut, au sol et en tout (`besoinDuLieu`). Absente : n'importe quel bâtiment. */
+  readonly besoin?: BesoinDUnLieu;
 }
 
 /** Un bâtiment du plan : l'indice de son quartier dans `plan.wards`, et son indice dans ce quartier. */
@@ -70,6 +84,20 @@ function aire(points: readonly PlanPoint[]): number {
   return Math.abs(s) / 2;
 }
 
+/** V5-13 : le rez-de-chaussée et deux étages. */
+const NIVEAUX = 3;
+/** Au plus tant de bâtiments mesurés par palier : au-delà, le quartier n'en a pas d'assez grand. */
+const BATIMENTS_MESURES = 60;
+
+function contient(forme: readonly PlanPoint[], p: PlanPoint): boolean {
+  let dedans = false;
+  for (let i = 0, j = forme.length - 1; i < forme.length; j = i++) {
+    const [a, b] = [forme[i]!, forme[j]!];
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) dedans = !dedans;
+  }
+  return dedans;
+}
+
 const dist = (a: PlanPoint, b: PlanPoint): number => Math.hypot(a.x - b.x, a.y - b.y);
 
 interface Candidat extends BatimentDuPlan {
@@ -115,20 +143,48 @@ function rangeur(lieu: LieuARaccorder, plan: TownPlan, seed: number): (a: Candid
   return (a, b) => s(a) - s(b);
 }
 
+/** V5-13 : le bâtiment qui se tient à la place notée : celui qui contient le point, sinon le plus proche. */
+function aLaPlace(plan: TownPlan, libres: readonly Candidat[], place: PlanPoint): Candidat | undefined {
+  const pres = [...libres].sort((a, b) => dist(a.centre, place) - dist(b.centre, place));
+  return pres.slice(0, 8).find((c) => contient(plan.wards[c.ward]!.buildings[c.building]!, place)) ?? pres[0];
+}
+
 /** Le bâtiment de chaque lieu. Un lieu manque seulement si la ville n'a plus aucun bâtiment libre. */
-export function batimentsDesLieux(plan: TownPlan, lieux: readonly LieuARaccorder[], seed: number): Map<string, BatimentDuPlan> {
+export function batimentsDesLieux(plan: TownPlan, lieux: readonly LieuARaccorder[], seed: number, places: Readonly<Record<string, PlaceNotee>> = {}): Map<string, BatimentDuPlan> {
   const tous = candidats(plan);
   const pris = new Set<string>();
   const result = new Map<string, BatimentDuPlan>();
+  for (const lieu of lieux) {
+    const place = places[lieu.id];
+    if (!place || result.has(lieu.id)) continue;
+    const c = aLaPlace(plan, tous.filter((x) => !pris.has(x.cle)), place);
+    if (!c) continue;
+    pris.add(c.cle);
+    result.set(lieu.id, { ward: c.ward, building: c.building });
+  }
   for (const lieu of lieux) {
     if (result.has(lieu.id)) continue;
     const ordre = rangeur(lieu, plan, seed);
     const libres = tous.filter((c) => !pris.has(c.cle));
     const paliers = QUARTIERS_VOULUS[lieu.type ?? "maison"];
     let choix: Candidat | undefined;
+    if (lieu.besoin) {
+      // V5-13 : d'abord un bâtiment assez grand, dans les quartiers voulus puis dans la ville ; sinon le plus grand des quartiers voulus.
+      const { petit, grand, sol, total } = lieu.besoin;
+      const assez = libres.filter((c) => c.aire >= sol && c.aire * NIVEAUX >= total);
+      // La surface ne suffit pas : un bâtiment en pointe ne loge pas une salle. On mesure le rectangle qui y tient, à moins d'un mètre près.
+      const tient = (c: Candidat) => {
+        const e = enveloppeDuBatiment(plan.wards[c.ward]!.buildings[c.building]!, c.centre);
+        return Math.min(e.w, e.d) >= petit - 1 && Math.max(e.w, e.d) >= grand - 1 && e.w * e.d * NIVEAUX >= total;
+      };
+      const premier = (vrai: (c: Candidat) => boolean) => assez.filter(vrai).sort(ordre).slice(0, BATIMENTS_MESURES).find(tient);
+      for (const kinds of paliers) choix ??= premier((c) => kinds.includes(c.kind));
+      choix ??= premier((c) => c.withinCity);
+      choix ??= libres.filter((c) => paliers.some((kinds) => kinds.includes(c.kind))).sort((a, b) => b.aire - a.aire)[0];
+    }
     for (const kinds of paliers) {
-      choix = libres.filter((c) => kinds.includes(c.kind)).sort(ordre)[0];
       if (choix) break;
+      choix = libres.filter((c) => kinds.includes(c.kind)).sort(ordre)[0];
     }
     // Ensuite la ville, puis la campagne (un ermitage le veut ainsi d'emblée).
     choix ??= libres.filter((c) => c.withinCity).sort(ordre)[0] ?? libres.sort(ordre)[0];
@@ -199,19 +255,23 @@ export function espacesDesRues(plan: TownPlan): EspaceDeRue[] {
   return espaces;
 }
 
-function distanceAuSegment(p: PlanPoint, a: PlanPoint, b: PlanPoint): number {
+function auSegment(p: PlanPoint, a: PlanPoint, b: PlanPoint): PlanPoint {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const l2 = dx * dx + dy * dy;
   const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
-  return dist(p, { x: a.x + t * dx, y: a.y + t * dy });
+  return { x: a.x + t * dx, y: a.y + t * dy };
 }
 
-function distanceALaLigne(p: PlanPoint, e: EspaceDeRue): number {
+/** Le point d'un espace de rue le plus proche de `p`. */
+function surLaLigne(p: PlanPoint, e: EspaceDeRue): PlanPoint {
   const pts = e.template === "place" ? [...e.line, e.line[0]!] : e.line;
-  let d = Number.POSITIVE_INFINITY;
-  for (let i = 1; i < pts.length; i++) d = Math.min(d, distanceAuSegment(p, pts[i - 1]!, pts[i]!));
-  return d;
+  let mieux = pts[0]!;
+  for (let i = 1; i < pts.length; i++) {
+    const q = auSegment(p, pts[i - 1]!, pts[i]!);
+    if (dist(p, q) < dist(p, mieux)) mieux = q;
+  }
+  return mieux;
 }
 
 /** L'espace de rue sur lequel donne un bâtiment : le plus proche de son centre (sa sortie « dehors »). */
@@ -220,11 +280,22 @@ export function rueDevant(plan: TownPlan, espaces: readonly EspaceDeRue[], b: Ba
   let best = espaces[0]!;
   let bestD = Number.POSITIVE_INFINITY;
   for (const e of espaces) {
-    const d = distanceALaLigne(c, e);
+    const d = dist(c, surLaLigne(c, e));
     if (d < bestD) {
       bestD = d;
       best = e;
     }
   }
   return best;
+}
+
+/** V5-13 — ce que la page d'une ville note d'un lieu : le centre de son bâtiment, l'enveloppe de ses pièces, son côté rue. */
+export function placeANoter(plan: TownPlan, espaces: readonly EspaceDeRue[], b: BatimentDuPlan): PlaceNotee {
+  const forme = plan.wards[b.ward]!.buildings[b.building]!;
+  const c = centre(forme);
+  // Sans rue (un hameau de trois maisons), la porte regarde le centre.
+  const rue = espaces.length > 0 ? surLaLigne(c, rueDevant(plan, espaces, b)) : { x: 0, y: 0 };
+  const e = enveloppeDuBatiment(forme, rue);
+  const metres = (n: number) => Math.round(n * 10) / 10;
+  return { x: metres(c.x), y: metres(c.y), w: e.w, d: e.d, street: e.rue };
 }

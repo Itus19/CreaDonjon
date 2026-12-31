@@ -10,9 +10,14 @@ const N = 2147483647;
  * `deriveSeed`. La même graine rend toujours la même suite.
  */
 export class Alea {
-  private seed: number;
+  private seed = 1;
 
   constructor(seed: number) {
+    this.semer(seed);
+  }
+
+  /** V5-13 : reprend la suite à une autre graine, pour que le tirage d'un quartier ne dépende pas des autres. */
+  semer(seed: number): void {
     // Une graine nulle figerait la suite à 0.
     const s = Math.trunc(Math.abs(seed)) % N;
     this.seed = s === 0 ? 1 : s;
