@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { casesDeLaFrise } from "./friseDuCalcul";
+import { casesDeLaFrise, suivre } from "./friseDuCalcul";
 
 const av = (siecle: number, f: number, g: number, c: number, x: number) => ({ type: "avancement" as const, siecle, sur: 4, annee: siecle * 100 - 1, compteParFamille: { fondations: f, guerres: g, chutes: c, fleaux: x } });
 
@@ -20,5 +20,13 @@ describe("casesDeLaFrise (V3.2-197)", () => {
 
   it("rien reçu : pas de case", () => {
     expect(casesDeLaFrise([])).toEqual([]);
+  });
+
+  it("V4-266 : une histoire rejouée repart d'une frise vide", () => {
+    const premier = suivre(suivre([], av(1, 10, 0, 0, 2)), av(2, 12, 3, 1, 2));
+    expect(premier).toHaveLength(2);
+    const second = suivre(premier, { ...av(1, 4, 0, 0, 0), essai: 2 });
+    expect(second).toHaveLength(1);
+    expect(suivre(second, { ...av(2, 5, 0, 0, 0), essai: 2 })).toHaveLength(2);
   });
 });

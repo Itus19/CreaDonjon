@@ -10,7 +10,7 @@ import type { MondeSim } from "./monde";
 import type { AbstractWorld } from "../../world";
 import { interditQuiPrive } from "./vice";
 import type { HistoryEvent } from "../simulate";
-import { changementPermis, changerDeMaitre, type TravailPolitique } from "./politique";
+import { changementPermis, changerDeMaitre, type TravailPolitique, peutDisparaitre } from "./politique";
 import { effetDe } from "./reponses";
 import { arbitrageDesEglises, droitCommun, ligueDuPacte, uneSeuleCouronne } from "./maisons";
 import { jugementsDeLAnnee, pratiquesDuScandale } from "./scandales";
@@ -548,8 +548,8 @@ function faireLaPaix(state: WorldSimState, w: GuerreSim, year: number, monde: Mo
     if (g.suzerain[gagnant] === perdant) g.suzerain[gagnant] = -1;
     const restantes = villesDe(state, perdant);
     if (restantes === 0) {
-      // Un État de la carte ne disparaît pas (il doit exister au présent) : sans ville, il attend que la convergence les lui rende.
-      if (state.states[perdant].passe) tomber(state, perdant, year, "conquete", { kind: "conquete", because: [paixId] }, monde, tp, t, emit);
+      // Un État de la carte ne disparaît pas (il doit exister au présent, s'il n'est pas libre) : sans ville, il attend que la convergence les lui rende.
+      if (peutDisparaitre(state, perdant, tp)) tomber(state, perdant, year, "conquete", { kind: "conquete", because: [paixId] }, monde, tp, t, emit);
     } else {
       if (capitalePerdue) {
         const c = plusGrandeVille(state, perdant);

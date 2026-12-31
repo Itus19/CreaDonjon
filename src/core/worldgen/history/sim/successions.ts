@@ -12,7 +12,7 @@ import { eventId, type Cause, type SimEvent } from "./journal";
 import { tomber, type TravailGuerres } from "./guerres";
 import { AXE_CHOIX, intimeDe, moresAuRang } from "./moeurs";
 import type { MondeSim } from "./monde";
-import { changerDeMaitre, liensDepuis, type TravailPolitique } from "./politique";
+import { changerDeMaitre, liensDepuis, type TravailPolitique, peutDisparaitre } from "./politique";
 import { fonder } from "./revoltes";
 import type { TroneSim } from "./trones";
 
@@ -183,7 +183,7 @@ function unir(state: WorldSimState, e: number, year: number, trone: TroneSim, o:
   if (!state.states[b]?.founded || state.politique.relation[e][b] < 0 || g.suzerain[e] === b || g.suzerain[b] === e) return false;
   if (tirage(o.graine, e, 906) >= UNION) return false;
   // Un État de la carte doit vivre encore au présent : c'est l'autre qui se fond en lui, ou il garde sa couronne sous celle du voisin.
-  const [garde, fondu] = state.states[e].passe ? [b, e] : state.states[b].passe ? [e, b] : [b, -1];
+  const [garde, fondu] = peutDisparaitre(state, e, tp) ? [b, e] : peutDisparaitre(state, b, tp) ? [e, b] : [b, -1];
   const mariage = eventId("succession", m.annee, `${[state.states[e].id, state.states[b].id].sort()[0]}:marriage`);
   o.emit(
     { kind: "succession", year, endYear: null, stateId: state.states[e].id, otherStateId: state.states[b].id, outcome: "union", law: LOIS_DE_SUCCESSION[trone.loi], newLaw: null, reason: "no_heir", siteIds: [] },

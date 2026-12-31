@@ -1,0 +1,126 @@
+import type { AbstractWorld } from "../../../world";
+import type { Simulation } from "../pas";
+import type { Mesure, Verification } from "./banc";
+import { racineAdmise } from "./histoire";
+
+/**
+ * V4-266 (specs/histoire-du-monde.md §34.5) — les sept invariants du présent :
+ * un monde ne doit ni se vider ni se figer. Le banc les juge dans les deux
+ * modes (présent de la carte, présent libre) ; la création d'une partie les
+ * relit avant de livrer un monde au présent libre (`histoireDuMonde.ts`).
+ */
+type Histoire = { world: AbstractWorld; sim: Pick<Simulation, "state" | "journal" | "startYear"> };
+
+export interface InvariantDuPresent {
+  cle: string;
+  libelle: string;
+  min?: number;
+  max?: number;
+  pourcent?: true;
+  mesure: (h: Histoire) => Mesure;
+}
+
+/** Les siècles que des vivants se rappellent, et les années où la carte réglait ses comptes. */
+const DEUX_SIECLES = 200;
+const DERNIERES_ANNEES = 10;
+
+/** Les villes vivantes que tient chaque État vivant. */
+function villesParEtat({ sim }: Histoire): Map<number, number> {
+  const out = new Map<number, number>();
+  sim.state.sites.forEach((s, i) => {
+    const e = sim.state.politique.maitre[i]!;
+    if (s.founded && e >= 0) out.set(e, (out.get(e) ?? 0) + 1);
+  });
+  return out;
+}
+const vivantes = ({ sim }: Histoire): number => sim.state.sites.filter((s) => s.founded).length;
+
+export const INVARIANTS_DU_PRESENT: readonly InvariantDuPresent[] = [
+  {
+    cle: "present_population",
+    libelle: "Population du présent, sur celle de la carte",
+    min: 1 / 3,
+    max: 2.5,
+    mesure: ({ world, sim }) => ({
+      compte: sim.state.population.pop.reduce((a, p, i) => a + (sim.state.sites[i]!.founded ? p : 0), 0),
+      total: world.sites.reduce((a, s) => a + (s.mapPopulation ?? s.settlement.population), 0),
+    }),
+  },
+  {
+    cle: "present_etats",
+    libelle: "États vivants au présent, sur la moitié de ceux de la carte (deux au moins)",
+    min: 1,
+    mesure: (h) => ({ compte: villesParEtat(h).size, total: Math.max(2, h.world.states.length / 2) }),
+  },
+  {
+    cle: "present_etats_par_ville",
+    libelle: "États vivants au présent, par ville vivante",
+    max: 0.2,
+    pourcent: true,
+    // Une poignée de villes ne dit rien du morcellement.
+    mesure: (h) => ({ compte: villesParEtat(h).size, total: vivantes(h) < 50 ? 0 : vivantes(h) }),
+  },
+  {
+    cle: "present_plus_grand_etat",
+    libelle: "Part des villes que tient le plus grand État",
+    max: 0.7,
+    pourcent: true,
+    mesure: (h) => ({ compte: Math.max(0, ...villesParEtat(h).values()), total: vivantes(h) }),
+  },
+  {
+    cle: "present_villes_passees",
+    libelle: "Villes de la carte qui ont changé de maître dans les deux derniers siècles",
+    min: 0.1,
+    max: 0.85,
+    pourcent: true,
+    mesure: ({ world, sim }) => {
+      const carte = new Set(world.sites.map((s) => s.id));
+      const depuis = sim.state.presentYear - DEUX_SIECLES;
+      const passees = sim.state.sites.filter((s, i) => carte.has(s.id) && sim.state.politique.maitres[i]!.some(([annee], k) => k > 0 && annee >= depuis));
+      return { compte: passees.length, total: world.sites.length };
+    },
+  },
+  {
+    cle: "present_ruines",
+    libelle: "Villes en ruine au présent, sur toutes celles qui ont vécu",
+    max: 1 / 3,
+    pourcent: true,
+    mesure: ({ sim }) => {
+      const ruines = sim.state.sites.filter((s, i) => !s.founded && sim.state.population.ruinee[i] !== null).length;
+      return { compte: ruines, total: ruines + sim.state.sites.filter((s) => s.founded).length };
+    },
+  },
+  {
+    cle: "present_sans_reglement",
+    libelle: "Événements de règlement des dix dernières années (sans objet quand la carte dit le présent)",
+    max: 0,
+    mesure: ({ world, sim }) => ({
+      compte: sim.journal.filter((e) => e.cause?.kind === "reglement" && e.year >= sim.state.presentYear - DERNIERES_ANNEES && e.kind !== "road_built" && e.kind !== "road_lost").length,
+      total: world.presentLibre ? 1 : 0,
+    }),
+  },
+  {
+    cle: "present_sans_cause",
+    libelle: "Faits des deux derniers siècles sans cause au journal ; genres en faute",
+    max: 0,
+    pourcent: true,
+    mesure: ({ sim }) => {
+      const recents = sim.journal.filter((e) => e.year >= sim.state.presentYear - DEUX_SIECLES && !racineAdmise(e, sim.startYear));
+      const sans = recents.filter((e) => e.cause === undefined);
+      return { compte: sans.length, total: recents.length, ...(sans.length > 0 ? { detail: [...new Set(sans.map((e) => e.kind))].sort().join(", ") } : {}) };
+    },
+  },
+];
+
+/** Les invariants que ce monde ne tient pas (leurs clés). */
+export function ecartsDuPresent(h: Histoire): string[] {
+  return INVARIANTS_DU_PRESENT.filter(({ mesure, min, max }) => {
+    const { compte, total } = mesure(h);
+    if (total <= 0) return false;
+    const valeur = compte / total;
+    return (min !== undefined && valeur < min) || (max !== undefined && valeur > max);
+  }).map((v) => v.cle);
+}
+
+/** Les mêmes au banc : le pire monde doit les tenir. */
+export const VERIFICATIONS_PRESENT: readonly Verification[] = INVARIANTS_DU_PRESENT.map((v) => ({ ...v, agregat: v.max === undefined ? undefined : "max" }) as Verification);

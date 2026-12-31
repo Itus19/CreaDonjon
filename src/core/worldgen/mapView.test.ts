@@ -110,3 +110,28 @@ describe("smoothPolyline", () => {
     expect(out.slice(0, 2)).toEqual([2.5, 0]);
   });
 });
+
+describe("mapViewOf — un présent libre (V4-266)", () => {
+  // b-2 passe à l'État de b-1 ; b-3 est vide.
+  const autre = world.sites.find((s) => s.id === "b-1")!.stateId;
+  const libre = {
+    ...world,
+    presentLibre: true as const,
+    sites: world.sites.map((s) => (s.id === "b-2" ? { ...s, stateId: autre } : s.id === "b-3" ? { ...s, stateId: null, settlement: { ...s.settlement, population: 0 } } : s)),
+  };
+
+  it("dessine les frontières de l'histoire, et une ville vide en ruine", () => {
+    const vue = mapViewOf(geo, libre, { kind: "all" });
+    expect(new Set(vue.cells.state.filter((e) => e !== null))).toEqual(new Set([autre]));
+    expect(geo.cells.state.some((e) => e !== null && e !== autre)).toBe(true);
+    expect(vue.sites.map((s) => s.id)).toEqual(["b-1", "b-2"]);
+    expect(vue.ruines?.map((r) => r.name)).toEqual(["Gué-Salé"]);
+  });
+
+  it("ne montre au personnage que les ruines qu'il connaît", () => {
+    const vue = (siteIds: string[]) => mapViewOf(geo, libre, { kind: "known", siteIds: new Set(siteIds), stateIds: new Set(), radiusKm: 100 });
+    expect(vue(["b-1"]).ruines).toBeUndefined();
+    expect(JSON.stringify(vue(["b-1"]))).not.toContain("Gué-Salé");
+    expect(vue(["b-1", "b-3"]).ruines).toHaveLength(1);
+  });
+});

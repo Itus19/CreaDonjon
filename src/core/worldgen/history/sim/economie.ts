@@ -419,8 +419,8 @@ export function finishEconomie(state: WorldSimState, emit: Emit): void {
   for (let e = 0; e < state.states.length; e++) ecrireEre(state, e, null, emit);
 }
 
-/** La richesse du présent de chaque ville de la carte vivante, par sa population de la carte (le présent tenu, V3.2-192). */
-export function richessesDuPresent(state: WorldSimState, monde: MondeSim): Record<string, SettlementWealth> {
+/** La richesse du présent de chaque ville de la carte vivante, par sa population : celle de la carte (le présent tenu, V3.2-192), ou celle de l'histoire (V4-266). */
+export function richessesDuPresent(state: WorldSimState, monde: MondeSim, pop: ArrayLike<number> = monde.popCarte): Record<string, SettlementWealth> {
   const vivantes: number[] = [];
   for (let i = 0; i < monde.siteIds.length; i++) if (state.sites[i].founded && !monde.horsCarte[i]) vivantes.push(state.economie.richesse[i]);
   vivantes.sort((a, b) => a - b);
@@ -428,7 +428,7 @@ export function richessesDuPresent(state: WorldSimState, monde: MondeSim): Recor
   const out: Record<string, SettlementWealth> = {};
   for (let i = 0; i < monde.siteIds.length; i++) {
     if (!state.sites[i].founded || monde.horsCarte[i]) continue;
-    out[monde.siteIds[i]] = richesseDuPresent(monde.popCarte[i], state.economie.richesse[i], mediane);
+    out[monde.siteIds[i]] = richesseDuPresent(pop[i], state.economie.richesse[i], mediane);
   }
   return out;
 }

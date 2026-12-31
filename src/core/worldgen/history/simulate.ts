@@ -24,9 +24,10 @@ import { effacementsOf, faitsDesDeuxCamps } from "./memoire";
 import { idOf, toHistoryEvent } from "./sim/journal";
 import { mondeDuTamis, notesDeCause, PLAFOND_PAR_DEFAUT, sift } from "./sim/tamis";
 import type { GenreDeFait, RangDeNotable } from "./sim/faits";
-import { aLaFin, runSimulationParSiecles, type AvancementDuCalcul } from "./sim/pas";
+import { aLaFin, runSimulationParSiecles, type AvancementDuCalcul, type Simulation } from "./sim/pas";
 import { richessesDuPresent } from "./sim/economie";
 import { resumeDeLHistoire } from "./sim/resume";
+import { mondeDuPresent } from "./mondeDuPresent";
 import type { GenreDeBande } from "../bandes";
 import type { Degre, Issue } from "../contestation";
 import type { ReponseAuDemandeur } from "../demandes";
@@ -330,6 +331,8 @@ export interface Chronicle {
   instantane?: SimSnapshot;
   /** V3.2-190 — la richesse du présent de chaque ville de la carte, telle que l'histoire l'a faite (bloc `settlement`, `wealth`). */
   wealth: Record<string, SettlementWealth>;
+  /** V4-266 — au présent libre, le monde tel que l'histoire l'a laissé ; absent, le présent est celui de la carte. */
+  world?: AbstractWorld;
   /**
    * V3.2-191 — les États absents de la carte (du passé, ou nés d'une
    * sécession), pour nommer ce qui les cite. Un royaume disparu garde sa
@@ -449,10 +452,28 @@ export function simulateHistory(world: AbstractWorld, options: HistoryOptions): 
 }
 
 /** V3.2-197 — la même histoire, rendue siècle par siècle (Web Worker, ou fil principal par tranches). */
-export function* simulateHistoryParSiecles(world: AbstractWorld, options: HistoryOptions): Generator<AvancementDuCalcul, Chronicle> {
+export function* simulateHistoryParSiecles(carte: AbstractWorld, options: HistoryOptions): Generator<AvancementDuCalcul, Chronicle> {
+  return chroniqueDe(carte, yield* simulerLHistoire(carte, options), options);
+}
+
+/** Une histoire simulée, et ce qui s'est relevé en chemin. */
+export interface HistoireSimulee {
+  sim: Simulation;
+  releve: ReturnType<typeof releverLesMoeurs> | null;
+}
+
+/** La seule simulation, avant tout récit : le garde-fou du présent libre (V4-266) la juge avant d'en tirer la chronique. */
+export function* simulerLHistoire(carte: AbstractWorld, options: Pick<HistoryOptions, "years" | "instantane">): Generator<AvancementDuCalcul, HistoireSimulee> {
   // V4-362 : au réglage « mobiles », les mœurs des villes se relèvent en chemin, sans rien changer à la simulation.
-  const releve = world.personnes === "mobiles" ? releverLesMoeurs() : null;
-  const sim = yield* runSimulationParSiecles(world, { years: options.years, instantane: options.instantane === true, ...(releve ? { onYear: releve.noter } : {}) });
+  const releve = carte.personnes === "mobiles" ? releverLesMoeurs() : null;
+  const sim = yield* runSimulationParSiecles(carte, { years: options.years, instantane: options.instantane === true, ...(releve ? { onYear: releve.noter } : {}) });
+  return { sim, releve };
+}
+
+/** La chronique d'une histoire déjà simulée : le tamis, puis tout ce qui se tire du journal après coup. */
+export function chroniqueDe(carte: AbstractWorld, { sim: histoire, releve }: HistoireSimulee, options: Pick<HistoryOptions, "plafond"> = {}): Chronicle {
+  // V4-266 : au présent libre, tout ce qui suit lit le monde que l'histoire a produit, pas celui de la carte.
+  const { world, sim } = carte.presentLibre ? mondeDuPresent(carte, histoire) : { world: carte, sim: histoire };
   const presentYear = world.presentYear;
   // V4-37 — la langue de chaque peuple, et les noms que des villes ont perdus avec leur maître.
   const langues = languesDuMonde(world);
@@ -489,7 +510,8 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
   });
 
   const pastStates = sim.state.states
-    .filter((s) => s.passe)
+    // V4-266 : un État de la carte que l'histoire n'a jamais fait naître n'est pas un royaume disparu.
+    .filter((s) => s.passe && !(world.presentLibre && s.naissance === null && s.capitales.length === 0))
     .map((s) => ({
       id: s.id,
       name: s.name,
@@ -524,7 +546,8 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
     legends,
     climate,
     summary: { ...resume, figures: figures.map(figureEnResume), legends: legends.map(legendeEnResume), artefacts: artefacts.map(artefactEnResume), mages, places: places.map(lieuEnResume), ...(releve ? { seats: figures.flatMap((f) => (f.siege ? [siegeEnResume(f.id, f.siege)] : [])) } : {}), accounts, erased, tongues: [...langues], oldNames: renommages.map((r) => [r.siteId, r.year, r.from]) },
-    wealth: richessesDuPresent(sim.state, sim.monde),
+    wealth: richessesDuPresent(sim.state, sim.monde, world.presentLibre ? sim.state.population.pop : undefined),
+    ...(world.presentLibre ? { world } : {}),
     pastStates,
     artefacts,
     ...(sim.instantane ? { instantane: versInstantane(sim.instantane) } : {}),
