@@ -96,6 +96,12 @@ Deux formes ont été esquissées. **A, retenue** : les marches à la suite, une
 
 Éléments du catalogue réutilisés : `Section`, `Choix`, `Dropdown`, `FriseDuCalcul`, `PeuplesDeLaCarte`, `MondeNeuf`, `SectionTemps`. Élément nouveau : la frise des marches et la ligne de domaine (une source parmi deux ou trois, une marque « maison »), à ajouter au catalogue par V4-422.
 
+Retouches demandées par l'auteur le 31 décembre, portées dans l'esquisse et à suivre par V4-422 :
+
+- **Aucun cercle à cocher natif.** Un choix parmi plusieurs est une carte cliquable (bord et losange d'accent pour celle qui est prise), en grille qui passe à la ligne.
+- **La marche 4 explique.** Chaque réglage du socle montre ses options côte à côte, chacune avec sa phrase, et sous elles une ligne « En jeu : » qui donne un exemple concret du cran choisi. Les réglages sont rangés en trois groupes (le pouvoir, la société, les échanges et les idées). En tête : « Tout simple », « Tout vivant », et une jauge qui dit combien sont vivants et ce que cela coûte au calcul de l'histoire.
+- **Rien ne dépasse** : une rangée de choix passe à la ligne dans sa colonne (la guilde a cinq options).
+
 Le volet « Réglages » en cours de partie lit le même registre : il montre ce qui se change en jeu, et en lecture seule ce qui est fixé.
 
 ## 8. Ce que la spec ne tranche pas
