@@ -388,6 +388,11 @@ export function blocDeLaVue(lieu: LieuDAventure, c: ContenuDuLieu): TextBlockDat
   return paragraphe("vue", `${GABARITS[lieu.genre].vue}${c.inscriptions ? ` Les inscriptions sont ${dansSaLangue(c.inscriptions)}.` : ""}`);
 }
 
+/** V5-45 — la vue d'un lieu, avec ce qu'on y remarque en plus. */
+export function avecUnePhrase(vue: TextBlockData, phrase: string): TextBlockData {
+  return { ...vue, segments: [...vue.segments, ...paragraphe("vue-2", phrase).segments] };
+}
+
 /** L'identifiant d'une pièce, tiré de son nom. */
 export const identifiant = (nom: string) => nom.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
 

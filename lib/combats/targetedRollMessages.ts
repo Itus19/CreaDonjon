@@ -16,6 +16,7 @@ export const TARGETED_ROLL_MESSAGES: Record<TargetedRollErrorReason, { status: n
   wild_shape_no_spell: { status: 409, error: "Sous Forme sauvage, pas de sort : il faut d'abord reprendre sa forme." },
   wild_shape_costly_material: { status: 409, error: "Même avec Sorts de bête, un sort à composante coûteuse ou consumée ne se lance pas sous forme de Bête." },
   armor_untrained: { status: 409, error: "Une armure portée sans formation empêche de lancer des sorts : il faut d'abord la retirer." },
+  item_not_mastered: { status: 409, error: "L'objet n'a pas répondu : le jet d'activation est raté, et l'usage est dépensé." },
   mouth_not_free: { status: 409, error: "Dans une zone de Silence, un sort à composante verbale ne peut pas être lancé." },
   not_a_weapon: { status: 400, error: "Cet objet n'est pas une arme." },
   item_not_found: { status: 404, error: "Objet ou sort introuvable sur la fiche." },

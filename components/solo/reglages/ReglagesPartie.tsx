@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import Interrupteur from "@/components/rules/Interrupteur";
 import Choix from "./Choix";
+import ReglageHarmonisation from "@/components/rules/ReglageHarmonisation";
 import CranDuRecit from "./CranDuRecit";
 import ReglagesDeLaPlume from "./ReglagesDeLaPlume";
 import {
@@ -24,7 +25,7 @@ import type { CampaignTableSettings, CampaignTableSettingsPatch } from "@/src/co
 /** Ce que l'écran règle : tout ce qui se change aussi en cours de partie (V3.2-105). */
 export type ValeursReglagesPartie = Pick<
   CampaignTableSettings,
-  "recit" | "solo_show_outcome" | "solo_permadeath" | "solo_hunger_thirst" | "solo_lifestyle" | "solo_costly_components" | "solo_intrigue_density" | "solo_destiny" | "solo_road_danger"
+  "recit" | "solo_show_outcome" | "solo_permadeath" | "solo_hunger_thirst" | "solo_lifestyle" | "solo_costly_components" | "solo_intrigue_density" | "solo_destiny" | "solo_road_danger" | "harmonisation"
 >;
 
 /**
@@ -55,6 +56,7 @@ export default function ReglagesPartie({
   avant?: ReactNode;
 }) {
   const t = useTranslations("partie");
+  const tl = useTranslations("liens.reglage");
   const { recit } = valeurs;
   const [registre, setRegistre] = useState(recit.registre);
 
@@ -140,6 +142,11 @@ export default function ReglagesPartie({
           aide={valeurs.solo_costly_components ? t("magie.composantesActives") : t("magie.composantesCoupees")}
         />
         <p className="text-xs text-ink-muted">{t("magie.toujours")}</p>
+      </Section>
+
+      {/* V5-51 — combien d'objets se lient, et ce que demande un lien. */}
+      <Section titre={tl("titre")} aide={tl("aide")}>
+        <ReglageHarmonisation valeur={valeurs.harmonisation} occupe={occupe} onChange={(harmonisation) => onChange({ harmonisation })} />
       </Section>
 
       {/* V3.2-113 — densité d'intrigues et destinée : valent dès la semaine suivante, sans supprimer d'intrigue en cours. */}

@@ -220,10 +220,11 @@ export function gardeLesInconnus(avant: InventoryBlockData, apres: InventoryBloc
     items: apres.items.map((i) => {
       const a = inconnues.get(i.id);
       if (!a || !estNonIdentifie(i)) return i;
-      const { equipped, attuned, ...reste } = i;
+      const { equipped, attuned, bonding, ...reste } = i;
       void equipped;
       void attuned;
-      return { ...reste, ...(a.equipped !== undefined ? { equipped: a.equipped } : {}), ...(a.attuned !== undefined ? { attuned: a.attuned } : {}) } as InventoryItem;
+      void bonding;
+      return { ...reste, ...(a.equipped !== undefined ? { equipped: a.equipped } : {}), ...(a.attuned !== undefined ? { attuned: a.attuned } : {}), ...(a.bonding ? { bonding: a.bonding } : {}) } as InventoryItem;
     }),
   };
 }

@@ -95,12 +95,15 @@ import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import { getRuntimeState as getRuntimeStateRow } from "@/src/server/repos/runtimeState";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import { magieDuMonde } from "@/src/core/rules/profil";
+import { harmonisationDeLaPartie, type Harmonisation } from "@/src/core/rules/harmonisation";
+import type { EpreuveDActivation } from "@/src/core/rules/prerequisPratiques";
+import { nouerAuRepos } from "@/src/server/services/liensDesObjets";
 import { donsDansCeMonde } from "@/src/core/rules/reglagesDeNaissance";
 import { ressourceQuiCanalise } from "@/src/core/rules/magie";
 import type { LieuDeMagie } from "@/src/core/rules/lieuxDeMagie";
 import { surPlace } from "@/src/server/services/lieuxDeMagie";
 import { heuresDesRecettes, lireLeSort, nombresDeLaRecette, recetteDuSort, type SortDuRuleset } from "@/src/core/rules/recettes";
-import { getCampaignById, getCampaignTableSettingsRaw, listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { getCampaignById, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { lanceurSousSilence } from "@/src/server/services/silenceAuLancer";
 import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 import { insertDiceRoll, type DiceRollAttribution } from "@/src/server/repos/diceRolls";
@@ -274,6 +277,8 @@ export interface CharacterActionContext {
   speciesKey?: string;
   /** V5-20 : les compétences du ruleset sans classes et leur lecture pour cette entité ; absent avec un ruleset à classes. */
   competences?: { catalogue: CatalogueDeCompetences; lecteur: LecteurDeCompetences; /** V5-25 : ses dons et ses tares. */ dons: DonsPortes; /** V5-48 : les heures de ses langues, par clé de langue. */ langues?: Record<string, number>; /** V5-32 : la magie vient du monde, elle se paie en points ; et ses heures d'étude, par clé de sort. */ magie?: { recettes: Record<string, number>; /** V5-36 : le lieu où elle se trouve, une fois lu (`surPlace`) ; `null` : un lieu ordinaire. */ lieu?: LieuDeMagie | null } };
+  /** V5-51 : l'harmonisation que joue la partie (son réglage, sinon le défaut des règles) ; hors campagne, un lien se noue aussitôt. */
+  harmonisation: Harmonisation;
   /** V5-20 : le jour de l'horloge de la scène, en solo : la journée où comptent les heures de pratique. */
   jourDeJeu?: number;
   /** V4-183 : les langues du personnage (clés du SRD : espèce, règle générale, choix), pour l'Influence. */
@@ -381,17 +386,19 @@ export async function resolveCharacterActionContext(
 
   const dexScore = characterData.abilities.base.dex;
   const catalogue = assembled.ruleset.competences;
-  // V5-30 : d'où vient la magie de cette partie. Une lecture de plus, seulement quand une compétence du ruleset tient une réserve.
-  const reglages = campaignId && catalogue?.some((c) => c.roles?.includes("channeling")) ? parseTableSettings(await getCampaignTableSettingsRaw(supabase, campaignId)) : null;
-  const magie = reglages !== null && magieDuMonde(reglages.sources);
+  // V5-30 : d'où vient la magie de cette partie.
+  const reglages = campaign ? parseTableSettings(campaign.table_settings) : null;
+  const magie = reglages !== null && catalogue?.some((c) => c.roles?.includes("channeling")) === true && magieDuMonde(reglages.sources);
+  // V5-51 : lu avec la campagne, aucune requête de plus.
+  const harmonisation = harmonisationDeLaPartie(reglages?.harmonisation, catalogue !== undefined);
   // V5-37 : ce que le monde ferme à cette personne se lit comme une tare de plus.
-  const dons = catalogue && magie ? donsDansCeMonde(catalogue, assembled.ruleset.dons ?? [], reglages.birth.channeling) : (assembled.ruleset.dons ?? []);
+  const dons = catalogue && magie && reglages ? donsDansCeMonde(catalogue, assembled.ruleset.dons ?? [], reglages.birth.channeling) : (assembled.ruleset.dons ?? []);
   // V5-21 : sans classe, l'esquive n'entre pas dans l'armure ; la fiche l'ajoute par-dessus.
   const dexMod = catalogue ? 0 : Math.floor((dexScore - 10) / 2);
   const equippedItems: EquippedItem[] = (inventoryData?.items ?? []).map((item) => {
     const ref = itemRef(item);
     const artefact = ref?.kind === "entity" ? artefacts[ref.id] : undefined;
-    if (artefact) return effetsDeLObjet({ id: item.id, label: artefact.name, equipped: item.equipped ?? false, attuned: item.attuned ?? false }, artefact.data);
+    if (artefact) return effetsDeLObjet({ id: item.id, label: artefact.name, equipped: item.equipped ?? false, attuned: item.attuned ?? false }, harmonisation.limit === "none" ? { ...artefact.data, requires_attunement: false } : artefact.data);
     // V4-59 (ADR 0157) : la fiche qui dit ce que fait l'objet — la fiche magique posée sur sa base, sinon la sienne.
     const cleMagique = item.magic?.kind === "rule" ? item.magic.key : ref?.kind === "rule" ? ref.key : null;
     // V4-189 : en mithral, l'armure perd sa Force minimale et son désavantage en Discrétion.
@@ -404,7 +411,10 @@ export async function resolveCharacterActionContext(
     const label = itemLabel(item, ruleNameByKey);
     const source = `item:${item.id}`;
     const assemble = objetAssemble(item, { source, label, arme: ref?.kind === "rule" ? (weaponByKey[ref.key] ?? null) : null, armure: armor !== null });
-    const lien = charges?.requiresAttunement === true || magie?.requiresAttunement === true || assemble?.equipement.requiresAttunement === true;
+    // V5-51 : à `none`, aucun objet ne demande de lien.
+    const lien = harmonisation.limit !== "none" && (charges?.requiresAttunement === true || magie?.requiresAttunement === true || assemble?.equipement.requiresAttunement === true);
+    const { requiresAttunement: demandeUnLien, ...assembleSansLien } = assemble?.equipement ?? {};
+    void demandeUnLien;
     return {
       key: item.id,
       label,
@@ -415,7 +425,9 @@ export async function resolveCharacterActionContext(
         // V4-184 : et aux jets d'attaque de l'arme (« avec cette arme »).
         ...(item.corrosion && !armor ? [modificateurDeRouille(item.corrosion, source, label)] : []),
         // V4-59 : +1 à la CA, résistance au feu, +1 aux jets « avec cette arme » (couche 6, comptés si l'objet est actif).
-        ...leMeilleurSeul([...(assemble?.modifiers ?? []), ...(magie ? resolveDeclaredModifiers(magie.modifiers, source, label, 6) : [])], () => true),
+        // V5-51 : un bonus de facture qui demande un niveau se départage au jet (`rollBonus`), une fois ce niveau jugé.
+        ...(assemble?.modifiers ?? []).filter((m) => m.demande !== undefined),
+        ...leMeilleurSeul([...(assemble?.modifiers ?? []).filter((m) => m.demande === undefined), ...(magie ? resolveDeclaredModifiers(magie.modifiers, source, label, 6) : [])], () => true),
       ],
       // V3.1-155 : la CA sans armure (Barbare, Moine) dépend de ce que le personnage porte.
       ...(armor ? { armorCategory: armor.category } : {}),
@@ -425,7 +437,7 @@ export async function resolveCharacterActionContext(
       ...(armor?.stealthDisadvantage ? { stealthDisadvantage: true } : {}),
       ...(charges && charges.resources.length > 0 ? { resources: charges.resources.map((r) => ({ ...r, key: cleChargesObjet(item.id, r.key) })) } : {}),
       // V4-402 : les sorts enclos et les déclencheurs de ses propriétés.
-      ...(assemble?.equipement ?? {}),
+      ...assembleSansLien,
       ...(lien ? { requiresAttunement: true, attuned: item.attuned ?? false } : {}),
       // V4-197 (Carte stellaire) : un objet fabriqué tenu en main garde les sorts qu'il accorde.
       ...fabriqueTenu(item),
@@ -519,6 +531,7 @@ export async function resolveCharacterActionContext(
       classes: assembled.ruleset.classes,
       features: { ...assembled.ruleset.features, ...choiceFeatures },
       characterRules: assembled.ruleset.characterRules,
+      harmonisation,
       ...(catalogue ? { competences: catalogue, dons, ...(magie ? { magieDuMonde: true as const } : {}) } : {}),
       // V4-90 : les outils choisis (Doué, historique au choix) comptent avec les maîtrises fixes ; V4-345 : ceux qu'on lui a appris en jeu aussi.
       proficiencyKeys: [...assembled.proficiencies.map((p) => p.key), ...grantedChoices.tools.map((t) => t.key), ...(scene?.etudes?.[entityId]?.outils ?? [])],
@@ -564,6 +577,7 @@ export async function resolveCharacterActionContext(
     contenances,
     costByKey,
     hitDiceTotals,
+    harmonisation,
     openChoices: grantedChoices.open,
     resolveChoicesWith: (choices) => resolveCharacterChoices(supabase, rulesetId, assembled, choices, characterLevel, classLevels, autresAptitudes, spellbookKeys(spellcastingData)),
     remainingChoices: assembled.remainingChoices,
@@ -645,6 +659,20 @@ export async function recordRoll(
     rolledBy: "player",
     attribution: roll.attribution,
   });
+}
+
+/** V5-51 : le jet d'activation d'un objet, lancé et journalisé par le serveur. */
+export async function reussirLActivation(supabase: TypedClient, p: { ctx: Pick<CharacterActionContext, "campaignId" | "entityId" | "entityName">; epreuve: EpreuveDActivation; objet: string }): Promise<boolean> {
+  const jet = resolveCheckRoll({ modifier: p.epreuve.bonus, advantage: "normal" }, serverRng);
+  await recordRoll(supabase, p.ctx.campaignId, {
+    expression: jet.expression,
+    ast: jet.ast,
+    context: { mod: p.epreuve.bonus },
+    result: jet.total,
+    attribution: { entityId: p.ctx.entityId, kind: "check", naturalD20: naturalD20FromTrace(jet.trace) },
+    detail: { who: p.ctx.entityName, what: `Activer ${p.objet} : ${p.epreuve.competence} (DD ${p.epreuve.dc})`, trace: jet.trace },
+  });
+  return jet.total >= p.epreuve.dc;
 }
 
 export type ActionErrorReason = "not_found" | "item_not_found" | "not_a_weapon" | "not_a_spellcaster";
@@ -1095,7 +1123,7 @@ export async function castSpell(
      */
     interventionDivine?: boolean;
   }
-): Promise<CastSpellOutcome | MetamagicRefusal | { error: ActionErrorReason | "no_slot_available" | "no_free_cast" | "wild_shape_no_spell" | "wild_shape_costly_material" | "mouth_not_free" | "armor_untrained" | RefusIntervention }> {
+): Promise<CastSpellOutcome | MetamagicRefusal | { error: ActionErrorReason | "no_slot_available" | "no_free_cast" | "item_not_mastered" | "wild_shape_no_spell" | "wild_shape_costly_material" | "mouth_not_free" | "armor_untrained" | RefusIntervention }> {
   const lu = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!lu) return { error: "not_found" };
   // V4-171 : l'Intervention divine lance un sort de clerc même non préparé ; elle est vérifiée plus bas, sur la fiche du sort.
@@ -1167,6 +1195,14 @@ export async function castSpell(
       })
     : { gratuit: false, ressource: null };
   if (params.freeCastMode === "only" && !params.free && !gratuit.gratuit) return { error: "no_free_cast" };
+  // V5-51 : sans classes, le sort qu'un objet enferme ne répond pas à qui ne connaît ni les Arcanes ni son élément.
+  if (accorde?.epreuve && (gratuit.gratuit || niveauDuSort === 0) && !(await reussirLActivation(supabase, { ctx, epreuve: accorde.epreuve, objet: accorde.label }))) {
+    if (runtimeAvant && gratuit.ressource) {
+      const patch = { resources: { ...runtimeAvant.resources, [gratuit.ressource]: (runtimeAvant.resources[gratuit.ressource] ?? 0) + 1 } };
+      await applyRuntimeStateChange(supabase, { entityId: params.entityId, campaignId: params.campaignId, patch, note: `${accorde.label} n'a pas répondu`, actor: "player", actorUserId: params.actorUserId });
+    }
+    return { error: "item_not_mastered" };
+  }
   // V4-134 — la Métamagie : connue, applicable, permise et payable, avant tout dé et tout emplacement.
   const metamagie = await lireMetamagie(supabase, { ctx, params, resolved, casting: casting?.success ? casting.data : null });
   if (metamagie && "error" in metamagie) return metamagie;
@@ -1541,6 +1577,8 @@ export function availableSlotsAt(ctx: CharacterActionContext, slotLevel: number)
 export interface RestOutcome {
   hpHealed: number;
   hitDiceSpent: Record<string, number>;
+  /** V5-51 : les liens que ce repos a noués, en clair. */
+  liens?: string[];
 }
 
 /**
@@ -1795,8 +1833,9 @@ export async function takeShortRest(
   }
   // V3.1-130 : un repos fait tomber les effets « jusqu'au repos » du personnage et décompte les autres.
   if (params.campaignId) await expireOwnEffectsAtRest(supabase, { entityId: params.entityId, campaignId: params.campaignId, rest: "short", actorUserId: params.actorUserId });
+  const liens = await liensAuRepos(supabase, ctx, "short", params.actorUserId);
 
-  return { hpHealed, hitDiceSpent: params.hitDiceSpent, ...(slotsRecovered ? { slotsRecovered } : {}), ...(pointsRestaures > 0 ? { sorceryPointsRecovered: pointsRestaures } : {}) };
+  return { hpHealed, hitDiceSpent: params.hitDiceSpent, ...(liens.length > 0 ? { liens } : {}), ...(slotsRecovered ? { slotsRecovered } : {}), ...(pointsRestaures > 0 ? { sorceryPointsRecovered: pointsRestaures } : {}) };
 }
 
 /** Repos long : PV au maximum, moitie des des de vie recuperee, ressources et emplacements restaures, epuisement -1. */
@@ -1806,7 +1845,7 @@ export async function takeLongRest(
   /** `retireEpuisement: false` : la soif n'est pas compensée (V3.2-106, `survival.ts`), le repos garde l'Épuisement. */
   /** `ctx` (V3.2-274) : la fiche déjà calculée par le tour solo, comme pour `takeShortRest`. */
   params: { entityId: string; campaignId: string | null; actorUserId: string; locale: Locale; advanceClock?: boolean; retireEpuisement?: boolean; ctx?: CharacterActionContext }
-): Promise<{ ok: true } | { error: ActionErrorReason }> {
+): Promise<{ ok: true; liens?: string[] } | { error: ActionErrorReason }> {
   const ctx = params.ctx ?? (await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale));
   if (!ctx) return { error: "not_found" };
 
@@ -1893,8 +1932,13 @@ export async function takeLongRest(
   }
   // V3.1-130 : un repos fait tomber les effets « jusqu'au repos » du personnage et décompte les autres.
   if (params.campaignId) await expireOwnEffectsAtRest(supabase, { entityId: params.entityId, campaignId: params.campaignId, rest: "long", actorUserId: params.actorUserId });
-  return { ok: true };
+  const liens = await liensAuRepos(supabase, ctx, "long", params.actorUserId);
+  return { ok: true, ...(liens.length > 0 ? { liens } : {}) };
 }
+
+/** V5-51 : les liens voulus depuis le dernier repos se nouent. */
+const liensAuRepos = (supabase: TypedClient, ctx: CharacterActionContext, repos: "short" | "long", actorUserId: string): Promise<string[]> =>
+  nouerAuRepos(supabase, { entityId: ctx.entityId, campaignId: ctx.campaignId, actorUserId, repos, harmonisation: ctx.harmonisation, sac: ctx.inventoryData, nomDe: (i) => itemLabel(i, ctx.ruleNameByKey) });
 
 export type ApplyLevelUpError =
   | "not_found"

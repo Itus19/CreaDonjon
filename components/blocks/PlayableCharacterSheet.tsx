@@ -210,7 +210,7 @@ export default function PlayableCharacterSheet({
     currencySystem,
     equippedItems,
     objetsMagiques,
-  } = useCharacterSheetContext(worldSlug, character, inventory, spellcasting, effetsPortes);
+  } = useCharacterSheetContext(worldSlug, character, inventory, spellcasting, effetsPortes, remote?.sheet.attunementSlots === null);
   const t = useTranslations("creation");
   const aRappeler = rulesetPret ? choixOuverts(remainingChoices, openChoices, character.choices) : [];
 
@@ -932,7 +932,8 @@ export default function PlayableCharacterSheet({
                 server={{ entityId, campaignId, onBlockRefreshed }}
                 monnaieLectureSeule={!commandes.currency}
                 currencySystem={currencySystem}
-                harmonisables={new Set(equippedItems.filter((e) => e.requiresAttunement).map((e) => e.key))}
+                harmonisables={remote?.sheet.attunementSlots === null ? undefined : new Set(equippedItems.filter((e) => e.requiresAttunement).map((e) => e.key))}
+                liens={remote ? { limite: remote.sheet.attunementSlots, temps: remote.sheet.attunementBond ?? "short_rest" } : undefined}
                 objetsMagiques={objetsMagiques}
                 mjDe={isWorldAdmin && !apercu ? (character.given_name?.trim() || tIdentification("cePersonnage")) : undefined}
               />

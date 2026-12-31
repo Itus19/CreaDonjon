@@ -59,9 +59,9 @@ export function lireLaCleDAssemblage(cle: string): { base: string; pieces: strin
 
 // --- Les nombres de la base, pour les formules des fiches --------------------
 
-const CRANS_DE_PUISSANCE: readonly number[] = [0, 0.125, 0.25, 0.5, ...Array.from({ length: 30 }, (_, i) => i + 1)];
+export const CRANS_DE_PUISSANCE: readonly number[] = [0, 0.125, 0.25, 0.5, ...Array.from({ length: 30 }, (_, i) => i + 1)];
 /** Les PX du SRD par facteur de puissance, dans l'ordre des crans. */
-const PX: readonly number[] = [
+export const PX: readonly number[] = [
   10, 25, 50, 100, 200, 450, 700, 1100, 1800, 2300, 2900, 3900, 5000, 5900, 7200, 8400, 10000, 11500, 13000, 15000, 18000, 20000, 22000, 25000, 33000, 41000, 50000, 62000, 75000, 90000, 105000, 120000, 135000, 155000,
 ];
 const cranDe = (fp: number): number => Math.max(0, CRANS_DE_PUISSANCE.findLastIndex((c) => c <= fp));
@@ -99,7 +99,7 @@ function chiffrer(f: FormulaNode, n: Nombres): FormulaNode {
 const estFormule = (x: object): x is FormulaNode => "op" in x && ["num", "ref", "dice", "add", "sub", "mul", "div", "min", "max", "floor", "ceil", "round"].includes(String(x.op));
 
 /** « 10 (3d6) », « 13 » : comme le SRD écrit un nombre. */
-function enTexte(f: FormulaNode): string {
+export function enTexte(f: FormulaNode): string {
   const d = degatsDeFormule(f, "");
   if (!d) return "";
   if (d.count === 0) return String(d.bonus);
@@ -118,7 +118,7 @@ function remplir<T>(x: T, n: Nombres): T {
 
 // --- Les attaques et les sauvegardes -----------------------------------------
 
-const signe = (v: number): string => (v < 0 ? `−${-v}` : `+${v}`);
+export const signe = (v: number): string => (v < 0 ? `−${-v}` : `+${v}`);
 
 function avecDd(e: EffectNode, plus: number): EffectNode {
   return plus !== 0 && e.action === "saving_throw" && e.dc.op === "num" ? { ...e, dc: num(e.dc.value + plus) } : e;

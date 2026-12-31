@@ -234,6 +234,7 @@ import { endCombat, orderParticipants, patchCombatParticipant } from "@/src/serv
 import { apresLeCombatDuDonjon } from "@/src/server/services/donjon";
 import { apresLeCombatDeLaBande } from "@/src/server/services/bandes";
 import { apresLeCombatDeLaMenace } from "@/src/server/services/menaces";
+import { apresLeCombatDeLUnique } from "@/src/server/services/uniquesEnJeu";
 import { apresLeCombatDesBetes } from "@/src/server/services/traque";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { rattrapeursPossibles, reglesDeChute } from "@/src/server/services/chuteAZero";
@@ -8139,6 +8140,16 @@ async function jouerTourDesPnjSansSelles(
     } catch (e) {
       // Le combat est déjà clos : la menace garde son étape.
       console.error("Combat contre une menace sans suite", e);
+    }
+  }
+  // V5-45 : une créature unique tuée ne revient pas.
+  if (fini && scene.uniques) {
+    try {
+      const morts = new Set(lignes.filter((l) => l.entity_id !== null && (pv.get(l.id) ?? 0) <= 0).map((l) => l.entity_id!));
+      faits.push(...(await apresLeCombatDeLUnique(supabase, { campaignId: params.campaignId, callerId: params.callerId, scene, morts })));
+    } catch (e) {
+      // Le combat est déjà clos : on pourrait la recroiser.
+      console.error("Mort d'une créature unique non retenue", e);
     }
   }
   // V4-359 : dans un niveau de donjon, ce qui est mort n'y vit plus, et ce qui a fui s'en souvient.

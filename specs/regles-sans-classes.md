@@ -203,6 +203,7 @@ Posé par V5-47 (`src/core/rules/pnjSansClasse.ts`, `src/server/services/viesDes
 - **Réglé au banc** (V5-24, `docs/audit/2026-12-31-banc-de-combats.md`) : entre égaux en armes, 45 à 59 % des coups touchent et un duel dure 4 à 6 rounds. Une personne sans armure est touchée bien plus souvent.
 - **Sauvegardes** : `d20 + compétence de fond`.
 - **Port d'armure** : paliers 2, 5, 8 pour porter sans malus l'armure légère, intermédiaire, lourde.
+- **Les prérequis d'un objet** (facture, arme lourde, charges, classe réservée) se lisent sur les compétences : `butin-procedural.md` §13.
 
 **Les monstres du SRD servent tels quels.** Leurs sauvegardes se rabattent à la lecture : Force sur Puissance, Dextérité sur Réflexes, Constitution sur Vigueur, la meilleure d'Intelligence, Sagesse, Charisme sur Volonté.
 
@@ -358,7 +359,7 @@ Ils s'inscrivent au **registre** de V4-417, dans les domaines de `specs/debut-de
   Codé par V5-44 : la clé d'une créature assemblée est sa recette, sa fiche se refait à chaque lecture.
 - **Où elle naît** (V5-46) : la fiche d'un gabarit ou d'un trait dit les terres où il vient souvent (`often`), seulement (`only`) ou jamais (`never`). Une terre maudite n'a jamais de créature sacrée. La créature assemblée tient dans le budget de PX de la rencontre qu'elle remplace.
 - **Son âge** (V5-46) : le bloc vaut pour l'âge adulte ; chaque niveau gagné ensuite donne +1 à l'attaque, aux sauvegardes et au DD, 15 % de points de vie et de dés de souffle *(à régler)*.
-- **L'unique** : une grammaire de corps (parties, matière, attaque, faiblesse) tirée une fois, avec un nom ; c'est la pièce la plus lourde.
+- **L'unique** : une grammaire de corps (parties, matière, attaque, faiblesse) tirée une fois, avec un nom. Codé par V5-45, spec `specs/creatures-uniques.md` ; ses tables vivent dans le code, dans tous les jeux de règles.
 
 ## 10. Ce que la spec ne tranche pas
 
