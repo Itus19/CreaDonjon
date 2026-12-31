@@ -1,4 +1,4 @@
-# ☐ V5-2 — Une base neuve se monte sans retouche : deux migrations portent le même numéro · `S` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V5-2 — Une base neuve se monte sans retouche : deux migrations portent le même numéro · `S` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [01-la-base-sur-le-poste](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md) · Ancien numéro : V3.2-247, puis V4-10
 
@@ -11,10 +11,10 @@ Thème : [01-la-base-sur-le-poste](00-contexte.md) · Index : [BACKLOG_V5.md](..
 **Sous-tâches Haiku** : lancer les vérifications et résumer.
 
 **Critères d'acceptation**
-- [ ] Sur une base locale vide, `supabase db reset` applique toutes les migrations sans intervention.
-- [ ] Un test échoue si deux migrations partagent un numéro.
-- [ ] La base en ligne n'est pas touchée.
+- [x] Sur une base locale vide, `supabase db reset` applique toutes les migrations sans intervention.
+- [x] Un test échoue si deux migrations partagent un numéro.
+- [x] La base en ligne n'est pas touchée.
 
 **Dépend de.** Rien.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.** Déjà réglé par V3.2-265 : la seconde migration s'appelle `20261108120001_player_save_requests.sql`, et `src/server/testUtils/migrationsNumerotees.test.ts` échoue si deux fichiers partagent un numéro. Vérifié le 31 décembre 2026 avec V5-1 : les 211 migrations passent d'une traite sur une base vide, sous Linux et sous Windows avec `psql`, et par `supabase db reset` sur une base locale neuve. La base en ligne n'a pas été touchée.
