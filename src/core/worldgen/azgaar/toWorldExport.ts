@@ -7,6 +7,7 @@ import { avecLesEspeces } from "./especesDesPeuples";
 import { avecLesReglages, type ReglagesDuMonde } from "../reglagesDuMonde";
 import type { EspeceDePeuple } from "../longevite";
 import type { AbstractWorld } from "../world";
+import type { SortDuMonde } from "../sortsDeLaVille";
 import type { Chronicle } from "../history/simulate";
 import { azgaarToMapGeometry } from "./geometry";
 import { WORLD_AGE_MAX, WORLD_AGE_MIN } from "./bornes";
@@ -54,7 +55,7 @@ export function historyYears(presentYear: number, anchorStartYears: readonly num
  * V3.2-184 : `years`, l'âge du monde choisi sur l'écran « Nouvelle partie ».
  */
 /** V4-41 : `especes`, l'espèce choisie pour chaque peuple (`c-1`…). */
-export type OptionsDeCarte = { years?: number; instantane?: boolean; especes?: Record<string, EspeceDePeuple>; /** V4-277 : ce que l'histoire simule. */ reglages?: ReglagesDuMonde; /** V4-266 : la carte vient de l'app, son présent peut sortir de l'histoire (ADR 0214). Jamais pour une carte importée. */ presentLibre?: boolean };
+export type OptionsDeCarte = { years?: number; instantane?: boolean; especes?: Record<string, EspeceDePeuple>; /** V5-38 : les sorts que l'histoire peut trouver. */ sorts?: readonly SortDuMonde[]; /** V4-277 : ce que l'histoire simule. */ reglages?: ReglagesDuMonde; /** V4-266 : la carte vient de l'app, son présent peut sortir de l'histoire (ADR 0214). Jamais pour une carte importée. */ presentLibre?: boolean };
 export type ExportDeCarte = { data: WorldExport; summary: AzgaarWorldSummary; instantane?: SimSnapshot };
 
 export function azgaarFileToWorldExport(json: unknown, options: OptionsDeCarte = {}): ExportDeCarte {
@@ -66,7 +67,7 @@ export function* azgaarFileToWorldExportParSiecles(json: unknown, options: Optio
   const parsed = zAzgaarExport.safeParse(json);
   if (!parsed.success) throw new Error("Ce fichier n'est pas une carte Azgaar lisible : exportez-la au format JSON « Complet ».");
   const lue = avecLesReglages(avecLesEspeces(azgaarToAbstractWorld(parsed.data), options.especes), options.reglages);
-  const carte: AbstractWorld = options.presentLibre === true ? { ...lue, presentLibre: true } : lue;
+  const carte: AbstractWorld = { ...lue, ...(options.presentLibre === true ? { presentLibre: true } : {}), ...(options.sorts && options.sorts.length > 0 ? { sorts: [...options.sorts] } : {}) };
   const { world, chronicle, present } = yield* histoireDuMonde(carte, { years: historyYears(carte.presentYear, carte.anchors.map((a) => a.startYear), options.years), instantane: options.instantane === true });
   const name = parsed.data.info.mapName?.trim() || "Monde Azgaar";
   const data = worldToExport(world, { name, chronicle, geometry: azgaarToMapGeometry(json, carte, villesPlacees(world, chronicle)) });

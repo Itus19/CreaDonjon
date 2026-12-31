@@ -217,3 +217,33 @@ describe("les inscriptions d'un lieu (V4-383)", () => {
     expect((await dire(devant("c-vrie"), "Je lis les inscriptions.")).faits).toEqual([]);
   });
 });
+
+describe("les sorts perdus et ceux d'ici (V5-38)", () => {
+  const magique = { ...resume, places: [lieuEnResume(ruine)], present: { ...resume.present!, spells: { found: [["boule", "Boule d'Ael", 5, 640, "h-1", "Edmira"]], towns: [], ruins: [["h-1", [0]]] } as NonNullable<NonNullable<typeof resume.present>["spells"]> } };
+  const GRIMOIRE = () => blocDesRestes(contenuDuLieu(ruine, monde, magique), new Map()).items.find((i) => i.id === LIVRE_DU_LIEU)!;
+  const mage = (known: string[] = []) => ({ ...(fiche() as unknown as object), competences: { magie: { recettes: {} } }, inventoryData: base.sac, spellcastingData: { known: known.map((key) => ({ ref: { kind: "rule", key } })) } }) as unknown as ReturnType<typeof fiche>;
+  const carteDuJoueur = () => lireTonSavoir(client, { campaignId: "c", userId: "u", locale: "fr" });
+
+  it("le grimoire d'une ruine ne dit rien avant d'être lu ; lu, il nomme le sort, et la carte propose de l'étudier", async () => {
+    base.carte = { map: { world: monde, history: magique, places: [] } } as never;
+    base.sac = sac([GRIMOIRE()]);
+    base.scene = enVille(null, "port", PORT, 100);
+    base.fiche = mage();
+    expect(JSON.stringify([base.sac, await carteDuJoueur()])).not.toMatch(/Boule|boule|Edmira/);
+    base.bourse = 100_000;
+    const r = await dire(base.scene, "Je fais traduire le livre par un scribe.");
+    expect(r.faits.join()).toContain("Boule d'Ael, un sort que Edmira trouva en l'an 640");
+    expect(base.sac!.items[0]).toMatchObject({ label: "Grimoire ancien (Boule d'Ael)", book: { read: { kind: "spell", spell: "boule" } } });
+    base.fiche = mage();
+    expect((await carteDuJoueur())[0]).toMatchObject({ texte: "Ton grimoire garde un sort perdu : Boule d'Ael.", gestes: [{ cle: "sort" }] });
+  });
+  it("la carte dit les sorts qu'on enseigne ici, sans le réglage des savoirs ; avec la magie des règles, rien", async () => {
+    base.scene = enVille(null, "marenque", page([], {}, { knowledge: undefined, spells: { known: [["boule", "Boule d'Ael", 5]] } }), 100);
+    base.fiche = mage();
+    expect(await carteDuJoueur()).toMatchObject([{ ville: "Marenque", texte: expect.stringContaining("Boule d'Ael (5 points)") }]);
+    base.fiche = mage(["boule"]);
+    expect((await carteDuJoueur())[0]!.gestes).toEqual([]);
+    base.fiche = fiche();
+    expect(await carteDuJoueur()).toEqual([]);
+  });
+});
