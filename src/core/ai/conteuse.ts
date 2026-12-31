@@ -5,7 +5,7 @@ import { ragContextPart } from "../rag/chunks";
 import { CRANS_DU_RECIT, jetonsEstimes, type ReglageDuCran, type SectionDuCran } from "./cransDuRecit";
 import { PERSONNE, sectionsMatures } from "./narrationPrompt";
 import { UNTRUSTED_DATA_PREAMBLE, fenceDataOnly } from "./promptSafety";
-import { LIGHTING_LABELS, NATURE_INSTRUCTION, PC_INTIMACY_INSTRUCTION, WIKI_PASSAGES_MAX_CHARS, ZONE_LABELS, type TurnContextInput, type TurnContextNpc } from "./turnContext";
+import { consigneDesIncompris, LIGHTING_LABELS, NATURE_INSTRUCTION, PC_INTIMACY_INSTRUCTION, WIKI_PASSAGES_MAX_CHARS, ZONE_LABELS, type TurnContextInput, type TurnContextNpc } from "./turnContext";
 
 /**
  * V4-17, V4-19 (ADR 0148) — L'IA conteuse : elle écrit le récit en texte
@@ -258,9 +258,12 @@ function composer(input: TurnContextInput, cran: CranConte, question: QuestionAu
 
   ajouter(input.hints.length > 0 && fenceDataOnly("indices-de-narration", couperAuTexte(input.hints.join("\n"), plafonds.indices)), RETRAIT.indices);
   ajouter(`Action de la personne qui joue : ${input.playerAction}`);
+  const incompris = consigneDesIncompris(input.incompris);
+  ajouter(incompris ?? false);
   const interlocuteur = input.addressedNpcId ? input.npcs.find((n) => n.id === input.addressedNpcId) : undefined;
   ajouter(
     interlocuteur &&
+      !input.incompris?.includes(interlocuteur.name) &&
       `${fenceDataOnly("a-qui-elle-parle", interlocuteur.name)}\n${input.addressedIsQuestion ? "Cette personne répond à la question, au discours direct." : "Cette personne réagit : une parole si elle apporte quelque chose, sinon un geste."}`
   );
   ajouter(input.facts.some((f) => f.startsWith(ORACLE_FACT_PREFIX)) && CONSIGNE_ORACLE);

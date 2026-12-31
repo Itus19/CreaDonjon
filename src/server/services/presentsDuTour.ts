@@ -8,6 +8,7 @@ import type { Database, Json } from "@/src/types/database";
 import { npcAddressedBy } from "@/src/core/ai/npcAddressed";
 import type { EchangeDuTour } from "@/src/core/rules/conversation";
 import type { PresentQuiParle } from "@/src/core/rules/parolesDuTour";
+import { ecouteDe, saisitSesParoles } from "@/src/core/rules/barriereDeLaLangue";
 import type { SceneState } from "@/src/core/rules/scene";
 import type { FaconDeParler } from "@/src/i18n/presentsFr";
 import { avecHumeurs } from "@/src/core/rules/observations";
@@ -186,8 +187,9 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
   if (parole) phrases.push(parole.texte);
   faits.push(...phrases);
 
+  // V4-378 : une table dont on ne comprend pas la langue ne s'entend pas.
   // V4-321 : personne ne s'adresse au personnage ni n'arrive, on entend la table voisine.
-  const surpris = p.entre || p.echange || p.seTaisent || parole || appele || issue || derniers.entendu ? null : await surprendre(supabase, p, { scene: aGarder, graine, presents, adresseId: npcAddressedBy(p.text, presents) });
+  const surpris = p.entre || p.echange || p.seTaisent || parole || appele || issue || derniers.entendu ? null : await surprendre(supabase, p, { scene: aGarder, graine, presents: presents.filter((x) => saisitSesParoles(ecouteDe(aGarder, p.playerEntityId, x))), adresseId: npcAddressedBy(p.text, presents) });
   if (surpris) faits.push(surpris.fait);
 
   const reprises = reprisesConnues(presents.map((x) => ({ id: x.id, nom: x.name, ...x.su })));

@@ -27,6 +27,21 @@ async function peupleEtranger(supabase: TypedClient, p: { worldId: string; scene
   return ville && ville !== "ici" ? peupleDeChezElle(deriveSeed(0, p.worldId), p.personneId, ville.ville.peoples) : null;
 }
 
+/** L'accent et les mots d'un peuple. Une lecture, quelques ko. */
+async function accentDuPeuple(supabase: TypedClient, worldId: string, peuple: string): Promise<Accent | null> {
+  const monde = await getTonguesForWorld(supabase, worldId);
+  const langues = zHistorySummary.shape.tongues.safeParse(monde?.tongues ?? undefined).data ?? [];
+  const graine = z.number().int().nonnegative().safeParse(monde?.seed).data ?? deriveSeed(0, worldId);
+  const connus = langues.map(([id, langue]) => ({ id, langue }));
+  return accentsDuMonde(graine, connus.some((c) => c.id === peuple) ? connus : [...connus, { id: peuple, langue: null }]).get(peuple) ?? null;
+}
+
+/** V4-378 — deux ou trois mots de la langue d'un peuple, tels qu'on les entend sans la comprendre : toujours les mêmes pour lui. Une lecture. */
+export async function motsEntendus(supabase: TypedClient, p: { worldId: string; peuple: string }): Promise<string[]> {
+  const mots = (await accentDuPeuple(supabase, p.worldId, p.peuple))?.mots;
+  return mots ? [mots.etranger, mots.oui, mots.salut] : [];
+}
+
 /**
  * V4-310 — L'accent d'une personne, entendu d'ici : `null` chez elle, ou quand
  * son peuple est aussi celui du pays. Recalculé, jamais stocké (règle 16).
@@ -41,9 +56,5 @@ export async function accentEntendu(supabase: TypedClient, p: { worldId: string;
   if (pays === null) return null;
   const peuple = await peupleEtranger(supabase, p);
   if (peuple === null || peuple === pays) return null;
-  const monde = await getTonguesForWorld(supabase, p.worldId);
-  const langues = zHistorySummary.shape.tongues.safeParse(monde?.tongues ?? undefined).data ?? [];
-  const graine = z.number().int().nonnegative().safeParse(monde?.seed).data ?? deriveSeed(0, p.worldId);
-  const connus = langues.map(([id, langue]) => ({ id, langue }));
-  return accentsDuMonde(graine, connus.some((c) => c.id === peuple) ? connus : [...connus, { id: peuple, langue: null }]).get(peuple) ?? null;
+  return accentDuPeuple(supabase, p.worldId, peuple);
 }

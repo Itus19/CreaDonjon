@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { PresentQuiParle } from "@/src/core/rules/parolesDuTour";
 import { blocHistoire } from "@/src/core/worldgen/history/histoire";
+import { MONDE_ESSAI } from "@/src/core/worldgen/history/mondeEssai";
 import type { LigneAgenda } from "@/src/core/worldgen/agenda";
 import type { Absent } from "@/src/core/worldgen/testimony";
 import type { SceneState } from "@/src/core/rules/scene";
@@ -30,6 +31,8 @@ vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypesForEntities: async () => blocs,
   getLegendsForWorld: async () => (appels.push(["legendes", {}]), { presentYear: 800, legends: [["epidemic:300:b-1", 3, 0, "r-1", null, 0]] }),
 }));
+
+vi.mock("@/src/server/services/accents", () => ({ motsEntendus: async () => (appels.push(["mots", {}]), ["vesh", "ta", "oru"]) }));
 
 const { direLaParole } = await import("./parolesDuTour");
 const supabase = {} as SupabaseClient<Database>;
@@ -90,5 +93,43 @@ describe("direLaParole (V4-22)", () => {
     expect((await dire("Bran, connais-tu une légende ?"))!.texte).toContain("Épidémie partie de Gué");
     blocs = [];
     expect((await dire("Bran, connais-tu une légende ?"))!.texte).toBe("Bran ne connaît pas d'histoire d'autrefois à raconter.");
+  });
+});
+
+describe("la barrière de la langue (V4-378)", () => {
+  const etrangere = (l: object = {}): SceneState => {
+    const s = scene();
+    const settlement = { ...ville, peoples: [{ key: "c-vrie", share: 1000 }], history_present: { languages: { people: { key: "c-vrie", name: "Vriens" } } } };
+    return { ...s, life: { ...s.life, placeType: "tavern", workers: [], settlement: { ...MONDE_ESSAI.sites[0]!.settlement, ...settlement } }, langues: { pj: { origine: { key: "c-loin", name: "Orants" }, choisies: [], regles: [], dites: [], ...l } } } as unknown as SceneState;
+  };
+  const sonSecret = bran({ ressenti: { trust_distrust: 90 }, confidences: [{ repere: "aspiration:0", texte: "Bran veut fuir la ville." }] as never });
+
+  it("sans langue commune : elle a parlé, et dans quelle langue ; rien de ce qu'elle a dit ne se décide ni ne s'écrit", async () => {
+    for (const phrase of ["Je demande à Bran où est Mabelle.", "Bran, retrouvons-nous demain au Fanal.", "Je demande : qui commande ici ?", "Je parle à Bran."]) {
+      appels.length = 0;
+      const r = await dire(phrase, [sonSecret], etrangere());
+      expect(r!.texte).toContain("la langue du peuple de Vriens");
+      expect(r!.texte).toContain("« vesh ta oru »");
+      expect(r!.texte).not.toMatch(/Mabelle|logis|fuir/);
+      expect(noms()).toEqual(["mots"]);
+    }
+  });
+  it("les gestes passent sans un mot, et sans rien lire", async () => {
+    expect((await dire("Je salue Bran.", [bran()], etrangere()))!.texte).toMatch(/signe/);
+    expect((await dire("Je montre la lettre à Bran.", [bran()], etrangere()))!.texte).toContain("Bran");
+    expect(noms()).toEqual([]);
+  });
+  it("personne ne parle au personnage de soi-même dans une langue qu'il ne saisit pas", async () => {
+    for (let i = 0; i < 40; i++) expect(await dire("Je m'assieds.", [sonSecret, bran({ id: "x", name: "Odon" })], etrangere(), `t${i}`)).toBeNull();
+  });
+  it("Compréhension des langues : on l'écoute, on ne lui demande rien", async () => {
+    expect((await dire("Je demande à Bran où est Mabelle.", [bran()], etrangere({ sort: "understands" })))!.texte).toContain("il ne peut qu'écouter");
+    expect(noms()).toEqual([]);
+  });
+  it("à demi : on répond, sans se confier", async () => {
+    const demi = etrangere({ origine: { key: "c-fille", name: "Vrelins", from: "c-vrie" } });
+    expect((await dire("Je demande à Bran où est Mabelle.", [bran()], demi))!.texte).toContain("logis");
+    for (let i = 0; i < 60; i++) await dire("Je parle à Bran.", [sonSecret], demi, `t${i}`);
+    expect(noms()).not.toContain("aveu");
   });
 });

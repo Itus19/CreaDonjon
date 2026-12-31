@@ -1,7 +1,7 @@
 import { ORACLE_FACT_PREFIX, ORACLE_INSTRUCTION } from "../rules/oracle";
 import { ROAD_INSTRUCTION } from "../voyage/recit";
 import { ragContextPart } from "../rag/chunks";
-import { UNTRUSTED_DATA_PREAMBLE, fenceDataOnly as fenceUntrustedData } from "./promptSafety";
+import { UNTRUSTED_DATA_PREAMBLE, fenceDataOnly, fenceDataOnly as fenceUntrustedData } from "./promptSafety";
 
 /**
  * V3-B3 — Le contexte envoyé au modèle pour narrer un tour solo.
@@ -198,6 +198,8 @@ export interface TurnContextInput {
    * geste, et la scène avance sans dialogue forcé.
    */
   addressedIsQuestion: boolean;
+  /** V4-378 — les présents dont le personnage ne comprend aucune langue, sous le nom qu'il leur connaît. Noms du monde : encadrés. */
+  incompris?: readonly string[];
   /**
    * V3.2-19 — les lieux voisins (`lieuxVoisins`) que le joueur peut voir : là
    * où la narration peut proposer de l'emmener (`move_to`). Noms du monde :
@@ -334,6 +336,12 @@ function wikiPart(passages: string[] | undefined): string | null {
  * Assemble le contexte d'un tour solo, prêt à poser en message `user`
  * derrière `AiProvider` (`src/server/ai/soloNarration.ts`, V3-B2).
  */
+/** V4-378 — aucune parole en clair de qui parle une langue que le personnage ne comprend pas : le moteur a déjà dit qu'elle a parlé, et dans quelle langue. */
+export function consigneDesIncompris(noms: readonly string[] | undefined): string | null {
+  if (!noms?.length) return null;
+  return `${fenceDataOnly("qui-ne-se-comprend-pas", noms.join("\n"))}\nConsigne : le personnage ne comprend pas la langue de ces personnes. Ne rapporte aucune de leurs paroles, ni citée, ni résumée, ni traduite, et ne nomme pas d'autre langue que celle des faits. Raconte la voix, le visage, les mains. Les mots étrangers que citent les faits se recopient tels quels.`;
+}
+
 export function buildTurnContext(input: TurnContextInput): string {
   const jour = input.dateLabel ?? `jour ${input.time.day}`;
   const locationText = `${input.locationName} — ${jour}, ${String(input.time.hour).padStart(2, "0")}h${String(input.time.minute).padStart(2, "0")} — ${LIGHTING_LABELS[input.lighting]}`;
@@ -417,6 +425,7 @@ export function buildTurnContext(input: TurnContextInput): string {
     `Action du joueur : ${input.playerAction}`,
     // L'id, jamais le nom : un nom est du contenu du monde, il reste dans sa
     // balise ; cette ligne-ci est une vraie consigne du système.
+    consigneDesIncompris(input.incompris),
     addressed && input.addressedIsQuestion
       ? `Consigne : le joueur parle au PNJ d'id ${addressed} et lui pose une question. Ce PNJ lui répond dans npc_reaction (npc_id = ${addressed}), au discours direct, avec ses propres mots.`
       : null,
