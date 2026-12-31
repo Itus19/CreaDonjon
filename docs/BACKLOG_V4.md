@@ -316,7 +316,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-263](backlog-v4/14-la-simulation-eprouvee/263-la-table-des-couches.md) | ☑ | Fable | sans | La table « couche, ce qu'on en voit en jeu » | — |
 | [V4-264](backlog-v4/14-la-simulation-eprouvee/264-mesurer-sur-la-surface-et-tenir-les-cibles.md) | ☐ | Opus | sans | Mesurer sur la Surface, récrire les budgets, et faire tenir les fourchettes par un test | — |
 | [V4-265](backlog-v4/14-la-simulation-eprouvee/265-concevoir-le-present-qui-sort-de-l-histoire.md) | ☑ | Fable | sans | Concevoir un monde généré dont le présent sort de l'histoire | — |
-| [V4-266](backlog-v4/14-la-simulation-eprouvee/266-le-present-sort-de-l-histoire.md) | ☐ | Opus | sans | Un monde généré vit son histoire sans convergence (lignes directrices : Fable) | — |
+| [V4-266](backlog-v4/14-la-simulation-eprouvee/266-le-present-sort-de-l-histoire.md) | ☑ | Opus | sans | Un monde généré vit son histoire sans convergence (lignes directrices : Fable) | — |
 | [V4-267](backlog-v4/14-la-simulation-eprouvee/267-concevoir-les-personnes-qui-pesent.md) | ☑ | Fable | sans | Concevoir les personnes qui pèsent : quelques centaines de vies qui causent l'histoire | — |
 | [V4-268](backlog-v4/14-la-simulation-eprouvee/268-les-personnes-qui-pesent.md) | ☐ | Opus | sans | Les personnes qui pèsent causent les événements de l'histoire (lignes directrices : Fable) | — |
 | [V4-269](backlog-v4/14-la-simulation-eprouvee/269-concevoir-les-coutumes-a-la-maniere-de-dwarf-fortress.md) | ☑ | Fable | sans | Concevoir les coutumes visibles, au plus près de Dwarf Fortress | — |

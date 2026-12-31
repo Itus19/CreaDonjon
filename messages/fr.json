@@ -6435,8 +6435,8 @@
         "histoireAide": "Les siècles simulés décident des frontières, des États et des villes d'aujourd'hui. Ce choix ne se change plus ensuite.",
         "carte": "Celui de la carte",
         "carteAide": "L'histoire finit sur les frontières de la carte générée : ses derniers siècles sont arrangés pour y arriver. Ce choix ne se change plus ensuite.",
-        "rejoue": "Le monde est prêt. Une première histoire laissait un monde vide ou figé : celle-ci est l'essai {essais}.",
-        "repli": "Le monde est prêt. Les {essais} histoires essayées laissaient un monde vide ou figé : ses frontières d'aujourd'hui sont donc celles de la carte.",
+        "rejoue": "Le monde est prêt. Une première histoire laissait un monde vidé, figé ou en plein chaos : celle-ci est l'essai {essais}.",
+        "repli": "Le monde est prêt. Les {essais} histoires essayées laissaient un monde vidé, figé ou en plein chaos : ses frontières d'aujourd'hui sont donc celles de la carte.",
         "entrer": "Entrer dans la partie"
       },
       "politique": {
@@ -6551,7 +6551,7 @@
     }
   },
   "calculHistoire": {
-    "recommence": "Ce monde finissait vide ou figé : l'histoire recommence (essai {essai} sur {sur}).",
+    "recommence": "Ce monde finissait vidé, figé ou en plein chaos : l'histoire recommence (essai {essai} sur {sur}).",
     "presentDeLaCarte": "Aucun essai n'a convenu : l'histoire finit sur les frontières de la carte.",
     "aria": "Avancement de l'histoire du monde",
     "debut": "Le monde naît…",
