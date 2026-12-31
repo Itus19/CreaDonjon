@@ -1613,6 +1613,8 @@ Huit mécanismes, fermés. Chacun a un **état** que le moteur tient, une **vér
 
 Se tromper n'enferme jamais : une erreur déclenche un piège des règles (V4-96) ou remet le mécanisme à zéro.
 
+**Dans le code** (V4-358) : l'énigme est dans la salle de l'épreuve et ouvre la porte de ce qu'on gagne ; un lieu d'un seul niveau n'en a pas. Forcer, crocheter et la magie valent partout ; le détour, quand le niveau en a un. Les feux sont les quatre fêtes de saison du peuple ; le miroir se tourne vers son signe. Un jet raté se retente le lendemain.
+
 ### 32.6 Les trésors
 
 Aucun chiffre n'est écrit ici, comme au §19.2 : un trésor est fait de fiches des règles et de leurs prix. Ce qui change est **où** il est et **combien**.
