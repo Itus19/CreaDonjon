@@ -25,7 +25,7 @@ histoire du monde ─▶ provenance ─▶ tirage ─▶ recette sur la ligne du
 ## Ordre
 
 1. **L'objet assemblé** : V4-401, puis V4-402 (avec le banc de calibrage contre le SRD), V4-403, V4-404, V4-405 ; l'écran V4-406 dès que 401 et 402 sont là.
-2. **Les gestes** : V4-407, V4-408, V4-409, et les gemmes (V4-414).
+2. **Les gestes** : V4-407, V4-408, V4-409, et les gemmes (V4-430).
 3. **L'émergence** : V4-410, puis V4-411.
 4. **Avec les règles sans classes** (leurs tickets ne sont pas encore écrits) : V4-412, V4-413.
 
