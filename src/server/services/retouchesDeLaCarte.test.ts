@@ -71,6 +71,7 @@ vi.mock("@/src/server/repos/blocks", () => ({
 }));
 
 const { donnerSaPage, lireLaContreeDuMj, lireLaVilleDuMj, poserUneRetouche, retirerUneRetouche } = await import("./retouchesDeLaCarte");
+const { mondeRetoucheDesBlocs } = await import("./carteDuMonde");
 const { loadPaliers } = await import("./paliers");
 const { loadVilleConnue } = await import("./villeConnue");
 const { loadKnownWorldMap } = await import("./worldMap");
@@ -129,6 +130,15 @@ describe("retoucher le monde", () => {
     const retiree = await retirerUneRetouche(supabase, { ...qui, adresse: { id: r!.id, siteId: null } });
     expect(retiree).toEqual({ ok: true, monde: [] });
     expect([JSON.stringify(base.blocs[0]), JSON.stringify((await contree()).view)]).toEqual([avant, vue]);
+  });
+
+  it("les rancunes et les menaces nomment la ville comme le MJ, sans lire les retouches d'une contrée", async () => {
+    const noms = () => (mondeRetoucheDesBlocs(base.blocs.map((b) => ({ ...ligne(b), created_by: null, updated_at: "2026-12-31" })) as Parameters<typeof mondeRetoucheDesBlocs>[0]) as { world: { sites: { name: string }[] } }).world.sites.map((x) => x.name);
+    const tires = noms();
+    base.blocs.unshift({ id: "r", entity_id: "page-b1", block_type: "map_edits", version: 1, data: { __v: 1, edits: [] } });
+    expect(noms()).toEqual(tires);
+    await poser({ palier: "monde", op: "ville-renommer", siteId: "b-1", nom: "Valgris" });
+    expect(noms()).toContain("Valgris");
   });
 
   it("renommer ou retirer une ville suit sur sa page ; l'annuler l'y remet", async () => {

@@ -41,4 +41,4 @@ Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V
 
 **Écarts avec les lignes directrices.** L'outil est sur la carte du MJ (page de la frise), et non dans la `BarreDuPlan` : celle-ci ne sert que le combat. La réimportation d'une carte sur un monde existant n'existe pas dans l'app : il n'y a rien à rejouer.
 
-**Limites connues.** Une ville ajoutée n'est pas simulée : l'histoire l'ignore, sa page garde ce que le MJ y écrit. Une année passée, une ruine reste dans l'histoire même si la retouche est annulée. Annuler l'ajout d'une ville laisse sa page au wiki. Une route ajoutée peut déplacer, près d'elle, des villages que personne n'a encore vus. Les intrigues et les menaces lisent encore les noms tirés. Pas essayé sur la vraie base.
+**Limites connues.** Une ville ajoutée n'est pas simulée : l'histoire l'ignore, sa page garde ce que le MJ y écrit. Une année passée, une ruine reste dans l'histoire même si la retouche est annulée. Annuler l'ajout d'une ville laisse sa page au wiki. Une route ajoutée peut déplacer, près d'elle, des villages que personne n'a encore vus. Pas essayé sur la vraie base.

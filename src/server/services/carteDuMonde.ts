@@ -6,7 +6,7 @@ import { zWorldPagesBlockData, zWorldSeasonBlockData } from "@/src/core/schemas/
 import { zMapGeometryBlockData, type MapGeometryBlockData } from "@/src/core/schemas/blocks/mapGeometry";
 import { retouchesDuMonde, zMapEditsBlockData, type MapEditsBlockData, type RetoucheDuMonde } from "@/src/core/schemas/blocks/mapEdits";
 import { retoucherLeMonde, type MondeRetouche } from "@/src/core/worldgen/retouches/monde";
-import { assemblerLeMonde, carteDe, pagesDe, saisonDe } from "@/src/core/worldgen/rangementDuMonde";
+import { assemblerLeMonde, mondeBrutDesBlocs, carteDe, pagesDe, saisonDe } from "@/src/core/worldgen/rangementDuMonde";
 import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import { deleteBlock, insertBlock, listBlocksByTypesForEntities, type BlockRow } from "@/src/server/repos/blocks";
 import { updateBlockContent } from "@/src/server/services/blocks";
@@ -72,6 +72,16 @@ export function carteDesBlocs(timelineId: string, blocs: readonly BlockRow[]): C
   const bloc = premier(blocs, "map_edits");
   const { carte: map, ...lues } = retoucherLeMonde(tire, retouchesDuMonde(retouchesDuBloc(bloc)));
   return { timelineId, block, pages: pagesRow, saison: saisonRow, map, tire, retouches: { ...lues, bloc, edits: retouchesDuMonde(retouchesDuBloc(bloc)) } };
+}
+
+/**
+ * V5-14 — le monde d'après tous ses blocs, frise et pages de ville mêlées, tel que le MJ l'a retouché : une rancune ou une
+ * menace nomme une ville renommée par son nouveau nom. Les retouches d'une page de ville ne comptent pas ici.
+ */
+export function mondeRetoucheDesBlocs(blocs: readonly BlockRow[]): unknown {
+  const frise = blocs.find((b) => b.block_type === "generated_world")?.entity_id;
+  const retouche = frise !== undefined && blocs.some((b) => b.entity_id === frise && b.block_type === "map_edits");
+  return (retouche && carteDesBlocs(frise, blocs.filter((b) => b.entity_id === frise))?.map) || mondeBrutDesBlocs(blocs);
 }
 
 /** V5-14 — le bloc des retouches validé ; `null` sans bloc, ou s'il est illisible (la carte se lit alors telle que tirée). */
