@@ -1,6 +1,7 @@
 import { passageEnCours, passagesDuJour, type GenreDePassage, type RepereDeLAnnee } from "./passages";
 import { facteurDuTrone } from "./troneEnVille";
 import { assembleeDesEtats } from "./diplomatieEnVille";
+import { facteurDesFinances } from "./financesPresentes";
 import { causeDeLEvenement, facteurDeLaContestation, semaineDeLAssemblee } from "./politiqueEnVille";
 import { SeededRng } from "../dice/rng";
 import type { SettlementBlockData, SettlementHistoryPresent, SettlementZone } from "../schemas/blocks/settlement";
@@ -124,6 +125,11 @@ export const EVENT_TYPES: readonly EventType[] = [
   // V4-277 : une loi qu'on conteste (`facteurDeLaContestation`), et le jour où l'on s'assemble (`semaineDeLAssemblee`).
   { key: "supplique", label: "Supplique", scale: "week", place: "market", base: 0.2, sensitivity: {}, hidden: 0.1, phrase: "On fait signer une supplique au marché ; chacun y met son nom ou sa croix.", effects: { legitimacy: -2 } },
   { key: "refus_de_l_impot", label: "Refus de l'impôt", scale: "week", place: "street", base: 0.15, sensitivity: { grip: -0.5 }, phrase: "Des rues entières ont fermé leur porte à qui venait lever l'impôt.", effects: { legitimacy: -4, stability: -3 }, reach: "region" },
+  // V4-342 : n'arrivent que là où l'État l'a décidé, ou n'a plus de quoi payer (`facteurDesFinances`).
+  { key: "levee", label: "Levée", scale: "week", place: "market", base: 0.3, sensitivity: {}, phrase: "On appelle aux armes : les noms se lisent sur la place, et des familles se disent adieu.", effects: { prosperity: -3, grip: 2 }, reach: "region" },
+  { key: "mutinerie", label: "Mutinerie", scale: "week", place: "barracks", base: 0.2, sensitivity: { grip: -0.5 }, incident: true, phrase: "Des soldats sans solde ont fermé la caserne et réclament leur dû.", effects: { stability: -8, grip: -6, legitimacy: -4 }, reach: "loin" },
+  { key: "garde_sans_solde", label: "Garde sans solde", scale: "week", place: "barracks", base: 0.2, sensitivity: {}, phrase: "Des gardes qu'on ne paie plus tendent la main aux passants, ou ne viennent plus.", effects: { crime: 3, corruption: 3 } },
+  { key: "grenier_vide", label: "Grenier vide", scale: "week", place: "market", base: 0.2, sensitivity: {}, phrase: "On a trouvé vides les greniers de la ville : personne ne les remplit plus.", effects: { legitimacy: -3 }, reach: "region" },
   // V4-279 : un congrès, une diète, un concile se réunit dans la ville de son siège (`assembleeDesEtats`).
   { key: "congres", label: "Assemblée des États", scale: "week", place: "street", base: 0, sensitivity: {}, phrase: "Des délégations de plusieurs pays arrivent en ville : les auberges sont pleines, et la garde est doublée.", effects: { prosperity: 4, grip: 2 }, reach: "region" },
   { key: "assemblee", label: "Jour d'assemblée", scale: "week", place: "market", base: 0, sensitivity: {}, phrase: "C'est la semaine de l'assemblée : on débat des lois sur la place, et l'on y vote.", effects: { legitimacy: 3, cohesion: 2 } },
@@ -169,6 +175,8 @@ export function facteurDuPresent(key: string, present: SettlementHistoryPresent 
   if (trone !== null) return trone;
   const conteste = facteurDeLaContestation(key, present?.politics);
   if (conteste !== null) return conteste;
+  const finances = facteurDesFinances(key, present);
+  if (finances !== null) return finances;
   if (key === "refugies") return present && present.refugees > 0 ? Math.min(10, present.refugees / 100) : 0;
   if (!present) return 1;
   if (key === "disette" && present.famine?.end === null) return 1 + 4 * present.famine.force;

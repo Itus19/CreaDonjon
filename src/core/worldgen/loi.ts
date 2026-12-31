@@ -28,7 +28,8 @@ export const DELITS_DE_LOI = ["murder", "assault", "theft", "fraud", "smuggling"
 type DelitDeLoi = (typeof DELITS_DE_LOI)[number];
 /** V4-270 (`specs/societes.md` §1.4) — les cinq délits de coutume, à la fin : ils n'existent dans une ville que si une pratique qui y mène y est punie. */
 export const DELITS_DE_COUTUME = ["indecency", "perjury", "forbidden_fare", "outrage_to_dead", "breach_of_hospitality"] as const satisfies readonly DelitDeCoutume[];
-export const DELITS = [...DELITS_DE_LOI, ...DELITS_DE_COUTUME] as const;
+/** V4-342 — déserter : n'existe que là où quelqu'un doit ses armes. À la fin : les affaires gardées citent la clé, mais l'affichage suit cet ordre. */
+export const DELITS = [...DELITS_DE_LOI, ...DELITS_DE_COUTUME, "desertion"] as const;
 export type Delit = (typeof DELITS)[number];
 const deCoutume = (d: Delit): d is DelitDeCoutume => (DELITS_DE_COUTUME as readonly string[]).includes(d);
 
@@ -93,11 +94,14 @@ const COUTUMES: Record<DelitDeCoutume, Pick<DelitDef, "nom" | "avecArticle" | "a
   outrage_to_dead: { nom: "Outrage aux morts", avecArticle: "l'outrage aux morts", amendeCp: 1_500 },
   breach_of_hospitality: { nom: "Hospitalité rompue", avecArticle: "l'hospitalité rompue", amendeCp: 2_500 },
 };
-const nomsDe = (d: Delit) => (deCoutume(d) ? COUTUMES[d] : DEFS[d]);
+const DESERTION: Pick<DelitDef, "nom" | "avecArticle" | "amendeCp"> = { nom: "Désertion", avecArticle: "la désertion", amendeCp: 3_000 };
+/** Les armées où l'on doit ses jours ; une compagnie n'a qu'un contrat. */
+const LEVEES_QUI_OBLIGENT: ReadonlySet<string> = new Set(["paid", "all_adults", "all_free", "caste", "slave_soldiers", "sworn"]);
+const nomsDe = (d: Delit) => (d === "desertion" ? DESERTION : deCoutume(d) ? COUTUMES[d] : DEFS[d]);
 export const nomDuDelit = (d: Delit): string => nomsDe(d).nom;
 export const delitAvecArticle = (d: Delit): string => nomsDe(d).avecArticle;
-/** V4-270 — un délit de coutume que la ville tolère n'existe pas chez elle : sa page ne le montre pas. */
-export const existeIci = (d: Delit, peines: Partial<Record<Delit, Peine>>): boolean => !deCoutume(d) || (peines[d] !== undefined && peines[d] !== "tolerated");
+/** V4-270 — un délit de coutume (ou une désertion) que la ville tolère n'existe pas chez elle : sa page ne le montre pas. */
+export const existeIci = (d: Delit, peines: Partial<Record<Delit, Peine>>): boolean => (!deCoutume(d) && d !== "desertion") || (peines[d] !== undefined && peines[d] !== "tolerated");
 /** Les délits qui existent dans cette ville, dans l'ordre de `DELITS`. */
 export const delitsDeLaVille = (loi: Pick<LoiDeLaVille, "peines">): Delit[] => DELITS.filter((d) => existeIci(d, loi.peines));
 
@@ -127,6 +131,12 @@ function peineDe(score: number, bannir: boolean): Peine {
   if (score < 0.95) return bannir ? "banishment" : "jail";
   return "death";
 }
+
+/** V4-342 : mœurs guerrières et emprise additionnées. */
+const RIGUEUR_DES_ARMES = 0.75;
+/** Une garnison étrangère fait plus de rondes ; une garde qu'on ne paie plus en fait moins, et tend la main. */
+const ZELE_D_UNE_GARNISON = 0.1;
+const GARDE_SANS_SOLDE = 0.1;
 
 const RICHESSE: Record<SettlementBlockData["wealth"], number> = { modeste: 0.5, correcte: 1, reputee: 2 };
 
@@ -170,11 +180,17 @@ export function loiDeLaVille(ville: SettlementBlockData, regime?: RegimeValues |
     amendesCp[d] = Math.max(100, Math.round((COUTUMES[d].amendeCp * RICHESSE[ville.wealth]) / 100) * 100);
   }
 
-  const corruption = clamp((jour.corruption + 100) / 200 + (traces.has("charter") ? -0.1 : 0), 0, 1);
+  // V4-342 : quitter les rangs se paie du cachot, et de sa vie chez un peuple guerrier que l'on tient de près.
+  const finances = ville.history_present?.finances;
+  peines.desertion = !finances || !LEVEES_QUI_OBLIGENT.has(finances.levy) ? "tolerated" : axe("warlike") + rigueur >= RIGUEUR_DES_ARMES ? "death" : sansGeole ? "banishment" : "jail";
+  amendesCp.desertion = Math.max(100, Math.round((DESERTION.amendeCp * RICHESSE[ville.wealth]) / 100) * 100);
+  const gardeSansSolde = finances?.cut?.includes("guard") === true;
+
+  const corruption = clamp((jour.corruption + 100) / 200 + (traces.has("charter") ? -0.1 : 0) + (gardeSansSolde ? GARDE_SANS_SOLDE : 0), 0, 1);
   // V4-325 : un trône disputé fait doubler les rondes ; une régence, un peu.
   const trone = ville.history_present?.throne;
-  const zele = clamp(0.5 + (0.35 * jour.grip) / 100 + (traces.has("strong_rule") ? 0.15 : 0) + (traces.has("inquisition") ? 0.05 : 0) + zeleDuTrone(trone) - 0.2 * Math.max(0, corruption - 0.5), 0.1, 0.95);
-  const raison = raisonDuZele(trone);
+  const zele = clamp(0.5 + (0.35 * jour.grip) / 100 + (traces.has("strong_rule") ? 0.15 : 0) + (traces.has("inquisition") ? 0.05 : 0) + zeleDuTrone(trone) + (finances?.garrison ? ZELE_D_UNE_GARNISON : 0) - (gardeSansSolde ? GARDE_SANS_SOLDE : 0) - 0.2 * Math.max(0, corruption - 0.5), 0.1, 0.95);
+  const raison = finances?.garrison ? "la ville est occupée, et la garnison du vainqueur double les rondes" : raisonDuZele(trone);
   // Une charte protège tout le monde du pouvoir, donc personne n'est au-dessus d'elle.
   const privilege: Privilege = traces.has("charter") || traces.has("council") ? "none" : corruption >= 0.6 ? "rich" : axe("freedom") <= -0.3 ? "nobles" : "none";
   return { peines, amendesCp, zele, corruption, privilege, ...(raison ? { raisonDuZele: raison } : {}) };

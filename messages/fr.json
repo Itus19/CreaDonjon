@@ -2652,6 +2652,10 @@
         "contester": "Contester"
       }
     },
+    "devoirs": {
+      "titre": "Tes devoirs",
+      "gestes": { "payer": "Payer", "travailler": "Faire les journées", "servir": "Te présenter", "remplacant": "Payer quelqu'un à ta place", "quitter": "Partir", "engager": "T'engager" }
+    },
     "milieux": {
       "titre": "Tes milieux",
       "gestes": {
@@ -4311,6 +4315,9 @@
         "term": "La durée des charges",
         "legitimacy_source": "Ce dont il se réclame"
       },
+      "finances": "L'impôt et les armes",
+      "aideFinances": "Si l'impôt et l'armée du monde sont vivants : ce qui est écrit ici l'emporte en jeu, dans cette ville.",
+      "axesDesFinances": { "base": "Sur quoi l'impôt se prend", "form": "En quoi on le paie", "collector": "Qui le perçoit", "levy": "Qui porte les armes", "command": "Qui commande" },
       "lois": "Lois posées ou retirées",
       "loi": "Loi",
       "sensLoi": "Posée ou retirée",
@@ -4361,6 +4368,9 @@
       "traces": "Lois et coutumes",
       "ressources": "Ressources",
       "terre": "Terre",
+      "impot": "Impôt",
+      "armes": "Armes",
+      "depense": "Ce que le pouvoir rend",
       "trone": "Trône",
       "foi": "Foi",
       "puissance": "Puissance",

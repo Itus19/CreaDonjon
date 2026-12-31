@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import TaMaison from "@/components/solo/TaMaison";
+import CarteAGestes from "@/components/solo/CarteAGestes";
 import TonLogis from "@/components/solo/TonLogis";
-import TesMilieux from "@/components/solo/TesMilieux";
-import type { LigneDeMaison } from "@/src/i18n/maisonFr";
+import type { LigneDeDevoir } from "@/src/i18n/devoirsFr";
 import type { VueDuLogis } from "@/src/i18n/logementFr";
+import type { LigneDeMaison } from "@/src/i18n/maisonFr";
 import type { LigneDeMilieu } from "@/src/i18n/milieuxFr";
 
 /**
@@ -22,6 +22,8 @@ type TaReputation = {
   logis: VueDuLogis | null;
   /** V4-339 : vide tant qu'il n'a rencontré aucun milieu de l'ombre. */
   milieux: LigneDeMilieu[];
+  /** V4-342 : ce que le pouvoir lui demande, et ce qu'il a promis ; vide dans un monde simple. */
+  devoirs: LigneDeDevoir[];
 };
 
 type Etat = { statut: "chargement" } | { statut: "erreur" } | { statut: "pret"; donnees: TaReputation };
@@ -36,6 +38,9 @@ type Etat = { statut: "chargement" } | { statut: "erreur" } | { statut: "pret"; 
  */
 export default function VoletReputation({ campaignId }: { campaignId: string }) {
   const t = useTranslations("solo.reputation");
+  const tMaison = useTranslations("solo.maison");
+  const tMilieux = useTranslations("solo.milieux");
+  const tDevoirs = useTranslations("solo.devoirs");
   const [etat, setEtat] = useState<Etat>({ statut: "chargement" });
 
   useEffect(() => {
@@ -57,14 +62,15 @@ export default function VoletReputation({ campaignId }: { campaignId: string }) 
 
   if (etat.statut === "chargement") return <p className="text-sm text-ink-muted">{t("chargement")}</p>;
   if (etat.statut === "erreur") return <p className="text-sm text-ink-muted">{t("erreur")}</p>;
-  const { villes, maison, logis, milieux } = etat.donnees;
-  if (villes.length === 0 && maison.length === 0 && !logis && milieux.length === 0) return <p className="text-sm text-ink-muted">{t("vide")}</p>;
+  const { villes, devoirs, maison, logis, milieux } = etat.donnees;
+  if (villes.length === 0 && devoirs.length === 0 && maison.length === 0 && !logis && milieux.length === 0) return <p className="text-sm text-ink-muted">{t("vide")}</p>;
 
   return (
     <div className="flex flex-col gap-4">
-      <TaMaison lignes={maison} />
+      <CarteAGestes titre={tDevoirs("titre")} lignes={devoirs} geste={(c) => tDevoirs(`gestes.${c}`)} />
+      <CarteAGestes titre={tMaison("titre")} lignes={maison} geste={(c) => tMaison(`gestes.${c}`)} />
       {logis && <TonLogis logis={logis} />}
-      <TesMilieux lignes={milieux} />
+      <CarteAGestes titre={tMilieux("titre")} lignes={milieux} geste={(c) => tMilieux(`gestes.${c}`)} />
       {villes.length === 0 && <p className="text-sm text-ink-muted">{t("vide")}</p>}
       {villes.map((v) => (
         <section key={v.cityId} className="flex flex-col gap-2 rounded-xl border border-edge bg-panel p-3" aria-label={t("rumeursAria", { ville: v.nom })}>
