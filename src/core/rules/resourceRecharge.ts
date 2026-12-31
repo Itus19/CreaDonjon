@@ -9,7 +9,8 @@ import { tirerRecharge } from "./chargesObjet";
  * - `short_rest` : tout rendu au repos court et au repos long.
  * - `short_rest_one` (Rage, Conduit divin, Forme sauvage, Second souffle
  *   en 2024) : UNE rendue au repos court, toutes au repos long.
- * - `long_rest` : tout rendu au repos long.
+ * - `long_rest` : tout rendu au repos long ; au repos court, `shortRest` s'il
+ *   est dit (la réserve de magie), sinon rien.
  * - `initiative` (V4-109, brique A13) : tout rendu au jet d'Initiative, et à
  *   tout repos (Faveur du destin).
  * - `dawn`, `never` : un repos n'y touche pas.
@@ -21,6 +22,8 @@ export interface RechargeTracker {
   id: string;
   recharge: RechargeKind;
   amount?: FormulaNode;
+  /** V5-30 : ce que rend un repos court quand la recharge entière attend le repos long. */
+  shortRest?: number;
 }
 
 /**
@@ -42,6 +45,7 @@ export function rechargeTrackers(
     } else if (tracker.recharge === "short_rest" || tracker.recharge === "initiative") next[tracker.id] = 0;
     else if (tracker.recharge === "short_rest_one") next[tracker.id] = rest === "long" ? 0 : Math.max(0, spent - 1);
     else if (tracker.recharge === "long_rest" && rest === "long") next[tracker.id] = 0;
+    else if (tracker.recharge === "long_rest" && tracker.shortRest && spent > 0) next[tracker.id] = Math.max(0, spent - tracker.shortRest);
   }
   return next;
 }
@@ -54,12 +58,12 @@ export function rechargeTrackers(
  */
 export function trackersForRest(
   trackers: readonly { id: string; recharge: RechargeKind }[],
-  ruleResources: readonly { key: string; recharge: RechargeKind; recharge_amount?: FormulaNode }[]
+  ruleResources: readonly { key: string; recharge: RechargeKind; recharge_amount?: FormulaNode; short_rest_amount?: number }[]
 ): RechargeTracker[] {
   const ids = new Set(trackers.map((t) => t.id));
   return [
     ...trackers,
-    ...ruleResources.filter((r) => !ids.has(r.key)).map((r) => ({ id: r.key, recharge: r.recharge, ...(r.recharge_amount ? { amount: r.recharge_amount } : {}) })),
+    ...ruleResources.filter((r) => !ids.has(r.key)).map((r) => ({ id: r.key, recharge: r.recharge, ...(r.recharge_amount ? { amount: r.recharge_amount } : {}), ...(r.short_rest_amount ? { shortRest: r.short_rest_amount } : {}) })),
   ];
 }
 

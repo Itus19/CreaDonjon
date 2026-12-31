@@ -119,6 +119,9 @@ export function sourcesDeLaPartie(gardees: SourcesChoisies | null, monde: Pick<R
   });
 }
 
+/** V5-30 : la magie vient du monde (points, sorts composés) et non des sorts du ruleset. Son domaine ne suit aucun réglage de monde : ce que la création a gardé suffit. */
+export const magieDuMonde = (gardees: SourcesChoisies | null): boolean => sourcesDeLaPartie(gardees, {}).magie === "monde";
+
 /** Ces domaines ont leur propre réglage, changeable en jeu : leur source s'y lit, elle n'est pas gardée à côté. */
 const SUIVENT_UN_REGLAGE: ReadonlySet<Domaine> = new Set(["langues", "prix", "objets"]);
 

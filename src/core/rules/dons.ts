@@ -176,5 +176,8 @@ export function lectureSousDons(d: DonsPortes): LectureSousDons {
 /** Les points de vie de plus ou de moins par niveau de Vigueur, avec leur nom pour la fiche. */
 export const pvParVigueur = (d: DonsPortes): { label: string; value: number }[] => d.flatMap(({ don }) => (don.vigor_hp ? [{ label: don.name, value: don.vigor_hp }] : []));
 
+/** V5-30 : les points de plus ou de moins par niveau, dans la réserve de qui canalise. */
+export const pointsParNiveauDeCanalisation = (d: DonsPortes): number => d.reduce((n, { don }) => n + (don.channeling_points ?? 0), 0);
+
 /** La longévité de cette personne, d'après celle de son espèce. */
 export const longeviteSousDons = (vie: number, d: DonsPortes): number => Math.round(d.reduce((v, { don }) => v * (don.lifespan ?? 1), vie));
