@@ -4,8 +4,7 @@ import type { Database } from "@/src/types/database";
 import { SeededRng } from "@/src/core/dice/rng";
 import { GENERATOR_TOOLS } from "@/src/core/generators/tools";
 import { resolveSceneVariant } from "@/src/core/generators/sceneVariant";
-import { zCustomTableBlockData } from "@/src/core/schemas/blocks/customTable";
-import { buildPriceList, lodgingPriceFromRows, lodgingTierForWealth, seedFromId, type MenuSlotDraw } from "@/src/core/rules/priceList";
+import { buildPriceList, lodgingPriceFromBlocks, lodgingTierForWealth, seedFromId, type MenuSlotDraw } from "@/src/core/rules/priceList";
 import { zPriceListBlockData, type OfferPrice, type PriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import { findEntityByKind, getEntityById } from "@/src/server/repos/entities";
 import { getBlockById, listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
@@ -37,15 +36,7 @@ export type ScenePriceListError = PriceListDrawError | "no_scene" | "not_found" 
 /** Le prix d'une nuit au palier donné, lu dans les tableaux de la fiche « Train de vie » du monde ; `null` si la fiche ou la ligne manque. */
 async function lodgingPrice(supabase: TypedClient, worldId: string, tier: string, locale: Locale): Promise<OfferPrice | null> {
   const entry = await getRuleEntryForWorld(supabase, worldId, LIFESTYLE_ENTRY_KEY, locale);
-  if (!entry) return null;
-  for (const block of entry.blocks) {
-    if (block.blockType !== "custom_table") continue;
-    const table = zCustomTableBlockData.safeParse(block.data);
-    if (!table.success) continue;
-    const price = lodgingPriceFromRows(table.data.rows, tier);
-    if (price) return price;
-  }
-  return null;
+  return entry && lodgingPriceFromBlocks(entry.blocks, tier);
 }
 
 /**

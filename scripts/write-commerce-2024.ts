@@ -34,6 +34,7 @@
 // Lancement : npx tsx --env-file=.env.local scripts/write-commerce-2024.ts [--write]
 
 import { createClient } from "@supabase/supabase-js";
+import { idDuRulesetOfficiel } from "./lib/ruleset-officiel";
 import { DEFAULT_CURRENCY_SYSTEM } from "../src/core/rules/currency";
 import { validateBlockData } from "../src/core/schemas/rule-blocks/blocks";
 
@@ -44,7 +45,6 @@ if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {
 }
 const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 
-const RULESET_5_2_1 = "110d20e9-dd80-4752-a57e-a957601b4eae";
 const WRITE = process.argv.includes("--write");
 
 // Table de conversion complete du SRD (deja presente, en anglais, dans le
@@ -83,6 +83,7 @@ const RAW_DATA_BLOCK = {
 };
 
 async function main() {
+  const RULESET_5_2_1 = await idDuRulesetOfficiel(supabase, "dnd_srd_52");
   const { data: existingRates, error: ratesError } = await supabase
     .from("ruleset_entries")
     .select("id, ai_digest")
