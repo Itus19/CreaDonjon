@@ -110,6 +110,8 @@ export const zSimSnapshot = z.object({
       nature: z.record(z.string(), z.unknown()).optional(),
       /** V4-380 — absentes d'un instantané écrit avant, et d'un monde où les langues ne vivent pas : chaque peuple part de la sienne. */
       langues: z.record(z.string(), z.unknown()).optional(),
+      /** V5-38 — absentes d'un monde sans catalogue de sorts. */
+      recettes: z.object({ trouvees: z.array(z.tuple([z.number().int(), z.number().int(), z.number().int()])), villes: z.array(z.array(z.number().int())), ruines: z.record(z.string(), z.array(z.number().int())) }).optional(),
       rattrapage: z.object({ faitJusqua: z.array(z.number().int()), frappes: z.array(z.tuple([z.string(), z.number().int(), z.number()])), faits: z.array(z.tuple([z.string(), z.number()])).optional() }).optional(),
     })
     .strict(),

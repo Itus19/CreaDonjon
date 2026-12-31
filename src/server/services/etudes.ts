@@ -25,13 +25,14 @@ import { SERVICES_SRD } from "@/src/core/rules/servicesSrd";
 import { usesProficiency } from "@/src/core/rules/sheet";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { zSettlementBlockData, type SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
+import { sortsEnseignes, type SortDuMonde } from "@/src/core/worldgen/sortsDeLaVille";
 import { ceQuePorte, langueDuLieu } from "@/src/core/worldgen/history/livresAnciens";
 import { lieuxDuResume } from "@/src/core/worldgen/history/pagesDesLieux";
 import { loiDeLaVille } from "@/src/core/worldgen/loi";
 import { ceQuiManque, issueDuPassage, type Savoir } from "@/src/core/worldgen/savoirs";
 import { avecLesSavoirsPortes, peupleDIci, savoirsDeLaPage, seLitIci, seTraduitIci, villeDuSavoirDeLaPage, type SavoirsDeLaPage } from "@/src/core/worldgen/savoirsEnVille";
 import { deriveSeed } from "@/src/core/worldgen/seed";
-import { ETUDES_FR, lignesDuSavoir, nomDuLivreLu, phraseDeCeQuiSApprend, phraseDeLaLecon, phraseDesLettres, type LigneDuSavoir, type LivreDuSac, type SavoirIci } from "@/src/i18n/etudesFr";
+import { ETUDES_FR, lignesDesSorts, lignesDuSavoir, nomDuLivreLu, phraseDeCeQuiSApprend, phraseDeLaLecon, phraseDesLettres, type LigneDuSavoir, type LivreDuSac, type SavoirIci } from "@/src/i18n/etudesFr";
 import type { Locale } from "@/src/i18n/request";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { getCalendar } from "@/src/server/services/worlds";
@@ -247,7 +248,12 @@ async function lireUnLivre(supabase: TypedClient, p: Qui & { scene: SceneState; 
   let apprend: string;
   let nom = nomDuLivreLu(porte);
   if (porte.kind === "knowledge") apprend = ETUDES_FR.luUnSavoir(porte.knowledge);
-  else if (porte.kind === "recipe") {
+  else if (porte.kind === "spell") {
+    // V5-38 : plus personne ne le sait lancer ; l'étudier dans ces pages, c'est le rendre au monde.
+    const sort = resume!.present!.spells!.found.find(([cle]) => cle === porte.spell)!;
+    nom = nomDuLivreLu(porte, sort[1]);
+    apprend = ETUDES_FR.luUnSort(sort[1], sort[5], sort[3]);
+  } else if (porte.kind === "recipe") {
     const registre = scene.savoir ?? REGISTRE_VIDE;
     const recette = await recetteADonner(supabase, { rulesetId: p.fiche.rulesetId, graine: deriveSeed(carte!.map.world.seed, "livre-de-recettes", lieu.id), connues: registre.recettes });
     if (recette) {
@@ -422,17 +428,23 @@ export async function lireTonSavoir(supabase: TypedClient, p: { campaignId: stri
   const pc = qui.entityId;
   const ici = savoirsIci(scene);
   const etudes = scene.etudes?.[pc];
-  if (!ici && !etudes) return [];
+  // V5-38 : ce que la ville tient de son histoire. Rien de plus à lire : c'est sur sa page, déjà dans la scène.
+  const sorts = villeDeLaScene(scene) ? sortsEnseignes(scene.life?.settlement) : { sorts: [], banni: false };
+  if (!ici && !etudes && sorts.sorts.length === 0) return [];
   const fiche = await resolveCharacterActionContext(supabase, pc, p.campaignId, p.locale);
   if (!fiche) return [];
   const comprend = comprendTout(fiche);
   const anciens = livresDe(fiche.inventoryData);
   const venteCp = ici && seTraduitIci(ici.lu) ? prixDUnLivre(scene) : null;
   const livres = anciens.map(({ item, livre }): LivreDuSac => ({ livre, nom: "label" in item ? item.label : "Livre ancien", lisible: litLaLangue({ scene, pc, ici, comprend }, livre.language), scribeCp: ici && lisibleIci(ici, livre.language) ? prixDuScribe(scene) : null, venteCp }));
-  const ids = [...new Set([...(ici ? [ici.cityId] : []), ...(etudes?.lecon ? [etudes.lecon.cityId] : [])])];
+  const cityId = villeDeLaScene(scene);
+  const ids = [...new Set([...(cityId ? [cityId] : []), ...(etudes?.lecon ? [etudes.lecon.cityId] : [])])];
   const noms = new Map((ids.length > 0 ? await listEntitiesByIds(supabase, ids) : []).map((x) => [x.id, x.name]));
   const villeDe = (id: string) => noms.get(id) ?? "Une ville";
-  return lignesDuSavoir({
+  const magie = fiche.competences?.magie !== undefined;
+  const grimoires = magie ? await sortsDesGrimoires(supabase, qui.worldId, anciens.flatMap(({ livre }) => (livre.read?.kind === "spell" ? [livre.read.spell] : []))) : [];
+  const connus = new Set((fiche.spellcastingData?.known ?? []).flatMap((k) => (k.ref.kind === "rule" ? [k.ref.key] : [])));
+  return [...(magie ? lignesDesSorts({ ville: cityId ? villeDe(cityId) : "", ici: sorts, grimoires, connus, jourCp: prixDeLaLecon("master", modeste) }) : []), ...lignesDuSavoir({
     etudes,
     livres,
     copies: (etudes?.copies ?? []).map((c) => ({ nom: c.nom, langue: c.language, lisible: litLaLangue({ scene, pc, ici, comprend }, c.language), scribeCp: ici && lisibleIci(ici, c.language) ? prixDeLaCopie(scene) : null })),
@@ -445,5 +457,12 @@ export async function lireTonSavoir(supabase: TypedClient, p: { campaignId: stri
       langues: languesAApprendre({ scene, pc, comprend }, ici, anciens),
       prixLangueCp: prixDeLaLecon(ici.lu.ecole ? "school" : "master", modeste),
     },
-  });
+  })];
+}
+
+/** Le nom et le coût des sorts qu'un grimoire garde, d'après l'histoire du monde ; la carte ne se lit que si le sac en a un. */
+async function sortsDesGrimoires(supabase: TypedClient, worldId: string, cles: readonly string[]): Promise<SortDuMonde[]> {
+  if (cles.length === 0) return [];
+  const trouves = (await lireLaCarte(supabase, worldId))?.map.history?.present?.spells?.found ?? [];
+  return trouves.flatMap(([cle, nom, cout]): SortDuMonde[] => (cles.includes(cle) ? [[cle, nom, cout]] : []));
 }

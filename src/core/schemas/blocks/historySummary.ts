@@ -238,6 +238,17 @@ export const zHistoryPresent = z.object({
   shadow: z.literal(1).optional(),
   /** V4-344 : le réglage `savoirs` vit dans ce monde ; la magie courante y change la loi (§8.7). Absent au réglage « simple ». */
   knowledge: z.literal(1).optional(),
+  /**
+   * V5-38 — les sorts que l'histoire a trouvés : `[clé, nom, coût, année, ville, qui]`, dans l'ordre des trouvailles ; puis, par rang dans cette
+   * liste, ce que tient chaque ville en vie et ce que garde chaque ruine. Un sort qu'aucune ville ne tient est perdu. Absent d'un monde sans catalogue de sorts.
+   */
+  spells: z
+    .object({
+      found: z.array(z.tuple([z.string().min(1).max(120), z.string().min(1).max(200), z.number().int().min(0).max(60), zAnnee, zId, z.string().min(1).max(200)])).max(3_000),
+      towns: z.array(z.tuple([zId, z.array(z.number().int().min(0).max(2_999)).max(120)])).max(5_000),
+      ruins: z.array(z.tuple([zId, z.array(z.number().int().min(0).max(2_999)).max(12)])).max(5_000),
+    })
+    .optional(),
   /** V4-346 : le réglage `parole` vit dans ce monde ; la loi y punit la sédition là où le pouvoir tait (§9.3). Absent au réglage « simple ». */
   speech: z.literal(1).optional(),
   /** V4-271 : le réglage `coutumes` vit dans ce monde : on y voit et on y juge les usages (`societes.md` §1.12). Absent au réglage « discrètes ». */

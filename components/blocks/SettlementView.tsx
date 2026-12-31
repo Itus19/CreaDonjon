@@ -1,6 +1,7 @@
 import { phraseDeLaDepense, phraseDeLImpot, phraseDesArmesIci } from "@/src/i18n/financesFr";
 import { phraseDuSecours, phraseDuTravail } from "@/src/i18n/travailFr";
 import { doctrineDeLaFoi } from "@/src/i18n/doctrineFr";
+import { phraseDesSorts } from "@/src/i18n/recettesFr";
 import { phraseDesLettres } from "@/src/i18n/etudesFr";
 import { phraseDuSavoir } from "@/src/i18n/savoirsFr";
 import { savoirsDeLaPage } from "@/src/core/worldgen/savoirsEnVille";
@@ -60,7 +61,7 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
   const servitude = data.history_present?.bondage;
   // V4-342 : ce qu'on paie et à qui, qui porte les armes, ce que la ville rend.
   const finances = data.history_present?.finances;
-  const { power: puissance, magic: magie, hallow: marqueDeLaTerre } = data.history_present ?? {};
+  const { power: puissance, magic: magie, hallow: marqueDeLaTerre, spells: sorts } = data.history_present ?? {};
   // V4-334 : pour qui et comment on travaille ici, puis qui aide ceux qui n'ont rien.
   const auTravail = travailDeLaPage(data);
   // V4-345 : qui tient ses savoirs, sans les livrer, et qui lit.
@@ -88,6 +89,7 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
     ...(servitude ? [{ libelle: t("servitude"), valeur: servitudeEnMots(servitude) }] : []),
     ...(puissance ? [{ libelle: t("puissance"), valeur: `${direLaPuissance(puissance)}${puissance.seat ? ` (${t("puissanceIci")})` : ""}` }] : []),
     ...(magie ? [{ libelle: t("magie"), valeur: PHRASE_DE_LA_MAGIE[magie] }] : []),
+    ...(sorts ? [{ libelle: t("sorts"), valeur: phraseDesSorts(sorts) }] : []),
     ...(marqueDeLaTerre ? [{ libelle: t("marqueDeLaTerre"), valeur: direLaTerreMarquee(marqueDeLaTerre) }] : []),
     { libelle: t("metiers"), valeur: liste(data.trades) },
     ...(classes.length > 0 ? [{ libelle: t("classes"), valeur: classes.join(" ; ") }] : []),

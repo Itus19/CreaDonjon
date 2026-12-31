@@ -1,3 +1,4 @@
+import type { SortsDeVille } from "@/src/core/worldgen/sortsDeLaVille";
 import { formatCpFr } from "@/src/i18n/fr";
 import type { RefusDeDecouverte } from "@/src/server/services/recettes";
 import { EFFORT_FR, refusDeComposerFr } from "@/src/i18n/magieFr";
@@ -18,6 +19,8 @@ export const RECETTES_FR = {
   auteur: (qui: string) => `Découvert par ${qui}.`,
   pasDePersonne: (qui: string, sort: string) => `${qui} ne connaît pas ce sort : ${sort}.`,
   source: (sort: string) => `Il faut quelqu'un qui connaisse ce sort, ou un parchemin où il est écrit : ${sort}.`,
+  /** V5-38 — la ville tient ce sort, mais y a mis la magie au ban. */
+  banni: (sort: string) => `Des gens d'ici connaissent ce sort, mais la magie est au ban : personne n'ose l'enseigner. ${sort} attendra.`,
   rien: (sort: string) => `Le personnage n'a plus rien à en apprendre ainsi : ${sort}.`,
   etude: (p: { sort: string; jours: number; heures: number; appris: boolean; affine: 0 | 1 | 2; change: boolean; cp: number }) =>
     `${p.jours > 1 ? `${p.jours} journées` : "Une journée"} d'étude. ${p.sort} : ${nombre(p.heures)} h.${p.appris ? " Le personnage sait désormais le lancer." : ""}${p.change && p.affine > 0 ? ` Il lui coûte ${p.affine === 1 ? "un point" : "deux points"} de moins qu'à ses débuts.` : ""}${p.cp > 0 ? ` Les leçons ont coûté ${formatCpFr(p.cp)}.` : ""}`,
@@ -40,4 +43,11 @@ export function refusDeDecouverteFr(r: RefusDeDecouverte): string {
     case "sans_points":
       return `Il faut ${points(r.points)}, et il en reste ${r.reste}.`;
   }
+}
+
+/** V5-38 — ce que la page d'une ville dit au MJ des sorts qu'elle tient de son histoire. */
+export function phraseDesSorts(s: SortsDeVille): string {
+  const tenus = s.known.length === 0 ? "On n'y connaît plus aucun sort." : `On y connaît ${s.known.length === 1 ? "un sort" : `${s.known.length} sorts`} : ${s.known.map(([, nom]) => nom).join(", ")}.`;
+  const trouves = (s.found ?? []).map(([nom, annee, qui]) => `${nom}, par ${qui}, en l'an ${annee}`);
+  return trouves.length > 0 ? `${tenus} Trouvés ici : ${trouves.join(" ; ")}.` : tenus;
 }

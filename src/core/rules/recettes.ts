@@ -87,7 +87,7 @@ export const ddDuCout = (cout: number): number => 10 + cout;
 
 /** D'où l'on étudie un sort : une personne qui le sait (et ce qu'elle y a passé d'heures), un parchemin, ou soi-même quand on le sait déjà. */
 export type SourceDEtude = { kind: "teacher"; heures: number } | { kind: "scroll" } | { kind: "alone" };
-const RENDEMENT = { teacher: 2, scroll: 1.5, alone: 1 } as const;
+export const RENDEMENT = { teacher: 2, scroll: 1.5, alone: 1 } as const;
 
 export interface Etude {
   pratique: PratiqueGardee;
