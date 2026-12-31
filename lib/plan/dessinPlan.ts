@@ -42,7 +42,7 @@ export const COULEURS_PLAN = {
   auSol: "#e3b35c",
 } as const;
 
-export type VueDuPlanRecue = PlanView & { cle: string; donjon?: VueDuDonjon };
+export type VueDuPlanRecue = PlanView & { cle: string; piece: string | null; donjon?: VueDuDonjon };
 
 export interface SouvenirPlan {
   cle: string;

@@ -9,8 +9,8 @@ import { retenir, type SouvenirPlan, type VueDuPlanRecue } from "@/lib/plan/dess
 import { effetsMeteo, type Calques } from "@/lib/carte/calques";
 
 /**
- * V3.2-140 (ADR 0133) — l'onglet Plan du volet Monde : la pièce telle que le
- * personnage la voit. Lue à l'ouverture de l'onglet et quand la scène change
+ * V3.2-140 (ADR 0133) — la pièce telle que le personnage la voit ; depuis V5-12,
+ * le dernier cran de l'onglet Carte. Lue à l'ouverture du palier et quand la scène change
  * (un tour joué : `cleScene`), jamais sondée (docs/CABLAGE.md C1).
  *
  * Le souvenir des cases déjà vues vit ici, le temps de la partie ouverte : il
@@ -25,13 +25,33 @@ function messageDe(corps: unknown): string | null {
   return corps && typeof corps === "object" && "error" in corps && typeof corps.error === "string" ? corps.error : null;
 }
 
-export default function OngletPlan({ campaignId, ciel, cleScene }: { campaignId: string; ciel?: Calques; cleScene: string }) {
+export default function OngletPlan({
+  campaignId,
+  ciel,
+  cleScene,
+  palier = "piece",
+  onPiece,
+  onRemonter,
+}: {
+  campaignId: string;
+  ciel?: Calques;
+  cleScene: string;
+  /** V5-12 : le palier du lieu, dans un donjon, montre ses niveaux et ses gestes sans le plan. */
+  palier?: "lieu" | "piece";
+  /** V5-12 : le nom de la pièce lue, pour le dernier cran du fil. */
+  onPiece?: (nom: string | null) => void;
+  onRemonter?: () => void;
+}) {
   const t = useTranslations("solo.plan");
   const [etat, setEtat] = useState<Etat>({ kind: "chargement" });
   const [souvenir, setSouvenir] = useState<SouvenirPlan | null>(null);
   const [occupe, setOccupe] = useState(false);
   const [refus, setRefus] = useState<string | null>(null);
   const souvenirCourant = useRef<SouvenirPlan | null>(null);
+  const direPiece = useRef(onPiece);
+  useEffect(() => {
+    direPiece.current = onPiece;
+  });
   const cleMeteo = ciel ? JSON.stringify(ciel.weather) : "";
   const meteo = useMemo(() => (cleMeteo ? effetsMeteo(JSON.parse(cleMeteo) as Calques["weather"]) : null), [cleMeteo]);
 
@@ -40,6 +60,7 @@ export default function OngletPlan({ campaignId, ciel, cleScene }: { campaignId:
     souvenirCourant.current = s;
     setSouvenir(s);
     setEtat({ kind: "plan", vue });
+    direPiece.current?.(vue.piece);
   }, []);
   // V4-359 : quelques pas dans la pièce ne changent rien au niveau, et la réponse ne le redit pas.
   const apresUnPas = useCallback((vue: VueDuPlanRecue, avant: Etat) => recevoir(avant.kind === "plan" && avant.vue.donjon ? { ...vue, donjon: avant.vue.donjon } : vue), [recevoir]);
@@ -91,10 +112,11 @@ export default function OngletPlan({ campaignId, ciel, cleScene }: { campaignId:
   if (etat.kind === "chargement") return <p className="text-sm text-ink-muted">{t("chargement")}</p>;
   if (etat.kind === "erreur") return <p className="text-sm text-danger">{t("erreur")}</p>;
   if (etat.kind === "vide") return <EmptyState title={t("sansPlan")} description={etat.message} />;
+  if (palier === "lieu" && etat.vue.donjon) return <PanneauDuDonjon donjon={etat.vue.donjon} />;
   return (
     <div className="flex h-full min-h-80 flex-col gap-2">
       {etat.vue.donjon && <PanneauDuDonjon donjon={etat.vue.donjon} />}
-      <PlanDeLaPiece vue={etat.vue} souvenir={souvenir ?? retenir(null, etat.vue)} meteo={meteo} onDeplacer={deplacer} occupe={occupe} className="flex-1" />
+      <PlanDeLaPiece vue={etat.vue} souvenir={souvenir ?? retenir(null, etat.vue)} meteo={meteo} onDeplacer={deplacer} onRemonter={onRemonter} occupe={occupe} className="flex-1" />
       {refus ? (
         <p role="status" className="text-xs text-danger">
           {refus}

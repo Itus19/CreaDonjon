@@ -19,7 +19,6 @@ import VoletCombat from "@/components/solo/VoletCombat";
 import VoletReputation from "@/components/solo/VoletReputation";
 import VoletNotes from "@/components/solo/VoletNotes";
 import OngletCarte from "@/components/solo/OngletCarte";
-import OngletPlan from "@/components/solo/OngletPlan";
 import type { Calques } from "@/lib/carte/calques";
 import type { QuestColumnEntry, SceneView, WikiColumnGroup } from "@/lib/solo/types";
 
@@ -323,9 +322,7 @@ export default function ColonneMonde({
       {onglet === "presents" && <OngletPresents present={present} sketches={sketches} worldSlug={worldSlug} campaignId={campaignId} auSol={auSol} entityId={entityId} />}
       {onglet === "regles" && <PlayerRulesSidebar worldSlug={worldSlug} />}
       {onglet === "changements" && <OngletChangements campaignId={campaignId} />}
-      {onglet === "carte" && <OngletCarte campaignId={campaignId} ciel={ciel} />}
-      {/* V3.2-140 : relu à chaque tour joué (l'heure, le lieu ou les présents changent). */}
-      {onglet === "plan" && <OngletPlan campaignId={campaignId} ciel={ciel} cleScene={cleScene} />}
+      {onglet === "carte" && <OngletCarte campaignId={campaignId} ciel={ciel} cleScene={cleScene} />}
       {/* V3.2-58 : le cahier, seulement dans le volet de jeu (le rail y mène). */}
       {onglet === "notes" && voletDeJeu && <VoletNotes worldSlug={worldSlug} campaignId={campaignId} />}
       {onglet === "reglages" && voletDeJeu && reglages && <VoletReglages campaignId={campaignId} worldSlug={worldSlug} initial={reglages.valeurs} lecture={reglages.lecture} />}
@@ -350,7 +347,6 @@ export default function ColonneMonde({
           { value: "wiki", label: "Wiki" },
           { value: "quetes", label: "Quêtes" },
           { value: "presents", label: "Présents" },
-          { value: "plan", label: "Plan" },
           { value: "carte", label: "Carte" },
           { value: "regles", label: "Règles" },
           { value: "changements", label: "Changements" },
