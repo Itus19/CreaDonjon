@@ -49,7 +49,8 @@ function riverWidth(discharge: number): number {
   return Math.round(Math.min(3, 0.3 + Math.sqrt(discharge) / 12) * 10) / 10;
 }
 
-export function azgaarToMapGeometry(json: unknown, world: AbstractWorld): MapGeometryBlockData | null {
+/** `villes` : celles à placer, quand l'histoire en a fondé que la carte ne connaît pas (V4-266, `h-<cellule>`) ; les cellules gardent les États de `world`. */
+export function azgaarToMapGeometry(json: unknown, world: AbstractWorld, villes: ReadonlyArray<{ id: string }> = world.sites): MapGeometryBlockData | null {
   const parsed = zGeometryInput.safeParse(json);
   if (!parsed.success) return null;
   const { info, settings, pack } = parsed.data;
@@ -91,8 +92,12 @@ export function azgaarToMapGeometry(json: unknown, world: AbstractWorld): MapGeo
   });
 
   const burgs = new Map<string, { x: number; y: number }>(pack.burgs.flatMap((b) => (b === 0 ? [] : [[`b-${b.i}`, b] as const])));
-  const sites = world.sites.flatMap((s) => {
-    const b = burgs.get(s.id);
+  const positionDe = (id: string): { x: number; y: number } | undefined => {
+    const cellule = id.startsWith("h-") ? pack.cells[Number(id.slice(2))] : undefined;
+    return burgs.get(id) ?? (cellule && { x: cellule.p[0], y: cellule.p[1] });
+  };
+  const sites = villes.flatMap((s) => {
+    const b = positionDe(s.id);
     return b ? [{ id: s.id, x: q(b.x), y: q(b.y) }] : [];
   });
 

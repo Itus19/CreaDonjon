@@ -69,6 +69,7 @@ import { getRelationsGraph } from "@/src/server/services/relationsGraph";
 import type { RelationsGraph } from "@/src/core/relationsGraph/buildRelationsGraph";
 import type { RelationshipAxisKey } from "@/src/core/psyche/keys";
 import { getCalendar } from "@/src/server/services/worlds";
+import type { LangueAuWiki } from "@/src/server/services/pagesDesLangues";
 import type { CalendarConfigInput } from "@/src/core/schemas/calendar";
 
 /**
@@ -359,6 +360,8 @@ export interface PublicBlock {
    * lien (sa destination existe), la carte se resserre sur le nom.
    */
   textRefs?: Record<string, EntityRefPreview>;
+  /** Bloc `language` seulement (V4-382), dans une partie : ce que le monde dit de cette langue aujourd'hui, déjà borné à ce que le personnage a entendu. */
+  languageView?: LangueAuWiki | null;
   /** Blocs `statblock` seulement (V3.1-147) : le repaire, s'il est visible du lecteur. Sinon absent, et `data.lair` retiré. */
   lairRef?: { name: string; slug: string };
   /**
@@ -580,7 +583,7 @@ const getPublicVisibleBlocks = cache(async function getPublicVisibleBlocks(
   // V4-196 : et pour la magie du lieu, qui dit quelles illusions sont des illusions.
   // V4-235 : et pour la mémoire des torts, qui dit qui a tué qui.
   // V4-240 : et pour une menace, qui dit où est sa source.
-  const horsPartage = new Set(["generated_world", "intrigue", "space_plan", "map_geometry", "world_pages", "world_season", "traps", "world_magic", "wrongs", "threat", "species", "place_finds"]);
+  const horsPartage = new Set(["generated_world", "intrigue", "space_plan", "map_geometry", "world_pages", "world_season", "traps", "world_magic", "wrongs", "threat", "species", "place_finds", "language"]);
   const visible = filterBlocks(rows.filter((row) => !horsPartage.has(row.block_type)).map(toVisibilityAware), { kind: "anonymous" })
     .map((row) => ({
       id: row.id,

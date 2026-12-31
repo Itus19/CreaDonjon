@@ -32,5 +32,7 @@ export const zLanguesDuPersonnage = z.object({
   interprete: z.object({ cityId: z.string().min(1).max(200), jusqua: z.number().int().min(0) }).optional(),
   /** Les villes dont on lui a dit la langue. */
   dites: z.array(z.string().min(1).max(200)).max(80),
+  /** V4-382 : les villes dont les langues ont leur page au wiki. */
+  notees: z.array(z.string().min(1).max(200)).max(80).optional(),
 });
 export type LanguesDuPersonnage = z.infer<typeof zLanguesDuPersonnage>;

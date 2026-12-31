@@ -41,6 +41,7 @@ import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries"
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { asSoloPlayer } from "@/src/core/visibility/soloPlayer";
 import { readNpcDisplayView, readNpcPsycheView, type NpcDisplayView } from "@/src/server/services/facetDiscoveries";
+import { lireLesLanguesDeLaVille, lireUneLangue, type LangueDeLaVille } from "@/src/server/services/pagesDesLangues";
 import { lireLesLoisConnues, type LoisDeLaVille } from "@/src/server/services/loisConnues";
 import type { PsycheDecouverte } from "@/src/core/psyche/psycheDecouverte";
 import { zQuestBlockData } from "@/src/core/schemas/blocks/quest";
@@ -340,6 +341,8 @@ export async function getPlayerEntityDetail(
   psycheView: PsycheDecouverte | null;
   /** V4-47 : en partie solo, les lois de cette ville que le personnage connaît. */
   lawsView: LoisDeLaVille | null;
+  /** V4-382 : en partie solo, les langues qu'il a entendues dans cette ville. */
+  languesView: LangueDeLaVille[] | null;
 } | null> {
   const { worldId, entitySlug, userId, locale = "fr" } = params;
   const entity = await entityFor(supabase, worldId, entitySlug);
@@ -595,12 +598,16 @@ export async function getPlayerEntityDetail(
   const soloDuLieu = params.worldSlug && entity.entity_kind === "location" ? await soloCampaignFor(supabase, worldId) : null;
   const lawsView = soloDuLieu ? await lireLesLoisConnues(supabase, { campaignId: soloDuLieu, entityId: entity.id, userId }) : null;
 
-  return { entity, blocks: blocksWithMapSource, relations, portraitLayout, wikiBackground, npcView, psycheView, lawsView };
+  // V4-382 : le reste de la page d'une langue, et les langues d'une ville, bornés à ce qu'il a entendu.
+  const languesView = soloDuLieu ? await lireLesLanguesDeLaVille(supabase, { worldId, entityId: entity.id }) : null;
+  const blocs = await Promise.all(blocksWithMapSource.map(async (b) => (b.blockType === "language" ? { ...b, languageView: await lireUneLangue(supabase, { worldId, data: b.data }) } : b)));
+
+  return { entity, blocks: blocs, relations, portraitLayout, wikiBackground, npcView, psycheView, lawsView, languesView };
 }
 
 /** Les fiches citées par les blocs de la page, et les clés de règle citées par ses textes. */
 /** V3.2-72 : les blocs de fiche d'un personnage, rendus en lecture par `PublicFicheBlocks`. */
-const BLOCS_DE_FICHE = new Set(["character", "inventory", "spellcasting", "species", "place_finds"]);
+const BLOCS_DE_FICHE = new Set(["character", "inventory", "spellcasting", "species", "place_finds", "language"]);
 
 function citedTargets(blocks: readonly PublicBlock[]): { entityIds: Set<string>; ruleKeys: Set<string> } {
   const entityIds = new Set<string>(lairEntityIds(blocks));
