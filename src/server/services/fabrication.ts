@@ -66,6 +66,8 @@ import { piedPourLOuvrage, resteDeBetePourLOuvrage } from "@/src/server/services
 import { plantesPourLOuvrage } from "@/src/server/services/plantes";
 import { loadInventory, writeInventory } from "@/src/server/services/sacEcriture";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
+import type { LigneDeCommerce } from "@/src/i18n/commerceFr";
+import { lireTonCommerce } from "@/src/server/services/commerceDuPersonnage";
 import { isCampaignGm, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import type { Locale } from "@/src/i18n/request";
 
@@ -706,6 +708,8 @@ export interface AtelierVu {
   /** Les outils du SRD, pour que le MJ en impose un à un objet hors liste. */
   outilsSrd: { cle: string; nom: string }[];
   groupes: GroupeAFabriquer[];
+  /** V4-295 : en solo, le commerce que le personnage tient ici, ou ceux qu'il peut ouvrir dans ses murs. */
+  commerce: LigneDeCommerce[];
 }
 
 function ligneDuPlan(plan: PlanDOuvrage, perso: PersoArtisan, extra: { phrase: string; rarete?: string | null; baseCle?: string; baseNom?: string; dansLeSac?: boolean; sortCle?: string }): LigneAFabriquer {
@@ -770,15 +774,16 @@ async function nomsFrancais(supabase: TypedClient, rulesetId: string, cles: stri
  * V4-212 — L'écran de l'atelier, à l'ouverture : les ouvrages en cours et, par outil du sac, ce que sa liste
  * « Artisanat » permet de fabriquer, avec le coût, les jours et la raison d'un refus. Coût (docs/QUOTAS.md) :
  * la fiche et le sac, trois lectures par ouvrage, puis (si le sac porte un outil) les fiches des outils, celles de
- * leurs objets et leurs noms français. Lu à l'ouverture de l'onglet seulement, jamais en sondage.
+ * leurs objets et leurs noms français ; en campagne, ce que lit « Ton commerce » (V4-295). Lu à l'ouverture de l'onglet seulement, jamais en sondage.
  */
 export async function atelierDeLaFiche(supabase: TypedClient, params: { entityId: string; campaignId: string | null; userId: string; locale: Locale }): Promise<AtelierVu | "not_found"> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) return "not_found";
   const perso = persoArtisan(ctx, ctx.inventoryData);
-  const [vus, mj] = await Promise.all([
+  const [vus, mj, commerce] = await Promise.all([
     Promise.all((ctx.inventoryData?.crafting?.works ?? []).map((o) => ouvrageVu(supabase, ctx, o))),
     params.campaignId ? isCampaignGm(supabase, { campaignId: params.campaignId, userId: params.userId }) : Promise.resolve(false),
+    params.campaignId ? lireTonCommerce(supabase, { campaignId: params.campaignId, userId: params.userId, entityId: params.entityId, outils: ctx.sheet.toolProficiencies }) : Promise.resolve([]),
   ]);
   const groupes: GroupeAFabriquer[] = [];
   const outilsDuSac = OUTILS.filter((o) => perso.outilsPossedes.includes(o));
@@ -800,7 +805,7 @@ export async function atelierDeLaFiche(supabase: TypedClient, params: { entityId
       }
     }
   }
-  return { ouvrages: vus.filter((v): v is OuvrageVu => v !== null), mj, outilsSrd: ACTIONS_SRD.outils.map((o) => ({ cle: o.cle, nom: libelleDOutil(o.cle) })), groupes };
+  return { ouvrages: vus.filter((v): v is OuvrageVu => v !== null), mj, outilsSrd: ACTIONS_SRD.outils.map((o) => ({ cle: o.cle, nom: libelleDOutil(o.cle) })), groupes, commerce };
 }
 
 /**

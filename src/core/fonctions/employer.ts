@@ -123,7 +123,7 @@ export interface SaisonDesGens {
  */
 export function saisonDesGens(
   employes: readonly Employe[],
-  p: { f: Fonction; compte: CompteDeSaison; payee: boolean; places: number; ville: VilleDesFonctions; page: SettlementBlockData; graine: number; vies: ReadonlyMap<string, VieSuivie>; amities: ReadonlyMap<string, number> },
+  p: { f: Fonction; compte: CompteDeSaison; payee: boolean; places: number; venduCp?: number; ville: VilleDesFonctions; page: SettlementBlockData; graine: number; vies: ReadonlyMap<string, VieSuivie>; amities: ReadonlyMap<string, number> },
 ): SaisonDesGens {
   const gages = cranDe(p.f, "wages");
   const conditions = cranDe(p.f, "conditions");
@@ -163,7 +163,7 @@ export function saisonDesGens(
   });
   const reclament = restent.filter((e) => e.demande).length;
   const arret = reclament >= 2 && reclament * 2 >= restent.length;
-  return { restent, partis, formes, arretCp: arret ? Math.round(p.compte.recettes.reduce((n, l) => n + l.cp, 0) * PART_DE_L_ARRET) : 0 };
+  return { restent, partis, formes, arretCp: arret ? Math.round((p.venduCp ?? p.compte.recettes.reduce((n, l) => n + l.cp, 0)) * PART_DE_L_ARRET) : 0 };
 }
 
 /** Elle est dans la gêne (trois saisons mal payées y mettent n'importe qui), et sa conscience ne l'arrête pas : un tiers des gens, à graine fixe, sauf ligne rouge écrite. */
@@ -185,8 +185,14 @@ export interface SuiteDUneEquipe {
   arrets: number;
 }
 
+/** Ce qu'il reste à payer d'une équipe dont l'ouvrage se vend au commerce : ses gages. */
+function gagesSeuls(c: CompteDeSaison): CompteDeSaison {
+  const couts = c.couts.filter((l) => l.quoi === "wages_paid");
+  return { ...c, recettes: [], couts, incidents: c.incidents.filter((i) => i === "departure"), manqueCp: 0, soldeCp: -couts.reduce((n, l) => n + l.cp, 0) };
+}
+
 /** Les saisons passées d'une équipe : son compte, puis ses gens, l'un après l'autre. */
-export function vivreUneEquipe(t: FonctionTenue, p: Omit<PourCompter, "talent"> & { bourseCp: number; places: number; page: SettlementBlockData; vies: ReadonlyMap<string, VieSuivie>; amities: ReadonlyMap<string, number> }): SuiteDUneEquipe {
+export function vivreUneEquipe(t: FonctionTenue, p: Omit<PourCompter, "talent"> & { bourseCp: number; places: number; page: SettlementBlockData; vies: ReadonlyMap<string, VieSuivie>; amities: ReadonlyMap<string, number>; /** V4-295 : l'équipe travaille au commerce de qui l'emploie ; il a déjà compté ce qu'elle fait, restent ses gages. */ auCommerce?: { absence: number; venduCp: number } }): SuiteDUneEquipe {
   const combien = Math.min(Math.max(0, p.saison - t.aCompter), SAISONS_RATTRAPEES);
   const out: SuiteDUneEquipe = { tenue: t, comptes: [], bourseCp: 0, partis: [], formes: [], arrets: 0 };
   let tenue = t;
@@ -194,8 +200,9 @@ export function vivreUneEquipe(t: FonctionTenue, p: Omit<PourCompter, "talent"> 
   for (let k = 0; k < combien && (tenue.employes?.length ?? 0) > 0; k++) {
     const gens = tenue.employes!;
     const graine = graineDeSaison(p.graine, tenue.fonction, t.aCompter + k);
-    const compte = compteDeSaison(tenue.fonction, { talent: talentDe(gens), absence: k }, p.ville, graine);
-    const s = saisonDesGens(gens, { f: tenue.fonction, compte, payee: p.bourseCp + soldeCp + compte.soldeCp - t.duCp >= 0, places: p.places, ville: p.ville, page: p.page, graine, vies: p.vies, amities: p.amities });
+    const plein = compteDeSaison(tenue.fonction, { talent: talentDe(gens), absence: p.auCommerce?.absence ?? k }, p.ville, graine);
+    const compte = p.auCommerce ? gagesSeuls(plein) : plein;
+    const s = saisonDesGens(gens, { f: tenue.fonction, compte, payee: p.bourseCp + soldeCp + compte.soldeCp - t.duCp >= 0, places: p.places, ...(p.auCommerce ? { venduCp: p.auCommerce.venduCp } : {}), ville: p.ville, page: p.page, graine, vies: p.vies, amities: p.amities });
     out.comptes.push(compte);
     out.partis.push(...s.partis);
     out.formes.push(...s.formes);

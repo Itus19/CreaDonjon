@@ -6855,6 +6855,8 @@
     "reessayer": "Try again",
     "enCours": "In progress",
     "aucunOuvrage": "No work in progress.",
+    "commerce": "Your shop",
+    "gestesDuCommerce": { "ouvrir": "Open", "baisser": "Lower your prices", "monter": "Raise your prices", "usuel": "Usual prices", "stocker": "More stock", "alleger": "Less stock", "outiller": "Better tools", "fermer": "Close" },
     "fabriquer": "Craft",
     "aucunOutil": "No tool in the bag lets you craft: add one in the Bag tab.",
     "magiques": "Magic items and scrolls",
