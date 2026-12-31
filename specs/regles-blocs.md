@@ -129,6 +129,8 @@ C'est ce qui garantit que toutes les fiches se ressemblent sans avoir à dessine
 
 **Les blocs `gift` et `origin`** (V5-25, `specs/regles-sans-classes.md` §5, `src/core/schemas/rule-blocks/birthBlocks.ts`), portés par des entrées de mêmes noms. `gift` : un don ou une tare (`kind`, `cost`), de lignée (`lineage`) ou tiré au sort (`drawn`), ce qu'il faut nommer (`choose`), et ce qu'il change à l'apprentissage et à la lecture (`learning`, `sources`, `caps`, `day_hours`, `missing_share`, `vigor_hp`, `lifespan`) ; un avantage, une initiative ou un sens restent dans les blocs `modifiers`, `activation` et `resources` de la même fiche. `origin` : `milieu`, `skills` (nommée, à choisir, ou le fond d'une autre), `literate`, `lifestyle`, `goods`, et ce que le lieu doit avoir (`trades`, `needs`, `raised_by`). L'espèce cite les siens dans `species_traits.gifts`.
 
+**Le bloc `creature_template`** (V5-44, `specs/regles-sans-classes.md` §9, `src/core/schemas/rule-blocks/creatureTemplate.ts`), porté par une entrée du même nom : un gabarit (`kind: "template"`) ou un trait d'élite (`"elite"`). `epithet` le nomme, `weight` règle son tirage, `fits` et `groups` disent à quoi il va et ce qu'il exclut, `challenge_steps` monte le facteur de puissance, et le reste change le bloc de la base. Ses `values` nomment des formules que ses textes reprennent (« {burn} »). Ce qu'il ajoute à la créature vit dans les blocs `traits`, `actions` et `legendary_actions` de la même fiche.
+
 ### Règles de personnage (V3.1-115, ADR 0046)
 
 | Bloc | Layout | Contenu |
