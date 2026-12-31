@@ -350,6 +350,8 @@ Ils s'inscrivent au **registre** de V4-417, dans les domaines de `specs/debut-de
 - **Les créatures apprennent aussi** : l'âge d'une créature lui donne des heures par la même règle.
 - **L'assembleur** fabrique une créature à graine fixe, tous ses nombres venant de tables de règles : une base (bloc du ruleset) × un gabarit (ancien, jeune, mort-vivant, géant, corrompu, sacré) × un à trois traits d'élite (effets déjà connus du moteur) × l'histoire du lieu (faune, menaces, terres marquées).
   Codé par V5-44 : la clé d'une créature assemblée est sa recette, sa fiche se refait à chaque lecture.
+- **Où elle naît** (V5-46) : la fiche d'un gabarit ou d'un trait dit les terres où il vient souvent (`often`), seulement (`only`) ou jamais (`never`). Une terre maudite n'a jamais de créature sacrée. La créature assemblée tient dans le budget de PX de la rencontre qu'elle remplace.
+- **Son âge** (V5-46) : le bloc vaut pour l'âge adulte ; chaque niveau gagné ensuite donne +1 à l'attaque, aux sauvegardes et au DD, 15 % de points de vie et de dés de souffle *(à régler)*.
 - **L'unique** : une grammaire de corps (parties, matière, attaque, faiblesse) tirée une fois, avec un nom ; c'est la pièce la plus lourde.
 
 ## 10. Ce que la spec ne tranche pas

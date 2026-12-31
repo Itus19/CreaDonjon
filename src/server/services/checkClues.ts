@@ -4,7 +4,7 @@ import { bonusDeCachette } from "@/src/core/butin/objetAssemble";
 import { z } from "zod";
 import type { Database } from "@/src/types/database";
 import { ABILITY_LABELS, SKILL_ABILITIES, type Ability, type Skill } from "@/src/core/rules/abilities";
-import { DEFAULT_CONCEAL_DC, facetsRevealedByCheck, type RevealCheck } from "@/src/core/rules/facetReveal";
+import { DEFAULT_CONCEAL_DC, estUnSavoirDeCreature, facetsRevealedByCheck, type RevealCheck } from "@/src/core/rules/facetReveal";
 import { conditionsShift } from "@/src/core/rules/fineDc";
 import { zDcDetail } from "@/src/core/schemas/runtimeState";
 import { playerViewOfInventory, playerViewOfStatblock } from "@/src/core/rules/facets";
@@ -24,6 +24,7 @@ import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { getCombatById, getCombatParticipantById } from "@/src/server/repos/combats";
 import { nameInventoryItems, revealFacets } from "@/src/server/services/facetDiscoveries";
 import { deguisementDe, FACETTE_NATURE, natureEnMots } from "@/src/core/rules/deguisements";
+import { reconnaitUneCreature } from "@/src/server/services/reconnaitUneCreature";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { sortAReconnaitreChez } from "@/src/server/services/npcSpellCasting";
 import { facetteSortReconnu } from "@/src/core/rules/npcSpells";
@@ -296,6 +297,7 @@ export async function revealCluesFromCheck(
   const decalage = check.dc_detail ? conditionsShift(check.dc_detail) : 0;
   const facets = [
     ...facetsRevealedByCheck({
+      reconnait: sheetData !== null && estUnSavoirDeCreature(kind) && (await reconnaitUneCreature(supabase, { campaignId: params.campaignId, entityId: params.actorEntityId, skill: kind.key as Skill })),
       check: kind,
       total: check.total - decalage,
       dc: check.dc - decalage,
@@ -327,6 +329,8 @@ export async function revealCluesFromCheck(
     for (const action of view.actions) parts.push(`sait se battre : ${action.name}`);
     // V4-90 (Étude) : ce que le savoir apprend de ce genre de créature.
     for (const trait of view.traits) parts.push(`trait : ${trait.name}`);
+    // V5-46 : ce qui la blesse, pour qui a poussé ce savoir.
+    if (view.defenses) parts.push(view.defenses.length > 0 ? view.defenses.join(", ") : "ni immunité, ni résistance, ni vulnérabilité");
   }
   if (gearData) {
     const view = playerViewOfInventory(gearData, fresh);

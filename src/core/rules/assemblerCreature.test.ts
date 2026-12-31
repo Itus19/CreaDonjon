@@ -96,7 +96,7 @@ describe("le tirage et la clé", () => {
       expect(cles.includes("enflamme") && cles.includes("souffleur")).toBe(false);
       expect(cles.length).toBeGreaterThanOrEqual(2);
       expect(cles.length).toBeLessThanOrEqual(4);
-      expect(tirerDesPieces(loup, fiches, new SeededRng(g), { permis: (f) => f.key !== "ancien" }).map((p) => p.key)).not.toContain("ancien");
+      expect(tirerDesPieces(loup, fiches, new SeededRng(g), { poids: (f) => (f.key === "ancien" ? 0 : f.weight) }).map((p) => p.key)).not.toContain("ancien");
     }
     expect(convient(regenerant, { ...loup, bloc: { ...bloc, creature_type: "Construct" } })).toBe(false);
     expect(convient(volante, { ...loup, bloc: { ...bloc, speed: { fly: { value: 9, unit: "m" } } } })).toBe(false);

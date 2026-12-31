@@ -27,6 +27,8 @@ import { SPEED_MODES } from "./vitessesCreature";
 export interface FicheDAssemblage extends CreatureTemplateBlockData {
   key: string;
   name: string;
+  /** Ce qu'on en voit au premier regard : la première phrase de sa fiche. */
+  vue?: string;
   /** Ce que la fiche ajoute à la créature, dans les blocs communs. */
   traits?: TraitsBlockData["traits"];
   actions?: ActionEntry[];
@@ -122,6 +124,18 @@ function avecDd(e: EffectNode, plus: number): EffectNode {
   return plus !== 0 && e.action === "saving_throw" && e.dc.op === "num" ? { ...e, dc: num(e.dc.value + plus) } : e;
 }
 
+/** Les dés d'une formule, multipliés, où qu'ils soient : la moitié sur une réussite reste la moitié des mêmes dés. */
+const plusDeDes = (f: FormulaNode, mult: number): FormulaNode =>
+  f.op === "dice" && typeof f.count === "number" ? { ...f, count: Math.round(f.count * mult) } : "args" in f ? ({ ...f, args: f.args.map((a) => plusDeDes(a, mult)) } as FormulaNode) : f;
+/** Les dés d'une zone, dans toutes les branches d'une sauvegarde. */
+function desDeZone(e: EffectNode, mult: number): EffectNode {
+  if (e.action !== "saving_throw" || mult === 1) return e;
+  const branche = (xs: EffectNode[]) => xs.map((x): EffectNode => (x.action === "deal_damage" ? { ...x, amount: plusDeDes(x.amount, mult) } : x));
+  return { ...e, ...(e.on_fail ? { on_fail: branche(e.on_fail) } : {}), ...(e.on_pass ? { on_pass: branche(e.on_pass) } : {}) };
+}
+const desDuTexte = (texte: string, mult: number): string =>
+  texte.replace(/\d+ \((\d+)d(\d+)(?:\s*([+\-−])\s*(\d+))?\)/g, (_, c: string, faces: string, s?: string, v?: string) => enTexte(formuleDeDegats({ count: Math.round(Number(c) * mult), faces: Number(faces), bonus: (s && s !== "+" ? -1 : 1) * Number(v ?? 0), type: "" })));
+
 /** L'action de la base telle que la pièce la change. Une action que le moteur ne sait pas lire garde son texte. */
 function actionChangee(a: ActionEntry, voisines: readonly ActionEntry[], f: FicheDAssemblage, n: Nombres, cost: CreatureActionCost): ActionEntry {
   const play = jeuDe(actionDeFiche(a), voisines, cost);
@@ -131,8 +145,10 @@ function actionChangee(a: ActionEntry, voisines: readonly ActionEntry[], f: Fich
   const enPlus = (f.extra_damage ?? []).map((d) => ({ dice: chiffrer(d.dice, n), type: d.type }));
   let texte = a.description;
   let touche = false;
+  const zone = f.save_damage && play.effects?.some((e) => e.action === "saving_throw") && !play.effects.some((e) => e.action === "attack") ? f.save_damage : 1;
+  if (zone !== 1) texte = desDuTexte(texte, zone);
   const effects = play.effects?.map((e): EffectNode => {
-    if (e.action !== "attack" || e.bonus.op !== "num") return avecDd(e, dd);
+    if (e.action !== "attack" || e.bonus.op !== "num") return avecDd(desDeZone(e, zone), dd);
     touche = true;
     let premier = true;
     const on_hit = (e.on_hit ?? []).map((h): EffectNode => {
@@ -305,11 +321,11 @@ const PARTS_DU_NOMBRE = [6, 3, 1] as const;
 
 /**
  * Tire un gabarit et un à trois traits qui vont à cette base. `traits` : un
- * nombre imposé ; `gabarit` : `false` pour s'en passer ; `permis` : ce que le lieu
- * admet (V5-46). La même graine rend la même créature.
+ * nombre imposé ; `gabarit` : `false` pour s'en passer ; `poids` : sa part dans ce
+ * lieu, zéro s'il ne l'admet pas (V5-46). La même graine rend la même créature.
  */
-export function tirerDesPieces(base: CreatureEnBlocs, fiches: readonly FicheDAssemblage[], rng: SeededRng, options: { traits?: number; gabarit?: boolean; permis?: (f: FicheDAssemblage) => boolean } = {}): FicheDAssemblage[] {
-  const rangees = [...fiches].sort((a, b) => (a.key < b.key ? -1 : 1)).filter((f) => options.permis?.(f) !== false);
+export function tirerDesPieces(base: CreatureEnBlocs, fiches: readonly FicheDAssemblage[], rng: SeededRng, options: { traits?: number; gabarit?: boolean; poids?: (f: FicheDAssemblage) => number } = {}): FicheDAssemblage[] {
+  const rangees = [...fiches].sort((a, b) => (a.key < b.key ? -1 : 1)).map((f) => ({ ...f, weight: options.poids?.(f) ?? f.weight })).filter((f) => f.weight > 0);
   const prises: FicheDAssemblage[] = [];
   const prendre = (kind: FicheDAssemblage["kind"]) => {
     const f = auPoids(rangees.filter((x) => x.kind === kind && convient(x, base, prises)), rng);

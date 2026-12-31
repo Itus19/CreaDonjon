@@ -12,6 +12,8 @@ import { ceQuOnApprend, competencePourLaCreature } from "@/src/core/rules/etudie
 import { coutDeLEquipement, testAvecOutil, usageDOutil } from "@/src/core/rules/outils";
 import { dcForTier } from "@/src/core/rules/checkDifficulty";
 import { facetsRevealedByCheck } from "@/src/core/rules/facetReveal";
+import { saitReconnaitre } from "@/src/core/rules/competences";
+import { defensesEnMots } from "@/src/core/rules/reveler";
 import { typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
 import { zActionsBlockData, zStatBlockBlockData, zTraitsBlockData } from "@/src/core/schemas/rule-blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
@@ -342,13 +344,15 @@ export async function jouerActionRestante(
   const m = modificateurDuTest(ctx, profilDuLanceur, skill);
   const jet = await lancer({ quoi: `Étudier ${cible.label} (${SKILL_LABELS_FR[skill]})`, mod: m.mod, etat: m.etat, des: m.des, dd: dcForTier("moyen") });
   let appris = "";
+  // V5-46 : sans classes, un savoir au palier 5 dit aussi ce qui la blesse.
+  const reconnait = ctx?.competences ? saitReconnaitre(ctx.competences.lecteur.test(skill)) : false;
   // Une fiche du wiki : ce qu'on apprend entre dans sa fiche découverte (par la personne qui joue).
   if (jet.reussi && cible.entity_id && !cible.rule_key) {
     const [bloc] = await listBlocksByTypeForEntities(supabase, [cible.entity_id], "statblock");
     const lu = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
     if (lu?.success) {
       const known = (await listFacetDiscoveries(supabase, { campaignId: params.campaignId, entityIds: [cible.entity_id], userId: params.userId })).get(cible.entity_id) ?? new Set<string>();
-      const facets = facetsRevealedByCheck({ check: { kind: "skill", key: skill }, total: jet.total, dc: jet.dd, npc: { sheet: { actions: lu.data.actions.length, traits: lu.data.traits.length }, gear: null }, known });
+      const facets = facetsRevealedByCheck({ check: { kind: "skill", key: skill }, total: jet.total, dc: jet.dd, npc: { sheet: { actions: lu.data.actions.length, traits: lu.data.traits.length }, gear: null }, known, reconnait });
       const { revealed } = facets.length > 0 ? await revealFacets(supabase, { campaignId: params.campaignId, entityId: cible.entity_id, facets, userId: params.userId }) : { revealed: [] };
       if (revealed.length > 0) appris = ` Sa fiche découverte s'enrichit (${revealed.length} ${revealed.length > 1 ? "éléments" : "élément"}).`;
     }
@@ -364,8 +368,9 @@ export async function jouerActionRestante(
       actions: actions.success ? actions.data.actions.map((x) => x.name) : [],
       ac: stat.success ? stat.data.armor_class : null,
       hp: stat.success ? stat.data.hit_points : null,
+      ...(stat.success ? { defenses: defensesEnMots({ immunites: stat.data.damage_immunities ?? [], resistances: stat.data.damage_resistances ?? [], vulnerabilites: stat.data.damage_vulnerabilities ?? [], etats: stat.data.condition_immunities ?? [] }) } : {}),
     };
-    const facets = facetsRevealedByCheck({ check: { kind: "skill", key: skill }, total: jet.total, dc: jet.dd, npc: { sheet: { actions: monstre.actions.length, traits: monstre.traits.length }, gear: null }, known: new Set() });
+    const facets = facetsRevealedByCheck({ check: { kind: "skill", key: skill }, total: jet.total, dc: jet.dd, npc: { sheet: { actions: monstre.actions.length, traits: monstre.traits.length }, gear: null }, known: new Set(), reconnait });
     const dit = ceQuOnApprend(facets, monstre);
     if (dit) appris = ` On en sait désormais : ${dit}.`;
   }

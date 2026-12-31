@@ -127,6 +127,10 @@ export function creaturesDuGroupe<F extends FicheDeMonstre>(p: { occupant: Occup
   return [...compte].map(([key, combien]) => ({ fiche: key === elle?.key ? elle : possibles.find((f) => f.key === key)!, combien }));
 }
 
+/** V5-46 — les fiches d'où vient celle qui mène ce groupe. */
+export const basesDuGroupe = <F extends FicheDeMonstre>(p: { occupant: Occupant; danger: Danger; fiches: readonly F[]; puissance: GenreDePuissance | null }): F[] =>
+  p.puissance ? laPuissance(p.puissance, p.danger.plafond, p.fiches) : fichesDe(p.occupant, p.danger.plafond, p.fiches);
+
 /** Une créature qui pense assez pour vouloir quelque chose, et le dire (choix maison ; les bêtes des règles sont à 3 au plus). */
 export const PENSE_DES = 6;
 /** Des gens pensent ; une bête, un mort ou un gardien, selon la fiche. */

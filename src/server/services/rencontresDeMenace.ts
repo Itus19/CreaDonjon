@@ -1,6 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
+import type { TerreDeNaissance } from "@/src/core/nature/naissance";
+import { terreDuSite } from "@/src/core/nature/terreDuSite";
 import { creaturesDeLaMenace } from "@/src/core/threats/creatures";
 import type { RoadDanger } from "@/src/core/voyage/imprevus";
 import { BIOME_TERRAIN, type TravelTerrain } from "@/src/core/voyage/terrain";
@@ -30,13 +32,13 @@ interface Surgissement {
 const RIEN: RencontreSurgie = { faits: [], creatures: [], noms: [], combat: false };
 
 /** Les créatures d'une menace prennent corps et attaquent. Toutes ont leur fiche dans le ruleset ; sans fiche, rien ne surgit. */
-export async function faireSurgirLaMenace(supabase: TypedClient, p: Surgissement & { blockId: string; aLaSource: boolean }): Promise<RencontreSurgie> {
+export async function faireSurgirLaMenace(supabase: TypedClient, p: Surgissement & { blockId: string; aLaSource: boolean; /** V5-46 : la terre où elles naissent ; la menace s'y ajoute. */ naissance?: { terre: TerreDeNaissance } }): Promise<RencontreSurgie> {
   const block = await getBlockById(supabase, p.blockId);
   const [m] = block ? menacesDesBlocs([block]) : [];
   if (!m || m.state.status === "destroyed") return RIEN;
   const creatures = creaturesDeLaMenace(m.state.kind, m.state.stage, await fichesDeLaPartie(supabase, p.campaignId)).map((c) => ({ key: c.key, xp: c.xp, nom: c.name }));
   if (creatures.length === 0) return RIEN;
-  return faireSurgirLaRencontre(supabase, { ...p, genre: "menace", attaque: true, menace: { blockId: m.block.id, aLaSource: p.aLaSource, creatures } });
+  return faireSurgirLaRencontre(supabase, { ...p, genre: "menace", attaque: true, menace: { blockId: m.block.id, aLaSource: p.aLaSource, creatures }, naissance: { terre: { ...p.naissance?.terre, menace: m.state.kind } } });
 }
 
 /**
@@ -55,5 +57,5 @@ export async function defendreLaSource(supabase: TypedClient, p: Omit<Surgisseme
   const m = siteId ? menaces.find((x) => x.state.source.siteId === siteId) : undefined;
   if (!m) return RIEN;
   const biome = carte?.map.world.sites.find((s) => s.id === siteId)?.settlement.biome;
-  return faireSurgirLaMenace(supabase, { ...p, blockId: m.block.id, aLaSource: true, terrain: biome ? BIOME_TERRAIN[biome] : "hill", danger: "normal", seed: deriveSeed(m.state.seed, "source", p.day) });
+  return faireSurgirLaMenace(supabase, { ...p, blockId: m.block.id, aLaSource: true, terrain: biome ? BIOME_TERRAIN[biome] : "hill", danger: "normal", seed: deriveSeed(m.state.seed, "source", p.day), ...(carte && siteId ? { naissance: { terre: terreDuSite(carte.map, siteId) } } : {}) });
 }

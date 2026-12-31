@@ -29,6 +29,8 @@ import { KM_ENTRE_RELAIS, relaisDEtape, relaisDuLien, relaisDuSoir, type Relais 
 import { bandeEnRoute, compagnieCroisee, phraseDeLEmbuscade, tenueDeLaRoute, type BandeEnRoute } from "@/src/core/voyage/bandes";
 import type { CalendarConfig } from "@/src/core/calendar/types";
 import { empreinteDuJour } from "@/src/core/nature/empreinte";
+import type { TerreDeNaissance } from "@/src/core/nature/naissance";
+import { terreDuSite } from "@/src/core/nature/terreDuSite";
 import { connaitLaSecrete, dangerAnnonce, sourceMarquee } from "@/src/core/rules/languesSecretes";
 import { lesLanguesComptent } from "@/src/core/worldgen/parlers";
 import { MARQUES_DRUIDIQUES_FR } from "@/src/i18n/languesFr";
@@ -101,7 +103,7 @@ export interface TourDeRoute {
   /** V3.2-228 — le soir ou la nuit : la scène passe au campement (une pièce de la page de la route). */
   halte?: true;
   /** V3.2-227 — une rencontre hostile a arrêté la route : qui surgit, à faire prendre corps après le changement de lieu. */
-  rencontre?: { genre: GenreDeRencontre; terrain: TravelTerrain; seed: number; danger: RoadDanger; /** V4-78 : les bêtes de la contrée. */ pays?: BetesDuPays["rencontre"]; /** V4-240 : le bloc de la menace dont les créatures surgissent. */ menaceId?: string; /** V4-216 : la bande qui tient cette route. */ bande?: BandeEnRoute };
+  rencontre?: { genre: GenreDeRencontre; terrain: TravelTerrain; seed: number; danger: RoadDanger; /** V4-78 : les bêtes de la contrée. */ pays?: BetesDuPays["rencontre"]; /** V4-240 : le bloc de la menace dont les créatures surgissent. */ menaceId?: string; /** V4-216 : la bande qui tient cette route. */ bande?: BandeEnRoute; /** V5-46 : la terre où naissent ces créatures. */ naissance?: { terre: TerreDeNaissance } };
   /** V4-88 — la garde de la ville d'arrivée (`lieu`) a trouvé de la contrebande : sa loi, et combien de lots. */
   contrebande?: { loi: LoiDeLaVille; lots: number };
   /** V5-11 — les pas faits ce voyage sur des chemins de campagne : la scène les retient. */
@@ -487,16 +489,19 @@ export async function preparerLaRoute(
   const tenante = tronconDeLArret ? bandeEnRoute(tronconDeLArret, scene.faitsQuiPesent ?? []) : null;
   // V4-216 : des brigands ou des pirates sur la route d'une bande sont cette bande.
   const laBande = tenante && tenueDeLaRoute(tenante) === "bande" ? { bande: tenante } : {};
+  // V5-46 : la terre de ce bout de route, pour ce qui y naît.
+  const contreeDeLArret = tronconDeLArret ? betesIci(tronconDeLArret, pas.voyage.kmFaits)?.contree : undefined;
+  const naissance = contreeDeLArret ? { naissance: { terre: terreDuSite(carte.map, contreeDeLArret.id, terreDe(contreeDeLArret)) } } : {};
   const rencontre: TourDeRoute["rencontre"] =
     pas.arret === "imprevu" && tireArret && tireArret.genre === "hostile" && tronconDeLArret
       ? tronconDeLArret.kind === "sea"
         ? { genre: "brigands", terrain: "coastal", seed: tireArret.seed, danger, ...laBande } // Des pirates : les brigands du SRD, à l'abordage.
         : tronconDeLArret.terrain
           ? tireArret.key === "menace"
-            ? { genre: "menace", terrain: tronconDeLArret.terrain, seed: tireArret.seed, danger, menaceId: menaceDuTroncon(menaces, tronconDeLArret)?.blockId }
+            ? { genre: "menace", terrain: tronconDeLArret.terrain, seed: tireArret.seed, danger, menaceId: menaceDuTroncon(menaces, tronconDeLArret)?.blockId, ...naissance }
             : tireArret.key === "brigands"
               ? { genre: "brigands", terrain: tronconDeLArret.terrain, seed: tireArret.seed, danger, ...laBande }
-              : { genre: "bete", terrain: tronconDeLArret.terrain, seed: tireArret.seed, danger, pays: betesIci(tronconDeLArret, pas.voyage.kmFaits)?.betes.rencontre }
+              : { genre: "bete", terrain: tronconDeLArret.terrain, seed: tireArret.seed, danger, pays: betesIci(tronconDeLArret, pas.voyage.kmFaits)?.betes.rencontre, ...naissance }
           : undefined
       : undefined;
   const croises = pas.arret === "imprevu" ? (groupe as GroupeCroise | null) : null;

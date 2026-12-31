@@ -1,5 +1,6 @@
 import { blocSansClasse } from "@/src/core/rules/creatureSansClasse";
-import { ficheAssemblee, lireLaCleDAssemblage, pieceDuRuleset } from "@/src/server/services/creatureAssemblee";
+import { estUnAge } from "@/src/core/rules/ageDeCreature";
+import { ficheAssemblee, lireLaCleDAssemblage } from "@/src/server/services/creatureAssemblee";
 import { fichesSansClasses } from "@/src/server/services/jeuSansClasses";
 import { devoilementsDuMonde } from "@/src/server/services/monstresDevoiles";
 import { DEVOILEMENT_CACHE, monstrePourLaTable, monstreVisible, type Devoilement } from "@/src/core/rules/monstresDevoiles";
@@ -1059,8 +1060,8 @@ export async function getRuleEntryForWorld(
   // V5-44 : la clé d'une créature assemblée est sa recette ; sa fiche se refait de celle de sa base et de ses pièces.
   const recette = lireLaCleDAssemblage(entryKey);
   if (recette) {
-    const [base, fiches] = await Promise.all([getRuleEntryForWorld(supabase, worldId, recette.base, locale), resolveEntryBlocksInRulesetBatch(supabase, rulesetId, recette.pieces)]);
-    return base && ficheAssemblee(entryKey, base, recette.pieces.map((k) => pieceDuRuleset(k, fiches.get(k))));
+    const [base, fiches] = await Promise.all([getRuleEntryForWorld(supabase, worldId, recette.base, locale), resolveEntryBlocksInRulesetBatch(supabase, rulesetId, recette.pieces.filter((k) => !estUnAge(k)))]);
+    return base && ficheAssemblee(entryKey, base, recette, fiches);
   }
 
   const chain = await walkRulesetChain(supabase, rulesetId);

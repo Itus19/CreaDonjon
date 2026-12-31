@@ -57,6 +57,10 @@ describe("un bloc de créature, lu par le jeu", () => {
     expect(lue).toMatchObject({ entryKey: "ogre-maison--essai-braise", name: "ogre-maison enflammé", entryType: "monster", isHomebrew: false });
     expect(lue?.blocks.find((b) => b.blockType === "stat_block")?.data).toMatchObject({ hit_points: 102, challenge_rating: 3, danger: { attack: 6, damage_per_round: 20 } });
     expect((await lire())?.hit_points).toBe(68);
+    // V5-46 : un âge est une pièce calculée ; un géant de 300 ans a appris plus que le bloc.
+    const vieille = await fiche("ogre-maison--essai-braise--age-300");
+    expect((vieille?.blocks.find((b) => b.blockType === "stat_block")?.data as StatBlockBlockData).hit_points).toBeGreaterThan(102);
+    expect(vieille?.blocks.find((b) => b.blockType === "traits")?.data).toMatchObject({ traits: [{ name: "Grand âge" }] });
     // Une pièce que le ruleset n'a pas : aucune fiche, jamais une créature à moitié faite.
     expect(await fiche("ogre-maison--essai-inconnu")).toBeNull();
   });

@@ -71,6 +71,16 @@ vi.mock("@/src/server/services/combats", () => ({
   },
 }));
 
+const demandees: string[] = [];
+let assemblee = false;
+vi.mock("@/src/server/services/naissanceDesCreatures", () => ({
+  faireNaitre: async (_s: unknown, p: { tirage: { key: string; xp: number; nom: string; label: string }[]; naissance: { parmi?: readonly unknown[] } }) => {
+    demandees.push(p.tirage[0]!.key);
+    if (!assemblee) return null;
+    return { tirage: [{ ...p.tirage[0]!, key: "wolf--essai", nom: "Loup balafré", label: "Loup balafré", espece: "wolf" }], pieces: [{ vue: "Elle a des marques." }] };
+  },
+}));
+
 const { faireSurgirLaRencontre } = await import("./embuscade");
 const supabase = {} as SupabaseClient<Database>;
 const params = (perceptionPassive: number, attaque = true) => ({
@@ -161,5 +171,21 @@ describe("faireSurgirLaRencontre (V3.2-227)", () => {
     expect(base.pages).not.toContain("Aude");
     expect(deux.creatures).toContain("id-Aude");
     expect(deux.creatures).toHaveLength(deux.noms.length);
+  });
+
+  it("V5-46 : sur une terre connue, celle qui mène peut naître assemblée ; sa page dit ce qu'on en voit, la réserve garde son espèce", async () => {
+    demandees.length = 0;
+    assemblee = true;
+    const r = await faireSurgirLaRencontre(supabase, { ...params(10), naissance: { terre: {} } });
+    expect(r.noms).toEqual(["Loup balafré"]);
+    expect(r.faits[0]).toContain("Loup balafré : Elle a des marques.");
+    expect(base.scene.betes?.creatures).toEqual([{ entityId: r.creatures[0], espece: "wolf" }]);
+    // La fiche du MJ, et ce que chacun voit.
+    expect(base.blocs).toBe(2);
+    // Des brigands sont des gens ; sans terre connue, rien ne change.
+    await faireSurgirLaRencontre(supabase, { ...params(10), genre: "brigands", naissance: { terre: {} } });
+    await faireSurgirLaRencontre(supabase, params(10));
+    expect(demandees).toEqual(["wolf"]);
+    assemblee = false;
   });
 });
