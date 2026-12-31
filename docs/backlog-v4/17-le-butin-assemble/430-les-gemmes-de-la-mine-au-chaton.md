@@ -1,4 +1,4 @@
-# ☐ V4-414 — Les gemmes, de la mine au chaton · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☐ V4-430 — Les gemmes, de la mine au chaton · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [17-le-butin-assemble](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
