@@ -5,7 +5,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { SceneState } from "@/src/core/rules/scene";
 import { avecSesEtapes } from "@/src/core/voyage/etapes";
-import { lireLaGeometrie } from "@/src/server/services/carteDuMonde";
+import { campagneNommee, contreeDeLaCarte, pageDeLHabitat } from "@/src/server/services/contree";
+import { carteAvecLaCampagne, lireLHabitat, pasDuVoyage } from "@/src/core/worldgen/contree/campagne";
 import { altitudeDuTroncon, estAcclimate, minutesDeMarcheEnAltitude } from "@/src/core/rules/milieu";
 import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import { demiTourEcrit, departEcrit, marcheForcee, merEcrite, moyenEcrit, repriseEcrite, rythmeEcrit } from "@/src/core/voyage/depart";
@@ -83,7 +84,7 @@ type TypedClient = SupabaseClient<Database>;
  * Coût (docs/QUOTAS.md) : seulement quand le texte part ou reprend, la
  * carte de la frise (deux lectures) et le droit de MJ ; la première
  * traversée d'un lien crée sa page et met la carte à jour (deux écritures) ;
- * une arrivée dans une ville sans page la fait naître ; un départ par la mer
+ * une arrivée dans une ville (V5-11 : un village, un hameau) sans page la fait naître ; un départ par la mer
  * lit la bourse et le système de monnaie, puis écrit l'inventaire. V4-240 :
  * une lecture des menaces du monde à chaque tour où la route avance. V4-214 :
  * le trafic des routes se relit de la carte déjà lue ; une page de route naît
@@ -107,6 +108,8 @@ export interface TourDeRoute {
   rencontre?: { genre: GenreDeRencontre; terrain: TravelTerrain; seed: number; danger: RoadDanger; /** V4-78 : les bêtes de la contrée. */ pays?: BetesDuPays["rencontre"]; /** V4-240 : le bloc de la menace dont les créatures surgissent. */ menaceId?: string; /** V4-216 : la bande qui tient cette route. */ bande?: BandeEnRoute };
   /** V4-88 — la garde de la ville d'arrivée (`lieu`) a trouvé de la contrebande : sa loi, et combien de lots. */
   contrebande?: { loi: LoiDeLaVille; lots: number };
+  /** V5-11 — les pas faits ce voyage sur des chemins de campagne : la scène les retient. */
+  pas?: { pays: string; cases: { i: number; j: number }[] };
   /** V4-215 — les gens croisés (marchands de la foire, pèlerins, réfugiés…), à faire entrer dans la scène de la route. */
   groupe?: GroupeCroise;
 }
@@ -173,9 +176,20 @@ export async function preparerLaRoute(
   // V4-43 : les lieux d'aventure dont le personnage a entendu parler sont des étapes au bout d'un sentier (la carte gardée ne change pas).
   const pagesDesLieux = new Map((carte.map.placePages ?? []).map((x) => [x.placeId, x.entity.id]));
   const lieuxConnus = lieuxDuResume(carte.map.history).filter((l) => pagesDesLieux.has(l.id));
-  const monde = carteAvecLesLieux(carte.map.world, lieuxConnus);
-  const sites = monde.sites;
-  const noms = new Map(sites.map((s) => [s.id, s.name]));
+  let monde = carteAvecLaCampagne(carteAvecLesLieux(carte.map.world, lieuxConnus), enCours?.campagne);
+  let sites = monde.sites;
+  let noms = new Map(sites.map((s) => [s.id, s.name]));
+  // V5-11 : un village ou un hameau de la contrée entre dans la carte le temps du trajet, au bout de son chemin.
+  const parLaCampagne = async (origine: string | undefined, destinationConnue: boolean) => {
+    if (!origine || (destinationConnue && !lireLHabitat(origine))) return null;
+    const r = await campagneNommee(supabase, { carte, origine, texte: text, destinationConnue });
+    if (r) {
+      monde = carteAvecLaCampagne(monde, r.campagne);
+      sites = monde.sites;
+      noms = new Map(sites.map((s) => [s.id, s.name]));
+    }
+    return r;
+  };
 
   const faits: string[] = [];
   let voyage: Voyage;
@@ -195,11 +209,13 @@ export async function preparerLaRoute(
       faits.push(dire({ sorte: "route_demi_tour", cible: ref(voyage.destinationSiteId, voyage.destinationName), texte: phraseDeChangement({ genre: "demi_tour", voyage }) }));
     } else if (part) {
       const nommes = lieuxNommes(text, sites.map((s) => ({ siteId: s.id, name: s.name }))).sort((a, b) => b.name.length - a.name.length);
-      const cible = nommes.find((n) => n.siteId !== enCours.destinationSiteId) ?? null;
+      const surLaCarte = nommes.find((n) => n.siteId !== enCours.destinationSiteId) ?? null;
+      const detour = surLaCarte || nommes.length > 0 || repriseEcrite(text) ? null : await parLaCampagne(enCours.troncons[enCours.index]?.from, false);
+      const cible = surLaCarte ?? (detour?.vers ? { siteId: detour.vers, name: noms.get(detour.vers) ?? detour.vers } : null);
       if (cible) {
         const r = nouveauCap(voyage, { world: monde, destinationSiteId: cible.siteId, destinationName: cible.name, options: { rythme: rythmeNouveau ?? "normal", moyen: moyenNouveau ?? voyage.moyen, mer: merEcrite(text) ?? false }, names: noms, ciels });
         if ("refus" in r) return refus(RAISON_FR[r.refus], enCours);
-        voyage = r.voyage;
+        voyage = { ...r.voyage, ...(detour ? { campagne: detour.campagne } : {}) };
         faits.push(dire({ sorte: "route_cap", cible: ref(voyage.destinationSiteId, voyage.destinationName), texte: phraseDeChangement({ genre: "cap", voyage }) }));
       }
     }
@@ -219,8 +235,10 @@ export async function preparerLaRoute(
     const nommes = lieuxNommes(text, sites.map((s) => ({ siteId: s.id, name: s.name }))).sort((a, b) => b.name.length - a.name.length);
     const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : undefined;
     // V4-262 : dans la rue, la ville elle-même n'a pas de vie calculée (aucun type de lieu) ; sa page dit pourtant où l'on est.
-    const origine = life?.settlement.siteId ?? carte.map.places.find((l) => l.entity.id === scene.locationId)?.siteId ?? lieuxConnus.find((l) => pagesDesLieux.get(l.id) === scene.locationId)?.id;
-    const destination = nommes.find((n) => n.siteId !== origine);
+    const origine = life?.settlement.siteId ?? carte.map.places.find((l) => l.entity.id === scene.locationId)?.siteId ?? [...pagesDesLieux].find(([, page]) => page === scene.locationId || page === life?.cityId)?.[0];
+    const surLaCarte = nommes.find((n) => n.siteId !== origine);
+    const campagne = await parLaCampagne(origine, surLaCarte !== undefined);
+    const destination = surLaCarte ?? (campagne?.vers ? { siteId: campagne.vers, name: noms.get(campagne.vers) ?? campagne.vers } : undefined);
     if (!destination) return null; // Un départ sans lieu de la carte : la narration le raconte, l'horloge suit son cours.
     if (!origine || !noms.has(origine)) return refus(RAISON_FR.hors_carte);
     // V4-86 : trop chargé, on ne prend pas la route (SRD 5.2.1, « Porter des objets »). Une charrette ou une monture
@@ -248,7 +266,7 @@ export async function preparerLaRoute(
       }
     }
     const ciels = new Map(sites.map((st) => [st.id, { biome: st.settlement.biome, ...(st.settlement.climate ? { climate: st.settlement.climate as Record<string, unknown> } : {}), seed: st.settlement.seed }]));
-    voyage = { ...ouvrirVoyage({ itineraire: it, originSiteId: origine, destinationName: destination.name, names: noms, moyen: moyenEcrit(text) ?? "pied", ciels }), regime: life?.regime ?? null };
+    voyage = { ...ouvrirVoyage({ itineraire: it, originSiteId: origine, destinationName: destination.name, names: noms, moyen: moyenEcrit(text) ?? "pied", ciels }), regime: life?.regime ?? null, ...(campagne ? { campagne: campagne.campagne } : {}) };
     faits.push(
       dire({
         sorte: "route_depart",
@@ -262,8 +280,8 @@ export async function preparerLaRoute(
 
   // V5-9 — un trajet neuf fige les pays qu'il traverse ; la géométrie ne se lit donc jamais en chemin.
   if (voyage !== enCours && voyage.troncons.some((t) => !t.etapes) && (!enCours || voyage.destinationSiteId !== enCours.destinationSiteId) && !demi) {
-    const geometrie = await lireLaGeometrie(supabase, carte.timelineId);
-    if (geometrie) voyage = avecSesEtapes(voyage, geometrie);
+    const contree = await contreeDeLaCarte(supabase, carte);
+    if (contree) voyage = avecSesEtapes(voyage, contree.geometrie);
   }
 
   // V3.2-226 — les imprévus de l'heure, tirés à graine fixe ; ceux qui retardent sont réglés ici, par le moteur.
@@ -437,31 +455,37 @@ export async function preparerLaRoute(
     faits.push(dire({ sorte: "route_effort", issue: reussi ? "reussite" : "echec", mesures: { total, dd }, sauvegarde: "Constitution", texte: phraseProlongee(heure, dd, total, reussi) }));
   }
 
+  // V5-11 : les pas hors des routes se retiennent ; la carte de la contrée montrera ce qui les borde.
+  const surLaCampagne = pasDuVoyage(pas.voyage, pas.arret === "arrivee");
+  const marche = surLaCampagne ? { pas: surLaCampagne } : {};
+
   if (!admin) {
     // Sans droit d'écrire le monde, aucune page ne naît : le voyage avance, la scène reste où elle est.
-    return { minutes: pas.minutes, voyage: pas.arret === "arrivee" ? undefined : pas.voyage, faits, lieu: null, epuisement };
+    return { ...marche, minutes: pas.minutes, voyage: pas.arret === "arrivee" ? undefined : pas.voyage, faits, lieu: null, epuisement };
   }
 
   if (pas.arret === "arrivee") {
-    const lieu = await pageDeLaVille(supabase, { worldId: p.worldId, userId: p.userId, carte, siteId: pas.voyage.destinationSiteId });
+    const habitat = pas.voyage.campagne?.lieux.find((l) => l.id === pas.voyage.destinationSiteId);
+    const lieu = habitat ? await pageDeLHabitat(supabase, { worldId: p.worldId, userId: p.userId, carte, lieu: habitat }) : await pageDeLaVille(supabase, { worldId: p.worldId, userId: p.userId, carte, siteId: pas.voyage.destinationSiteId });
     const dernier = pas.voyage.troncons[pas.voyage.troncons.length - 1];
-    const porte = lieu
+    // Un hameau n'a ni porte ni garde.
+    const porte = lieu && !habitat
       ? await passerLaPorte(supabase, {
           lieu, siteId: pas.voyage.destinationSiteId, venuDe: dernier?.from ?? null, history: carte.map.history, avecDesBetes: p.charge?.aDesBetes === true, entityId: p.pcEntityId, worldId: p.worldId, campaignId: p.campaignId, userId: p.userId,
           parLaMer: dernier?.kind === "sea", enDouce: pas.voyage.enDouce === true, jetDeRuse: (avantage) => p.jetDeCompetence(p.ruse ?? "deception", avantage),
         })
       : null;
     if (porte) faits.push(...porte.faits);
-    return { minutes: pas.minutes, voyage: undefined, faits, lieu, epuisement, ...(porte?.contrebande ? { contrebande: porte.contrebande } : {}) };
+    return { ...marche, minutes: pas.minutes, voyage: undefined, faits, lieu, epuisement, ...(porte?.contrebande ? { contrebande: porte.contrebande } : {}) };
   }
 
   const route = await pageDeLaRoute(supabase, { worldId: p.worldId, userId: p.userId, carte, troncon: pas.voyage.troncons[pas.voyage.index], noms });
   if (etape) {
     const lieu = await lieuDuRelais(supabase, { worldId: p.worldId, userId: p.userId, timelineId: carte.timelineId, troncon: ici, relais: etape.relais });
-    if (lieu) return { minutes: pas.minutes, voyage: { ...pas.voyage, kmFaits: etape.km, relais: { entityId: lieu, nom: etape.relais.nom, km: etape.km }, troncons: pas.voyage.troncons.map((t, k) => (k === pas.voyage.index && route ? { ...t, roadEntityId: route } : t)) }, faits, lieu, epuisement };
+    if (lieu) return { ...marche, minutes: pas.minutes, voyage: { ...pas.voyage, kmFaits: etape.km, relais: { entityId: lieu, nom: etape.relais.nom, km: etape.km }, troncons: pas.voyage.troncons.map((t, k) => (k === pas.voyage.index && route ? { ...t, roadEntityId: route } : t)) }, faits, lieu, epuisement };
   }
   const troncons = pas.voyage.troncons.map((t, k) => (k === pas.voyage.index && route ? { ...t, roadEntityId: route } : t));
-  return { minutes: pas.minutes, voyage: { ...pas.voyage, troncons }, faits, lieu: route, epuisement, ...(rencontre ? { rencontre } : {}), ...(croises ? { groupe: croises } : {}), ...(halte || etape ? { halte: true as const } : {}) };
+  return { ...marche, minutes: pas.minutes, voyage: { ...pas.voyage, troncons }, faits, lieu: route, epuisement, ...(rencontre ? { rencontre } : {}), ...(croises ? { groupe: croises } : {}), ...(halte || etape ? { halte: true as const } : {}) };
 }
 
 /**
