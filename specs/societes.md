@@ -63,7 +63,7 @@ Toutes les conceptions du thème emploient ces mots dans ce sens, et n'en posent
 | **rang** | L'un des sept rangs de guilde, déduit des quêtes de guilde réussies (§11.5). Jamais gardé. | à créer |
 | **compagnie** | Un groupe de gens d'aventure : qui mène, des membres, un partage, une caisse (§11.7). Gardée avec la partie. À ne pas confondre avec une bande (V4-216) ni avec une compagnie à charte (§3.5). | à créer ; les compagnons existent |
 | **fonction** | Ce qu'une personne tient : un bien, une affaire, des gens, un corps, une charge (§12.2). Neuf fonctions fermées ; le même calcul pour le personnage et pour un PNJ. | à créer |
-| **délégué** | La personne à qui l'on confie une fonction, avec une consigne (§12.8). | à créer |
+| **délégué** | La personne à qui l'on confie une fonction, avec une consigne (§12.8). | `fonctions/deleguer.ts` |
 
 Trois règles de vocabulaire :
 - **Mœurs** reste le mot de l'interface et du récit pour dire les valeurs d'une ville en une phrase (`phraseDesMoeurs`). Dans le code et les specs, on dit *valeur*.
@@ -2959,6 +2959,8 @@ Toute fonction se confie à une personne : intendant, contremaître, lieutenant,
 - **Le compte par saison** est écrit par le moteur. Le personnage le reçoit à son retour, ou par une lettre s'il en attend une. **Ce qu'il peut vérifier** : les livres (un test d'Investigation), des témoins, un second regard payé. Un détournement laisse toujours une trace trouvable.
 - **Sans personne**, la fonction décline par une règle écrite : un bien, le §12.3 ; une affaire ferme au bout d'une saison ; des gens non payés partent (V4-97) ; une compagnie élit quelqu'un d'autre ; une charge élective est déclarée vacante après une saison, une charge achetée après un an ; un trône sans régent ouvre une crise (V4-44).
 - **Les PNJ délèguent par la même règle** : d'où les intendants véreux et les régents ambitieux, sans rien écrire pour eux.
+
+**Précisions (V4-297).** `src/core/fonctions/deleguer.ts`. La chose confiée garde sa règle ; la personne ajoute au compte sa part (un dixième, à découvert), sa main, sa consigne et ce qu'elle prend. Un talent moyen et une loyauté moyenne gèrent « correctement », ni mieux ni moins bien. Le détournement se garde avec sa somme, ses saisons et sa cause, et ne se dit jamais avant d'être trouvé. Une chose usurpée reste au registre, sans rien rapporter, jusqu'au procès. Pas encore : la lettre pendant l'absence, et le personnage cru mort.
 
 ### 12.9 Les PNJ gèrent avec les mêmes leviers
 

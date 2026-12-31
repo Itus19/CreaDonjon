@@ -161,6 +161,7 @@ import { suivreLesAvances } from "@/src/server/services/avancesDuTour";
 import { repondreAuPouvoir, vivreSesDevoirs } from "@/src/server/services/devoirs";
 import { vivreLesCoutumes } from "@/src/server/services/coutumes";
 import { repondreDeSesGens } from "@/src/server/services/emploi";
+import { repondreDeSesDelegations } from "@/src/server/services/delegation";
 import { repondreDeSonCommerce } from "@/src/server/services/commerceDuPersonnage";
 import { repondreDeSesBiens } from "@/src/server/services/biens";
 import { repondreAuCredit, vivreSesPrets } from "@/src/server/services/credit";
@@ -2012,11 +2013,13 @@ async function appliquerLeTour(
         const gens = await repondreDeSesGens(supabase, { ...qui, scene: biens.scene });
         // V4-295 — l'atelier ou l'échoppe qu'il ouvre dans ses murs, ses prix, ses réserves.
         const commerce = gens.faits.length > 0 ? { scene: gens.scene, faits: [] } : await repondreDeSonCommerce(supabase, { ...qui, scene: gens.scene, outils: ctx.sheet.toolProficiencies });
+        // V4-297 — ce qu'il confie à quelqu'un, reprend, vérifie ou réclame.
+        const confie = commerce.faits.length > 0 ? { scene: commerce.scene, faits: [] } : await repondreDeSesDelegations(supabase, { ...qui, scene: commerce.scene, jet: jetDeCompetenceDuServeur(ctx.sheet.skills) });
         // V4-387 — un enfant : en vouloir un, le nommer, le confier, renoncer.
-        const enfants = maison.faits.length + biens.faits.length + gens.faits.length + commerce.faits.length === 0 ? await suivreLesEnfants(supabase, { ...qui, scene: commerce.scene }) : { scene: commerce.scene, faits: [] };
+        const enfants = maison.faits.length + biens.faits.length + gens.faits.length + commerce.faits.length + confie.faits.length === 0 ? await suivreLesEnfants(supabase, { ...qui, scene: confie.scene }) : { scene: confie.scene, faits: [] };
         const intime = await suivreLIntime(supabase, { ...qui, scene: enfants.scene });
         scene = intime.scene;
-        faitsDeLaJustice.push(...maison.faits, ...logis.faits, ...biens.faits, ...gens.faits, ...commerce.faits, ...enfants.faits, ...intime.faits);
+        faitsDeLaJustice.push(...maison.faits, ...logis.faits, ...biens.faits, ...gens.faits, ...commerce.faits, ...confie.faits, ...enfants.faits, ...intime.faits);
         // V4-388 — la cour, le baiser, la nuit : ce qu'il demande, ce qu'on lui demande, et la réponse.
         if (intime.faits.length + enfants.faits.length === 0) {
           const avances = await suivreLesAvances(supabase, { ...qui, scene, interlocuteur: echange?.npcId ?? null });
@@ -2036,7 +2039,7 @@ async function appliquerLeTour(
         const savoir = maison.faits.length + logis.faits.length + enfants.faits.length + pouvoir.faits.length === 0 ? await repondreSurLeSavoir(supabase, { ...qui, scene, fiche: ctx }) : { scene, faits: [] };
         scene = savoir.scene;
         faitsDeLaJustice.push(...savoir.faits);
-        if (maison.faits.length + logis.faits.length + enfants.faits.length + pouvoir.faits.length + savoir.faits.length === 0) {
+        if (maison.faits.length + logis.faits.length + confie.faits.length + enfants.faits.length + pouvoir.faits.length + savoir.faits.length === 0) {
           const travail = await repondreAuTravail(supabase, { ...qui, scene, fiche: ctx });
           scene = travail.scene;
           faitsDeLaJustice.push(...travail.faits);

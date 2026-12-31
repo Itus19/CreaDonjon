@@ -162,6 +162,33 @@ export const zCommerce = z.object({
 });
 export type Commerce = z.infer<typeof zCommerce>;
 
+/** V4-297 (§12.8) — la consigne, en un mot : tenir, étendre, épargner. */
+export const CONSIGNES = ["hold", "grow", "save"] as const;
+export type Consigne = (typeof CONSIGNES)[number];
+export const CAUSES_DE_DETOURNEMENT = ["need", "greed", "low_pay"] as const;
+export type CauseDeDetournement = (typeof CAUSES_DE_DETOURNEMENT)[number];
+/** La personne à qui l'on confie une fonction. Sa loyauté et ce qu'elle a pris sont des secrets : la scène ne part jamais telle quelle au navigateur. */
+export const zDelegue = z.object({
+  id: z.string().min(1).max(160).optional(),
+  nom: z.string().min(1).max(120),
+  seed: z.number().int().min(0).max(0xffffffff),
+  talent: z.enum(TALENTS),
+  consigne: z.enum(CONSIGNES),
+  depuis: z.number().int(),
+  loyaute: z.number().int().min(0).max(100),
+  /** Lu une fois sur sa fiche : ce qui la tente, ce qu'elle ne ferait jamais. */
+  tente: z.boolean(),
+  jamais: z.boolean(),
+  ambition: z.boolean(),
+  /** Ce qui manque dans ses livres, depuis quand, et pourquoi. */
+  pris: z.object({ cp: z.number().int().min(1), saisons: z.number().int().min(1), cause: z.enum(CAUSES_DE_DETOURNEMENT) }).optional(),
+  /** Le personnage le sait. */
+  su: z.literal(true).optional(),
+  /** La dernière saison où il a regardé les livres lui-même. */
+  verifie: z.number().int().optional(),
+});
+export type Delegue = z.infer<typeof zDelegue>;
+
 /**
  * Ce que le personnage tient, gardé avec la partie (champ facultatif de la
  * scène, sans migration ; « Annuler ce tour » le défait). Aucun compte n'est
@@ -186,6 +213,10 @@ export const zFonctionTenue = z.object({
   employes: z.array(zEmploye).max(EMPLOYES_MAX).optional(),
   /** V4-295 — l'atelier ou l'échoppe qu'il fait tourner, dans ses murs. */
   commerce: zCommerce.optional(),
+  /** V4-297 — à qui il l'a confiée. */
+  delegue: zDelegue.optional(),
+  /** V4-297 — cette personne se l'est appropriée : il ne tient plus qu'une réclamation. */
+  usurpee: z.object({ nom: z.string().min(1).max(120), depuis: z.number().int() }).optional(),
 });
 export type FonctionTenue = z.infer<typeof zFonctionTenue>;
 /** Quatre biens au plus (V4-351), et de quoi tenir le reste. */

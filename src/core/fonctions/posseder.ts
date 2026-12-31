@@ -183,7 +183,7 @@ export function vivreUnBien(t: FonctionTenue, p: PourCompter & { bourseCp: numbe
   void _avant;
   const depuis = r.tenue.duCp > 0 ? (duDepuis ?? p.saison) : undefined;
   if (!perte && depuis !== undefined && p.saison - depuis >= SAISONS_AVANT_LA_SAISIE) perte = "seized";
-  const vide = MURS.has(t.fonction.objet) && cranDe(t.fonction, "use") !== "let" && comptes.length > SAISONS_AVANT_L_OCCUPATION;
+  const vide = MURS.has(t.fonction.objet) && cranDe(t.fonction, "use") !== "let" && !p.gere && comptes.length > SAISONS_AVANT_L_OCCUPATION;
   const tenue: FonctionTenue = { ...reste, ...(l ? { locataire: l } : {}), ...(depuis !== undefined ? { duDepuis: depuis } : {}), ...(vide ? { occupee: true as const } : {}) };
   // Saisi, il est vendu de force : ce qui dépasse la dette lui revient.
   const resteCp = perte === "seized" ? prixDeRevente(tenue, p.ville, VENTE_FORCEE) : 0;
@@ -340,11 +340,11 @@ export function biensHerites(n: number, p: { regle: RegleDHeritage | null; lien:
 /** V4-296 : les établis où l'on peut mettre des gens au travail : ses échoppes d'ici, ni louées ni occupées. */
 export const PLACES_PAR_ATELIER = 6;
 export const placesPourTravailler = (tenues: readonly FonctionTenue[], cityId: string): number =>
-  PLACES_PAR_ATELIER * tenues.filter((t) => t.fonction.genre === "owner" && t.fonction.objet === "shop" && t.fonction.cityId === cityId && !t.occupee && cranDe(t.fonction, "use") !== "let").length;
+  PLACES_PAR_ATELIER * tenues.filter((t) => t.fonction.genre === "owner" && t.fonction.objet === "shop" && t.fonction.cityId === cityId && !t.occupee && !t.usurpee && cranDe(t.fonction, "use") !== "let").length;
 
 /** Celui dont il parle, parmi ceux qu'il a ici : par ce qu'il en dit, ou parce qu'il n'y en a qu'un ; pour une marche, celui qui l'appelle. */
 export function bienDontIlParle(tenues: readonly FonctionTenue[], cityId: string, p: ParoleDeBien): FonctionTenue | "lequel" | null {
-  const siens = tenues.filter((t) => t.fonction.genre === "owner" && t.fonction.cityId === cityId && (p.objet === null || t.fonction.objet === p.objet) && (p.quartier === null || t.fonction.quartier === p.quartier));
+  const siens = tenues.filter((t) => t.fonction.genre === "owner" && !t.usurpee && t.fonction.cityId === cityId && (p.objet === null || t.fonction.objet === p.objet) && (p.quartier === null || t.fonction.quartier === p.quartier));
   const appelle = siens.filter((t) => (p.geste === "forgive" || p.geste === "seize" ? (t.locataire?.duCp ?? 0) > 0 : p.geste === "evict" ? t.occupee || t.locataire : p.geste === "baisser" || p.geste === "monter" || p.geste === "usuel" ? t.locataire : true));
   const choix = appelle.length > 0 ? appelle : siens;
   return choix.length === 0 ? null : choix.length === 1 ? choix[0]! : "lequel";

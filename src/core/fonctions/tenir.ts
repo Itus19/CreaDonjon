@@ -5,7 +5,8 @@ import { normaliser } from "../nature/lexique";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import type { VieSuivie } from "../worldgen/filDeVieEtat";
 import { deriveSeed } from "../worldgen/seed";
-import { DU_TALENT, arrondies, graineDeSaison, impotSur, risquesDeLaSaison, somme, type CompteDeSaison } from "./comptes";
+import { DU_TALENT, arrondies, graineDeSaison, impotSur, risquesDeLaSaison, somme, type CompteDeSaison, type Talent } from "./comptes";
+import { declinSansPersonne } from "./deleguer";
 import { vivreUneEquipe, type SuiteDUneEquipe } from "./employer";
 import {
   cranDe, JOURS_PAR_SAISON, METIERS_DE_COMMERCE, OUTILLAGE_MAX, PRIX_DE_COMMERCE,
@@ -203,7 +204,7 @@ export const voisinDe = (seed: number, nom: (graine: number) => string): Voisin 
 // ——— Ouvrir, régler, fermer ————————————————————————————————————————————————————————
 
 /** Dans quels murs : une échoppe à soi, ici, que personne d'autre n'occupe. Un commerce par ville. */
-export const commerceDIci = (tenues: readonly FonctionTenue[], cityId: string): FonctionTenue | undefined => tenues.find((t) => t.commerce && t.fonction.cityId === cityId);
+export const commerceDIci = (tenues: readonly FonctionTenue[], cityId: string): FonctionTenue | undefined => tenues.find((t) => t.commerce && !t.usurpee && t.fonction.cityId === cityId);
 export const coutDInstallation = (v: VilleDesFonctions): number => Math.round(JOURS_D_INSTALLATION * gageDuJour(v.services, true));
 export const coutDOutillage = (v: VilleDesFonctions): number => Math.round(JOURS_D_OUTILLAGE * gageDuJour(v.services, true));
 export const fonctionDeCommerce = (metier: MetierDeCommerce, murs: Pick<Fonction, "id" | "cityId" | "quartier">, nom: string): Fonction => ({ id: idDeFonction("keeper", murs.id), genre: "keeper", objet: METIERS[metier].objet, nom, cityId: murs.cityId, quartier: murs.quartier, gens: 0, decisions: {} });
@@ -229,10 +230,12 @@ export interface SuiteDUnCommerce {
   bourseCp: number;
   gens: Pick<SuiteDUneEquipe, "partis" | "formes" | "arrets">;
   voisin: FaitDuVoisin[];
+  /** Fermé faute de quelqu'un pour le tenir. */
+  seul?: true;
 }
 
-const mainsDe = (c: Commerce, employes: readonly Employe[], rythme: string, absence: number): number =>
-  ((absence === 0 ? MAIN_DE_QUI_TIENT * DU_TALENT[c.talent] : 0) + employes.reduce((n, e) => n + DU_TALENT[e.talent], 0) * (RYTHME[rythme] ?? 1)) * (1 + PAR_OUTILLAGE * c.outillage);
+const mainsDe = (c: Commerce, employes: readonly Employe[], rythme: string, absence: number, gere: Talent | undefined): number =>
+  ((gere ? MAIN_DE_QUI_TIENT * DU_TALENT[gere] : absence === 0 ? MAIN_DE_QUI_TIENT * DU_TALENT[c.talent] : 0) + employes.reduce((n, e) => n + DU_TALENT[e.talent], 0) * (RYTHME[rythme] ?? 1)) * (1 + PAR_OUTILLAGE * c.outillage);
 
 export interface PourTenir {
   saison: number;
@@ -246,6 +249,8 @@ export interface PourTenir {
   amities: ReadonlyMap<string, number>;
   /** Le nom de quelqu'un d'ici. */
   nom: (graine: number) => string;
+  /** V4-297 : à qui il l'a confié, et ce que vaut sa main. */
+  gere?: Talent;
 }
 
 /** Les saisons passées d'un commerce et de son équipe : on vend, on paie, puis le voisin répond. */
@@ -261,9 +266,11 @@ export function vivreUnCommerce(t: FonctionTenue, equipe: FonctionTenue | null, 
   for (let k = 0; k < combien; k++) {
     const s = p.saison - combien + k;
     const c = tenue.commerce!;
+    // §12.8 : une saison sans personne, ni lui, ni quelqu'un à sa place, ni une seule main, et il ferme.
+    if (!p.gere && !gens && declinSansPersonne(tenue.fonction, k, p.ville.selection)) return { ...out, tenue: null, equipe: null, seul: true };
     const graine = deriveSeed(graineDeSaison(p.graine, tenue.fonction, s), "commerce");
     const prix = corps ? "usual" : (cranDe(tenue.fonction, "price") as PrixDeCommerce);
-    const moi: Vendeur = { mains: mainsDe(c, gens?.employes ?? [], gens ? cranDe(gens.fonction, "conditions") : "usual", k), prix };
+    const moi: Vendeur = { mains: mainsDe(c, gens?.employes ?? [], gens ? cranDe(gens.fonction, "conditions") : "usual", k, p.gere), prix };
     const enFace: Vendeur = { mains: c.voisin.ferme === undefined ? MAINS_DU_VOISIN : 0, prix: c.voisin.prix };
     const [mienne, sienne] = partager(rue.demande, [moi, enFace, { mains: rue.autres, prix: "usual" }]);
     const saison = saisonDeCommerce({ f: tenue.fonction, metier: c.metier, mains: moi.mains, prix, reserveCp: c.reserveCp, clientele: mienne!, v: p.ville, marche: p.marche, graine });
@@ -271,7 +278,7 @@ export function vivreUnCommerce(t: FonctionTenue, equipe: FonctionTenue | null, 
     const regle = regler(tenue, { saison: s + 1, bourseCp: p.bourseCp + out.bourseCp, soldeCp: saison.compte.soldeCp });
     out.bourseCp += regle.bourseCp;
     if (gens) {
-      const e = vivreUneEquipe({ ...gens, aCompter: s }, { ...p, saison: s + 1, bourseCp: p.bourseCp + out.bourseCp, auCommerce: { absence: k, venduCp: somme(saison.compte.recettes) } });
+      const e = vivreUneEquipe({ ...gens, aCompter: s }, { ...p, saison: s + 1, bourseCp: p.bourseCp + out.bourseCp, gere: p.gere !== undefined, auCommerce: { absence: p.gere ? 0 : k, venduCp: somme(saison.compte.recettes) } });
       out.bourseCp += e.bourseCp;
       out.gagesCp += e.comptes.reduce((n, x) => n + somme(x.couts), 0);
       out.gens.partis.push(...e.partis);

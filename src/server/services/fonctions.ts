@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/src/types/database";
-import { compteDeSaison, graineDeSaison, type CompteDeSaison } from "@/src/core/fonctions/comptes";
+import { compteDeSaison, graineDeSaison, type CompteDeSaison, type Talent } from "@/src/core/fonctions/comptes";
+import { declinSansPersonne } from "@/src/core/fonctions/deleguer";
 import { FONCTIONS, OBJETS, type Fonction, type FonctionTenue } from "@/src/core/fonctions/fonction";
 import { faitDeFonction, idDeFonction, PORTEES, prendre, rangDeSaison, rattraper, rendre } from "@/src/core/fonctions/registre";
 import { placesPourTravailler } from "@/src/core/fonctions/posseder";
@@ -13,6 +14,7 @@ import { saisonDeLaSimulation, type SceneState } from "@/src/core/rules/scene";
 import { villeDeLaScene } from "@/src/core/rules/sceneLife";
 import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { cumuler, faitsEnAttente } from "@/src/core/worldgen/history/sim/faits";
+import { DELEGATION_FR } from "@/src/i18n/delegationFr";
 import { phraseDesSaisons, REFUS_DE_DONNER_FR, titreDeFonction } from "@/src/i18n/fonctionsFr";
 import { isCampaignGm, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
@@ -20,6 +22,7 @@ import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { saisonsDUnBien } from "@/src/server/services/biens";
 import { marcheDeLaScene, saisonsDUnCommerce } from "@/src/server/services/commerceDuPersonnage";
+import { parSonDelegue, type SaisonsVecues } from "@/src/server/services/delegation";
 import { amitiesDesGens, saisonsDUneEquipe } from "@/src/server/services/emploi";
 import { poserLesTenues, tenuesAccordees } from "@/src/server/services/registreDesBiens";
 import { appartenanceDuPersonnage } from "@/src/server/services/devoirs";
@@ -80,36 +83,46 @@ export async function vivreDeSesFonctions(supabase: TypedClient, p: Qui & { scen
   const amities = await amitiesDesGens(supabase, p, tenues.filter((t) => t.fonction.cityId === ici.cityId));
   const places = placesPourTravailler(tenues, ici.cityId);
   // V4-295 : un commerce et l'équipe qui y travaille se comptent ensemble ; ce qu'elle fait se vend là.
-  const commerce = tenues.find((t) => t.commerce && t.fonction.cityId === ici.cityId);
-  const sesGens = commerce && places > 0 ? tenues.find((t) => t.employes && t.fonction.cityId === ici.cityId) : undefined;
-  const tenu = commerce && saisonsDUnCommerce(commerce, sesGens ?? null, { saison, bourseCp: bourse, ville: ici.ville, v: ville, places, marche: places > 0 && commerce.aCompter < saison ? await marcheDeLaScene(supabase, p.worldId, scene) : null, vies: scene.vies, amities });
-  if (tenu) {
-    bourse += tenu.bourseCp;
-    dits.push(...tenu.faits);
-  }
-  const suite = tenues.flatMap((t) => {
+  const commerce = tenues.find((t) => t.commerce && !t.usurpee && t.fonction.cityId === ici.cityId);
+  const sesGens = commerce && places > 0 ? tenues.find((t) => t.employes && !t.usurpee && t.fonction.cityId === ici.cityId) : undefined;
+  const marche = commerce && places > 0 && commerce.aCompter < saison ? await marcheDeLaScene(supabase, p.worldId, scene) : null;
+  // V4-297 : ce qu'il a confié tourne sans lui, et la personne rend ses comptes.
+  const pourTous = { ville: ici.ville, vies: scene.vies, amities };
+  const compter = (t: FonctionTenue, vivre: (jusqua: number, gere: Talent | undefined) => SaisonsVecues): FonctionTenue[] => {
+    const r = parSonDelegue(t, { ...pourTous, saison, bourseCp: bourse }, vivre);
+    bourse += r.bourseCp;
+    dits.push(...r.faits);
+    return r.tenue ? [r.tenue] : [];
+  };
+  let gensDuCommerce: FonctionTenue | null = null;
+  const tenu = commerce
+    ? compter(commerce, (jusqua, gere) => {
+        const r = saisonsDUnCommerce(commerce, sesGens ?? null, { ...pourTous, saison: jusqua, bourseCp: bourse, v: ville, places, marche, ...(gere ? { gere } : {}) });
+        gensDuCommerce = r.equipe;
+        return r;
+      })
+    : [];
+  const suite = tenues.flatMap((t): FonctionTenue[] => {
     if (t.fonction.cityId !== ici.cityId) return [t];
-    if (tenu && t === commerce) return tenu.tenue ? [tenu.tenue] : [];
-    if (tenu && t === sesGens) return tenu.equipe ? [tenu.equipe] : [];
+    if (t.usurpee) return [{ ...t, aCompter: Math.max(t.aCompter, saison) }];
+    if (t === commerce) return tenu;
+    if (t === sesGens) return gensDuCommerce ? [gensDuCommerce] : [];
     if (t.fonction.genre === "owner") {
-      const r = saisonsDUnBien(t, { saison, bourseCp: bourse, ville: ici.ville, v: ville, desNotres });
-      bourse += r.bourseCp;
-      dits.push(...r.faits);
-      if (r.tenue) return [r.tenue];
-      partis.push(t);
+      const reste = compter(t, (jusqua, gere) => saisonsDUnBien(t, { saison: jusqua, bourseCp: bourse, ville: ici.ville, v: ville, desNotres, ...(gere ? { gere } : {}) }));
+      if (reste.length === 0) partis.push(t);
+      return reste;
+    }
+    if (t.employes) return compter(t, (jusqua, gere) => saisonsDUneEquipe(t, { ...pourTous, saison: jusqua, bourseCp: bourse, v: ville, places, gere: gere !== undefined }));
+    // Sans personne pour la tenir, une charge ou un corps ne l'attend pas toujours.
+    const declin = t.delegue ? null : declinSansPersonne(t.fonction, saison - t.aCompter - 1, ville.selection);
+    if (declin) {
+      dits.push(DELEGATION_FR.decline(declin, t.fonction.nom));
       return [];
     }
-    if (t.employes) {
-      const r = saisonsDUneEquipe(t, { saison, bourseCp: bourse, ville: ici.ville, v: ville, places, vies: scene.vies, amities });
-      bourse += r.bourseCp;
-      dits.push(...r.faits);
-      return r.tenue ? [r.tenue] : [];
-    }
-    const r = rattraper(t, { saison, bourseCp: bourse, ville, graine: ici.ville.seed, talent: "fair" });
-    if (r.comptes.length === 0) return [t];
-    bourse += r.bourseCp;
-    dits.push(phraseDesSaisons(r.tenue, r.comptes, r.bourseCp));
-    return [r.tenue];
+    return compter(t, (jusqua, gere) => {
+      const r = rattraper(t, { saison: jusqua, bourseCp: bourse, ville, graine: ici.ville.seed, talent: gere ?? "fair", ...(gere ? { gere: true } : {}) });
+      return { ...r, faits: r.comptes.length > 0 ? [phraseDesSaisons(r.tenue, r.comptes, r.bourseCp)] : [] };
+    });
   });
   // La bourse n'a pas pu bouger : rien n'est compté, le prochain minuit rattrapera.
   if (!(await bouger(supabase, p, bourse - depart))) return rien;
