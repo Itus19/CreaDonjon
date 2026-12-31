@@ -201,6 +201,18 @@ export function defensesEnMots(defenses: DefensesDeCreature): string[] {
   ];
 }
 
+/** Sous ce score, une caractéristique est une faiblesse qu'on sait nommer. */
+const SCORE_FAIBLE = 6;
+/** V5-45 — ce que son corps et son esprit cèdent, au-delà des types de dégâts : une régénération qu'on arrête, une bête lente ou qui se trompe. */
+export function faiblessesEnMots(c: { dex: number; wis: number; regeneration: { brique: { unless_damaged_by?: string[] } } | null }): string[] {
+  const arretee = c.regeneration?.brique.unless_damaged_by ?? [];
+  return [
+    ...(c.regeneration ? [arretee.length > 0 ? `régénération, arrêtée par les dégâts ${arretee.map((t) => DEGATS_FR[t] ?? t).join(" ou ")}` : "régénération"] : []),
+    ...(c.dex <= SCORE_FAIBLE ? ["esquive mal"] : []),
+    ...(c.wis <= SCORE_FAIBLE ? ["volonté qui cède vite"] : []),
+  ];
+}
+
 /**
  * V4-197 (Observation de l'ennemi) — la phrase du moteur : ce que le personnage sait des défenses de la créature.
  * `cible` : son nom tel que le personnage le connaît, ou `null` (« la créature »). `defenses` : `null`, le profil

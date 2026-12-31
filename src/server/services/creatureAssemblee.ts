@@ -1,6 +1,8 @@
 import "server-only";
 import { estUnAge, pieceDAge } from "@/src/core/rules/ageDeCreature";
 import { assembler, lireLaCleDAssemblage, type CreatureEnBlocs, type FicheDAssemblage } from "@/src/core/rules/assemblerCreature";
+import { blocDeLUnique, type RecetteUnique } from "@/src/core/rules/creatureUnique";
+import { nomDeLUnique } from "@/src/i18n/creatureUniqueFr";
 import { blocSansClasse } from "@/src/core/rules/creatureSansClasse";
 import type { ActionsBlockData, BlockType, DescriptionBlockData, LegendaryActionsBlockData, StatBlockBlockData, TraitsBlockData } from "@/src/core/schemas/rule-blocks";
 import { DEFAULT_BLOCK_DISPLAY } from "@/src/core/schemas/rule-blocks/blockDisplay";
@@ -26,6 +28,18 @@ export function pieceDuRuleset(key: string, fiche: ResolvedEntryBlocks | undefin
   // V5-46 : sa première phrase est ce qu'on en voit au premier regard.
   const vue = (fiche!.blocksByType.get("description") as DescriptionBlockData | undefined)?.segments[0]?.text;
   return { ...piece, key, name: fiche!.name ?? key, ...(vue ? { vue } : {}), ...(traits ? { traits } : {}), ...(actions ? { actions } : {}), ...(legendary ? { legendary } : {}) };
+}
+
+/** V5-45 — la fiche d'une créature unique, tirée tout entière de sa clé. Aucune lecture : elle ne vient d'aucun ruleset. */
+export function ficheDeLUnique(cle: string, recette: RecetteUnique, p: { sansClasses: boolean; isOfficialBase: boolean }): RuleEntryDetail {
+  const c = blocDeLUnique(recette);
+  const blocs: [BlockType, unknown][] = [["stat_block", p.sansClasses ? blocSansClasse(c.bloc, c.actions) : c.bloc], ["traits", c.traits], ["actions", c.actions]];
+  const nom = nomDeLUnique(recette);
+  return {
+    id: cle, entryKey: cle, entryType: "monster", name: nom[0]!.toUpperCase() + nom.slice(1), sourceAttribution: null,
+    blocks: blocs.filter(([, data]) => data !== undefined).map(([type, data], i) => ({ id: `unique:${type}`, blockType: type, display: DEFAULT_BLOCK_DISPLAY[type], data, displayOrder: i })),
+    missingBlocks: [], outgoingRefs: [], incomingRefs: [], modifiedBlockTypes: [], personalReference: false, isHomebrew: false, houseVersion: false, isOfficialBase: p.isOfficialBase, tableRule: false, coverage: null,
+  };
 }
 
 /** Les blocs de combat d'une fiche de créature ; `null` sans ses statistiques. */
