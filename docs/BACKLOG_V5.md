@@ -70,7 +70,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-35](backlog-v5/04-les-regles-sans-classes/35-le-pacte-avec-une-puissance.md) | ☐ | Opus | sans | Le pacte avec une puissance, et sa dette | V4-447 |
 | [V5-36](backlog-v5/04-les-regles-sans-classes/36-lieux-de-magie-et-rituels.md) | ☑ | Opus | sans | Les lieux de magie et le rituel à plusieurs | V4-448 |
 | [V5-37](backlog-v5/04-les-regles-sans-classes/37-les-reglages-de-la-magie-et-de-la-naissance.md) | ☑ | Opus | sans | Les réglages des règles sans classes, au registre du début de partie | V4-449 |
-| [V5-38](backlog-v5/04-les-regles-sans-classes/38-les-recettes-naissent-de-l-histoire.md) | ☐ | Opus | sans | Les recettes naissent de l'histoire du monde | V4-450 |
+| [V5-38](backlog-v5/04-les-regles-sans-classes/38-les-recettes-naissent-de-l-histoire.md) | ☑ | Opus | sans | Les recettes naissent de l'histoire du monde | V4-450 |
 | [V5-39](backlog-v5/04-les-regles-sans-classes/39-les-sorts-du-ruleset-en-recettes.md) | ☑ | Opus | sans | Les sorts du ruleset deviennent des recettes | V4-451 |
 | [V5-40](backlog-v5/04-les-regles-sans-classes/40-les-poignees-de-l-esprit-et-du-ciel.md) | ☐ | Opus | sans | Briques nouvelles : lire les pensées, effacer un souvenir, voir à travers, commander au ciel | V4-452 |
 | [V5-41](backlog-v5/04-les-regles-sans-classes/41-les-poignees-du-temps-et-de-la-matiere.md) | ☐ | Opus | sans | Briques nouvelles : le temps, la transmutation, la catastrophe | V4-453 |
