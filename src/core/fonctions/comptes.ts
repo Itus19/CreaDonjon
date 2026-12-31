@@ -201,6 +201,9 @@ function effetDesDecisions(f: Pick<Fonction, "genre" | "decisions">): Required<E
   return out;
 }
 
+/** V4-300 — ce que les décisions font au risque de la saison : 1, l'ordinaire. */
+export const risqueDesDecisions = (f: Pick<Fonction, "genre" | "decisions">): number => effetDesDecisions(f).risques;
+
 export const somme = (l: readonly LigneDeCompte[]): number => l.reduce((n, x) => n + x.cp, 0);
 export const arrondies = (l: readonly LigneDeCompte[]): LigneDeCompte[] => l.flatMap((x) => (Math.round(x.cp) > 0 ? [{ quoi: x.quoi, cp: Math.round(x.cp) }] : []));
 

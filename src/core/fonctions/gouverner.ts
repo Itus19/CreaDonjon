@@ -262,8 +262,13 @@ function loisDeLui(v: VilleGouvernee, g: Gouvernement, impotLourd: boolean): Loi
     const loi = d.posee ? loiDeLaCle(d.loi) : null;
     return loi ? [loi] : [];
   });
-  const f = impotLourd ? v.page.history_present?.finances : undefined;
-  return f ? [...siennes, { sorte: "fiscal", assiette: f.base === "land" && f.tenancy ? "land_tenancy" : f.base }] : siennes;
+  const impot = impotLourd ? impotDIci(v.page) : null;
+  return impot ? [...siennes, impot] : siennes;
+}
+/** L'impôt d'ici, comme une loi : alourdi, il se conteste comme elle. `null` : on n'en sait rien. */
+export function impotDIci(page: SettlementBlockData): Loi | null {
+  const f = page.history_present?.finances;
+  return f ? { sorte: "fiscal", assiette: f.base === "land" && f.tenancy ? "land_tenancy" : f.base } : null;
 }
 
 export interface AnneeDeColere {
