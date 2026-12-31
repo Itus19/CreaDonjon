@@ -1958,6 +1958,8 @@ Les onze qui existent, et **cinq nouveaux**, ajoutés **à la fin** de `TRACES` 
 
 **Précisions du code (V4-343).** Les effets : `shipwrights` porte les liens de mer et `road_building` les liens de terre (× 1,1 sur le volume du lien, le bout qui tient le savoir l'emporte) ; `fine_metal`, l'effet `guerre` (× 1,1) ; `writing`, l'usure des autres savoirs (× 0,9) ; `accounts`, le crédit (× 1,1). Le réglage se nomme `savoirs`, de crans `simple` et `alive` (comme les autres réglages du code). En `alive`, l'exigence vaut aussi pour ce qu'une voisine transmet et pour ce que des colons emportent. Une eau à retenir est une rivière ; un commerce, deux mille âmes ou un port ; un temple, un ordre du temple ; le bois tient lieu de charbon.
 
+**Précisions du code (V4-344, choix maison).** L'école porte à une ville à deux étapes au plus (pour « dix jours ») ; le temple, à la première ville de la même foi qui ne sait pas le savoir, parmi vingt tirées d'un point de la carte. Chaque ville relit l'école, le temple et l'usage de ses savoirs une fois en vingt ans, à son tour ; à son tour, l'école envoie une fois sur deux, le temple deux fois sur cinq ; un porteur fait passer une fois sur deux, le savoir le plus vif qu'il peut emporter. Un peuple a son quartier à partir d'un dixième de la ville. La mémoire de « depuis quand ce qu'il exige manque » vit hors de l'instantané : une histoire reprise recompte les vingt ans. Une ville refondée retrouve le savoir de sa ruine à la moitié de sa force passée.
+
 ### 8.3 Qui sait
 
 Pour chaque savoir d'une ville, **qui le tient** est un axe fermé, `keeper`, déduit (rien n'est gardé de plus que la trace) :

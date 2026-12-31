@@ -291,6 +291,12 @@ function resumeDeCause(event: SimEvent, cause: SimEvent, presentYear: number): s
       return `depuis que les maisons ont changé d'usage, en ${cause.year}`;
     case "labour_shift":
       return `depuis qu'on y travaille autrement, en ${cause.year}`;
+    case "knowledge_passed":
+      return `depuis qu'un savoir y est arrivé, en ${cause.year}`;
+    case "knowledge_lost":
+      return `depuis qu'un savoir s'y est perdu, en ${cause.year}`;
+    case "knowledge_recovered":
+      return `depuis qu'un savoir y a été retrouvé, en ${cause.year}`;
     case "body_founded":
       return `depuis la fondation d'un corps en ${cause.year}`;
     case "body_ended":

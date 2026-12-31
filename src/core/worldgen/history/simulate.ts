@@ -39,6 +39,7 @@ import type { CleDInstitution, FinDInstitution, OrigineDInstitution } from "../s
 import type { FormeDeMarque } from "../violence";
 import type { Conduite, FinDePuissance, GenreDePuissance } from "../puissances";
 import type { HistorySummary } from "../../schemas/blocks/historySummary";
+import type { PerteDeSavoir, Porteur, Savoir } from "../savoirs";
 import type { SettlementWealth } from "../../schemas/blocks/settlement";
 
 /**
@@ -281,6 +282,12 @@ export type HistoryEvent =
    */
   | { kind: "kinship_shift"; year: number; siteId: string; axis: AxeDeParente; from: CranDeParente; to: CranDeParente; reason: ConditionDeParente | LoiDeFamille; fallen: boolean }
   /** V4-333 — un axe du régime de travail d'un secteur change dans une ville (`specs/societes.md` §5.6), et ce qui l'a fait changer. */
+  /** V4-344 — un savoir passe d'une ville à une autre par un porteur (le voisinage ne s'écrit pas). */
+  | { kind: "knowledge_passed"; year: number; knowledge: Savoir; fromSiteId: string; siteId: string; carrier: Porteur }
+  /** V4-344 — un savoir s'efface d'une ville, avec sa cause. */
+  | { kind: "knowledge_lost"; year: number; knowledge: Savoir; siteId: string; reason: PerteDeSavoir }
+  /** V4-344 — une ville refondée sur une ruine y retrouve le savoir qu'elle gardait (`since` : l'année de la ruine). */
+  | { kind: "knowledge_recovered"; year: number; knowledge: Savoir; siteId: string; since: number }
   | { kind: "labour_shift"; year: number; siteId: string; sector: Secteur; axis: "owner" | "bond" | "wage_setter" | "entry"; from: string; to: string; reason: CauseDuTravail }
   /** V4-217 — une crise de la drogue dans un État, écrite à sa fin ; `siteIds` : les villes touchées ; `endYear` `null` : elle dure encore. */
   | { kind: "drug_crisis"; year: number; endYear: number | null; stateId: string; siteIds: string[] }
@@ -410,6 +417,9 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   regime_change: 58,
   kinship_shift: 59,
   labour_shift: 65,
+  knowledge_passed: 66,
+  knowledge_lost: 67,
+  knowledge_recovered: 68,
   crackdown: 62,
   coming_to_light: 63,
   shadow_feud: 64,

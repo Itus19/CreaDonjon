@@ -1,5 +1,5 @@
 import { TRACES } from "@/src/core/worldgen/reponses";
-import type { Keeper, LangueDeLEcrit, Lettres, Savoir } from "@/src/core/worldgen/savoirs";
+import type { Keeper, LangueDeLEcrit, Lettres, PerteDeSavoir, Porteur, Savoir } from "@/src/core/worldgen/savoirs";
 
 /**
  * V4-343 (`specs/societes.md` §8.3) — qui tient un savoir, qui lit, et dans
@@ -33,4 +33,21 @@ export const LANGUE_DE_L_ECRIT_FR: Readonly<Record<LangueDeLEcrit, string>> = {
   people: "On y écrit dans la langue de tous les jours.",
   state: "On y écrit dans la langue savante de l'État, que le peuple ne parle pas.",
   faith: "On y écrit dans la langue de la foi, que seuls les clercs savent.",
+};
+
+/** V4-344 — par qui un savoir est arrivé. */
+export const PORTEUR_FR: Readonly<Record<Porteur, string>> = {
+  exile: "des gens chassés de chez eux l'ont apporté",
+  captives: "des captifs de guerre l'ont apporté",
+  marriage: "il est venu avec une union entre deux maisons",
+  pact: "il a été donné par un pacte",
+  school: "on est venu l'apprendre à l'école",
+  conquest: "les vainqueurs l'ont apporté",
+  temple: "il est venu de temple en temple",
+};
+
+/** V4-344 — pourquoi un savoir s'est effacé. */
+export const PERTE_FR: Readonly<Record<PerteDeSavoir, string>> = {
+  unused: "Il ne servait plus : ce qu'il demande manquait depuis vingt ans.",
+  holders_left: "Ceux qui le tenaient sont partis, et il est parti avec eux.",
 };
