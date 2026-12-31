@@ -1526,6 +1526,23 @@ La dette d'État (V4-48) et le crédit des guildes (V4-39) ne changent pas : ce 
 - **un outil** : les bêtes de trait font partie de ce qu'on possède sur `land` ; une ville qui perd son bétail (une épizootie de `nature`, une razzia) perd sur sa récolte suivante, un choix maison à brancher sur l'abondance de `livestock` qui existe ;
 - **un bien** : une bête se vole (le délit `theft`, et la razzia des bandes, existants), s'hérite selon le §4.3, se saisit pour dette. La monture et la bête de compagnie du personnage suivent les mêmes règles que celles d'un PNJ.
 
+**Le troupeau qui croît** (demande de l'auteur, 31 décembre ; code : V4-385). Le troupeau possédé (§12.3) se compte **en têtes, par saison**, jamais bête par bête : c'est léger, et cela suffit pour le tenir comme un atelier.
+
+| Espèce | Petits par mère et par an | Naissances | Âge de rapport | Ce qu'elle donne |
+|---|---|---|---|---|
+| vache | 1 (neuf mois de gestation) | printemps | 2 à 3 ans | lait, viande, cuir, trait |
+| brebis | 1 à 2 (cinq mois) | fin d'hiver, printemps | 1 an | laine, lait, viande |
+| chèvre | 1 à 3 (cinq mois) | printemps | 1 an | lait, viande, peau |
+| truie | 8 à 12 par portée, deux portées (un peu moins de quatre mois) | printemps et automne | 6 à 8 mois | viande |
+| jument | 1, deux ans sur trois (onze mois) | printemps | 3 à 4 ans | monte, trait |
+| volaille | une couvée de 8 à 12, des œufs de mars à octobre | printemps, été | 5 à 6 mois | œufs, viande, plume |
+
+Ces chiffres sont ceux de l'élevage ancien, **donnés de mémoire et à vérifier à la source** par le ticket de code ; ce qui ne se retrouve pas se marque « choix maison ». Une espèce du monde qui n'est pas dans la table (un lézard de bât, une bête altérée) prend la ligne de l'espèce la plus proche par la taille, par un tirage fixé pour le monde.
+
+À chaque saison : **les naissances** (à la saison de l'espèce, lue dans le climat du lieu comme la réserve, `nature/reserve.ts` : pas de printemps sous les tropiques, mais une saison des pluies), **les pertes** (l'hiver sans fourrage, la sécheresse, les prédateurs quand la réserve de `predators` est haute, l'épizootie de `nature`, la razzia, le vol), **ce qu'on retire** (vendre des jeunes, abattre avant l'hiver ce qu'on ne peut pas nourrir, tondre, traire). La terre borne le troupeau : au-delà de ce que la pâture porte (`land`, sa charge), il faut acheter du fourrage au prix du lieu ou perdre des têtes. Un troupeau sans berger ni chien se perd plus vite ; qui le garde est une personne employée (§12.8 pour le confier).
+
+**La symétrie** : le troupeau d'une maison PNJ croît par la même règle, et l'abondance de `livestock` d'une ville, qui existe, lit la somme au lieu d'un nombre posé, **sans changer les histoires déjà tirées** tant que le banc ne l'a pas mesuré. **Le sauvage** garde ses crans (rien ne naît bête par bête) : la saison des naissances y devient seulement une chose à voir et à raconter (des faons en mai, une louve et ses petits), et un fait pour la chasse là où la coutume ou la loi l'interdit en cette saison.
+
 **Ce que la magie change au travail**, en quatre faits déduits, chacun rare :
 - **Les morts au travail** : possible là où la pratique `animate_dead` est au plus « mal vue » (§1.5) et où quelqu'un sait le faire. Ils comptent comme une part asservie qui ne se révolte ni ne fuit ; ils prennent la place de qui travaillait, et le grief de « qui travaille » monte comme pour un édit qui lui ôte son pain (bourse −2).
 - **Les constructs** : la même chose, dans une ville riche à `craft` et `knowledge` hautes, sans le jugement sur les morts.
