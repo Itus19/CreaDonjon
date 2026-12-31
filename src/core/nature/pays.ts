@@ -1,7 +1,7 @@
 import type { TronconDeVoyage } from "../voyage/etat";
 import { climatDeLEtape, etapeDuTroncon } from "../voyage/etapes";
 import type { TravelTerrain } from "../voyage/terrain";
-import { climateOf, DEFAULT_WORLD_CLIMATE, type Climate } from "../weather/climate";
+import { climatDeLaPartie, climateOf, DEFAULT_WORLD_CLIMATE, type Climate } from "../weather/climate";
 import { BIOMES, type Biome } from "../worldgen/biomes";
 import { natureDuPresent, terreDuPresent } from "../worldgen/history/present";
 import type { HistorySummary } from "../schemas/blocks/historySummary";
@@ -45,5 +45,5 @@ export function contreeDuTroncon(sites: readonly WorldSite[], t: TronconDeVoyage
   const ciel = id === t.from ? t.ciel?.from : t.ciel?.to;
   const biome: Biome | undefined = BIOMES.find((b) => b === ciel?.biome);
   if (!ciel || !biome) return null;
-  return contreeDuCiel(id, { biome, seed: ciel.seed, climate: climatIci(biome, ciel.climate) ?? climateOf({ biome, ...(ciel.climate ? { climate: ciel.climate } : {}) }, DEFAULT_WORLD_CLIMATE) }, relief);
+  return contreeDuCiel(id, { biome, seed: ciel.seed, climate: climatDeLaPartie(climatIci(biome, ciel.climate) ?? climateOf({ biome, ...(ciel.climate ? { climate: ciel.climate } : {}) }, DEFAULT_WORLD_CLIMATE), graineDePartie) }, relief);
 }

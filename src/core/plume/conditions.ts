@@ -101,6 +101,8 @@ export type Axe = keyof Axes;
 export const DRAPEAUX = [
   // Une lumière allumée ici : un âtre, une lanterne du plan, la torche du personnage.
   "flamme", "soleil_bas", "brouillard",
+  // V5-15 : on sait d'où vient le vent.
+  "vent_situe",
   // Ce que le lieu vend.
   "etal_poisson", "etal_viande", "etal_epices", "etal_betes", "on_y_mange",
   // Ce que le personnage ressent (V4-307).

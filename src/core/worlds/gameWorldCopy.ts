@@ -1,4 +1,5 @@
 import type { WorldExport } from "../schemas/worldExport";
+import { avecLesFronts } from "../worldgen/frontsDeLaCarte";
 
 /**
  * V3.2-89 (ADR 0126) — ce qu'emporte le monde d'une nouvelle partie solo,
@@ -17,17 +18,19 @@ import type { WorldExport } from "../schemas/worldExport";
  * identifiant d'origine : elle s'affiche comme un lien mort, ce qui vaut
  * mieux que réécrire la prose de l'auteur.
  *
+ * V5-15 : la partie qui naît reçoit les fronts de sa carte ; celles d'avant gardent leur ciel.
+ *
  * Pur : ne touche pas à son entrée.
  */
 export function gameWorldCopy(source: WorldExport, params: { name: string; leaveOut: readonly string[] }): WorldExport {
   const out = new Set([...params.leaveOut, ...source.blocks.filter((b) => b.blockType === "species" || b.blockType === "language").map((b) => b.entityRef)]);
   const appris = new Set(["known_prices", "place_finds"]);
-  return {
+  return avecLesFronts({
     ...source,
     world: { ...source.world, name: params.name },
     entities: source.entities.filter((e) => !out.has(e.ref)),
     blocks: source.blocks.filter((b) => !out.has(b.entityRef) && !appris.has(b.blockType)),
     relations: source.relations.filter((r) => !out.has(r.sourceRef) && !out.has(r.targetRef)),
     mechanicalRevisions: source.mechanicalRevisions.filter((r) => !out.has(r.entityRef)),
-  };
+  });
 }

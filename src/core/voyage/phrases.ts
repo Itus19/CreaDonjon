@@ -71,10 +71,29 @@ export function faitsDuPas(pas: PasDeRoute, noms: ReadonlyMap<string, string>): 
     nuit: "La nuit est tombée : on ne marche plus sans forcer la marche.",
     relais: "Le jour baisse.",
     imprevu: "Le voyage s'interrompt.",
+    ferme: "On ne passe pas.",
   }[pas.arret];
   out.push({ sorte: "route_reste", cible: ref(v.destinationSiteId, v.destinationName), mesures: { heures: Math.round(heuresRestantes(v)) }, texte: `${arret} Reste ${km(kmRestants(v))} jusqu'à ${v.destinationName}.` });
   return out;
 }
+
+/** V5-15 — un passage que la saison ferme, tel qu'on le voit en arrivant devant. */
+export const PASSAGE_FERME_FR = {
+  neige: "La neige ferme le col : le chemin disparaît sous des congères.",
+  crue: "La rivière est en crue : le gué a disparu sous l'eau brune.",
+} as const;
+/** Ce qu'on peut y faire ; la règle, pas le récit. */
+export const QUE_FAIRE_FR = {
+  neige: "Le col rouvrira aux beaux jours. On peut rebrousser chemin, viser un autre lieu, ou forcer le passage : trois fois plus lent, dans le froid.",
+  crue: "L'eau baissera en quelques jours sans pluie. On peut attendre, rebrousser chemin, viser un autre lieu, ou forcer le passage (Athlétisme DD 13).",
+} as const;
+/** Au départ : ce qu'on évite, ou ce qui attend au bout. */
+export function phraseDuPassage(genre: "neige" | "crue", de: string, vers: string, evite: boolean): string {
+  const quoi = genre === "neige" ? `le col est sous la neige entre ${de} et ${vers}` : `le gué est en crue entre ${de} et ${vers}`;
+  return evite ? `À ce qu'on dit, ${quoi} : le personnage passe par ailleurs.` : `À ce qu'on dit, ${quoi}, et aucun autre chemin raisonnable n'y mène.`;
+}
+export const GUE_GELE_FR = "La rivière est prise par la glace : on la traverse à pied.";
+export const GUE_FORCE_FR = { reussi: "Le personnage passe la rivière en crue, de l'eau jusqu'à la poitrine.", manque: "Le courant rejette le personnage sur la rive d'où il venait." } as const;
 
 /** V4-214 — ce que la route montre à qui s'y engage : son passage, et si personne ne la garde. */
 export function phraseDuTrafic(t: Pick<TronconDeVoyage, "kind" | "trafic" | "toName">): string | null {

@@ -73,7 +73,7 @@ vi.mock("@/src/server/repos/blocks", () => ({
 }));
 vi.mock("@/src/core/schemas/blocks/settlement", async (importOriginal) => {
   const vrai = await importOriginal<typeof import("@/src/core/schemas/blocks/settlement")>();
-  // `shape` reste le vrai : le schéma du monde y lit son biome.
+  // Le monde lit la forme du schéma à son chargement : seule la lecture est imitée.
   return { ...vrai, zSettlementBlockData: { shape: vrai.zSettlementBlockData.shape, safeParse: (d: unknown) => ({ success: true, data: d }) } };
 });
 vi.mock("@/src/core/worldgen/gameSeed", async (importOriginal) => ({

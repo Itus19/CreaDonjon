@@ -72,6 +72,8 @@ export const zTronconDeVoyage = z.object({
    * carte sans climat par cellule, où le ciel reste celui de la ville proche.
    */
   etapes: z.array(z.object({ km: z.number().nonnegative(), biome: z.enum(BIOMES), climate: zSettlementClimate })).min(1).max(12).optional(),
+  /** V5-15 — où un sentier passe une rivière à gué, en km ; une route a son pont. Figé au départ, comme les étapes. */
+  gues: z.array(z.number().nonnegative()).max(8).optional(),
   /** La page de la route, une fois née (V3.2-225). */
   roadEntityId: z.string().min(1).optional(),
   /**
@@ -160,7 +162,7 @@ export const zVoyage = z.object({
   /** V5-11 — les chemins de campagne que ce voyage emprunte ; absent, il ne suit que les routes de la carte. */
   campagne: zCampagneDuVoyage.optional(),
   /** Pourquoi la route s'est arrêtée au dernier tour. */
-  arret: z.enum(["soir", "nuit", "imprevu", "relais", "depart"]).nullable(),
+  arret: z.enum(["soir", "nuit", "imprevu", "relais", "depart", "ferme"]).nullable(),
 });
 export type Voyage = z.infer<typeof zVoyage>;
 
