@@ -2843,6 +2843,8 @@ Une **fonction** est ce qu'une personne **tient** : un bien, une affaire, des ge
 
 **Précisions (V4-293).** Aucun changement de schéma : ce que le personnage tient se garde dans l'état de scène (`fonctions`), avec ce qui reste dû et le coffre d'un corps ; les comptes se recalculent. La graine vient de la chose tenue, jamais de qui la tient. Les leviers de la table qui se **règlent** ont deux ou trois crans (`LEVIERS`) ; ceux qui se **font** (vendre, embaucher, juger, déclarer la guerre) sont des gestes, posés par V4-294 à V4-298. L'argent va à la bourse, sauf celui d'un corps (son coffre) et d'un État (son trésor, que l'histoire tient déjà).
 
+**Précisions (V4-296).** `employer` en jeu : `src/core/fonctions/employer.ts`. Les gens vivent dans le registre (`employes`, une ligne par personne) ; une équipe ne tient que là où le personnage a des établis (six par échoppe à soi). La loyauté est celle du §11.7, sur 100 : on réclame sous 30, on part sous 15, ou après trois saisons mal payées. La moitié de ce que retient qui emploie paie l'outil et la matière.
+
 ### 12.3 Posséder
 
 Six genres de bien : la maison, la terre, l'atelier ou l'échoppe, le navire, le troupeau, les parts (d'une compagnie à charte, d'une mine, d'un navire).

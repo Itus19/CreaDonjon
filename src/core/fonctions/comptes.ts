@@ -3,7 +3,7 @@ import { gageDuJour } from "../economie/services";
 import { SERVICES_SRD } from "../rules/servicesSrd";
 import { deriveSeed } from "../worldgen/seed";
 import type { TaxBase } from "../worldgen/finances";
-import { cranDe, JOURS_PAR_SAISON, leviersDe, type EffetDeLevier, type Fonction, type GenreDeFonction } from "./fonction";
+import { cranDe, JOURS_PAR_SAISON, TALENTS, leviersDe, type EffetDeLevier, type Fonction, type GenreDeFonction } from "./fonction";
 import { secteurDe, type VilleDesFonctions } from "./ville";
 
 /**
@@ -16,7 +16,7 @@ import { secteurDe, type VilleDesFonctions } from "./ville";
  * Module PUR.
  */
 
-export const TALENTS = ["low", "fair", "high"] as const;
+export { TALENTS };
 export type Talent = (typeof TALENTS)[number];
 
 /** Qui la tient, vu du calcul : rien ne dit de quel côté de l'écran. */
@@ -71,6 +71,8 @@ const PART_DU_SECOURS = 0.5;
 /** L'impôt d'une année vaut dix jours de vie (V4-342) : une saison en prend le quart, à une âme sur quatre (les autres sont à charge). */
 const IMPOT_D_UNE_AME = (10 / 4) * SERVICES_SRD.trainDeVieCp.pauvre * (1 / 4);
 const DU_AU_DESSUS = 1 / 3;
+/** V4-296 — ce que retient qui emploie paie d'abord l'outil et la matière : la moitié (choix maison ; sans cela, une échoppe se rembourserait en un an). */
+const PART_DE_L_OUTIL = 0.5;
 const LA_GARDE = 1 / 4;
 const DEPENSE_D_UN_ETAT = 0.9;
 /** Un présent par membre : dix jours de vie pauvre. */
@@ -111,7 +113,8 @@ function baseDe(f: Fonction, v: VilleDesFonctions): Base {
     }
     case "employer": {
       const gages = f.gens * journee(true);
-      return { recettes: [{ quoi: "work", cp: gages / (1 - retient) }], couts: [{ quoi: "wages_paid", cp: gages }], assiettes: ["trades"] };
+      const travail = gages / (1 - retient);
+      return { recettes: [{ quoi: "work", cp: travail }], couts: [{ quoi: "wages_paid", cp: gages }, { quoi: "supplies", cp: (travail - gages) * PART_DE_L_OUTIL }], assiettes: ["trades"] };
     }
     case "company": {
       const gagne = (f.gens + 1) * journee(true) * PRIX_DU_RISQUE;

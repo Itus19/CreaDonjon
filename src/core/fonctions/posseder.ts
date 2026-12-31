@@ -337,6 +337,11 @@ export function biensHerites(n: number, p: { regle: RegleDHeritage | null; lien:
   return p.regle.inheritance === "undivided" ? n : Math.ceil(n / appeles.length);
 }
 
+/** V4-296 : les établis où l'on peut mettre des gens au travail : ses échoppes d'ici, ni louées ni occupées. */
+export const PLACES_PAR_ATELIER = 6;
+export const placesPourTravailler = (tenues: readonly FonctionTenue[], cityId: string): number =>
+  PLACES_PAR_ATELIER * tenues.filter((t) => t.fonction.genre === "owner" && t.fonction.objet === "shop" && t.fonction.cityId === cityId && !t.occupee && cranDe(t.fonction, "use") !== "let").length;
+
 /** Celui dont il parle, parmi ceux qu'il a ici : par ce qu'il en dit, ou parce qu'il n'y en a qu'un ; pour une marche, celui qui l'appelle. */
 export function bienDontIlParle(tenues: readonly FonctionTenue[], cityId: string, p: ParoleDeBien): FonctionTenue | "lequel" | null {
   const siens = tenues.filter((t) => t.fonction.genre === "owner" && t.fonction.cityId === cityId && (p.objet === null || t.fonction.objet === p.objet) && (p.quartier === null || t.fonction.quartier === p.quartier));

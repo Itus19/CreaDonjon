@@ -6,6 +6,7 @@ import type { Database } from "@/src/types/database";
 import { compteDeSaison, graineDeSaison, type CompteDeSaison } from "@/src/core/fonctions/comptes";
 import { FONCTIONS, OBJETS, type Fonction, type FonctionTenue } from "@/src/core/fonctions/fonction";
 import { faitDeFonction, idDeFonction, PORTEES, prendre, rangDeSaison, rattraper, rendre } from "@/src/core/fonctions/registre";
+import { placesPourTravailler } from "@/src/core/fonctions/posseder";
 import { villeDesFonctions } from "@/src/core/fonctions/ville";
 import { QUARTIERS } from "@/src/core/economie/logement";
 import { saisonDeLaSimulation, type SceneState } from "@/src/core/rules/scene";
@@ -18,6 +19,7 @@ import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { saisonsDUnBien } from "@/src/server/services/biens";
+import { amitiesDesGens, saisonsDUneEquipe } from "@/src/server/services/emploi";
 import { poserLesTenues, tenuesAccordees } from "@/src/server/services/registreDesBiens";
 import { appartenanceDuPersonnage } from "@/src/server/services/devoirs";
 import { bouger, lireLaBourse } from "@/src/server/services/maisonDuPersonnage";
@@ -74,6 +76,7 @@ export async function vivreDeSesFonctions(supabase: TypedClient, p: Qui & { scen
   const dits: string[] = [];
   const partis: FonctionTenue[] = [];
   const desNotres = !ville.occupee || (await appartenanceDuPersonnage(supabase, scene, { pc, cityId: ici.cityId, ville: ici.ville })).appartenance === "ours";
+  const amities = await amitiesDesGens(supabase, p, tenues.filter((t) => t.fonction.cityId === ici.cityId));
   const suite = tenues.flatMap((t) => {
     if (t.fonction.cityId !== ici.cityId) return [t];
     if (t.fonction.genre === "owner") {
@@ -83,6 +86,12 @@ export async function vivreDeSesFonctions(supabase: TypedClient, p: Qui & { scen
       if (r.tenue) return [r.tenue];
       partis.push(t);
       return [];
+    }
+    if (t.employes) {
+      const r = saisonsDUneEquipe(t, { saison, bourseCp: bourse, ville: ici.ville, v: ville, places: placesPourTravailler(tenues, ici.cityId), vies: scene.vies, amities });
+      bourse += r.bourseCp;
+      dits.push(...r.faits);
+      return r.tenue ? [r.tenue] : [];
     }
     const r = rattraper(t, { saison, bourseCp: bourse, ville, graine: ici.ville.seed, talent: "fair" });
     if (r.comptes.length === 0) return [t];

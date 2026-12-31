@@ -2689,6 +2689,10 @@
       "titre": "Ce que tu possèdes",
       "gestes": { "acheter": "Acheter", "vendre": "Vendre", "louer": "Mettre en location", "reprendre": "Reprendre", "monter": "Monter le loyer", "baisser": "Baisser le loyer", "usuel": "Loyer d'usage", "soigner": "Mieux entretenir", "negliger": "Ne plus entretenir", "forgive": "Remettre la dette", "seize": "Saisir les meubles", "evict": "Mettre dehors" }
     },
+    "gens": {
+      "titre": "Tes gens",
+      "gestes": { "embaucher": "Embaucher", "renvoyer": "Renvoyer", "accorder": "Accorder", "augmenter": "Mieux payer", "baisser": "Moins payer", "menager": "Ménager", "presser": "Presser" }
+    },
     "credit": {
       "titre": "Ce que tu dois",
       "gestes": { "rendre": "Rembourser", "demander": "Demander qui prête" }

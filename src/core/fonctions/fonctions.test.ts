@@ -75,10 +75,10 @@ describe("le compte d'une saison", () => {
     expect(compteDeSaison({ ...f, decisions: { use: "live" } }, LA, ville, calme(f)).recettes).toEqual([]);
   });
 
-  it("employer rapporte ce que retient qui possède, et rien de plus", () => {
+  it("employer rapporte ce que retient qui possède, moins l'outil et la matière", () => {
     const f = fonction("employer");
     const c = compteDeSaison(f, LA, ville, calme(f));
-    expect(c.soldeCp / c.recettes[0]!.cp).toBeCloseTo(0.4, 2);
+    expect(c.soldeCp / c.recettes[0]!.cp).toBeCloseTo(0.2, 2);
   });
 
   it("un loyer haut rapporte plus et se paie moins ; la famine double les mauvais payeurs", () => {

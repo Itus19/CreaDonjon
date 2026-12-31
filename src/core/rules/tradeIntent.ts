@@ -1,3 +1,5 @@
+import { normaliser } from "../nature/lexique";
+import { EMPLOI_QUI_DURE } from "./emploiQuiDure";
 import { firstMatch, type IntentTarget } from "./intent";
 import { COIN_VALUE_CP } from "./currency";
 import type { Trade, TradeReceiveLine } from "./trade";
@@ -192,6 +194,8 @@ export function interpretTrade(rawText: string, catalog: TradeCatalog, targets: 
 
   // V4-97 : engager ou congédier une personne présente : elle est à la fois l'objet et la cible.
   if (direction === "hire" || direction === "dismiss") {
+    // V4-296 : embaucher à la saison est une autre affaire, que le tour joue à part.
+    if (EMPLOI_QUI_DURE.test(normaliser(text))) return null;
     const hit = firstMatch(text, (direction === "hire" ? catalog.hires : catalog.engages) ?? []);
     if (!hit) return null;
     return {

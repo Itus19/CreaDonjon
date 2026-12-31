@@ -114,6 +114,26 @@ export const JOURS_PAR_SAISON = 90;
 export const CAUSES_D_IMPAYE = ["famine", "epidemic", "war", "rent_too_high", "no_work", "poverty", "debt", "bad_year"] as const;
 export type CauseDImpaye = (typeof CAUSES_D_IMPAYE)[number];
 
+/** V4-296 (§12.2, §11.7) — une personne employée à la saison. */
+export const TALENTS = ["low", "fair", "high"] as const;
+export const EMPLOYES_MAX = 24;
+export const zEmploye = z.object({
+  /** Sa page, si elle en a une : sa vie (V4-274) et son attitude comptent alors. */
+  id: z.string().min(1).max(160).optional(),
+  nom: z.string().min(1).max(120),
+  seed: z.number().int().min(0).max(0xffffffff),
+  talent: z.enum(TALENTS),
+  depuis: z.number().int(),
+  /** De 0 à 100 : l'agrégat du §11.7. */
+  loyaute: z.number().int().min(0).max(100),
+  /** Combien de saisons de suite elle a été mal payée, ou pas du tout. */
+  malPayee: z.number().int().min(0).max(100),
+  /** Combien de saisons elle a appris auprès de quelqu'un de meilleur. */
+  apprise: z.number().int().min(0).max(100),
+  demande: z.enum(["wages", "conditions"]).optional(),
+});
+export type Employe = z.infer<typeof zEmploye>;
+
 /**
  * Ce que le personnage tient, gardé avec la partie (champ facultatif de la
  * scène, sans migration ; « Annuler ce tour » le défait). Aucun compte n'est
@@ -134,6 +154,8 @@ export const zFonctionTenue = z.object({
   locataire: z.object({ id: z.string().min(1).max(160).optional(), nom: z.string().min(1).max(120), seed: z.number().int().min(0).max(0xffffffff), duCp: z.number().int().min(0), cause: z.enum(CAUSES_D_IMPAYE).optional() }).optional(),
   /** V4-294 — vide trop longtemps : des gens s'y sont mis. */
   occupee: z.literal(true).optional(),
+  /** V4-296 — les personnes qu'il emploie, une par une ; `fonction.gens` en est le compte. */
+  employes: z.array(zEmploye).max(EMPLOYES_MAX).optional(),
 });
 export type FonctionTenue = z.infer<typeof zFonctionTenue>;
 /** Quatre biens au plus (V4-351), et de quoi tenir le reste. */
