@@ -156,7 +156,7 @@ export default function SoloShell({
   /** V3.2-12 : le contenu de la bande du Monde replié (ordinateur). Absent : la bande ne porte que son nom. */
   bandeMonde?: ReactNode;
   /** ADR 0120 : les présents du rail de jeu. Absent : la coquille garde ses deux volets d'avant (MJ, jeu à distance). */
-  railJeu?: { present: SceneView["present"]; sketches: SceneView["sketches"]; combatId?: string | null };
+  railJeu?: { present: SceneView["present"]; sketches: SceneView["sketches"]; combatId?: string | null; /** V4-299 : le personnage tient quelque chose. */ charges?: boolean };
 }) {
   const t = useTranslations("solo");
   const [gaucheRepliee, basculerGauche] = usePliMemorise(`creadonjon:solo:${worldSlug}:gauche`);
@@ -352,6 +352,7 @@ export default function SoloShell({
           emplacement={emplacementRail}
           present={railJeu.present}
           sketches={railJeu.sketches}
+          charges={railJeu.charges ?? false}
           voletOuvert={!gaucheRepliee}
           basculerVolet={basculerVolet}
         />

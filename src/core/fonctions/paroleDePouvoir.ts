@@ -43,6 +43,15 @@ const NOM_DE_CHARGE: Readonly<Record<Charge, RegExp>> = {
 
 /** Les réglages d'une charge, comme on les dit : « Je fixe l'impôt de mon fief : bas. » */
 export const REGLAGES: Partial<Record<GenreDeFonction, Readonly<Record<string, { mot: string; crans: Readonly<Record<string, string>> }>>>> = {
+  // V4-299 : une compagnie et un corps se règlent comme une charge, sans en être une.
+  company: {
+    contracts: { mot: "les contrats de ma compagnie", crans: { usual: "à l'usage", safe: "sûrs", bold: "risqués" } },
+    split: { mot: "le partage de ma compagnie", crans: { equal: "à parts égales", leader_double: "double part pour qui mène", wages: "à gages", common_chest: "au coffre commun" } },
+  },
+  master: {
+    admission: { mot: "l'entrée de mes membres", crans: { usual: "à l'usage", open: "ouverte", closed: "fermée" } },
+    dues: { mot: "les cotisations de mes membres", crans: { usual: "à l'usage", low: "basses", high: "hautes" } },
+  },
   office: {
     hand: { mot: "la main de ma charge", crans: { fair: "juste", lenient: "douce", harsh: "dure" } },
     favours: { mot: "les faveurs de ma charge", crans: { refused: "refusées", taken: "acceptées" } },
