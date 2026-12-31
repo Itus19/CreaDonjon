@@ -9,6 +9,11 @@ import { emptyScene, type SceneState } from "@/src/core/rules/scene";
 import { MONDE_ESSAI } from "@/src/core/worldgen/history/mondeEssai";
 import { compresserInstantane, versInstantane } from "@/src/core/worldgen/history/sim/instantane";
 import { runSimulation } from "@/src/core/worldgen/history/sim/pas";
+import { tirerLaCellule } from "@/src/core/worldgen/contree/cellule";
+import { mondeDEssai } from "@/src/core/worldgen/contree/essai";
+import { indexerLaContree } from "@/src/core/worldgen/contree/monde";
+import { nomDeLHabitat } from "@/src/core/worldgen/contree/noms";
+import { languesDuMonde } from "@/src/core/worldgen/langue";
 import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 
 /**
@@ -25,6 +30,8 @@ const base = {
   carte: true,
   /** V5-9 — la géométrie de la carte, et combien de fois elle a été lue. */
   geometrie: null as object | null,
+  /** V5-11 — la carte de chaque test : le serveur garde la contrée d'une carte en mémoire. */
+  numero: 0,
   lecturesDeGeometrie: 0,
   /** V4-43 — les lieux d'aventure de l'histoire, et ceux dont le personnage a entendu parler. */
   lieux: {} as Partial<Pick<GeneratedWorldBlockData, "history" | "placePages">>,
@@ -59,7 +66,7 @@ vi.mock("@/src/server/repos/blocks", () => ({
     const ligne = (id: string, block_type: string, data: unknown) => ({ id, block_type, created_at: "2026-12-30", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data });
     if (types.includes("map_geometry")) return base.geometrie ? [ligne("geometrie", "map_geometry", base.geometrie)] : [];
     return [
-      ligne("carte", "generated_world", { __v: 1, world: base.mer ? { ...MONDE_ESSAI, links: [...MONDE_ESSAI.links, { a: "v-hornver", b: "v-ostral", distanceKm: 120, kind: "sea" }] } : { ...MONDE_ESSAI, ...(base.langues ? { langues: base.langues } : {}) }, places: [], factions: [], ...(base.lieux.history ? { history: base.lieux.history } : {}) }),
+      ligne(`carte-${base.numero}`, "generated_world", { __v: 1, world: base.mer ? { ...MONDE_ESSAI, links: [...MONDE_ESSAI.links, { a: "v-hornver", b: "v-ostral", distanceKm: 120, kind: "sea" }] } : { ...MONDE_ESSAI, ...(base.langues ? { langues: base.langues } : {}) }, places: [], factions: [], ...(base.lieux.history ? { history: base.lieux.history } : {}) }),
       ligne("pages", "world_pages", { __v: 1, places: base.places, factions: [], roads: base.roads, ...(base.lieux.placePages ? { placePages: base.lieux.placePages } : {}) }),
       ligne("saison", "world_season", { __v: 1, ...(base.simulation ? { simulation: base.simulation } : {}), ...(base.lieux.history?.present ? { present: base.lieux.history.present } : {}) }),
     ];
@@ -77,6 +84,7 @@ vi.mock("@/src/server/services/blocks", () => ({
   updateBlockContent: async (_s: unknown, p: { data: GeneratedWorldBlockData }) => {
     base.places = p.data.places;
     base.roads = p.data.roads ?? [];
+    if (p.data.placePages) base.lieux = { ...base.lieux, placePages: p.data.placePages };
     return { ok: true };
   },
 }));
@@ -120,6 +128,7 @@ beforeEach(() => {
   base.blocs = [];
   base.carte = true;
   base.geometrie = null;
+  base.numero++;
   base.lecturesDeGeometrie = 0;
   base.lieux = {};
   base.imprevuA = null;
@@ -163,6 +172,46 @@ describe("V5-9 — les pays traversés", () => {
     expect(depart?.voyage?.troncons[0].etapes).toBeUndefined();
     await preparerLaRoute(supabase, p({ ...aHornver(), time: { day: 3, hour: 8, minute: 0 }, voyage: depart!.voyage }, "Je reprends la route."));
     expect(base.lecturesDeGeometrie).toBe(1);
+  });
+});
+
+describe("V5-11 — quitter la route pour un hameau de la contrée", () => {
+  const { geo } = mondeDEssai();
+  const geometrie = { ...geo, sites: [{ id: "v-hornver", x: 150, y: 150 }, { id: "v-berton", x: 350, y: 150 }] };
+  /** Le hameau le plus proche à plus de 8 km de Hornver, avec le nom que le moteur lui donne. */
+  const hameau = () => {
+    const monde = indexerLaContree(geometrie, { seed: MONDE_ESSAI.seed, sites: MONDE_ESSAI.sites, links: MONDE_ESSAI.links });
+    const culture = MONDE_ESSAI.sites.find((s) => s.id === "v-hornver")!.cultureId;
+    const h = tirerLaCellule(monde, 5).habitats.filter((x) => Math.hypot(x.i - 60, x.j - 60) > 8).sort((a, b) => Math.hypot(a.i - 60, a.j - 60) - Math.hypot(b.i - 60, b.j - 60))[0]!;
+    return { ...h, nom: nomDeLHabitat(MONDE_ESSAI.seed, h, culture === null ? undefined : languesDuMonde(MONDE_ESSAI).get(culture)) };
+  };
+
+  it("on y va par son chemin, sa page naît, la scène retient les pas, et l'on en revient", async () => {
+    base.geometrie = geometrie;
+    const h = hameau();
+    const aller = await preparerLaRoute(supabase, p(aHornver(), `Je pars pour ${h.nom}.`));
+    expect(aller?.faits).toContain(`Arrivée à ${h.nom}.`);
+    expect(aller?.minutes).toBeGreaterThan(60);
+    expect(aller?.lieu).toBe(`page-${h.nom}`);
+    expect(aller?.pas?.pays).toBe("v-hornver");
+    expect(aller?.pas?.cases.at(-1)).toEqual({ i: h.i, j: h.j });
+    expect(base.lieux.placePages).toEqual([{ placeId: h.id, entity: { kind: "entity", id: `page-${h.nom}` } }]);
+    expect(base.blocs.find((b) => b.entityId === `page-${h.nom}`)?.data).toMatchObject({ population: h.population, zone: "bourg" });
+
+    base.creees = [];
+    const retour = await preparerLaRoute(supabase, p(emptyScene(`page-${h.nom}`, { day: 3, hour: 8, minute: 0 }), "Je repars pour Hornver."));
+    expect(retour?.lieu).toBe("page-hornver");
+    expect(base.creees).toEqual([]);
+    // La contrée reste en mémoire : un aller et un retour, une seule lecture de la géométrie.
+    expect(base.lecturesDeGeometrie).toBe(1);
+  });
+
+  it("un nom que personne ne porte n'est pas un départ, et une carte sans géométrie ne connaît pas de hameau", async () => {
+    base.geometrie = geometrie;
+    expect(await preparerLaRoute(supabase, p(aHornver(), "Je pars pour Nullepart-les-Bains."))).toBeNull();
+    base.numero++;
+    base.geometrie = null;
+    expect(await preparerLaRoute(supabase, p(aHornver(), `Je pars pour ${hameau().nom}.`))).toBeNull();
   });
 });
 

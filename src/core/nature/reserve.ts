@@ -37,7 +37,7 @@ import { PRELEVEMENTS_SUIVIS_MAX, PRESSION_MAX, type PrelevementGarde } from "./
 export const NIVEAUX_DE_RESERVE = ["rien", "rare", "ordinaire", "abondant", "foisonnant"] as const;
 export type NiveauDeReserve = (typeof NIVEAUX_DE_RESERVE)[number];
 
-type ReliefDeNature = (typeof NATURE_RELIEFS)[number];
+export type ReliefDeNature = (typeof NATURE_RELIEFS)[number];
 
 /** Le pays autour d'un site, tel que la nature le voit. */
 export interface Contree {
