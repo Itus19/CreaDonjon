@@ -44,6 +44,8 @@ export interface RuntimeStatePatch {
   morts_animes?: RuntimeState["morts_animes"];
   /** V4-197 (Chaos maîtrisé) : `null` efface le double tirage en attente ; `undefined` n'y touche pas. */
   table_choice?: RuntimeState["table_choice"];
+  /** V5-20 — la pratique, remplacée entière : `pratique.ts` rend la suivante. */
+  practice?: RuntimeState["practice"];
 }
 
 export function mergeRuntimeState(current: RuntimeState, patch: RuntimeStatePatch): RuntimeState {
@@ -67,5 +69,6 @@ export function mergeRuntimeState(current: RuntimeState, patch: RuntimeStatePatc
     ...(patch.companion_hp !== undefined ? { companion_hp: patch.companion_hp } : current.companion_hp !== undefined ? { companion_hp: current.companion_hp } : {}),
     ...(patch.morts_animes !== undefined ? { morts_animes: patch.morts_animes } : current.morts_animes !== undefined ? { morts_animes: current.morts_animes } : {}),
     ...(patch.table_choice !== undefined ? { table_choice: patch.table_choice } : current.table_choice !== undefined ? { table_choice: current.table_choice } : {}),
+    ...((patch.practice ?? current.practice) ? { practice: patch.practice ?? current.practice } : {}),
   };
 }

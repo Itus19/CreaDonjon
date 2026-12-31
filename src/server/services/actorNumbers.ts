@@ -1,6 +1,7 @@
 import "server-only";
 import { deDuNiveauDeMoine } from "@/src/core/rules/moine";
 import { grantingClassLevel } from "@/src/core/rules/sheet";
+import { bonusDeMaitriseAuNiveau, niveauDeLaTechnique } from "@/src/core/rules/competences";
 import { ABILITIES } from "@/src/core/rules/abilities";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
@@ -15,10 +16,12 @@ export function actorNumbersFor(ctx: Pick<CharacterActionContext, "characterData
   const sheet = ctx.sheet;
   const classesDuPerso = ctx.characterData.classes.flatMap((c) => (c.class.kind === "rule" ? [{ key: c.class.key, level: c.level }] : []));
   const source = sheet.features.find((f) => f.key === ruleKey)?.source ?? "";
+  // V5-22 : une technique lit le niveau de classe que lui donne le palier de sa compétence.
+  const technique = niveauDeLaTechnique(source);
   const numbers: Record<string, number> = {
-    level: ctx.characterData.classes.reduce((s, c) => s + c.level, 0),
+    level: technique ?? ctx.characterData.classes.reduce((s, c) => s + c.level, 0),
     "class.level": grantingClassLevel(source, classesDuPerso),
-    proficiency: sheet.proficiencyBonus,
+    proficiency: technique ? bonusDeMaitriseAuNiveau(technique) : sheet.proficiencyBonus,
     // La Vitesse en mètres, celle du plan (Athlète accompli : la moitié après un critique).
     speed: feetToPlanMetres(sheet.speed.value),
     // V4-117 : le bonus d'attaque des sorts aussi (celui de l'effet `attack` d'un sort, et d'une créature convoquée).

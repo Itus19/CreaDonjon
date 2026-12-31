@@ -66,6 +66,7 @@ import { eventsForAttack, eventsForDropToZero } from "@/src/core/rules/gameEvent
 import type { AttackRollResult } from "@/src/core/rules/action";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { armeDuPersonnage, itemLabel, resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { apprendreDuTour } from "@/src/server/services/pratique";
 import { attaquesParActionAvec } from "@/src/core/rules/pacteDeLaLame";
 import { setItemEquipped } from "@/src/server/services/inventoryActions";
 import { objetsTenus } from "@/src/core/rules/composantes";
@@ -504,6 +505,8 @@ export async function playTurn(
     ficheEncoreJuste(params.choice.kind) ? ctx : undefined
   );
   marque("application (applyResolvedTurn)");
+  // V5-20 : après le journal, qui a relevé l'état d'avant : « annuler ce tour » rend aussi ces heures.
+  await apprendreDuTour(supabase, ctx, record.detail);
   const { tourDuPj, ...joue } = turn;
   // V4-64 (ADR 0151) : en combat, le tour du personnage est une suite de gestes ; les PNJ ne jouent qu'à sa fin.
   if (tourDuPj) {
@@ -700,6 +703,7 @@ async function finishEncashedTurn(
     // V3.2-274 : la fiche lue par la résolution ; elle n'a rien écrit dans ce qu'elle dérive.
     outcome.ctx
   );
+  if (outcome.ctx) await apprendreDuTour(supabase, outcome.ctx, outcome.record.detail);
   const { tourDuPj, ...lu } = turn;
   // V4-125 : les Frappes malicieuses, une fois les dégâts écrits (Assommer prend fin aux dégâts : ceux du coup n'y comptent pas).
   const faitsDesFrappes = outcome.frappes && outcome.ctx ? await jouerFrappes(supabase, { ctx: outcome.ctx, pending: outcome.frappes, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale }) : [];

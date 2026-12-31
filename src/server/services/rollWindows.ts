@@ -95,7 +95,7 @@ const zPendingRoll = z.object({
   /** V4-133 : la Visée infaillible a forcé la touche. */
   forcedHit: z.boolean().optional(),
   /** V3.1-171 : l'arme du jet (Attaque sournoise). */
-  weaponProperties: z.array(z.string().max(40)).max(20).optional(),
+  weaponProperties: z.array(z.string().max(140)).max(20).optional(),
   /** V3.2-269 : le test emploie une maîtrise (Savoir-faire). */
   proficient: z.boolean().optional(),
   /** V4-197 : la compétence du test (Présence imposante). */

@@ -1,3 +1,5 @@
+import { blocSansClasse } from "@/src/core/rules/creatureSansClasse";
+import { competencesAjoutees } from "@/src/server/services/jeuSansClasses";
 import { devoilementsDuMonde } from "@/src/server/services/monstresDevoiles";
 import { DEVOILEMENT_CACHE, monstrePourLaTable, monstreVisible, type Devoilement } from "@/src/core/rules/monstresDevoiles";
 import "server-only";
@@ -29,6 +31,8 @@ import {
   zSpeciesTraitsBlockData,
   type ScalingBlockData,
   type SpeciesTraitsBlockData,
+  type ActionsBlockData,
+  type LegendaryActionsBlockData,
   type StatBlockBlockData,
   type SubclassSlotBlockData,
   type WeaponBlockData,
@@ -1224,6 +1228,15 @@ export async function getRuleEntryForWorld(
       const statBlock = blocks.find((b) => b.blockType === "stat_block");
       if (statBlock) statBlock.data = { ...(statBlock.data as StatBlockBlockData), xp: rawXp };
     }
+  }
+
+  // V5-43 : dans un jeu sans classes, un bloc de créature se lit avec ses sauvegardes rabattues et son danger en nombres.
+  // La fiche du SRD n'est pas touchée (règle 18). Coût : rien dans un ruleset officiel ; pour une variante,
+  // ses surcharges et ses classes, gardées cinq minutes.
+  const profil = blocks.find((b) => b.blockType === "stat_block");
+  if (profil && (await competencesAjoutees(supabase, chain))) {
+    const bloc = <T>(type: BlockType) => blocks.find((b) => b.blockType === type)?.data as T | undefined;
+    profil.data = blocSansClasse(profil.data as StatBlockBlockData, bloc<ActionsBlockData>("actions"), bloc<LegendaryActionsBlockData>("legendary_actions"));
   }
 
   // Une fiche maison n'a pas de `ruleset_entry_refs` (la table exige un

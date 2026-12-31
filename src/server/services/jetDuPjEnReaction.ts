@@ -10,8 +10,9 @@ import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { tenuEnMain } from "@/src/core/rules/composantes";
 import { attackVerdict } from "@/src/core/rules/targeting";
-import { unarmedStrike, UNARMED_ACTION_ID } from "@/src/core/rules/unarmedStrike";
-import { armeDuPersonnage, resolveCharacterActionContext, rollWeaponAttack, rollWeaponDamage, mainsNuesEnArme } from "@/src/server/services/characterActions";
+import { UNARMED_ACTION_ID } from "@/src/core/rules/unarmedStrike";
+import { apprendreDuJet, competenceDuGeste } from "@/src/server/services/pratique";
+import { armeDuPersonnage, resolveCharacterActionContext, rollWeaponAttack, rollWeaponDamage, mainsNuesDe, mainsNuesEnArme } from "@/src/server/services/characterActions";
 import { serverRng } from "@/src/server/services/rng";
 import { rngDeLaTable, type DeSaisi } from "@/src/core/dice/deLaTable";
 
@@ -90,7 +91,7 @@ export async function jetAuPassageDuPj(
       degats = d.damage?.total ?? 0;
     }
   } else {
-    const mains = unarmedStrike({ strMod: ctx.sheet.abilities.str.mod, proficiencyBonus: ctx.sheet.proficiencyBonus });
+    const mains = mainsNuesDe(ctx);
     naturel = rngAttaque.nextInt(20) + 1;
     total = naturel + mains.attackModifier;
     critique = naturel === 20;
@@ -99,6 +100,8 @@ export async function jetAuPassageDuPj(
     if (attackVerdict({ total, isCritical: critique, isCriticalFail: echec }, ca) !== "miss") degats = mains.damage;
   }
   const verdict = attackVerdict({ total, isCritical: critique, isCriticalFail: echec }, ca);
+  // V5-20 : ce coup apprend aussi à la compétence qui l'a porté.
+  await apprendreDuJet(supabase, ctx, { key: competenceDuGeste(ctx, itemId ?? UNARMED_ACTION_ID), total, dc: ca });
   const lu = verdict === null ? "" : ` contre CA ${ca} — ${verdict === "hit" ? "touché" : "raté"}`;
   const touche = verdict !== "miss" && degats > 0;
   const issue = verdict === null ? null : verdict === "miss" ? (echec ? "fumble" : "echec") : critique ? "critique" : "reussite";
