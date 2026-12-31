@@ -1,5 +1,7 @@
 import "server-only";
 import { echeancesALaTable } from "@/src/server/services/mortsAnimesALaTable";
+import { nomAssemble } from "@/src/i18n/butinFr";
+import { armeDuSac, armureDeLaLigne, objetAssemble } from "@/src/core/butin/objetAssemble";
 import { maitriseAuTestDuSort } from "@/src/core/rules/briseurDeSorts";
 import { apparence, estNonIdentifie, nomDArtefact } from "@/src/core/rules/identification";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
@@ -44,6 +46,7 @@ import {
   type HpGainChoice,
   type ResolvedClass,
   type ResolvedFeature,
+  leMeilleurSeul,
 } from "@/src/core/rules/sheet";
 import { hasReachedNextLevel } from "@/src/core/rules/experience";
 import { asiApplies, asiExceedsCap, asiModifiers, isValidAsiChoice, parseAsiChoice, type AsiChoice } from "@/src/core/rules/abilityScoreImprovement";
@@ -166,7 +169,8 @@ export function itemLabel(item: InventoryItem, ruleNameByKey?: Record<string, st
   if (!ref) return "";
   // V4-95 : un objet magique non identifié se nomme par ce qu'on en voit (sa base), jamais par sa fiche magique.
   if (estNonIdentifie(item)) return item.magic || item.spell ? (ref.kind === "rule" ? (ruleNameByKey?.[ref.key] ?? ref.key) : ref.id) : apparence(undefined);
-  const base = ref.kind === "rule" ? (ruleNameByKey?.[ref.key] ?? ref.key) : ref.id;
+  // V4-401 : « Épée longue (acier, facture fine) ».
+  const base = ref.kind === "rule" ? nomAssemble(ruleNameByKey?.[ref.key] ?? ref.key, item) : ref.id;
   // V4-59 (ADR 0157) : « Épée longue (Arme +1) », « Parchemin de sort (Boule de feu) ».
   const recu = item.magic ?? item.spell;
   if (recu?.kind !== "rule") return base;
@@ -367,12 +371,14 @@ export async function resolveCharacterActionContext(
     const cleMagique = item.magic?.kind === "rule" ? item.magic.key : ref?.kind === "rule" ? ref.key : null;
     // V4-189 : en mithral, l'armure perd sa Force minimale et son désavantage en Discrétion.
     const armorBrute = ref?.kind === "rule" ? armorByKey[ref.key] : null;
-    const armor = armorBrute ? armureSansGeneDuMithral(armorBrute, [cleMagique, ref?.kind === "rule" ? ref.key : null]) : null;
+    // V4-401 : la matière, la facture et les traits d'un objet assemblé changent ses chiffres.
+    const armor = armorBrute ? armureDeLaLigne(armureSansGeneDuMithral(armorBrute, [cleMagique, ref?.kind === "rule" ? ref.key : null]), item) : null;
     // V4-111 (brique A5) : les charges d'un objet du ruleset (baguette), un compteur par objet du sac.
     const charges = cleMagique ? resourcesByKey[cleMagique] : null;
     const magie = cleMagique ? magicByKey[cleMagique] : null;
     const label = itemLabel(item, ruleNameByKey);
     const source = `item:${item.id}`;
+    const assemble = objetAssemble(item, { source, label, arme: ref?.kind === "rule" ? (weaponByKey[ref.key] ?? null) : null, armure: armor !== null });
     const lien = charges?.requiresAttunement === true || magie?.requiresAttunement === true;
     return {
       key: item.id,
@@ -384,7 +390,7 @@ export async function resolveCharacterActionContext(
         // V4-184 : et aux jets d'attaque de l'arme (« avec cette arme »).
         ...(item.corrosion && !armor ? [modificateurDeRouille(item.corrosion, source, label)] : []),
         // V4-59 : +1 à la CA, résistance au feu, +1 aux jets « avec cette arme » (couche 6, comptés si l'objet est actif).
-        ...(magie ? resolveDeclaredModifiers(magie.modifiers, source, label, 6) : []),
+        ...leMeilleurSeul([...(assemble?.modifiers ?? []), ...(magie ? resolveDeclaredModifiers(magie.modifiers, source, label, 6) : [])], () => true),
       ],
       // V3.1-155 : la CA sans armure (Barbare, Moine) dépend de ce que le personnage porte.
       ...(armor ? { armorCategory: armor.category } : {}),
@@ -679,7 +685,7 @@ export function armeDuPersonnage(ctx: Pick<CharacterActionContext, "inventoryDat
   const item = ctx.inventoryData?.items.find((i) => i.id === id);
   if (!item) return { error: "item_not_found" };
   const ref = itemRef(item);
-  const weapon = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+  const weapon = armeDuSac(ctx.weaponByKey, item);
   if (!weapon) return { error: "not_a_weapon" };
   // V4-137 : l'arme de pacte porte `pact` (le Charisme, Frappe occulte) et le type de dégâts choisi.
   // V4-195 (Crosse des druides) : un gourdin ou un bâton prend le dé du sort et la caractéristique d'incantation.
@@ -698,8 +704,7 @@ export function deDArtsMartiaux(ctx: Pick<CharacterActionContext, "inventoryData
   if (de === undefined) return null;
   const tenues = (ctx.inventoryData?.items ?? []).flatMap((i) => {
     if (!i.equipped) return [];
-    const ref = itemRef(i);
-    const w = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+    const w = armeDuSac(ctx.weaponByKey, i);
     return w ? [w] : [];
   });
   return artsMartiauxPermis(tenues) ? de : null;

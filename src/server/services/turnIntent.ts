@@ -1,4 +1,7 @@
 import { fauvesDeLAttaque } from "@/src/server/services/fauvesDuCoup";
+import { casserLArme } from "@/src/server/services/casseDArme";
+import { nomAssemble } from "@/src/i18n/butinFr";
+import { armeDuSac } from "@/src/core/butin/objetAssemble";
 import { effectFromRow } from "@/src/core/rules/durableEffects";
 import { etatsVusPar } from "@/src/core/rules/reveleALaSource";
 import { typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
@@ -229,7 +232,7 @@ function itemLabel(item: InventoryItem, ruleNameByKey?: Record<string, string>):
   if (label) return label;
   const ref = itemRef(item);
   // Le nom français de la fiche de règle quand il est connu ; la clé SRD seulement en dernier repli.
-  if (ref) return ref.kind === "rule" ? (ruleNameByKey?.[ref.key] ?? ref.key) : ref.id;
+  if (ref) return ref.kind === "rule" ? nomAssemble(ruleNameByKey?.[ref.key] ?? ref.key, item) : ref.id;
   return "";
 }
 
@@ -562,9 +565,7 @@ export async function buildIntentBarData(
   // jamais une seconde definition de « ce qu'on peut degainer ».
   const items = ctx.inventoryData?.items ?? [];
   const equippedWeapons = items.filter((item) => {
-    if (!item.equipped) return false;
-    const ref = itemRef(item);
-    return ref?.kind === "rule" && Boolean(ctx.weaponByKey[ref.key]);
+    return item.equipped === true && armeDuSac(ctx.weaponByKey, item) !== null;
   });
 
   // Le nom FRANCAIS d'un objet, pas sa cle SRD : le joueur ecrit « épée
@@ -578,7 +579,7 @@ export async function buildIntentBarData(
     // À terre, la barre propose le jet contre la mort (`soloDowned.ts`).
     params.campaignId ? getEntityRuntimeState(supabase, params.entityId, params.campaignId) : Promise.resolve(null),
   ]);
-  const nameByItemId = new Map<string, string>(refItems.map((item, index) => [item.id, chips[index]?.found && !item.artefact ? chips[index].name : itemLabel(item)]));
+  const nameByItemId = new Map<string, string>(refItems.map((item, index) => [item.id, chips[index]?.found && !item.artefact ? nomAssemble(chips[index].name, item) : itemLabel(item)]));
   const nameOf = (item: InventoryItem) => nameByItemId.get(item.id) ?? itemLabel(item);
 
   const actions: IntentAction[] = [];
@@ -589,7 +590,7 @@ export async function buildIntentBarData(
   (ctx.formeSauvage ? [] : equippedWeapons).forEach((item) => {
     const name = nameByItemId.get(item.id) ?? "";
     // V4-51 : « je frappe avec l'épée de Marn » ou « avec l'épée longue » : un artefact répond aux deux.
-    const puce = item.artefact ? chips[refItems.indexOf(item)] : undefined;
+    const puce = item.artefact || item.made ? chips[refItems.indexOf(item)] : undefined;
     actions.push({
       id: item.id,
       kind: "weapon_attack",
@@ -598,10 +599,7 @@ export async function buildIntentBarData(
     });
   });
   // Propriété Légère : avec deux armes Légères en main, l'attaque en plus (action Bonus) avec chacune.
-  const legeres = (ctx.formeSauvage ? [] : equippedWeapons).filter((item) => {
-    const ref = itemRef(item);
-    return ref?.kind === "rule" && ctx.weaponByKey[ref.key]?.properties.includes("light") === true;
-  });
+  const legeres = (ctx.formeSauvage ? [] : equippedWeapons).filter((item) => armeDuSac(ctx.weaponByKey, item)?.properties.includes("light") === true);
   if (legeres.length >= 2) {
     for (const item of legeres) {
       actions.push({ id: item.id, kind: "weapon_attack", label: `${nameByItemId.get(item.id) || "Arme"} — attaque en plus (action Bonus)`, terms: [], lightExtra: true });
@@ -1352,7 +1350,10 @@ export async function executeIntent(
     const tire = tir?.munition && params.campaignId ? await tirerUneMunition(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, munition: tir.munition }) : null;
     if (tire?.fait) facts.push(tire.fait);
     // V4-189 : l'arme lancée reste au sol, près de sa cible ; elle n'est plus en main.
-    const lancer = tir && !("refus" in tir) && tir.lancee && params.campaignId ? await lancerLArmeAuSol(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, itemId: choice.actionId, targetId: target?.id ?? null }) : null;
+    // V4-401 : une arme fragile ou grossière cède sur un 1 naturel ; brisée, elle ne reste pas au sol.
+    const casse = await casserLArme(supabase, { ctx, callerId: params.callerId, itemId: choice.actionId, naturel: attack.trace[0]?.value ?? 0 });
+    if (casse) facts.push(casse.fait);
+    const lancer = !casse && tir && !("refus" in tir) && tir.lancee && params.campaignId ? await lancerLArmeAuSol(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, itemId: choice.actionId, targetId: target?.id ?? null }) : null;
     if (lancer?.fait) facts.push(lancer.fait);
     // V4-93 : « je l'assomme », au corps à corps.
     const assomme = !(tir && ("refus" in tir || tir.estUnTir)) && assommeDemande(params.text) && auCorpsACorps(ctx, choice.actionId);
@@ -1434,7 +1435,7 @@ export async function executeIntent(
     kind: "roll",
     payload,
     // Le sac et la scène d'avant le premier changement du tour (la munition, puis le lancer, puis la chose frappée).
-    ...(tire || lancer ? { inventoryBefore: (tire ?? lancer)!.inventaireAvant ?? null } : {}),
+    ...(tire || casse || lancer ? { inventoryBefore: (tire ?? casse ?? lancer)!.inventaireAvant ?? null } : {}),
     ...(tire || lancer || surLaChose ? { sceneBefore: (tire ?? lancer ?? surLaChose)!.sceneAvant } : {}),
   });
     return { kind: "roll", facts, eventId, detail: payload, effects: [...effetsDuSort, ...effetsDeDeviation] };
@@ -2506,7 +2507,10 @@ async function finishResolution(
     const tire = pending.ammunition && ctx ? await tirerUneMunition(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, munition: pending.ammunition }) : null;
     if (tire?.fait) facts.push(tire.fait);
     // V4-189 : l'arme lancée reste au sol, près de sa cible ; elle n'est plus en main.
-    const lancer = pending.thrown && ctx ? await lancerLArmeAuSol(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, itemId: pending.action_id, targetId: pending.target_id ?? null }) : null;
+    // V4-401 : une arme fragile ou grossière cède sur un 1 naturel ; brisée, elle ne reste pas au sol.
+    const casse = ctx ? await casserLArme(supabase, { ctx, callerId: params.callerId, itemId: pending.action_id, naturel: natural }) : null;
+    if (casse) facts.push(casse.fait);
+    const lancer = !casse && pending.thrown && ctx ? await lancerLArmeAuSol(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, itemId: pending.action_id, targetId: pending.target_id ?? null }) : null;
     if (lancer?.fait) facts.push(lancer.fait);
     const avantLeTir = tire ?? lancer;
     const eventId = await journalTurn(supabase, {
@@ -2516,7 +2520,7 @@ async function finishResolution(
       kind: "roll",
       payload,
       ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}),
-      ...(avantLeTir ? { inventoryBefore: avantLeTir.inventaireAvant ?? null, sceneBefore: avantLeTir.sceneAvant } : {}),
+      ...(avantLeTir ? { inventoryBefore: avantLeTir.inventaireAvant ?? null, sceneBefore: avantLeTir.sceneAvant } : casse ? { inventoryBefore: casse.inventaireAvant ?? null } : {}),
     });
 
     let chained: PendingRequest | null = null;

@@ -71,6 +71,8 @@ Le bonus de facture et un bonus magique de même nature ne se cumulent pas : le 
 
 Des propriétés sans magie, du même fonds que le §5 avec `magic: false` : acérée, équilibrée, allégée, lestée, renforcée, ajustée, vite mise, dissimulée, mécanique sûre, de voyage, à chaton, ornée. Elles ne pèsent rien dans la rareté et la capacité, ne s'éteignent pas sous une antimagie, et se voient par « jauger » (§9). « Ornée » porte l'id d'un événement de l'histoire du monde.
 
+Codés par V4-401 (`data/butin/traits-de-facture.json`). Deux écarts avec la conception : « acérée » compte un 1 comme un 2 au lieu de le relancer (la cible `die_min` existante), et « équilibrée » se lance à 6 m, sans portée longue.
+
 ## 5. Les propriétés
 
 Un fonds fermé, `data/butin/proprietes.json`, validé par Zod. Par propriété :

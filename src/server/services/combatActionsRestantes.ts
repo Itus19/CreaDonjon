@@ -386,7 +386,7 @@ export async function jouerActionRestante(
  * en combat, la catégorie d'armure de l'objet (une lecture), l'écriture du
  * compte de tour et une ligne de journal.
  */
-export async function interactionALEquipement(supabase: TypedClient, params: { entityId: string; userId: string; nomDeLObjet: string; cleDeRegle: string | null; enfiler: boolean }): Promise<void> {
+export async function interactionALEquipement(supabase: TypedClient, params: { entityId: string; userId: string; nomDeLObjet: string; cleDeRegle: string | null; enfiler: boolean; /** V4-401 (« vite mise ») : le facteur du temps d'une armure. */ facteur?: number }): Promise<void> {
   const campagnes = await listCampaignIdsForCharacter(supabase, params.entityId);
   for (const campaignId of campagnes) {
     const combat = await getActiveCombatForCampaign(supabase, campaignId);
@@ -399,7 +399,7 @@ export async function interactionALEquipement(supabase: TypedClient, params: { e
     if (ordre[combat.turn_index]?.id !== ligne.id) continue;
     const campagne = await getCampaignById(supabase, campaignId);
     const armure = params.cleDeRegle && campagne ? ((await resolveEquipmentData(supabase, campagne.ruleset_id, [params.cleDeRegle])).armor[params.cleDeRegle] ?? null) : null;
-    const cout = coutDeLEquipement(armure?.category ?? null, params.enfiler);
+    const cout = coutDeLEquipement(armure?.category ?? null, params.enfiler, params.facteur);
     let note: string;
     if (cout.kind === "minutes") {
       note = `${ligne.label} ${params.enfiler ? "revêt" : "ôte"} ${params.nomDeLObjet} : cela prend ${cout.minutes} minute${cout.minutes > 1 ? "s" : ""}, pas le temps d'un tour de combat (rien n'est compté, le MJ tranche).`;

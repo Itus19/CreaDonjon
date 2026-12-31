@@ -442,7 +442,7 @@ export function livrerLOuvrage(p: { inventaire: InventoryBlockData; ouvrage: Ouv
     items.push({ id: p.nouvelId(), ref: { kind: "rule", key: ouvrage.key }, qty: 1, spell: { kind: "rule", key: ouvrage.spell }, ...scroll });
   } else {
     const quantite = quantiteLivree(plan, ouvrage);
-    const pile = items.find((i) => "ref" in i && i.ref.kind === "rule" && i.ref.key === ouvrage.key && !i.magic && !i.spell && !i.crafted && i.identified !== false);
+    const pile = items.find((i) => "ref" in i && i.ref.kind === "rule" && i.ref.key === ouvrage.key && !i.magic && !i.made && !i.spell && !i.crafted && i.identified !== false);
     if (pile) items = items.map((i) => (i.id === pile.id ? { ...i, qty: i.qty + quantite } : i));
     else items.push({ id: p.nouvelId(), ref: { kind: "rule", key: ouvrage.key }, qty: quantite });
   }
