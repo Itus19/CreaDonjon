@@ -43,7 +43,7 @@ execFileSync(join(POSTE, "sortie", installateur), ["/S"]);
 const exe = join(installe, "CreaDonjon.exe");
 exiger(await jusqua(() => existsSync(exe), 60), `installée dans ${installe}`);
 // Cet essai porte sur la version construite : une adresse muette l'empêche de se remplacer par celle de GitHub, et essaie l'ouverture sans réponse.
-writeFileSync(join(installe, "resources", "app-update.yml"), "provider: generic\nurl: http://127.0.0.1:9\nupdaterCacheDirName: creadonjon-poste-updater\n");
+writeFileSync(join(installe, "resources", "app-update.yml"), "provider: generic\nurl: http://127.0.0.1:49151\nupdaterCacheDirName: creadonjon-poste-updater\n");
 exiger(existsSync(join(process.env.USERPROFILE, "Desktop", "CreaDonjon.lnk")), "l'icône est sur le Bureau");
 
 // La clé d'avant l'installateur (ADR 0187) : elle doit passer sous la garde de Windows.

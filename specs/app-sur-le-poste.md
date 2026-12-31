@@ -84,7 +84,7 @@ Mesurés sur la Surface de l'auteur (15,8 Go, i5-1145G7), LM Studio allumé. **L
 | Mémoire de la fenêtre, une partie solo ouverte | 0,5 Go au plus |
 | Première ouverture d'une page | 2 s au plus (hors appel d'IA) |
 | Taille de l'installateur | 250 Mo au plus |
-| Vérification de mise à jour | avant l'ouverture ; abandon après 3 s sans réponse (ADR 0217) |
+| Vérification de mise à jour | avant l'ouverture ; abandon après 15 s sans réponse, ou dès « Jouer sans attendre » (ADR 0217) |
 | Fenêtre réduite ou cachée | aucun appel périodique (V3.2-243 à 245) |
 | Fermeture | aucun processus de l'app après 5 s |
 

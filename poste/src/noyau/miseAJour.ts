@@ -9,7 +9,12 @@ import type { Ecran } from "./ecran";
  * Rien n'empêche jamais d'ouvrir : sans réponse, sur un échec, ou si la
  * personne préfère jouer, l'app s'ouvre dans sa version actuelle.
  */
-export const DELAI_DE_REPONSE_MS = 3000;
+/**
+ * Sans Internet, l'échec est immédiat. Ce délai sert au réseau qui se tait et à
+ * la machine lente : juste après l'ouverture, la première demande peut prendre
+ * plus de trois secondes à elle seule. « Jouer sans attendre » l'écourte.
+ */
+export const DELAI_DE_REPONSE_MS = 15_000;
 
 export type Avance = { readonly pourcent: number; readonly recus: number; readonly total: number };
 export type Issue = { readonly suite: "ouvrir" | "installe"; readonly avis?: string };
@@ -28,7 +33,7 @@ export type Outils = {
   readonly retenir: (version: string) => void;
 };
 
-export const RECHERCHE: Ecran = { texte: "Recherche d'une nouvelle version…", part: null };
+export const RECHERCHE: Ecran = { texte: "Recherche d'une nouvelle version…", part: null, passer: true };
 
 export function telechargement(version: string, avance: Avance | null): Ecran {
   const mo = (octets: number) => Math.round(octets / 1e6);
@@ -46,7 +51,7 @@ export function installation(version: string): Ecran {
 
 export async function mettreAJour(o: Outils): Promise<Issue> {
   await o.montrer(RECHERCHE);
-  const version = await o.chercher();
+  const version = await Promise.race([o.chercher(), o.passer.then(() => null)]);
   if (!version) return { suite: "ouvrir" };
   // Déjà installée, et pourtant pas en place : recommencer tournerait en rond à chaque lancement.
   if (version === o.tentee) return { suite: "ouvrir", avis: `La version ${version} n'a pas pu s'installer. L'app essaiera la suivante.` };

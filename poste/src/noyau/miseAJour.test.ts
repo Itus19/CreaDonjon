@@ -41,12 +41,26 @@ describe("mettre à jour avant d'ouvrir (V4-6, ADR 0217)", () => {
 
   it("laisse jouer sans attendre, et ne touche plus à l'écran ensuite", async () => {
     let avancer: Parameters<Outils["telecharger"]>[0] = () => undefined;
-    const { o, ecrans } = outils({ passer: Promise.resolve(), telecharger: (a) => ((avancer = a), new Promise(() => undefined)) });
+    let passer: () => void = () => undefined;
+    const { o, ecrans } = outils({
+      passer: new Promise((r) => (passer = r)),
+      telecharger: (a) => {
+        avancer = a;
+        passer();
+        return new Promise(() => undefined);
+      },
+    });
     expect(await mettreAJour(o)).toEqual({ suite: "ouvrir" });
     const avant = ecrans.length;
     avancer({ pourcent: 90, recus: 9, total: 10 });
     expect(ecrans).toHaveLength(avant);
     expect(o.installer).not.toHaveBeenCalled();
+  });
+
+  it("laisse aussi jouer pendant la recherche, quand le réseau se tait", async () => {
+    const { o } = outils({ chercher: () => new Promise(() => undefined), passer: Promise.resolve() });
+    expect(await mettreAJour(o)).toEqual({ suite: "ouvrir" });
+    expect(o.telecharger).not.toHaveBeenCalled();
   });
 
   it("ne réinstalle pas en boucle une version qui n'a pas pris", async () => {

@@ -51,7 +51,7 @@ function fermerTout() {
 rmSync(suivante, { recursive: true, force: true });
 // La même recette, sauf l'adresse des mises à jour : une fois installée, elle ne doit pas se remplacer à son tour par la version de GitHub.
 const recette = join(dossier, "recette.yml");
-writeFileSync(recette, readFileSync(join(POSTE, "electron-builder.yml"), "utf8").replace(/^publish:[\s\S]*$/m, "publish:\n  provider: generic\n  url: http://127.0.0.1:9\n"));
+writeFileSync(recette, readFileSync(join(POSTE, "electron-builder.yml"), "utf8").replace(/^publish:[\s\S]*$/m, "publish:\n  provider: generic\n  url: http://127.0.0.1:49151\n"));
 execFileSync(
   process.execPath,
   [join(POSTE, "node_modules/electron-builder/cli.js"), "--config", recette, "--win", "--x64", "--publish", "never", `-c.extraMetadata.version=${version}`, "-c.directories.output=sortie-suivante"],

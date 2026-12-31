@@ -17,7 +17,7 @@ Deux fenêtres de Windows posaient des questions après l'ouverture : hors du st
 
 1. L'écran de démarrage cherche, télécharge avec une barre, installe et rouvre, sans question. Le serveur de l'app n'est pas encore lancé : aucun fichier n'est tenu ouvert.
 2. « Jouer sans attendre » ouvre l'app ; la version s'installe à la fermeture.
-3. Rien ne bloque l'ouverture : trois secondes pour savoir, et un échec se dit en une ligne. Une version déjà tentée et toujours absente n'est pas retentée, pour ne pas boucler.
+3. Rien ne bloque l'ouverture : quinze secondes au plus pour savoir (trois ne suffisaient pas à une machine lente qui vient d'ouvrir l'app), avec « Jouer sans attendre » dès la recherche, et un échec se dit en une ligne. Une version déjà tentée et toujours absente n'est pas retentée, pour ne pas boucler.
 4. Dans l'app installée, Next ne charge plus toutes les pages au démarrage (`preloadEntriesOnStart`). Mesuré sur le serveur construit, sous Linux : 23 Mo lus et 1,1 s avant l'écran de connexion, contre 7 Mo et 0,6 s.
 
 ## Conséquences
