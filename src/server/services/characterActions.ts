@@ -1703,7 +1703,7 @@ export async function takeShortRest(
     entityId: params.entityId,
     campaignId: params.campaignId,
     patch: { ...basePatch, ...triggered.patch },
-    note: restNote(`Repos court : ${hpHealed} PV soignes${slotsRecovered ? `, emplacements rendus (${Object.entries(slotsRecovered).map(([n, c]) => `${c} emplacement${c > 1 ? "s" : ""} niveau ${n}`).join(", ")})` : ""}${pointsRestaures > 0 ? `, Restauration ensorcelée (${pointsRestaures} point${pointsRestaures > 1 ? "s" : ""} de sorcellerie)` : ""}`, [...triggered.notes, ...refreshNotes(ctx, "short_rest")]),
+    note: restNote(`Repos court : ${hpHealed} PV ${hpHealed > 1 ? "rendus" : "rendu"}${slotsRecovered ? `, emplacements rendus (${Object.entries(slotsRecovered).map(([n, c]) => `${c} emplacement${c > 1 ? "s" : ""} niveau ${n}`).join(", ")})` : ""}${pointsRestaures > 0 ? `, Restauration ensorcelée (${pointsRestaures} point${pointsRestaures > 1 ? "s" : ""} de sorcellerie)` : ""}`, [...triggered.notes, ...refreshNotes(ctx, "short_rest")]),
     sessionId,
     actor: "player",
     actorUserId: params.actorUserId,
