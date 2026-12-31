@@ -1,7 +1,7 @@
 # 0211 — Le fil de vie est rejoué, pas gardé
 
 **Date :** 2026-12-30
-**Statut :** proposée (V4-273). Prolonge l'ADR 0182 (la condition matérielle).
+**Statut :** acceptée par l'auteur le 31 décembre 2026 (V4-273). Prolonge l'ADR 0182 (la condition matérielle).
 
 ## Contexte
 

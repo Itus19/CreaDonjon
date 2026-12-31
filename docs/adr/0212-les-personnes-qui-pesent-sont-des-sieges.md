@@ -1,7 +1,7 @@
 # 0212 — Les personnes qui pèsent sont des sièges : un service, huit décisions qui penchent, un mobile pour le reste
 
 **Date :** 2026-12-30
-**Statut :** proposée (V4-267). **Attend le choix de l'auteur** entre trois voies.
+**Statut :** acceptée par l'auteur le 31 décembre 2026 (V4-267), avec l'amendement du 30 décembre : le passé remonté, le présent décidé.
 
 ## Contexte
 

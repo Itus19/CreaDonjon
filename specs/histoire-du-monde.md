@@ -1736,7 +1736,7 @@ Constat de l'audit du 30 décembre (§5.5) : les figures de l'histoire sont tir�
 
 ### 33.2 bis La voie de l'auteur : le passé remonté, le présent décidé (30 décembre)
 
-Proposition de l'auteur après lecture des trois voies, et **nouvelle recommandation** : ne pas choisir entre C et A, mais les poser chacune là où elle coûte le moins. Le passé et le présent n'ont pas les mêmes contraintes.
+Proposition de l'auteur après lecture des trois voies, **retenue par lui le 31 décembre** : ne pas choisir entre C et A, mais les poser chacune là où elle coûte le moins. Le passé et le présent n'ont pas les mêmes contraintes.
 
 | | **Le passé** (des siècles, réglés au banc) | **Le présent** (quelques années de jeu) |
 |---|---|---|
