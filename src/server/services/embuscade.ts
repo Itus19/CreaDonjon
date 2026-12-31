@@ -30,6 +30,7 @@ import { getEncounterBudgetTableForRuleset } from "@/src/server/services/encount
 import { createImportedEntities } from "@/src/server/services/entities";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { serverRng } from "@/src/server/services/rng";
+import { choisirLUnique, donnerSaPage, type UniqueSurLeChemin } from "@/src/server/services/uniquesEnJeu";
 import { faireNaitre, type Naissance } from "@/src/server/services/naissanceDesCreatures";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
@@ -99,6 +100,8 @@ export async function faireSurgirLaRencontre(
     lieu?: readonly Creature[];
     /** V4-359 : les créatures sont déjà choisies (un groupe d'un niveau de donjon) : aucun tirage ici. */
     composees?: readonly CreatureTiree[];
+    /** V5-45 : une créature unique prend la place de cette rencontre, si son danger tient dans son budget. `seule` : sans elle, personne n'est là. */
+    unique?: UniqueSurLeChemin & { seule?: boolean };
     /** V5-46 : la terre où elles naissent ; un ruleset qui a des gabarits y assemble parfois celle qui mène. */
     naissance?: Naissance;
   }
@@ -108,9 +111,12 @@ export async function faireSurgirLaRencontre(
   if (!campaign) return RIEN;
   const budget = p.composees ? null : await getEncounterBudgetTableForRuleset(supabase, campaign.rulesetId);
   const ordinaire = p.composees ?? compositionDeRencontre({ genre: p.genre, ...(p.pays ? { betes: p.pays.betes, ...(p.pays.terre ? { terre: p.pays.terre } : {}) } : {}), levels: [p.pcLevel], danger: p.danger, seed: p.seed, table: budget?.rows ?? null, ...(p.menace ? { menace: p.menace.creatures } : p.lieu ? { menace: p.lieu } : {}) });
+  // V5-45 : elle est seule de son espèce, et vient seule.
+  const unique = p.unique && ordinaire.length > 0 ? choisirLUnique(await getSceneState(supabase, p.campaignId), p.unique, ordinaire.reduce((s, c) => s + c.xp, 0)) : null;
+  if (p.unique?.seule && !unique) return RIEN;
   // V5-46 : des brigands sont des gens ; leurs forces sont dans leur métier, pas dans un gabarit.
-  const nee = p.naissance && p.genre !== "brigands" && ordinaire.length > 0 ? await faireNaitre(supabase, { worldId: p.worldId, rulesetId: campaign.rulesetId, tirage: ordinaire, graine: p.seed, naissance: { parmi: p.pays?.betes ?? p.menace?.creatures ?? p.lieu, ...p.naissance } }) : null;
-  const tirage = nee?.tirage ?? ordinaire;
+  const nee = !unique && p.naissance && p.genre !== "brigands" && ordinaire.length > 0 ? await faireNaitre(supabase, { worldId: p.worldId, rulesetId: campaign.rulesetId, tirage: ordinaire, graine: p.seed, naissance: { parmi: p.pays?.betes ?? p.menace?.creatures ?? p.lieu, ...p.naissance } }) : null;
+  const tirage = unique ? [unique.creature] : (nee?.tirage ?? ordinaire);
   // V4-78 : aucune bête du pays n'est à la mesure du groupe : celle qu'on a vue passe son chemin.
   if (tirage.length === 0) return p.genre === "bete" ? { ...RIEN, faits: ["La bête observe un moment, puis s'éloigne."] } : RIEN;
 
@@ -131,22 +137,27 @@ export async function faireSurgirLaRencontre(
   // V4-216 : un chef déjà croisé, et toujours en vie, garde sa page.
   const dejaVu = p.bande && rangDuChef >= 0 ? (await getSceneState(supabase, p.campaignId))?.chefsDeBande?.[p.bande.id] : undefined;
   const chefConnu = dejaVu && dejaVu.nom === p.bande!.chef ? dejaVu.entityId : null;
+  // V5-45 : sa page est faite, ou se complète, avant qu'elle entre en scène.
+  const prete = unique && p.unique ? await donnerSaPage(supabase, { ...p, chemin: p.unique, ...unique, fiche: fiches.get(unique.creature.key)! }) : null;
+  if (unique && !prete) return RIEN;
   // Dans une salle, on se voit de près.
   const metres = p.composees ? PRES_M : distanceDeRencontre(p.terrain, p.seed);
   // V5-46 : ce qu'on voit de celle qui mène, dit au récit et gardé sur sa page.
-  const vue = nee && presentes[0]?.key === tirage[0]!.key ? nee.pieces.flatMap((x) => x.vue ?? []).slice(0, 2).join(" ") : "";
+  const vue = prete ? prete.vue : nee && presentes[0]?.key === tirage[0]!.key ? nee.pieces.flatMap((x) => x.vue ?? []).slice(0, 2).join(" ") : "";
   const pages = await prendreCorps(supabase, {
     ...p,
     creatures: presentes,
     fiches,
-    ...(vue ? { vues: new Map([[tirage[0]!.key, vue]]) } : {}),
-    ...(chefConnu ? { connus: new Map([[rangDuChef, chefConnu]]) } : {}),
+    ...(vue && !prete ? { vues: new Map([[tirage[0]!.key, vue]]) } : {}),
+    ...(prete ? { connus: new Map([[0, prete.connue.entityId]]) } : chefConnu ? { connus: new Map([[rangDuChef, chefConnu]]) } : {}),
     zone: metres > LOIN_M ? "far" : "near",
     changer: (scene, ids) => ({
       ...scene,
       ...(p.bande ? laBandeEnScene(p.bande, scene, ids, ids[rangDuChef]) : {}),
+      ...(prete && p.unique ? { uniques: { ...scene.uniques, [p.unique.unique.id]: prete.connue } } : {}),
       ...(p.menace ? { menace: { blockId: p.menace.blockId, aLaSource: p.menace.aLaSource, creatures: ids } } : {}),
-      ...(p.genre === "bete" && p.pays ? { betes: { contree: p.pays.contree, joursParAn: p.pays.joursParAn, creatures: ids.map((entityId, k) => ({ entityId, espece: presentes[k]!.espece ?? presentes[k]!.key })) } } : {}),
+      // V5-45 : elle n'est d'aucune espèce du pays : sa mort ne pèse sur aucune réserve.
+      ...(p.genre === "bete" && p.pays && !prete ? { betes: { contree: p.pays.contree, joursParAn: p.pays.joursParAn, creatures: ids.map((entityId, k) => ({ entityId, espece: presentes[k]!.espece ?? presentes[k]!.key })) } } : {}),
     }),
   });
   if (!pages) return RIEN;

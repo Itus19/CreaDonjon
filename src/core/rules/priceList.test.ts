@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildPriceList,
   itemCostPrice,
+  lodgingPriceFromBlocks,
   lodgingPriceFromRows,
   lodgingTierForWealth,
   offersFromMenuSlots,
@@ -84,6 +85,15 @@ describe("prix de la nuit", () => {
 
   it("ne confond pas le repas et le séjour du même palier", () => {
     expect(lodgingPriceFromRows([{ "Service/produit": "Repas — modeste", Prix: "1 pa" }], "modeste")).toBeNull();
+  });
+
+  it("trouve la nuit dans une ligne relue de la base, où « Prix » passe devant le libellé", () => {
+    expect(lodgingPriceFromRows([{ Prix: "5 pa", "Service/produit": "Séjour à l’auberge (par jour) — modeste" }], "modeste")).toEqual({ amount: 5, coin: "sp" });
+  });
+
+  it("lit les tableaux de la fiche telle que la base la rend", () => {
+    const blocks = [{ blockType: "description", data: {} }, { blockType: "custom_table", data: { columns: ["Service", "Prix"], rows: [{ Prix: "2 po par jour", Service: "Employé qualifié" }] } }, { blockType: "custom_table", data: { columns: ["Service/produit", "Prix"], rows: LIFESTYLE_ROWS } }];
+    expect(lodgingPriceFromBlocks(blocks, "riche")).toEqual({ amount: 2, coin: "gp" });
   });
 
   it("rend null quand le palier manque", () => {

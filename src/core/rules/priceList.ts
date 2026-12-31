@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { COIN_VALUE_CP, CURRENCY_ORDER, type CoinType } from "./currency";
 import type { FamilleDeDenree } from "../economie/familles";
 import type { OfferPrice, PriceListBlockData, PriceListGroup, PriceListOffer } from "../schemas/blocks/priceList";
@@ -87,16 +88,30 @@ export function lodgingTierForWealth(wealth: string): string | null {
 /**
  * Le prix d'une nuit dans le tableau « Repas, boisson et hébergement » de la
  * fiche « Train de vie » : la ligne « Séjour à l'auberge … — <palier> ».
- * Lit la première colonne comme libellé et la colonne « Prix ».
+ * Lit la colonne « Prix », et comme libellé la première autre colonne.
  */
 export function lodgingPriceFromRows(rows: readonly Record<string, unknown>[], tier: string): OfferPrice | null {
   for (const row of rows) {
-    const values = Object.values(row).filter((v): v is string => typeof v === "string");
+    // La base (`jsonb`) ne garde pas l'ordre des colonnes : « Prix », plus court, y passe devant le libellé (V5-3).
+    const prix = typeof row.Prix === "string" ? row.Prix : null;
+    const values = Object.entries(row).flatMap(([colonne, v]) => (typeof v === "string" && (prix === null || colonne !== "Prix") ? [v] : []));
     const label = values[0] ?? "";
-    const price = typeof row.Prix === "string" ? row.Prix : values[1];
+    const price = prix ?? values[1];
     if (!/^séjour à l/i.test(label)) continue;
     if (!label.trim().toLowerCase().endsWith(`— ${tier}`)) continue;
     return price ? parsePriceText(price) : null;
+  }
+  return null;
+}
+
+const zLignes = z.object({ rows: z.array(z.record(z.string(), z.unknown())) });
+
+/** Le prix d'une nuit dans les tableaux de la fiche « Train de vie ». Ce sont des blocs de **règle**, sans `__v` : les lire avec le schéma d'un bloc de wiki les refusait tous (V5-3). */
+export function lodgingPriceFromBlocks(blocks: readonly { blockType: string; data: unknown }[], tier: string): OfferPrice | null {
+  for (const block of blocks) {
+    const table = block.blockType === "custom_table" ? zLignes.safeParse(block.data) : null;
+    const price = table?.success ? lodgingPriceFromRows(table.data.rows, tier) : null;
+    if (price) return price;
   }
   return null;
 }

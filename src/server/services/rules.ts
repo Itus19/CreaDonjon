@@ -1,6 +1,7 @@
 import { blocSansClasse } from "@/src/core/rules/creatureSansClasse";
 import { estUnAge } from "@/src/core/rules/ageDeCreature";
-import { ficheAssemblee, lireLaCleDAssemblage } from "@/src/server/services/creatureAssemblee";
+import { ficheAssemblee, ficheDeLUnique, lireLaCleDAssemblage } from "@/src/server/services/creatureAssemblee";
+import { lireLaCleDUnique } from "@/src/core/rules/creatureUnique";
 import { fichesSansClasses } from "@/src/server/services/jeuSansClasses";
 import { devoilementsDuMonde } from "@/src/server/services/monstresDevoiles";
 import { DEVOILEMENT_CACHE, monstrePourLaTable, monstreVisible, type Devoilement } from "@/src/core/rules/monstresDevoiles";
@@ -1056,6 +1057,13 @@ export async function getRuleEntryForWorld(
 ): Promise<RuleEntryDetail | null> {
   const rulesetId = await getWorldDefaultRulesetId(supabase, worldId);
   if (!rulesetId) return null;
+
+  // V5-45 : une créature unique n'a pas de fiche au ruleset ; son bloc sort de sa clé.
+  const unique = lireLaCleDUnique(entryKey);
+  if (unique) {
+    const chaine = await walkRulesetChain(supabase, rulesetId);
+    return ficheDeLUnique(entryKey, unique, { sansClasses: (await fichesSansClasses(supabase, chaine)) !== null, isOfficialBase: chaine[0]?.isOfficialBase ?? false });
+  }
 
   // V5-44 : la clé d'une créature assemblée est sa recette ; sa fiche se refait de celle de sa base et de ses pièces.
   const recette = lireLaCleDAssemblage(entryKey);

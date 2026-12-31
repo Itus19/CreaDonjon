@@ -34,7 +34,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 |---|---|---|---|---|---|
 | [V5-1](backlog-v5/01-la-base-sur-le-poste/01-essayer-la-base-sans-docker.md) | ☑ | Opus | sans | Essayer la base sur le poste sans Docker, pour chiffrer la suite | V4-9 |
 | [V5-2](backlog-v5/01-la-base-sur-le-poste/02-une-base-neuve-se-monte-sans-retouche.md) | ☑ | Opus | sans | Une base neuve se monte sans retouche : deux migrations portent le même numéro | V4-10 |
-| [V5-3](backlog-v5/01-la-base-sur-le-poste/03-commerce-et-train-de-vie-sur-une-base-neuve.md) | ☐ | Opus | sans | Le commerce et le train de vie s'écrivent aussi sur une base neuve | V4-11 |
+| [V5-3](backlog-v5/01-la-base-sur-le-poste/03-commerce-et-train-de-vie-sur-une-base-neuve.md) | ☑ | Opus | sans | Le commerce et le train de vie s'écrivent aussi sur une base neuve | V4-11 |
 | [V5-4](backlog-v5/01-la-base-sur-le-poste/04-le-lanceur-local-complet.md) | ☐ | Sonnet | sans | Un double-clic lance le jeu en local : base, app et fenêtre de jeu | V4-12 |
 | [V5-5](backlog-v5/01-la-base-sur-le-poste/05-la-sauvegarde-la-plus-recente-gagne.md) | ☐ | Opus | sans | Au lancement et à la fermeture, la sauvegarde la plus récente gagne | V4-13 |
 | [V5-6](backlog-v5/02-le-wiki-hors-ligne/06-concevoir-le-wiki-de-la-table-hors-ligne.md) | ☐ | Fable | sans | Concevoir le wiki de la table hors ligne : spécification et tickets | V4-14 |
@@ -77,7 +77,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-42](backlog-v5/04-les-regles-sans-classes/42-le-sort-compose-a-la-table.md) | ☐ | Fable, puis Sonnet | sans | À la table : les heures accordées par le MJ et le sort composé | V4-454 |
 | [V5-43](backlog-v5/04-les-regles-sans-classes/43-les-monstres-dans-les-regles.md) | ☑ | Opus | sans | Les monstres du SRD dans les règles sans classes | V4-455 |
 | [V5-44](backlog-v5/04-les-regles-sans-classes/44-gabarits-et-traits-d-elite.md) | ☑ | Opus | sans | Fabriquer des créatures : gabarits, traits d'élite, assembleur | V4-456 |
-| [V5-45](backlog-v5/04-les-regles-sans-classes/45-les-creatures-uniques.md) | ☐ | Opus | sans | Les créatures uniques : une grammaire de corps | V4-457 |
+| [V5-45](backlog-v5/04-les-regles-sans-classes/45-les-creatures-uniques.md) | ☑ | Opus | sans | Les créatures uniques : une grammaire de corps | V4-457 |
 | [V5-46](backlog-v5/04-les-regles-sans-classes/46-les-creatures-vivent-dans-le-monde.md) | ☑ | Opus | sans | Les créatures apprennent, naissent quelque part et se découvrent | V4-458 |
 | [V5-47](backlog-v5/04-les-regles-sans-classes/47-les-pnj-sans-classe.md) | ☑ | Opus | sans | Les PNJ dans les règles sans classes | V4-459 |
 | [V5-48](backlog-v5/04-les-regles-sans-classes/48-les-langues-en-competences.md) | ☑ | Opus | sans | Les langues comme compétences | V4-460 |
