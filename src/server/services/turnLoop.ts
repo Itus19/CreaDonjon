@@ -154,6 +154,7 @@ import { faireVivreLAnneeDeJeu } from "@/src/server/services/mondeApresLePresent
 import { annoncerLaNouvelle, connaitreLesDelais } from "@/src/server/services/nouvelles";
 import { rattraperLaVilleDeLaScene } from "@/src/server/services/rattrapageDeLaVille";
 import { getSessionEventById } from "@/src/server/repos/sessions";
+import { retenirLesPas } from "@/src/core/worldgen/contree/pas";
 import { jetDeCompetenceDuServeur, preparerLaRoute, type TourDeRoute } from "@/src/server/services/voyage";
 import { faireSurgirLaRencontre } from "@/src/server/services/embuscade";
 import { laMimiqueSeRevele } from "@/src/server/services/mimiqueSolo";
@@ -1765,7 +1766,9 @@ async function appliquerLeTour(
       }
       if ((explicite || sommeil || pause || minutesDuSort !== null) && minutes > 0) elapsedChange = dire({ sorte: "temps_passe", mesures: { minutes }, texte: phraseDuree(minutes, scene.time) });
       if (enRoute && route) {
-        const suite: typeof scene = { ...scene, voyage: route.voyage };
+        // V5-11 : la scène retient les pas faits hors des routes de la carte.
+        const pas = route.pas ? retenirLesPas(scene.contreeWalked, route.pas.pays, route.pas.cases) : undefined;
+        const suite: typeof scene = { ...scene, voyage: route.voyage, ...(pas ? { contreeWalked: pas } : {}) };
         if (!route.voyage) delete suite.voyage;
         scene = suite;
       }

@@ -80,11 +80,11 @@ function especesDuPays(p: PaysDeLaSemaine, famille: ReserveFamily): EspecePossib
   return [...ici, ...enMer.filter((e) => !ici.some((x) => x.key === e.key))];
 }
 
-const cultivee = (plante: Plant, c: Contree): boolean =>
+const cultivee = (plante: Plant, c: Pick<Contree, "biome" | "relief">): boolean =>
   plante.cultivated !== undefined && plante.cultivated.biomes.includes(c.biome) && (!plante.cultivated.relief || plante.cultivated.relief.some((r) => c.relief.includes(r)));
 
 /** Ce que la campagne d'ici cultive (spec §3.6). */
-export const culturesDuPays = (c: Contree): Plant[] => PLANTS.filter((p) => cultivee(p, c));
+export const culturesDuPays = (c: Pick<Contree, "biome" | "relief">): Plant[] => PLANTS.filter((p) => cultivee(p, c));
 
 /** Les fruits des vergers : frais à leur saison seulement, sauf ceux qui se gardent. */
 const VERGERS: ReadonlyMap<string, { garde: boolean }> = new Map([
@@ -95,6 +95,8 @@ const VERGERS: ReadonlyMap<string, { garde: boolean }> = new Map([
   ["musa_acuminata", { garde: true }],
   ["vitis_vinifera", { garde: false }],
 ]);
+/** V5-11 — cette culture pousse-t-elle en verger ou en vigne ? */
+export const pousseEnVerger = (plante: Pick<Plant, "key">): boolean => VERGERS.has(plante.key);
 const PERIODES_DE_RECOLTE: ReadonlySet<PeriodeDuLieu> = new Set(["summer", "autumn", "wet", "dry"]);
 const enRecolte = (p: PaysDeLaSemaine): boolean => p.periode === null || PERIODES_DE_RECOLTE.has(p.periode);
 
