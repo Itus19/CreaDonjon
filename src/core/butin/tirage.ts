@@ -3,10 +3,11 @@ import { nomPropre } from "../plume/nomDObjet";
 import { deriveSeed } from "../worldgen/seed";
 import { BASES, type BaseDeButin } from "./bases";
 import { traitConvient, traitsDeLaFacture, valeurDe } from "./objetAssemble";
-import { poidsDe, type Propriete, type Reglages } from "./proprietes";
+import { poidsDe, reglagesPossibles, type Reglages } from "./proprietes";
 import { auPoids, penchantPour, tirerUneFacture, tirerUneMatiere, tirerUnArtisan, tirerUnEnchanteur, type Provenance } from "./provenance";
 import { poidsDeMagie } from "./rarete";
 import { FACTURES, type Facture, type ObjetFait } from "./recette";
+import { tirerUneGemme } from "./gemmes";
 import { posesDeBase, refusDeLaRecette } from "./refus";
 import { TABLES_DU_BUTIN, type TablesDuButin } from "./tables";
 
@@ -42,6 +43,8 @@ const PAR_CRAN_DE_FORTUNE = 2;
 /** Un défaut sur sept objets enchantés : il rend de la place à la magie. */
 const UN_DEFAUT_SUR = 7;
 const PROPRIETES_MAX = 4;
+/** La pierre qu'un artisan met à son ouvrage : 45 po au plus au niveau 3, 720 au niveau 12. */
+const PIERRE_PAR_NIVEAU_CARRE_CP = 500;
 
 /** L'artisan de cette source : celui de la ville, ou mieux si le niveau et la bourse le demandent. */
 function artisansDe(s: SourceDeButin): Provenance {
@@ -58,11 +61,6 @@ function artisansDe(s: SourceDeButin): Provenance {
 
 /** Le plus de points de magie qu'on sache mettre dans un objet, à ce niveau : 15 (légendaire) au niveau 20. */
 const pointsDuNiveau = (niveau: number): number => Math.max(1, Math.round(niveau * 0.75));
-
-/** Toutes les façons de régler une propriété ou un défaut. */
-export function reglagesPossibles(settings: Propriete["settings"]): Reglages[] {
-  return Object.entries(settings ?? {}).reduce<Reglages[]>((faits, [nom, options]) => faits.flatMap((f) => options.map((o) => ({ ...f, [nom]: o.value }))), [{}]);
-}
 
 const avec = (key: string, set: Reglages, connu: boolean) => ({ key, ...(Object.keys(set).length > 0 ? { set: { ...set } } : {}), ...(connu ? { known: true as const } : {}) });
 
@@ -129,8 +127,11 @@ export function tirerUnObjet(source: SourceDeButin, graine: number, tables: Tabl
   const traits = tirerDesTraits(base, craft, de("traits"), tables);
   const brut: ObjetFait = { material: matiere.key, craft, ...(traits.length > 0 ? { traits } : {}), seed: graine >>> 0 };
   const fait = enchanteur === null ? brut : enchanter(brut, base, source, enchanteur, de("enchantements"), tables);
+  // V4-430 : un chaton sur trois porte déjà sa pierre, à la mesure de qui a fait l'objet ; elle est sans magie.
+  const auChaton = de("chaton");
+  const gem = (fait.traits ?? []).includes("socketed") && auChaton.nextInt(3) === 0 ? tirerUneGemme({ niveau: artisan, magie: 0, plafondCp: artisan * artisan * PIERRE_PAR_NIVEAU_CARRE_CP }, auChaton.nextInt(0x7fffffff), tables) : null;
   const nom = nomPropre(fait, p.langue, tables);
-  const made: ObjetFait = { ...fait, ...(source.origine && fait.props ? { origin: source.origine } : {}), ...(nom ? { name: nom } : {}), ...(source.connu && fait.props ? { read: true } : {}) };
+  const made: ObjetFait = { ...fait, ...(gem && gem.cut !== "rough" ? { gem } : {}), ...(source.origine && fait.props ? { origin: source.origine } : {}), ...(nom ? { name: nom } : {}), ...(source.connu && fait.props ? { read: true } : {}) };
   return { base, made, valeurCp: valeurDe({ id: "tirage", qty: 1, ref: { kind: "rule", key: base.key }, made }, base.prixCp, tables) };
 }
 

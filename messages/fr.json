@@ -2566,6 +2566,7 @@
       "aria": "Pièces d'artisans à vendre ici",
       "pastille": "L'étal",
       "pastilleAtelier": "L'atelier",
+      "gemmes": "Gemmes à vendre",
       "aide": "L'ouvrage des artisans d'ici. Ce qui est vendu ne revient pas ; l'étal se regarnit chaque mois.",
       "acheter": "Acheter",
       "ecrire": "Écrire l'achat : {objet}, {prix}"
@@ -7324,7 +7325,17 @@
     "colDelai": "Délai",
     "delai": "{jours, plural, one {# jour} other {# jours}}",
     "commander": "Commander",
-    "traitsDeLAtelier": "{max, plural, =0 {Cet atelier ne pose aucun trait de facture.} one {Cet atelier pose # trait au plus.} other {Cet atelier pose # traits au plus.}}"
+    "traitsDeLAtelier": "{max, plural, =0 {Cet atelier ne pose aucun trait de facture.} one {Cet atelier pose # trait au plus.} other {Cet atelier pose # traits au plus.}}",
+    "gemmes": {
+      "titre": "Gemmes",
+      "tailler": "Tailler",
+      "sertir": "Sertir",
+      "retirer": "Retirer",
+      "risque": "Une journée de travail. Un dé et {metier} de métier ; sous 10, la pierre se fêle.",
+      "dans": "Objet où sertir : {gemme}",
+      "aucunChaton": "Aucun objet du sac n'a de chaton.",
+      "sertie": "Au chaton : {gemme}"
+    }
   },
   "butin": {
     "rarete": {
@@ -7335,6 +7346,14 @@
       "very_rare": "très rare",
       "legendary": "légendaire"
     },
+    "artefact": "artefact",
+    "panoplie": "{nom} : {n, plural, one {# pièce portée} other {# pièces portées}} sur {total}",
+    "palier": "à {n} pièces : {texte}",
+    "horsCapacite": "un artefact ne connaît pas de limite",
+    "gemme": "Gemme",
+    "chatonPris": "Au chaton : {gemme}",
+    "chatonVide": "chaton vide",
+    "pointsAuMoins": "au moins {n, plural, one {# point} other {# points}}",
     "auMoins": "au moins {rarete}",
     "aReconnaitre": "à reconnaître",
     "liens": "{n, plural, one {Harmonisation} other {Harmonisation : # liens}}",
@@ -7361,8 +7380,11 @@
       "matiere": "Matière",
       "facture": "Facture",
       "proprietes": "Propriétés",
+      "chaton": "Chaton",
       "prerequis": "Prérequis",
       "capacite": "Capacité",
+      "panoplie": "Panoplie",
+      "puissance": "Puissance",
       "provenance": "Provenance",
       "histoire": "Histoire",
       "valeur": "Valeur"

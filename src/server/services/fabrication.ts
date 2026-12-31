@@ -76,6 +76,8 @@ import { readCurrencySystemForEntity } from "@/src/server/services/currencySyste
 import { applyTrade } from "@/src/server/services/inventoryActions";
 import { piedPourLOuvrage, resteDeBetePourLOuvrage } from "@/src/server/services/piedsAlteres";
 import { plantesPourLOuvrage } from "@/src/server/services/plantes";
+import { aLesOutilsDeJoaillier, gemmesDeLAtelier, gesteDeLaPhrase, jouerUnGesteDeGemme, type GemmesDeLAtelier } from "@/src/server/services/gestesDeGemme";
+import { joaillierIci } from "@/src/server/services/etalDesObjets";
 import { loadInventory, writeInventory } from "@/src/server/services/sacEcriture";
 import { itemLabel, resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
 import type { LigneDeCommerce } from "@/src/i18n/commerceFr";
@@ -443,6 +445,25 @@ async function demandeDeLaPhrase(supabase: TypedClient, ctx: CharacterActionCont
   return trouve ? { cle: trouve.cle, nom: trouve.nom } : null;
 }
 
+/** V4-430 — le tour qui touche à une gemme ; `null` : la phrase n'en parle pas, ou le sac n'en a pas (aucune lecture alors). */
+async function tourDeGemme(supabase: TypedClient, p: { ctx: CharacterActionContext; scene: SceneState; texte: string; callerId: string }): Promise<TourDeFabrication | null> {
+  const { ctx } = p;
+  if (!ctx.inventoryData || !gesteDeLaPhrase(p.texte, ctx.inventoryData, ctx.ruleNameByKey)) return null;
+  const charge = await loadInventory(supabase, ctx.entityId);
+  const geste = charge ? gesteDeLaPhrase(p.texte, charge.data, ctx.ruleNameByKey) : null;
+  if (!charge || !geste) return null;
+  const perso = persoArtisan(ctx, charge.data);
+  const joaillier = geste.kind !== "tailler" && !aLesOutilsDeJoaillier(perso) && (await joaillierIci(supabase, { worldId: ctx.worldId, scene: p.scene }));
+  const issue = jouerUnGesteDeGemme({ inventaire: charge.data, geste, perso, joaillier, noms: ctx.ruleNameByKey });
+  if ("refus" in issue) return { minutes: null, jours: 0, faits: [note(issue.refus)] };
+  const ecrit = await writeInventory(supabase, charge, issue.inventaire, p.callerId);
+  if ("error" in ecrit) {
+    console.error("Geste de gemme non écrit", ctx.entityId, ecrit.error);
+    return { minutes: null, jours: 0, faits: [note("Le sac a changé pendant le travail : rien n'a été compté, recommence.")] };
+  }
+  return { minutes: issue.minutes, jours: geste.kind === "tailler" ? 1 : 0, faits: [note(issue.fait)] };
+}
+
 /**
  * Un tour solo qui fabrique : la phrase lue, l'ouvrage commencé ou repris,
  * les journées jouées une à une jusqu'au premier imprévu (une condition qui
@@ -454,6 +475,9 @@ export async function tourDeFabrication(
   supabase: TypedClient,
   params: { ctx: CharacterActionContext; scene: SceneState; texte: string; campaignId: string; callerId: string }
 ): Promise<TourDeFabrication | null> {
+  // V4-430 : tailler, sertir ou retirer une gemme du sac.
+  const deGemme = params.scene.activeCombatId ? null : await tourDeGemme(supabase, params);
+  if (deGemme) return deGemme;
   const lue = lireFabrication(params.texte);
   if (!lue) {
     // V4-408 : faire faire l'objet, ou aller le chercher.
@@ -608,6 +632,10 @@ export const zGesteDeFabrication = z.discriminatedUnion("kind", [
   /** Le MJ corrige : l'outil d'un objet hors liste, le nombre d'aides, le travail fait. */
   z.object({ kind: z.literal("corriger"), workId: z.string().min(1).max(64), outil: z.string().min(1).max(120).nullable().optional(), maxAides: z.number().int().min(0).max(10).nullable().optional(), travailFait: z.number().int().min(0).max(100000).optional() }).strict(),
   z.object({ kind: z.literal("abandonner"), workId: z.string().min(1).max(64) }).strict(),
+  /** V4-430 : une journée de taille, ou une gemme mise au chaton d'un objet ou retirée. */
+  z.object({ kind: z.literal("tailler"), gemId: z.string().min(1).max(64) }).strict(),
+  z.object({ kind: z.literal("sertir"), gemId: z.string().min(1).max(64), itemId: z.string().min(1).max(64) }).strict(),
+  z.object({ kind: z.literal("dessertir"), itemId: z.string().min(1).max(64) }).strict(),
 ]);
 export type GesteDeFabrication = z.infer<typeof zGesteDeFabrication>;
 
@@ -700,7 +728,13 @@ export async function jouerUnGesteDeFabrication(
   const trouve = "workId" in g ? ouvrages.find((o) => o.id === g.workId) : undefined;
   if ("workId" in g && !trouve) return { error: "work_not_found" };
 
-  if (g.kind === "corriger" || g.kind === "abandonner") {
+  if (g.kind === "tailler" || g.kind === "sertir" || g.kind === "dessertir") {
+    // À la table, le MJ sait s'il y a un joaillier : les outils du sac suffisent, sans eux la fiche refuse.
+    const issue = jouerUnGesteDeGemme({ inventaire, geste: g, perso: persoArtisan(ctx, inventaire), joaillier: false, noms: ctx.ruleNameByKey });
+    if ("refus" in issue) return { refus: issue.refus };
+    inventaire = issue.inventaire;
+    faits.push(note(issue.fait));
+  } else if (g.kind === "corriger" || g.kind === "abandonner") {
     if (g.kind === "corriger") {
       const mj = params.campaignId ? await isCampaignGm(supabase, { campaignId: params.campaignId, userId: params.userId }) : false;
       if (!mj) return { error: "gm_only" };
@@ -844,6 +878,8 @@ export interface AtelierVu {
   commerce: LigneDeCommerce[];
   /** V4-408 : en solo, ce qu'on a commandé, et ce que les ateliers d'ici prennent. */
   commandes: CommandesVues;
+  /** V4-430 : les gemmes du sac, à tailler ou à sertir ; `null` : il n'y en a pas. */
+  gemmes: GemmesDeLAtelier | null;
 }
 
 function ligneDuPlan(plan: PlanDOuvrage, perso: PersoArtisan, extra: { phrase: string; rarete?: string | null; baseCle?: string; baseNom?: string; dansLeSac?: boolean; sortCle?: string }): LigneAFabriquer {
@@ -963,7 +999,10 @@ export async function atelierDeLaFiche(supabase: TypedClient, params: { entityId
       }
     }
   }
-  return { ouvrages: vus.filter((v): v is OuvrageVu => v !== null), mj, outilsSrd: ACTIONS_SRD.outils.map((o) => ({ cle: o.cle, nom: libelleDOutil(o.cle) })), groupes, commerce, commandes: commandesVues(ctx.inventoryData, scene, assemble) };
+  const pierres = ctx.inventoryData?.items.some((i) => i.gem || i.made?.gem) === true;
+  const joaillier = pierres && scene !== null && !aLesOutilsDeJoaillier(perso) && (await joaillierIci(supabase, { worldId: ctx.worldId, scene }));
+  const gemmes = gemmesDeLAtelier({ inventaire: ctx.inventoryData ?? undefined, perso, joaillier, noms: ctx.ruleNameByKey });
+  return { gemmes, ouvrages: vus.filter((v): v is OuvrageVu => v !== null), mj, outilsSrd: ACTIONS_SRD.outils.map((o) => ({ cle: o.cle, nom: libelleDOutil(o.cle) })), groupes, commerce, commandes: commandesVues(ctx.inventoryData, scene, assemble) };
 }
 
 /** V4-408 : le devis des ateliers d'ici pour une base, lu quand on la choisit (le réglage du monde et la scène). `null` : aucun atelier ici. */
