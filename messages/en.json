@@ -2684,6 +2684,10 @@
       "titre": "Your dress and local custom",
       "gestes": { "undress": "Undress", "lighten": "Dress lightly", "dress": "Get dressed", "cover_head": "Cover your head", "veil": "Veil yourself", "bare_head": "Bare your head", "sheathe": "Put weapons away", "arm": "Take weapons back", "ask": "Ask about customs", "accept_rite": "Accept", "decline_rite": "Decline" }
     },
+    "biens": {
+      "titre": "What you own",
+      "gestes": { "acheter": "Buy", "vendre": "Sell", "louer": "Rent out", "reprendre": "Take back", "monter": "Raise the rent", "baisser": "Lower the rent", "usuel": "Usual rent", "soigner": "Better upkeep", "negliger": "Stop upkeep", "forgive": "Forgive the debt", "seize": "Seize the furniture", "evict": "Evict" }
+    },
     "credit": {
       "titre": "What you owe",
       "gestes": { "rendre": "Pay back", "demander": "Ask who lends" }

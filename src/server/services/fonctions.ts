@@ -17,6 +17,9 @@ import { isCampaignGm, listCampaignCharacters } from "@/src/server/repos/campaig
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { getCampaign } from "@/src/server/services/campaigns";
+import { saisonsDUnBien } from "@/src/server/services/biens";
+import { poserLesTenues, tenuesAccordees } from "@/src/server/services/registreDesBiens";
+import { appartenanceDuPersonnage } from "@/src/server/services/devoirs";
 import { bouger, lireLaBourse } from "@/src/server/services/maisonDuPersonnage";
 import { dire } from "@/src/server/services/recueilDesFaits";
 import { getCalendar } from "@/src/server/services/worlds";
@@ -39,7 +42,6 @@ const pageDIci = (scene: SceneState): { cityId: string; ville: SettlementBlockDa
   const cityId = villeDeLaScene(scene);
   return cityId && scene.life ? { cityId, ville: scene.life.settlement } : null;
 };
-const poser = (scene: SceneState, pc: string, tenues: FonctionTenue[]): SceneState => ({ ...scene, fonctions: { ...(scene.fonctions ?? {}), [pc]: tenues } });
 
 interface Qui {
   campaignId: string;
@@ -53,28 +55,44 @@ export async function vivreDeSesFonctions(supabase: TypedClient, p: Qui & { scen
   const { scene, pcEntityId: pc } = p;
   const rien = { scene, faits: [] };
   const ici = pageDIci(scene);
-  const tenues = scene.fonctions?.[pc] ?? [];
-  if (!ici || scene.activeCombatId || !tenues.some((t) => t.fonction.cityId === ici.cityId)) return rien;
+  const logis = scene.logis?.[pc];
+  // V4-294 : la maison où il loge, ou celle qui l'attend, est un bien comme un autre.
+  const chezLui = ici !== null && ((logis?.toit === "own" && logis.cityId === ici.cityId) || (logis?.biens?.some((b) => b.cityId === ici.cityId) ?? false));
+  if (!ici || scene.activeCombatId || (!chezLui && !(scene.fonctions?.[pc] ?? []).some((t) => t.fonction.cityId === ici.cityId))) return rien;
   const quand = saisonDeLaSimulation(scene.time.day, await getCalendar(supabase, p.worldId));
   if (!quand) return rien;
   const saison = rangDeSaison(quand);
-  if (!tenues.some((t) => t.fonction.cityId === ici.cityId && t.aCompter < saison)) return rien;
+  const tenues = tenuesAccordees(scene, pc, saison);
+  if (!tenues.some((t) => t.fonction.cityId === ici.cityId && t.aCompter < saison)) {
+    const change = JSON.stringify(tenues) !== JSON.stringify(scene.fonctions?.[pc] ?? []);
+    return change ? { scene: poserLesTenues(scene, pc, tenues), faits: [] } : rien;
+  }
 
   const depart = await lireLaBourse(supabase, p);
   const ville = villeDesFonctions(ici.ville);
   let bourse = depart;
   const dits: string[] = [];
-  const suite = tenues.map((t) => {
-    if (t.fonction.cityId !== ici.cityId) return t;
+  const partis: FonctionTenue[] = [];
+  const desNotres = !ville.occupee || (await appartenanceDuPersonnage(supabase, scene, { pc, cityId: ici.cityId, ville: ici.ville })).appartenance === "ours";
+  const suite = tenues.flatMap((t) => {
+    if (t.fonction.cityId !== ici.cityId) return [t];
+    if (t.fonction.genre === "owner") {
+      const r = saisonsDUnBien(t, { saison, bourseCp: bourse, ville: ici.ville, v: ville, desNotres });
+      bourse += r.bourseCp;
+      dits.push(...r.faits);
+      if (r.tenue) return [r.tenue];
+      partis.push(t);
+      return [];
+    }
     const r = rattraper(t, { saison, bourseCp: bourse, ville, graine: ici.ville.seed, talent: "fair" });
-    if (r.comptes.length === 0) return t;
+    if (r.comptes.length === 0) return [t];
     bourse += r.bourseCp;
     dits.push(phraseDesSaisons(r.tenue, r.comptes, r.bourseCp));
-    return r.tenue;
+    return [r.tenue];
   });
   // La bourse n'a pas pu bouger : rien n'est compté, le prochain minuit rattrapera.
   if (!(await bouger(supabase, p, bourse - depart))) return rien;
-  return { scene: poser(scene, pc, suite), faits: dits.map((texte) => dire({ sorte: "note", texte })) };
+  return { scene: poserLesTenues(scene, pc, suite, partis), faits: dits.map((texte) => dire({ sorte: "note", texte })) };
 }
 
 // ——— Le MJ humain ———————————————————————————————————————————————————————————————
@@ -175,7 +193,7 @@ export async function jouerUneFonction(supabase: TypedClient, p: { campaignId: s
   }
   const quoi = g.kind === "donner" ? "fonction_prise" : "fonction_perdue";
   const titre = titreDeFonction(quoi, qui.nom, f);
-  let apres = poser(scene, qui.id, suite);
+  let apres = poserLesTenues(scene, qui.id, suite, g.kind === "retirer" ? tenues.filter((x) => x.fonction.id === g.id) : []);
   // L'histoire connaît la ville par son site sur la carte ; une ville faite à la main n'en a pas. Sous une charge de ville, il n'y a rien à lui dire.
   const siteId = ici?.cityId === f.cityId ? ici.ville.siteId : undefined;
   if (siteId && PORTEES[f.genre] > 0) apres = { ...apres, faitsQuiPesent: cumuler(faitsEnAttente(scene.faitsQuiPesent ?? [], quand.annee - 2), faitDeFonction(quoi, f, titre, { quand, ville: siteId, source: "personnage" })) };

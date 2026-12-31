@@ -156,6 +156,7 @@ import { lAppatSeReferme } from "@/src/server/services/appatSolo";
 import { suivreLIntime } from "@/src/server/services/intime";
 import { repondreAuPouvoir, vivreSesDevoirs } from "@/src/server/services/devoirs";
 import { vivreLesCoutumes } from "@/src/server/services/coutumes";
+import { repondreDeSesBiens } from "@/src/server/services/biens";
 import { repondreAuCredit, vivreSesPrets } from "@/src/server/services/credit";
 import { vivreDeSesFonctions } from "@/src/server/services/fonctions";
 import { litIci, repondreSurLeSavoir, vivreDeSesEtudes } from "@/src/server/services/etudes";
@@ -1996,9 +1997,11 @@ async function appliquerLeTour(
         const maison = await repondrePourLaMaison(supabase, { ...qui, scene });
         // V4-351 — son logis : le prendre, le quitter, régler ce qu'il doit.
         const logis = await repondrePourLeLogis(supabase, { ...qui, scene: maison.scene });
-        const intime = await suivreLIntime(supabase, { ...qui, scene: logis.scene });
+        // V4-294 — ce qu'il achète, loue ou vend, et ce qu'il répond à qui ne paie plus.
+        const biens = await repondreDeSesBiens(supabase, { ...qui, scene: logis.scene });
+        const intime = await suivreLIntime(supabase, { ...qui, scene: biens.scene });
         scene = intime.scene;
-        faitsDeLaJustice.push(...maison.faits, ...logis.faits, ...intime.faits);
+        faitsDeLaJustice.push(...maison.faits, ...logis.faits, ...biens.faits, ...intime.faits);
         // V4-339 — les milieux de l'ombre : y être, s'y faire introduire, les couvrir ou les livrer.
         const milieux = await suivreLesMilieux(supabase, { ...qui, scene, lanceDesSorts: ctx.sheet.spellcasting !== undefined || ctx.sheet.grantedSpells.length > 0 });
         scene = milieux.scene;
