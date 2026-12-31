@@ -17,7 +17,8 @@ import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { splitCp } from "@/src/core/rules/tradeIntent";
 import { graineDeLaCondition, personneDeSociete } from "@/src/core/worldgen/condition";
 import { ETIQUETTE_DU_LIEU } from "@/src/core/worldgen/history/pagesDesLieux";
-import { marquerLAnnonce, nouvellesEnAvance, nouvelleUtile } from "@/src/core/worldgen/nouvelles";
+import { enAvanceIci } from "@/src/core/rules/sceneLife";
+import { marquerLAnnonce, nouvelleUtile } from "@/src/core/worldgen/nouvelles";
 import { INSTITUTIONS } from "@/src/core/worldgen/societe";
 import { institutionDeLaPersonne } from "@/src/core/worldgen/societeEnVille";
 import { deriveSeed } from "@/src/core/worldgen/seed";
@@ -128,7 +129,7 @@ function faitsDuPersonnage(m: MondeDuMarche, l: { facettes: readonly { entityId:
   });
   const siteId = m.scene.life?.settlement.siteId;
   const trafics = (m.scene.contactsDuMilieu ?? []).filter((c) => c.siteId === siteId).map((c): FaitSu => ({ cle: cleDeFait("trafic", c.entityId), sorte: "trafic", libelle: LIBELLE_DU_FAIT_FR.trafic(c.nom), sur: { id: c.entityId, nom: c.nom }, victimes: [], fraicheur: 1 }));
-  const nouvelles = nouvellesEnAvance({ sues: m.scene.nouvellesSues, delais: m.scene.delaisDeNouvelles, cityId: m.cityId, heure }).map(({ nouvelle, dans }): FaitSu => ({ cle: cleDeFait("nouvelle", nouvelle.id), sorte: "nouvelle", libelle: LIBELLE_DU_FAIT_FR.nouvelle(nouvelle.ville), sur: null, victimes: [], fraicheur: fraicheurDUneNouvelle(dans), utile: nouvelleUtile(nouvelle.key) }));
+  const nouvelles = enAvanceIci(m.scene).map(({ nouvelle, dans }): FaitSu => ({ cle: cleDeFait("nouvelle", nouvelle.id), sorte: "nouvelle", libelle: LIBELLE_DU_FAIT_FR.nouvelle(nouvelle.ville), sur: null, victimes: [], fraicheur: fraicheurDUneNouvelle(dans), utile: nouvelleUtile(nouvelle.key) }));
   const pages = l.blocs.flatMap((b): FaitSu[] => {
     const nom = nomDe(b.entity_id);
     if (!nom) return [];

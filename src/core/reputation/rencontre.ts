@@ -1,3 +1,4 @@
+import type { LienAuPouvoir } from "../worldgen/paroleEnVille";
 import type { RelationshipAxisKey, WorldviewPoleKey } from "../psyche/keys";
 import { deriveSeed } from "../worldgen/seed";
 import { NATURES, type DeedGravity, type DeedKind } from "./natures";
@@ -99,6 +100,12 @@ export function souvenirDuOuiDire(rumeur: RumeurDuPorteur, jugement: number): { 
 
 /** Une rumeur assez répandue pour se manifester à l'arrivée (« on en parle »). */
 const PORTEE_QUI_PRECEDE = 0.3;
+/** V4-347 (`specs/societes.md` §9.6) : par quelle voix son nom est arrivé. */
+const QUI_LE_DIT: Readonly<Record<LienAuPouvoir, string>> = {
+  none: "Ta réputation t'a précédé : ici, on murmure déjà",
+  serves: "Ta réputation t'a précédé : ici, le crieur a déjà annoncé",
+  feared: "Ton nom ne se dit plus tout haut ici ; au marché, on murmure pourtant",
+};
 /** Environ une chance sur trois. */
 const CHANCE_QUI_PRECEDE = 0.35;
 
@@ -109,11 +116,11 @@ const CHANCE_QUI_PRECEDE = 0.35;
  * rien quand rien n'est arrivé. `visite` change d'une arrivée à l'autre (le
  * jour d'arrivée) : revenir plus tard retente sa chance.
  */
-export function reputationQuiPrecede(rumeurs: readonly RumeurDuPorteur[], p: { cityId: string; visite: number; seed: number }): { deedId: string; phrase: string } | null {
+export function reputationQuiPrecede(rumeurs: readonly RumeurDuPorteur[], p: { cityId: string; visite: number; seed: number; /** V4-347 : ce que le pouvoir d'ici pense de lui. */ lien?: LienAuPouvoir }): { deedId: string; phrase: string } | null {
   const candidates = rumeurs.filter((r) => r.relieAuPersonnage && r.portee >= PORTEE_QUI_PRECEDE).sort((a, b) => b.portee - a.portee);
   for (const r of candidates) {
     if (unit(deriveSeed(p.seed >>> 0, "precede", p.cityId, r.deedId, p.visite)) < CHANCE_QUI_PRECEDE) {
-      return { deedId: r.deedId, phrase: `Ta réputation t'a précédé : ici, on murmure déjà « ${r.version.replace(/[.\s]+$/, "")} ».`.slice(0, 300) };
+      return { deedId: r.deedId, phrase: `${QUI_LE_DIT[p.lien ?? "none"]} « ${r.version.replace(/[.\s]+$/, "")} ».`.slice(0, 300) };
     }
   }
   return null;

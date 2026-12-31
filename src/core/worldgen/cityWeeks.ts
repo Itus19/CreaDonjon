@@ -5,6 +5,9 @@ import { direLePactePresent, pacteDontOnParle } from "./diplomatieEnVille";
 import { affaireNotoire, direLaCause } from "./politiqueEnVille";
 import { deriveSeed } from "./seed";
 import { delaiConnu, etapesDesHeures, phraseDeLaCorrection, phraseDeLaNouvelle, versionDeLaNouvelle, type DelaisDeNouvelles } from "./nouvelles";
+import { cacheLeVrai, retardDuTu, seCorrigeIci, sujetTuIci, voixDeLaNouvelle, type ParoleDIci } from "./paroleEnVille";
+import { FACTEUR_DU_TU, type VersionParLaVoix, type Voix } from "./voix";
+import { phraseDansLaBouche, phraseEnConfidence, phraseParLaVoix } from "../../i18n/voixFr";
 import { eventTypeOf, eventsOfWeek, villeDEvenements, type CityEvent, type EventCity } from "./events";
 
 /**
@@ -152,6 +155,11 @@ export interface Rumeur {
   ville?: string;
   /** V3.2-195 : l'événement de l'histoire dont elle parle (son identifiant), pour une rumeur née du présent de l'histoire. */
   source?: string;
+  /** V4-347 : la voix qui le dit ici, et ce qu'on n'en dirait qu'à qui a la confiance (du niveau du MJ). */
+  voix?: Voix;
+  enConfidence?: string;
+  /** Ce qu'il pourra porter ailleurs, une fois dit en confidence. */
+  vraie?: { key: string; day: number; ville: string; phrase: string };
 }
 
 /** Le chemin d'une ville jusqu'ici : ses étapes (la portée des nouvelles) et son délai en semaines ; `null` : rien n'en vient. */
@@ -196,7 +204,7 @@ function phraseDeLHistoire(genre: "famine" | "epidemie" | "guerre" | "trone" | "
  * scène ne garde qu'une fois chaque nouvelle (identifiant stable). Une ville
  * sans présent d'histoire n'en fait naître aucune.
  */
-export function rumeursDeLHistoire(params: { sources: readonly SourceDeRumeur[]; hereId: string; edges: readonly Arete[]; toWeek: number; delais?: DelaisDeNouvelles }): Rumeur[] {
+export function rumeursDeLHistoire(params: { sources: readonly SourceDeRumeur[]; hereId: string; edges: readonly Arete[]; toWeek: number; delais?: DelaisDeNouvelles; parole?: ParoleDIci | null }): Rumeur[] {
   const meilleure = new Map<string, { sauts: number; rumeur: Rumeur }>();
   for (const src of params.sources) {
     const h = src.settlement.history_present;
@@ -204,7 +212,6 @@ export function rumeursDeLHistoire(params: { sources: readonly SourceDeRumeur[];
     const chemin = cheminDesNouvelles(params, src.cityId);
     if (chemin === null) continue;
     const { sauts, delai } = chemin;
-    if (params.toWeek < delai) continue;
     const affaire = affaireNotoire(h.politics);
     const pacte = pacteDontOnParle(h.diplomacy);
     const sujets: Array<["famine" | "epidemie" | "guerre" | "trone" | "contestation" | "pacte", string | null]> = [
@@ -219,16 +226,28 @@ export function rumeursDeLHistoire(params: { sources: readonly SourceDeRumeur[];
       ["pacte", pacte ? `pact_signed:${pacte.since}:${pacte.pact}:${pacte.states.map((s) => s.id).join("+")}` : null],
     ];
     for (const [genre, source] of sujets) {
-      if (!source) continue;
+      if (!source || params.toWeek < delai * retardDuTu(genre, src.cityId, params.parole)) continue;
       const phrase = phraseDeLHistoire(genre, src.name, sauts, h);
       if (!phrase) continue;
       const d = sauts ?? Number.MAX_SAFE_INTEGER;
       const deja = meilleure.get(source);
       if (deja && deja.sauts <= d) continue;
-      meilleure.set(source, { sauts: d, rumeur: { id: `rumeur-${source}`, cityId: src.cityId, week: params.toWeek, phrase, genre, sauts, source } });
+      const id = `rumeur-${source}`;
+      meilleure.set(source, { sauts: d, rumeur: { id, cityId: src.cityId, week: params.toWeek, genre, sauts, source, ...direParUneVoix(params.parole, { id, genre, cityId: src.cityId, sauts, ville: src.name, phrase }, (v) => phraseDansLaBouche(phrase, v)) } });
     }
   }
   return [...meilleure.values()].map((m) => m.rumeur);
+}
+
+/** V4-347 — la phrase telle que la rend la voix qui l'apporte, et la vraie quand elle ne se dit qu'en confidence ; telle quelle au réglage `parole` simple. */
+function direParUneVoix(
+  parole: ParoleDIci | null | undefined,
+  n: { id: string; genre: string; cityId: string; sauts: number | null; ville: string; phrase: string },
+  tourner: (v: VersionParLaVoix) => string
+): Pick<Rumeur, "phrase" | "voix" | "enConfidence"> {
+  if (!parole) return { phrase: n.phrase };
+  const dite = voixDeLaNouvelle(parole, n);
+  return { phrase: tourner(dite), voix: dite.voix, ...(cacheLeVrai(dite) ? { enConfidence: phraseEnConfidence({ ville: n.ville, phrase: n.phrase, tu: sujetTuIci(parole, { key: n.genre, cityId: n.cityId }) !== null }) } : {}) };
 }
 
 /** Une nouvelle déformée se corrige en trois semaines au plus (`versionDeLaNouvelle`). */
@@ -247,7 +266,7 @@ function autreVille(sources: readonly SourceDeRumeur[], src: SourceDeRumeur, eve
  * différer du détail qu'on apprendra sur place), assez portés pour venir
  * jusqu'ici, et pas cachés.
  */
-export function rumeursDue(params: { sources: readonly SourceDeRumeur[]; hereId: string; edges: readonly Arete[]; fromWeek: number; toWeek: number; annee?: RepereDeLAnnee; delais?: DelaisDeNouvelles; /** V4-46 : les événements que le personnage a annoncés ici avant la route. */ annoncees?: ReadonlySet<string> }): Rumeur[] {
+export function rumeursDue(params: { sources: readonly SourceDeRumeur[]; hereId: string; edges: readonly Arete[]; fromWeek: number; toWeek: number; annee?: RepereDeLAnnee; delais?: DelaisDeNouvelles; /** V4-46 : les événements que le personnage a annoncés ici avant la route. */ annoncees?: ReadonlySet<string>; /** V4-347 : les voix de la ville où l'on est ; absent au réglage simple. */ parole?: ParoleDIci | null }): Rumeur[] {
   const from = Math.max(params.fromWeek, params.toWeek - RUMEURS_MAX_SEMAINES);
   if (from >= params.toWeek) return [];
   const out: Rumeur[] = [];
@@ -258,31 +277,50 @@ export function rumeursDue(params: { sources: readonly SourceDeRumeur[]; hereId:
     const { sauts, delai } = chemin;
     const city: EventCity = villeDEvenements(src.settlement, params.annee);
     const base = src.regime ?? initialRegime(src.settlement);
-    for (let arrivee = from + 1; arrivee <= params.toWeek; arrivee++) {
-      // V4-46 : la nouvelle de cette semaine-là, et les corrections de celles des semaines d'avant.
-      for (let retard = 0; retard <= CORRECTION_MAX; retard++) {
-        const w = arrivee - delai - retard;
-        if (w < 0) break;
-        for (const ev of eventsOfWeek(city, regimeAt(base, w), w)) {
-          if (ev.visibility === "hidden" || !voyageJusqua(ev.key, sauts)) continue;
-          const phrase = eventTypeOf(ev.key)?.phrase ?? ev.key;
-          const deLa = { cityId: src.cityId, week: arrivee, key: ev.key, day: ev.day, ville: src.name, genre: ev.key, sauts };
-          if (params.annoncees?.has(ev.id)) {
-            if (retard === 0) out.push({ ...deLa, id: `rumeur-${ev.id}`, phrase: `Des voyageurs venus de ${src.name} confirment ce que le personnage avait annoncé ici : « ${phrase} »` });
-            continue;
+    // V4-347 : ce que le pouvoir d'ici tait met le double du délai ; chaque passage ne lit que les nouvelles à son pas.
+    for (const pas of params.parole ? [1, FACTEUR_DU_TU] : [1]) {
+      for (let arrivee = from + 1; arrivee <= params.toWeek; arrivee++) {
+        // V4-46 : la nouvelle de cette semaine-là, et les corrections de celles des semaines d'avant.
+        for (let retard = 0; retard <= CORRECTION_MAX; retard++) {
+          const w = arrivee - delai * pas - retard;
+          if (w < 0) break;
+          for (const ev of eventsOfWeek(city, regimeAt(base, w), w)) {
+            if (ev.visibility === "hidden" || !voyageJusqua(ev.key, sauts) || retardDuTu(ev.key, src.cityId, params.parole) !== pas) continue;
+            const phrase = eventTypeOf(ev.key)?.phrase ?? ev.key;
+            const deLa = { cityId: src.cityId, week: arrivee, key: ev.key, day: ev.day, ville: src.name, genre: ev.key, sauts };
+            if (params.annoncees?.has(ev.id)) {
+              if (retard === 0) out.push({ ...deLa, id: `rumeur-${ev.id}`, phrase: `Des voyageurs venus de ${src.name} confirment ce que le personnage avait annoncé ici : « ${phrase} »` });
+              continue;
+            }
+            const dite = params.parole ? voixDeLaNouvelle(params.parole, { id: ev.id, genre: ev.key, cityId: src.cityId, sauts }) : null;
+            const { version, corrigeeApres } = dite ?? versionDeLaNouvelle(ev.id, params.hereId, sauts);
+            const autre = () => autreVille(params.sources, src, ev.id);
+            if (corrigeeApres !== retard) {
+              if (retard !== 0) continue;
+            } else if (retard !== 0 && version !== "fidele") {
+              if (dite && !seCorrigeIci(params.parole!, dite)) continue;
+              out.push({ ...deLa, id: `correction-${ev.id}`, phrase: phraseDeLaCorrection({ ville: src.name, phrase, version, autreVille: autre() }) });
+              continue;
+            }
+            // Déformée, elle ne se porte pas ailleurs : le personnage n'en sait la vérité qu'à la correction.
+            const ici = { cityId: src.cityId, week: arrivee, genre: ev.key, sauts, id: `rumeur-${ev.id}` };
+            if (!dite) {
+              out.push({ ...(version === "fidele" ? deLa : {}), ...ici, phrase: phraseDeLaNouvelle({ ville: src.name, phrase, version, autreVille: autre() }) });
+              continue;
+            }
+            // V4-347 : officielle, elle ne se porte pas non plus ; la vraie attend qu'on la lui confie.
+            const cache = cacheLeVrai(dite);
+            out.push({
+              ...(version === "fidele" && !cache ? deLa : {}),
+              ...ici,
+              voix: dite.voix,
+              phrase: phraseParLaVoix({ ville: src.name, phrase, autreVille: autre(), dite }) ?? phrase,
+              ...(cache ? { enConfidence: phraseEnConfidence({ ville: src.name, phrase, tu: sujetTuIci(params.parole, { key: ev.key, cityId: src.cityId }) !== null }), vraie: { key: ev.key, day: ev.day, ville: src.name, phrase } } : {}),
+            });
           }
-          const { version, corrigeeApres } = versionDeLaNouvelle(ev.id, params.hereId, sauts);
-          if (corrigeeApres !== retard) {
-            if (retard !== 0) continue;
-          } else if (retard !== 0 && version !== "fidele") {
-            out.push({ ...deLa, id: `correction-${ev.id}`, phrase: phraseDeLaCorrection({ ville: src.name, phrase, version, autreVille: autreVille(params.sources, src, ev.id) }) });
-            continue;
-          }
-          // Déformée, elle ne se porte pas ailleurs : le personnage n'en sait la vérité qu'à la correction.
-          out.push({ ...(version === "fidele" ? deLa : { cityId: src.cityId, week: arrivee, genre: ev.key, sauts }), id: `rumeur-${ev.id}`, phrase: phraseDeLaNouvelle({ ville: src.name, phrase, version, autreVille: autreVille(params.sources, src, ev.id) }) });
         }
       }
     }
   }
-  return [...out, ...rumeursDeLHistoire({ sources: params.sources, hereId: params.hereId, edges: params.edges, toWeek: params.toWeek, ...(params.delais ? { delais: params.delais } : {}) })];
+  return [...out, ...rumeursDeLHistoire({ sources: params.sources, hereId: params.hereId, edges: params.edges, toWeek: params.toWeek, ...(params.delais ? { delais: params.delais } : {}), parole: params.parole })];
 }

@@ -2506,6 +2506,19 @@
         "aborde": "J'insiste auprès de {nom} : {sujet}."
       }
     },
+    "aTaire": {
+      "puni": "Ici, en parler est puni :",
+      "surveille": "Ici, des oreilles traînent, et en parler est puni :",
+      "sujet": "{sujet} ({ville})",
+      "sujets": {
+        "ruler": "ce qui touche à qui gouverne",
+        "succession": "la succession",
+        "defeat": "la défaite",
+        "famine": "la disette",
+        "faith": "la foi",
+        "proscribed": "les proscrits"
+      }
+    },
     "voyage": {
       "aria": "Voyage en cours",
       "vers": "Vers {destination} · {km} km · ~{jours, plural, one {# jour} other {# jours}} · {moyen}",

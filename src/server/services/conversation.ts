@@ -42,7 +42,11 @@ import { absentNomme, demandeOu, legendeDite, type PresentQuiParle } from "@/src
 import { lirePhraseDeConversation, peutOuvrirUneConversation, type PhraseDeConversation } from "@/src/core/rules/phraseDeConversation";
 import { cerclesDe, savoirDuSujet, sujetsFixesDe, type EntiteDuMonde, type FaitsDesSujetsFixes, type IntrigueEnCours, type MondeDuSavoir, type PageDuSujet, type QuiRepond } from "@/src/core/rules/savoirDesSujets";
 import type { SceneState } from "@/src/core/rules/scene";
-import { graineCalculee, type SceneLife } from "@/src/core/rules/sceneLife";
+import { graineCalculee, paroleDeLaScene, villeDeLaScene, type SceneLife } from "@/src/core/rules/sceneLife";
+import { facetteDeLoi } from "@/src/core/worldgen/loi";
+import { apprendreLesNouvelles } from "@/src/core/worldgen/nouvelles";
+import { sujetTuIci } from "@/src/core/worldgen/paroleEnVille";
+import { revealFacets } from "@/src/server/services/facetDiscoveries";
 import { contestationsDites, direLeRegimeDIci } from "@/src/core/worldgen/politiqueEnVille";
 import { nouvelleDuTrone, troneSuIci } from "@/src/core/worldgen/troneEnVille";
 import { esquissesIci } from "@/src/core/rules/scenePresence";
@@ -229,6 +233,7 @@ async function lireSonSavoir(supabase: TypedClient, p: QuiParle, t: { scene: Sce
     fixes: {
       lieu: { description: firstParagraphByEntity(textes.filter((b) => b.entity_id === scene.locationId), lecteurs.joueur).get(scene.locationId) ?? null, secret: secrets.get(scene.locationId) ?? null },
       nouvelles: [...contestationsDites(life?.settlement.history_present?.politics), ...(life?.news ?? []).flatMap((n) => (n.change === "event" && n.name ? [{ id: n.id, phrase: n.name }] : []))],
+      ...confidencesDIci(scene),
       legende: legendes ? legendeDite({ graine, informateurId: present.id, ...legendes }) : null,
       offres: deLaPage(blocs, scene.locationId, "price_list").flatMap((b) => (lisible(b) ? (zPriceListBlockData.safeParse(b.data).data?.offers.map((o) => o.label) ?? []) : [])),
       proches,
@@ -237,6 +242,20 @@ async function lireSonSavoir(supabase: TypedClient, p: QuiParle, t: { scene: Sce
     enQuete: new Set([...t.entites.keys()].filter((id) => quetes.some((q) => q.includes(id)))),
     duMarche: { pages, affaires },
   };
+}
+
+/** V4-347 — la version vraie de ce que la ville où l'on est ne dit qu'à qui a sa confiance. Déjà dans la scène : aucune lecture. */
+function confidencesDIci(scene: SceneState): Pick<FaitsDesSujetsFixes, "confidences"> {
+  const parole = scene.fils ? paroleDeLaScene(scene) : null;
+  if (!parole) return {};
+  const confidences = scene.fils!.faits.flatMap((f) => (f.villeId === parole.cityId && f.enConfidence ? [{ id: f.id, phrase: f.enConfidence.phrase, tu: sujetTuIci(parole, { key: f.genre, cityId: f.origine ?? f.villeId }) !== null }] : []));
+  return confidences.length > 0 ? { confidences } : {};
+}
+
+/** V4-347 — ce que le personnage vient d'apprendre en confidence : il pourra le porter ailleurs. */
+function apresLaConfidence(scene: SceneState, effet: Etape["effet"]): SceneState {
+  const nouvelle = effet?.genre === "confidence" ? scene.fils?.faits.find((f) => f.id === effet.faitId)?.enConfidence?.nouvelle : undefined;
+  return nouvelle ? { ...scene, nouvellesSues: apprendreLesNouvelles(scene.nouvellesSues, [{ ...nouvelle, dites: [], voix: "market" }], scene.time.day * 24 + scene.time.hour) } : scene;
 }
 
 /**
@@ -503,7 +522,7 @@ export async function jouerLEchange(supabase: TypedClient, p: ParamsDeLaParole, 
   const parole = decision.rappel === undefined ? contenu : null;
   const dites = parole !== null;
   const appris: string[] = [];
-  if (etape && parole) appris.push(...(await apprendre(supabase, p, { present, cle, entite, sujet, etape, parole, menti: decision.issue === "ment", entites, lieuId: scene.locationId })));
+  if (etape && parole) appris.push(...(await apprendre(supabase, p, { present, cle, entite, sujet, etape, parole, menti: decision.issue === "ment", entites, lieuId: scene.locationId, cityId: villeDeLaScene(scene) })));
   if (!dites && decision.sorte === "renvoyer" && savoir.renvoi?.id) {
     await decouvrir(supabase, p, [savoir.renvoi.id]);
     appris.push(savoir.renvoi.id);
@@ -528,7 +547,7 @@ export async function jouerLEchange(supabase: TypedClient, p: ParamsDeLaParole, 
   if (fraiche) {
     const avant = fraiche.conversations?.find((c) => c.avec === present.id);
     const suite = conversationSuivante(avant, { avec: present.id, maintenant: fraiche.time, cle, conge, dite: (decision.issue === "dit" || decision.issue === "ment") && etape ? { etape: etape.rang, menti: decision.issue === "ment" } : null, sansFiche: !aSaPage, tournure: replique.tournure });
-    await putSceneState(supabase, { campaignId: p.campaignId, state: { ...fraiche, conversations: rangerLaConversation(fraiche.conversations, suite) }, updatedBy: p.callerId });
+    await putSceneState(supabase, { campaignId: p.campaignId, state: { ...apresLaConfidence(fraiche, decision.issue === "dit" && parole ? etape?.effet : undefined), conversations: rangerLaConversation(fraiche.conversations, suite) }, updatedBy: p.callerId });
   }
 
   return {
@@ -610,7 +629,7 @@ export async function suiteDeLaConversation(supabase: TypedClient, p: QuiParle, 
 async function apprendre(
   supabase: TypedClient,
   p: ParamsDeLaParole,
-  t: { present: PresentQuiParle; cle: CleDeSujet; entite: string | null; sujet: string; etape: Etape; parole: string; menti: boolean; entites: ReadonlyMap<string, EntiteDuMonde>; lieuId: string }
+  t: { present: PresentQuiParle; cle: CleDeSujet; entite: string | null; sujet: string; etape: Etape; parole: string; menti: boolean; entites: ReadonlyMap<string, EntiteDuMonde>; lieuId: string; cityId: string | null }
 ): Promise<string[]> {
   const { present, cle, etape, menti } = t;
   const commun = { worldId: p.worldId, campaignId: p.campaignId, callerId: p.callerId };
@@ -620,6 +639,8 @@ async function apprendre(
     await decouvrir(supabase, p, etape.nomme);
     if (etape.effet?.genre === "aveu") await appliquerAveu(supabase, { ...commun, sessionEventId: p.eventId, npcId: present.id, repere: etape.effet.repere, presentIds: [present.id] });
     if (etape.effet?.genre === "reputation") await raconterSaReputation(supabase, { ...commun, pcEntityId: p.playerEntityId, npcId: present.id, deedId: etape.effet.deedId, sessionEventId: p.eventId });
+    // V4-347 : on lui a dit que c'est puni : il connaît désormais cette loi.
+    if (etape.effet?.genre === "confidence" && etape.effet.tu && t.cityId) await revealFacets(supabase, { campaignId: p.campaignId, entityId: t.cityId, facets: [facetteDeLoi("sedition")], sourceEventId: p.eventId });
     if (etape.sorte === "se_presenter") {
       const [vrai] = t.entites.has(present.id) ? await listTrueNamesForEntities(supabase, [present.id]) : [];
       if (vrai) await revelerNomsDits(supabase, { texte: t.parole, trueNames: [vrai], userId: p.callerId });

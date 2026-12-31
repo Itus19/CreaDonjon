@@ -4,6 +4,7 @@ import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import type { RegimeValues } from "./regime";
 import { AXES_DU_REGIME, CLES_D_AXES, empriseDe } from "./regimeAxes";
 import type { Lettres } from "./savoirs";
+import type { Voix } from "./voixListe";
 
 /**
  * V4-346 (`specs/societes.md` §9.2 à §9.4, ADR 0207) — qui parle dans une
@@ -18,9 +19,7 @@ export type CranDeParole = (typeof CRANS_DE_PAROLE)[number];
 
 // ——— Sept voix (§9.2) ———————————————————————————————————————————————————————
 
-/** L'ordre est celui des données : on ajoute à la fin, on ne retire jamais. */
-export const VOIX = ["crier", "sermon", "market", "pedlars", "letters", "placards", "stage"] as const;
-export type Voix = (typeof VOIX)[number];
+export { VOIX, type Voix } from "./voixListe";
 
 /** Qui tient une voix (un groupe du §2.2, en gros). */
 export const TENEURS = ["power", "clergy", "nobody", "road_folk", "literate", "voiceless", "patron"] as const;

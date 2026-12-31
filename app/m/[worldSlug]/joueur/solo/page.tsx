@@ -122,7 +122,7 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
   const viewer = await buildViewerForWorld(supabase, world.id, user.id);
   const t = await getTranslations("shell");
   const [scene, choices, calendar, wiki, quests, nonJouables, reglages, histoireDuMonde] = await Promise.all([
-    loadSceneView(supabase, { campaignId: campaign.id, worldId: world.id, perceivedBy: entityId }),
+    loadSceneView(supabase, { campaignId: campaign.id, worldId: world.id, perceivedBy: entityId, userId: user.id }),
     listSceneChoices(supabase, world.id),
     getCalendar(supabase, world.id),
     buildWikiColumn(supabase, world.id, user.id, viewer, t.raw("kindLabels") as Record<string, string>, campaign.id, entityId),

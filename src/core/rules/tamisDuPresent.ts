@@ -2,6 +2,7 @@ import { z } from "zod";
 import { SeededRng } from "../dice/rng";
 import { eventPhrase, type CityEvent } from "../worldgen/events";
 import { zNouvelleQuIlPorterait } from "../worldgen/nouvelles";
+import { VOIX } from "../worldgen/voixListe";
 import { deriveSeed } from "../worldgen/seed";
 
 /**
@@ -51,6 +52,10 @@ export const zFaitProche = z.object({
   phrase: z.string().min(1).max(300).optional(),
   /** V4-46 : ce qu'il pourra annoncer ailleurs avant la route, dès que ce fait lui a été dit. */
   nouvelle: zNouvelleQuIlPorterait.optional(),
+  /** V4-347 : la voix qui le dit ici. */
+  voix: z.enum(VOIX).optional(),
+  /** V4-347 : ce qu'on n'en dirait qu'à qui a la confiance ; du niveau du MJ, jamais envoyé avant d'avoir été dit (règle 5). */
+  enConfidence: z.object({ phrase: z.string().min(1).max(300), nouvelle: zNouvelleQuIlPorterait.optional() }).optional(),
 });
 export type FaitProche = z.infer<typeof zFaitProche>;
 
@@ -108,6 +113,9 @@ const POIDS_D_UN_EVENEMENT: Record<string, { gravite: number; trace?: true }> = 
   garde_sans_solde: { gravite: 0.35, trace: true },
   grenier_vide: { gravite: 0.4, trace: true },
   contestation: { gravite: 0.6 },
+  // V4-347 : une ville passée à un autre État ; la fête que paie un pouvoir.
+  defaite: { gravite: 0.9 },
+  fete: { gravite: 0.25 },
   // Le présent de l'histoire, venu d'ailleurs (`rumeursDeLHistoire`).
   famine: { gravite: 0.9 },
   guerre: { gravite: 1 },

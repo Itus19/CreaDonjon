@@ -81,6 +81,9 @@ import { applyRegimeEffect, initialRegime, regimeAt, zRegimeBlockData, type Regi
 import { distanceEnSauts, rattraperLaVille, rumeursDue } from "@/src/core/worldgen/cityWeeks";
 import { eventPhrase, eventTypeOf, villeDEvenements, type CityEvent } from "@/src/core/worldgen/events";
 import { ajouterLesFaits, faitVuIci, graviteDe, retirerLeFait, type FaitProche } from "@/src/core/rules/tamisDuPresent";
+import { fetesDuJour } from "@/src/core/worldgen/coutumesEnVille";
+import { faitsDesDefaites, voixDeLaVille } from "@/src/core/rules/voixDuLieu";
+import { paroleDeLaScene } from "@/src/core/rules/sceneLife";
 import { phraseDeLaNouvelle, type NouvelleQuIlPorterait } from "@/src/core/worldgen/nouvelles";
 import type { PartOfEdge } from "@/src/core/entity-tree/build-tree";
 import { listBlocksByTypeForEntities, listBlocksByTypesForEntities, listBlocksOfTypeForWorld, type BlockRow } from "@/src/server/repos/blocks";
@@ -473,6 +476,7 @@ export async function faireVivreLesIntrigues(
       return fait ? [{ ...fait, ...(nouvelle ? { nouvelle } : {}) }] : [];
     }),
     ...faitsDesMenaces(out.menaces, menacesLues, { ...ici, toWeek }),
+    ...voixDeLaVille(sceneDuTour, { cityId: city.cityId, toWeek, fetes: fetesDuJour(settlement, calendar, sceneCalendarDate(scene.time.day, calendar)) }),
     ...enCours.filter((i) => i.siteId === city.cityId).flatMap((i) => faitDeLIntrigue(i, i.wrongId ? chaineDesTorts(out.wrongs, i.wrongId) : [], { ...ici, playerId: player }) ?? []),
   ];
   const avecRumeurs = await faireVoyagerLesNouvelles(supabase, { worldId: params.worldId, edges, cityId: city.cityId, gameSeed, toWeek, scene: sceneDuTour, locaux, annee: repereDeLaVille(calendar, settlement) });
@@ -532,11 +536,14 @@ async function faireVoyagerLesNouvelles(
       origine: r.cityId,
       phrase: phrase.slice(0, 300),
       ...(r.source ? { causes: [r.source.slice(0, 160)] } : {}),
+      // V4-347 : la voix qui l'apporte ; la version vraie attend dans la scène qu'on la lui confie (règle 5).
+      ...(r.voix ? { voix: r.voix } : {}),
+      ...(r.enConfidence ? { enConfidence: { phrase: r.enConfidence.slice(0, 300), ...(r.vraie ? { nouvelle: { id: evenementDeLaRumeur(r.id), key: r.vraie.key, cityId: r.cityId, ville: r.vraie.ville, phrase: r.vraie.phrase, heure: r.vraie.day * 24 } } : {}) } } : {}),
       // V4-46 : une fois dite, il pourra la porter ailleurs. Une version déformée n'a ni sorte ni ville : elle ne se porte pas.
       ...(type && r.day !== undefined && r.ville ? { nouvelle: { id: evenementDeLaRumeur(r.id), key: r.key!, cityId: r.cityId, ville: r.ville, phrase: type.phrase, heure: r.day * 24 } } : {}),
     };
   });
-  return { ...p.scene, ...(fromWeek < p.toWeek ? { rumourWeek: p.toWeek } : {}), fils: ajouterLesFaits(fils, { villeId: p.cityId, jour, faits: [...p.locaux, ...venues] }) };
+  return { ...p.scene, ...(fromWeek < p.toWeek ? { rumourWeek: p.toWeek } : {}), fils: ajouterLesFaits(fils, { villeId: p.cityId, jour, faits: [...p.locaux, ...venues, ...faitsDesDefaites(p.scene)] }) };
 }
 
 async function rumeursVenuesDAilleurs(supabase: TypedClient, p: { worldId: string; edges: PartOfEdge[]; cityId: string; gameSeed: number; toWeek: number; fromWeek: number; scene: SceneState; annee: RepereDeLAnnee }) {
@@ -552,7 +559,7 @@ async function rumeursVenuesDAilleurs(supabase: TypedClient, p: { worldId: strin
     .sort((a, b) => b.settlement.population - a.settlement.population)
     .slice(0, SOURCES_DE_RUMEURS_MAX);
   const annoncees = new Set((p.scene.nouvellesSues ?? []).filter((n) => n.dites.includes(p.cityId)).map((n) => n.id));
-  return rumeursDue({ sources, hereId: p.cityId, edges: p.edges, fromWeek: p.fromWeek, toWeek: p.toWeek, annee: p.annee, ...(p.scene.delaisDeNouvelles ? { delais: p.scene.delaisDeNouvelles } : {}), annoncees });
+  return rumeursDue({ sources, hereId: p.cityId, edges: p.edges, fromWeek: p.fromWeek, toWeek: p.toWeek, annee: p.annee, ...(p.scene.delaisDeNouvelles ? { delais: p.scene.delaisDeNouvelles } : {}), annoncees, parole: paroleDeLaScene(p.scene) });
 }
 
 /**

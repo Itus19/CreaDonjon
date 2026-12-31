@@ -40,7 +40,19 @@ vi.mock("@/src/server/repos/blocks", () => ({
   ],
 }));
 
-const { annoncerLaNouvelle, connaitreLesDelais } = await import("./nouvelles");
+const denonciations: { delit: string }[] = [];
+let de = 0;
+const confiance: { source_entity_id: string; axes: object; shown_axes: null }[] = [];
+vi.mock("@/src/server/services/justice", () => ({
+  prisDansLOmbre: async (_s: unknown, p: { scene: object; delit: string }) => {
+    denonciations.push(p);
+    return { scene: { ...p.scene, justice: { "page-ici": { delit: p.delit } } }, poursuivi: true };
+  },
+}));
+vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => de } }));
+vi.mock("@/src/server/repos/psyche", () => ({ listAttitudesTowardTarget: async () => confiance }));
+
+const { annoncerLaNouvelle, aTaireIci, connaitreLesDelais } = await import("./nouvelles");
 const supabase = {} as SupabaseClient<Database>;
 
 const scene = {
@@ -99,5 +111,53 @@ describe("annoncerLaNouvelle — V4-46", () => {
     expect(await annoncerLaNouvelle(supabase, { ...p, scene: { ...arrivee, activeCombatId: "cb" } })).toBeNull();
     expect(await annoncerLaNouvelle(supabase, { ...p, scene: arrivee, texte: "Je commande une bière." })).toBeNull();
     expect(faits).toEqual([]);
+  });
+});
+
+describe("dire ce que le pouvoir tait — V4-347", () => {
+  // Une emprise totale tait tout ; un pouvoir sans partage a ses délateurs.
+  const surveillee = { ...ville, siteId: ici, history_present: { ...(ville.history_present ?? {}), speech: 1, traces: [{ key: "strong_rule", since: 1100, borrowed: false }] } };
+  const muette = {
+    ...scene,
+    life: { ...scene.life!, settlement: surveillee, regime: { grip: 90, legitimacy: 0 } },
+    delaisDeNouvelles: { cityId: "page-ici", week: 1, heures: { "page-ailleurs": 90 }, parole: { memeEtat: ["page-ailleurs"], defaites: [] } },
+    nouvellesSues: [{ id: "ev-1", key: "disette", cityId: "page-ailleurs", ville: "Clairval", phrase: "Le pain manque.", heure: 0, dites: [] }],
+  } as unknown as SceneState;
+  const p = { texte: "Je raconte que le pain manque à Clairval.", worldId: "w", campaignId: "c", callerId: "u", pcEntityId: PJ, pcName: "Ash", sessionEventId: "tour-1", scene: muette };
+  beforeEach(() => {
+    denonciations.length = 0;
+    confiance.length = 0;
+    de = 0;
+  });
+
+  it("dénoncé par qui ne lui fait pas confiance ; jamais par qui la lui donne ; jamais quand le dé l'épargne", async () => {
+    const r = (await annoncerLaNouvelle(supabase, p))!;
+    expect(denonciations).toMatchObject([{ delit: "sedition" }]);
+    expect(r.fait).toContain("sédition");
+    expect(r.scene.justice).toMatchObject({ "page-ici": { delit: "sedition" } });
+    confiance.push({ source_entity_id: "bram", axes: { trust_distrust: 40 }, shown_axes: null });
+    expect(await annoncerLaNouvelle(supabase, p)).toBeNull();
+    confiance.length = 0;
+    de = 999;
+    expect(await annoncerLaNouvelle(supabase, p)).toBeNull();
+    expect(denonciations).toHaveLength(1);
+  });
+
+  it("sans nommer la ville, parler de pain ne dénonce personne", async () => {
+    expect(await annoncerLaNouvelle(supabase, { ...p, texte: "Je dis bonjour et je demande du pain." })).toBeNull();
+    expect(denonciations).toEqual([]);
+  });
+
+  it("l'écran ne le rappelle qu'à qui connaît la loi, et ne dit rien au réglage simple", () => {
+    expect(aTaireIci(muette, false)).toEqual([]);
+    expect(aTaireIci(muette, true)).toEqual([{ ville: "Clairval", sujet: "famine", surveille: true }]);
+    expect(aTaireIci({ ...muette, life: { ...muette.life!, settlement: { ...ville, siteId: ici } } } as SceneState, true)).toEqual([]);
+  });
+
+  it("les villes du même État et les conquêtes ne se lisent qu'au réglage vivant", async () => {
+    const simple = await connaitreLesDelais(supabase, { worldId: "w", scene });
+    expect(simple.delaisDeNouvelles).not.toHaveProperty("parole");
+    const vivant = await connaitreLesDelais(supabase, { worldId: "w", scene: { ...muette, delaisDeNouvelles: undefined } as SceneState });
+    expect(vivant.delaisDeNouvelles!.parole).toEqual({ memeEtat: [], defaites: [] });
   });
 });

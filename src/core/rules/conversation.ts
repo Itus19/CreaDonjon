@@ -126,7 +126,7 @@ export interface Etape {
   /** V4-325 : la page qui reçoit ce qui est dit, quand ce n'est ni celle du sujet ni celle du lieu (l'État d'une nouvelle du trône). */
   surLaPage?: { id: string; label: string };
   /** Ce qu'une autre brique du moteur applique quand c'est dit. */
-  effet?: { genre: "aveu"; repere: string } | { genre: "reputation"; deedId: string };
+  effet?: { genre: "aveu"; repere: string } | { genre: "reputation"; deedId: string } | { genre: "confidence"; faitId: string; tu: boolean };
 }
 
 export interface SavoirDuSujet {
