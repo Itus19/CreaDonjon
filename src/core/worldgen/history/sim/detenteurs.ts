@@ -2,7 +2,7 @@ import { formeDeSociete } from "../../groupes";
 import { CLES_DE_TRACES } from "../../reponses";
 import { keeperDe, SECTEUR_DU_SAVOIR, type Keeper, type Savoir, type VilleDuDetenteur } from "../../savoirs";
 import { regimeDeTravail, SECTEURS, type Owner, type Secteur } from "../../travail";
-import { formeLueDansLHistoire } from "./contestations";
+import { formeLueDansLHistoire } from "./formeLue";
 import type { WorldSimState } from "./etat";
 import type { MondeSim } from "./monde";
 import { forceDe } from "./societe";
