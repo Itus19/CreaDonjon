@@ -1,4 +1,4 @@
-# ☐ V4-377 — Chaque personne parle ses langues à elle (lignes directrices : Fable) · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-377 — Chaque personne parle ses langues à elle (lignes directrices : Fable) · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -16,9 +16,22 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 À ne pas faire : garder les langues d'une personne en base ; tirer avec un dé qui change d'un tour à l'autre ; toucher `comprisIci`.
 
 **Critères d'acceptation**
-- [ ] La même personne a les mêmes langues à chaque tour et après « Annuler ce tour ».
-- [ ] Dans une ville dont le personnage ignore la langue, une personne du comptoir qui parle la langue de commerce marchande avec lui.
-- [ ] Remesuré sur Anteau : la part des villes où l'on trouve au moins une personne qui vous comprend tout à fait, écrite dans le ticket.
-- [ ] Aucune requête de plus par tour (`docs/QUOTAS.md`).
+- [x] La même personne a les mêmes langues à chaque tour et après « Annuler ce tour ».
+- [x] Dans une ville dont le personnage ignore la langue, une personne du comptoir qui parle la langue de commerce marchande avec lui.
+- [x] Remesuré sur Anteau : la part des villes où l'on trouve au moins une personne qui vous comprend tout à fait, écrite dans le ticket.
+- [x] Aucune requête de plus par tour (`docs/QUOTAS.md`).
 
 **Dépend de.** V4-375 ; V4-376 pour le cran `rules`.
+
+**Ce qui a été fait** (31 décembre 2026). Aucune migration, aucune lecture de plus : la ligne « Langues » vient du bloc de stats que le tour lisait déjà.
+- **Règles** : `src/core/rules/languesDUnePersonne.ts` (`languesDeLaPersonne`, `comprisDe`, `comprisAuComptoir`) ; les métiers qui parlent une langue de plus sont dans `src/core/worldgen/metiersQuiParlent.ts`.
+- **Le test social** contre une personne nommée regarde ses langues à elle ; sans cible, la ville. **Le comptoir** : la personne qui le tient et que l'on a devant soi, la mieux comprise d'abord ; personne en vue, la ville.
+- **Deux langues sœurs** se comprennent à demi, et la langue sœur s'apprend en 25 journées comme les autres parentes.
+- **À mi-chemin d'une leçon**, on comprend à demi : la foule aussi, les voix comprises.
+- Au cran des règles, une confidence vient plus vite à qui parle la langue **de cette personne** (V4-376 ne regardait que la ville).
+
+**Mesuré sur Anteau** (681 villes, au cran *nées du monde*, trente villes de départ) : le personnage parle la langue des gens dans 20 % des villes ; il trouve en taverne au moins une personne qui le comprend tout à fait dans **34 %**. La limite est la langue de commerce : hors de sa région, elle change.
+
+**Choix maison** : les métiers de la route et du comptoir comptent le personnel des lieux, qui sert tout le monde ; la garde parle la langue de cour ; « Commun » écrit seul sur une fiche, la ligne passe-partout des profils du SRD, s'ajoute aux langues déduites au lieu de les remplacer ; une personne du wiki sans place dans la ville a un foyer tiré parmi les peuples d'ici.
+
+**Reste** : au comptoir, une ligne « Langues » écrite sur la fiche de qui vend n'est pas lue (il faudrait une lecture de plus).

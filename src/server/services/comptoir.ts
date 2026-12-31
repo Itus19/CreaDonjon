@@ -1,5 +1,6 @@
 import "server-only";
 import { comprisIci } from "@/src/core/rules/langues";
+import { comprisAuComptoir } from "@/src/core/rules/languesDUnePersonne";
 import { LANGUES_FR } from "@/src/i18n/languesFr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -276,7 +277,8 @@ export async function ddPourMarchander(supabase: TypedClient, p: { campaignId: s
   if (!scene || scene.activeCombatId) return null;
   if (!comptoirOuvert(scene) && !vendSousLeManteau(scene) && !contactPresent(scene) && (await listBlocksByTypeForEntities(supabase, [scene.locationId], "price_list")).length === 0) return null;
   if (scene.marchandage?.lieu === scene.locationId && scene.marchandage.jour === scene.time.day) return "deja";
-  if (comprisIci(scene, p.entityId) === "none") return "incompris";
+  // V4-377 : c'est qui tient le comptoir qui comprend, ou non ; sans personne devant soi, la ville.
+  if ((comprisAuComptoir(scene, p.entityId) ?? comprisIci(scene, p.entityId)) === "none") return "incompris";
   return { competence: lu.competence, dc: DD_DU_MARCHANDAGE };
 }
 

@@ -39,8 +39,8 @@ export type ParlersDeVille = z.infer<typeof zParlersDeVille>;
 export const COMPREHENSIONS = ["none", "half", "fluent"] as const;
 export type Comprehension = (typeof COMPREHENSIONS)[number];
 
-/** Une langue fille et sa mère se comprennent à demi ; deux sœurs, non. */
-export const parentes = (a: Parler, b: Parler): boolean => a.from === b.key || b.from === a.key;
+/** Une langue fille et sa mère se comprennent à demi, et deux sœurs aussi (V4-377). */
+export const parentes = (a: Parler, b: Parler): boolean => a.from === b.key || b.from === a.key || (a.from !== undefined && a.from === b.from);
 
 /** Ce que comprend d'une langue qui parle celles-ci. */
 export const comprend = (langue: Parler, connues: readonly Parler[]): Comprehension => (connues.some((c) => c.key === langue.key) ? "fluent" : connues.some((c) => parentes(c, langue)) ? "half" : "none");

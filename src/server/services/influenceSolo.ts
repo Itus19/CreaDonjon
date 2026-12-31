@@ -36,7 +36,7 @@ export type InfluenceALaPose =
   /** V4-183 : l'essai n'a pas lieu (elle ne comprend pas ; trop tôt après un échec) : dit, rien n'est payé. */
   | { kind: "refus"; fait: string }
   /** `demande` : la demande lue, notée à la résolution si le test échoue (24 heures d'attente). */
-  | { kind: "test"; dd: number; avantage: "advantage" | "disadvantage" | "normal"; note: string; demande: string | null };
+  | { kind: "test"; dd: number; avantage: "advantage" | "disadvantage" | "normal"; note: string; demande: string | null; /** V4-377 : la ligne « Langues » de sa fiche. */ langues: string | null };
 
 /**
  * V4-90 — un test de Charisme (ou de Dressage) du personnage solo sur un
@@ -95,7 +95,7 @@ export async function influenceALaPose(
   const tentation = offre?.bonus ?? 0;
   const pourquoi = test.avantage === "advantage" ? " : avantage" : test.avantage === "disadvantage" ? " : désavantage" : "";
   const manque = tentation > 0 ? ` ; l'argent tente cette personne (DD abaissé de ${tentation})` : "";
-  return { kind: "test", ...test, dd: test.dd - tentation, note: `pour influencer ${p.cible}, qui hésite (${ATTITUDE_FR[attitude]}${pourquoi})${manque}`, demande };
+  return { kind: "test", ...test, dd: test.dd - tentation, note: `pour influencer ${p.cible}, qui hésite (${ATTITUDE_FR[attitude]}${pourquoi})${manque}`, demande, langues: profil.langues };
 }
 
 /**

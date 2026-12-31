@@ -169,18 +169,10 @@ export function nomsDesLangues(libelles: Readonly<Record<string, string>>): Reco
   return noms;
 }
 
-/**
- * La créature comprend-elle le personnage ? Lu dans la ligne « Langues » de
- * son bloc de stats. `true` : une langue commune, ou la télépathie ; `false` :
- * aucune langue (« — », « aucune »), ou aucune qu'il parle ; `null` : la ligne
- * est absente ou ne nomme aucune langue connue (on ne bloque pas). Les noms
- * les plus longs se lisent d'abord : « Sous-commun » n'est pas « Commun ».
- */
-export function comprendLaPersonne(langues: string | null | undefined, clesDuPersonnage: readonly string[], noms: Readonly<Record<string, readonly string[]>>): boolean | null {
-  if (!langues || langues.trim() === "") return null;
-  let texte = ` ${sansAccents(langues).replace(/[,;()]/g, " ")} `;
-  if (/telepath/.test(texte)) return true;
-  if (/^\s*(—|–|-|aucune?|none)\s*$/.test(texte) || /aucune langue|ne comprend aucune|no language/.test(texte)) return false;
+/** Les clés des langues que nomme une ligne « Langues », les noms les plus longs d'abord ; `"aucune"` : la ligne dit qu'elle n'en a pas. */
+export function languesNommees(ligne: string, noms: Readonly<Record<string, readonly string[]>>): string[] | "aucune" {
+  let texte = ` ${sansAccents(ligne).replace(/[,;()]/g, " ")} `;
+  if (/^\s*(—|–|-|aucune?|none)\s*$/.test(texte) || /aucune langue|ne comprend aucune|no language/.test(texte)) return "aucune";
   const paires = Object.entries(noms)
     .flatMap(([cle, liste]) => liste.map((n) => ({ cle, nom: sansAccents(n) })))
     .sort((a, b) => b.nom.length - a.nom.length);
@@ -192,8 +184,22 @@ export function comprendLaPersonne(langues: string | null | undefined, clesDuPer
       texte = texte.replace(motif, "$1 ");
     }
   }
-  if (trouvees.size === 0) return null;
-  return clesDuPersonnage.some((c) => trouvees.has(c));
+  return [...trouvees];
+}
+
+/**
+ * La créature comprend-elle le personnage ? Lu dans la ligne « Langues » de
+ * son bloc de stats. `true` : une langue commune, ou la télépathie ; `false` :
+ * aucune langue (« — », « aucune »), ou aucune qu'il parle ; `null` : la ligne
+ * est absente ou ne nomme aucune langue connue (on ne bloque pas). Les noms
+ * les plus longs se lisent d'abord : « Sous-commun » n'est pas « Commun ».
+ */
+export function comprendLaPersonne(langues: string | null | undefined, clesDuPersonnage: readonly string[], noms: Readonly<Record<string, readonly string[]>>): boolean | null {
+  if (!langues || langues.trim() === "") return null;
+  if (/telepath/.test(sansAccents(langues))) return true;
+  const trouvees = languesNommees(langues, noms);
+  if (trouvees === "aucune") return false;
+  return trouvees.length === 0 ? null : clesDuPersonnage.some((c) => trouvees.includes(c));
 }
 
 // ---- V4-183 : attendre après un échec ----------------------------------------------
