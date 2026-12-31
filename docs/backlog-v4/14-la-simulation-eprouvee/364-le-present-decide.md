@@ -50,4 +50,10 @@ Temps : 0,6 ms de plus par saison jouée. Aux trois autres crans, l'histoire et 
 
 **Trouvé en route et corrigé.** Le caractère d'une personne se gardait par siège : l'enfant monté sur le trône prenait celui d'une autre. Le test « dix fois un an valent dix ans » l'a montré.
 
-**Limites.** Une fondation née de la richesse ou d'une coutume penche encore un tirage, comme les prêches (les fois ne sont pas du cercle). Le seigneur voisin qui convoite le fief du personnage, les intendants des seigneurs et les troupeaux des PNJ, renvoyés ici par V4-301, ne sont pas faits : ils ne sont pas dans les critères de ce ticket. Aucune personne n'a encore joué ce cran.
+**Limites.** Une fondation née de la richesse ou d'une coutume penche encore un tirage, comme les prêches (les fois ne sont pas du cercle). Aucune personne n'a encore joué ce cran.
+
+**Ajouté ensuite** (31 décembre) : ce que V4-301 renvoyait ici.
+- **Le fief convoité** (`src/core/intrigues/fiefs.ts`, au cran « Elles vivent ») : une personne noble de la ville, âpre ou avide, tient le fief du personnage pour le sien. C'est un tort, une seule fois par fief ; les réponses ordinaires (se plaindre, demander réparation, faire chanter, se venger) font le reste.
+- **Les intendances** : la règle du personnage (`intendantDUnPnj`) gère le domaine de chaque personne noble de la ville. En temps de guerre, quand personne ne regarde les comptes, il peut manquer de l'argent : la victime le sait, personne ne sait qui l'a pris. En paix, rien ne manque.
+- **Les bêtes au village** (là où les vies avancent) : dans une ville de moins de cinq mille personnes, qui vit de ses bras ou se repose et n'est pas dans le besoin élève quelques bêtes, par la même règle que le personnage. Une mauvaise saison, des petits vendus par besoin ou un troupeau perdu entrent dans sa vie et se racontent au retour ; tout perdre coûte un cran d'aisance.
+Ces trois-là se montrent par ce qui existe déjà : les intrigues et les nouvelles des gens. L'abondance de bétail d'une ville ne lit pas encore ces troupeaux.

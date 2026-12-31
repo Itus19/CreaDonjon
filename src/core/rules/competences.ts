@@ -1,4 +1,5 @@
-import type { SkillBlockData, SkillCore } from "../schemas/rule-blocks/blocks";
+import type { ROLES_DE_COMPETENCE, SkillBlockData, SkillCore } from "../schemas/rule-blocks/blocks";
+import type { RuleResource } from "../schemas/rule-blocks/playable";
 import type { EquipmentCondition } from "../schemas/rule-blocks/primitives";
 import type { Ability, Skill } from "./abilities";
 import { modsDeLaFiche, weaponAttackAbility } from "./action";
@@ -14,11 +15,15 @@ import { crediter, langueDeLaCle, niveauDe, type CompetenceApprise, type Pratiqu
 export interface CompetenceDuJeu extends SkillBlockData {
   key: string;
   name: string;
+  /** V5-30 : les ressources que déclare sa fiche (la réserve de magie de la Canalisation). */
+  resources?: readonly RuleResource[];
 }
 export type CatalogueDeCompetences = readonly CompetenceDuJeu[];
 
 /** Ce que remplace chaque compétence de fond (§2.4) : les six sauvegardes et tests du SRD s'y rabattent. */
 export const FOND_DE_LA_CARACTERISTIQUE: Readonly<Record<Ability, SkillCore>> = { str: "power", dex: "reflexes", con: "vigor", int: "will", wis: "will", cha: "will" };
+
+export type RoleDeCompetence = (typeof ROLES_DE_COMPETENCE)[number];
 
 /** Un niveau lu pour un jet : `name`, la compétence qui parle ; `borrowed`, c'est une voisine, à moitié. */
 export interface NiveauLu {
@@ -36,7 +41,7 @@ export interface LecteurDeCompetences {
   test(skill: Skill): NiveauLu;
   /** Celle de l'arme ; `null` : à mains nues. */
   arme(weaponKey: string | null): NiveauLu;
-  role(role: "shield" | "armor" | "unarmed"): NiveauLu;
+  role(role: RoleDeCompetence): NiveauLu;
   /** Le niveau propre de chacune, voisines écartées. */
   propres: Readonly<Record<string, number>>;
 }

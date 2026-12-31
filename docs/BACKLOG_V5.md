@@ -46,7 +46,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-12](backlog-v5/03-la-carte-du-monde-a-la-piece/12-l-ecran-des-paliers.md) | ☑ | Sonnet | sans | L'écran des paliers : du monde à la pièce dans l'onglet Carte | — |
 | [V5-13](backlog-v5/03-la-carte-du-monde-a-la-piece/13-le-plan-de-ville-lit-son-site-et-sa-societe.md) | ☑ | Opus | sans | Le plan d'une ville lit son site et sa société | — |
 | [V5-14](backlog-v5/03-la-carte-du-monde-a-la-piece/14-les-retouches-du-mj.md) | ☐ | Opus | sans | Le MJ retouche la carte : le monde, la contrée et la ville | — |
-| [V5-15](backlog-v5/03-la-carte-du-monde-a-la-piece/15-la-meteo-se-deplace.md) | ☐ | Opus | sans | La météo se déplace, et la saison ferme des passages | — |
+| [V5-15](backlog-v5/03-la-carte-du-monde-a-la-piece/15-la-meteo-se-deplace.md) | ☑ | Opus | sans | La météo se déplace, et la saison ferme des passages | — |
 | [V5-16](backlog-v5/03-la-carte-du-monde-a-la-piece/16-concevoir-les-routes-qui-naissent.md) | ☐ | Fable | sans | Concevoir les routes qui naissent et la capacité d'accueil d'une terre | — |
 | [V5-17](backlog-v5/03-la-carte-du-monde-a-la-piece/17-une-terre-qui-dit-ce-qu-elle-nourrit.md) | ☐ | Opus | sans | Une terre qui dit ce qu'elle nourrit : la capacité d'accueil par cellule | — |
 | [V5-18](backlog-v5/03-la-carte-du-monde-a-la-piece/18-les-routes-naissent-du-commerce.md) | ☐ | Opus | sans | Les routes naissent du commerce, sur le relief | — |
@@ -62,8 +62,8 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-27](backlog-v5/04-les-regles-sans-classes/27-la-fiche-a-l-ecran.md) | ☐ | Fable, puis Sonnet | sans | La fiche de personnage sans classe, à l'écran | V4-439 |
 | [V5-28](backlog-v5/04-les-regles-sans-classes/28-les-ages-de-la-vie.md) | ☑ | Opus | sans | Les âges de la vie et le jet de vieillesse | V4-440 |
 | [V5-29](backlog-v5/04-les-regles-sans-classes/29-s-entrainer.md) | ☑ | Opus | sans | S'entraîner : un geste long, un maître, un livre | V4-441 |
-| [V5-30](backlog-v5/04-les-regles-sans-classes/30-les-points-de-magie.md) | ☐ | Opus | sans | Les points de magie : la Canalisation et sa réserve | V4-442 |
-| [V5-31](backlog-v5/04-les-regles-sans-classes/31-composer-un-sort.md) | ☐ | Opus | sans | Composer un sort : intention, élément, réglages | V4-443 |
+| [V5-30](backlog-v5/04-les-regles-sans-classes/30-les-points-de-magie.md) | ☑ | Opus | sans | Les points de magie : la Canalisation et sa réserve | V4-442 |
+| [V5-31](backlog-v5/04-les-regles-sans-classes/31-composer-un-sort.md) | ☑ | Opus | sans | Composer un sort : intention, élément, réglages | V4-443 |
 | [V5-32](backlog-v5/04-les-regles-sans-classes/32-decouvrir-nommer-affiner.md) | ☐ | Opus | sans | Les recettes : découvrir, nommer, affiner, enseigner | V4-444 |
 | [V5-33](backlog-v5/04-les-regles-sans-classes/33-l-atelier-de-sorts-et-le-grimoire.md) | ☐ | Fable, puis Sonnet | sans | L'atelier de sorts et le grimoire, à l'écran | V4-445 |
 | [V5-34](backlog-v5/04-les-regles-sans-classes/34-la-foi-la-ferveur-et-la-faveur.md) | ☐ | Opus | sans | La foi : Ferveur, Faveur, prières, faute et pénitence | V4-446 |

@@ -93,7 +93,9 @@ import { getEntityById } from "@/src/server/repos/entities";
 import { insertBlock, listBlocksForEntity, updateBlockWithVersionCheck, type BlockRow } from "@/src/server/repos/blocks";
 import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import { getRuntimeState as getRuntimeStateRow } from "@/src/server/repos/runtimeState";
-import { getCampaignById, listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
+import { magieDuMonde } from "@/src/core/rules/profil";
+import { getCampaignById, getCampaignTableSettingsRaw, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { lanceurSousSilence } from "@/src/server/services/silenceAuLancer";
 import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 import { insertDiceRoll, type DiceRollAttribution } from "@/src/server/repos/diceRolls";
@@ -374,6 +376,8 @@ export async function resolveCharacterActionContext(
 
   const dexScore = characterData.abilities.base.dex;
   const catalogue = assembled.ruleset.competences;
+  // V5-30 : d'où vient la magie de cette partie. Une lecture de plus, seulement quand une compétence du ruleset tient une réserve.
+  const magie = campaignId && catalogue?.some((c) => c.roles?.includes("channeling")) ? magieDuMonde(parseTableSettings(await getCampaignTableSettingsRaw(supabase, campaignId)).sources) : false;
   // V5-21 : sans classe, l'esquive n'entre pas dans l'armure ; la fiche l'ajoute par-dessus.
   const dexMod = catalogue ? 0 : Math.floor((dexScore - 10) / 2);
   const equippedItems: EquippedItem[] = (inventoryData?.items ?? []).map((item) => {
@@ -507,7 +511,7 @@ export async function resolveCharacterActionContext(
       classes: assembled.ruleset.classes,
       features: { ...assembled.ruleset.features, ...choiceFeatures },
       characterRules: assembled.ruleset.characterRules,
-      ...(catalogue ? { competences: catalogue, dons: assembled.ruleset.dons ?? [] } : {}),
+      ...(catalogue ? { competences: catalogue, dons: assembled.ruleset.dons ?? [], ...(magie ? { magieDuMonde: true as const } : {}) } : {}),
       // V4-90 : les outils choisis (Doué, historique au choix) comptent avec les maîtrises fixes ; V4-345 : ceux qu'on lui a appris en jeu aussi.
       proficiencyKeys: [...assembled.proficiencies.map((p) => p.key), ...grantedChoices.tools.map((t) => t.key), ...(scene?.etudes?.[entityId]?.outils ?? [])],
     },

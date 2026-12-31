@@ -2,7 +2,7 @@ import { DEFAULT_CALENDAR } from "../calendar/defaultCalendar";
 import { yearLength } from "../calendar/sortKey";
 import type { CalendarConfig } from "../calendar/types";
 import { reliefDe } from "../economie/familles";
-import { climateOf, DEFAULT_WORLD_CLIMATE, type Climate, type WorldClimateDefault } from "../weather/climate";
+import { climatDeLaPartie, climateOf, DEFAULT_WORLD_CLIMATE, type Climate, type WorldClimateDefault } from "../weather/climate";
 import { scenePhase } from "../weather/sceneWeather";
 import { weatherAt } from "../weather/weather";
 import type { Biome } from "../worldgen/biomes";
@@ -110,7 +110,7 @@ export interface OptionsDeContree {
 
 export function contreeDuSite(site: Pick<WorldSite, "id" | "settlement" | "river">, options: OptionsDeContree = {}): Contree {
   const { settlement } = site;
-  const climat = options.climat ?? climateOf(settlement, options.climatParDefaut ?? DEFAULT_WORLD_CLIMATE);
+  const climat = climatDeLaPartie(options.climat ?? climateOf(settlement, options.climatParDefaut ?? DEFAULT_WORLD_CLIMATE), options.graineDePartie ?? GAME_SEED_NONE);
   const altitude = reliefDe(settlement.climate?.elevation_m);
   const relief: ReliefDeNature[] = [];
   if (altitude === "collines") relief.push("hill");

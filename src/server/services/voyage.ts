@@ -9,25 +9,21 @@ import { campagneNommee, contreeDeLaCarte, pageDeLHabitat } from "@/src/server/s
 import { carteAvecLaCampagne, lireLHabitat, pasDuVoyage } from "@/src/core/worldgen/contree/campagne";
 import { altitudeDuTroncon, estAcclimate, minutesDeMarcheEnAltitude } from "@/src/core/rules/milieu";
 import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
-import { demiTourEcrit, departEcrit, marcheForcee, merEcrite, moyenEcrit, repriseEcrite, rythmeEcrit } from "@/src/core/voyage/depart";
+import { demiTourEcrit, departEcrit, marcheForcee, merEcrite, moyenEcrit, passageForce, repriseEcrite, rythmeEcrit } from "@/src/core/voyage/depart";
 import { changerDeMoyen, changerDeRythme, demiTour, nouveauCap } from "@/src/core/voyage/detour";
 import { itineraire } from "@/src/core/voyage/itineraire";
 import { chargeDuMoyenLoue, type ChargeEnRoute } from "@/src/core/economie/negoce";
-import { phraseDeChangement, phraseDepart, phraseDuRelais, phraseDuTrafic, phraseProlongee, faitsDuPas, phraseTropCharge, RAISON_FR } from "@/src/core/voyage/phrases";
+import { phraseDeChangement, phraseDepart, phraseDuPassage, phraseDuRelais, phraseDuTrafic, GUE_FORCE_FR, GUE_GELE_FR, PASSAGE_FERME_FR, QUE_FAIRE_FR, phraseProlongee, faitsDuPas, phraseTropCharge, RAISON_FR } from "@/src/core/voyage/phrases";
 import { bilanDuVoyage, lignesDuCarnet, noterLaRoute, tempsDuJour } from "@/src/core/voyage/carnet";
 import type { TempsDuVoyage } from "@/src/core/voyage/etat";
 import { HEURES_DE_MARCHE } from "@/src/core/voyage/vitesse";
 import { ref } from "@/src/core/plume/fait";
 import { dire } from "@/src/server/services/recueilDesFaits";
-import { climateOf, DEFAULT_WORLD_CLIMATE, zSettlementClimate } from "@/src/core/weather/climate";
-import { weatherAt } from "@/src/core/weather/weather";
-import type { Biome } from "@/src/core/worldgen/biomes";
-import { seedForGame } from "@/src/core/worldgen/gameSeed";
-import { deriveSeed } from "@/src/core/worldgen/seed";
-import { avancerLaRoute, cielDeLaRoute, ouvrirVoyage, villeAPortee, type EffetImprevu, type TronconDeVoyage, type Voyage } from "@/src/core/voyage/route";
+import { allureDuTemps, cheminOuvert, fermetureDevant, PASSE_KM, riviereGelee, tempsEnRoute, type SaisonDeLaRoute } from "@/src/core/voyage/saisonDeLaRoute";
+import { avancerLaRoute, ouvrirVoyage, villeAPortee, type EffetImprevu, type TronconDeVoyage, type Voyage } from "@/src/core/voyage/route";
 import { arreteLaRoute, avantageDuRythme, heuresPerdues, imprevuALHeure, menaceDuTroncon, typeImprevu, type ImprevuTire, type RoadDanger } from "@/src/core/voyage/imprevus";
 import { groupeCroise, passagesDuTroncon, phrasesDesPassages, traficDuJour, type GroupeCroise } from "@/src/core/voyage/passages";
-import { repereDeLaVille, scenePhase } from "@/src/core/weather/sceneWeather";
+import { repereDeLaVille } from "@/src/core/weather/sceneWeather";
 import { getCalendar } from "@/src/server/services/worlds";
 import { KM_ENTRE_RELAIS, relaisDEtape, relaisDuLien, relaisDuSoir, type Relais } from "@/src/core/voyage/relais";
 import { bandeEnRoute, compagnieCroisee, phraseDeLEmbuscade, tenueDeLaRoute, type BandeEnRoute } from "@/src/core/voyage/bandes";
@@ -114,19 +110,20 @@ export interface TourDeRoute {
   groupe?: GroupeCroise;
 }
 
+/** V5-15 — passer un gué en crue : Force (Athlétisme), entre « facile » et « moyen » du SRD. */
+const DD_DE_LA_CRUE = 13;
+
 /** V4-315 — une ligne que la plume ne raconte pas : un prix, un refus, une règle. */
 const note = (texte: string): string => dire({ sorte: "route_note", texte });
 /** Ce qu'on voit en chemin : `vu`, sans chiffres, se lit tel quel dans le récit. */
 const imprevuDit = (vu: string, ligne: string = vu): string => dire({ sorte: "route_imprevu", moyen: { cle: "", nom: vu }, texte: ligne });
 const refus = (fait: string, voyage?: Voyage): TourDeRoute => ({ minutes: null, voyage, faits: [note(fait)], lieu: null, epuisement: 0 });
 
-/** Le ciel de midi sur la route ce jour-là, sans lecture : la même graine que la météo de la scène. */
-function tempsDuCarnet(voyage: Voyage, jour: number, calendrier: CalendarConfig, graineDuJeu: number): { temps?: TempsDuVoyage } {
-  const ciel = cielDeLaRoute(voyage);
-  if (!ciel) return {};
-  const lu = zSettlementClimate.safeParse(ciel.climate ?? {});
-  const climate = climateOf({ biome: ciel.biome as Biome, ...(lu.success ? { climate: lu.data } : {}) }, DEFAULT_WORLD_CLIMATE);
-  return { temps: tempsDuJour(weatherAt({ climate, phase: scenePhase(jour, calendrier, climate.latitude), absoluteDay: jour, hour: 12, seed: deriveSeed(seedForGame(graineDuJeu, ciel.seed), "meteo") })) };
+/** Le ciel de midi sur la route ce jour-là, sans lecture : le même que celui de la scène. */
+function tempsDuCarnet(voyage: Voyage, jour: number, saison: SaisonDeLaRoute): { temps?: TempsDuVoyage } {
+  const t = voyage.troncons[voyage.index];
+  const temps = t ? tempsEnRoute(t, voyage.kmFaits, { day: jour, hour: 12 }, saison) : null;
+  return temps ? { temps: tempsDuJour(temps) } : {};
 }
 
 export const cleDeRoute = (t: Pick<TronconDeVoyage, "from" | "to" | "kind">) => `${t.from < t.to ? t.from : t.to}|${t.from < t.to ? t.to : t.from}|${t.kind}`;
@@ -165,7 +162,9 @@ export async function preparerLaRoute(
   const moyenNouveau = enCours ? moyenEcrit(text) : null;
   const rythmeNouveau = enCours ? rythmeEcrit(text) : null;
   const changeMoyen = enCours !== undefined && moyenNouveau !== null && moyenNouveau !== enCours.moyen;
-  const avance = part || forcer || repriseEcrite(text) || demi;
+  // V5-15 — devant un col sous la neige ou un gué en crue.
+  const enForce = enCours !== undefined && passageForce(text);
+  const avance = part || forcer || repriseEcrite(text) || demi || enForce;
   if (enCours && !(avance || changeMoyen || rythmeNouveau)) {
     // V4-88 — « je cache le sel sous la paille », à la halte : la route s'en souvient, l'horloge suit son cours.
     return !enCours.enDouce && passeEnDouce(text) ? refus(NOIR_FR.cache, { ...enCours, enDouce: true }) : null;
@@ -192,6 +191,22 @@ export async function preparerLaRoute(
   };
 
   const faits: string[] = [];
+  const reglages = await readTableSettings(supabase, p.campaignId);
+  const saison: SaisonDeLaRoute = { calendrier: p.calendrier ?? CALENDRIER_SANS_SAISONS, graineDePartie: reglages === "not_found" ? 0 : reglages.world_seed };
+  // V5-9 — un trajet neuf fige les pays qu'il traverse ; la géométrie ne se lit donc jamais en chemin (la contrée la garde en mémoire).
+  // V5-15 — et il évite ce que la saison ferme, quand un autre chemin y mène.
+  const parOuCEstOuvert = async <T extends { voyage: Voyage }>(calculer: (w: typeof monde) => T | null) => {
+    const contree = await contreeDeLaCarte(supabase, carte);
+    return cheminOuvert(monde, scene.time.day, saison, (w) => {
+      const r = calculer(w);
+      return r && contree ? { ...r, voyage: avecSesEtapes(r.voyage, contree.geometrie) } : r;
+    });
+  };
+  const nomDe = (id: string) => noms.get(id) ?? id;
+  const direLesPassages = (c: { evites: { de: string; vers: string; genre: "neige" | "crue" }[]; reste: { de: string; vers: string; genre: "neige" | "crue" } | null }) => {
+    faits.push(...c.evites.map((x) => note(phraseDuPassage(x.genre, nomDe(x.de), nomDe(x.vers), true))));
+    if (c.reste) faits.push(note(phraseDuPassage(c.reste.genre, nomDe(c.reste.de), nomDe(c.reste.vers), false)));
+  };
   let voyage: Voyage;
   if (enCours) {
     voyage = enCours;
@@ -209,13 +224,24 @@ export async function preparerLaRoute(
       faits.push(dire({ sorte: "route_demi_tour", cible: ref(voyage.destinationSiteId, voyage.destinationName), texte: phraseDeChangement({ genre: "demi_tour", voyage }) }));
     } else if (part) {
       const nommes = lieuxNommes(text, sites.map((s) => ({ siteId: s.id, name: s.name }))).sort((a, b) => b.name.length - a.name.length);
-      const surLaCarte = nommes.find((n) => n.siteId !== enCours.destinationSiteId) ?? null;
+      // V5-15 : arrêté devant un passage fermé, on peut viser le même lieu par un autre chemin.
+      const ici = enCours.troncons[enCours.index];
+      const devantFerme = enCours.arret === "ferme" && ici !== undefined && fermetureDevant(ici, enCours.kmFaits, scene.time.day, saison) !== null;
+      const surLaCarte = nommes.find((n) => devantFerme || n.siteId !== enCours.destinationSiteId) ?? null;
       const detour = surLaCarte || nommes.length > 0 || repriseEcrite(text) ? null : await parLaCampagne(enCours.troncons[enCours.index]?.from, false);
       const cible = surLaCarte ?? (detour?.vers ? { siteId: detour.vers, name: noms.get(detour.vers) ?? detour.vers } : null);
       if (cible) {
-        const r = nouveauCap(voyage, { world: monde, destinationSiteId: cible.siteId, destinationName: cible.name, options: { rythme: rythmeNouveau ?? "normal", moyen: moyenNouveau ?? voyage.moyen, mer: merEcrite(text) ?? false }, names: noms, ciels });
+        const vers = (world: typeof monde) => nouveauCap(enCours, { world, destinationSiteId: cible.siteId, destinationName: cible.name, options: { rythme: rythmeNouveau ?? "normal", moyen: moyenNouveau ?? enCours.moyen, mer: merEcrite(text) ?? false }, names: noms, ciels, devantFerme });
+        const r = vers(monde);
         if ("refus" in r) return refus(RAISON_FR[r.refus], enCours);
-        voyage = { ...r.voyage, ...(detour ? { campagne: detour.campagne } : {}) };
+        const ouvert = await parOuCEstOuvert((w) => {
+          const x = vers(w);
+          return "refus" in x ? null : x;
+        });
+        // Viser le même lieu n'a de sens que si un autre chemin y mène.
+        if (cible.siteId === enCours.destinationSiteId && ouvert?.reste) return refus(phraseDuPassage(ouvert.reste.genre, nomDe(ouvert.reste.de), nomDe(ouvert.reste.vers), false), enCours);
+        if (ouvert) direLesPassages(ouvert);
+        voyage = { ...(ouvert?.choix.voyage ?? r.voyage), ...(detour ? { campagne: detour.campagne } : {}) };
         faits.push(dire({ sorte: "route_cap", cible: ref(voyage.destinationSiteId, voyage.destinationName), texte: phraseDeChangement({ genre: "cap", voyage }) }));
       }
     }
@@ -249,8 +275,16 @@ export async function preparerLaRoute(
     }
     const options = { rythme: rythmeEcrit(text) ?? "normal", moyen: moyenEcrit(text) ?? "pied" } as const;
     const merDemandee = merEcrite(text);
-    let it = itineraire(monde, origine, destination.siteId, { ...options, mer: merDemandee ?? true });
-    if (!it.ok) return refus(RAISON_FR[it.raison]);
+    const ciels = new Map(sites.map((st) => [st.id, { biome: st.settlement.biome, ...(st.settlement.climate ? { climate: st.settlement.climate as Record<string, unknown> } : {}), seed: st.settlement.seed }]));
+    const direct = itineraire(monde, origine, destination.siteId, { ...options, mer: merDemandee ?? true });
+    if (!direct.ok) return refus(RAISON_FR[direct.raison]);
+    const parTerreOuMer = (mer: boolean) =>
+      parOuCEstOuvert((w) => {
+        const it = itineraire(w, origine, destination.siteId, { ...options, mer });
+        return it.ok ? { it, voyage: ouvrirVoyage({ itineraire: it, originSiteId: origine, destinationName: destination.name, names: noms, moyen: options.moyen, ciels }) } : null;
+      });
+    let chemin = (await parTerreOuMer(merDemandee ?? true))!;
+    let { it } = chemin.choix;
     // V3.2-232 — la mer quand elle est plus courte, si la bourse paie le passage ; sinon la terre, ou le moteur dit pourquoi on reste.
     const prix = prixDuPassage(it);
     if (prix > 0) {
@@ -258,15 +292,16 @@ export async function preparerLaRoute(
       if (paye === true) {
         faits.push(note(`Le personnage paie ${sommeEnMots(prix)} son passage en mer.`));
       } else {
-        const terre = merDemandee === true ? null : itineraire(monde, origine, destination.siteId, { ...options, mer: false });
+        const terre = merDemandee === true ? null : await parTerreOuMer(false);
         const manque = `Le passage en mer coûte ${sommeEnMots(prix)}${paye === false ? "" : ` ; ${paye}`}`;
-        if (!terre?.ok) return refus(`${manque} : le personnage ne peut pas embarquer.`);
+        if (!terre) return refus(`${manque} : le personnage ne peut pas embarquer.`);
         faits.push(note(`${manque} : le personnage prend la route de terre.`));
-        it = terre;
+        chemin = terre;
+        it = terre.choix.it;
       }
     }
-    const ciels = new Map(sites.map((st) => [st.id, { biome: st.settlement.biome, ...(st.settlement.climate ? { climate: st.settlement.climate as Record<string, unknown> } : {}), seed: st.settlement.seed }]));
-    voyage = { ...ouvrirVoyage({ itineraire: it, originSiteId: origine, destinationName: destination.name, names: noms, moyen: moyenEcrit(text) ?? "pied", ciels }), regime: life?.regime ?? null, ...(campagne ? { campagne: campagne.campagne } : {}) };
+    direLesPassages(chemin);
+    voyage = { ...chemin.choix.voyage, regime: life?.regime ?? null, ...(campagne ? { campagne: campagne.campagne } : {}) };
     faits.push(
       dire({
         sorte: "route_depart",
@@ -278,14 +313,7 @@ export async function preparerLaRoute(
     );
   }
 
-  // V5-9 — un trajet neuf fige les pays qu'il traverse ; la géométrie ne se lit donc jamais en chemin.
-  if (voyage !== enCours && voyage.troncons.some((t) => !t.etapes) && (!enCours || voyage.destinationSiteId !== enCours.destinationSiteId) && !demi) {
-    const contree = await contreeDeLaCarte(supabase, carte);
-    if (contree) voyage = avecSesEtapes(voyage, contree.geometrie);
-  }
-
   // V3.2-226 — les imprévus de l'heure, tirés à graine fixe ; ceux qui retardent sont réglés ici, par le moteur.
-  const reglages = await readTableSettings(supabase, p.campaignId);
   const danger: RoadDanger = reglages === "not_found" ? "normal" : reglages.solo_road_danger;
   const graine = reglages === "not_found" || reglages.world_seed === 0 ? carte.map.world.seed : reglages.world_seed;
   const regime = (voyage.regime ?? null) as RegimeValues | null;
@@ -384,15 +412,40 @@ export async function preparerLaRoute(
   };
   // V4-88 — « en cachant le sel » se dit au départ ou en chemin ; la route s'en souvient jusqu'à la porte.
   if (passeEnDouce(text)) voyage = { ...voyage, enDouce: true };
-  const pas = avancerLaRoute({ ...voyage, imprevu: undefined, graine }, scene.time, { forcer, imprevu, facteurDeMarche, etape: (t, de, a, minutesCeJour) => relaisDEtape(relaisDe(t), t, de, a, minutesCeJour)?.km ?? null });
-  faits.push(...faitsImprevus, ...faitsDuPas(pas, noms).map(dire));
+  // V5-15 — forcer un passage fermé : la neige se marche, lentement ; la crue se nage, et le courant peut l'emporter.
+  const devant = enForce ? fermetureDevant(voyage.troncons[voyage.index]!, voyage.kmFaits, scene.time.day, saison) : null;
+  if (devant && devant.km - voyage.kmFaits < 0.05) {
+    const total = devant.genre === "crue" ? p.jetDeCompetence("athletics", "normal") : null;
+    if (total !== null && total < DD_DE_LA_CRUE) return { minutes: 60, voyage, faits: [...faits, imprevuDit(GUE_FORCE_FR.manque, `${GUE_FORCE_FR.manque} Athlétisme ${total} contre DD ${DD_DE_LA_CRUE}, raté : 1 h perdue.`)], lieu: null, epuisement: 0 };
+    if (total !== null) faits.push(imprevuDit(GUE_FORCE_FR.reussi, `${GUE_FORCE_FR.reussi} Athlétisme ${total} contre DD ${DD_DE_LA_CRUE}, réussi.`));
+    voyage = { ...voyage, kmFaits: devant.km + PASSE_KM };
+  }
+  const parti = voyage;
+  const pas = avancerLaRoute({ ...voyage, imprevu: undefined, graine }, scene.time, {
+    ferme: (t, km, a) => fermetureDevant(t, km, a.day, saison)?.km ?? null,
+    allure: (t, km, a) => allureDuTemps(t, km, a, saison),
+    forcer, imprevu, facteurDeMarche, etape: (t, de, a, minutesCeJour) => relaisDEtape(relaisDe(t), t, de, a, minutesCeJour)?.km ?? null });
+  faits.push(...faitsImprevus);
+  // Les gués passés sur la glace, tronçon après tronçon.
+  for (let k = parti.index; k <= pas.voyage.index; k++) {
+    const t = pas.voyage.troncons[k]!;
+    const [de, a] = [k === parti.index ? parti.kmFaits : 0, k === pas.voyage.index ? pas.voyage.kmFaits : t.km];
+    if (t.gues?.some((km) => km > de && km <= a && riviereGelee(t, km, pas.fin.day, saison))) faits.push(imprevuDit(GUE_GELE_FR));
+  }
+  if (pas.arret === "ferme") {
+    const genre = fermetureDevant(pas.voyage.troncons[pas.voyage.index]!, pas.voyage.kmFaits, pas.fin.day, saison)?.genre ?? "neige";
+    faits.push(imprevuDit(PASSAGE_FERME_FR[genre]), note(QUE_FAIRE_FR[genre]));
+    // Rien n'a bougé : l'horloge suit son cours, le personnage reste devant.
+    if (pas.minutes === 0) return { minutes: null, voyage: { ...pas.voyage }, faits, lieu: null, epuisement: 0 };
+  }
+  faits.push(...faitsDuPas(pas, noms).map(dire));
   pas.voyage = {
     ...pas.voyage,
     carnet: noterLaRoute(voyage.carnet ?? [], {
       jour: scene.time.day,
       minutes: pas.minutes,
       terrain: ((t) => (t && t.kind !== "sea" ? (t.terrain ?? "grassland") : null))(pas.voyage.troncons[pas.voyage.index]),
-      ...tempsDuCarnet(pas.voyage, scene.time.day, p.calendrier ?? CALENDRIER_SANS_SAISONS, reglages === "not_found" ? 0 : reglages.world_seed),
+      ...tempsDuCarnet(pas.voyage, scene.time.day, saison),
       ...(marque ? { marque } : {}),
     }),
   };

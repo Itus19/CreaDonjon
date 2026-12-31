@@ -59,7 +59,7 @@ Un lieu sans bloc `settlement` prend celui de sa ville (`part_of`). Une ville sa
 
 ### 3.4 Sur la route (V5-9)
 
-Un départ ou un nouveau cap lit une fois la géométrie de la carte et fige dans chaque tronçon les pays traversés (`etapes` : à partir de tel km, tel biome et tel climat). Le ciel, l'altitude et la contrée sont ceux de l'endroit : il gèle au col même si les deux villes sont douces. La graine reste celle de la ville la plus proche, et l'écart que l'histoire laisse à cette ville (froid du siècle, sécheresse) s'ajoute. Sans climat par cellule, c'est le climat de la ville la plus proche, comme avant.
+Un départ ou un nouveau cap lit une fois la géométrie de la carte et fige dans chaque tronçon les pays traversés (`etapes` : à partir de tel km, tel biome et tel climat). Le ciel, l'altitude et la contrée sont ceux de l'endroit : il gèle au col même si les deux villes sont douces. La graine reste celle de la ville la plus proche, et l'écart que l'histoire laisse à cette ville (froid du siècle, sécheresse) s'ajoute. Sans climat par cellule, c'est le climat de la ville la plus proche, comme avant. Depuis V5-15, le ciel glisse aussi d'une ville à l'autre sous les fronts du monde (§13).
 
 ## 4. La saison
 
@@ -80,7 +80,7 @@ Trois couches additionnées, toutes déterministes :
 2. **Les perturbations de quelques jours** : un bruit lisse sur le compteur absolu des jours (bruit de valeur à graine fixe, une période de trois à cinq jours), qui fait passer des fronts : plusieurs jours gris, puis une éclaircie. Graine : `deriveSeed(graine de la ville, "meteo")`.
 3. **La journée** : courbe de température (minimum avant l'aube, maximum vers 15 h), et un bruit à l'heure pour les averses, le brouillard du matin, l'orage de fin d'après-midi en été.
 
-Deux villes voisines ont pour l'instant des temps indépendants. Un temps partagé par région (province Azgaar) viendra avec le voyage, s'il se montre utile (règle des trois).
+Dans un monde importé avec ses vents, la couche 2 n'est plus tirée par ville : les mêmes fronts passent au-dessus de toutes (§13). Ailleurs, et dans une partie commencée avant V5-15, chaque ville garde son propre tirage.
 
 ### 5.2 La sortie
 
@@ -91,6 +91,7 @@ type Weather = {
   sky: "clear" | "hazy" | "cloudy" | "overcast";
   precipitation: "none" | "drizzle" | "rain" | "downpour" | "thunderstorm" | "snow" | "sleet" | "hail";
   wind: "calm" | "breeze" | "wind" | "gale";
+  windFrom?: "north" | "northeast" | …;  // d'où il vient (§13), absent sans vents sur la carte
   fog: boolean;
   temperatureC: number;            // arrondi au degré
   feel: "freezing" | "cold" | "cool" | "mild" | "warm" | "hot" | "scorching";
@@ -165,6 +166,25 @@ Ordre : ME-2, ME-3, ME-4, ME-5 donnent une météo vivante dès maintenant, avec
 
 | Question | Proposition |
 |---|---|
-| Temps partagé par région, pour qu'un voyage d'une ville à l'autre reste cohérent | Plus tard, avec le voyage ; graine par province Azgaar |
+| Temps partagé par région, pour qu'un voyage d'une ville à l'autre reste cohérent | **Réglé** (V5-15, §13) : des fronts qui glissent sur la carte |
 | La magie qui change le temps (sort *Contrôle du climat*) | Un forçage (§7) posé par le moteur quand le sort est lancé, avec sa durée |
 | Une météo propre à un donjon, une grotte | Exposition `indoor` sans bruit extérieur perçu ; à voir à l'usage |
+
+## 13. Les fronts du monde (V5-15, ADR 0225)
+
+1. **Un repère par ville.** `climate.front` d'un bloc `settlement` garde sa position en km, les vents de sa latitude, son versant et la graine du monde. Il est posé à l'import de la carte et à la naissance d'une partie (`src/core/worldgen/frontsDeLaCarte.ts`). C'est un fait de la carte, pas un temps qu'il fait. Sans lui, rien ne change : c'est ainsi qu'une partie commencée garde son ciel.
+2. **Le glissement** (`src/core/weather/front.ts`). Un même bruit couvre le monde et avance de 12 km à l'heure dans le sens du vent dominant, avec une légère dérive de côté pour qu'aucune ville ne reste toujours sur la même ligne du motif. Près d'une limite de vents, les deux se mêlent sur trois degrés de latitude. Il pleut autant qu'avant en plaine (12,5 % du temps contre 12,8 %, forêt tempérée).
+3. **Le versant.** Une chaîne de 400 m ou plus au-dessus du lieu, jusqu'à 150 km dans le vent, assèche l'air ; une pente qui monte derrière lui, à moins de 50 km, le mouille. Sur une année en forêt tempérée : 8 % du temps sous la pluie d'un côté, 18 % de l'autre.
+4. **La partie** mêle sa graine à celle du monde (`climatDeLaPartie`) : deux parties sur la même carte n'ont pas le même ciel.
+5. **La direction du vent** tourne d'au plus 55° autour du vent dominant. Le récit et l'en-tête disent d'où il vient.
+
+**Ce que la saison fait à la route** (`src/core/voyage/saisonDeLaRoute.ts`), en lectures, sans rien garder :
+
+| Obstacle | Quand | Ce qu'on peut faire |
+|---|---|---|
+| Col (on passe au-dessus de 1 200 m, puis on redescend) | la normale de saison y tombe sous −4 °C ; jamais s'il y gèle toute l'année, ni sans date au calendrier | attendre les beaux jours, passer ailleurs, forcer : trois fois plus lent |
+| Gué (un sentier coupe une rivière ; une route a son pont) | crue après de grosses pluies en trois jours | attendre, passer ailleurs, forcer : Athlétisme DD 13, 1 h perdue si c'est raté |
+| Rivière gelée | les huit derniers midis sous −6 °C en moyenne | elle se traverse à pied |
+| Mer | selon la force du vent et le cap | entre 0,6 et 1,5 fois la vitesse du SRD, à peu près égale en moyenne |
+
+Au départ et au changement de cap, l'itinéraire évite ce qui est fermé si le détour ne dépasse pas trois fois la durée ; sinon on le dit, et le personnage peut partir quand même. Une ville d'altitude n'est pas derrière un col. Tous ces seuils sont des choix maison.

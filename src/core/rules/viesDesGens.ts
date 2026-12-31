@@ -91,7 +91,7 @@ export function rencontrer(scene: SceneState, fiches: readonly (FicheDeCondition
         faits: [],
       };
       // V4-301 : ce qu'elle tient, réglé comme elle l'avait réglé avant la rencontre.
-      const { gestion } = gererJusqua(vie, { depuis: saison, jusqua: saison, psyche: psycheDeLaVie(vie), ville: villeDesFonctions(life.settlement), marche: null, commerce: null, convoites: [] });
+      const { gestion } = gererJusqua(vie, { depuis: saison, jusqua: saison, psyche: psycheDeLaVie(vie), ville: villeDesFonctions(life.settlement), marche: null, commerce: null, convoites: [], page: life.settlement });
       return [gestion ? { ...vie, gestion } : vie];
     });
   return nouvelles.length === 0 ? scene : { ...scene, vies: { ...vies, gens: dansLesPlafonds([...vies.gens, ...nouvelles], ville) } };
@@ -258,8 +258,8 @@ export function avancerLesVies(scene: SceneState, p: { ville: string; settlement
     const { vie: vecue, fil } = avancerUneVie(v, { settlement: p.settlement, maux, quand: p.quand, avecLePersonnage: suivis.has(v.id) });
     if (!fil) return vecue;
     // Le commerce d'en face se règle avec celui du personnage (`tenir.ts`), pas deux fois.
-    const g = commerce && commerce.voisinId === v.id ? null : gererJusqua(vecue, { depuis: v.depuis, jusqua: p.quand, psyche: psycheDeLaVie(v), ville: lieu, marche: p.marche ?? null, commerce: commerce?.vu ?? null, convoites: murs.filter((t) => !t.offre && !offres.has(t.fonction.id)).map((t) => t.fonction.id) });
-    const vie: VieSuivie = g ? { ...vecue, gestion: g.gestion ?? undefined, faits: garderLesFaits([...vecue.faits, ...g.faits.map((f) => ({ ...f, dit: false }))]) } : vecue;
+    const g = commerce && commerce.voisinId === v.id ? null : gererJusqua(vecue, { depuis: v.depuis, jusqua: p.quand, psyche: psycheDeLaVie(v), ville: lieu, page: p.settlement, marche: p.marche ?? null, commerce: commerce?.vu ?? null, convoites: murs.filter((t) => !t.offre && !offres.has(t.fonction.id)).map((t) => t.fonction.id) });
+    const vie: VieSuivie = g ? { ...vecue, ...(g.ruinee ? { depart: { ...vecue.depart, bourse: Math.max(0, vecue.depart.bourse - 1) } } : {}), gestion: g.gestion ?? undefined, faits: garderLesFaits([...vecue.faits, ...g.faits.map((f) => ({ ...f, dit: false }))]) } : vecue;
     const voulu = g?.veut ? murs.find((t) => t.fonction.id === g.veut) : undefined;
     if (voulu) offres.set(voulu.fonction.id, { nom: nomDeLaVie(v).slice(0, 160), cp: Math.max(1, Math.round(prixDeRevente({ ...voulu, duCp: 0 }, lieu) * PRIME_D_UNE_OFFRE)), jusqua: p.quand + SAISONS_D_UNE_OFFRE });
     // Les gestes et la mort en jeu comptent déjà dans le départ ; un fait par genre suffit à raconter une absence.

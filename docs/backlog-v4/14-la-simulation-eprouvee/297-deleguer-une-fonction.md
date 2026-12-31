@@ -34,4 +34,4 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Choix maison.** Qui gère garde un dixième de ce qui rentre ; un tiers des gens environ se laisse tenter ; un tiers a de l'ambition ; étendre rapporte 15 % de plus à qui excelle, et perd de l'argent sinon ; épargner coûte 20 % de moins et lasse la personne.
 
-**Limites.** Aucune lettre pendant l'absence : les comptes se rendent au retour, quand la ville se rattrape. Qui se croit débarrassé d'un personnage « cru mort » n'agit pas plus tôt. Les intendants des PNJ sont calculés et testés, mais c'est V4-301 qui les fera agir en ville. Pas encore joué dans une vraie partie.
+**Limites.** Aucune lettre pendant l'absence : les comptes se rendent au retour, quand la ville se rattrape. Qui se croit débarrassé d'un personnage « cru mort » n'agit pas plus tôt. Les intendances des PNJ agissent en ville depuis V4-364, par les torts qu'elles font. Pas encore joué dans une vraie partie.

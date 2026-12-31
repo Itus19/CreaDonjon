@@ -34,4 +34,4 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Choix maison.** Une personne riche rachète une maison une saison sur douze ; une offre dépasse d'un cinquième le prix de revente ; le regard des autres pèse un tiers de l'argent ; une ruine est un tort « notable ».
 
-**Limites.** Les loyers d'un PNJ ne changent pas le loyer que paie le personnage : son logis suit le prix du quartier. Les fiefs et les États (le seigneur voisin qui convoite, les intendants des seigneurs) vont avec les personnes qui pèsent, V4-364. Aucun PNJ ne tient encore de troupeau.
+**Limites.** Les loyers d'un PNJ ne changent pas le loyer que paie le personnage : son logis suit le prix du quartier. Les fiefs et les États (le seigneur voisin qui convoite, les intendants des seigneurs) et les troupeaux des PNJ sont venus avec V4-364.

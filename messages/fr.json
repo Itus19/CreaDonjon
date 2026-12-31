@@ -2994,6 +2994,16 @@
         "wind": "vent soutenu",
         "gale": "tempête"
       },
+      "venu": {
+        "north": "du nord",
+        "northeast": "du nord-est",
+        "east": "de l'est",
+        "southeast": "du sud-est",
+        "south": "du sud",
+        "southwest": "du sud-ouest",
+        "west": "de l'ouest",
+        "northwest": "du nord-ouest"
+      },
       "saison": {
         "winter": "hiver",
         "spring": "printemps",

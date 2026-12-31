@@ -6,6 +6,7 @@ import type { CatalogueDeCompetences } from "@/src/core/rules/competences";
 import type { JeuDeNaissance } from "@/src/core/rules/naitre";
 import { zGiftBlockData, zOriginBlockData } from "@/src/core/schemas/rule-blocks/birthBlocks";
 import { zSkillBlockData, zSpeciesTraitsBlockData } from "@/src/core/schemas/rule-blocks/blocks";
+import { zRuleResourcesBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { fichesSansClasses } from "@/src/server/services/jeuSansClasses";
 import { retenir, type EnMemoire } from "@/src/server/services/memoireDesRegles";
 import { resolveEntryBlocksInRulesetBatch, walkRulesetChain } from "@/src/server/services/rules";
@@ -52,7 +53,11 @@ async function lire(supabase: TypedClient, rulesetId: string, chaine: Awaited<Re
         return bloc.success ? [{ ...(bloc.data as z.infer<S> & object), key, name: r.name ?? key }] : [];
       })
       .sort((a, b) => a.name.localeCompare(b.name, "fr"));
-  const competences = fiches("skill", zSkillBlockData);
+  // V5-30 : la réserve de magie est une ressource ordinaire, déclarée sur la fiche de la compétence qui canalise.
+  const competences = fiches("skill", zSkillBlockData).map((c) => {
+    const bloc = c.roles?.includes("channeling") ? zRuleResourcesBlockData.safeParse(resolues.get(c.key)?.blocksByType.get("resources")) : null;
+    return bloc?.success ? { ...c, resources: bloc.data.resources } : c;
+  });
   // V5-52 : une espèce retouchée se lit résolue ; la fiche officielle ne porte pas les dons que ce ruleset lui donne.
   const donsDesEspeces: Record<string, string[]> = {};
   for (const key of cles.species) {
