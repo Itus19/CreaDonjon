@@ -1,4 +1,4 @@
-import type { RuntimeState } from "../schemas/runtimeState";
+import type { PratiqueGardee } from "../schemas/runtimeState";
 
 /**
  * V5-20 (`specs/regles-sans-classes.md` §2.2 et §3.1, ADR 0221) — la pratique :
@@ -7,7 +7,16 @@ import type { RuntimeState } from "../schemas/runtimeState";
  */
 
 /** Ce qu'une entité garde de sa pratique : ses heures, et celles déjà comptées dans la journée en cours. */
-export type PratiqueGardee = NonNullable<RuntimeState["practice"]>;
+export type { PratiqueGardee };
+
+/** La clé de pratique d'une langue du monde ; elle ne vient d'aucune fiche du ruleset. */
+const LANGUE = "language:";
+export const cleDeLangue = (parler: string): string => `${LANGUE}${parler}`;
+export const langueDeLaCle = (cle: string): string | null => (cle.startsWith(LANGUE) ? cle.slice(LANGUE.length) : null);
+/** Les heures de chaque langue, sous la clé de la langue. */
+export const heuresDesLangues = (heures: Readonly<Record<string, number>>): Record<string, number> => Object.fromEntries(Object.entries(heures).flatMap(([k, h]) => (langueDeLaCle(k) !== null ? [[langueDeLaCle(k)!, h]] : [])));
+/** La famille des langues, pour les dons qui aident à les apprendre. */
+export const FAMILLE_DES_LANGUES = "langues";
 
 export const HEURES_PAR_JOUR = 8;
 /** La part des heures créditées qui va à la compétence de fond. */

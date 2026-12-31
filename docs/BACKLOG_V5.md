@@ -60,8 +60,8 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-25](backlog-v5/04-les-regles-sans-classes/25-naitre-dons-tares-origine-foyer.md) | ☑ | Opus | sans | Naître : dons, tares, origine et foyer, dans le noyau | V4-437 |
 | [V5-26](backlog-v5/04-les-regles-sans-classes/26-l-ecran-de-creation.md) | ☐ | Fable, puis Sonnet | sans | L'écran de création d'un personnage sans classe | V4-438 |
 | [V5-27](backlog-v5/04-les-regles-sans-classes/27-la-fiche-a-l-ecran.md) | ☐ | Fable, puis Sonnet | sans | La fiche de personnage sans classe, à l'écran | V4-439 |
-| [V5-28](backlog-v5/04-les-regles-sans-classes/28-les-ages-de-la-vie.md) | ☐ | Opus | sans | Les âges de la vie et le jet de vieillesse | V4-440 |
-| [V5-29](backlog-v5/04-les-regles-sans-classes/29-s-entrainer.md) | ☐ | Opus | sans | S'entraîner : un geste long, un maître, un livre | V4-441 |
+| [V5-28](backlog-v5/04-les-regles-sans-classes/28-les-ages-de-la-vie.md) | ☑ | Opus | sans | Les âges de la vie et le jet de vieillesse | V4-440 |
+| [V5-29](backlog-v5/04-les-regles-sans-classes/29-s-entrainer.md) | ☑ | Opus | sans | S'entraîner : un geste long, un maître, un livre | V4-441 |
 | [V5-30](backlog-v5/04-les-regles-sans-classes/30-les-points-de-magie.md) | ☐ | Opus | sans | Les points de magie : la Canalisation et sa réserve | V4-442 |
 | [V5-31](backlog-v5/04-les-regles-sans-classes/31-composer-un-sort.md) | ☐ | Opus | sans | Composer un sort : intention, élément, réglages | V4-443 |
 | [V5-32](backlog-v5/04-les-regles-sans-classes/32-decouvrir-nommer-affiner.md) | ☐ | Opus | sans | Les recettes : découvrir, nommer, affiner, enseigner | V4-444 |
@@ -80,7 +80,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-45](backlog-v5/04-les-regles-sans-classes/45-les-creatures-uniques.md) | ☐ | Opus | sans | Les créatures uniques : une grammaire de corps | V4-457 |
 | [V5-46](backlog-v5/04-les-regles-sans-classes/46-les-creatures-vivent-dans-le-monde.md) | ☐ | Opus | sans | Les créatures apprennent, naissent quelque part et se découvrent | V4-458 |
 | [V5-47](backlog-v5/04-les-regles-sans-classes/47-les-pnj-sans-classe.md) | ☐ | Opus | sans | Les PNJ dans les règles sans classes | V4-459 |
-| [V5-48](backlog-v5/04-les-regles-sans-classes/48-les-langues-en-competences.md) | ☐ | Opus | sans | Les langues comme compétences | V4-460 |
+| [V5-48](backlog-v5/04-les-regles-sans-classes/48-les-langues-en-competences.md) | ☑ | Opus | sans | Les langues comme compétences | V4-460 |
 | [V5-49](backlog-v5/04-les-regles-sans-classes/49-l-entretien-des-esquisses-de-fiches.md) | ☐ | Fable | sans | Montrer les fiches du ruleset à l'auteur, famille par famille | V4-461 |
 | [V5-50](backlog-v5/04-les-regles-sans-classes/50-le-solo-joue-les-regles-sans-classes.md) | ☐ | Opus | sans | Une partie solo entière avec les règles sans classes | V4-462 |
 | [V5-51](backlog-v5/04-les-regles-sans-classes/51-prerequis-en-competences-et-harmonisation.md) | ☐ | Opus | sans | Les prérequis d'un objet passent aux compétences | V4-413 |

@@ -1,7 +1,9 @@
 import { SeededRng } from "../../dice/rng";
-import type { EspeceDePeuple } from "../longevite";
+import { SANS_AGE, type EspeceDePeuple } from "../longevite";
 import { deriveSeed } from "../seed";
 import type { AbstractWorld } from "../world";
+
+export { SANS_AGE };
 
 /**
  * L'espèce de chaque peuple d'un monde qui naît d'une carte (V4-41, V4-419) :
@@ -82,8 +84,6 @@ export function tirerLesEspeces(peuples: readonly PeupleDeCarte[], cles: readonl
   }));
 }
 
-/** V4-419 — « sans âge » : le plus long que l'histoire sache porter sans s'arrêter (mesuré, `specs/histoire-du-monde.md` §22). */
-export const SANS_AGE = 10_000;
 export const VIE_MINIMALE = 20;
 /** Une vie écourtée n'avance jamais l'âge adulte au-dessous de celui-ci. */
 const ADULTE_AU_PLUS_TOT = 18;

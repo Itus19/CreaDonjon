@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { gageDuJour } from "@/src/core/economie/services";
 import { servicesDeLaScene } from "@/src/core/economie/servicesDeLaScene";
 import { canCastSpell } from "@/src/core/rules/castableSpells";
-import { comprisIci, groupeDeLaLangue, joursDeLaLangue, langueDUnInterprete, langueEntreSoi, languesAChoisir, languesConnues, languesDeDepart, languesDIciAApprendre, languesTenues, langueNommee, paroleDesLangues, traducteurDe, villeDite } from "@/src/core/rules/langues";
+import { comprisIci, groupeDeLaLangue, joursDeLaLangue, langueDUnInterprete, langueEntreSoi, languesAChoisir, languesConnues, languesDeDepart, languesDIciAApprendre, languesTenues, langueNommee, niveauxDesLangues, paroleDesLangues, traducteurDe, villeDite } from "@/src/core/rules/langues";
 import { estUneLangueAjoutee } from "@/src/core/rules/languesDesRegles";
 import { npcNomme } from "@/src/core/ai/npcAddressed";
 import { figurantDeSecours } from "@/src/core/generators/figurantDeSecours";
@@ -40,7 +40,7 @@ import { readGameSeed } from "@/src/server/services/tableSettings";
 import type { Database } from "@/src/types/database";
 
 type TypedClient = SupabaseClient<Database>;
-type Fiche = Pick<CharacterActionContext, "sheet" | "spellcastingData" | "languages" | "speciesKey">;
+type Fiche = Pick<CharacterActionContext, "sheet" | "spellcastingData" | "languages" | "speciesKey"> & Partial<Pick<CharacterActionContext, "competences">>;
 const VILLES_NOTEES = 80;
 type Suite = { scene: SceneState; faits: string[]; repondu: boolean };
 
@@ -62,12 +62,11 @@ const note = (texte: string): string => dire({ sorte: "note", texte });
 async function selonLaFiche(supabase: TypedClient, campaignId: string, l: LanguesDuPersonnage, fiche: Fiche): Promise<LanguesDuPersonnage> {
   const lance = (sort: string) => canCastSpell(fiche.spellcastingData?.known, fiche.sheet.grantedSpells, sort);
   const sort = lance("tongues") ? ("speaks" as const) : lance("comprehend-languages") ? ("understands" as const) : undefined;
-  const { sort: _avant, ajoutees: _avant2, ...reste } = l;
-  void _avant;
-  void _avant2;
+  const { sort: _avant, ajoutees: _avant2, heures: _avant3, ...reste } = l;
+  void [_avant, _avant2, _avant3];
   const regles = (fiche.languages ?? []).filter((x) => x !== "common").slice(0, 20);
   const ajoutees = regles.some(estUneLangueAjoutee) ? (await languesDeLaCampagne(supabase, campaignId)).filter((x) => estUneLangueAjoutee(x.key) && regles.includes(x.key)).map(({ key, name }) => ({ key, name })) : [];
-  return { ...reste, regles, ...(ajoutees.length > 0 ? { ajoutees } : {}), ...(sort ? { sort } : {}) };
+  return { ...reste, regles, ...(ajoutees.length > 0 ? { ajoutees } : {}), ...(sort ? { sort } : {}), ...(fiche.competences ? { heures: fiche.competences.langues ?? {} } : {}) };
 }
 
 export async function vivreSesLangues(supabase: TypedClient, p: QuiJoue & { scene: SceneState; fiche: Fiche; texte: string }): Promise<Suite> {
@@ -264,6 +263,7 @@ export async function lireTesLangues(supabase: TypedClient, p: { campaignId: str
   return lignesDesLangues({
     connues: languesConnues(scene, pc) ?? [],
     aChoisir: languesAChoisir(l, page),
+    niveaux: niveauxDesLangues(scene, pc) ?? undefined,
     ici: {
       nom: (await listEntitiesByIds(supabase, [cityId]))[0]?.name ?? "Ici",
       langue: languePublique(page),
