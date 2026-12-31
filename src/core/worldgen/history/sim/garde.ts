@@ -1,3 +1,4 @@
+import { paieLePoste } from "./coffres";
 import type { WorldSimState } from "./etat";
 import { gardeDesMaisons } from "./maisons";
 
@@ -19,16 +20,21 @@ export function misere(state: WorldSimState, i: number): number {
   return borner(borner(1 - state.economie.richesse[i]) + (state.recoltes.famineDebut[i] !== null ? POIDS_DE_LA_FAMINE : 0));
 }
 
-/** La garde que tient l'État `e` (−1 : aucun), de 0 à 1 : sa stabilité, moindre quand un trésor vide paie mal ses soldats. */
+/** La garde que tient l'État `e` (−1 : aucun), de 0 à 1 : sa stabilité, moindre quand un trésor vide paie mal ses soldats, ou quand il a choisi de payer autre chose (V4-341). */
 export function gardeDeLEtat(state: WorldSimState, e: number): number {
   if (e < 0) return GARDE_VILLE_LIBRE;
-  return borner(state.states[e].stabilite) * (state.economie.tresor[e] < 0 ? GARDE_SANS_SOLDE : 1);
+  return borner(state.states[e].stabilite) * ((paieLePoste(state, e, "guard") ?? state.economie.tresor[e] >= 0) ? 1 : GARDE_SANS_SOLDE);
 }
 
 /** La garde d'une ville : celle de son État maître. */
 export const garde = (state: WorldSimState, i: number): number => gardeDeLEtat(state, state.politique.maitre[i]);
 
+/** V4-341 — des routes tenues : ce qu'un État qui paie ses ponts et ses relais ajoute à la garde de ses liens. */
+const ROUTES_TENUES = 0.1;
+const tenue = (state: WorldSimState, i: number): number => (paieLePoste(state, state.politique.maitre[i], "roads") ? ROUTES_TENUES : 0);
+
 /** La garde d'un lien : la moyenne de ses deux bouts, où la maison d'un ordre ou d'une confrérie compte (V4-279). */
 export function gardeDuLien(state: WorldSimState, i: number, j: number): number {
-  return (gardeDesMaisons(state, i, garde(state, i)) + gardeDesMaisons(state, j, garde(state, j))) / 2;
+  const g = (gardeDesMaisons(state, i, garde(state, i)) + gardeDesMaisons(state, j, garde(state, j))) / 2;
+  return state.finances === undefined ? g : borner(g + (tenue(state, i) + tenue(state, j)) / 2);
 }

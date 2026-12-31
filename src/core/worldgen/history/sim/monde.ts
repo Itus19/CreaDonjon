@@ -1,3 +1,4 @@
+import type { CranDeFinances } from "../../finances";
 import type { ReglageDeLOmbre } from "../../envers";
 import type { CranDeDiplomatie } from "../../pactes";
 import type { CranDeGuilde } from "../../guilde";
@@ -66,6 +67,8 @@ export interface MondeSim {
   diplomatie?: CranDeDiplomatie;
   /** V4-338 — le réglage de l'envers des lois ; absent : simple. */
   ombre?: ReglageDeLOmbre;
+  /** V4-341 — le réglage des finances ; absent : simple. */
+  finances?: CranDeFinances;
   /** V4-328 — le réglage du monde ; absent : simple, la parenté ne se lit pas. */
   parente?: ReglageDeParente;
   /** V4-332 — le réglage du monde ; absent : simple, le travail ne se lit pas. */
@@ -379,6 +382,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     ...(world.politique ? { politique: world.politique } : {}),
     ...(world.diplomatie ? { diplomatie: world.diplomatie } : {}),
     ...(world.ombre ? { ombre: world.ombre } : {}),
+    ...(world.finances ? { finances: world.finances } : {}),
     ...(world.parente ? { parente: world.parente } : {}),
     ...(world.travail ? { travail: world.travail } : {}),
     ...(world.savoirs ? { savoirs: world.savoirs } : {}),

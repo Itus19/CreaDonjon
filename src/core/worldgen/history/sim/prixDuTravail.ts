@@ -1,7 +1,7 @@
 import { formeDeSociete } from "../../groupes";
 import { empriseDe } from "../../regimeAxes";
 import { ECART_DU_PRIX, facteurDuPrixDuTravail, regimeDeTravail, SECTEURS } from "../../travail";
-import { formeLueDansLHistoire } from "./contestations";
+import { formeLueDansLHistoire } from "./formeLue";
 import type { WorldSimState } from "./etat";
 import type { MondeSim } from "./monde";
 import { brasDe, villeDuTravailDeLHistoire } from "./travail";

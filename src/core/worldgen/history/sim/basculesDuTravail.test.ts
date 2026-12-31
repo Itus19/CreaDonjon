@@ -7,7 +7,7 @@ import type { HistoryEvent } from "../simulate";
 import { chronicleToTimelineEntries } from "../timeline";
 import { simulateHistory } from "../simulate";
 import { PAS_DU_TRAVAIL, stepTravail } from "./basculesDuTravail";
-import { formeLueDansLHistoire } from "./contestations";
+import { formeLueDansLHistoire } from "./formeLue";
 import type { WorldSimState } from "./etat";
 import { runSimulation } from "./pas";
 import { poser } from "./reponses";

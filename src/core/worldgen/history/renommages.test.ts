@@ -12,6 +12,7 @@ import { langueDuLieu } from "../../rules/sceneLife";
 import type { SceneState } from "../../rules/scene";
 import { SeededRng } from "../../dice/rng";
 import { languesDesEtats, languesDuMonde } from "../langue";
+import { deriveSeed } from "../seed";
 import type { AbstractWorld } from "../world";
 
 /** Le grand monde, avec un peuple par État : les conquêtes y changent la langue du maître. */
@@ -26,7 +27,8 @@ function mondeAuxPeuples(): AbstractWorld {
 }
 
 describe("les noms de l'histoire, dans la langue de chaque peuple (V4-37)", () => {
-  const world = mondeAuxPeuples();
+  // Une ville renommée est rare, et trois mondes sur dix n'en ont aucune : la graine en donne quatre.
+  const world = { ...mondeAuxPeuples(), seed: deriveSeed(grandMonde().seed, "noms", 1) };
   const c = simulateHistory(world, { years: 1_000 });
   const anciens = c.summary!.oldNames!;
 

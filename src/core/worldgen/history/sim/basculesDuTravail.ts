@@ -1,7 +1,7 @@
 import { formeDeSociete } from "../../groupes";
 import { changementDuTravail, regimeDeTravail, SECTEURS, type Bras, type CauseDuTravail, type RegimeDeTravail, type VilleDuTravail } from "../../travail";
 import type { HistoryEvent } from "../simulate";
-import { formeLueDansLHistoire } from "./contestations";
+import { formeLueDansLHistoire } from "./formeLue";
 import type { WorldSimState } from "./etat";
 import type { Cause } from "./journal";
 import type { MondeSim } from "./monde";

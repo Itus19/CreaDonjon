@@ -288,7 +288,8 @@ export function stepVice(state: WorldSimState, year: number, graine: number, mon
   }
 
   for (let e = premier; e < S; e += PERIODE) {
-    if (!vit(state, e) || t.villes[e] === 0) {
+    // Un État né d'une bande cette année n'est pas encore dans les comptes de l'économie : sans villes connues, il n'a pas de recette (elle valait `NaN`, et son trésor aussi, pour toujours).
+    if (!vit(state, e) || !(t.villes[e] > 0)) {
       finirLaCrise(state, v, e, year, monde, emit);
       continue;
     }

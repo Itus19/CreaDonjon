@@ -5,7 +5,7 @@ import { regimeDepuisRangs } from "../../regimeAxes";
 import { CLES_DE_TRACES } from "../../reponses";
 import { CLES_D_INSTITUTIONS, INSTITUTIONS_MAX, ORIGINES_D_INSTITUTION, type StatutDeGuilde } from "../../societe";
 import type { HistoryEvent } from "../simulate";
-import { formeLueDansLHistoire } from "./contestations";
+import { formeLueDansLHistoire } from "./formeLue";
 import { autour, relireLesVoisinages, type CorpsSim } from "./corps";
 import type { WorldSimState } from "./etat";
 import { eventId, idOf, type Cause, type SimEvent } from "./journal";

@@ -97,8 +97,8 @@ export function stepBandes(state: WorldSimState, year: number, graine: number, c
     else vivre(state, b, year, graine, c);
   }
   for (let r = 0; r < c.monde.regionVilles.length && armees() < BANDES_MAX; r++) naissance(state, year, graine, r, c);
-  // V4-338 : une ville sur dix chaque année, avec la chance de dix ans.
-  if (state.envers && armees() < BANDES_MAX) for (let i = year % PAS_DES_FUITES; i < c.monde.siteIds.length; i += PAS_DES_FUITES) if (fuir(state, year, graine, i, c)) break;
+  // V4-338 : une ville sur dix chaque année, avec la chance de dix ans. Une histoire peut commencer avant l'an zéro : le reste y serait négatif.
+  if (state.envers && armees() < BANDES_MAX) for (let i = ((year % PAS_DES_FUITES) + PAS_DES_FUITES) % PAS_DES_FUITES; i < c.monde.siteIds.length; i += PAS_DES_FUITES) if (fuir(state, year, graine, i, c)) break;
   if (state.regimes) naitreSansVille(state, year, graine, c);
 }
 
