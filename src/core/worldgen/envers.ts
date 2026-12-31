@@ -91,6 +91,8 @@ export interface VilleDeLEnvers {
   contrebandiers: boolean;
   /** V4-345 : les savoirs que son État ou une guilde y garde (`estGarde`). Absent dans l'histoire et au réglage `savoirs` simple. */
   gardes?: readonly string[];
+  /** V4-387 : la parenté vit ici, et une limite des naissances y cache des enfants. */
+  foyers?: boolean;
   /** V4-338 : un village de fugitifs vit sur un de ses chemins. */
   fugitifs?: boolean;
   port: boolean;
@@ -108,6 +110,9 @@ const oppositionInterdite = (v: VilleDeLEnvers): boolean =>
 
 /** Un peuple à qui l'on refuse un droit d'appartenance (`droitsDe`, §2.6). */
 const peuplesEcartes = (v: VilleDeLEnvers): boolean => v.traces.has("persecution") || v.regime?.belonging === "blood" || v.regime?.belonging === "species";
+
+/** V4-387 — ce n'est pas une pratique du §1.4 : un enfant de plus que la loi n'en permet. */
+export const ENFANTS_CACHES = "extra_child";
 
 /** Tout ce que cette ville interdit, dans l'ordre de `GENRES_D_INTERDIT`. */
 export function interditsDe(v: VilleDeLEnvers): Interdit[] {
@@ -127,6 +132,7 @@ export function interditsDe(v: VilleDeLEnvers): Interdit[] {
   else if (v.magiePunie) ajouter("magic", "public");
   for (const p of v.punies) ajouter("custom", p.pratique);
   for (const d of v.denrees) if (d.politique === "licensed") ajouter("custom", `trade_${d.famille}`, d.ans);
+  if (v.foyers && v.traces.has("birth_law")) ajouter("custom", ENFANTS_CACHES, depuis("birth_law"));
   if (v.unionsPunies) ajouter("union", "beyond_custom");
   if (v.traces.has("one_spouse")) ajouter("union", "second", depuis("one_spouse"));
   if (v.usages?.acceptance === "repressed") ajouter("love", "same_gender");
@@ -159,6 +165,8 @@ const PENCHANTS = {
   second: { base: 0.2, poids: { couple: -0.8, piety: 0.2 } },
   // V4-345 : on veut d'un savoir gardé là où l'on aime apprendre, le neuf et le commerce.
   guarded: { base: 0.1, poids: { knowledge: -0.4, novelty: -0.3, commerce: -0.2 } },
+  // V4-387 : on garde un enfant de plus là où la famille compte et où l'on tient à sa liberté.
+  extra_child: { base: 0, poids: { kinship: -0.4, freedom: -0.3, piety: -0.2 } },
   bondage: { base: 0, poids: { freedom: -0.6, mutual_aid: -0.3, rank: 0.3 } },
   sentence: { base: 0.3, poids: { freedom: -0.4, mutual_aid: -0.2, law: 0.3 } },
   debt: { base: 0.2, poids: { mutual_aid: -0.4, oath: 0.4, commerce: 0.2 } },
@@ -192,7 +200,7 @@ export function demandeDeLInterdit(v: VilleDeLEnvers, i: Pick<Interdit, "genre" 
       return demandeDuPenchant(v, "magic");
     case "custom": {
       const punie = v.punies.find((p) => p.pratique === i.cle);
-      return punie ? DEMANDE_DU_CRAN[punie.sansLaLoi] : i.cle.startsWith("trade_") ? demandeDuPenchant(v, "trade") : 0;
+      return punie ? DEMANDE_DU_CRAN[punie.sansLaLoi] : i.cle.startsWith("trade_") ? demandeDuPenchant(v, "trade") : i.cle === ENFANTS_CACHES ? demandeDuPenchant(v, "extra_child") : 0;
     }
     case "faith":
     case "current":
@@ -222,7 +230,7 @@ function loiDeLInterdit(v: VilleDeLEnvers, i: Pick<Interdit, "genre" | "cle">): 
     case "magic":
       return { sorte: "trace", trace: "magic_ban" };
     case "custom":
-      return i.cle.startsWith("trade_") ? { sorte: "edict", politique: "licensed", famille: i.cle.slice("trade_".length) as FamilleDeDenree } : null;
+      return i.cle === ENFANTS_CACHES ? { sorte: "trace", trace: "birth_law" } : i.cle.startsWith("trade_") ? { sorte: "edict", politique: "licensed", famille: i.cle.slice("trade_".length) as FamilleDeDenree } : null;
     case "union":
       return i.cle === "second" ? { sorte: "trace", trace: "one_spouse" } : null;
     case "dissent":

@@ -37,7 +37,7 @@ export const regimeDe = (state: WorldSimState, e: number): Regime | null => {
 };
 
 /** De −1 à 1, comme `villeDeLHistoire` la lit. */
-const empriseIci = (state: WorldSimState, i: number, e: number): number => (e < 0 ? 0 : 2 * poigneDe(state.moeurs?.villes[i * NB_AXES + LIBERTE] ?? 0, state.states[e]!.stabilite) - 1);
+export const empriseIci = (state: WorldSimState, i: number, e: number): number => (e < 0 ? 0 : 2 * poigneDe(state.moeurs?.villes[i * NB_AXES + LIBERTE] ?? 0, state.states[e]!.stabilite) - 1);
 
 /**
  * Ici, on n'a aucune voie légale pour s'opposer, sous une emprise qui surveille

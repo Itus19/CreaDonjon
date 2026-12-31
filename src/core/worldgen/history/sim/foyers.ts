@@ -15,9 +15,11 @@ export interface FoyersSim {
   sansAttaches: number[];
   /** Ce que les partages ont ôté à la part « qui possède », de génération en génération (0 à 0,5). */
   morcele: number[];
+  /** V4-387 — la part des filles qui manquent à la génération qui grandit : elle pèsera sur la suivante. Absent d'un instantané écrit avant. */
+  filles?: number[];
 }
 
-export const foyersInitiaux = (n: number): FoyersSim => ({ naissances: new Array<number>(n).fill(1), sansAttaches: new Array<number>(n).fill(0), morcele: new Array<number>(n).fill(0) });
+export const foyersInitiaux = (n: number): FoyersSim => ({ naissances: new Array<number>(n).fill(1), sansAttaches: new Array<number>(n).fill(0), morcele: new Array<number>(n).fill(0), filles: new Array<number>(n).fill(0) });
 
 type AvecFoyers = { foyers?: FoyersSim };
 export const naissancesDesFoyers = (state: AvecFoyers, i: number): number => state.foyers?.naissances[i] ?? 1;
