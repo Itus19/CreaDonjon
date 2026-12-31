@@ -910,7 +910,7 @@ export async function assembleResolvedRuleset(
   // V5-22 : sans classe, les techniques que ses compétences ont atteintes ; la plus haute d'abord, elle porte la règle.
   const techniques = new Map<string, TechniqueAtteinte[]>();
   // V5-25 : un don est une aptitude de plus. Ceux de l'espèce ne se paient pas, et se lisent sur sa fiche.
-  const dons = naissance ? donsPortes(naissance.dons, [...[parentSpecies, speciesEntry].flatMap((e) => e?.speciesTraits?.gifts ?? []).map((key) => ({ key })), ...(selection.dons ?? [])]) : [];
+  const dons = naissance ? donsPortes(naissance.dons, [...[lineageOf?.key, selection.species].flatMap((cle) => (cle ? (naissance.donsDesEspeces[cle] ?? []) : [])).map((key) => ({ key })), ...(selection.dons ?? [])]) : [];
   for (const { don } of dons) extraFeatureKeys.set(don.key, `gift:${don.key}`);
   if (competences && selection.heures) {
     for (const t of techniquesAtteintes(competences, lecteurDeCompetences(competences, selection.heures, lectureSousDons(dons)))) techniques.set(t.feature, [...(techniques.get(t.feature) ?? []), t].sort((a, b) => b.classLevel - a.classLevel));

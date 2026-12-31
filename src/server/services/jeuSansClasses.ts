@@ -13,14 +13,15 @@ type Maillon = { rulesetId: string; isOfficialBase: boolean };
  * aucune classe : il progresse par la pratique. Le critère du profil
  * `sans_classes` (`rules/profil.ts`), lu sans passer par `rules.ts`, qui en a
  * besoin pour lire un bloc de créature. Rend les clés des fiches ajoutées
- * (compétences, et depuis V5-25 dons et origines), ou `null`.
+ * (compétences, et depuis V5-25 dons et origines) et celles des espèces dont il
+ * retouche les traits, ou `null`.
  *
  * `chaine` : celle du ruleset, déjà lue sous la RLS de l'appelant ; vide pour
  * qui ne peut pas le lire, qui n'atteint alors pas la mémoire partagée.
  * Coût (docs/QUOTAS.md) : rien pour une base officielle ; pour une variante,
  * ses surcharges et ses classes, une fois toutes les cinq minutes.
  */
-export type FichesSansClasses = Record<"skill" | "gift" | "origin", string[]>;
+export type FichesSansClasses = Record<"skill" | "gift" | "origin" | "species", string[]>;
 const parRuleset = new Map<string, EnMemoire<FichesSansClasses | null>>();
 export async function fichesSansClasses(supabase: TypedClient, chaine: readonly Maillon[]): Promise<FichesSansClasses | null> {
   const [feuille] = chaine;
@@ -34,7 +35,13 @@ export const oublierLesJeuxSansClasses = (): void => parRuleset.clear();
 async function lire(supabase: TypedClient, chaine: readonly Maillon[]): Promise<FichesSansClasses | null> {
   const surcharges = await listOverridesForRulesets(supabase, chaine.filter((l) => !l.isOfficialBase).map((l) => l.rulesetId));
   const ajoutees = (type: string) => surcharges.flatMap((o) => (o.action === "add_entry" && zAddEntryPayload.safeParse(o.payload).data?.entry_type === type ? [o.entry_key] : []));
-  const fiches: FichesSansClasses = { skill: [...new Set(ajoutees("skill"))], gift: [...new Set(ajoutees("gift"))], origin: [...new Set(ajoutees("origin"))] };
+  const fiches: FichesSansClasses = {
+    skill: [...new Set(ajoutees("skill"))],
+    gift: [...new Set(ajoutees("gift"))],
+    origin: [...new Set(ajoutees("origin"))],
+    // Les espèces dont ce ruleset écrit les traits : une espèce du SRD ne cite aucun don.
+    species: [...new Set(surcharges.filter((o) => o.block_type === "species_traits").map((o) => o.entry_key))],
+  };
   if (fiches.skill.length === 0) return null;
   const retirees = new Set(surcharges.filter((o) => o.action === "disable_entry").map((o) => o.entry_key));
   const heritees = (await Promise.all(chaine.map((l) => listRulesetEntries(supabase, l.rulesetId, { entryTypes: ["class"] })))).flat();

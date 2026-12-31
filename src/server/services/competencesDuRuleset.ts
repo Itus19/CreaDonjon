@@ -5,12 +5,15 @@ import type { Database } from "@/src/types/database";
 import type { CatalogueDeCompetences } from "@/src/core/rules/competences";
 import type { JeuDeNaissance } from "@/src/core/rules/naitre";
 import { zGiftBlockData, zOriginBlockData } from "@/src/core/schemas/rule-blocks/birthBlocks";
-import { zSkillBlockData } from "@/src/core/schemas/rule-blocks/blocks";
+import { zSkillBlockData, zSpeciesTraitsBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { fichesSansClasses } from "@/src/server/services/jeuSansClasses";
 import { retenir, type EnMemoire } from "@/src/server/services/memoireDesRegles";
 import { resolveEntryBlocksInRulesetBatch, walkRulesetChain } from "@/src/server/services/rules";
 
 type TypedClient = SupabaseClient<Database>;
+
+/** Le jeu de naissance, avec les dons que chaque espèce retouchée donne sans rien payer, par clé d'espèce. */
+export type JeuDuRuleset = JeuDeNaissance & { donsDesEspeces: Readonly<Record<string, readonly string[]>> };
 
 /**
  * V5-20 et V5-25 (`specs/regles-sans-classes.md` §2 et §5, ADR 0221) — ce qui
@@ -21,10 +24,10 @@ type TypedClient = SupabaseClient<Database>;
  * Coût (docs/QUOTAS.md) : la chaîne du ruleset ; pour une variante, ses
  * surcharges, ses classes et ses fiches (trois à cinq lectures), puis rien pendant cinq minutes.
  */
-const parRuleset = new Map<string, EnMemoire<JeuDeNaissance | null>>();
+const parRuleset = new Map<string, EnMemoire<JeuDuRuleset | null>>();
 
 /** La chaîne se lit d'abord sous la RLS de l'appelant : qui ne peut pas lire ce ruleset n'atteint pas la mémoire partagée. */
-export async function jeuDeNaissance(supabase: TypedClient, rulesetId: string): Promise<JeuDeNaissance | null> {
+export async function jeuDeNaissance(supabase: TypedClient, rulesetId: string): Promise<JeuDuRuleset | null> {
   const chaine = await walkRulesetChain(supabase, rulesetId);
   if (!chaine[0] || chaine[0].isOfficialBase) return null;
   return retenir(parRuleset, rulesetId, () => lire(supabase, rulesetId, chaine));
@@ -34,7 +37,7 @@ export const competencesDuRuleset = async (supabase: TypedClient, rulesetId: str
 /** Pour les tests : tout oublier. */
 export const oublierLesCompetences = (): void => parRuleset.clear();
 
-async function lire(supabase: TypedClient, rulesetId: string, chaine: Awaited<ReturnType<typeof walkRulesetChain>>): Promise<JeuDeNaissance | null> {
+async function lire(supabase: TypedClient, rulesetId: string, chaine: Awaited<ReturnType<typeof walkRulesetChain>>): Promise<JeuDuRuleset | null> {
   const cles = await fichesSansClasses(supabase, chaine);
   if (!cles) return null;
   const resolues = await resolveEntryBlocksInRulesetBatch(supabase, rulesetId, Object.values(cles).flat());
@@ -50,5 +53,12 @@ async function lire(supabase: TypedClient, rulesetId: string, chaine: Awaited<Re
       })
       .sort((a, b) => a.name.localeCompare(b.name, "fr"));
   const competences = fiches("skill", zSkillBlockData);
-  return competences.length > 0 ? { competences, dons: fiches("gift", zGiftBlockData), origines: fiches("origin", zOriginBlockData) } : null;
+  // V5-52 : une espèce retouchée se lit résolue ; la fiche officielle ne porte pas les dons que ce ruleset lui donne.
+  const donsDesEspeces: Record<string, string[]> = {};
+  for (const key of cles.species) {
+    const traits = zSpeciesTraitsBlockData.safeParse(resolues.get(key)?.blocksByType.get("species_traits"));
+    if (traits.success && traits.data.gifts?.length) donsDesEspeces[key] = traits.data.gifts;
+  }
+  if (competences.length === 0) return null;
+  return { competences, dons: fiches("gift", zGiftBlockData), origines: fiches("origin", zOriginBlockData), donsDesEspeces };
 }
