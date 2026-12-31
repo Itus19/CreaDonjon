@@ -1,5 +1,6 @@
 import "server-only";
 import { ref, type Ref } from "@/src/core/plume/fait";
+import { hautFaitDUneAffaire } from "@/src/server/services/hautsFaitsDObjet";
 import { dire } from "@/src/server/services/recueilDesFaits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -167,7 +168,10 @@ async function cocher(supabase: TypedClient, p: { worldId: string; campaignId: s
   const cochee = await cocherDansLaQuete(supabase, { ...p, objectiveIds: p.ids });
   if (cochee.ok && cochee.reussie) {
     try {
-      await contrecarrerIntrigueDeQuete(supabase, { campaignId: p.campaignId, worldId: p.worldId, callerId: p.callerId, questBlockId: p.quete.bloc.id, sessionId: p.sessionId });
+      const close = await contrecarrerIntrigueDeQuete(supabase, { campaignId: p.campaignId, worldId: p.worldId, callerId: p.callerId, questBlockId: p.quete.bloc.id, sessionId: p.sessionId });
+      // V4-410 : ce que porte le personnage retient l'affaire close.
+      const exploit = close ? await hautFaitDUneAffaire(supabase, { campaignId: p.campaignId, userId: p.callerId, entityId: p.playerEntityId, titre: p.quete.titre }) : [];
+      if (exploit.length > 0) return { ...cochee, suites: [...(cochee.suites ?? []), ...exploit] };
     } catch (erreur) {
       console.error("Affaire liée à la quête impossible à déjouer", erreur);
     }

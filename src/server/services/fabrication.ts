@@ -8,7 +8,8 @@ import { zArmorBlockData, zItemPropertiesBlockData, zWeaponBlockData, type ItemP
 import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import type { Quantity } from "@/src/core/schemas/rule-blocks/primitives";
 import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
-import { ACTIONS_SRD, outilSrd } from "@/src/core/rules/actionsSrd";
+import { ACTIONS_SRD } from "@/src/core/rules/actionsSrd";
+import { niveauDeMetier } from "@/src/core/rules/outils";
 import { COIN_VALUE_CP, totalValueCp, type CoinType } from "@/src/core/rules/currency";
 import { BASES } from "@/src/core/butin/bases";
 import { provenanceDeLaVille } from "@/src/core/butin/provenance";
@@ -189,10 +190,7 @@ export function persoArtisan(ctx: CharacterActionContext, inventaire: InventoryB
   return {
     nom: ctx.entityName,
     outilsMaitrises: ctx.sheet.toolProficiencies,
-    niveauDeMetier: (outil) => {
-      const carac = outilSrd(outil)?.caracteristique;
-      return (carac ? ctx.sheet.abilities[carac].mod : 0) + (ctx.sheet.toolProficiencies.includes(outil) ? ctx.sheet.proficiencyBonus : 0);
-    },
+    niveauDeMetier: (outil) => niveauDeMetier(ctx.sheet, outil),
     competences: SKILLS.filter((s: Skill) => usesProficiency(ctx.sheet.skills[s])),
     outilsPossedes: items.filter((i) => i.qty > 0).flatMap((i) => (cleDe(i) ? [cleDe(i)!] : [])),
     sortPrepare: (cle) => canCastSpell(ctx.spellcastingData?.known, ctx.sheet.grantedSpells, cle) && lancableParEmplacement(ctx.spellcastingData, cle),

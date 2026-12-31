@@ -2562,6 +2562,14 @@
       "charge": "Tu portes {portee} kg sur {capacite} kg.",
       "tropCharge": "Tu portes {portee} kg sur {capacite} kg : trop pour prendre la route."
     },
+    "etal": {
+      "aria": "Pièces d'artisans à vendre ici",
+      "pastille": "L'étal",
+      "pastilleAtelier": "L'atelier",
+      "aide": "L'ouvrage des artisans d'ici. Ce qui est vendu ne revient pas ; l'étal se regarnit chaque mois.",
+      "acheter": "Acheter",
+      "ecrire": "Écrire l'achat : {objet}, {prix}"
+    },
     "sansRecit": {
       "bandeau": "Sans récit · faits du moteur",
       "lieu": "Le lieu",
@@ -6914,6 +6922,15 @@
         "assembled": "Assemblées",
         "assembledAide": "Chaque arme et chaque armure a sa matière, sa facture et parfois sa magie, selon qui la porte et la ville où elle est née. Les objets déjà trouvés ne changent pas."
       },
+      "eveils": {
+        "titre": "L'éveil des objets",
+        "none": "Jamais",
+        "noneAide": "Un objet garde ses hauts faits et prend un nom, sans rien y gagner.",
+        "rare": "Rare",
+        "rareAide": "Environ trois hauts faits sur cent éveillent une propriété dans l'objet qui les a vécus.",
+        "common": "Fréquent",
+        "commonAide": "Environ quinze hauts faits sur cent éveillent une propriété dans l'objet qui les a vécus."
+      },
       "guilde": {
         "titre": "La guilde d'aventure",
         "none": "Aucune",
@@ -7275,6 +7292,9 @@
     "harmonise": "harmonisé",
     "eveille": "éveillé",
     "peutEtre": "Quelque chose reste à reconnaître",
+    "inscription": "Une inscription, qu'on n'a pas lue",
+    "lire": "Lire l'inscription",
+    "lirePhrase": "Je lis l'inscription sur l'objet : {nom}.",
     "portee": "Porté",
     "ouvrir": "Voir la carte de {nom}",
     "fiche": "D'où vient chaque chiffre",
@@ -7295,9 +7315,12 @@
       "prerequis": "Prérequis",
       "capacite": "Capacité",
       "provenance": "Provenance",
+      "histoire": "Histoire",
       "valeur": "Valeur"
     },
     "employee": "{n} sur {total}",
+    "an": "an {annee}",
+    "page": "Lire son histoire",
     "employeeAuMoins": "au moins {n} sur {total}",
     "plusEveils": "{n, plural, one {plus un éveil} other {plus # éveils}}",
     "eveil": "Éveil",

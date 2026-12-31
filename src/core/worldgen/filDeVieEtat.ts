@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { zGestion } from "../fonctions/fonction";
 
 /**
  * V4-274 (specs/vie-du-monde.md §20, ADR 0211) — ce que la partie garde des
@@ -96,6 +97,8 @@ export const zVieSuivie = z.object({
   faits: z.array(zFaitGarde).max(FAITS_GARDES),
   /** V4-361 — où en était sa vie avant ce que le MJ a écrit cette saison : ce qui permet de le retirer. */
   avantLeMj: zEtatDeVie.optional(),
+  /** V4-301 — ce qu'elle tient et ce qu'elle y a décidé. */
+  gestion: zGestion.optional(),
   /** Le personnage l'a aidée. */
   aidee: z.literal(true).optional(),
 });
@@ -131,7 +134,7 @@ export function rangerLesVies(vies: ViesSuivies): ViesRangees {
   const g = vies.gens.map((v) => {
     const d = v.depart;
     const [ou, travail] = [(e: { toit: EtatDeVie["toit"] }) => rang(e.toit), (e: { travail: EtatDeVie["travail"] }) => rang(e.travail)];
-    const fin = [v.gestes.map(([saison, geste, force]) => [saison, rang(geste), force]), v.faits.map((f) => [f.saison, rang(f.quoi), rang(f.cause), oui(f.dit, f.mj === true), ...(f.texte ? [rang(f.texte)] : [])]), v.psyche ?? null, v.avantLeMj ?? null];
+    const fin = [v.gestes.map(([saison, geste, force]) => [saison, rang(geste), force]), v.faits.map((f) => [f.saison, rang(f.quoi), rang(f.cause), oui(f.dit, f.mj === true), ...(f.texte ? [rang(f.texte)] : [])]), v.psyche ?? null, v.avantLeMj ?? null, v.gestion ?? null];
     // Rien ne lui est arrivé, sa psyché n'est pas écrite : la fin de la ligne ne se garde pas.
     while (fin.length > 0 && (fin.at(-1) === null || (Array.isArray(fin.at(-1)) && (fin.at(-1) as unknown[]).length === 0))) fin.pop();
     return [
@@ -144,7 +147,7 @@ export function rangerLesVies(vies: ViesSuivies): ViesRangees {
   return { s, g, maux: vies.maux };
 }
 
-const zRangees = z.object({ s: z.array(z.string()).max(2_000), g: z.array(z.array(z.unknown()).min(12).max(16)).max(VIES_PAR_PARTIE), maux: z.unknown() });
+const zRangees = z.object({ s: z.array(z.string()).max(2_000), g: z.array(z.array(z.unknown()).min(12).max(17)).max(VIES_PAR_PARTIE), maux: z.unknown() });
 
 /** L'inverse de `rangerLesVies`, sans rien vérifier : le schéma le fait après. Des vies en clair passent telles quelles. */
 function deplierLesVies(brut: unknown): unknown {
@@ -156,7 +159,7 @@ function deplierLesVies(brut: unknown): unknown {
   const nombre = (x: unknown) => (x === -1 ? undefined : x);
   return {
     maux,
-    gens: g.map(([id, nom, ville, lieu, seed, drapeaux, age, adulte, vie, depuis, depart, ordinaire, gestes, faits, psyche, avantLeMj]) => {
+    gens: g.map(([id, nom, ville, lieu, seed, drapeaux, age, adulte, vie, depuis, depart, ordinaire, gestes, faits, psyche, avantLeMj, gestion]) => {
       const d = liste(depart);
       const o = liste(ordinaire);
       const a = (n: unknown, k: number) => ((Number(n) >> k) & 1) === 1;
@@ -169,6 +172,7 @@ function deplierLesVies(brut: unknown): unknown {
         faits: liste(faits).map((x) => ({ saison: liste(x)[0], quoi: mot(liste(x)[1]), cause: mot(liste(x)[2]), dit: a(liste(x)[3], 0), ...(a(liste(x)[3], 1) ? { mj: true } : {}), ...(liste(x).length > 4 ? { texte: mot(liste(x)[4]) } : {}) })),
         psyche: psyche ?? undefined,
         avantLeMj: avantLeMj ?? undefined,
+        gestion: gestion ?? undefined,
       };
       return Object.fromEntries(Object.entries(plein).filter(([, x]) => x !== undefined));
     }),

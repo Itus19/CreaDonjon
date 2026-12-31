@@ -7,6 +7,7 @@ import { afflictionsAuReposLong } from "@/src/server/services/afflictions";
 import { getEntityById } from "@/src/server/repos/entities";
 import { sauvegardeDuPj } from "@/src/server/services/identifierUnObjet";
 import { maledictionsAuReposLong } from "@/src/server/services/maledictionsEtIdentification";
+import { manifesterApresUnRepos } from "@/src/server/services/savoirDesObjets";
 import type { Locale } from "@/src/i18n/request";
 import { brancherLesEclats } from "@/src/server/services/zonesALaTable";
 
@@ -45,5 +46,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       console.error("[V4-95] Malédictions au Repos long impossibles", entityId, err);
     }
   }
+  // V4-407 : ce qu'on porte se montre à chaque repos ; `noterLesManifestations` dit ses pannes, elles n'annulent pas le repos.
+  await manifesterApresUnRepos(supabase, { entityId, campaignId: body.campaignId, userId });
   return NextResponse.json(result, { status: 200 });
 }

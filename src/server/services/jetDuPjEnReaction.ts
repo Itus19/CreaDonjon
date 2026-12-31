@@ -1,5 +1,6 @@
 import "server-only";
 import { ref } from "@/src/core/plume/fait";
+import { noterLesManifestations } from "@/src/server/services/savoirDesObjets";
 import { casserLArme } from "@/src/server/services/casseDArme";
 import { armeDuSac } from "@/src/core/butin/objetAssemble";
 import { dire } from "@/src/server/services/recueilDesFaits";
@@ -71,6 +72,7 @@ export async function jetAuPassageDuPj(
   let nom: string;
   let degats = 0;
   let casse: string | null = null;
+  let montre: string[] = [];
   // V4-386 : la plume dit « entaille », « perce » ou « meurtrit » d'après l'arme.
   let typeDuCoup = "bludgeoning";
   // V4-172 : sans arme au contact, un moine frappe à mains nues au dé d'Arts martiaux (une arme pour le moteur).
@@ -90,6 +92,8 @@ export async function jetAuPassageDuPj(
       const d = await rollWeaponDamage(supabase, { entityId: p.entityId, campaignId: p.campaignId, itemId, critical: critique, versatile: false, locale: p.locale, rng: rngDegats });
       if ("error" in d) throw new Error(`Dégâts de l'attaque d'opportunité impossibles : ${d.error}`);
       degats = d.damage?.total ?? 0;
+      // V4-407 : la magie qui joue à chaque touche finit par se montrer.
+      montre = (await noterLesManifestations(supabase, { ctx, campaignId: p.campaignId, userId: p.callerId, occasion: "touche", itemId })).faits;
     }
   } else {
     const mains = mainsNuesDe(ctx);
@@ -117,7 +121,7 @@ export async function jetAuPassageDuPj(
   return {
     phrase: enFait(
       `${p.label} ${p.frappeAgile ? `frappe ${p.cible.label} (dans la réaction qui dépense son Inspiration)` : p.preparee ? `${aDistance ? "tire sur" : "frappe"} ${p.cible.label} (action préparée)` : p.retour ? `${aDistance ? "tire sur" : "frappe"} ${p.cible.label} (${p.retour.cause ?? "attaque en retour"})` : `frappe ${p.cible.label} au passage (attaque d'opportunité)`} avec ${nom} : ${total} (dé${rngAttaque.servis().length > 0 ? " de la table" : ""} : ${naturel})${lu}${critique ? " — critique" : echec ? " — échec critique" : ""}.` +
-      (touche ? ` Dégâts : ${degats}.` : "") + (casse ? ` ${casse}` : "")
+      (touche ? ` Dégâts : ${degats}.` : "") + (casse ? ` ${casse}` : "") + montre.map((f) => ` ${f}`).join("")
     ),
     degats: touche ? degats : 0,
     // V4-197 (Vengeur implacable) : ce que la touche fait de plus, pour l'appelant d'une attaque d'Opportunité.

@@ -78,7 +78,7 @@ describe("les saisons passent (V4-293)", () => {
   it("si la bourse ne bouge pas, rien n'est compté : le prochain minuit rattrapera", async () => {
     base.refuse = true;
     const s = auJour(181);
-    expect(await minuit(s)).toEqual({ scene: s, faits: [] });
+    expect(await minuit(s)).toEqual({ scene: s, faits: [], ruines: [] });
   });
   it("à la table, le MJ compte d'un geste", async () => {
     base.scene = auJour(181);

@@ -41,6 +41,7 @@ import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import { phraseDesServicesFr } from "@/src/i18n/logementFr";
 import { ligneDuMarcheFr, lignesDeLaSaisonFr } from "@/src/i18n/denreesFr";
 import { lotsPourLeRecit } from "@/src/server/services/comptoir";
+import { etalPourLeRecit } from "@/src/server/services/etalDesObjets";
 import { humeursIci, idsEnManque, signesDe } from "@/src/server/services/consommateurs";
 import { carteDeLaScene } from "@/src/server/services/marche";
 import { CURRENCY_ORDER, type Currency } from "@/src/core/rules/currency";
@@ -863,7 +864,8 @@ async function resolveMoney(
   const carte = priceList?.success ? await carteDeLaScene(supabase, { worldId: params.worldId, campaignId: params.campaignId, carte: priceList.data, scene: params.scene }) : null;
 
   // V4-86 : devant un comptoir, une ligne de plus : les denrées en gros qui sortent de l'ordinaire.
-  const lots = await lotsPourLeRecit(supabase, { worldId: params.worldId, scene: params.scene });
+  // V4-409 : et ce que montre l'étal d'un marché ou d'un atelier.
+  const lots = (await Promise.all([lotsPourLeRecit(supabase, { worldId: params.worldId, scene: params.scene }), etalPourLeRecit(supabase, { worldId: params.worldId, scene: params.scene })])).flat();
 
   return {
     purse: purseText(inventory?.success ? inventory.data.currency : null),

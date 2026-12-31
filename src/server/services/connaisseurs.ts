@@ -5,6 +5,9 @@ import {
   bourseDuJour, chercheUnConnaisseur, connaisseursDuMonde, ddDeLEstimation, dejaEstime, demandeUneEstimation, depenser, estCessible, estimationDe, goutsDeLObjet, interetPour, miseDUnMarchand,
   moisDuJour, offreDuConnaisseur, passerCommande, passeUneCommande, porteOuverte, prixDUnePiece, retourneChez, vendCeMois, type Connaisseur, type Estimation, type ObjetAEstimer, type ObjetsRaresVue,
 } from "@/src/core/economie/connaisseurs";
+import { BASES, estDeCombat } from "@/src/core/butin/bases";
+import { valeurDeLOuvrage } from "@/src/core/butin/objetAssemble";
+import { rareteDe } from "@/src/core/butin/rarete";
 import { facteurDeLaScene, quelquUnIci } from "@/src/core/economie/comptoir";
 import { CONNAISSEURS_CONNUS_MAX, ESTIMATIONS_SUIVIES_MAX, type ConnaisseurConnu, type MetierDeConnaisseur, type PieceRare } from "@/src/core/economie/memoire";
 import { valeurDesRestes } from "@/src/core/nature/betesAlterees";
@@ -84,10 +87,29 @@ function restesDuSac(items: readonly InventoryItem[]): ObjetRare[] {
   });
 }
 
+/** V4-409 : les objets assemblés dont on connaît la magie ; la rareté se calcule, l'ouvrage s'ajoute comme le prix d'une base. */
+function assemblesDuSac(items: readonly InventoryItem[], costByKey: Couts): ObjetRare[] {
+  return items.flatMap((item): ObjetRare[] => {
+    const rarete = item.qty > 0 && item.made && !item.artefact && !estNonIdentifie(item) ? rareteDe(item.made) : null;
+    const cle = cleDeRegle(item);
+    const prix = coutCp(costByKey, cle);
+    if (!rarete || !cle || prix === null) return [];
+    const base = BASES.get(cle);
+    const aEstimer: ObjetAEstimer = {
+      rarete: rarete.replace("_", " "),
+      categorie: base?.arme ? "Weapon" : base && estDeCombat(base) ? "Armor" : cle,
+      consommable: false,
+      prixDeBaseCp: valeurDeLOuvrage(item, prix),
+    };
+    const estimation = estimationDe(aEstimer);
+    return estimation === null ? [] : [{ item, aEstimer, estimation, aUneBase: true }];
+  });
+}
+
 /** Les objets magiques reconnus du sac, et les restes de bêtes altérées. Un objet non identifié n'y est pas : il ne doit rien laisser deviner. */
 async function objetsRaresDuSac(supabase: TypedClient, p: { rulesetId: string; items: readonly InventoryItem[]; raresParCle: Readonly<Record<string, FicheRare>>; costByKey: Couts }): Promise<ObjetRare[]> {
   const candidats = p.items.flatMap((item) => {
-    if (item.qty <= 0 || estNonIdentifie(item)) return [];
+    if (item.qty <= 0 || estNonIdentifie(item) || item.made) return [];
     const magie = "magic" in item ? cleDe(item.magic) : null;
     const cle = magie ?? cleDeRegle(item);
     const fiche = cle ? p.raresParCle[cle] : undefined;
@@ -110,7 +132,7 @@ async function objetsRaresDuSac(supabase: TypedClient, p: { rulesetId: string; i
     const estimation = estimationDe(aEstimer);
     return estimation === null ? [] : [{ item, aEstimer, estimation, aUneBase: base !== null }];
   });
-  return [...magiques, ...restesDuSac(p.items)];
+  return [...magiques, ...assemblesDuSac(p.items, p.costByKey), ...restesDuSac(p.items)];
 }
 
 const raresDuPersonnage = (supabase: TypedClient, ctx: CharacterActionContext) =>
@@ -190,8 +212,16 @@ export async function objetsRaresDIci(
   const items = p.entrees.map((e) => {
     const change = parId.get(e.id);
     if (!change) return e;
-    const { resaleCp = e.resaleCp, connaisseur, raisonDuPrix } = change;
-    return { ...e, resaleCp, ...(connaisseur ? { connaisseur } : {}), ...(raisonDuPrix ? { raisonDuPrix } : {}) };
+    const { connaisseur, raisonDuPrix } = change;
+    // V4-409 : une misère de l'estimation ne descend pas sous le prix de l'ouvrage ; quand elle l'emporte, c'est elle qu'on
+    // paie, et le compte des reventes ordinaires (`reprise`) ne vaut plus.
+    const garde = change.resaleCp === undefined || (!connaisseur && change.resaleCp !== null && (e.resaleCp ?? 0) >= change.resaleCp);
+    if (garde) return e;
+    const { reprise, vente, ...reste } = e;
+    void reprise;
+    void vente;
+    const resaleCp = change.resaleCp ?? null;
+    return { ...reste, resaleCp, ...(connaisseur ? { connaisseur } : {}), ...(raisonDuPrix ? { raisonDuPrix } : {}) };
   });
   const offers: TradeOfferEntry[] = scene
     ? presents.flatMap((c) => piecesDe(c, scene).map(({ provenance, piece, prixCp }) => ({ id: idDOffre(provenance, c.cle), label: piece.nom, terms: [piece.nom], priceCp: prixCp, ruleKey: piece.cle, connaisseur: c.cle })))

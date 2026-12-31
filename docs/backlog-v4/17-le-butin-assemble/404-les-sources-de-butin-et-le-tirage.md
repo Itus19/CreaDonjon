@@ -33,4 +33,4 @@ Thème : [17-le-butin-assemble](00-contexte.md) · Index : [BACKLOG_V4.md](../..
 - L'outil « Butin » a une section « Objets assemblés », neuve à chaque tirage, sous la rareté choisie.
 - Un objet dont la magie n'est pas reconnue entre dans un sac `identified: false` : le navigateur n'en reçoit que la matière, la facture et ce qui est reconnu ; le reste (propriétés, défauts, nom, origine, graine) suit le rangement à part de V4-95. L'étudier, l'identifier ou l'enfiler reconnaît tout d'un coup ; V4-407 le fera propriété par propriété.
 
-**Ce qui attend un autre ticket.** Les trésors des lieux profonds ne se ramassent pas encore en partie : `assemblerLeTresor` se branche là où V4-359 remettra leur contenu (pour un monstre qui amasse, la provenance est la ville de sa victime).
+**Repris par V4-410.** Les trésors des lieux profonds passent par `assemblerLeTresor` quand on les prend (pour un monstre qui amasse, la provenance est la ville de sa victime).

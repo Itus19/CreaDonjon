@@ -94,6 +94,18 @@ describe("commerceDIci", () => {
     expect(c.comptoir?.charge).toEqual({ porteeLb: 160, capaciteLb: 150, aDesBetes: false });
   });
 
+  it("V4-409 : une dague enchantée qu'on n'a pas reconnue se reprend au prix de son ouvrage ; la même, sans magie, vaut autant", async () => {
+    const vendre = async (made: object, plus: object = {}) =>
+      (await commerceDIci(supabase, {
+        worldId: "w", scene: auMarche(), archetypes: new Map(), costByKey: { dagger: { quantity: 2, unit: "gp" } }, nameOf: () => "Dague",
+        items: [{ id: "d", ref: { kind: "rule", key: "dagger" }, qty: 1, made: { material: "iron", craft: "fine", seed: 1, ...made }, ...plus }] as unknown as InventoryItem[],
+        sheet: { encumbrance: { carried: 1, capacity: 150, tier: "none", speedPenalty: 0, disadvantageAbilities: [] } },
+      })).items[0]!.resaleCp;
+    const nue = await vendre({});
+    expect(nue).toBeGreaterThan(0);
+    expect(await vendre({ props: [{ key: "strike_fire", set: { tier: 2 } }] }, { identified: false })).toBe(nue);
+  });
+
   it("chaque phrase proposée se relit comme l'échange de sa ligne", async () => {
     const c = await lire(auMarche());
     const catalogue = { verbs: TRADE_VERBS_FR, offers: c.offers, items: c.items, purseCp: 0, hasPriceList: true, tabCp: 0, tabTerms: [] };

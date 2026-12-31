@@ -7,7 +7,7 @@ import { ouvrirLaPartie } from "../../src/server/services/ouverture";
 import { listSceneChoices } from "../../src/server/services/soloScene";
 import { POST as importer } from "../../app/api/worlds/import/route";
 import { PATCH as poserLeCalendrier } from "../../app/api/worlds/[worldSlug]/calendar/route";
-import { PATCH as reglerLeMonde } from "../../app/api/worlds/[worldSlug]/reglages-du-monde/route";
+import { zReglagesDuMonde } from "../../src/core/worldgen/reglagesDuMonde";
 import { PUT as poserLesReglages } from "../../app/api/campaigns/[campaignId]/table-settings/route";
 import { POST as passerLaMain } from "../../app/api/campaigns/[campaignId]/solo/releve/route";
 import { clientDuBanc } from "./base";
@@ -27,6 +27,8 @@ export interface DepartDeLaPartie {
   /** Mois et jour de départ (calendrier grégorien) : assez tard dans l'année pour que le banc passe le jour de l'an. */
   mois: number;
   jour: number;
+  /** La ville où commencer ; absente : la première par ordre alphabétique. */
+  ville?: string;
   especes: Parameters<typeof especesChoisies>[1];
   /** V4-274 — les réglages du monde à changer avant de jouer ; vide : tout au défaut. */
   reglages: Record<string, string>;
@@ -42,19 +44,20 @@ const envoyer = async (route: unknown, methode: string, corps: unknown, params: 
 
 export async function creerLaPartie(d: DepartDeLaPartie, userId: string): Promise<Partie & { nom: string }> {
   const especes = especesChoisies(choixDOffice(peuplesDeLaCarte(d.carte)), d.especes);
-  const { data, summary } = await azgaarFileToWorldExportAvecInstantane(d.carte, { years: d.annees, ...(especes ? { especes } : {}) });
+  // Comme l'écran « Nouvelle partie » : l'histoire se simule déjà avec ces réglages.
+  const reglages = zReglagesDuMonde.parse(d.reglages);
+  const { data, summary } = await azgaarFileToWorldExportAvecInstantane(d.carte, { years: d.annees, reglages, ...(especes ? { especes } : {}) });
   const cree = (await envoyer(importer, "POST", { mode: "solo", data, worldSeed: d.graine }, {})) as { world: { id: string; slug: string }; campaign: { id: string } };
   const world = { id: cree.world.id, slug: cree.world.slug };
   const campaignId = cree.campaign.id;
   await envoyer(poserLeCalendrier, "PATCH", calendrierDeLaPartie({ calendrier: "gregorian", depart: { mode: "exact", month: d.mois, day: d.jour }, annee: summary.presentYear }, d.graine), { worldSlug: world.slug });
-  if (Object.keys(d.reglages).length > 0) await envoyer(reglerLeMonde, "PATCH", d.reglages, { worldSlug: world.slug });
   await envoyer(poserLesReglages, "PUT", { recit: { cran: "aucun" } }, { campaignId });
 
   const personnage = await creerPersonnageTire(clientDuBanc(), { worldId: world.id, worldSlug: world.slug, campaignId, locale: "fr", userId }, d.classe, 0);
   if (!personnage.ok) throw new Error(`Personnage non créé (${personnage.reason}) : les règles du SRD sont-elles dans la base locale (npm run ingest:srd) ?`);
   const { locations } = await listSceneChoices(clientDuBanc(), world.id);
-  const depart = [...locations].sort((a, b) => (a.name < b.name ? -1 : 1))[0];
-  if (!depart) throw new Error("Cette carte n'a aucune ville notable : la partie n'a pas où commencer.");
+  const depart = [...locations].sort((a, b) => (a.name < b.name ? -1 : 1)).find((l) => !d.ville || l.name === d.ville);
+  if (!depart) throw new Error(d.ville ? `Cette carte n'a pas de ville notable du nom de ${d.ville}.` : "Cette carte n'a aucune ville notable : la partie n'a pas où commencer.");
   const ouverte = await ouvrirLaPartie(clientDuBanc(), { worldId: world.id, campaignId, userId, playerEntityId: personnage.entityId, lieuId: depart.id, moment: "matin", accrocheId: null });
   if ("error" in ouverte) throw new Error(`Partie non ouverte (${ouverte.error}).`);
   return { entityId: personnage.entityId, campaignId, world, userId, nom: summary.name };

@@ -1,4 +1,4 @@
-import type { Skill } from "./abilities";
+import type { Ability, Skill } from "./abilities";
 import { ACTIONS_SRD, outilSrd, type UsageDOutil } from "./actionsSrd";
 
 /**
@@ -35,6 +35,12 @@ export function testAvecOutil(p: { bonusDeBase: number; bonusDeMaitrise: number;
   const sources = [{ label: "Caractéristique", value: p.bonusDeBase }];
   if (!p.outilMaitrise) return { bonus: p.bonusDeBase, avantage: false, sources };
   return { bonus: p.bonusDeBase + p.bonusDeMaitrise, avantage: p.competenceMaitrisee, sources: [...sources, { label: "Maîtrise de l'outil", value: p.bonusDeMaitrise }] };
+}
+
+/** Ce qu'un personnage ajoute à un test avec cet outil : sa caractéristique, et sa maîtrise s'il l'a (V4-408). */
+export function niveauDeMetier(fiche: { abilities: Readonly<Record<Ability, { mod: number }>>; toolProficiencies: readonly string[]; proficiencyBonus: number }, outil: string): number {
+  const carac = outilSrd(outil)?.caracteristique;
+  return (carac ? fiche.abilities[carac].mod : 0) + (fiche.toolProficiencies.includes(outil) ? fiche.proficiencyBonus : 0);
 }
 
 /** L'usage d'un outil (« crocheter une serrure ») et son DD ; `null` : inconnu. */

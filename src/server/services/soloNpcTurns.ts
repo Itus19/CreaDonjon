@@ -220,6 +220,7 @@ import { degatsDeChute } from "@/src/core/rules/survival";
 import { deDeBonusSigne, lancerUnDeDeBonus, rollDice } from "@/src/core/dice/roll";
 import { deNom } from "@/src/core/plume/accord";
 import { rangerLesFaits, type Circonstance, type FaitNarrable, type Issue } from "@/src/core/plume/fait";
+import { hautsFaitsDuCombat } from "@/src/server/services/hautsFaitsDObjet";
 import { laisserLesCorps } from "@/src/server/services/corpsDuCombat";
 import { ceQuiArrete, partDesPv, refDeLigne, saigne, surLesLignes } from "@/src/server/services/faitsDuCombat";
 import { dire, faitsRecueillis, recueillir } from "@/src/server/services/recueilDesFaits";
@@ -8175,7 +8176,14 @@ async function jouerTourDesPnjSansSelles(
   if (fini) {
     try {
       const sauf = new Set([...(scene.betes?.creatures ?? []).map((b) => b.entityId), ...maitreDuFamilier.keys(), ...(convoquesAvant ?? []).flatMap((c) => [c.participantId, ...lignes.flatMap((l) => (l.id === c.participantId && l.entity_id ? [l.entity_id] : []))])]);
-      await laisserLesCorps(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: pj.entity_id, lignes, pv, faits: [...(params.aRaconter ?? []), ...faitsRecueillis()], sauf, mortDit: (l) => etatsActuels(l).includes("dead") });
+      const fatals = await laisserLesCorps(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: pj.entity_id, lignes, pv, faits: [...(params.aRaconter ?? []), ...faitsRecueillis()], sauf, mortDit: (l) => etatsActuels(l).includes("dead") });
+      // V4-410 : l'arme qui abat une créature nommée s'en souvient, et ce que cette créature portait lui survit.
+      if (pj.entity_id) {
+        const morts = new Set(lignes.filter((l) => (pv.get(l.id) ?? 0) <= 0).map((l) => l.id));
+        const exploits = await hautsFaitsDuCombat(supabase, { campaignId: params.campaignId, userId: params.callerId, entityId: pj.entity_id, lignes, morts, fatals, chefId: scene.bandeCroisee?.chefId });
+        faits.push(...exploits.faits);
+        inventairesAvant.push(...exploits.avant);
+      }
     } catch (e) {
       // Le combat est déjà clos : la scène ne gardera pas ses corps, le tour continue.
       console.error("Corps du combat non retenus", combat.id, e);

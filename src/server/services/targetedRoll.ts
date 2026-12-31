@@ -1,4 +1,5 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
+import { noterLesManifestations } from "@/src/server/services/savoirDesObjets";
 import { casserLArme } from "@/src/server/services/casseDArme";
 import { armeDuSac } from "@/src/core/butin/objetAssemble";
 import { bloqueLesSoinsALaTouche, marqueDeSoinsBloques, phraseDeSoinBloque } from "@/src/core/rules/soinsBloques";
@@ -2302,6 +2303,10 @@ export async function resolveTargetedRoll(
     // V4-401 : l'arme fragile ou grossière d'un personnage cède sur un 1 naturel.
     const casse = action.kind === "weapon" && ctx && attack.isCriticalFail ? await casserLArme(supabase, { ctx, callerId: params.callerId, itemId: action.itemId, naturel: 1 }) : null;
     if (casse) fait(casse.fait);
+    // V4-407 : la magie qui joue à chaque touche finit par se montrer.
+    if (action.kind === "weapon" && ctx && verdict === "hit") {
+      for (const f of (await noterLesManifestations(supabase, { ctx, campaignId: params.campaignId, userId: params.callerId, occasion: "touche", itemId: action.itemId })).faits) fait(f);
+    }
     if (actorTriggerKey && caEffective !== null) events = eventsForAttack({ attacker: actorTriggerKey, target: targetKey, result: attack, ac: caEffective, ...(armeDuJet ? { weapon: armeDuJet } : {}) });
     // V3.1-148 : la botte de l'arme, si elle est maîtrisée.
     // Seuls comptent les choix de maîtrise encore ouverts à la fiche (comme l'onglet Actions) : une classe retirée ne laisse pas sa maîtrise.

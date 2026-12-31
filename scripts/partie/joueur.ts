@@ -1,4 +1,6 @@
 import { SeededRng } from "../../src/core/dice/rng";
+import type { MetierDeCommerce } from "../../src/core/fonctions/fonction";
+import { NOM_DU_METIER } from "../../src/i18n/commerceFr";
 import type { OccupantPlaceType } from "../../src/core/worldgen/occupants";
 import type { Ecran, Partie, TourJoue } from "./ecran";
 import { jouer } from "./ecran";
@@ -21,6 +23,8 @@ export interface Joueur {
   noter: (t: TourJoue) => void;
   /** La ville où l'on compte aller, tant qu'on est en route. */
   destination: string | null;
+  /** V4-301 : le commerce qu'il ouvre le premier jour ; il ne quitte plus sa ville. */
+  commerce?: MetierDeCommerce;
 }
 
 const COMBAT_TOUS_LES = 7;
@@ -146,7 +150,7 @@ async function voyager(j: Joueur): Promise<void> {
 /** Joue une journée entière. `false` : la partie est finie (le personnage est mort). */
 export async function jouerUneJournee(j: Joueur, jour: number): Promise<boolean> {
   const depart = j.ecran.scene.time.day;
-  if (j.ecran.scene.voyage || genreDeLaJournee(jour) === "voyager") {
+  if (j.ecran.scene.voyage || (!j.commerce && genreDeLaJournee(jour) === "voyager")) {
     await voyager(j);
     const { scene } = j.ecran;
     if (!scene.voyage && scene.locationName === j.destination) {
@@ -164,6 +168,12 @@ export async function jouerUneJournee(j: Joueur, jour: number): Promise<boolean>
       await parler(j, deja);
       await revendre(j);
       await acheter(j);
+      if (j.commerce && jour === 1) {
+        const nom = NOM_DU_METIER[j.commerce];
+        await dire(j, "J'achète une échoppe.");
+        await dire(j, `J'ouvre ${j.commerce === "weaving" ? "un" : "une"} ${nom} dans mon échoppe.`);
+        await dire(j, "Je baisse les prix de mon commerce.");
+      }
     }
     await allerA(j, auHasard(j.rng, ["workshop", "temple", "barracks"] as const)!, "workshop");
     await parler(j, deja);

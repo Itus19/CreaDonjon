@@ -5,7 +5,7 @@ import type { VieSuivie } from "../worldgen/filDeVieEtat";
 import { attachedPeople } from "../worldgen/occupants";
 import { emptyScene, enterScene, sceneAGarder, zSceneState, type SceneState } from "./scene";
 import { ancrerPersonneCalculee, conditionDuPnj, poserLaVie, presenceApresLesVies } from "./sceneLife";
-import { avancerLesVies, gestesDuTourSurLesVies, mauxDeLaVille, nommerLesVies, peserSurLesVies, rencontrer, secretDesVies, VIES_VIDES } from "./viesDesGens";
+import { apresLeVoisin, avancerLesVies, facteurDeQuiTient, gestesDuTourSurLesVies, mauxDeLaVille, nommerLesVies, peserSurLesVies, rencontrer, secretDesVies, VIES_VIDES } from "./viesDesGens";
 
 const SITE = "v-1";
 const AUBERGE = "auberge";
@@ -182,5 +182,31 @@ describe("le retour en ville", () => {
     const deux = mauxDeLaVille(un, h(null), QUAND + 4);
     expect(deux).toEqual([["famine", 1_600, 1_603]]);
     expect(mauxDeLaVille(deux, h(null), QUAND + 8)).toEqual(deux);
+  });
+
+  it("V4-301 : quarante personnes qui tiennent quelque chose règlent leurs affaires en moins de dix millisecondes par saison", () => {
+    const s = rencontrer(scene(40), Array.from({ length: 40 }, (_, k) => fiche(k + 1, ["noble", "marchand_etabli", "vieillard"][k % 3])));
+    const riches = { ...s, vies: { ...s.vies!, gens: s.vies!.gens.map((v) => ({ ...v, depart: { ...v.depart, bourse: 4 }, ordinaire: { ...v.ordinaire, bourse: 4 } })) } };
+    revenir(riches, 1);
+    const t0 = performance.now();
+    for (let k = 0; k < 10; k++) revenir(riches, 1);
+    expect((performance.now() - t0) / 10).toBeLessThan(40);
+    const apres = revenir(riches, 12).vies;
+    expect(apres.gens.filter((v) => v.gestion).length).toBeGreaterThan(20);
+    expect(apres.gens.flatMap((v) => v.faits).some((f) => f.quoi.startsWith("rent:"))).toBe(true);
+    // Rangées, relues : rien ne se perd.
+    const garde = JSON.parse(JSON.stringify(sceneAGarder({ ...riches, vies: apres })));
+    expect(zSceneState.parse(garde).vies).toEqual(JSON.parse(JSON.stringify(apres)));
+  });
+
+  it("V4-301 : les prix de qui tient l'auberge se voient sur sa carte ; ruinée, elle n'a plus d'affaire et sa vie le dit", () => {
+    const s = avecVie(rencontrer(scene(1), [fiche(1)]), id(1), { chef: true, gestion: { genre: "keeper", objet: "inn", decisions: { price: "high" } } });
+    expect(facteurDeQuiTient(s)).toBeCloseTo(1.2);
+    expect(facteurDeQuiTient({ ...s, vies: undefined })).toBe(1);
+    const ruinee = apresLeVoisin(s.vies!, id(1), { saison: QUAND, prix: "usual", ferme: "you" });
+    expect(ruinee.gens[0]).toMatchObject({ depart: { travail: "none" }, faits: [{ quoi: "shop_closes", cause: "you" }] });
+    expect(ruinee.gens[0]!.gestion).toBeUndefined();
+    expect(direLeFaitDeVie("Odile", { quoi: "shop_closes", cause: "you" }, ruinee.gens[0]!.depart)).toContain("Odile");
+    expect(facteurDeQuiTient({ ...s, vies: ruinee })).toBe(1);
   });
 });

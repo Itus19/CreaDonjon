@@ -11,6 +11,7 @@ import { deleteFacetDiscoveriesForUser } from "@/src/server/repos/entityFacetDis
 import { endSession, getOpenSessionForCampaign, insertSessionEvent, listJournalDUneVie, nextEventSeq } from "@/src/server/repos/sessions";
 import { versJournal } from "@/src/server/services/finDuJournal";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
+import { hautsFaitsDuDefunt } from "@/src/server/services/hautsFaitsDObjet";
 import { listerCompagnons } from "@/src/server/services/soloCompagnons";
 import { listerHeritiers } from "@/src/server/services/soloHeritage";
 import type { LienDHeritage } from "@/src/core/rules/heritage";
@@ -104,6 +105,8 @@ export async function passerLaMain(
   await ecrireSurLaPage(supabase, { entityId: qui.entityId, userId: params.userId, texte: phraseDuDefunt({ jour: chronique.jourFin ?? scene?.time.day ?? null, lieu: lieu?.name ?? null }) });
 
   const base = { campaignId: params.campaignId, userId: params.userId };
+  // V4-410 : ce que le personnage portait lui survit, dans la main de qui en hérite ou de qui le trouvera.
+  await hautsFaitsDuDefunt(supabase, { ...base, entityId: qui.entityId, nom: (await getEntityById(supabase, qui.entityId))?.name ?? "" });
   if (compagnon) {
     // 2b : on reste dans la scène ; le compagnon était là et garde ce que le défunt savait (aucun oubli).
     if (scene) await putSceneState(supabase, { ...base, state: sceneDuCompagnon(scene, compagnon, qui.entityId), updatedBy: params.userId });

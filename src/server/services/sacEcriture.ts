@@ -4,6 +4,7 @@ import { lignesQuiSeSeparent, refusDeSeSeparer } from "@/src/core/rules/maledict
 import { effectFromRow } from "@/src/core/rules/durableEffects";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
+import { appliquerLeSavoir } from "@/src/core/butin/savoir";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { objetsQuiQuittentLaMain } from "@/src/core/rules/durableEffects";
 import { listBlocksForEntity } from "@/src/server/repos/blocks";
@@ -61,7 +62,8 @@ export async function writeInventory(
   actorUserId: string
 ): Promise<InventoryActionOutcome | { error: InventoryActionError }> {
   // V4-137 : une arme de pacte invoquée qui quitte la main disparaît (le lien tombe avec elle, ci-dessous).
-  let next = nextData;
+  // V4-407 : ce qu'on a reconnu sur un objet se voit aussitôt sur tous ceux du sac.
+  let next = appliquerLeSavoir(nextData);
   if (next.items.some((i) => i.conjured === "pact" && i.equipped !== true)) next = { ...next, items: next.items.filter((i) => i.conjured !== "pact" || i.equipped === true) };
   // V4-118 (H12) : un objet retenu par un effet (`keep_item`) ne quitte ni le sac ni la main. Lu seulement quand une ligne s'en va ou s'ôte.
   const separees = lignesQuiSeSeparent(current.data.items, next.items);

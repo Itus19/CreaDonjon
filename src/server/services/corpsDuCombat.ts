@@ -46,22 +46,23 @@ const EVENEMENTS_DU_COMBAT = 200;
 /**
  * V4-390 — Le combat fini, la scène retient les corps qu'il laisse et les blessures graves de qui vit, pour les décrire
  * quand on les revoit. Coût (docs/QUOTAS.md) : à la fin d'un combat seulement, et s'il laisse quelque chose, une lecture
- * bornée du journal, une des fiches, la scène relue puis écrite.
+ * bornée du journal, une des fiches, la scène relue puis écrite. Rend ceux que le personnage a abattus d'une arme.
  */
 export async function laisserLesCorps(
   supabase: TypedClient,
   p: { campaignId: string; callerId: string; pcEntityId: string | null; lignes: readonly CombatParticipantRow[]; pv: ReadonlyMap<string, number>; faits: readonly FaitNarrable[]; sauf: ReadonlySet<string>; mortDit: (l: CombatParticipantRow) => boolean }
-): Promise<void> {
+): Promise<CoupFatal[]> {
   const gens = p.lignes.filter((l) => l.entity_id !== p.pcEntityId && !p.sauf.has(l.entity_id ?? l.id));
-  if (!gens.some((l) => (p.pv.get(l.id) ?? 0) < (l.hp_max ?? 0))) return;
+  if (!gens.some((l) => (p.pv.get(l.id) ?? 0) < (l.hp_max ?? 0))) return [];
   const sessionId = await getOrOpenSessionForCampaign(supabase, p.campaignId);
   const lus = await listRecentEventsByKinds(supabase, sessionId, ["roll", "player_action", "rule_application"], EVENEMENTS_DU_COMBAT);
   const journal = lus.map((e) => ({ id: e.id, seq: e.seq, kind: e.kind, actor: e.actor, payload: (e.payload as Record<string, unknown> | null) ?? {} })).sort((a, b) => a.seq - b.seq);
   const defaits = undoneEventIds(journal);
   const passes = journal.filter((e) => !defaits.has(e.id)).flatMap((e) => relireLesFaits(e.payload.types));
   const faits = surLesLignes([...passes, ...p.faits], p.lignes, p.pcEntityId);
+  const fatals = coupsFatals(faits, gens.filter((l) => (p.pv.get(l.id) ?? 0) <= 0 && !l.is_ally).map((l) => ({ ligneId: l.id, ref: refDeLigne(l, p.pcEntityId).id })));
   const [corps, scene] = await Promise.all([corpsDesLignes(supabase, gens), getSceneState(supabase, p.campaignId)]);
-  if (!scene) return;
+  if (!scene) return fatals;
   const neuves = blessuresDuCombat({
     faits,
     // Un des siens à 0 PV peut encore se relever : il n'est mort que si le moteur le dit.
@@ -69,6 +70,16 @@ export async function laisserLesCorps(
     ici: { locationId: scene.locationId, room: pieceCourante(scene), jour: scene.time.day },
   });
   if (neuves.length > 0) await ecrire(supabase, p, scene, garderLesBlessures(scene.blessures ?? [], neuves, scene.time.day));
+  return fatals;
+}
+
+/** V4-410 : qui le personnage a abattu, et le nom de ce qu'il avait en main. */
+export interface CoupFatal { ligneId: string; arme: string }
+function coupsFatals(faits: readonly FaitNarrable[], tombes: readonly { ligneId: string; ref: string }[]): CoupFatal[] {
+  return tombes.flatMap(({ ligneId, ref }) => {
+    const dernier = faits.findLast((f) => f.cible?.id === ref && (f.sorte === "coup" ? f.issue === "reussite" || f.issue === "critique" : f.sorte === "sauvegarde_au_sort" && (f.mesures?.degats ?? 0) > 0));
+    return dernier?.sorte === "coup" && dernier.acteur?.estLePersonnage && dernier.moyen?.nom ? [{ ligneId, arme: dernier.moyen.nom }] : [];
+  });
 }
 
 const ecrire = (supabase: TypedClient, p: { campaignId: string; callerId: string }, scene: SceneState, blessures: BlessureLaissee[]) =>
