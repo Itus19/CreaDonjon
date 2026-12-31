@@ -25,7 +25,7 @@ const patchs: { entityId: string; patch: unknown }[] = [];
 const echanges: unknown[] = [];
 let quetesDuMonde: Record<string, unknown>[] = [];
 let amitie: number | undefined = undefined;
-let metierDeMira = "artisan";
+const metierDeMira = "artisan";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignById: async () => ({ id: "c", mode: "solo", gm_user_id: "u" }) }));
