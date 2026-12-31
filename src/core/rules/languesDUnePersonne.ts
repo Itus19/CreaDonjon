@@ -5,7 +5,7 @@ import { deriveSeed } from "../worldgen/seed";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import { nomsDesLangues, languesNommees } from "./influence";
 import { ceQuIlComprend, languesConnues, nommeLaLangue, pageDesLangues, passePar, traducteurDe, type Traducteur } from "./langues";
-import { LE_COMMUN, langueDesRegles, parlerDeLEspece, parlerDesRegles, SRD_LANGUAGES } from "./languesDesRegles";
+import { LE_COMMUN, estUneLangueAjoutee, langueDesRegles, parlerDesRegles, parlerDuPeuple, SRD_LANGUAGES } from "./languesDesRegles";
 import type { SceneState } from "./scene";
 import { gensDevantLui, gensDuLieu, graineCalculee } from "./sceneLife";
 
@@ -42,7 +42,8 @@ function languesEcrites(ligne: string | null | undefined, page: ParlersDeVille):
   if (!ligne?.trim()) return null;
   const cles = languesNommees(ligne, NOMS);
   if (cles === "aucune") return "aucune";
-  const duMonde = page.rules ? [] : parlersDIci(page).filter((x) => nommeLaLangue(ligne, x));
+  // Au cran des règles, la ligne nomme les langues du SRD par leur clé ; celles que le jeu ajoute (V4-420), par leur nom.
+  const duMonde = parlersDIci(page).filter((x) => (!page.rules || estUneLangueAjoutee(x.key)) && nommeLaLangue(ligne, x));
   const desRegles = cles.flatMap((cle): Parler[] => {
     if (page.rules) return [parlerDesRegles(cle)].filter((x) => x !== null);
     if (cle === LE_COMMUN.key) return page.trade ? [page.trade] : [];
@@ -64,8 +65,8 @@ function peupleTire(graine: number, ville: SettlementBlockData): string | null {
 function langueDuFoyer(p: PersonneQuiParle, ville: SettlementBlockData, page: ParlersDeVille): Parler {
   const people = p.people ?? peupleTire(p.graine, ville);
   if (page.rules) {
-    const espece = ville.history_present?.ancestry?.peoples.find((x) => x.key === people)?.species;
-    return people === null ? page.people : parlerDeLEspece(espece);
+    const sien = ville.history_present?.ancestry?.peoples.find((x) => x.key === people);
+    return people === null ? page.people : parlerDuPeuple(sien?.species === undefined ? undefined : { key: sien.species, language: sien.language });
   }
   return parlersDIci(page).find((x) => x.key === people) ?? page.people;
 }

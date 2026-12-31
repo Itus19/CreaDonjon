@@ -46,13 +46,20 @@ export function typeDeBase(type: string): string {
   return base.startsWith("swarm") ? "swarm" : base;
 }
 
+/** Une créature « Celestial, Fey, or Fiend » (au choix) appartient à chacun de ses types : jamais une puce à part. */
+export function typesDeBase(type: string): string[] {
+  return typeDeBase(type)
+    .split(/,\s*(?:or\s+)?|\s+or\s+/)
+    .filter((t) => t);
+}
+
 /** Filtre du catalogue côté client : recherche par nom (sans casse) et, si fourni, type de base. */
 export function filtrerCatalogue<T extends MonstreCatalogue>(monstres: readonly T[], recherche: string, type: string | null): T[] {
   const q = recherche.trim().toLowerCase();
-  return monstres.filter((m) => (!type || typeDeBase(m.type) === type) && (!q || m.name.toLowerCase().includes(q)));
+  return monstres.filter((m) => (!type || typesDeBase(m.type).includes(type)) && (!q || m.name.toLowerCase().includes(q)));
 }
 
 /** Types de base distincts présents dans le catalogue, triés (les filtres). */
 export function typesDuCatalogue(monstres: readonly MonstreCatalogue[]): string[] {
-  return Array.from(new Set(monstres.map((m) => typeDeBase(m.type)).filter((t) => t))).sort((a, b) => a.localeCompare(b));
+  return Array.from(new Set(monstres.flatMap((m) => typesDeBase(m.type)))).sort((a, b) => a.localeCompare(b));
 }

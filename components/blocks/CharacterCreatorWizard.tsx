@@ -35,8 +35,7 @@ import { sousEtapesNouvelles } from "@/lib/ui/progressionClasse";
 import { cheminMontee, progressionsPersonnage } from "@/lib/ui/progressionsPersonnage";
 import { checkMulticlassEntry, exceedsLevelCap } from "@/src/core/rules/characterRules";
 import { parseAsiChoice } from "@/src/core/rules/abilityScoreImprovement";
-import { SRD_LANGUAGES, type LanguageKey } from "@/src/core/rules/languesDesRegles";
-import { DAMAGE_TYPE_LABELS_FR, LANGUAGE_LABELS_FR, SKILL_LABELS_FR, TOOL_PROFICIENCY_LABELS_FR } from "@/src/i18n/fr";
+import { DAMAGE_TYPE_LABELS_FR, SKILL_LABELS_FR, TOOL_PROFICIENCY_LABELS_FR } from "@/src/i18n/fr";
 import { ABILITIES, ABILITY_LABELS as ABILITY_NAMES, type Ability, type HpGainChoice, type Skill } from "@/src/core/rules/sheet";
 
 const EMPTY_CHARACTER: CharacterBlockData = {
@@ -269,6 +268,7 @@ export default function CharacterCreatorWizard({
     cost,
     languages,
     allLanguages,
+    gameLanguages,
     backgroundAbilityScores,
     rulesetPret,
     openChoices,
@@ -306,6 +306,7 @@ export default function CharacterCreatorWizard({
   });
 
   const entryName = new Map(allEntries.map((e) => [e.key, e.name]));
+  const nomDeLangue = (cle: string) => gameLanguages.find((l) => l.key === cle)?.name;
   const languesFixes = new Set(languages.map((l) => l.key));
   // V3.1-174 : la sous-classe de chaque classe qui atteint son niveau (`subclass_slot.chosen_at_level`) devient une sous-étape de Classe.
   // Montée de niveau : seulement si ce niveau est franchi maintenant (une sous-classe déjà choisie ne se rouvre pas).
@@ -344,7 +345,7 @@ export default function CharacterCreatorWizard({
     reponses: character.choices,
     avecPointsDeVie: hpGrants.length > 0,
     avecSorts: hasSpellcastingClass,
-    langues: SRD_LANGUAGES.filter((l) => !languesFixes.has(l)),
+    langues: gameLanguages.map((l) => l.key).filter((l) => !languesFixes.has(l)),
     competencesMaitrisees: proficientSkills,
     dons: featCatalog,
     sousClasses,
@@ -420,7 +421,7 @@ export default function CharacterCreatorWizard({
         case "skill":
           return SKILL_LABELS_FR[cle as Skill] ?? cle;
         case "language":
-          return LANGUAGE_LABELS_FR[cle as LanguageKey] ?? cle;
+          return nomDeLangue(cle) ?? cle;
         case "ability":
           return ABILITY_NAMES[cle as keyof typeof ABILITY_NAMES] ?? cle;
         case "damage_type":
@@ -477,7 +478,7 @@ export default function CharacterCreatorWizard({
   const traitsAffiches = [
     ...new Set(sheet.features.filter((f) => !f.source.startsWith("class:") && f.source !== "choice" && f.key !== f.source).map((f) => f.label)),
   ];
-  const languesAffichees = allLanguages.map((l) => LANGUAGE_LABELS_FR[l.key as LanguageKey] ?? l.name);
+  const languesAffichees = allLanguages.map((l) => nomDeLangue(l.key) ?? l.name);
 
   // V3.2-104 : la description exigée compte dans « à faire », mais n'est pas un choix de règles à rappeler sur la fiche.
   const choixRestants = chemin.aFaire - (descriptionManquante ? 1 : 0);
@@ -743,7 +744,7 @@ export default function CharacterCreatorWizard({
                 onChoisirSousClasse: choisirSousClasse,
                 sousEtapes: chemin.etapes.flatMap((e) => e.sous),
                 onAller: aller,
-                languesAcquises: languages.map((l) => LANGUAGE_LABELS_FR[l.key as LanguageKey] ?? l.name),
+                languesAcquises: languages.map((l) => nomDeLangue(l.key) ?? l.name),
                 dons: featCatalog,
                 amelioration: { character, patchCharacter, sheet, abilityScoreCap: ruleset.characterRules?.ability_score_cap, nomClasse },
               }}

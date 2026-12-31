@@ -47,5 +47,14 @@ describe("au cran des règles, l'histoire ne garde rien", () => {
     const livres = Array.from({ length: 40 }, (_, i) => livreDuLieu({ ...lieu, id: `l${i}` }, { ...monde, langues: "rules" }, savant)).filter((x) => x !== null);
     expect(livres.length).toBeGreaterThan(0);
     for (const l of livres) expect(l.language.key).toBe("dwarvish");
+  });  it("la langue que le jeu de règles donne à une espèce entre dans les villes et dans les livres (V4-420)", () => {
+    const language = { key: "regle:aasimarien", name: "Aasimarien" };
+    const ange = { ...monde, langues: "rules" as const, cultures: monde.cultures.map((c) => ({ ...c, species: { ...nain, key: "aasimar", language } })) };
+    const present = ange.sites.map((s) => villeAuPresent(s, regles, ange).history_present).find((p) => p?.ancestry && p.languages?.people.key === language.key);
+    expect(present?.languages?.trade?.key).toBe("common");
+    expect(present?.ancestry?.peoples[0]).toMatchObject({ species: "aasimar", language });
+    const lieu = { id: "l", genre: "temple", ruinSiteId: null, anchorSiteId: ange.sites[0]!.id } as unknown as LieuDAventure;
+    const livres = Array.from({ length: 40 }, (_, i) => livreDuLieu({ ...lieu, id: `l${i}` }, ange, { ...regles, present: { ...regles.present!, knowledge: 1 as const } })).filter((x) => x !== null);
+    expect(new Set(livres.map((l) => l.language.name))).toEqual(new Set(["Aasimarien"]));
   });
 });

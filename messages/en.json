@@ -283,6 +283,9 @@
         "eldritch-invocation": "Eldritch invocation",
         "maneuver": "Maneuver"
       },
+      "langueRare": "Rare language",
+      "langueCourante": "Standard language",
+      "langueEspece": "The species that speaks it",
       "repetable": "Repeatable",
       "inclut": "Includes",
       "harmonisation": "Attunement",
@@ -547,6 +550,17 @@
         "recoitDe": { "weapon": "A base weapon", "armor": "A base armor", "spell": "A spell" }
       },
       "ceQueFaitLaRegle": "What the rule does",
+      "langue": {
+        "usage": "Use",
+        "usages": {
+          "standard": "Common",
+          "rare": "Rare"
+        },
+        "espece": "The species that speaks it",
+        "aucune": "None",
+        "aide": "In a world born with these rules, this species speaks it among themselves. A character can choose it at creation.",
+        "aideRare": "No one speaks it among themselves. A character can choose it at creation."
+      },
       "don": {
         "categorie": "Category",
         "repetable": "Repeatable (the feat can be taken more than once)",
@@ -1764,6 +1778,7 @@
     "sousClasseSansEmplacement": "Subclass created. Its class has no subclass slot: it won't be offered at character creation until the class has one.",
     "voirLaSousClasse": "View the subclass",
     "creerSortMaison": "Create a spell",
+    "creerLangueMaison": "Create a language",
     "creerEtatMaison": "Create a condition",
     "creerObjetMaison": "Create an item",
     "creerCreatureMaison": "Create a creature",
@@ -1858,6 +1873,7 @@
       "background": "Background",
       "species": "Species",
       "magic_item": "Magic item",
+      "language": "Language",
       "mount": "Mount"
     },
     "bacASableDeclencheurs": "Trigger sandbox",

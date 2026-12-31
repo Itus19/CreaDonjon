@@ -100,11 +100,11 @@ export function avecLesVies(especes: readonly EspeceDePeuple[], vies: Readonly<R
 
 /**
  * Le choix devenu l'espèce de chaque peuple ; rien quand tout le monde est de
- * l'espèce ordinaire (le monde d'avant V4-41), sauf si sa longévité est réglée.
+ * l'espèce ordinaire (le monde d'avant V4-41), sauf si sa longévité est réglée, ou si son jeu de règles lui donne une langue (V4-420).
  */
 export function especesChoisies(choix: Readonly<Record<string, string>>, especes: readonly EspeceDePeuple[], vies: Readonly<Record<string, number>> = {}): Record<string, EspeceDePeuple> | undefined {
   const parCle = new Map(avecLesVies(especes, vies).map((e) => [e.key, e]));
-  if (Object.values(choix).every((cle) => (cle === ESPECE_ORDINAIRE && vies[cle] === undefined) || !parCle.has(cle))) return undefined;
+  if (Object.values(choix).every((cle) => (cle === ESPECE_ORDINAIRE && vies[cle] === undefined && !parCle.get(cle)?.language) || !parCle.has(cle))) return undefined;
   return Object.fromEntries(Object.entries(choix).flatMap(([id, cle]) => {
     const e = parCle.get(cle);
     return e ? [[id, e]] : [];
