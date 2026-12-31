@@ -2,6 +2,7 @@ import { z } from "zod";
 import { zPlayStyle } from "@/src/core/remote/feed";
 import { zWorldExport } from "@/src/core/schemas/worldExport";
 import { zCalendarConfig } from "@/src/core/schemas/calendar";
+import { zCampaignTableSettings } from "@/src/core/campaigns/tableSettings";
 import { isGameSeed } from "@/src/core/worldgen/gameSeed";
 
 /**
@@ -25,6 +26,11 @@ export const importWorldSchema = z.object({
   data: zWorldExport,
   /** V3.2-90 : la graine saisie à l'écran de nouvelle partie (solo seulement) ; absente, elle est tirée au hasard. */
   worldSeed: z.number().refine(isGameSeed, "La graine est un entier de 1 à 4 294 967 295.").optional(),
+  /** V4-418 : les règles de la partie, choisies à l'écran. Absent : celles du fichier (le SRD 5.2 pour une carte). */
+  rulesetId: z.guid("Choisis un jeu de règles.").optional(),
+  /** V4-421 : le calendrier et les réglages de la partie partent avec le monde, dans le même appel. */
+  calendar: zCalendarConfig.optional(),
+  reglages: zCampaignTableSettings.optional(),
 });
 
 /** Reglage du calendrier du monde (V2-H2, onglet MJ) : remplace le calendrier entier. */

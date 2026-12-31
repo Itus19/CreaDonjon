@@ -1,7 +1,8 @@
 import "server-only";
 import type { PlayStyle } from "@/src/core/remote/feed";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/src/types/database";
+import { DEFAULT_TABLE_SETTINGS, mergeTableSettings, type CampaignTableSettingsPatch } from "@/src/core/campaigns/tableSettings";
+import type { Database, Json } from "@/src/types/database";
 import {
   claimCampaignCharacter,
   findUserIdByEmail,
@@ -84,7 +85,7 @@ export async function getCampaignRulesetOrigin(supabase: TypedClient, campaignId
  */
 export async function createCampaign(
   supabase: TypedClient,
-  params: { worldId: string; createdBy: string; name: string; rulesetId: string; mode: "campaign" | "solo"; playStyle?: PlayStyle; worldSeed?: number; sourceWorldId?: string }
+  params: { worldId: string; createdBy: string; name: string; rulesetId: string; mode: "campaign" | "solo"; playStyle?: PlayStyle; worldSeed?: number; sourceWorldId?: string; reglages?: CampaignTableSettingsPatch }
 ): Promise<CampaignSummary | "world_already_has_campaign"> {
   const partyEntity = await createEntity(supabase, {
     worldId: params.worldId,
@@ -94,6 +95,17 @@ export async function createCampaign(
     aliases: [],
   });
 
+  // V4-421 : les réglages choisis au départ naissent avec la campagne ; aucune écriture de plus, donc aucun réglage perdu en route.
+  const reglages: Record<string, Json> = {
+    ...(params.reglages && Object.keys(params.reglages).length > 0 ? (mergeTableSettings(DEFAULT_TABLE_SETTINGS, params.reglages) as unknown as Record<string, Json>) : {}),
+    // ADR 0103 : la façon de jouer choisie à la création ; un solo se joue toujours « à table » (sans MJ humain, rien à distance).
+    ...(params.playStyle && params.mode === "campaign" ? { play_style: params.playStyle } : {}),
+    // V3.2-90 : une partie solo naît avec la graine de son monde, qui ne changera plus.
+    ...(params.mode === "solo" && params.worldSeed !== undefined ? { world_seed: params.worldSeed } : {}),
+    // V3.2-89 (ADR 0126) : et, si son monde est une copie, la trace de sa source.
+    ...(params.mode === "solo" && params.sourceWorldId !== undefined ? { source_world_id: params.sourceWorldId } : {}),
+  };
+
   const campaign = await insertCampaign(supabase, {
     worldId: params.worldId,
     name: params.name,
@@ -101,18 +113,7 @@ export async function createCampaign(
     mode: params.mode,
     gmUserId: params.mode === "campaign" ? params.createdBy : null,
     partyEntityId: partyEntity.id,
-    // ADR 0103 : la façon de jouer choisie à la création ; un solo se joue toujours « à table » (sans MJ humain, rien à distance).
-    // V3.2-90 : une partie solo naît avec la graine de son monde, qui ne changera plus.
-    ...(params.playStyle && params.mode === "campaign" ? { tableSettings: { play_style: params.playStyle } } : {}),
-    // V3.2-89 (ADR 0126) : et, si son monde est une copie, la trace de sa source.
-    ...(params.mode === "solo" && (params.worldSeed !== undefined || params.sourceWorldId !== undefined)
-      ? {
-          tableSettings: {
-            ...(params.worldSeed !== undefined ? { world_seed: params.worldSeed } : {}),
-            ...(params.sourceWorldId !== undefined ? { source_world_id: params.sourceWorldId } : {}),
-          },
-        }
-      : {}),
+    ...(Object.keys(reglages).length > 0 ? { tableSettings: reglages } : {}),
   });
   if (campaign === "world_already_has_campaign") return campaign;
 

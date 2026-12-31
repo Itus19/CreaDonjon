@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -16,6 +16,7 @@ import PeuplesDeLaCarte from "@/components/solo/nouvellePartie/PeuplesDeLaCarte"
 import { chargerLesEspeces } from "@/lib/histoire/especes";
 import type { PeupleDeCarte } from "@/src/core/worldgen/azgaar/peuples";
 import type { EspeceDePeuple } from "@/src/core/worldgen/longevite";
+import Lancement, { type Erreur } from "@/components/solo/nouvellePartie/Lancement";
 import MondeNeuf from "@/components/solo/nouvellePartie/MondeNeuf";
 import Choix from "@/components/solo/reglages/Choix";
 import ReglagesDuMonde from "@/components/solo/reglages/ReglagesDuMonde";
@@ -45,18 +46,21 @@ type PresentVoulu = (typeof PRESENTS)[number];
 /**
  * V3.2-91 — L'écran « Nouvelle partie ». Un seul écran, en sections
  * repliables ouvertes d'office, avec des valeurs par défaut qui lancent en un
- * clic : un monde vierge sur la première base officielle, une graine tirée,
+ * clic : un monde vierge sur le SRD 5.2, une graine tirée,
  * tous les contenus matures coupés. Les réglages viennent du composant
  * partagé avec le volet « Réglages » de l'écran solo (V3.2-105) ; l'écran
  * n'en garde ici que les changements, envoyés à la création.
  */
 export default function NouvellePartie({
   rulesets,
+  rulesetParDefaut,
   mondes,
   graineInitiale,
   mondeInitial = null,
 }: {
   rulesets: { id: string; name: string; is_official_base: boolean }[];
+  /** V4-418 : le SRD 5.2, ce que recevait déjà toute carte ; sinon le premier de la liste. */
+  rulesetParDefaut: string | null;
   mondes: { id: string; name: string }[];
   /** Tirée par la page, côté serveur : un tirage au premier rendu donnerait deux graines (serveur et navigateur). */
   graineInitiale: number;
@@ -67,7 +71,7 @@ export default function NouvellePartie({
   const router = useRouter();
   const [nom, setNom] = useState(t("monde.nomParDefaut"));
   const [source, setSource] = useState<Source>(mondeInitial ? "monde" : "vierge");
-  const [rulesetId, setRulesetId] = useState(rulesets[0]?.id ?? "");
+  const [rulesetId, setRulesetId] = useState(rulesetParDefaut ?? "");
   const [mondeId, setMondeId] = useState(mondeInitial ?? mondes[0]?.id ?? "");
   // V3.2-184 : le fichier lu est gardé, et converti au lancement avec l'âge du monde choisi.
   const [carte, setCarte] = useState<{ json: unknown; resume: string; presentYear: number; minYears: number; peuples: PeupleDeCarte[]; especes: EspeceDePeuple[] } | null>(null);
@@ -79,9 +83,10 @@ export default function NouvellePartie({
   const [graine, setGraine] = useState(String(graineInitiale));
   const [patch, setPatch] = useState<CampaignTableSettingsPatch>({});
   const [occupe, setOccupe] = useState(false);
-  const [erreur, setErreur] = useState<string | null>(null);
+  const [erreur, setErreur] = useState<Erreur | null>(null);
   // V3.2-197 : l'histoire de la carte se calcule dans un Web Worker ; la frise se dessine siècle par siècle.
   const histoire = useCalculDeLHistoire();
+  const dernierCalcul = useRef<{ json: unknown; cle: string; calcule: NonNullable<Awaited<ReturnType<typeof histoire.lancer>>> } | null>(null);
   // V4-245 : la carte tirée de la graine, dans le navigateur ; elle ne vaut que pour la graine et les réglages affichés.
   const { carte: neuve, generer: genererLaCarteNeuve, annuler: annulerLaCarteNeuve } = useCarteNeuve();
   const [reglagesDeCarte, setReglagesDeCarte] = useState<ReglagesDeCarte>({});
@@ -110,7 +115,7 @@ export default function NouvellePartie({
   /** La carte dont naîtra le monde : le fichier importé, ou la carte tirée de la graine et des réglages affichés. */
   const carteDuMonde =
     source === "carte" ? carte : source === "neuf" && neuve.phase === "prete" && neuveAJour ? { json: neuve.json, presentYear: neuve.apercu.anneePresente, minYears: neuve.apercu.dureeMinimum } : null;
-  const pret = nom.trim() !== "" && graineValable && (source === "vierge" ? rulesetId !== "" : source === "monde" ? mondeId !== "" : carteDuMonde !== null);
+  const pret = nom.trim() !== "" && graineValable && (source === "monde" ? mondeId !== "" : rulesetId !== "" && (source === "vierge" || carteDuMonde !== null));
 
   /** Le nom de la carte devient celui de la partie, sauf si la personne en a écrit un. */
   function proposerUnNom(propose: string) {
@@ -142,7 +147,7 @@ export default function NouvellePartie({
     try {
       const json: unknown = JSON.parse(await fichier.text());
       if (!estUneCarteAzgaar(json)) {
-        setErreur(t("monde.carteErreur"));
+        setErreur({ message: t("monde.carteErreur"), lancement: false });
         return;
       }
       // Chargé à la demande : le convertisseur n'alourdit pas l'écran, et le fichier ne transite pas par une fonction Vercel.
@@ -158,7 +163,7 @@ export default function NouvellePartie({
       proposerUnNom(summary.name);
     } catch (e) {
       console.error("Carte Azgaar illisible", e);
-      setErreur(t("monde.carteErreur"));
+      setErreur({ message: t("monde.carteErreur"), lancement: false });
     } finally {
       setLectureCarte(false);
     }
@@ -181,28 +186,33 @@ export default function NouvellePartie({
         // V4-41 : les peuples d'une carte importée suivent le choix de l'écran ; ceux d'un monde neuf, leur nom, comme un import qu'on ne retouche pas.
         const importee = source === "carte" ? carte : null;
         const especes = especesChoisies(importee ? especesDesPeuples : choixDOffice(peuplesDeLaCarte(carteDuMonde.json)), importee ? importee.especes : await chargerLesEspeces());
-        const calcule = await histoire.lancer({ json: carteDuMonde.json, years: ageMonde, ...(especes ? { especes } : {}), reglages: reglagesDuMonde, ...(source === "neuf" && presentDuMonde === "histoire" ? { presentLibre: true } : {}) });
+        const demande = { json: carteDuMonde.json, years: ageMonde, ...(especes ? { especes } : {}), reglages: reglagesDuMonde, ...(source === "neuf" && presentDuMonde === "histoire" ? { presentLibre: true } : {}) };
+        // V4-421 : après un échec de l'écriture, la même demande ne refait pas des siècles d'histoire.
+        const cle = JSON.stringify({ ...demande, json: null });
+        const garde = dernierCalcul.current;
+        const calcule = garde && garde.json === demande.json && garde.cle === cle ? garde.calcule : await histoire.lancer(demande);
         // Annulé : rien n'est écrit, l'écran reste tel quel.
         if (!calcule) return;
+        dernierCalcul.current = { json: demande.json, cle, calcule };
         const { data, summary } = calcule;
-        // La carte passe par la route d'import (trop lourde pour une action serveur), puis le calendrier et les réglages par leurs routes.
+        // La carte passe par la route d'import (trop lourde pour une action serveur), avec ses règles, son calendrier et ses réglages : une seule écriture (V4-421).
         const res = await fetch("/api/worlds/import", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mode: "solo", data: { ...data, world: { ...data.world, name: nom.trim() } }, worldSeed: graineNombre }),
+          body: JSON.stringify({
+            mode: "solo",
+            data: { ...data, world: { ...data.world, name: nom.trim() } },
+            worldSeed: graineNombre,
+            rulesetId,
+            // V3.2-184 : le calendrier choisi, sa date du jour à l'année de la carte.
+            calendar: calendrierDeLaPartie({ ...temps, annee: carteDuMonde.presentYear }, graineNombre),
+            reglages: patch,
+          }),
         });
-        const corps = (await res.json().catch(() => null)) as { error?: string; world?: { slug: string }; campaign?: { id: string } } | null;
-        if (!res.ok || !corps?.world || !corps.campaign) {
-          setErreur(corps?.error ?? t("nouvelle.erreur"));
+        const corps = (await res.json().catch(() => null)) as { error?: string; world?: { slug: string } } | null;
+        if (!res.ok || !corps?.world) {
+          setErreur({ message: corps?.error ?? t("nouvelle.erreur"), lancement: true });
           return;
-        }
-        // V3.2-184 : le calendrier choisi, sa date du jour à l'année de la carte.
-        const calendrier = calendrierDeLaPartie({ ...temps, annee: carteDuMonde.presentYear }, graineNombre);
-        const c = await fetch(`/api/worlds/${corps.world.slug}/calendar`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(calendrier) });
-        if (!c.ok) console.error("Calendrier de la nouvelle partie non écrit", c.status);
-        if (Object.keys(patch).length > 0) {
-          const r = await fetch(`/api/campaigns/${corps.campaign.id}/table-settings`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
-          if (!r.ok) console.error("Réglages de la nouvelle partie non écrits", r.status);
         }
         if (summary.present && summary.present.essais > 1) {
           setCree({ slug: corps.world.slug, present: summary.present });
@@ -213,10 +223,10 @@ export default function NouvellePartie({
       }
       const commun = { name: nom.trim(), worldSeed: graineNombre, reglages: patch };
       const resultat = await lancerPartieSoloAction(source === "vierge" ? { ...commun, source, rulesetId, temps } : { ...commun, source: "monde", sourceWorldId: mondeId });
-      if (resultat?.error) setErreur(resultat.error);
+      if (resultat?.error) setErreur({ message: resultat.error, lancement: true });
     } catch (e) {
       console.error("Lancement de la partie en échec", e);
-      setErreur(t("nouvelle.erreur"));
+      setErreur({ message: t("nouvelle.erreur"), lancement: true });
     } finally {
       setOccupe(false);
     }
@@ -238,6 +248,20 @@ export default function NouvellePartie({
         <span className="text-xs text-ink-muted">{t("monde.nom")}</span>
         <input value={nom} maxLength={100} onChange={(e) => setNom(e.target.value)} className={CHAMP} />
       </label>
+      {source === "monde" ? (
+        <span className="text-xs text-ink-muted">{t("monde.reglesSource")}</span>
+      ) : (
+        <label className="flex flex-col gap-1">
+          <span className="text-xs text-ink-muted">{t("monde.regles")}</span>
+          <Dropdown
+            value={rulesetId}
+            onChange={setRulesetId}
+            options={rulesets.map((r) => ({ value: r.id, label: r.name, groupe: r.is_official_base ? "Bases officielles" : "Mes rulesets" }))}
+            aria-label={t("monde.regles")}
+            size="md"
+          />
+        </label>
+      )}
       <div className="flex flex-col gap-2" role="radiogroup" aria-label={t("monde.depart")}>
         <span className="text-xs text-ink-muted">{t("monde.depart")}</span>
         {choixSource("neuf", t("neuf.titre"), t("neuf.aide"))}
@@ -299,19 +323,6 @@ export default function NouvellePartie({
         </div>
         <span className="text-xs text-ink-muted">{t("monde.graineAide")}</span>
       </div>
-      {source === "vierge" && (
-        <label className="flex flex-col gap-1">
-          <span className="text-xs text-ink-muted">{t("monde.regles")}</span>
-          <Dropdown
-            value={rulesetId}
-            onChange={setRulesetId}
-            options={rulesets.map((r) => ({ value: r.id, label: r.name, groupe: r.is_official_base ? "Bases officielles" : "Mes rulesets" }))}
-            aria-label={t("monde.regles")}
-            size="md"
-          />
-        </label>
-      )}
-      {source === "monde" && <span className="text-xs text-ink-muted">{t("monde.reglesSource")}</span>}
     </Section>
   );
 
@@ -375,11 +386,6 @@ export default function NouvellePartie({
           </>
         }
       />
-      {erreur && (
-        <p role="alert" className="text-sm text-danger">
-          {erreur}
-        </p>
-      )}
       {cree ? (
         <div role="status" className="flex flex-col items-start gap-3 rounded-md border border-edge bg-panel px-4 py-3 text-sm text-ink">
           <p>{cree.present.source === "carte" ? t("histoire.present.repli", { essais: cree.present.essais }) : t("histoire.present.rejoue", { essais: cree.present.essais })}</p>
@@ -388,15 +394,7 @@ export default function NouvellePartie({
           </button>
         </div>
       ) : (
-        <button
-          type="button"
-          disabled={!pret}
-          aria-disabled={occupe}
-          onClick={() => void lancer()}
-          className="w-fit rounded-full bg-accent px-6 py-3 text-base font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50"
-        >
-          {occupe ? t("nouvelle.lancement") : t("nouvelle.lancer")}
-        </button>
+        <Lancement erreur={erreur} pret={pret} occupe={occupe} onLancer={() => void lancer()} />
       )}
       {histoire.enCours && <FriseDuCalcul avancements={histoire.avancements} onAnnuler={histoire.annuler} />}
     </div>

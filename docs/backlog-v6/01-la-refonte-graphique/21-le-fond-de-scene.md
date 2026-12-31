@@ -4,7 +4,7 @@ Thème : [01-la-refonte-graphique](00-contexte.md) · Index : [BACKLOG_V6.md](..
 
 **Demande de l'auteur** (31 décembre 2026). À terme, le fond de l'écran de jeu est une image tirée de la description du lieu où se trouve le personnage, et elle change quand l'action change de lieu. Le texte doit rester lisible dans toutes les situations.
 
-**Objectif.** Écrire la règle d'affichage du fond de scène pour la direction retenue (« le récit au centre »), puis la coder une fois. L'image vient du générateur d'images (`docs/audit/2026-12-30-generateur-d-images.md`, V4-367 à V4-372) ou du wiki ; ce ticket ne fabrique aucune image.
+**Objectif.** Écrire la règle d'affichage du fond de scène pour la direction retenue (« le récit au centre »), puis la coder une fois. L'image vient du générateur d'images (`docs/audit/2026-12-30-generateur-d-images.md`, V5-55 à V5-60) ou du wiki ; ce ticket ne fabrique aucune image.
 
 **Ce que la maquette a montré** (maquette jouable du solo, Réglages › Fond de scène, avec cinq images d'essai du générateur).
 - **L'image brute rend le récit illisible** dès qu'elle est claire (marché au soleil, allée d'automne). Une ombre portée sous le texte ne suffit pas.
@@ -19,11 +19,11 @@ Thème : [01-la-refonte-graphique](00-contexte.md) · Index : [BACKLOG_V6.md](..
 - **Les modes clairs** : le voile devient clair, et le récit sombre. À essayer, ce cas n'a pas été maquetté.
 - **Le contraste élevé et « réduire les animations »** : pas d'image dans le premier cas, pas de fondu ni d'arrivée dans le second.
 - **Un réglage** : image, image très voilée, aucune image.
-- Ce que l'interface demande au générateur, à reporter dans V4-367 : un format paysage 3:2, pas de sujet important au centre ni en bas à droite (le récit et la fiche les couvrent), la clarté moyenne rangée avec l'image, une seule image par lieu, teintée par le code selon l'heure et la météo plutôt que refaite.
+- Ce que l'interface demande au générateur, à reporter dans V5-55 : un format paysage 3:2, pas de sujet important au centre ni en bas à droite (le récit et la fiche les couvrent), la clarté moyenne rangée avec l'image, une seule image par lieu, teintée par le code selon l'heure et la météo plutôt que refaite.
 
 **Critères d'acceptation**
 - [ ] Le récit atteint 7:1 sur les trois images d'essai extrêmes.
 - [ ] Changer de lieu change le fond en fondu ; sans image, le repli s'affiche.
 - [ ] Essayé dans les quatre modes de couleur, en contraste élevé, et à 390, 820 et 1 600 px.
 
-**Dépend de.** V6-3 (fondations), V6-8 (le solo codé). Les images elles-mêmes : V4-369 et V4-372.
+**Dépend de.** V6-3 (fondations), V6-8 (le solo codé). Les images elles-mêmes : V5-57 et V5-60.

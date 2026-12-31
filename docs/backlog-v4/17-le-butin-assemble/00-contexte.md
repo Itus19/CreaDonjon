@@ -2,7 +2,7 @@
 
 Demande de l'auteur (31 décembre 2026, fil « Concevoir mes règles sans classes ») : « une création procédurale, émergente, d'objets, d'armes, d'artefacts, avec des niveaux de rareté un peu à la Diablo, ou à la Path of Exile, quelque chose qui soit hyper riche », pour le solo et pour ses règles personnelles.
 
-**Hors du chemin critique.** L'auteur a validé la conception et répondu aux décisions le 31 décembre (`specs/butin-procedural.md` §16) ; l'harmonisation est un réglage de début de partie, porté par V4-413. Document de conception : https://claude.ai/artifact/6N4jj1U6YMy3ShnLzNX8md. Décision : ADR 0218 (acceptée).
+**Hors du chemin critique.** L'auteur a validé la conception et répondu aux décisions le 31 décembre (`specs/butin-procedural.md` §16) ; l'harmonisation est un réglage de début de partie, porté par V5-51. Document de conception : https://claude.ai/artifact/6N4jj1U6YMy3ShnLzNX8md. Décision : ADR 0218 (acceptée).
 
 ## Les principes
 
@@ -27,7 +27,7 @@ histoire du monde ─▶ provenance ─▶ tirage ─▶ recette sur la ligne du
 1. **L'objet assemblé** : V4-401, puis V4-402 (avec le banc de calibrage contre le SRD), V4-403, V4-404, V4-405 ; l'écran V4-406 dès que 401 et 402 sont là.
 2. **Les gestes** : V4-407, V4-408, V4-409, et les gemmes (V4-430).
 3. **L'émergence** : V4-410, puis V4-411.
-4. **Avec les règles sans classes** (leurs tickets ne sont pas encore écrits) : V4-412, V4-413.
+4. **Avec les règles sans classes** (backlog V5, thème 4) : V4-412 ; V5-51 (ancien V4-413) y a déménagé.
 
 Les étapes 1 à 3 marchent aussi avec les règles de D&D 2024, par le réglage de partie de V4-404.
 

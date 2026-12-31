@@ -1,6 +1,6 @@
 # ADR 0221 — Les règles sans classes : des heures de pratique, une magie composée
 
-**État** : acceptée le 31 décembre 2026 (V4-431). Prolonge les ADR 0152 (un seul vocabulaire d'effets) et 0219 (le profil `sans_classes`).
+**État** : acceptée le 31 décembre 2026 (V5-19). Prolonge les ADR 0152 (un seul vocabulaire d'effets) et 0219 (le profil `sans_classes`).
 
 ## Contexte
 
@@ -25,7 +25,7 @@ L'option 2, avec les choix de l'auteur :
 
 ## Conséquences
 
-- Un stockage nouveau (les heures par entité et par compétence) : changement de schéma, annoncé dans V4-432.
+- Un stockage nouveau (les heures par entité et par compétence) : changement de schéma, annoncé dans V5-20.
 - Les règles à classes ne changent pas : tout se lit d'après le profil du ruleset de la partie.
-- Les chiffres (points de vie, réserves, coûts) sont un point de départ, réglé par un banc (V4-436).
-- Spec : `specs/regles-sans-classes.md`. Tickets : `docs/backlog-v4/19-les-regles-sans-classes/`.
+- Les chiffres (points de vie, réserves, coûts) sont un point de départ, réglé par un banc (V5-24).
+- Spec : `specs/regles-sans-classes.md`. Tickets : `docs/backlog-v5/04-les-regles-sans-classes/`.

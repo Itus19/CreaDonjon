@@ -1,5 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { CampaignTableSettingsPatch } from "@/src/core/campaigns/tableSettings";
+import type { CalendarConfigInput } from "@/src/core/schemas/calendar";
 import type { Database, Json } from "@/src/types/database";
 import { validateBlockData, type BlockType } from "@/src/core/schemas/blocks/registry";
 import { remapEntityIds } from "@/src/core/linker/remapEntityIds";
@@ -33,7 +35,7 @@ import {
 } from "@/src/server/repos/worldExport";
 import { createCampaign, type CampaignSummary } from "@/src/server/services/campaigns";
 import { createImportedEntities } from "@/src/server/services/entities";
-import { generateUniqueSlug } from "@/src/server/services/worlds";
+import { defaireLaNaissance, generateUniqueSlug, rulesetPourNouveauMonde } from "@/src/server/services/worlds";
 import { getWorldById, type WorldSummary } from "@/src/server/repos/worlds";
 import { copyAssetToWorld } from "@/src/server/services/storage";
 import { listPartyEntityIdsForWorld, listPcEntityIdsForWorld } from "@/src/server/repos/campaigns";
@@ -178,6 +180,12 @@ export interface ImportWorldParams {
   data: WorldExport;
   /** V3.2-90 : la graine d'une partie solo importée ; absente, elle est tirée au hasard. Ignorée hors solo. */
   worldSeed?: number;
+  /** V4-418 : les règles choisies à l'écran ; un ruleset personnel devient une copie propre au monde (ADR 0106). Absent : celles du fichier. */
+  rulesetChoisi?: string;
+  /** V4-421 : le calendrier choisi, date du jour comprise ; il remplace celui du fichier. */
+  calendar?: CalendarConfigInput;
+  /** V4-421 : les réglages de la partie, écrits avec sa campagne. */
+  reglages?: CampaignTableSettingsPatch;
 }
 
 export interface ImportWorldResult {
@@ -197,8 +205,14 @@ export interface ImportWorldResult {
  * remappees directement ici.
  */
 export async function importWorld(supabase: TypedClient, params: ImportWorldParams): Promise<ImportWorldResult> {
-  const { world, campaign } = await importerMonde(supabase, params);
-  return { world, campaign };
+  const regles = params.rulesetChoisi ? await rulesetPourNouveauMonde(supabase, params.rulesetChoisi, params.data.world.name) : null;
+  try {
+    const { world, campaign } = await importerMonde(supabase, { ...params, ...(regles ? { rulesetId: regles.id } : {}) });
+    return { world, campaign };
+  } catch (error) {
+    if (regles?.copie) await defaireLaNaissance(supabase, { copieDeRegles: regles.id });
+    throw error;
+  }
 }
 
 /** Ce que seule la duplication ajoute a un import (V3-F3, ADR 0058). */
@@ -232,12 +246,24 @@ async function importerMonde(supabase: TypedClient, params: ImportWorldParams & 
     ownerId,
     name: data.world.name,
     slug,
-    calendar: data.world.calendar as Json,
+    calendar: (params.calendar ?? data.world.calendar) as Json,
     defaultRulesetId: rulesetId,
   });
+  try {
+    return await remplirLeMonde(supabase, params, rulesetId, insertedWorld.id);
+  } catch (error) {
+    // V4-421 : un import qui échoue en chemin ne laisse pas un monde à moitié écrit.
+    await defaireLaNaissance(supabase, { worldId: insertedWorld.id });
+    throw error;
+  }
+}
+
+/** La campagne, les fiches, leurs blocs, leurs liens et leurs révisions d'un monde qui vient de naître. */
+async function remplirLeMonde(supabase: TypedClient, params: ImportWorldParams & OptionsDeCopie, rulesetId: string, mondeId: string): Promise<MondeImporte> {
+  const { ownerId, data } = params;
 
   const campaign = await createCampaign(supabase, {
-    worldId: insertedWorld.id,
+    worldId: mondeId,
     createdBy: ownerId,
     name: data.world.name,
     rulesetId,
@@ -248,16 +274,17 @@ async function importerMonde(supabase: TypedClient, params: ImportWorldParams & 
       : params.mode === "solo"
         ? { worldSeed: params.worldSeed ?? drawGameSeed() }
         : {}),
+    ...(params.reglages ? { reglages: params.reglages } : {}),
   });
   if (campaign === "world_already_has_campaign") {
     throw new Error("Le monde importé possède déjà une campagne : incohérence interne.");
   }
 
-  const assetIdMap = params.copierImages ? await params.copierImages(insertedWorld.id) : new Map<string, string>();
+  const assetIdMap = params.copierImages ? await params.copierImages(mondeId) : new Map<string, string>();
 
   // G-7b : en une fois, plus fiche par fiche (une carte Azgaar en compte des centaines).
   const insertedEntities = await createImportedEntities(supabase, {
-    worldId: insertedWorld.id,
+    worldId: mondeId,
     createdBy: ownerId,
     items: data.entities.map((e) => ({ entityKind: e.entityKind, name: e.name, aliases: e.aliases })),
   });
@@ -291,7 +318,7 @@ async function importerMonde(supabase: TypedClient, params: ImportWorldParams & 
       throw new Error("Relation référence une entité inconnue : fichier corrompu.");
     }
     return {
-      worldId: insertedWorld.id,
+      worldId: mondeId,
       sourceEntityId,
       targetEntityId,
       relationType: r.relationType,
@@ -324,7 +351,7 @@ async function importerMonde(supabase: TypedClient, params: ImportWorldParams & 
     }
   }
 
-  const world = await getWorldById(supabase, insertedWorld.id);
+  const world = await getWorldById(supabase, mondeId);
   if (!world) throw new Error("Monde importé introuvable juste après sa création : incohérence interne.");
 
   return { world, campaign, entityIdMap: idMap, blockIds, assetIdMap };
@@ -394,6 +421,8 @@ export interface StartSoloGameWorldParams {
   name: string;
   /** V3.2-90 : saisie à l'écran de nouvelle partie, sinon tirée au hasard. */
   worldSeed?: number;
+  /** V4-421 : les réglages de la partie, écrits avec sa campagne. */
+  reglages?: CampaignTableSettingsPatch;
 }
 
 /**
@@ -420,7 +449,8 @@ export async function startSoloGameWorld(supabase: TypedClient, params: StartSol
     { worldId: params.sourceWorldId, ownerId: params.ownerId, mode: "solo", rulesFollow: true },
     lu,
     gameWorldCopy(lu.data, { name: params.name, leaveOut: [...pcIds, ...partyIds] }),
-    { worldSeed: params.worldSeed ?? drawGameSeed(), sourceWorldId: params.sourceWorldId }
+    { worldSeed: params.worldSeed ?? drawGameSeed(), sourceWorldId: params.sourceWorldId },
+    params.reglages
   );
 }
 
@@ -434,7 +464,8 @@ async function copierMonde(
   params: DuplicateWorldParams,
   lu: MondeLu,
   ajuste: WorldExport,
-  partie?: { worldSeed: number; sourceWorldId: string }
+  partie?: { worldSeed: number; sourceWorldId: string },
+  reglages?: CampaignTableSettingsPatch
 ): Promise<ImportWorldResult> {
   let data = ajuste;
   // Les blocs gardés, par leur id d'origine (`ref`), dans l'ordre de `data.blocks`.
@@ -467,6 +498,7 @@ async function copierMonde(
     data,
     rulesetId,
     ...(partie ? { partie } : {}),
+    ...(reglages ? { reglages } : {}),
     copierImages: async (nouveauMondeId) => {
       const correspondance = new Map<string, string>();
       for (const asset of aCopier) {

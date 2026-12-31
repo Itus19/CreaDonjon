@@ -9,6 +9,7 @@ Thème : [01-la-base-sur-le-poste](00-contexte.md) · Index : [BACKLOG_V5.md](..
 - Voie 2 : dire, d'après le code, ce que coûterait une base intégrée (réécriture de `src/server/repos/`, RLS et fonctions `security definer` à reprendre), sans la commencer.
 - Tout se fait dans un dossier d'essai hors du dépôt ; rien n'est livré. Aucune dépendance ajoutée au projet.
 - *Ajout du 8 décembre (V4-15).* La mémoire de la base se compte **contre** le modèle d'IA : mesurer la voie 1 avec le modèle recommandé par V4-16 chargé, et dire si l'extension `vector` reste nécessaire d'après la décision de V4-27 sur le rappel du wiki.
+- *Ajout du 31 décembre* (`docs/audit/2026-12-31-dependance-supabase-vercel.md` §4 et §5). Un premier essai sous Linux a déjà répondu pour PGlite 0.6.4 : les quatre extensions, la RLS et `security definer` marchent, 210 migrations sur 211 s'appliquent avec un bouchon pour `auth` et `storage`, mais le processus monte à 500 à 800 Mo. Reste à faire, **sous Windows** (la machine de `installateur.yml` peut servir) : la voie « vrai Postgres » (paquet `embedded-postgres`, PostgREST pour Windows, un petit service local pour les comptes) avec l'app et `supabase-js` inchangés ; la mémoire des deux voies ; comment les appels `supabase-js` atteindraient PGlite sans PostgREST. Dire aussi comment le poste reçoit une identité hors ligne, et comment les règles personnelles descendent de la base de la table (jamais par Git).
 
 **Sous-tâches Haiku** : rien.
 

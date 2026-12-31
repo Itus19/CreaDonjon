@@ -6286,7 +6286,7 @@
       "graineAide": "Même graine et même monde de départ : mêmes gens, même météo au départ. Elle ne se change plus une fois la partie lancée.",
       "retirer": "Retirer",
       "regles": "Système de règles",
-      "reglesSource": "Les règles du monde copié.",
+      "reglesSource": "Les règles sont celles du monde copié : elles le suivent.",
       "source": "Monde de départ",
       "sourceVierge": "Un monde vierge",
       "sourceCopie": "Copie d'un de tes mondes",
@@ -6471,6 +6471,8 @@
       "intro": "Tout a une valeur par défaut : tu peux lancer tout de suite, et tout se change ensuite en cours de partie, sauf la graine et le monde de départ.",
       "lancer": "Lancer la partie",
       "lancement": "Lancement…",
+      "reessayer": "Réessayer",
+      "echec": "La partie n'a pas été créée, et rien n'en a été gardé : {raison}",
       "retour": "◁ Accueil",
       "erreur": "La partie n'a pas pu être créée."
     },
