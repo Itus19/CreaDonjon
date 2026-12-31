@@ -22,9 +22,8 @@ import {
 } from "@/src/core/rules/objetQuiLance";
 import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
-import type { SpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import type { NiveauLu } from "@/src/core/rules/competences";
-import { ddDuCout, recetteDuSort } from "@/src/core/rules/recettes";
+import { ddDuCout, recetteDuSort, type SortDuRuleset } from "@/src/core/rules/recettes";
 import type { RuleResource } from "@/src/core/schemas/rule-blocks/playable";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
 import { changeResourceUsage, recordRoll, type CharacterActionContext } from "@/src/server/services/characterActions";
@@ -155,12 +154,12 @@ function valeursEcrites(item: { scroll?: { dc?: number; attack_bonus?: number } 
 }
 
 /** Un parchemin trop fort demande un jet : au-delà de ses emplacements, ou, sans classes, quand son coût dépasse les Arcanes de qui le lit (§7.5). */
-function testDeLecture(ctx: CharacterActionContext, sort: SortDObjet, casting: SpellCastingBlockData): Pick<LancerDObjetPrepare, "testTropHaut" | "testPar"> {
+function testDeLecture(ctx: CharacterActionContext, sort: SortDObjet, fiche: SortDuRuleset): Pick<LancerDObjetPrepare, "testTropHaut" | "testPar"> {
   const c = ctx.competences;
-  if (!c) return { testTropHaut: ddDuTestTropHaut(sort.lancer, casting.level, plusHautEmplacement(ctx)) };
+  if (!c) return { testTropHaut: ddDuTestTropHaut(sort.lancer, fiche.casting.level, plusHautEmplacement(ctx)) };
   if (!sort.lancer.surLaListe) return { testTropHaut: null };
   const arcanes = c.lecteur.test("arcana");
-  const { cost } = recetteDuSort(c.catalogue, casting);
+  const { cost } = recetteDuSort(c.catalogue, fiche);
   return cost > arcanes.level ? { testTropHaut: ddDuCout(cost), testPar: arcanes } : { testTropHaut: null };
 }
 
@@ -197,7 +196,7 @@ export async function preparerLancerDObjet(
   const niveau = niveauDuLancer(sort.lancer, casting.data.level, amount);
   return {
     ok: true,
-    prepare: { sort, niveau, amount, ...nombresFixes(sort.lancer, niveau), ...valeursEcrites(item), ...testDeLecture(ctx, sort, casting.data) },
+    prepare: { sort, niveau, amount, ...nombresFixes(sort.lancer, niveau), ...valeursEcrites(item), ...testDeLecture(ctx, sort, { cle: sort.spellKey, casting: casting.data }) },
   };
 }
 

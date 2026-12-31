@@ -276,7 +276,7 @@ Un sort à 1 point est **gratuit** quand ses deux compétences atteignent 5.
 - **Enchanter** un objet est une recette à durée permanente : voir `specs/butin-procedural.md` et V4-412.
 - **Parchemin** : une recette et ses points, usage unique ; lire sa langue ; si le coût dépasse l'Arcanes de qui lit, un jet décide.
 
-**Dans le code** (V5-32, `src/core/rules/recettes.ts`) : la fiche du sort porte `recipe` (coût, compétences engagées, qui l'a trouvée) dans son bloc `spell_casting` ; sans `recipe`, un sort coûte son niveau et n'engage que la Canalisation. Les heures d'étude vivent dans la pratique de chacun·e, sous `recipe:<clé du sort>`, et les mélanges déjà essayés dans `practice.mixes`. Un état que laisse le contrecoup tient une minute au plus et se combat à chaque tour (Volonté contre 10 + le dépassement).
+**Dans le code** (V5-32, `src/core/rules/recettes.ts`) : la fiche du sort porte `recipe` (coût, compétences engagées, qui l'a trouvée) dans son bloc `spell_casting` ; sans `recipe`, un sort coûte son niveau, et `rangerUnSort` (V5-39) lit son intention et son élément dans sa charge d'effets. Quand la lecture hésite, la fiche de la compétence tranche : `spells` y nomme les sorts qui lui reviennent, et `apart`, sur la Canalisation, ceux qui n'engagent qu'elle, avec la raison. Les heures d'étude vivent dans la pratique de chacun·e, sous `recipe:<clé du sort>`, et les mélanges déjà essayés dans `practice.mixes`. Un état que laisse le contrecoup tient une minute au plus et se combat à chaque tour (Volonté contre 10 + le dépassement).
 
 ### 7.6 Ce qui rend un sort possible
 

@@ -7,15 +7,15 @@ import { affinage, cleDeRecette, ddDuCout, etudierUnSort, heuresDesRecettes, nom
 
 /** V5-32 — une recette : ce qu'elle coûte, ce que l'étude y change. */
 const lecteur = (niveaux: Record<string, number>) => lecteurDeCompetences(JEU, Object.fromEntries(Object.entries(niveaux).map(([k, n]) => [k, heuresPour(n)])));
-const BOULE = { level: 3, recipe: { cost: 5, skills: ["i-harm", "e-feu"] } };
+const BOULE = { cle: "boule", casting: { level: 3, school: "Evocation", recipe: { cost: 5, skills: ["i-harm", "e-feu"] } } };
 
 describe("ce que demande un sort", () => {
   it("une composition porte son coût et ses compétences, l'intention d'abord", () => {
     const r = composer(JEU, zComposition.parse({ intention: "i-harm", elements: ["e-feu"], pouvoir: "damage", tranches: 4, zone: { forme: "sphere", taille: 6 } }), "Boule");
-    expect(r.ok && r.sort.casting.recipe).toEqual(BOULE.recipe);
+    expect(r.ok && r.sort.casting.recipe).toEqual(BOULE.casting.recipe);
   });
-  it("un sort du grimoire coûte son niveau, sur la compétence qui canalise", () => {
-    expect(recetteDuSort(JEU, { level: 3 })).toEqual({ cost: 5, skills: ["c-puits"] });
+  it("un sort que rien ne range coûte son niveau, sur la compétence qui canalise", () => {
+    expect(recetteDuSort(JEU, { cle: "inconnu", casting: { level: 3, school: "Divination" } })).toEqual({ cost: 5, skills: ["c-puits"] });
   });
   it("le DD suit l'élément le plus faible, l'attaque l'intention", () => {
     expect(nombresDeLaRecette(lecteur({ "i-harm": 4, "e-feu": 6, "e-eau": 2 }), ["i-harm", "e-feu", "e-eau"])).toMatchObject({ saveDc: 10, attackBonus: 4 });

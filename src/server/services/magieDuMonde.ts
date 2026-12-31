@@ -7,9 +7,8 @@ import { consequenceVide } from "@/src/core/rules/afflictions";
 import { HEURES_D_UN_JET, type NiveauLu } from "@/src/core/rules/competences";
 import { contrecoup } from "@/src/core/rules/composer";
 import { runEffectList } from "@/src/core/rules/effectList";
-import { prixDuSort, type PrixDUnSort } from "@/src/core/rules/recettes";
+import { lireLeSort, prixDuSort, type PrixDUnSort, type SortDuRuleset } from "@/src/core/rules/recettes";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
-import { zSpellCastingBlockData, type SpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { RECETTES_FR } from "@/src/i18n/recettesFr";
 import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { jouerLaConsequence, porteursDeLaCampagne } from "@/src/server/services/afflictionsEnBase";
@@ -32,9 +31,9 @@ type TypedClient = SupabaseClient<Database>;
  */
 
 /** Ce que ce sort coûte à cette personne ; `null` : la magie ne vient pas du monde. */
-export function prixPour(ctx: Pick<CharacterActionContext, "competences">, cle: string, casting: Pick<SpellCastingBlockData, "level" | "recipe">): PrixDUnSort | null {
+export function prixPour(ctx: Pick<CharacterActionContext, "competences">, sort: SortDuRuleset): PrixDUnSort | null {
   const c = ctx.competences;
-  return c?.magie ? prixDuSort(c.catalogue, c.lecteur, casting, c.magie.recettes[cle] ?? 0) : null;
+  return c?.magie ? prixDuSort(c.catalogue, c.lecteur, sort, c.magie.recettes[sort.cle] ?? 0) : null;
 }
 
 /** La ressource de sa fiche qui tient ses points de magie, sans rien lire. */
@@ -162,8 +161,8 @@ export async function payerEnPoints(supabase: TypedClient, p: { ctx: CharacterAc
 
 /** Payer un sort de la fiche dont on n'a que la clé (Se tenir prêt). Un refus se dit comme un sort qui ne part pas. */
 export async function payerLeSortConnu(supabase: TypedClient, p: { ctx: CharacterActionContext; campaignId: string; callerId: string; cle: string; nom: string }): Promise<{ part: boolean; faits: string[] }> {
-  const casting = zSpellCastingBlockData.safeParse((await resolveEntryBlocksInRuleset(supabase, p.ctx.rulesetId, p.cle))?.blocksByType.get("spell_casting"));
-  const prix = casting.success ? prixPour(p.ctx, p.cle, casting.data) : null;
+  const sort = lireLeSort(p.cle, (await resolveEntryBlocksInRuleset(supabase, p.ctx.rulesetId, p.cle))?.blocksByType);
+  const prix = sort ? prixPour(p.ctx, sort) : null;
   const paye = prix ? await payerEnPoints(supabase, { ...p, prix }) : ({ refus: "no_magic_points" } as const);
   return "refus" in paye ? { part: false, faits: [RECETTES_FR.horsDePortee(p.ctx.entityName, p.nom)] } : paye;
 }

@@ -75,8 +75,7 @@ import { payerLancerDObjet, preparerLancerDObjet, refusDObjet, sortsDesObjets, t
 import { niveauDuLancer, quantiteBornee, SORT_INSCRIT } from "@/src/core/rules/objetQuiLance";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
 import { payerEnPoints, prixPour, refusDePayer, ressourceDeMagie, type RefusDePayer } from "@/src/server/services/magieDuMonde";
-import type { PrixDUnSort } from "@/src/core/rules/recettes";
-import type { SpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
+import { lireLeSort, type PrixDUnSort, type SortDuRuleset } from "@/src/core/rules/recettes";
 import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { targetSaveBonus } from "@/src/server/services/participantSave";
@@ -221,7 +220,7 @@ export async function loadSpellBook(
       school: casting.data.school,
       listes: casting.data.classes,
       ...freeCastOf(params.ctx, key, level, params.state?.resources ?? {}),
-      ...pointsDuSort(params.ctx, key, casting.data, params.state?.resources ?? {}),
+      ...pointsDuSort(params.ctx, { cle: key, casting: casting.data, ...(effects.success ? { effects: effects.data } : {}) }, params.state?.resources ?? {}),
       ...(intervention && interventionPermise({ ...intervention, cle: key, niveauDuSort: level, listes: casting.data.classes, reaction: casting.data.casting_time.unit === "reaction" }).ok && level > 0 ? { intervention: { prepare: true } } : {}),
     });
   }
@@ -253,8 +252,8 @@ export async function loadSpellBook(
 }
 
 /** V5-32 — ce qu'un sort connu demande de points à cette personne ; un sort accordé par une aptitude n'en demande pas. */
-function pointsDuSort(ctx: CharacterActionContext, key: string, casting: SpellCastingBlockData, resources: Readonly<Record<string, number>>): Pick<SpellOption, "points"> {
-  const prix = ctx.sheet.grantedSpells.some((g) => g.key === key) ? null : prixPour(ctx, key, casting);
+function pointsDuSort(ctx: CharacterActionContext, sort: SortDuRuleset, resources: Readonly<Record<string, number>>): Pick<SpellOption, "points"> {
+  const prix = ctx.sheet.grantedSpells.some((g) => g.key === sort.cle) ? null : prixPour(ctx, sort);
   if (!prix) return {};
   const r = ressourceDeMagie(ctx);
   const { effort } = prix;
@@ -546,9 +545,9 @@ async function issuesImposeesEnSolo(
  */
 /** V5-32 — le prix de ce sort pour cette personne, et sa fiche aux nombres du sort ; `null` : il ne se paie pas en points. */
 async function lirePrix(supabase: TypedClient, ctx: CharacterActionContext, cle: string): Promise<{ ctx: CharacterActionContext; prix: PrixDUnSort } | null> {
-  const casting = zSpellCastingBlockData.safeParse((await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, cle))?.blocksByType.get("spell_casting"));
-  const prix = casting.success ? prixPour(ctx, cle, casting.data) : null;
-  return casting.success && prix ? { ctx: avecLesNombresDuSort(ctx, casting.data), prix } : null;
+  const sort = lireLeSort(cle, (await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, cle))?.blocksByType);
+  const prix = sort ? prixPour(ctx, sort) : null;
+  return sort && prix ? { ctx: avecLesNombresDuSort(ctx, sort), prix } : null;
 }
 
 export async function castSoloSpell(

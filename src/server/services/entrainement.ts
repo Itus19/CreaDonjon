@@ -11,9 +11,8 @@ import { SEUIL_D_AMITIE } from "@/src/core/rules/releve";
 import type { SceneState } from "@/src/core/rules/scene";
 import { villeDeLaScene } from "@/src/core/rules/sceneLife";
 import { SERVICES_SRD } from "@/src/core/rules/servicesSrd";
-import { etudierUnSort, heuresDesRecettes, heuresPourApprendre, recetteDuSort, type SourceDEtude } from "@/src/core/rules/recettes";
+import { etudierUnSort, heuresDesRecettes, heuresPourApprendre, lireLeSort, recetteDuSort, type SourceDEtude } from "@/src/core/rules/recettes";
 import { SORT_INSCRIT } from "@/src/core/rules/objetQuiLance";
-import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { RECETTES_FR } from "@/src/i18n/recettesFr";
 import { sortsDesObjets } from "@/src/server/services/objetsQuiLancent";
 import { savoirLeSort } from "@/src/server/services/recettes";
@@ -162,9 +161,9 @@ async function tourDEtudeDUnSort(supabase: TypedClient, p: Params & { faim: bool
   if (!key) return null;
   const quoi = noms.get(key) ?? key;
   if (dejaPris(p.scene, ctx.entityId)) return rien(ENTRAINEMENT_FR.pris);
-  const casting = zSpellCastingBlockData.safeParse((await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, key))?.blocksByType.get("spell_casting"));
-  if (!casting.success) return null;
-  const { cost, skills } = recetteDuSort(ctx.competences.catalogue, casting.data);
+  const sort = lireLeSort(key, (await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, key))?.blocksByType);
+  if (!sort) return null;
+  const { cost, skills } = recetteDuSort(ctx.competences.catalogue, sort);
 
   const connu = connus.includes(key);
   let source: SourceDEtude;

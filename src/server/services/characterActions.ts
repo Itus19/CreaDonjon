@@ -95,7 +95,7 @@ import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import { getRuntimeState as getRuntimeStateRow } from "@/src/server/repos/runtimeState";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import { magieDuMonde } from "@/src/core/rules/profil";
-import { heuresDesRecettes, nombresDeLaRecette, recetteDuSort } from "@/src/core/rules/recettes";
+import { heuresDesRecettes, lireLeSort, nombresDeLaRecette, recetteDuSort, type SortDuRuleset } from "@/src/core/rules/recettes";
 import { getCampaignById, getCampaignTableSettingsRaw, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { lanceurSousSilence } from "@/src/server/services/silenceAuLancer";
 import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
@@ -942,10 +942,10 @@ export function avecLeLanceur(cibles: CiblesDuJeu, casterId: string, numbers: Re
 }
 
 /** V5-32 — quand la magie vient du monde, le DD et l'attaque sont ceux des compétences que ce sort engage ; sinon, la fiche telle quelle. */
-export function avecLesNombresDuSort(ctx: CharacterActionContext, casting: SpellCastingBlockData | null): CharacterActionContext {
+export function avecLesNombresDuSort(ctx: CharacterActionContext, sort: SortDuRuleset | null): CharacterActionContext {
   const c = ctx.competences;
-  if (!c?.magie || !casting) return ctx;
-  const { skills } = recetteDuSort(c.catalogue, casting);
+  if (!c?.magie || !sort) return ctx;
+  const { skills } = recetteDuSort(c.catalogue, sort);
   return { ...ctx, sheet: { ...ctx.sheet, spellcasting: { ability: "wis", slots: {}, ...nombresDeLaRecette(c.lecteur, skills) } } };
 }
 
@@ -978,7 +978,7 @@ export async function rollSpellAttack(
     return { error: "item_not_found" };
   }
   // V5-32 : chaque sort a ses nombres quand la magie vient du monde ; la fiche du sort se lit alors ici aussi.
-  const ctx = lu.competences?.magie ? avecLesNombresDuSort(lu, zSpellCastingBlockData.safeParse((await resolveEntryBlocksInRuleset(supabase, lu.rulesetId, params.spellKey))?.blocksByType.get("spell_casting")).data ?? null) : lu;
+  const ctx = lu.competences?.magie ? avecLesNombresDuSort(lu, lireLeSort(params.spellKey, (await resolveEntryBlocksInRuleset(supabase, lu.rulesetId, params.spellKey))?.blocksByType)) : lu;
   const bonusDeBase = params.depuisObjet?.attackBonus ?? ctx.sheet.spellcasting?.attackBonus;
   if (bonusDeBase === undefined) return { error: "not_a_spellcaster" };
 
@@ -1112,7 +1112,7 @@ export async function castSpell(
   const nomAffiche = nomTraduit ?? resolved?.name ?? params.spellKey;
   const casting = resolved ? zSpellCastingBlockData.safeParse(resolved.blocksByType.get("spell_casting")) : null;
   const niveauDuSort = casting?.success ? casting.data.level : params.slotLevel;
-  const ctx = avecLesNombresDuSort(lu, casting?.success ? casting.data : null);
+  const ctx = lu.competences?.magie ? avecLesNombresDuSort(lu, lireLeSort(params.spellKey, resolved?.blocksByType)) : lu;
   // V4-171 — Intervention divine : vérifiée avant tout dé et toute dépense ; le sort part à son niveau, sans emplacement.
   let intervention: { souhait: boolean; usesAvant: number } | null = null;
   if (params.interventionDivine) {

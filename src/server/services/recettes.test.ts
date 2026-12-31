@@ -73,7 +73,7 @@ describe("découvrir un sort", () => {
     expect(connus).toMatchObject([{ known: [{ ref: { kind: "rule", key: "boule-d-ael" }, origin: "recipe" }] }]);
     expect(etat.practice?.hours[cleDeRecette("boule-d-ael")]).toBe(20);
     // Relancé : des points, aucun dé.
-    const prix = prixDuSort(JEU, ctx.competences!.lecteur, casting, 20);
+    const prix = prixDuSort(JEU, ctx.competences!.lecteur, { cle: "boule-d-ael", casting }, 20);
     expect(prix.effort.geste).toBe("libre");
     des = [];
     expect(await payerEnPoints(supabase, { ctx, campaignId: "camp", callerId: "u", nom: "Boule d'Ael", prix })).toMatchObject({ part: true });
@@ -135,7 +135,7 @@ describe("découvrir un sort", () => {
 describe("payer un sort connu", () => {
   const prixA = (niveau: number, heures = 0) => {
     ctx = fiche({ "c-puits": 5, "i-harm": 9, "e-feu": niveau });
-    return prixDuSort(JEU, ctx.competences!.lecteur, { level: 3, recipe: { cost: 5, skills: ["i-harm", "e-feu"] } }, heures);
+    return prixDuSort(JEU, ctx.competences!.lecteur, { cle: "boule", casting: { level: 3, school: "Evocation", recipe: { cost: 5, skills: ["i-harm", "e-feu"] } } }, heures);
   };
   const payer = (prix: ReturnType<typeof prixA>) => payerEnPoints(supabase, { ctx, campaignId: "camp", callerId: "u", nom: "Boule", prix });
   it("forcé et tenu, il part ; brisé, il coûte et se retourne", async () => {

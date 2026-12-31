@@ -1,10 +1,11 @@
-import type { SpellCastingBlockData } from "../schemas/rule-blocks/spellBlocks";
+import { zEffectsBlockData, zSpellCastingBlockData, type SpellCastingBlockData } from "../schemas/rule-blocks/spellBlocks";
 import type { CatalogueDeCompetences, LecteurDeCompetences } from "./competences";
 import { nombresDUnSort } from "./competences";
 import { effortDuSort, plafondDuSort, type Effort } from "./composer";
 import { pointsAPayer } from "./magie";
 import { HEURES_PAR_JOUR, type PratiqueGardee, type PratiqueSousDons } from "./pratique";
 import { COUT_DU_NIVEAU } from "./pouvoirsMagiques";
+import { raisonDEtreAPart, rangerUnSort, type SortARanger } from "./rangerUnSort";
 
 /**
  * V5-32 (`specs/regles-sans-classes.md` §7.5) — les recettes : ce que coûte un
@@ -21,9 +22,30 @@ export const heuresDesRecettes = (heures: Readonly<Record<string, number>>): Rec
 
 // --- ce que le sort demande ---------------------------------------------------
 
-/** Ce qu'un sort engage : ce que dit sa fiche, sinon le coût de son niveau sur la seule compétence qui canalise. */
-export function recetteDuSort(catalogue: CatalogueDeCompetences, casting: Pick<SpellCastingBlockData, "level" | "recipe">): { cost: number; skills: string[] } {
-  return casting.recipe ?? { cost: COUT_DU_NIVEAU[casting.level] ?? COUT_DU_NIVEAU.at(-1)!, skills: catalogue.filter((c) => c.roles?.includes("channeling")).map((c) => c.key) };
+/** Un sort tel que sa fiche le dit. */
+export interface SortDuRuleset {
+  cle: string;
+  casting: Pick<SpellCastingBlockData, "level" | "school" | "recipe">;
+  effects?: SortARanger["effects"];
+}
+
+/** Lu dans les blocs résolus d'une fiche ; `null` : ce n'est pas un sort jouable. */
+export function lireLeSort(cle: string, blocs: ReadonlyMap<string, unknown> | undefined): (SortDuRuleset & { casting: SpellCastingBlockData }) | null {
+  const casting = zSpellCastingBlockData.safeParse(blocs?.get("spell_casting"));
+  if (!casting.success) return null;
+  const effects = zEffectsBlockData.safeParse(blocs?.get("effects"));
+  return { cle, casting: casting.data, ...(effects.success ? { effects: effects.data } : {}) };
+}
+
+/**
+ * Ce qu'un sort engage : ce que dit sa fiche ; sinon le coût de son niveau, et
+ * l'intention et l'élément où le jeu de règles le range (V5-39) ; faute de
+ * mieux, la seule compétence qui canalise.
+ */
+export function recetteDuSort(catalogue: CatalogueDeCompetences, sort: SortDuRuleset): { cost: number; skills: string[] } {
+  if (sort.casting.recipe) return sort.casting.recipe;
+  const range = raisonDEtreAPart(catalogue, sort.cle) === null ? rangerUnSort(catalogue, sort.cle, sort) : null;
+  return { cost: COUT_DU_NIVEAU[sort.casting.level] ?? COUT_DU_NIVEAU.at(-1)!, skills: range ?? catalogue.filter((c) => c.roles?.includes("channeling")).map((c) => c.key) };
 }
 
 /** Le DD et l'attaque d'un sort : le plus faible de ses éléments, et son intention. */
@@ -50,8 +72,8 @@ export interface PrixDUnSort {
   skills: string[];
 }
 
-export function prixDuSort(catalogue: CatalogueDeCompetences, l: Pick<LecteurDeCompetences, "propres">, casting: Pick<SpellCastingBlockData, "level" | "recipe">, heures: number): PrixDUnSort {
-  const { cost, skills } = recetteDuSort(catalogue, casting);
+export function prixDuSort(catalogue: CatalogueDeCompetences, l: Pick<LecteurDeCompetences, "propres">, sort: SortDuRuleset, heures: number): PrixDUnSort {
+  const { cost, skills } = recetteDuSort(catalogue, sort);
   const cout = Math.max(1, cost - affinage(cost, heures));
   return { cout, points: pointsAPayer(cout, skills.map((k) => l.propres[k] ?? 0)), effort: effortDuSort(cout, skills.length > 0 ? plafondDuSort(l, skills) : 0), skills };
 }

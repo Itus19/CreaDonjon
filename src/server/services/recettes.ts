@@ -60,7 +60,7 @@ export async function decouvrirUnSort(supabase: TypedClient, p: { entityId: stri
   const compose = composer(catalogue, p.composition, p.nom);
   if (!compose.ok) return non({ raison: "composition", refus: compose.refus });
   const { sort } = compose;
-  const prix = prixDuSort(catalogue, lecteur, sort.casting, 0);
+  const prix = prixDuSort(catalogue, lecteur, { cle: "", casting: sort.casting }, 0);
   if (prix.effort.geste === "refus") return non({ raison: "trop_haut", de: prix.effort.de });
   const [reserve, combats, ouvert] = await Promise.all([reserveDeMagie(supabase, ctx), listCombatsForCampaign(supabase, p.campaignId), rulesetOuvertA(supabase, ctx.rulesetId, p.callerId)]);
   // Un sort devenu gratuit pour qui le sait coûte encore ses points à qui le cherche.
