@@ -1,0 +1,184 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import type { Database } from "@/src/types/database";
+import { compteDeSaison, graineDeSaison, type CompteDeSaison } from "@/src/core/fonctions/comptes";
+import { FONCTIONS, OBJETS, type Fonction, type FonctionTenue } from "@/src/core/fonctions/fonction";
+import { faitDeFonction, idDeFonction, PORTEES, prendre, rangDeSaison, rattraper, rendre } from "@/src/core/fonctions/registre";
+import { villeDesFonctions } from "@/src/core/fonctions/ville";
+import { QUARTIERS } from "@/src/core/economie/logement";
+import { saisonDeLaSimulation, type SceneState } from "@/src/core/rules/scene";
+import { villeDeLaScene } from "@/src/core/rules/sceneLife";
+import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
+import { cumuler, faitsEnAttente } from "@/src/core/worldgen/history/sim/faits";
+import { phraseDesSaisons, REFUS_DE_DONNER_FR, titreDeFonction } from "@/src/i18n/fonctionsFr";
+import { isCampaignGm, listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { listEntitiesByIds } from "@/src/server/repos/entities";
+import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
+import { getCampaign } from "@/src/server/services/campaigns";
+import { bouger, lireLaBourse } from "@/src/server/services/maisonDuPersonnage";
+import { dire } from "@/src/server/services/recueilDesFaits";
+import { getCalendar } from "@/src/server/services/worlds";
+
+type TypedClient = SupabaseClient<Database>;
+
+/**
+ * V4-293 (`specs/societes.md` §12.2, ADR 0213) — ce que le personnage tient,
+ * côté serveur. Les saisons passées se comptent à minuit, quand il est dans la
+ * ville de la fonction ; ailleurs, elles attendent son retour. Tout vit dans la
+ * scène : « Annuler ce tour » le défait. Le MJ humain donne ou retire une
+ * fonction à la main, sans que la loi du lieu l'arrête.
+ *
+ * Coût (docs/QUOTAS.md) : rien pour qui ne tient rien ici. Sinon une lecture du
+ * calendrier par jour de jeu passé en ville ; au changement de saison, la
+ * bourse (deux lectures) et une écriture.
+ */
+
+const pageDIci = (scene: SceneState): { cityId: string; ville: SettlementBlockData } | null => {
+  const cityId = villeDeLaScene(scene);
+  return cityId && scene.life ? { cityId, ville: scene.life.settlement } : null;
+};
+const poser = (scene: SceneState, pc: string, tenues: FonctionTenue[]): SceneState => ({ ...scene, fonctions: { ...(scene.fonctions ?? {}), [pc]: tenues } });
+
+interface Qui {
+  campaignId: string;
+  worldId: string;
+  pcEntityId: string;
+  callerId: string;
+}
+
+/** Les saisons à compter dans la ville où il est. */
+export async function vivreDeSesFonctions(supabase: TypedClient, p: Qui & { scene: SceneState }): Promise<{ scene: SceneState; faits: string[] }> {
+  const { scene, pcEntityId: pc } = p;
+  const rien = { scene, faits: [] };
+  const ici = pageDIci(scene);
+  const tenues = scene.fonctions?.[pc] ?? [];
+  if (!ici || scene.activeCombatId || !tenues.some((t) => t.fonction.cityId === ici.cityId)) return rien;
+  const quand = saisonDeLaSimulation(scene.time.day, await getCalendar(supabase, p.worldId));
+  if (!quand) return rien;
+  const saison = rangDeSaison(quand);
+  if (!tenues.some((t) => t.fonction.cityId === ici.cityId && t.aCompter < saison)) return rien;
+
+  const depart = await lireLaBourse(supabase, p);
+  const ville = villeDesFonctions(ici.ville);
+  let bourse = depart;
+  const dits: string[] = [];
+  const suite = tenues.map((t) => {
+    if (t.fonction.cityId !== ici.cityId) return t;
+    const r = rattraper(t, { saison, bourseCp: bourse, ville, graine: ici.ville.seed, talent: "fair" });
+    if (r.comptes.length === 0) return t;
+    bourse += r.bourseCp;
+    dits.push(phraseDesSaisons(r.tenue, r.comptes, r.bourseCp));
+    return r.tenue;
+  });
+  // La bourse n'a pas pu bouger : rien n'est compté, le prochain minuit rattrapera.
+  if (!(await bouger(supabase, p, bourse - depart))) return rien;
+  return { scene: poser(scene, pc, suite), faits: dits.map((texte) => dire({ sorte: "note", texte })) };
+}
+
+// ——— Le MJ humain ———————————————————————————————————————————————————————————————
+
+const zDon = z
+  .object({
+    kind: z.literal("donner"),
+    pcEntityId: z.string().uuid(),
+    genre: z.enum(FONCTIONS),
+    objet: z.string().min(1).max(20),
+    nom: z.string().trim().min(1).max(120),
+    quartier: z.enum(QUARTIERS).default("market"),
+    gens: z.number().int().min(0).max(10_000_000).default(0),
+  })
+  .strict()
+  .refine((d) => (OBJETS[d.genre] as readonly string[]).includes(d.objet), { message: "ce genre de fonction ne tient pas cela" });
+export const zGesteDeFonction = z.union([
+  zDon,
+  z.object({ kind: z.literal("retirer"), pcEntityId: z.string().uuid(), id: z.string().min(1).max(160) }).strict(),
+  z.object({ kind: z.literal("compter"), pcEntityId: z.string().uuid() }).strict(),
+]);
+export type GesteDeFonction = z.infer<typeof zGesteDeFonction>;
+
+export interface FonctionVue {
+  id: string;
+  genre: Fonction["genre"];
+  objet: string;
+  nom: string;
+  gens: number;
+  decisions: Record<string, string>;
+  duCp: number;
+  coffreCp: number;
+  /** Le compte de la saison en cours, si la scène est dans la ville de la fonction : ce qu'elle rendra si rien ne change. */
+  compte: CompteDeSaison | null;
+}
+export interface VueDesFonctions {
+  ville: boolean;
+  personnes: { id: string; nom: string; fonctions: FonctionVue[] }[];
+}
+
+async function lesPersonnages(supabase: TypedClient, campaignId: string): Promise<{ id: string; nom: string }[]> {
+  const ids = (await listCampaignCharacters(supabase, campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id);
+  const fiches = ids.length > 0 ? await listEntitiesByIds(supabase, ids) : [];
+  return ids.map((id) => ({ id, nom: fiches.find((f) => f.id === id)?.name ?? "Le personnage" }));
+}
+
+/** Ce que tient chaque personnage de la table ; pour le MJ seul. Lu à l'ouverture et après un geste, jamais en sondage. */
+export async function fonctionsDeLaTable(supabase: TypedClient, p: { campaignId: string; userId: string }): Promise<VueDesFonctions | "forbidden" | "not_found"> {
+  if (!(await isCampaignGm(supabase, p))) return "forbidden";
+  const campagne = await getCampaign(supabase, p.campaignId);
+  if (!campagne) return "not_found";
+  const [scene, personnes] = await Promise.all([getSceneState(supabase, p.campaignId), lesPersonnages(supabase, p.campaignId)]);
+  const ici = scene && pageDIci(scene);
+  const vue = (t: FonctionTenue): FonctionVue => {
+    const { id, genre, objet, nom, gens, decisions, cityId } = t.fonction;
+    const compte = ici && cityId === ici.cityId ? compteDeSaison(t.fonction, { talent: "fair", absence: 0 }, villeDesFonctions(ici.ville), graineDeSaison(ici.ville.seed, t.fonction, t.aCompter)) : null;
+    return { id, genre, objet, nom, gens, decisions, duCp: t.duCp, coffreCp: t.coffreCp, compte };
+  };
+  return { ville: Boolean(ici), personnes: personnes.map((x) => ({ ...x, fonctions: (scene?.fonctions?.[x.id] ?? []).map(vue) })) };
+}
+
+/** Donner, retirer, ou compter les saisons passées : le geste du MJ humain. */
+export async function jouerUneFonction(supabase: TypedClient, p: { campaignId: string; userId: string; geste: GesteDeFonction }): Promise<{ faits: string[] } | "forbidden" | "not_found" | { erreur: string }> {
+  if (!(await isCampaignGm(supabase, p))) return "forbidden";
+  const campagne = await getCampaign(supabase, p.campaignId);
+  if (!campagne) return "not_found";
+  const [scene, personnes] = await Promise.all([getSceneState(supabase, p.campaignId), lesPersonnages(supabase, p.campaignId)]);
+  const non = (r: keyof typeof REFUS_DE_DONNER_FR) => ({ erreur: REFUS_DE_DONNER_FR[r] });
+  const g = p.geste;
+  const qui = personnes.find((x) => x.id === g.pcEntityId);
+  if (!scene) return non("sans_scene");
+  if (!qui) return non("sans_personnage");
+  const garder = (s: SceneState) => putSceneState(supabase, { campaignId: p.campaignId, state: s, updatedBy: p.userId });
+  const ici = pageDIci(scene);
+
+  if (g.kind === "compter") {
+    const r = await vivreDeSesFonctions(supabase, { scene, campaignId: p.campaignId, worldId: campagne.worldId, pcEntityId: qui.id, callerId: p.userId });
+    if (r.scene !== scene) await garder(r.scene);
+    return { faits: r.faits };
+  }
+
+  const tenues = scene.fonctions?.[qui.id] ?? [];
+  const quand = saisonDeLaSimulation(scene.time.day, await getCalendar(supabase, campagne.worldId));
+  if (!quand) return non("sans_calendrier");
+  let f: Fonction;
+  let suite: FonctionTenue[];
+  if (g.kind === "donner") {
+    if (!ici) return non("sans_ville");
+    f = { id: idDeFonction(g.genre, randomUUID()), genre: g.genre, objet: g.objet, nom: g.nom, cityId: ici.cityId, quartier: g.quartier, gens: g.gens, decisions: {} };
+    const r = prendre(tenues, f, rangDeSaison(quand));
+    if (typeof r === "string") return non(r);
+    suite = r;
+  } else {
+    const t = tenues.find((x) => x.fonction.id === g.id);
+    if (!t) return non("inconnue");
+    f = t.fonction;
+    suite = rendre(tenues, g.id);
+  }
+  const quoi = g.kind === "donner" ? "fonction_prise" : "fonction_perdue";
+  const titre = titreDeFonction(quoi, qui.nom, f);
+  let apres = poser(scene, qui.id, suite);
+  // L'histoire connaît la ville par son site sur la carte ; une ville faite à la main n'en a pas. Sous une charge de ville, il n'y a rien à lui dire.
+  const siteId = ici?.cityId === f.cityId ? ici.ville.siteId : undefined;
+  if (siteId && PORTEES[f.genre] > 0) apres = { ...apres, faitsQuiPesent: cumuler(faitsEnAttente(scene.faitsQuiPesent ?? [], quand.annee - 2), faitDeFonction(quoi, f, titre, { quand, ville: siteId, source: "personnage" })) };
+  await garder(apres);
+  return { faits: [`${titre}.`] };
+}
