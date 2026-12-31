@@ -1,5 +1,8 @@
 import "server-only";
 import { terreDuSite } from "@/src/core/nature/terreDuSite";
+import { uniquesDuMonde } from "@/src/core/nature/uniques";
+import { traceDeLUnique } from "@/src/i18n/creatureUniqueFr";
+import { presenterLUnique } from "@/src/server/services/uniquesEnJeu";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -21,7 +24,7 @@ import { ETUDES_FR } from "@/src/i18n/etudesFr";
 import type { Artefact } from "@/src/core/worldgen/history/artefacts";
 import type { LieuDAventure } from "@/src/core/worldgen/history/lieuxAventure";
 import {
-  ETIQUETTE_DU_LIEU, blocDeLaRumeur, blocDeLaVue, blocDesPieces, blocDesRestes, blocDuPiege, ceQuOnEnDit, contenuDuLieu, creaturesDuLieu, demandeLesLieux, histoireDuLieu, infoboxDuLieu,
+  ETIQUETTE_DU_LIEU, avecUnePhrase, blocDeLaRumeur, blocDeLaVue, blocDesPieces, blocDesRestes, blocDuPiege, ceQuOnEnDit, contenuDuLieu, creaturesDuLieu, demandeLesLieux, histoireDuLieu, infoboxDuLieu,
   lieuxDuResume, prendDansLeLieu, prendTout,
 } from "@/src/core/worldgen/history/pagesDesLieux";
 import { aReconnaitre } from "@/src/core/rules/identification";
@@ -231,11 +234,15 @@ export async function entrerDansLeLieu(
   if (!carte || !resume || !lieu) return RIEN;
 
   const contenu = contenuDuLieu(lieu, carte.map.world, resume);
+  // V5-45 : le lieu qu'une créature unique garde porte ses traces ; on les lit avant de la voir.
+  const gardienne = uniquesDuMonde(carte.map.world, resume).find((u) => u.lieuId === lieu.id) ?? null;
+  const trace = gardienne ? traceDeLUnique(gardienne.souche) : null;
+  const vueDuLieu = blocDeLaVue(lieu, contenu);
   const piege = blocDuPiege(contenu, p.pcLevel);
   const artefacts = new Map((carte.map.artefactPages ?? []).map((a) => [a.artefactId, a.entity.id]));
   const commun = { entityId: p.locationId, userId: p.callerId };
   await insertImportedBlocks(supabase, [
-    bloc({ ...commun, type: "text", label: "Ce qu'on y voit", data: blocDeLaVue(lieu, contenu), ordre: 1, visibilite: "public" }),
+    bloc({ ...commun, type: "text", label: "Ce qu'on y voit", data: trace ? avecUnePhrase(vueDuLieu, trace) : vueDuLieu, ordre: 1, visibilite: "public" }),
     bloc({ ...commun, type: "rooms", label: "Pièces", data: blocDesPieces(contenu), ordre: 2, visibilite: "public" }),
     bloc({ ...commun, type: "inventory", label: "Ce qui y est caché", data: blocDesRestes(contenu, artefacts), ordre: 7, visibilite: "gm" }),
     ...(piege ? [bloc({ ...commun, type: "traps", label: "Pièges", data: piege, ordre: 8, visibilite: "gm" })] : []),
@@ -244,10 +251,13 @@ export async function entrerDansLeLieu(
   // V4-383 : elles sont écrites ; qui n'en lit pas la langue n'apprend qu'elle.
   const vue = lireLInscription({ langue: lesLanguesComptent(carte.map.world) ? contenu.inscriptions : null, dit: lieu }, p.saitLire);
   const preuve = vue.lue ? await preuveDuLieu(supabase, { worldId: p.worldId, campaignId: p.campaignId, userId: p.callerId, carte, lieu }) : [ETUDES_FR.inscriptionIllisible(vue.langue)];
-  const vide: RencontreSurgie = { ...RIEN, faits: preuve };
-  if (contenu.occupant === "personne") return vide;
+  const constats = [...preuve, ...(trace ? [trace] : [])];
+  const vide: RencontreSurgie = { ...RIEN, faits: constats };
+  // Elle garde un lieu même là où plus rien d'autre ne vit ; trop forte pour qui entre, elle ne se montre pas.
+  const seule = gardienne !== null && contenu.occupant === "personne";
+  if (contenu.occupant === "personne" && !seule) return vide;
 
-  const fiches = contenu.occupant === "brigands" ? [] : creaturesDuLieu(contenu.occupant, p.pcLevel, await fichesDeLaPartie(supabase, p.campaignId));
+  const fiches = contenu.occupant === "brigands" ? [] : creaturesDuLieu(seule ? "monstres" : contenu.occupant, p.pcLevel, await fichesDeLaPartie(supabase, p.campaignId));
   if (contenu.occupant !== "brigands" && fiches.length === 0) return vide;
   const biome = carte.map.world.sites.find((s) => s.id === lieu.anchorSiteId)?.settlement.biome;
   const surgie = await faireSurgirLaRencontre(supabase, {
@@ -258,6 +268,7 @@ export async function entrerDansLeLieu(
     danger: "normal",
     seed: deriveSeed(carte.map.world.seed, "occupants", lieu.id),
     attaque: true,
+    ...(gardienne ? { unique: { ...presenterLUnique(carte.map, gardienne), ...(seule ? { seule } : {}) } } : {}),
     // V5-46 : un lieu tenu depuis des siècles a ses anciens.
     naissance: { terre: { ...terreDuSite(carte.map, lieu.anchorSiteId), depuis: Math.max(0, carte.map.world.presentYear - lieu.year) } },
   });
@@ -268,7 +279,7 @@ export async function entrerDansLeLieu(
     // Le lieu est ouvert et son occupant a surgi : il y manquera seulement un corps à décrire.
     console.error("Mort du lieu non posé", lieu.id, e);
   }
-  return { ...surgie, faits: [...preuve, ...surgie.faits] };
+  return { ...surgie, faits: [...constats, ...surgie.faits] };
 }
 
 /**
