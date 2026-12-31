@@ -15,7 +15,7 @@ import { trouverParLeNom } from "@/src/core/rules/fabrication";
 import { FABRICATION_SRD } from "@/src/core/rules/fabricationSrd";
 import { estNonIdentifie } from "@/src/core/rules/identification";
 import { itemCostPrice, priceCp } from "@/src/core/rules/priceList";
-import { enterScene, leaveScene, villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
+import { enterScene, leaveScene, villeDeLaScene, villeDIci, type SceneState } from "@/src/core/rules/scene";
 import { presentsIci } from "@/src/core/rules/scenePresence";
 import type { TradeItemEntry, TradeOfferEntry } from "@/src/core/rules/tradeIntent";
 import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
@@ -117,14 +117,6 @@ const raresDuPersonnage = (supabase: TypedClient, ctx: CharacterActionContext) =
   objetsRaresDuSac(supabase, { rulesetId: ctx.rulesetId, items: ctx.inventoryData?.items ?? [], raresParCle: ctx.raresParCle ?? {}, costByKey: ctx.costByKey });
 
 // ——— Qui est là ———
-
-/** La ville où vivent les connaisseurs d'ici : celle de la carte, sinon celle de la vie du lieu (monde sans carte). */
-function villeDIci(scene: SceneState): string | null {
-  const siteId = villeDeLaScene(scene);
-  if (siteId) return siteId;
-  const vie = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
-  return vie ? `ville-${vie.settlement.seed}` : null;
-}
 
 function connaisseursPresents(scene: SceneState | null): ConnaisseurConnu[] {
   if (!scene || scene.activeCombatId || !scene.connaisseurs?.length) return [];

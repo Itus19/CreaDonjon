@@ -147,7 +147,8 @@ Tant qu'une propriété n'est pas connue, le navigateur ne reçoit que « une pr
 ## 10. Fabriquer, commander, enchanter
 
 - **Fabriquer** étend V4-89 (`rules/fabrication.ts`) : le plan d'ouvrage gagne la matière et les traits choisis ; le dernier jour lance `factureDuJet`. Les jours et le coût se multiplient par la valeur de la matière.
-- **Commander** : un atelier du monde fait l'objet au niveau de ses artisans, dans un délai ; c'est la commande de V4-102 ouverte aux objets ordinaires et aux bases.
+- **Commander** (codé par V4-408, en solo) : un atelier du monde fait l'objet au niveau de ses artisans, dans un délai, payé d'avance ; c'est la commande de V4-102 ouverte aux objets ordinaires et aux bases. Chaque métier d'une ville a son atelier, de niveau fixe ; il promet la facture d'un 10 au dé.
+- Ces deux gestes ne jouent que dans un monde au réglage « assemblés ». Un ouvrage raté se reprend du début, la moitié de la matière rachetée. Une matière qui ne s'achète pas (dépouille, matière altérée) vient du sac.
 - **Enchanter, sertir, défaire, étudier** (V4-412) attendent la grammaire des sorts : enchanter, c'est lancer le sort avec la durée permanente (poids + 6 points, sous le plafond de la plus faible compétence engagée ; au-delà, un rituel). Sous D&D 2024, la fabrication d'objets magiques de V4-89 reste la règle.
 
 ## 11. L'objet gagne une histoire

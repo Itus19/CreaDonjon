@@ -7104,6 +7104,27 @@
     "aAcheter": "À acheter avec les matières",
     "uneAutreArme": "Une autre arme…",
     "uneAutreArmure": "Une autre armure…",
-    "choisisLaBase": "choisis l'arme ou l'armure sur laquelle la poser"
+    "choisisLaBase": "choisis l'arme ou l'armure sur laquelle la poser",
+    "matiere": "Matière",
+    "traits": "Traits voulus",
+    "traitsMax": "{max, plural, one {# trait au plus} other {# traits au plus}}, dans l'ordre où tu y tiens : la facture dit combien l'objet en porte.",
+    "risque": "Métier {metier} : l'ouvrage rate si le dé fait {de} ou moins le dernier jour.",
+    "sansRisque": "Métier {metier} : l'ouvrage ne peut pas rater.",
+    "commandes": "Commander à un atelier",
+    "commandePrete": "Prête, à venir chercher",
+    "commandeAilleurs": "Prête à {ville}",
+    "commandeAilleursSansNom": "Prête, dans une autre ville",
+    "commandeAttente": "{jours, plural, one {Prête dans # jour} other {Prête dans # jours}}",
+    "retirer": "Aller chercher",
+    "commanderQuoi": "Quel objet ?",
+    "devisEnCours": "Demande du devis…",
+    "aucunAtelier": "Aucun atelier ici.",
+    "factureDeLAtelier": "L'atelier d'ici promet : {facture}. Payé d'avance.",
+    "colMatiere": "Matière",
+    "colPrix": "Prix",
+    "colDelai": "Délai",
+    "delai": "{jours, plural, one {# jour} other {# jours}}",
+    "commander": "Commander",
+    "traitsDeLAtelier": "{max, plural, =0 {Cet atelier ne pose aucun trait de facture.} one {Cet atelier pose # trait au plus.} other {Cet atelier pose # traits au plus.}}"
   }
 }
