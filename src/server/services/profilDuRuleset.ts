@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
+import { parseTableSettings, type CampaignTableSettings } from "@/src/core/campaigns/tableSettings";
 import { contenuDuRuleset, FAMILLES_D_OBJETS, profilDe, sourcesAGarder, type ContenuDuRuleset, type Domaine, type Profil, type RefusDeSource, type SourcesChoisies } from "@/src/core/rules/profil";
 import { ENTRY_TYPES, type EntryType } from "@/src/core/schemas/rule-blocks/entry-types";
 import { zAddEntryPayload } from "@/src/core/schemas/rule-blocks/homebrew";
@@ -79,8 +79,10 @@ export async function sourcesDuDepart(supabase: TypedClient, rulesetId: string, 
   return lu.gardees;
 }
 
-/** Les sources gardées par la partie d'un monde ; `null` sans partie, ou si rien ne s'écarte. */
-export async function sourcesDuMonde(supabase: TypedClient, worldId: string): Promise<SourcesChoisies | null> {
+/** Ce que la partie d'un monde a fixé à sa création ; `null` sans partie. */
+export async function departDuMonde(supabase: TypedClient, worldId: string): Promise<Pick<CampaignTableSettings, "sources" | "birth"> | null> {
   const [partie] = await listCampaignsForWorld(supabase, worldId);
-  return partie ? parseTableSettings(partie.table_settings).sources : null;
+  if (!partie) return null;
+  const { sources, birth } = parseTableSettings(partie.table_settings);
+  return { sources, birth };
 }

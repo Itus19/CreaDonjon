@@ -95,6 +95,7 @@ import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import { getRuntimeState as getRuntimeStateRow } from "@/src/server/repos/runtimeState";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import { magieDuMonde } from "@/src/core/rules/profil";
+import { donsDansCeMonde } from "@/src/core/rules/reglagesDeNaissance";
 import { ressourceQuiCanalise } from "@/src/core/rules/magie";
 import type { LieuDeMagie } from "@/src/core/rules/lieuxDeMagie";
 import { surPlace } from "@/src/server/services/lieuxDeMagie";
@@ -381,7 +382,10 @@ export async function resolveCharacterActionContext(
   const dexScore = characterData.abilities.base.dex;
   const catalogue = assembled.ruleset.competences;
   // V5-30 : d'où vient la magie de cette partie. Une lecture de plus, seulement quand une compétence du ruleset tient une réserve.
-  const magie = campaignId && catalogue?.some((c) => c.roles?.includes("channeling")) ? magieDuMonde(parseTableSettings(await getCampaignTableSettingsRaw(supabase, campaignId)).sources) : false;
+  const reglages = campaignId && catalogue?.some((c) => c.roles?.includes("channeling")) ? parseTableSettings(await getCampaignTableSettingsRaw(supabase, campaignId)) : null;
+  const magie = reglages !== null && magieDuMonde(reglages.sources);
+  // V5-37 : ce que le monde ferme à cette personne se lit comme une tare de plus.
+  const dons = catalogue && magie ? donsDansCeMonde(catalogue, assembled.ruleset.dons ?? [], reglages.birth.channeling) : (assembled.ruleset.dons ?? []);
   // V5-21 : sans classe, l'esquive n'entre pas dans l'armure ; la fiche l'ajoute par-dessus.
   const dexMod = catalogue ? 0 : Math.floor((dexScore - 10) / 2);
   const equippedItems: EquippedItem[] = (inventoryData?.items ?? []).map((item) => {
@@ -515,7 +519,7 @@ export async function resolveCharacterActionContext(
       classes: assembled.ruleset.classes,
       features: { ...assembled.ruleset.features, ...choiceFeatures },
       characterRules: assembled.ruleset.characterRules,
-      ...(catalogue ? { competences: catalogue, dons: assembled.ruleset.dons ?? [], ...(magie ? { magieDuMonde: true as const } : {}) } : {}),
+      ...(catalogue ? { competences: catalogue, dons, ...(magie ? { magieDuMonde: true as const } : {}) } : {}),
       // V4-90 : les outils choisis (Doué, historique au choix) comptent avec les maîtrises fixes ; V4-345 : ceux qu'on lui a appris en jeu aussi.
       proficiencyKeys: [...assembled.proficiencies.map((p) => p.key), ...grantedChoices.tools.map((t) => t.key), ...(scene?.etudes?.[entityId]?.outils ?? [])],
     },
@@ -564,7 +568,7 @@ export async function resolveCharacterActionContext(
     resolveChoicesWith: (choices) => resolveCharacterChoices(supabase, rulesetId, assembled, choices, characterLevel, classLevels, autresAptitudes, spellbookKeys(spellcastingData)),
     remainingChoices: assembled.remainingChoices,
     ...(speciesKey ? { speciesKey } : {}),
-    ...(catalogue ? { competences: { catalogue, lecteur: lecteurDeCompetences(catalogue, heures, lectureSousDons(assembled.ruleset.dons ?? [])), dons: assembled.ruleset.dons ?? [], langues: heuresDesLangues(heures), ...(magie ? { magie: { recettes: heuresDesRecettes(heures) } } : {}) } } : {}),
+    ...(catalogue ? { competences: { catalogue, lecteur: lecteurDeCompetences(catalogue, heures, lectureSousDons(dons)), dons, langues: heuresDesLangues(heures), ...(magie ? { magie: { recettes: heuresDesRecettes(heures) } } : {}) } } : {}),
     ...(scene ? { jourDeJeu: scene.time.day } : {}),
     activeEffects,
     formeSauvage,

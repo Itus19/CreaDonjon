@@ -1,10 +1,10 @@
 import { normalizeForMatching } from "../linker/normalize";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import type { BesoinDOrigine, OriginBlockData } from "../schemas/rule-blocks/birthBlocks";
+import { pratiquantsPourMille, type CranDeCanalisation } from "./canalisation";
 import type { FoiDeVille } from "./courants";
 import { formeDeSociete, villeDuPresent } from "./groupes";
 import type { Parler } from "./parlers";
-import { PRATIQUANTS_POUR_MILLE } from "./puissances";
 import type { Lettres } from "./savoirs";
 import { savoirsDeLaPage } from "./savoirsEnVille";
 import { admetUneFormeDure, ADMISE, statutDeForme } from "./servitude";
@@ -38,7 +38,7 @@ const AMES_D_UN_BOURG = 1_000;
 const AMES_D_UN_MILIEU = 3_000;
 
 /** `naissance` : l'année, et l'âge adulte de son espèce ; `null` : on ne la sait pas, et aucun malheur ne lui revient. */
-export function terreDeNaissance(s: SettlementBlockData, naissance: { annee: number; adulte: number } | null): TerreDeNaissance {
+export function terreDeNaissance(s: SettlementBlockData, naissance: { annee: number; adulte: number } | null, canalisation?: CranDeCanalisation): TerreDeNaissance {
   const h = s.history_present;
   const travail = travailDeLaPage(s);
   const savoirs = savoirsDeLaPage(s);
@@ -80,7 +80,7 @@ export function terreDeNaissance(s: SettlementBlockData, naissance: { annee: num
     bondage: h?.bondage?.share,
     faith: prient,
     learning: prient,
-    magic_school: PRATIQUANTS_POUR_MILLE[h?.magic ?? "absent"] / 10,
+    magic_school: pratiquantsPourMille(h?.magic ?? "absent", canalisation) / 10,
     outlaws: ecartes,
   };
   const parts = s.trades.reduce((n, t) => n + t.share, 0);

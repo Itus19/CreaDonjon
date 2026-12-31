@@ -19,7 +19,7 @@ vi.mock("@/src/server/services/rules", () => ({
   listChainEntries: async (_s: unknown, _r: string, types: string[]) => (lectures++, fiches.filter((f) => types.includes(f.entry_type))),
 }));
 
-const { oublierLesProfils, profilDuRuleset, sourcesDuDepart, sourcesDuMonde } = await import("./profilDuRuleset");
+const { oublierLesProfils, profilDuRuleset, sourcesDuDepart, departDuMonde } = await import("./profilDuRuleset");
 const supabase = {} as SupabaseClient<Database>;
 const profil = async () => (oublierLesProfils(), profilDuRuleset(supabase, "perso"));
 
@@ -71,8 +71,8 @@ describe("le profil d'un ruleset", () => {
 
 describe("les sources d'un monde que l'on copie", () => {
   it("celles de sa partie ; rien sans partie", async () => {
-    expect(await sourcesDuMonde(supabase, "m")).toBeNull();
+    expect((await departDuMonde(supabase, "m"))?.sources ?? null).toBeNull();
     partie = [{ table_settings: { sources: { longevite: "monde" } } }];
-    expect(await sourcesDuMonde(supabase, "m")).toEqual({ longevite: "monde" });
+    expect((await departDuMonde(supabase, "m"))?.sources).toEqual({ longevite: "monde" });
   });
 });

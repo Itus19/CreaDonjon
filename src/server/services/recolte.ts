@@ -25,6 +25,7 @@ import { natureDuPresent, terreDuPresent } from "@/src/core/worldgen/history/pre
 import type { WorldSite } from "@/src/core/worldgen/world";
 import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
 import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
+import { contreeDeLaScene } from "@/src/server/services/contree";
 import { marchesDe, type MarchesGardes } from "@/src/server/services/marche";
 import { alterationsConnues, blocsDEspece, ecrireLesPages, especesConnues, type BlocsDEspece } from "@/src/server/services/pagesDeLaNature";
 import { mangerLesTrouvailles, rangerLesTrouvailles } from "@/src/server/services/plantes";
@@ -83,14 +84,6 @@ export interface PaysDuTour {
   graineDuMonde: number;
   /** V4-99 : la carte du monde gardée en mémoire ; `null` sans carte, donc sans magie. */
   marches: MarchesGardes | null;
-}
-
-/** La ville de la carte dont dépend l'endroit : la plus proche en route, sinon celle de la scène ou d'un lieu parent. */
-export function contreeDeLaScene(scene: SceneState, marches: Pick<MarchesGardes, "siteDeLaPage"> | null, liens: Parameters<typeof placeChain>[1]): string | null {
-  const troncon = scene.voyage?.troncons[scene.voyage.index];
-  if (scene.voyage && troncon) return siteDuTroncon(troncon, scene.voyage.kmFaits);
-  const parente = placeChain(scene.locationId, liens).map((id) => marches?.siteDeLaPage.get(id)).find((id) => id !== undefined);
-  return villeDeLaScene(scene) ?? parente ?? scene.alentour?.siteId ?? null;
 }
 
 /**

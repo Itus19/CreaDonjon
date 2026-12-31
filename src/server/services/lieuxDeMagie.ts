@@ -12,7 +12,7 @@ import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import { marchesDe } from "@/src/server/services/marche";
-import { contreeDeLaScene } from "@/src/server/services/recolte";
+import { contreeDeLaScene } from "@/src/server/services/contree";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { listerCompagnons } from "@/src/server/services/soloCompagnons";
 

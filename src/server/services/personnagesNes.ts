@@ -5,6 +5,7 @@ import { SeededRng } from "@/src/core/dice/rng";
 import { composeCharacterName } from "@/src/core/rules/characterName";
 import { affairesDeNaissance, blocDeNaissance, competencesEnVue, tirerNaissance, type EspeceANaitre, type PersonnageNe } from "@/src/core/rules/personnageNe";
 import { equiperDepart, graineDuTirage } from "@/src/core/rules/personnageTire";
+import type { ReglagesDeNaissance } from "@/src/core/rules/reglagesDeNaissance";
 import { remplirChoixOuverts, remplirChoixRestants } from "@/src/core/rules/remplirChoix";
 import { createCharacterFromWizard } from "@/src/server/services/characterCreator";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
@@ -31,6 +32,8 @@ interface Regles {
   rulesetId: string;
   jeu: JeuDuRuleset;
   graine: number;
+  /** V5-37 : ce que la partie fixe à la création. */
+  reglages: ReglagesDeNaissance;
 }
 
 async function especes(supabase: TypedClient, { rulesetId, jeu }: Regles): Promise<EspeceANaitre[]> {
@@ -53,11 +56,11 @@ function carte(jeu: JeuDuRuleset, connues: readonly EspeceANaitre[], p: Personna
 
 /** Une carte par origine, dans l'ordre de leur nom ; avec `tirage`, celle-là seule. */
 export async function cartesDeNaissance(supabase: TypedClient, regles: Regles, tirage?: { origine: string; compteur: number }): Promise<Omit<CartePersonnageTire, "foi">[]> {
-  const { jeu, graine } = regles;
+  const { jeu, graine, reglages } = regles;
   const voulues = tirage ? [tirage] : jeu.origines.map((o) => ({ origine: o.key, compteur: 0 }));
   const connues = await especes(supabase, regles);
   return voulues.flatMap(({ origine, compteur }) => {
-    const p = tirerNaissance(jeu, connues, graine, origine, compteur);
+    const p = tirerNaissance(jeu, connues, graine, origine, compteur, reglages);
     return p ? [carte(jeu, connues, p)] : [];
   });
 }
@@ -69,8 +72,8 @@ export async function creerPersonnageNe(
   regles: Regles,
   tirage: { origine: string; compteur: number; foi: string | null },
 ): Promise<{ ok: true; entityId: string } | { ok: false; reason: "inconnue" }> {
-  const { rulesetId, jeu, graine } = regles;
-  const p = tirerNaissance(jeu, await especes(supabase, regles), graine, tirage.origine, tirage.compteur);
+  const { rulesetId, jeu, graine, reglages } = regles;
+  const p = tirerNaissance(jeu, await especes(supabase, regles), graine, tirage.origine, tirage.compteur, reglages);
   if (!p) return { ok: false, reason: "inconnue" };
   const character = blocDeNaissance(p);
   const affaires = affairesDeNaissance(jeu, p);

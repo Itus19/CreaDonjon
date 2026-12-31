@@ -1,3 +1,4 @@
+import { CRANS_DE_CANALISATION } from "./canalisation";
 import { CRANS_DE_DIPLOMATIE } from "./pactes";
 import { z } from "zod";
 import { zSettlementBlockData } from "../schemas/blocks/settlement";
@@ -234,6 +235,8 @@ export const zAbstractWorld = z
     /** V4-404 — d'où sortent les objets ; absent : des fiches. L'histoire ne le lit pas ; un objet déjà tiré ne change plus. */
     butin: z.enum(CRANS_DU_BUTIN).optional(),
     eveils: z.enum(CRANS_DES_EVEILS).optional(),
+    /** V5-37 — qui canalise dans ce monde ; absent : deux personnes sur cent au plus, comme avant ce réglage. Fixé à la création ; l'histoire le lit. */
+    canalisation: z.enum(CRANS_DE_CANALISATION).optional(),
     /** V4-375 — chaque peuple a sa langue, et l'on ne se comprend pas partout ; absent : tout le monde se comprend. V4-380 : l'histoire ne le lit que pour sa couche des langues. */
     langues: z.enum(CRANS_DE_LANGUES).optional(),
     /** V4-274 — les personnes rencontrées : `figees` (absent), des photographies ; `vivantes`, leur vie avance à chaque saison. L'histoire ne le lit pas. */

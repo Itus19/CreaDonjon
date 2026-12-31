@@ -3,6 +3,8 @@ import { especesDeLEnfant, type EspecesDUnePersonne } from "../worldgen/especes"
 import type { Parler } from "../worldgen/parlers";
 import { refusDeLOrigine, type TerreDeNaissance } from "../worldgen/terreDeNaissance";
 import { competenceApprise, type CatalogueDeCompetences, type CompetenceDuJeu } from "./competences";
+import { competencesFermees, donsDansCeMonde } from "./reglagesDeNaissance";
+import type { CranDeCanalisation } from "../worldgen/canalisation";
 import { donsDeLignee, donsDuSort, donsPortes, pratiqueSousDons, refusDesDons, type CatalogueDeDons, type DonPorte } from "./dons";
 import type { Foyer } from "./foyers";
 import { apprisAvantLeJeu, cleDeLangue, heuresPour, langueDeLaCle, type PratiqueGardee } from "./pratique";
@@ -54,6 +56,8 @@ export interface Naissance {
   budget?: number | undefined;
   /** Un total fixé par la partie, à la place de ce que dit l'âge. */
   heures?: number | null | undefined;
+  /** V5-37 : qui canalise dans ce monde ; absent : qui s'y met. */
+  canalisation?: CranDeCanalisation | undefined;
 }
 
 export interface Ne extends EspecesDUnePersonne {
@@ -151,12 +155,22 @@ export function naitre(n: Naissance, jeu: JeuDeNaissance, terre: TerreDeNaissanc
   // Sans apprentissage, sa part se répartit librement.
   if (n.jeunesse === null) temps.libres += temps.jeunesse;
   const libres = Object.entries(n.libres);
+  // V5-37 : ce que le monde ferme ne s'apprend pas, et une tare qui le ferme déjà ne rend rien.
+  const cran = n.canalisation ?? "learned";
+  const fermees = new Set(competencesFermees(jeu.competences, donsPortes(jeu.dons, gifts), cran));
+  if (fermees.size > 0) {
+    if ([n.jeunesse, ...libres.filter(([, h]) => h > 0).map(([cle]) => cle)].some((cle) => cle !== null && fermees.has(cle))) refus.push(cran === "none" ? "Personne ne canalise dans ce monde." : "Dans ce monde, canaliser demande un don.");
+    for (const d of n.dons) {
+      const don = jeu.dons.find((x) => x.key === d.key);
+      if (don?.kind === "flaw" && don.cost > 0 && don.caps?.some((c) => c.level === 0 && fermees.has(c.skill))) refus.push(`« ${don.name} » ne rend rien ici : le monde ferme déjà la magie à cette personne.`);
+    }
+  }
   if (libres.some(([cle, h]) => !(h >= 0) || !jeu.competences.some((c) => c.key === cle))) refus.push("Les heures libres vont à des compétences de ces règles.");
   const placees = libres.reduce((s, [, h]) => s + Math.max(0, h), 0);
   if (placees > temps.libres) refus.push(`${placees} heures libres placées, pour ${temps.libres} à répartir.`);
   if (refus.length > 0) return { refus };
 
-  const portes = donsPortes(jeu.dons, gifts);
+  const portes = donsDansCeMonde(jeu.competences, donsPortes(jeu.dons, gifts), cran);
   let practice: PratiqueGardee = { hours: {} };
   const apprendre = (cle: string, heures: number) => {
     const c = jeu.competences.find((x) => x.key === cle);

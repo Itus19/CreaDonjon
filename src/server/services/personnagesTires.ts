@@ -13,6 +13,7 @@ import {
   type CatalogueTirage,
   type PersonnageTire,
 } from "@/src/core/rules/personnageTire";
+import type { ReglagesDeNaissance } from "@/src/core/rules/reglagesDeNaissance";
 import { remplirChoixOuverts, remplirChoixRestants, tirerSortsDeClasse } from "@/src/core/rules/remplirChoix";
 import { composeCharacterName } from "@/src/core/rules/characterName";
 import { zBackgroundBlockData, zClassBasicsBlockData, zClassEquipmentBlockData } from "@/src/core/schemas/rule-blocks/blocks";
@@ -70,11 +71,12 @@ interface Contexte {
 }
 
 /** La graine de la partie (V3.2-90) ; une partie d'avant, sans graine, prend une graine tirée de sa campagne. */
-async function graineDeLaPartie(supabase: TypedClient, campaignId: string): Promise<number> {
+async function departDeLaPartie(supabase: TypedClient, campaignId: string): Promise<{ graine: number; reglages: ReglagesDeNaissance }> {
   const brut = await getCampaignTableSettingsRaw(supabase, campaignId);
-  const graine = brut === undefined ? GAME_SEED_NONE : parseTableSettings(brut).world_seed;
-  return graine !== GAME_SEED_NONE ? graine : deriveSeed(0, "campagne", campaignId);
+  const { world_seed, birth } = parseTableSettings(brut);
+  return { graine: world_seed !== GAME_SEED_NONE ? world_seed : deriveSeed(0, "campagne", campaignId), reglages: birth };
 }
+const graineDeLaPartie = async (supabase: TypedClient, campaignId: string): Promise<number> => (await departDeLaPartie(supabase, campaignId)).graine;
 
 const estCaracteristique = (v: unknown): v is Ability => typeof v === "string" && (ABILITIES as readonly string[]).includes(v);
 
@@ -144,8 +146,8 @@ async function reglesSansClasses(supabase: TypedClient, ctx: Contexte) {
   const rulesetId = await getWorldDefaultRulesetId(supabase, ctx.worldId);
   const jeu = rulesetId ? await jeuDeNaissance(supabase, rulesetId) : null;
   if (!rulesetId || !jeu) return null;
-  const [graine, fois] = await Promise.all([graineDeLaPartie(supabase, ctx.campaignId), listerLesFois(supabase, ctx.worldId)]);
-  return { rulesetId, jeu, graine, fois };
+  const [{ graine, reglages }, fois] = await Promise.all([departDeLaPartie(supabase, ctx.campaignId), listerLesFois(supabase, ctx.worldId)]);
+  return { rulesetId, jeu, graine, reglages, fois };
 }
 
 /** Un personnage par classe, dans l'ordre alphabétique des classes, au compteur 0. */

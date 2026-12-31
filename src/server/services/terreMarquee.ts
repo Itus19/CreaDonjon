@@ -13,7 +13,7 @@ import { dateDuJour } from "@/src/server/services/comptoir";
 import { marchesDe, type MarchesGardes } from "@/src/server/services/marche";
 import { noterLaMagieDuLieu } from "@/src/server/services/pagesDeLaNature";
 import { gensDIci } from "@/src/server/services/plantes";
-import { contreeDeLaScene } from "@/src/server/services/recolte";
+import { contreeDeLaScene } from "@/src/server/services/contree";
 
 type TypedClient = SupabaseClient<Database>;
 

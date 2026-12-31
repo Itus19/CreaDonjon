@@ -8,6 +8,7 @@ import type { Foyer } from "./foyers";
 import { choixDeLOrigine, heuresDeDepart, naitre, partageDesHeures, type JeuDeNaissance, type Naissance, type Ne } from "./naitre";
 import { graineDuTirage, type GenreTire } from "./personnageTire";
 import { niveauDe } from "./pratique";
+import { NAISSANCE_PAR_DEFAUT, type ReglagesDeNaissance } from "./reglagesDeNaissance";
 import { SERVICES_SRD } from "./servicesSrd";
 
 /**
@@ -73,7 +74,7 @@ function foyerTire(rng: SeededRng, eleve: readonly ("institution" | "none")[]): 
 }
 
 /** Un don ou deux que le budget permet, avec parfois la tare qui les paie ; jamais un don de lignée, que rien ici ne prouve. */
-function donsTires(rng: SeededRng, jeu: JeuDeNaissance, recus: readonly DonPorte[]): DonPorte[] {
+function donsTires(rng: SeededRng, jeu: JeuDeNaissance, recus: readonly DonPorte[], budget: number): DonPorte[] {
   const nomme = (key: string): DonPorte => {
     const choix = jeu.dons.find((d) => d.key === key)?.choose;
     const permises = choix ? jeu.competences.filter((c) => choix.among?.includes(c.family) ?? true) : [];
@@ -88,15 +89,15 @@ function donsTires(rng: SeededRng, jeu: JeuDeNaissance, recus: readonly DonPorte
   for (const d of enVente) {
     if (d.kind !== "gift" || dons >= DONS_TIRES_MAX) continue;
     const essai = [...choisis, nomme(d.key)];
-    if (refusDesDons(jeu.dons, jeu.competences, { choisis: essai, recus }).length > 0) continue;
+    if (refusDesDons(jeu.dons, jeu.competences, { choisis: essai, recus, budget }).length > 0) continue;
     choisis = essai;
     dons += 1;
   }
-  return refusDesDons(jeu.dons, jeu.competences, { choisis, recus }).length > 0 ? [] : choisis;
+  return refusDesDons(jeu.dons, jeu.competences, { choisis, recus, budget }).length > 0 ? [] : choisis;
 }
 
 /** Tire la personne d'une origine ; `null` si ces règles ne la connaissent pas. */
-export function tirerNaissance(jeu: JeuDeNaissance, especes: readonly EspeceANaitre[], graine: number, origineKey: string, compteur: number): PersonnageNe | null {
+export function tirerNaissance(jeu: JeuDeNaissance, especes: readonly EspeceANaitre[], graine: number, origineKey: string, compteur: number, reglages: ReglagesDeNaissance = NAISSANCE_PAR_DEFAUT): PersonnageNe | null {
   const origine = jeu.origines.find((o) => o.key === origineKey);
   if (!origine) return null;
   const rng = new SeededRng(graineDuTirage(graine, origineKey, compteur));
@@ -122,7 +123,7 @@ export function tirerNaissance(jeu: JeuDeNaissance, especes: readonly EspeceANai
   const jeunesse = voies.length > 0 ? pick(rng, voies).key : null;
 
   // Les heures libres : tenir debout, se protéger, et savoir se battre si la jeunesse ne l'a pas appris.
-  const heures = partageDesHeures(heuresDeDepart(age, adulte));
+  const heures = partageDesHeures(reglages.starting_hours ?? heuresDeDepart(age, adulte));
   const aRepartir = Math.floor((heures.libres + (jeunesse === null ? heures.jeunesse : 0)) / 3);
   const saitSeBattre = [jeunesse, ...choices, ...duFoyer.map((c) => c.key)].some((k) => armes.some((a) => a.key === k));
   const utiles = [
@@ -135,7 +136,7 @@ export function tirerNaissance(jeu: JeuDeNaissance, especes: readonly EspeceANai
 
   const id = `tire:${graine}:${origineKey}:${compteur}`;
   const donsDeLEspece = (espece?.gifts ?? []).filter((k) => jeu.dons.some((d) => d.key === k));
-  const vie: Naissance = { id, age, adulte, sang: { species: espece?.key ?? null }, foyers: [{ home, origin: origineKey, choices }], jeunesse, libres, donsDeLEspece, dons: donsTires(rng, jeu, donsDeLEspece.map((key) => ({ key }))) };
+  const vie: Naissance = { id, age, adulte, sang: { species: espece?.key ?? null }, foyers: [{ home, origin: origineKey, choices }], jeunesse, libres, donsDeLEspece, dons: donsTires(rng, jeu, donsDeLEspece.map((key) => ({ key })), reglages.gift_budget), budget: reglages.gift_budget, heures: reglages.starting_hours, canalisation: reglages.channeling };
   // Le sort peut donner à la naissance un don qui exclut un don tiré : on naît alors sans ceux du budget.
   const essai = naitre(vie, jeu, null);
   const fini = "ne" in essai ? essai : naitre({ ...vie, dons: [] }, jeu, null);
