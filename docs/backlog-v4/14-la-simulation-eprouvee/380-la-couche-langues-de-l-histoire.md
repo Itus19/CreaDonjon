@@ -1,4 +1,4 @@
-# ☐ V4-380 — La couche « langues » de l'histoire : locuteurs, force d'une langue, bascule d'une ville (lignes directrices : Fable) · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-380 — La couche « langues » de l'histoire : locuteurs, force d'une langue, bascule d'une ville (lignes directrices : Fable) · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -18,10 +18,10 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 À ne pas faire : créer ou tuer une langue (V4-381) ; renommer une ville ou une personne ; faire converger les langues vers la carte (la carte n'en dit rien) ; donner à une langue un effet sur la stabilité ou la richesse.
 
 **Critères d'acceptation**
-- [ ] Aux crans `simple` et `rules`, l'histoire est identique à l'octet près (dix graines d'Anteau).
-- [ ] Sur dix graines, mille ans : toute ville fondée a une première langue ; au moins une langue `dominant` et une `receding` au présent ; au moins une ville conquise depuis trois siècles a changé de première langue.
-- [ ] Coût écrit dans le ticket : moins de 3 % du temps de l'histoire, moins de 10 ko au résumé.
-- [ ] Le banc de partie entière (V4-262) passe.
+- [x] Aux crans `simple` et `rules`, l'histoire est identique à l'octet près (dix graines d'Anteau).
+- [x] Sur dix graines, mille ans : toute ville fondée a une première langue ; au moins une langue `dominant` et une `receding` au présent ; au moins une ville conquise depuis trois siècles a changé de première langue.
+- [x] Coût écrit dans le ticket : moins de 3 % du temps de l'histoire, moins de 10 ko au résumé.
+- [x] Le banc de partie entière (V4-262) passe.
 
 **Choix maison validés le 31 décembre** : le pas de vingt ans, les cinq poids, le taux de bascule.
 
@@ -37,5 +37,7 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - Le réglage allumé ou éteint en cours de partie est lu à l'année suivante.
 
 **Mesuré** sur dix graines d'Anteau, mille ans : au cran `simple`, histoires identiques à l'octet près ; au cran `peoples`, tout le reste de l'histoire est identique aussi. Le cran `rules` (V4-376) ne passe pas par la couche, qui ne s'allume qu'à `peoples`. 681 villes par histoire, aucune sans langue ; au moins une langue `dominant` et deux `receding` dans chacune ; de 14 à 36 bascules par histoire ; de 2 à 7 langues sur 14 sans plus une ville. Coût : 1,9 à 3,0 % du temps de l'histoire, 8,3 à 8,9 ko au résumé, ≈ 32 ko de plus à l'instantané (≈ 7 ko compressé).
+
+Le banc de partie entière passe au cran `peoples` : dix jours de jeu sur Anteau, deux passages, mêmes faits montrés.
 
 **À savoir.** Une ville conquise depuis trois siècles qui a changé de langue existe (graine 3), mais une seule sur les dix histoires : à Anteau, les conquérants parlent souvent déjà la langue de la ville, et la cour ne pèse que 0,3 contre 1 pour les gens d'ici. Si l'auteur veut des conquêtes qui font changer de langue plus souvent, c'est ce poids qu'il faut monter.
