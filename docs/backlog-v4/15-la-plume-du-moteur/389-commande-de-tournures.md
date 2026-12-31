@@ -62,9 +62,9 @@ Les récits de référence disent surtout un homme qui mène et une femme. Il ma
 - E4 Être entendu, ou surpris.
 - E5 Une espèce au corps différent (écailles, fourrure, cornes, queue, grande ou petite taille) : dix phrases générales par trait.
 
-## 3. La consigne à coller dans un autre outil
+## 3. La consigne à donner à un autre outil
 
-> Écris des phrases isolées pour un jeu de rôle textuel pour adultes, en français, au présent. Le personnage de la personne qui joue est « tu ». L'autre personne s'appelle « X ». Les deux sont adultes et l'acte a été demandé et accepté. Une phrase par ligne, un seul geste par phrase, une à trois propositions. Vocabulaire simple et anatomique, sans métaphore ni euphémisme. Aucun prénom, aucun lieu, aucun détail physique propre à une personne. Douze phrases, toutes différentes dans leur construction. Groupe à écrire : [coller ici le titre du groupe, par exemple « B4, avec la bouche sur une vulve, tu donnes, couleur tendre »].
+Le fichier [389-consigne-pour-un-autre-outil.md](389-consigne-pour-un-autre-outil.md) se donne tel quel, sans explication de plus : il porte les règles, le format, tous les groupes avec leur code (dont l'orgie à beaucoup de personnes et le point de vue d'une personne à vulve, ajoutés à la demande de l'auteur) et la façon de reprendre quand la réponse est coupée.
 
 ## 4. Remettre les phrases
 
