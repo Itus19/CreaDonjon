@@ -253,6 +253,12 @@ export function peupleDuLieu(lieu: LieuDAventure, world: AbstractWorld): string 
 /** Les pièges du SRD que ce genre de lieu peut porter. */
 export const piegesDuGenre = (genre: GenreDeLieu): readonly string[] => GABARITS[genre].pieges;
 
+/** Ce qui peut s'installer dans ce genre de lieu, hors personne ; un genre dit deux fois y est deux fois plus fréquent. */
+export const occupantsDuGenre = (genre: GenreDeLieu): readonly Exclude<Occupant, "personne">[] => GABARITS[genre].occupants.filter((o): o is Exclude<Occupant, "personne"> => o !== "personne");
+
+/** Les fiches d'équipement que ce genre de lieu a pu garder. */
+export const restesDuGenre = (genre: GenreDeLieu): readonly string[] => GABARITS[genre].restes;
+
 /** Le contenu d'un lieu, à graine fixe : la même entrée rend toujours le même lieu. */
 export function contenuDuLieu(lieu: LieuDAventure, world: AbstractWorld, resume: HistorySummary): ContenuDuLieu {
   const g = GABARITS[lieu.genre];

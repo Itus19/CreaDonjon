@@ -30,7 +30,8 @@ Ce qui reste dans la V3.2 : la sauvegarde de partie en un fichier (V3.2-236 à 2
 8. **La plume du moteur** (demande du 30 décembre : un récit riche sans IA) : V4-302 (conception) est fait (`specs/plume-du-moteur.md`, ADR 0198), V4-304 (la grammaire) aussi ; V4-312 (le banc), V4-303 (le fait typé) et V4-305 (l'accord) aussi ; V4-306 (le plan du récit) et V4-313 (le combat raconté) aussi ; V4-308 (les registres) et V4-316 (les réglages de la plume) aussi. V4-309 (les voix), V4-310 (les accents), V4-307 (les déductions sensibles), V4-318 (le niveau de langue), V4-319 (le geste du personnage), V4-320 (la première vue), V4-321 (la vie du lieu), V4-311 (la mémoire du récit), V4-315 (le voyage, le repos, le commerce et le temps long) et V4-322 (le rappel d'ouverture et le carnet) sont faits. Détail dans [`15-la-plume-du-moteur/`](backlog-v4/15-la-plume-du-moteur/00-contexte.md).
 9. **Les images du monde** (demande du 30 décembre : un générateur d'images léger) : V4-365 (étude) est fait (`docs/audit/2026-12-30-generateur-d-images.md`) ; V4-366 (mesure sur la Surface) peut partir ; le reste attend le choix de l'auteur entre les propositions A, B et C. Hors du chemin critique. Détail dans [`16-les-images-du-monde/`](backlog-v4/16-les-images-du-monde/00-contexte.md).
 10. **Le butin assemblé** (demande du 31 décembre : des objets procéduraux et émergents, à la manière de Diablo et de Path of Exile) : V4-400 (conception) est fait (`specs/butin-procedural.md`, ADR 0218 acceptée) ; l'auteur a validé la conception le 31 décembre, V4-401 peut partir. Hors du chemin critique. Détail dans [`17-le-butin-assemble/`](backlog-v4/17-le-butin-assemble/00-contexte.md).
-11. **Le début de partie** (demande du 31 décembre : un chemin cohérent entre règles, simulation, solo et table) : V4-414 (audit) est fait (`docs/audit/2026-12-31-debut-de-partie.md`, ADR 0219 acceptée) et V4-415 aussi (`specs/debut-de-partie.md`, esquisses) ; V4-418 à 421 peuvent partir. Détail dans [`18-le-debut-de-partie/`](backlog-v4/18-le-debut-de-partie/00-contexte.md).
+11. **Le début de partie** (demande du 31 décembre : un chemin cohérent entre règles, simulation, solo et table) : V4-414 (audit) est fait (`docs/audit/2026-12-31-debut-de-partie.md`, ADR 0219 acceptée) et V4-415 aussi (`specs/debut-de-partie.md`, esquisses) ; V4-418 à 421 peuvent partir. L'écran lui-même attend la refonte graphique : V4-422 et 423 sont devenus V6-22 et V6-23. Détail dans [`18-le-debut-de-partie/`](backlog-v4/18-le-debut-de-partie/00-contexte.md).
+12. **Les règles sans classes** (demande du 21 décembre : les règles de l'auteur, où tout s'apprend par la pratique et où la magie se compose) : V4-431 (conception) est fait (`specs/regles-sans-classes.md`, ADR 0221) ; V4-432 (le journal de pratique) et V4-461 (les esquisses des fiches) peuvent partir. Hors du chemin critique. Détail dans [`19-les-regles-sans-classes/`](backlog-v4/19-les-regles-sans-classes/00-contexte.md).
 
 V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne laisse pas assez de mémoire à l'IA locale).
 
@@ -54,7 +55,8 @@ V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne lai
 | [`15-la-plume-du-moteur/`](backlog-v4/15-la-plume-du-moteur/00-contexte.md) | Un récit riche sans IA : faits typés, plan du récit, grammaire de tournures, accord du français, déductions sensibles, registres, voix et accents, mémoire, banc de lecture (V4-302 à 308) |
 | [`16-les-images-du-monde/`](backlog-v4/16-les-images-du-monde/00-contexte.md) | Un générateur d'images léger sur le poste : paysages, fonds de scène et portraits dans un même style, la consigne écrite par le moteur (V4-365 à 373), hors du chemin critique |
 | [`17-le-butin-assemble/`](backlog-v4/17-le-butin-assemble/00-contexte.md) | Des objets assemblés et non tirés d'une liste : base, matière, facture, propriétés d'un fonds fermé, provenance ; une rareté calculée ; des objets qui gagnent une histoire (V4-400 à 413, V4-430), hors du chemin critique |
-| [`18-le-debut-de-partie/`](backlog-v4/18-le-debut-de-partie/00-contexte.md) | Paramétrer une partie dans l'ordre des dépendances : façon de jouer, règles, monde, histoire, partie ; le jeu de règles dit ce qu'il apporte, le monde simule le reste (V4-414 à 424) |
+| [`18-le-debut-de-partie/`](backlog-v4/18-le-debut-de-partie/00-contexte.md) | Paramétrer une partie dans l'ordre des dépendances : façon de jouer, règles, monde, histoire, partie ; le jeu de règles dit ce qu'il apporte, le monde simule le reste (V4-414 à 421 et 424 ; l'écran est au backlog V6, V6-22 et 23) |
+| [`19-les-regles-sans-classes/`](backlog-v4/19-les-regles-sans-classes/00-contexte.md) | Les règles de l'auteur : des heures de pratique au lieu d'une classe, des techniques par palier, une magie composée à deux puits, des créatures assemblées (V4-431 à 462) |
 
 Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (gabarit `docs/backlog-v3.2/00-gabarit-ticket.md`). Pour lire un ticket : `npm run ticket -- V4-5`. **État** : ☑ terminé, ☐ il reste du travail. **Claude** : le modèle conseillé (Fable ne rédige que la documentation). **IA du jeu** : s'il faut un modèle d'IA joignable pour vérifier.
 
@@ -351,7 +353,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-293](backlog-v4/14-la-simulation-eprouvee/293-les-fonctions-tenues-dans-le-moteur.md) | ☑ | Opus | sans | Les fonctions tenues : un seul registre pour le personnage et les PNJ | V4-292 (conception), V4-281, V4-288 |
 | [V4-294](backlog-v4/14-la-simulation-eprouvee/294-posseder-et-louer-un-bien.md) | ☑ | Opus | sans | Posséder un bien : acheter, louer, entretenir, hériter | V4-293, V4-288 (conception) |
 | [V4-295](backlog-v4/14-la-simulation-eprouvee/295-tenir-un-atelier-ou-une-echoppe.md) | ☐ | Opus | sans | Tenir un atelier ou une échoppe : produire, vendre, tenir ses comptes | V4-293, V4-281 (conception), V4-296 |
-| [V4-296](backlog-v4/14-la-simulation-eprouvee/296-les-personnes-qu-on-emploie.md) | ☐ | Opus | sans | Les personnes qu'on emploie : embaucher, payer, former, perdre | V4-293, V4-274, V4-288 (conception) |
+| [V4-296](backlog-v4/14-la-simulation-eprouvee/296-les-personnes-qu-on-emploie.md) | ☑ | Opus | sans | Les personnes qu'on emploie : embaucher, payer, former, perdre | V4-293, V4-274, V4-288 (conception) |
 | [V4-297](backlog-v4/14-la-simulation-eprouvee/297-deleguer-une-fonction.md) | ☐ | Opus | sans | Déléguer : confier une fonction à quelqu'un et recevoir ses comptes | V4-293, V4-296 |
 | [V4-298](backlog-v4/14-la-simulation-eprouvee/298-gouverner-tenir-une-charge-publique.md) | ☐ | Opus | sans | Gouverner : tenir une charge publique, du conseil de ville au trône | V4-293, V4-277, V4-262, V4-263 |
 | [V4-299](backlog-v4/14-la-simulation-eprouvee/299-le-volet-mes-charges-et-les-ecrans-de-gestion.md) | ☐ | Sonnet | sans | Le volet « Mes charges » et les écrans de gestion : biens, commerce, personnes, compagnie | V4-294 à 297 |
@@ -390,7 +392,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-354](backlog-v4/14-la-simulation-eprouvee/354-les-compagnies-la-sienne-et-les-autres.md) | ☑ | Opus | sans | Les compagnies : la sienne et les autres (lignes directrices : Fable) |
 | [V4-355](backlog-v4/14-la-simulation-eprouvee/355-la-guilde-en-jeu.md) | ☑ | Sonnet | sans | La guilde en jeu : la salle, le tableau, la plaque et l'onglet « Guilde » (lignes directrices : Fable) |
 | [V4-356](backlog-v4/14-la-simulation-eprouvee/356-les-niveaux-et-les-salles-tires-a-l-entree.md) | ☑ | Opus | sans | Les niveaux et les salles tirés à l'entrée (lignes directrices : Fable) |
-| [V4-357](backlog-v4/14-la-simulation-eprouvee/357-le-danger-l-ecologie-et-le-temps-du-donjon.md) | ☐ | Opus | sans | Le danger, l'écologie et le temps du donjon (lignes directrices : Fable) |
+| [V4-357](backlog-v4/14-la-simulation-eprouvee/357-le-danger-l-ecologie-et-le-temps-du-donjon.md) | ☑ | Opus | sans | Le danger, l'écologie et le temps du donjon (lignes directrices : Fable) |
 | [V4-358](backlog-v4/14-la-simulation-eprouvee/358-les-enigmes-que-le-moteur-verifie.md) | ☐ | Opus | sans | Les énigmes que le moteur vérifie (lignes directrices : Fable) |
 | [V4-359](backlog-v4/14-la-simulation-eprouvee/359-le-donjon-en-jeu.md) | ☐ | Sonnet | sans | Le donjon en jeu : descendre, la réglette des niveaux et les réglages (lignes directrices : Fable) |
 | [V4-360](backlog-v4/14-la-simulation-eprouvee/360-le-grand-donjon.md) | ☐ | Opus | sans | Le grand donjon : un lieu que tient une puissance, et la ville qui en vit (lignes directrices : Fable) |
@@ -409,7 +411,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-425](backlog-v4/14-la-simulation-eprouvee/425-le-pouvoir-la-resistance-et-le-rayonnement-des-langues.md) | ☑ | Opus | sans | La langue d'une ville conquise : ce que le pouvoir en fait, la résistance, le rayonnement |
 | [V4-384](backlog-v4/14-la-simulation-eprouvee/384-les-dogmes-et-les-dieux-des-fois.md) | ☑ | Opus | sans | Les dogmes, les rites et les dieux des fois, déduits de l'histoire et montrés dès la création |
 | [V4-385](backlog-v4/14-la-simulation-eprouvee/385-le-troupeau-vit.md) | ☐ | Opus | sans | Le troupeau vit : naissances par saison, fourrage, hiver, pertes (lignes directrices : Fable) | V4-294 |
-| [V4-387](backlog-v4/14-la-simulation-eprouvee/387-les-naissances.md) | ☐ | Opus | sans | Les naissances : la richesse du foyer, les politiques, limiter, avoir un enfant autrement (lignes directrices : Fable) | V4-262 (en partie) |
+| [V4-387](backlog-v4/14-la-simulation-eprouvee/387-les-naissances.md) | ☑ | Opus | sans | Les naissances : la richesse du foyer, les politiques, limiter, avoir un enfant autrement (lignes directrices : Fable) | V4-262 (en partie) |
 | [V4-302](backlog-v4/15-la-plume-du-moteur/302-concevoir-la-plume-du-moteur.md) | ☑ | Fable | sans | Concevoir la plume du moteur : les briques, leurs contrats, la règle « déduire, jamais inventer » | — |
 | [V4-303](backlog-v4/15-la-plume-du-moteur/303-le-fait-type.md) | ☑ | Opus | sans | Le fait typé : le moteur dit ce qui s'est passé en données, la phrase vient après (lignes directrices : Fable, V4-302) | — |
 | [V4-304](backlog-v4/15-la-plume-du-moteur/304-la-grammaire-de-tournures.md) | ☑ | Opus | sans | La grammaire de tournures : des tournures emboîtées, choisies selon la situation, à graine fixe (lignes directrices : Fable, V4-302) | — |
@@ -434,7 +436,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-374](backlog-v4/15-la-plume-du-moteur/374-le-journal-d-une-longue-partie.md) | ☑ | Opus | sans | Le journal d'une longue partie : lire la fin, et ne plus s'arrêter à mille événements | — |
 | [V4-323](backlog-v4/15-la-plume-du-moteur/323-retirer-l-ancien-recit-structure.md) | ☐ | Opus | **avec** | Retirer l'ancien récit structuré : un seul chemin, moins de code | — |
 | [V4-386](backlog-v4/15-la-plume-du-moteur/386-la-blessure-dit-qui-et-comment.md) | ☑ | Opus | sans | La blessure dit qui elle touche et comment : la cible et la nature du coup dans la phrase | — |
-| [V4-388](backlog-v4/15-la-plume-du-moteur/388-l-intime-raconte-par-le-moteur.md) | ☐ | Opus | sans | L'intime raconté par le moteur : la cour, le baiser, la nuit, décidés sans IA | — |
+| [V4-388](backlog-v4/15-la-plume-du-moteur/388-l-intime-raconte-par-le-moteur.md) | ☑ | Opus | sans | L'intime raconté par le moteur : la cour, le baiser, la nuit, décidés sans IA | — |
 | [V4-389](backlog-v4/15-la-plume-du-moteur/389-ecrire-les-tournures-de-l-intime.md) | ☐ | Fable | sans | Écrire les tournures de l'intime, aux trois tons | — |
 | [V4-390](backlog-v4/15-la-plume-du-moteur/390-la-violence-dite-sans-fard.md) | ☑ | Opus | sans | La violence dite sans fard : où le coup porte, ce qu'il laisse, les morts que l'on trouve | — |
 | [V4-365](backlog-v4/16-les-images-du-monde/365-etudier-un-generateur-d-images-leger.md) | ☑ | Fable | sans | Étudier un générateur d'images léger : ce que ça demande, ce que ça rend, trois propositions | — |
@@ -469,9 +471,39 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-419](backlog-v4/18-le-debut-de-partie/419-les-especes-des-peuples-et-leur-longevite.md) | ☐ | Opus | sans | Les espèces du monde viennent des règles de la partie : présence et longévité se règlent | — |
 | [V4-420](backlog-v4/18-le-debut-de-partie/420-les-langues-des-regles-de-la-partie.md) | ☐ | Opus | sans | Les langues « comme dans les règles » sont celles du ruleset de la partie | — |
 | [V4-421](backlog-v4/18-le-debut-de-partie/421-une-seule-ecriture-au-lancement.md) | ☐ | Opus | sans | Une seule écriture au lancement d'une partie | — |
-| [V4-422](backlog-v4/18-le-debut-de-partie/422-l-ecran-en-etapes.md) | ☐ | Sonnet | sans | Le début de partie en étapes, avec son résumé | — |
-| [V4-423](backlog-v4/18-le-debut-de-partie/423-la-table-prend-le-meme-chemin.md) | ☐ | Sonnet | sans | La table à MJ humain prend le même chemin, et le solo n'a plus qu'une porte | — |
 | [V4-424](backlog-v4/18-le-debut-de-partie/424-creer-un-personnage-sans-classe.md) | ☐ | Opus | sans | Créer un personnage quand les règles n'ont pas de classe | — |
+| [V4-431](backlog-v4/19-les-regles-sans-classes/431-concevoir-les-regles-sans-classes.md) | ☑ | Fable | sans | Concevoir les règles sans classes : la spec, l'ADR et les tickets | — |
+| [V4-432](backlog-v4/19-les-regles-sans-classes/432-le-journal-de-pratique.md) | ☐ | Opus | sans | Le journal de pratique : des heures gardées, des niveaux recalculés | — |
+| [V4-433](backlog-v4/19-les-regles-sans-classes/433-la-fiche-sans-classe.md) | ☐ | Opus | sans | La fiche sans classe : compétences, familles, fond, jets | — |
+| [V4-434](backlog-v4/19-les-regles-sans-classes/434-les-paliers-de-techniques.md) | ☐ | Opus | sans | Les paliers : une compétence débloque des techniques | — |
+| [V4-435](backlog-v4/19-les-regles-sans-classes/435-le-ruleset-de-l-auteur.md) | ☐ | Opus | sans | Saisir le ruleset des règles sans classes | — |
+| [V4-436](backlog-v4/19-les-regles-sans-classes/436-le-banc-de-combats.md) | ☐ | Opus | sans | Le banc de combats : régler la classe d'armure et les points de vie | — |
+| [V4-437](backlog-v4/19-les-regles-sans-classes/437-naitre-dons-tares-origine-foyer.md) | ☐ | Opus | sans | Naître : dons, tares, origine et foyer, dans le noyau | — |
+| [V4-438](backlog-v4/19-les-regles-sans-classes/438-l-ecran-de-creation.md) | ☐ | Fable, puis Sonnet | sans | L'écran de création d'un personnage sans classe | — |
+| [V4-439](backlog-v4/19-les-regles-sans-classes/439-la-fiche-a-l-ecran.md) | ☐ | Fable, puis Sonnet | sans | La fiche de personnage sans classe, à l'écran | — |
+| [V4-440](backlog-v4/19-les-regles-sans-classes/440-les-ages-de-la-vie.md) | ☐ | Opus | sans | Les âges de la vie et le jet de vieillesse | — |
+| [V4-441](backlog-v4/19-les-regles-sans-classes/441-s-entrainer.md) | ☐ | Opus | sans | S'entraîner : un geste long, un maître, un livre | — |
+| [V4-442](backlog-v4/19-les-regles-sans-classes/442-les-points-de-magie.md) | ☐ | Opus | sans | Les points de magie : la Canalisation et sa réserve | — |
+| [V4-443](backlog-v4/19-les-regles-sans-classes/443-composer-un-sort.md) | ☐ | Opus | sans | Composer un sort : intention, élément, réglages | — |
+| [V4-444](backlog-v4/19-les-regles-sans-classes/444-decouvrir-nommer-affiner.md) | ☐ | Opus | sans | Les recettes : découvrir, nommer, affiner, enseigner | — |
+| [V4-445](backlog-v4/19-les-regles-sans-classes/445-l-atelier-de-sorts-et-le-grimoire.md) | ☐ | Fable, puis Sonnet | sans | L'atelier de sorts et le grimoire, à l'écran | — |
+| [V4-446](backlog-v4/19-les-regles-sans-classes/446-la-foi-la-ferveur-et-la-faveur.md) | ☐ | Opus | sans | La foi : Ferveur, Faveur, prières, faute et pénitence | — |
+| [V4-447](backlog-v4/19-les-regles-sans-classes/447-le-pacte-avec-une-puissance.md) | ☐ | Opus | sans | Le pacte avec une puissance, et sa dette | — |
+| [V4-448](backlog-v4/19-les-regles-sans-classes/448-lieux-de-magie-et-rituels.md) | ☐ | Opus | sans | Les lieux de magie et le rituel à plusieurs | — |
+| [V4-449](backlog-v4/19-les-regles-sans-classes/449-les-reglages-de-la-magie-et-de-la-naissance.md) | ☐ | Opus | sans | Les réglages des règles sans classes, au registre du début de partie | — |
+| [V4-450](backlog-v4/19-les-regles-sans-classes/450-les-recettes-naissent-de-l-histoire.md) | ☐ | Opus | sans | Les recettes naissent de l'histoire du monde | — |
+| [V4-451](backlog-v4/19-les-regles-sans-classes/451-les-sorts-du-ruleset-en-recettes.md) | ☐ | Opus | sans | Les sorts du ruleset deviennent des recettes | — |
+| [V4-452](backlog-v4/19-les-regles-sans-classes/452-les-poignees-de-l-esprit-et-du-ciel.md) | ☐ | Opus | sans | Briques nouvelles : lire les pensées, effacer un souvenir, voir à travers, commander au ciel | — |
+| [V4-453](backlog-v4/19-les-regles-sans-classes/453-les-poignees-du-temps-et-de-la-matiere.md) | ☐ | Opus | sans | Briques nouvelles : le temps, la transmutation, la catastrophe | — |
+| [V4-454](backlog-v4/19-les-regles-sans-classes/454-le-sort-compose-a-la-table.md) | ☐ | Fable, puis Sonnet | sans | À la table : les heures accordées par le MJ et le sort composé | — |
+| [V4-455](backlog-v4/19-les-regles-sans-classes/455-les-monstres-dans-les-regles.md) | ☐ | Opus | sans | Les monstres du SRD dans les règles sans classes | — |
+| [V4-456](backlog-v4/19-les-regles-sans-classes/456-gabarits-et-traits-d-elite.md) | ☐ | Opus | sans | Fabriquer des créatures : gabarits, traits d'élite, assembleur | — |
+| [V4-457](backlog-v4/19-les-regles-sans-classes/457-les-creatures-uniques.md) | ☐ | Opus | sans | Les créatures uniques : une grammaire de corps | — |
+| [V4-458](backlog-v4/19-les-regles-sans-classes/458-les-creatures-vivent-dans-le-monde.md) | ☐ | Opus | sans | Les créatures apprennent, naissent quelque part et se découvrent | — |
+| [V4-459](backlog-v4/19-les-regles-sans-classes/459-les-pnj-sans-classe.md) | ☐ | Opus | sans | Les PNJ dans les règles sans classes | — |
+| [V4-460](backlog-v4/19-les-regles-sans-classes/460-les-langues-en-competences.md) | ☐ | Opus | sans | Les langues comme compétences | — |
+| [V4-461](backlog-v4/19-les-regles-sans-classes/461-les-esquisses-des-fiches.md) | ☐ | Fable | sans | Montrer les fiches du ruleset à l'auteur, famille par famille | — |
+| [V4-462](backlog-v4/19-les-regles-sans-classes/462-le-solo-joue-les-regles-sans-classes.md) | ☐ | Opus | sans | Une partie solo entière avec les règles sans classes | — |
 
 ---
 

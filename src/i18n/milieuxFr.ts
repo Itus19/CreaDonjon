@@ -23,6 +23,7 @@ const NOMS: Readonly<Record<string, string>> = {
   "custom:end_pregnancy": "les sages-femmes que la loi poursuit",
   "custom:entrust_child": "les nourrices qui prennent un enfant sans rien demander",
   "custom:abandon_child": "les gens qui recueillent les enfants laissés",
+  "custom:extra_child": "les familles qui cachent un enfant de trop",
 };
 const genreDe = (ban: string) => ban.slice(0, ban.indexOf(":")) as GenreDInterdit;
 

@@ -2720,6 +2720,10 @@
       "titre": "Ce que tu possèdes",
       "gestes": { "acheter": "Acheter", "vendre": "Vendre", "louer": "Mettre en location", "reprendre": "Reprendre", "monter": "Monter le loyer", "baisser": "Baisser le loyer", "usuel": "Loyer d'usage", "soigner": "Mieux entretenir", "negliger": "Ne plus entretenir", "forgive": "Remettre la dette", "seize": "Saisir les meubles", "evict": "Mettre dehors" }
     },
+    "gens": {
+      "titre": "Tes gens",
+      "gestes": { "embaucher": "Embaucher", "renvoyer": "Renvoyer", "accorder": "Accorder", "augmenter": "Mieux payer", "baisser": "Moins payer", "menager": "Ménager", "presser": "Presser" }
+    },
     "credit": {
       "titre": "Ce que tu dois",
       "gestes": { "rendre": "Rembourser", "demander": "Demander qui prête" }
@@ -6336,7 +6340,9 @@
       "precisions": "Tes précisions, ajoutées au ton (facultatif)",
       "intime": {
         "titre": "Scènes intimes",
-        "aide": "Toujours entre personnages adultes seulement.",
+        "aide": "Toujours entre personnages adultes seulement. Coupées, le moteur dit la réponse à un baiser en une phrase, et rien de plus.",
+        "explicite": "Les phrases les plus explicites",
+        "expliciteAide": "Celles que tu as fournies. Là où il en manque, le moteur garde le ton cru ordinaire.",
         "exemple": "Par exemple : de longs dialogues, de la lenteur, de l'humour entre les personnages.",
         "tons": {
           "modest": "La scène s'installe, puis un fondu au noir avant l'acte.",

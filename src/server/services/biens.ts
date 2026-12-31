@@ -15,7 +15,7 @@ import { presentsIci } from "@/src/core/rules/scenePresence";
 import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { conditionDe, graineDeLaCondition } from "@/src/core/worldgen/condition";
 import { financesDeLaPage, villeDevantLaLoiDeLaPage } from "@/src/core/worldgen/financesEnVille";
-import { nommer } from "@/src/core/worldgen/langue";
+import { givenName } from "@/src/core/worldgen/history/noms";
 import { droitsDe } from "@/src/core/worldgen/regimeAxes";
 import { SeededRng } from "@/src/core/dice/rng";
 import { deriveSeed } from "@/src/core/worldgen/seed";
@@ -64,12 +64,18 @@ export async function presentNomme(supabase: TypedClient, p: QuiJoue & { scene: 
   return cible ? { id: cible.id, nom: cible.name } : null;
 }
 
+/** Le prénom de quelqu'un d'ici, dans la langue de la ville (V4-37) ; la même graine donne la même personne. */
+export const nomDIci = (ville: SettlementBlockData, graine: number): string => givenName(new SeededRng(deriveSeed(graine, "nom")), ville.history_present?.tongue);
+
 /** Ce que la loi du lieu oppose à cet achat ; `null` : rien, ou un monde où elle ne décide pas. */
-export async function loiDeLAchat(supabase: TypedClient, scene: SceneState, p: { pc: string; cityId: string; ville: SettlementBlockData }, objet: BienEnVente): Promise<Exigence | null> {
+export const loiDeLAchat = (supabase: TypedClient, scene: SceneState, p: { pc: string; cityId: string; ville: SettlementBlockData }, objet: BienEnVente): Promise<Exigence | null> => loiDuLieu(supabase, scene, p, { genre: "owner", objet });
+
+/** Ce que la loi du lieu exige de lui, et qui lui manque, pour tenir cela (§12.4). */
+export async function loiDuLieu(supabase: TypedClient, scene: SceneState, p: { pc: string; cityId: string; ville: SettlementBlockData }, quoi: Pick<Fonction, "genre" | "objet">): Promise<Exigence | null> {
   if (!financesDeLaPage(p.ville)) return null;
   const { appartenance } = await appartenanceDuPersonnage(supabase, scene, p);
   const droits = droitsDe(villeDevantLaLoiDeLaPage(p.ville), { appartenance });
-  return ceQuiManque(exigencesDe({ genre: "owner", objet }, villeDesFonctions(p.ville)), { appartenance, droits, metiers: new Set(), parLaVoie: false })[0] ?? null;
+  return ceQuiManque(exigencesDe(quoi, villeDesFonctions(p.ville)), { appartenance, droits, metiers: new Set((scene.metiers?.[p.pc]?.recu ?? []).flatMap((m) => (m.cityId === p.cityId ? [m.secteur] : []))), parLaVoie: false })[0] ?? null;
 }
 
 // ——— Les saisons ——————————————————————————————————————————————————————————————————
@@ -111,8 +117,7 @@ async function quiLoue(supabase: TypedClient, p: QuiJoue & { scene: SceneState; 
   }
   if (ici.v.famine || ici.v.epidemie || ici.v.guerre) return BIENS_FR.personne;
   const seed = deriveSeed(ici.ville.seed, "locataire", f.id, saison);
-  const langue = ici.ville.history_present?.tongue;
-  return { nom: langue ? nommer(langue, "people", new SeededRng(seed)) : LOCATAIRE_SANS_NOM, seed };
+  return { nom: nomDIci(ici.ville, seed), seed };
 }
 
 /** Acheter, louer, reprendre, vendre un bien, ou répondre à qui ne paie plus. */

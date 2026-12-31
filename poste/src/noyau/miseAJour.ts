@@ -46,7 +46,7 @@ export function telechargement(version: string, avance: Avance | null): Ecran {
 }
 
 export function installation(version: string): Ecran {
-  return { texte: `Installation de la version ${version}`, detail: "La fenêtre se ferme, puis l'app se rouvre seule d'ici une à deux minutes.", part: 1 };
+  return { texte: `Installation de la version ${version}`, detail: "Une à deux minutes, puis l'app se rouvre seule.", part: null };
 }
 
 export async function mettreAJour(o: Outils): Promise<Issue> {

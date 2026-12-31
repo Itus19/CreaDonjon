@@ -2719,6 +2719,10 @@
       "titre": "What you own",
       "gestes": { "acheter": "Buy", "vendre": "Sell", "louer": "Rent out", "reprendre": "Take back", "monter": "Raise the rent", "baisser": "Lower the rent", "usuel": "Usual rent", "soigner": "Better upkeep", "negliger": "Stop upkeep", "forgive": "Forgive the debt", "seize": "Seize the furniture", "evict": "Evict" }
     },
+    "gens": {
+      "titre": "Your people",
+      "gestes": { "embaucher": "Hire", "renvoyer": "Dismiss", "accorder": "Grant", "augmenter": "Pay more", "baisser": "Pay less", "menager": "Go easy", "presser": "Push harder" }
+    },
     "credit": {
       "titre": "What you owe",
       "gestes": { "rendre": "Pay back", "demander": "Ask who lends" }
@@ -6335,7 +6339,9 @@
       "precisions": "Your refinements, added to the tone (optional)",
       "intime": {
         "titre": "Intimate scenes",
-        "aide": "Always between adult characters only.",
+        "aide": "Always between adult characters only. Switched off, the engine tells the answer to a kiss in one sentence, and nothing more.",
+        "explicite": "The most explicit sentences",
+        "expliciteAide": "The ones you supplied. Where some are missing, the engine keeps the ordinary raw tone.",
         "exemple": "For example: long dialogues, slowness, humour between the characters.",
         "tons": {
           "modest": "The scene builds, then fades to black before the act.",

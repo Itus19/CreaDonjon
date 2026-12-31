@@ -18,6 +18,7 @@ import { FACETTE_PREMIERE_NEIGE, premiereNeige, rappelDuGeste, rappelEnEntrant, 
 import { rangDeGravite } from "@/src/core/reputation/natures";
 import { listPcDeeds } from "@/src/server/repos/pcDeeds";
 import type { FaitNarrable } from "@/src/core/plume/fait";
+import { direLIntime, estIntime } from "@/src/core/plume/intime";
 import { direLeTempsLong, seRaconte } from "@/src/core/plume/tempsLong";
 import { cleDuTemps, direLaScene, type SceneADire, type SceneAuJournal } from "@/src/core/rules/texteDeScene";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
@@ -27,7 +28,7 @@ import { ceQuiSeSent } from "@/src/server/services/ceQuiSeSent";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { loadWeatherContext } from "@/src/server/services/sceneWeather";
 import { direLEvenement } from "@/src/core/worldgen/events";
-import { cranDeViolence, type RecitSettings } from "@/src/core/campaigns/recit";
+import { cranDeLIntime, cranDeViolence, type RecitSettings } from "@/src/core/campaigns/recit";
 import { corpsIci, plaieDite } from "@/src/core/plume/anatomie";
 import { nommerLesNouvelles } from "@/src/server/services/turnContext";
 
@@ -95,8 +96,10 @@ export async function direLaSceneDuTour(
   ]);
   // V4-50 : la violence se dit crûment ou sobrement, selon le réglage de la partie.
   const tempsLong = await direLeTempsDuTour(supabase, p, { graine: t.graine, recit: t.recit, faits: t.tempsLong?.faits ?? [], dejaDites: t.tempsLong?.dejaDites ?? [] });
+  // V4-388 : la demande et sa réponse se racontent ensemble ; le geste ordinaire (« tu la regardes ») ferait double emploi.
+  const intime = await direLIntimeDuTour(supabase, p, { graine: t.graine, recit: t.recit, faits: t.tempsLong?.faits ?? [], dejaDites: t.memoire.dejaDites });
   // Le voyage dit lui-même où il mène : « tu marches jusqu'à la ville » ferait double emploi.
-  const gestes = t.gestes(p.entre && !scene.voyage && tempsLong.length === 0 ? (pieceCourante(scene) ?? lieu) : null);
+  const gestes = intime.some((d) => d.duPersonnage) ? [] : t.gestes(p.entre && !scene.voyage && tempsLong.length === 0 ? (pieceCourante(scene) ?? lieu) : null);
   const { recit } = t;
   const cran = cranDeViolence(recit);
   const crue = cran !== "modest";
@@ -176,7 +179,7 @@ export async function direLaSceneDuTour(
     sensible,
     // Sans son nom, un récit à la troisième personne n'aurait pas de sujet.
     ...(recit.personne !== "il" || nom !== null ? { geste: { gestes, personne: recit.personne, nom: nom ?? "" } } : {}),
-    tempsLong,
+    tempsLong: [...tempsLong, ...intime],
     vues: [...corps, ...vues, ...(t.surpris ? [t.surpris] : [])],
     ...(lieuVu ? { lieuVu } : {}),
     rappels,
@@ -204,6 +207,21 @@ export async function direLeTempsDuTour(
   const nom = personne === "il" ? (await listEntitiesByIds(supabase, [p.playerEntityId]))[0]?.name : "";
   // Sans son nom, un récit à la troisième personne n'aurait pas de sujet.
   return nom === undefined ? [] : direLeTempsLong({ graine: t.graine, tour: p.eventId, personne, registre, richesse, nom, faits: t.faits, dejaDites: t.dejaDites });
+}
+
+/** V4-388 — L'intime du tour, au ton réglé. Coût : rien sans fait intime ; sinon le nom du personnage à la troisième personne. */
+async function direLIntimeDuTour(
+  supabase: TypedClient,
+  p: { playerEntityId: string; eventId: string },
+  t: { graine: number; recit: RecitSettings; faits: readonly FaitNarrable[]; dejaDites: readonly string[] }
+): Promise<(GesteDit & { duPersonnage: boolean })[]> {
+  const faits = t.faits.filter(estIntime);
+  if (faits.length === 0) return [];
+  const { personne, registre_plume: registre } = t.recit;
+  const nom = personne === "il" ? (await listEntitiesByIds(supabase, [p.playerEntityId]))[0]?.name : "";
+  if (nom === undefined) return [];
+  const duPersonnage = faits.some((f) => f.sorte === "intime" && f.moyen?.cle !== "matin" && !f.circonstances?.includes("propose"));
+  return direLIntime({ graine: t.graine, tour: p.eventId, personne, nom, faits, registre, cran: cranDeLIntime(t.recit), explicite: t.recit.intime_explicite, dejaDites: t.dejaDites }).map((d) => ({ ...d, duPersonnage }));
 }
 
 type Regard = "clair" | "gris" | "rien";

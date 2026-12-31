@@ -49,7 +49,7 @@ function unionDe(id: string, liens: readonly LienEcrit[]): { avec: string; type:
 }
 
 /** V4-331 — avec qui cette personne est unie : tous ses conjoints écrits. */
-const conjointsDe = (id: string, liens: readonly LienEcrit[]): { avec: string; type: "married" | "couple" }[] =>
+export const conjointsDe = (id: string, liens: readonly LienEcrit[]): { avec: string; type: "married" | "couple" }[] =>
   liens.flatMap((l) => (l.source_entity_id === id || l.target_entity_id === id ? [{ avec: l.source_entity_id === id ? l.target_entity_id : l.source_entity_id, type: l.relation_type === "married_to" ? ("married" as const) : ("couple" as const) }] : []));
 
 /** Femme ou homme, quand les pronoms le disent sans hésiter. */
@@ -58,7 +58,7 @@ const genreDe = (id: string, blocs: readonly Bloc[]): "f" | "m" | undefined => {
   return dits.length === 1 && dits[0] !== "n" ? dits[0] : undefined;
 };
 
-const pronomsDe = (id: string, blocs: readonly Bloc[]): readonly string[] => {
+export const pronomsDe = (id: string, blocs: readonly Bloc[]): readonly string[] => {
   const lu = zPronouns.safeParse((blocs.find((b) => b.entity_id === id && b.block_type === "character")?.data as { pronouns?: unknown } | null)?.pronouns);
   return lu.success ? lu.data.sets : [];
 };
@@ -95,7 +95,7 @@ export interface TourIntime {
 }
 
 /** La ville où la scène se tient et ses usages ; `null` en route, ou dans un monde plus ancien. */
-function usagesDuLieu(scene: SceneState): { cityId: string; usages: UsagesDeLIntime } | null {
+export function usagesDuLieu(scene: SceneState): { cityId: string; usages: UsagesDeLIntime } | null {
   const { life } = scene;
   if (!life?.cityId || life.locationId !== scene.locationId) return null;
   const usages = usagesDeLIntime(life.settlement.history_present);
@@ -249,7 +249,7 @@ async function demanderEnMariage(supabase: TypedClient, p: TourIntime, ici: { ci
   return { scene: suite.scene, faits: [fait, ...suite.faits] };
 }
 
-const lireLesAxes = (brut: unknown) => {
+export const lireLesAxes = (brut: unknown) => {
   const axes = (brut ?? {}) as Record<string, unknown>;
   return (cle: string): number | null => (typeof axes[cle] === "number" ? axes[cle] : null);
 };

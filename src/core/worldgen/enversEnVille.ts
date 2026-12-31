@@ -106,6 +106,7 @@ export function villeDeLEnversDeLaPage(s: SettlementBlockData, autour: AutourDeL
     contrebandiers: (h?.bands ?? []).some((b) => b.genre === "contrebandiers"),
     fugitifs: (h?.bands ?? []).some((b) => b.genre === "fugitifs"),
     ...gardesDeLaPage(s),
+    ...(h?.kinship ? { foyers: true } : {}),
     port: s.townFeatures?.port === true,
     liens: autour.liens ?? [],
   };

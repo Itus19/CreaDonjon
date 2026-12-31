@@ -21,6 +21,10 @@ extraResources:
     filter: ["**/*"]
   - from: reglages-du-paquet.json
     to: reglages-du-paquet.json
+  # L'écran-titre pendant l'installation (ADR 0220), compilé par `construire.mjs`.
+  - from: aide
+    to: .
+    filter: ["ecran-installation.exe"]
 electronLanguages: [fr, en-US]
 # Les interrupteurs d'Electron, posés dans l'exécutable : on ne peut pas s'en
 # servir comme d'un Node ordinaire, ni lui faire lancer un autre code.

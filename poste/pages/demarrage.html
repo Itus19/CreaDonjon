@@ -72,6 +72,14 @@
 <script>
   const un = (id) => document.getElementById(id);
 
+  // Avant l'installation (ADR 0220) : la barre se vide pour la photo de l'écran, et dit où elle est.
+  async function figer() {
+    un("barre").firstElementChild.hidden = true;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const b = un("barre").getBoundingClientRect();
+    return { x: b.x, y: b.y, largeur: b.width, hauteur: b.height, ecran: innerWidth };
+  }
+
   // Le carrousel : l'image suivante se fond sur la précédente, qui part ensuite.
   async function montrerFond(adresse) {
     const image = new Image();

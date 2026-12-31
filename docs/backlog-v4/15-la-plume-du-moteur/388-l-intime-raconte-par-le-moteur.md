@@ -1,4 +1,4 @@
-# ☐ V4-388 — L'intime raconté par le moteur : la cour, le baiser, la nuit, décidés sans IA · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices et tournures : Fable, V4-389)
+# ☑ V4-388 — L'intime raconté par le moteur : la cour, le baiser, la nuit, décidés sans IA · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices et tournures : Fable, V4-389)
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -26,8 +26,23 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 **Garde-fous, non négociables.** Adultes seulement, par la règle de V4-49, vérifiée dans le noyau et par un test. Consentement décidé par le moteur avant toute phrase ; aucune tournure ne raconte un acte que l'issue n'a pas accordé. Rien n'est envoyé à qui n'a pas le réglage (règle 5).
 
 **Critères d'acceptation**
-- [ ] Une personne mineure, ou d'âge inconnu, n'est jamais la cible ni l'autrice d'un de ces gestes (test).
-- [ ] La même situation donne la même issue à graine égale, et l'issue se lit dans ses causes (journal).
-- [ ] Les trois tons donnent trois textes différents pour la même scène ; réglage éteint, une phrase (test).
-- [ ] Un refus n'est jamais suivi d'une tournure d'acte (test sur la grammaire).
-- [ ] Le banc de lecture a une partie d'essai avec une liaison, et la page de lecture la montre.
+- [x] Une personne mineure, ou d'âge inconnu, n'est jamais la cible ni l'autrice d'un de ces gestes (test).
+- [x] La même situation donne la même issue à graine égale, et l'issue se lit dans ses causes (journal).
+- [x] Les trois tons donnent trois textes différents pour la même scène ; réglage éteint, une phrase (test).
+- [x] Un refus n'est jamais suivi d'une tournure d'acte (test sur la grammaire).
+- [x] Le banc de lecture a une partie d'essai avec une liaison, et la page de lecture la montre.
+
+## Ce qui a été fait (31 décembre 2026)
+
+- **Le noyau** : `src/core/psyche/avances.ts` (l'échelle, la réponse et sa cause, sans dé, l'initiative d'un PNJ, ce que la scène garde) et `gestesIntimes.ts` (le lexique fermé, y compris une demande dite à voix haute : « Puis-je vous embrasser ? »). Le lecteur de V4-23 sert aux deux lexiques.
+- **Le tour** : `src/server/services/avancesDuTour.ts`. Ressentis, refus du jour, insistance jugée par la loi du lieu, conjoint présent, rumeur et délit d'union. Aucune migration : l'état tient dans la scène (`scene.intime`).
+- **La plume** : `src/core/plume/intime.ts` et `src/i18n/plume/intimeFr.ts`, aux trois tons et aux trois registres. Les faits ont une troisième personne (`autre`).
+- **Le banc** : `npm run plume:banc -- page` montre la même liaison aux trois tons.
+- **Spec** : `specs/plume-du-moteur.md` §13 sexies.
+
+**Choix à connaître.**
+- Les seuils sont des valeurs maison (`SEUILS`), le plus haut étant celui d'une union (V4-49). Une première attirance se gagne : un baiser demande au moins deux jours de cour.
+- Le ton cru est direct, sans détail anatomique. Le niveau le plus explicite reste à fournir (V4-389) : son fichier est vide, et son réglage ne se montre pas tant qu'il l'est.
+- Une déclaration accueillie n'écrit pas de couple au wiki : elle rapproche, et la demande en mariage garde ses règles.
+
+**Ce qui reste, et où.** L'anatomie et les traits du corps dans les phrases, et douze moules par situation : V4-389. Un enfant ne vient pas d’une nuit : V4-387 en fait une demande à part, dite et accordée.

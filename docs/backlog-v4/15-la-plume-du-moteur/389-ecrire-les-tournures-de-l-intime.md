@@ -26,3 +26,5 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 - [ ] Les tournures passent le vérificateur ; aucune ne suppose un genre ni une anatomie.
 - [ ] Le gabarit et sa notice sont remis à l'auteur, et un premier fichier fourni par lui passe le vérificateur.
 - [ ] L'auteur relit le ton sur la page de lecture.
+
+**Les symboles, fixés par V4-388** (31 décembre 2026). Tout est dans `src/i18n/plume/intimeFr.ts` : `pc_intime_avance` (la demande), `pc_intime_reponse` (par `issue:` et `motif:`), `pc_intime_etape` (par `avance:` et `cran:`, seulement après un oui), `pc_intime_recue`, `_accord`, `_declin`, `_arret`, `_matin`, `_matin_seul`, `_jalousie`, `_a_plusieurs`, `_objet`, `_bref`. Cases : `{sujet}`, `{nom:qui}`, `{nom:autre}`, `{nom:temoin}`, `{objet}`. Les phrases de l'auteur vont dans `src/i18n/plume/intimeCruFr.ts`, avec les conditions `explicite`, `cran:raw` et `avance:…`. L'anatomie d'une personne n'arrive pas encore à la plume : une condition de plus à ouvrir (`conditions.ts`) quand les phrases la demandent, lue sur la fiche.

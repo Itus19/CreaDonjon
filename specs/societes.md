@@ -1356,6 +1356,8 @@ L'enfant est celui du foyer qui l'élève ; son rang suit l'usage `children` (`e
 
 **Fixé en codant (V4-387, les pratiques et le personnage : `rules/enfantsDuPersonnage.ts`, `services/enfantsDuPersonnage.ts`).** Les quatre pratiques du point 4 sont `prevent_birth`, `end_pregnancy`, `entrust_child` et `abandon_child` : des affaires de foyer (`duFoyer`), donc hors des scandales et des doctrines, pour que l'histoire déjà vécue ne change pas. Interdits, les remèdes passent par la contrebande. Leur usage pèse de × 0,9 à × 1,05 sur les enfants d'un foyer (choix maison). Le personnage demande un enfant en le disant, à une personne présente, à un temple, ou à personne pour une adoption ; il y a aussi l'enfant du couple, sans détour. Un don demande une amitié de 40 (25 là où la parenté compte), un contrat vaut l'attente entière au train de vie modeste, moitié à l'accord, moitié à l'arrivée (une semaine pour qui donne) ; un rite, 100 po s'il est courant, 1 000 po s'il est rare. L'attente est de neuf mois sur douze, un mois pour une adoption. **Le personnage ne peut contraindre personne** : la voie forcée n'existe que comme un fait de la ville. On le sollicite au plus une semaine sur dix, par couple ami sans enfant. Les suites sont trois gabarits de maison : `enfant_garde` (8 % des dons, 20 % des contrats, 50 % sous la contrainte), `donneur_revient` aux vingt ans, `rang_conteste` à la mort du chef.
 
+**Fixé en codant (V4-387, l'histoire : `politiquesDesNaissances.ts`).** Le point 3 ne vaut que là où la parenté vit ; ailleurs, les deux lois gardent leurs effets d'avant. La limite tient à moitié sous une emprise ordinaire, entière sous une main ferme, pas du tout quand le pouvoir laisse faire. Les enfants cachés sont un interdit de plus de la page (`custom:extra_child`), voulu là où la famille et la liberté comptent. Que la garde des enfants rende les mères au travail se dit, sans effet chiffré sur les gages.
+
 ### 4.7 Ce que cela change
 
 Chaque ligne dit son canal (§31.5 de l'histoire du monde) et sa source.
@@ -1952,6 +1954,7 @@ Aujourd'hui, une fois l'armée payée, le reste s'entasse. En réglage `vivantes
 | `splendour` le faste et les temples | la légitimité, **seulement** quand sa source est la tradition, la foi ou une personne (§2.4) ; les chantiers sont des lieux et des emplois | le clergé, la cour |
 | `dole` le grain distribué | ouvre la porte `dole` du §5.5 | les citoyen·nes |
 | `care` le soin | tient les traces `quarantine` et `medicine` ; ouvre une porte du soin (§7.7) | tout le monde, en temps d'épidémie |
+| `childcare` la garde des enfants (V4-387, là où la parenté vit) | les naissances × 1,08 tant qu'on paie (§4.6 bis) | les métiers, les guildes d'artisans, un ordre du temple |
 | `debt` le service de la dette | déjà compté par `sim/monnaie.ts` | la ville créancière |
 
 **L'ordre des priorités** se déduit : `debt` et `war` d'abord (les comptes existants), puis les postes voulus par les groupes **qui ont voix** (axe `voice`), par poids décroissant (§2.2). Un pouvoir où seul·es les possédant·es ont voix paie la garde et les routes avant le grain ; une assemblée de tous paie les greniers d'abord. C'est la règle du §2.4 (« pour qui le pouvoir gouverne »), appliquée à la dépense.
@@ -2846,6 +2849,8 @@ Une **fonction** est ce qu'une personne **tient** : un bien, une affaire, des ge
 **Où cela se range.** Pour un PNJ, tenir une fonction se **déduit** : l'aubergiste tient l'auberge, le titulaire d'un siège (`specs/histoire-du-monde.md` §33) tient sa charge. Rien n'est gardé. Pour le personnage, ce qu'il tient et ce qu'il y a décidé se garde avec la partie ; les comptes se recalculent. Le ticket de code dit si un bloc existant suffit ; **un changement de schéma l'arrête et se demande**.
 
 **Précisions (V4-293).** Aucun changement de schéma : ce que le personnage tient se garde dans l'état de scène (`fonctions`), avec ce qui reste dû et le coffre d'un corps ; les comptes se recalculent. La graine vient de la chose tenue, jamais de qui la tient. Les leviers de la table qui se **règlent** ont deux ou trois crans (`LEVIERS`) ; ceux qui se **font** (vendre, embaucher, juger, déclarer la guerre) sont des gestes, posés par V4-294 à V4-298. L'argent va à la bourse, sauf celui d'un corps (son coffre) et d'un État (son trésor, que l'histoire tient déjà).
+
+**Précisions (V4-296).** `employer` en jeu : `src/core/fonctions/employer.ts`. Les gens vivent dans le registre (`employes`, une ligne par personne) ; une équipe ne tient que là où le personnage a des établis (six par échoppe à soi). La loyauté est celle du §11.7, sur 100 : on réclame sous 30, on part sous 15, ou après trois saisons mal payées. La moitié de ce que retient qui emploie paie l'outil et la matière.
 
 ### 12.3 Posséder
 

@@ -38,7 +38,7 @@ export const zRivales = z.object({
   parties: z.array(zPartie).max(PARTIES_MAX),
   perdues: z.array(zPerdue).max(PERDUES_MAX),
   /** Les affiches qu'elles ont honorées : on ne les recloue pas avant ce jour. */
-  faites: z.array(z.object({ source: z.string().min(1).max(300), jusqua: z.number().int().min(0) })).max(FAITES_MAX),
+  faites: z.array(z.object({ source: z.string().min(1).max(300), jusqua: z.number().int().min(0), /** V4-357 : qui l'a honorée, pour lire son passage dans un lieu. */ par: z.object({ nom: z.string().min(1).max(80), rang: zRang }).optional() })).max(FAITES_MAX),
   /** Les compagnies défaites, qu'on ne reverra pas. */
   finies: z.array(z.string().min(1)).max(FAITES_MAX),
 });

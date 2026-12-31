@@ -18,6 +18,6 @@ Thème : [17-le-butin-assemble](00-contexte.md) · Index : [BACKLOG_V4.md](../..
 - [ ] À `long_rest`, un repos court ne lie pas l'objet (test).
 - [ ] Baisser la limite en cours de partie demande quels liens garder, sans rien perdre d'autre (test).
 
-**Dépend de.** V4-401 ; la feuille sans classe des règles sans classes (tickets à écrire).
+**Dépend de.** V4-401 ; V4-433 (thème 19, les règles sans classes).
 
 **Ce qui a été fait** (à remplir à la clôture).

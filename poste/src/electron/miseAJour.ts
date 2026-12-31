@@ -6,9 +6,6 @@ import type { Ecran } from "../noyau/ecran";
 import { DELAI_DE_REPONSE_MS, mettreAJour, type Issue } from "../noyau/miseAJour";
 import { noter, noterErreur } from "./journal";
 
-/** Le temps de lire « l'app se rouvre seule » avant que la fenêtre disparaisse. */
-const LECTURE_MS = 3000;
-
 /**
  * V4-6 (ADR 0189, ADR 0217) — branche la mise à jour sur `electron-updater`,
  * avant le démarrage du serveur : il n'y a donc aucun fichier de l'app ouvert
@@ -17,7 +14,7 @@ const LECTURE_MS = 3000;
  * `electron-updater` compare la somme SHA-512 du fichier reçu à celle publiée
  * avec la version ; un fichier abîmé est refusé.
  */
-export async function mettreAJourAvantDOuvrir(dossier: string, montrer: (ecran: Ecran) => Promise<void>, passer: Promise<void>): Promise<Issue> {
+export async function mettreAJourAvantDOuvrir(dossier: string, montrer: (ecran: Ecran) => Promise<void>, passer: Promise<void>, garderLEcran: () => Promise<void>): Promise<Issue> {
   // Une fenêtre lancée depuis le dépôt n'a rien à remplacer.
   if (!app.isPackaged || process.platform !== "win32") return { suite: "ouvrir" };
   autoUpdater.autoDownload = false;
@@ -48,7 +45,7 @@ export async function mettreAJourAvantDOuvrir(dossier: string, montrer: (ecran: 
       noter("mise à jour : téléchargée et vérifiée");
     },
     installer: async () => {
-      await new Promise((r) => setTimeout(r, LECTURE_MS));
+      await garderLEcran();
       noter("mise à jour : installation");
       autoUpdater.quitAndInstall(true, true);
     },

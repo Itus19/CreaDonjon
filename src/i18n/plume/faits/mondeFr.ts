@@ -48,6 +48,10 @@ export const MONDE = {
   // --- la parenté (V4-331) ---
   vie_de_maison: (f) => texte(f),
 
+  // --- l'intime (V4-388) : `moyen.cle` le geste ou l'étape, `seuil` le motif de la réponse ---
+  intime: (f) => texte(f),
+  intime_jalousie: (f) => texte(f),
+
   // --- la vie du lieu ---
   entendu: (f) => `Le personnage surprend ces mots${accoler(", que ", qui(f))} dit à d'autres : « ${texte(f)} »`,
 

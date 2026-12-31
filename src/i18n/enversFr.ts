@@ -21,6 +21,7 @@ const CLE_FR: Readonly<Record<string, string>> = {
   "custom:end_pregnancy": "les remèdes d'une femme qui ne garde pas l'enfant",
   "custom:entrust_child": "les enfants confiés à d'autres",
   "custom:abandon_child": "les enfants abandonnés",
+  "custom:extra_child": "les enfants cachés",
 };
 
 /** Ce qui est interdit, avec son article : « le jeu », « le culte de la Flamme ». */

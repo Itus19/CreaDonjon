@@ -13,3 +13,5 @@ Thème : [01-la-refonte-graphique](00-contexte.md) · Index : [BACKLOG_V6.md](..
 - [ ] Une partie solo créée de bout en bout sur le Banc d'essai.
 
 **Dépend de.** V6-6.
+
+**Note du 31 décembre.** L'écran « Nouvelle partie » sort de ce ticket : il est refait en étapes par V6-22 (solo) et V6-23 (table), d'après `specs/debut-de-partie.md`.

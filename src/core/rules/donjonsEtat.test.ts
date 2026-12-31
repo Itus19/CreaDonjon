@@ -37,3 +37,11 @@ describe("les écarts d'un niveau", () => {
     expect(zDonjons.safeParse({ [LIEU]: { 1: { seen: 1, changes: [{ kind: "burned", room: "n1-s1", day: 1 }] } } }).success).toBe(false);
   });
 });
+
+describe("le niveau du personnage à sa première entrée (V4-357)", () => {
+  it("se garde une fois pour toutes, et passe les changements", () => {
+    const d = garderLEcart(noterLEntree(noterLEntree(undefined, LIEU, 2, 3, 4), LIEU, 2, 9, 7), LIEU, 2, porte)!;
+    expect(d[LIEU]![2]).toEqual({ seen: 9, level: 4, changes: [porte] });
+    expect(zDonjons.parse(d)).toEqual(d);
+  });
+});

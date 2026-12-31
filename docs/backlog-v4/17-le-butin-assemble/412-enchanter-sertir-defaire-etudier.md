@@ -17,6 +17,6 @@ Thème : [17-le-butin-assemble](00-contexte.md) · Index : [BACKLOG_V4.md](../..
 - [ ] Un enchantement qui dépasserait la capacité de l'objet est refusé avec la raison en mots (test).
 - [ ] Étudier une lame ardente donne la recette « Blesser + Feu » au grimoire (test).
 
-**Dépend de.** V4-402 ; la grammaire des sorts des règles sans classes (tickets à écrire).
+**Dépend de.** V4-402 ; V4-443 et V4-444 (thème 19, les règles sans classes).
 
 **Ce qui a été fait** (à remplir à la clôture).
