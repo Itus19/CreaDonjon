@@ -226,7 +226,7 @@ export async function lireCeQueTuPossedes(supabase: TypedClient, p: { campaignId
   const lieu = pageDIci(scene);
   const ici = lieu && landlordDeLaPage(lieu.ville) ? lieu : null;
   // La saison ne sert qu'à dater une maison d'avant le registre : elle ne se montre pas.
-  const siens = tenuesAccordees(scene, pc, 0).filter((t) => t.fonction.genre === "owner");
+  const siens = tenuesAccordees(scene, pc, 0).filter((t) => t.fonction.genre === "owner" && t.fonction.objet !== "herd");
   const ailleurs = [...new Set(siens.map((t) => t.fonction.cityId).filter((id) => id !== ici?.cityId))];
   const [noms, bourse] = await Promise.all([ailleurs.length > 0 ? listEntitiesByIds(supabase, ailleurs) : [], ici ? lireLaBourse(supabase, { campaignId: p.campaignId, pcEntityId: pc }) : 0]);
   const lignes = siens.map((t): LigneDeBien => {
