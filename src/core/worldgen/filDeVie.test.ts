@@ -49,7 +49,6 @@ describe("le fil de vie (V4-274)", () => {
 
   it("volée de tout, elle perd son toit en deux saisons au plus", () => {
     for (const seed of graines) {
-      const f = filDe(ODILE(seed, { gestes: [[DEPUIS, "robbed", 3]] }), DEPUIS + 2, CALME);
       const pire = [1, 2].map((k) => filDe(ODILE(seed, { gestes: [[DEPUIS, "robbed", 3]] }), DEPUIS + k, CALME).etat);
       expect(pire.some((e) => e.toit !== "rent" || e.absente !== null), String(seed)).toBe(true);
       expect(pire[0]!.bourse).toBeLessThan(2);
