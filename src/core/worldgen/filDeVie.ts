@@ -17,8 +17,8 @@ import { deriveSeed } from "./seed";
  */
 
 export type CauseDeVie = "you" | Mal | "poverty" | "hunger" | "street" | "age" | "trade" | "heart" | "kin" | "illness" | "luck" | RaisonDeGestion;
-/** V4-301 — ce qu'elle décide de ce qu'elle tient : « price:low », ou l'un de ces trois gestes. */
-export type GesteDeGestion = `${string}:${string}` | "buys_house" | "offers" | "shop_closes";
+/** V4-301 — ce qu'elle décide de ce qu'elle tient : « price:low », ou l'un de ces gestes. */
+export type GesteDeGestion = `${string}:${string}` | "buys_house" | "offers" | "shop_closes" | "herd_lost" | "herd_gone";
 export interface FaitDeVie {
   saison: number;
   quoi: EvenementDeVie | Pente | GesteDeGestion;
@@ -373,7 +373,7 @@ export function saisonDeHautRang(p: { sante: Exclude<EtatDeVie["sante"], "dead">
 
 /** V4-301 — ce qui se voit d'une décision. Une charge qui se vend n'est pas là : cela se cache (`estCache`). */
 const DE_LA_GESTION: Readonly<Record<string, number>> = {
-  shop_closes: 8, offers: 6, buys_house: 4, "price:low": 3, "price:usual": 2, "price:high": 3, "rent:low": 3, "rent:usual": 2, "rent:high": 3, "upkeep:none": 1, "upkeep:usual": 1, "upkeep:good": 1,
+  shop_closes: 8, offers: 6, buys_house: 4, herd_gone: 7, herd_lost: 4, "young:sell": 2, "price:low": 3, "price:usual": 2, "price:high": 3, "rent:low": 3, "rent:usual": 2, "rent:high": 3, "upkeep:none": 1, "upkeep:usual": 1, "upkeep:good": 1,
   "dues:low": 3, "dues:usual": 2, "dues:high": 3, "admission:open": 2, "admission:usual": 1, "admission:closed": 2, "hand:fair": 2, "hand:lenient": 3, "hand:harsh": 3,
 };
 /** Ce qui compte dans une vie, du plus lourd au plus léger : c'est cet ordre que suit ce qu'on en dit. */
