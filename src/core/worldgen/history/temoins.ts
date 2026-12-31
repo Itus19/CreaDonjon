@@ -64,7 +64,7 @@ export function memoireDeLaVille(resume: HistorySummary, siteId: string, especes
 export function especesDeLaVille(peuples: readonly string[], especes: ReadonlyMap<string, EspeceDePeuple>): Especes {
   return peuples.flatMap((p) => {
     const e = especes.get(p);
-    return e ? [{ people: p, name: e.name, lifespan: e.lifespan, adult: e.adult }] : [];
+    return e ? [{ people: p, name: e.name, lifespan: e.lifespan, adult: e.adult, ...(e.births ? { births: e.births } : {}) }] : [];
   });
 }
 

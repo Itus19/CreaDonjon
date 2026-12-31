@@ -2,6 +2,8 @@ import { SeededRng } from "../dice/rng";
 import { deriveSeed } from "../worldgen/seed";
 import type { UsagesDeLIntime } from "../worldgen/intime";
 import { naissancesDe, type Parente } from "../worldgen/parente";
+import { agesSelonLEspece, facteurDeRichesse, mortsJeunesDuFoyer, PART_DES_SEULS, PART_DES_STERILES, PART_QUI_EN_ELEVE, voieDuFoyer, type ManiereDeLaVoie, type NaissancesDeLaVille, type VoieChoisie, type VoieDUnEnfant } from "./naissances";
+import type { Aisance } from "../worldgen/condition";
 import { AGE_ADULTE, DUREE_DE_VIE_MAX, DUREE_DE_VIE_MIN, ECART_PARENT_ENFANT_MAX, ECART_PARENT_ENFANT_MIN } from "./ages";
 
 /**
@@ -66,6 +68,10 @@ export interface Proche {
   horsUnion?: true;
   /** Un enfant adopté (relation `adopted_by` écrite au wiki). */
   adopte?: true;
+  /** V4-387 — la voie par laquelle il est venu, quand ses parents n'en pouvaient pas avoir ensemble. */
+  voie?: VoieDUnEnfant;
+  /** Secret de MJ (règle 5) quand elle vaut `secret` : jamais dans une donnée envoyée au client. */
+  maniere?: ManiereDeLaVoie;
 }
 
 /** V4-329 — ce que lit la maison (qui épouse qui, qui hérite). Réservé au moteur : une fiche ne le montre pas, les pronoms écrits l'emportent (`ContexteFamilial.genres`). */
@@ -84,6 +90,8 @@ export interface ParenteDuFoyer {
   uneSeuleReconnue?: true;
   /** Ce que la ville fait d'un enfant né hors union. */
   enfants: UsagesDeLIntime["children"];
+  /** V4-387 — les valeurs de la ville, dans l'ordre de `VALEURS`. */
+  valeurs?: readonly (number | null)[];
 }
 
 export type SecretDeFamille =
@@ -101,6 +109,8 @@ export interface Foyer {
   genre?: Genre;
   coConjoints?: Proche[];
   autresEnfants?: Proche[];
+  /** V4-387 — combien d'enfants ce foyer a perdus en bas âge ; absent : aucun, ou l'on n'en sait rien. */
+  perdus?: number;
   /** Secrets de MJ (règle 5) : jamais dans une donnée envoyée au client. */
   secrets: SecretDeFamille[];
 }
@@ -139,6 +149,8 @@ export interface ContexteFamilial {
   genres?: ReadonlyMap<string, Genre>;
   /** V4-329 — cette personne vit avec quelqu'un de même genre. */
   memeGenre?: (cle: string, age: number, genre?: Genre) => boolean;
+  /** V4-387 — ce que la ville fait des naissances, et l'aisance d'une personne. Lu avec la parenté seulement ; absent, les foyers d'avant. */
+  naissances?: { ville: NaissancesDeLaVille; aisance: (cle: string) => Aisance };
 }
 
 /** V4-329 — Une maison de possédants n'a pas toujours plusieurs unions : la moitié, là où c'est l'usage. */
@@ -188,6 +200,7 @@ interface Tirage {
   genre?: Genre;
   coConjoints?: Proche[];
   autresEnfants?: Proche[];
+  perdus?: number;
 }
 
 export interface CalculFamilial {
@@ -238,6 +251,8 @@ export function creerCalculFamilial(graine: number, ctx: ContexteFamilial): Calc
   const usage = ctx.parente ?? null;
   const m = enfantsParCouple(ctx.population) * (usage ? naissancesDe(usage.parente) : 1);
 
+  const nes = usage ? (ctx.naissances ?? null) : null;
+
   /** Le genre d'une personne : écrit, dit par sa place (le père, la mère), ou tiré. */
   function genreDe(key: string): Genre {
     const ecrit = ctx.genres?.get(nom(key)) ?? ctx.genres?.get(key);
@@ -266,7 +281,7 @@ export function creerCalculFamilial(graine: number, ctx: ContexteFamilial): Calc
       parents: t.parents.map(signe),
       siblings: t.siblings.map(signe),
       spouse: t.spouse && { ...t.spouse, genre: ctx.memeGenre?.(key, t.age, genre) ? genre : AUTRE[genre] },
-      children: t.children.map((c) => ({ ...signe(c), ...(horsUnion ? { horsUnion: true as const } : {}) })),
+      children: t.children.map((c) => ({ ...signe(c), ...(horsUnion && !c.voie ? { horsUnion: true as const } : {}) })),
     };
     const { spouse } = base;
     const mode = u.parente.unions;
@@ -292,7 +307,8 @@ export function creerCalculFamilial(graine: number, ctx: ContexteFamilial): Calc
     }
     const epouses = conjoints(enPlus, () => "f");
     const homme = centre ? t.age : spouse.age!;
-    const naissances: { age: number; vivant: boolean; mere: string }[] = base.children.map((c) => ({ age: c.age!, vivant: c.vivant, mere: centre ? spouse.id : key }));
+    const venu = ({ horsUnion: hors, adopte, voie, maniere }: Partial<Proche>): Partial<Proche> => ({ ...(hors ? { horsUnion: hors } : {}), ...(adopte ? { adopte } : {}), ...(voie ? { voie } : {}), ...(maniere ? { maniere } : {}) });
+    const naissances: { age: number; vivant: boolean; mere: string; venu?: Partial<Proche> }[] = base.children.map((c) => ({ age: c.age!, vivant: c.vivant, mere: centre ? spouse.id : key, venu: venu(c) }));
     for (const e of epouses) {
       const fertile = Math.min(6, Math.floor((Math.min(e.age!, 50) - AGE_ADULTE) / 2) + 1);
       const plafond = Math.min(homme, e.age!) - ECART_PARENT_ENFANT_MIN;
@@ -302,7 +318,7 @@ export function creerCalculFamilial(graine: number, ctx: ContexteFamilial): Calc
     }
     const enfants = naissances
       .sort((a, b) => b.age - a.age || a.mere.localeCompare(b.mere))
-      .map((n, rang): Proche => ({ id: kinId(key, "child", rang), lien: "child", age: n.age, vivant: n.vivant, calcule: true, genre: genreDe(kinId(key, "child", rang)), mere: n.mere,
+      .map((n, rang): Proche => ({ id: kinId(key, "child", rang), lien: "child", age: n.age, vivant: n.vivant, calcule: true, genre: genreDe(kinId(key, "child", rang)), mere: n.mere, ...n.venu,
         // V4-330 : aux yeux de la loi, seule la première union compte ; les enfants des autres sont nés hors d'elle.
         ...(u.uneSeuleReconnue && n.mere !== (centre ? spouse.id : key) ? { horsUnion: true as const } : {}) }));
     if (centre) return { ...base, extraConjoints: epouses, children: enfants };
@@ -348,14 +364,34 @@ export function creerCalculFamilial(graine: number, ctx: ContexteFamilial): Calc
     const marie = situation === null ? jet < pMarie && !seul : situation === "married" || situation === "widowed";
     const spouse = marie ? proche("spouse", 0, ageConjoint, situation === null ? ageConjoint < vieConjoint : situation === "married") : null;
 
-    let nEnfants = binom(6, Math.min(1, m / 6));
+    const aisance = nes?.aisance(nom(key)) ?? null;
+    let nEnfants = binom(6, Math.min(1, (m * (nes && aisance ? facteurDeRichesse(nes.ville.instruite, aisance) : 1)) / 6));
     // Un couple sans noces a autant d'enfants qu'un autre ; son partenaire n'est pas un conjoint.
     if (!spouse && situation !== "couple") nEnfants = Math.floor(nEnfants / 2);
     const fertile = age >= AGE_ADULTE + 1 ? Math.min(6, Math.floor((Math.min(age, 50) - AGE_ADULTE) / 2) + 1) : 0;
     nEnfants = Math.min(nEnfants, fertile);
     const plafondEnfants = Math.min(age, spouse?.age ?? age) - ECART_PARENT_ENFANT_MIN;
-    const agesEnfants: [number, boolean][] = [];
+    let agesEnfants: [number, boolean][] = [];
     for (let i = 0; i < nEnfants && plafondEnfants >= 0; i++) agesEnfants.push([u(plafondEnfants + 1), u(100) >= 3]);
+
+    // V4-387 : les tirages des naissances sont à part ; la voie d'abord, puis la façon de l'espèce, puis les enfants perdus.
+    let voie: VoieChoisie | null = null;
+    let perdus = 0;
+    if (nes && aisance && genre) {
+      const sort = new SeededRng(deriveSeed(graine, "family-births", key));
+      const enCouple = spouse !== null || situation === "couple";
+      const memeGenre = enCouple && ctx.memeGenre?.(key, age, genre) === true;
+      const [uSterile, uVoulu] = [sort.nextInt(10_000) / 10_000, sort.nextInt(10_000) / 10_000];
+      const autrement = memeGenre || (enCouple && uSterile < PART_DES_STERILES);
+      if (autrement && uVoulu >= (memeGenre ? PART_QUI_EN_ELEVE[nes.ville.accueil] : PART_QUI_EN_ELEVE.ordinary)) agesEnfants = [];
+      // Un enfant voulu autrement en appelle rarement plus de deux autres.
+      else if (autrement) agesEnfants = agesEnfants.slice(0, 3);
+      if (agesEnfants.length > 0 && (autrement || (!enCouple && uVoulu < PART_DES_SEULS)))
+        voie = voieDuFoyer(sort, { qui: memeGenre ? (genre === "m" ? "men" : "women") : enCouple ? "couple" : "alone", femme: genre === "f", aisance }, nes.ville);
+      agesEnfants = agesSelonLEspece(agesEnfants.map(([a, v]) => ({ age: a, v })), nes.ville.facon, sort).map((e) => [e.age, e.v]);
+      if (!autrement && fertile > 0) perdus = mortsJeunesDuFoyer(sort, agesEnfants.length, nes.ville.part, aisance, Math.max(0, fertile - agesEnfants.length));
+    }
+    const venu: Partial<Proche> = voie ? { voie: voie.voie, ...(voie.maniere ? { maniere: voie.maniere } : {}), ...(voie.voie === "adoption" ? { adopte: true as const } : {}), ...(voie.reconnue ? {} : { horsUnion: true as const }) } : {};
 
     // Une maison noble a toujours un adulte qui pourra hériter ou s'allier (§16.3).
     if (ctx.nobles?.has(nom(key)) && ![...ages, ...agesEnfants].some(([a, v]) => v && a >= AGE_ADULTE)) {
@@ -367,7 +403,8 @@ export function creerCalculFamilial(graine: number, ctx: ContexteFamilial): Calc
       parents,
       siblings: parAge(ages).map(([a, v], i) => proche("sibling", i, a, v)),
       spouse,
-      children: parAge(agesEnfants).map(([a, v], i) => proche("child", i, a, v)),
+      children: parAge(agesEnfants).map(([a, v], i) => ({ ...proche("child", i, a, v), ...venu })),
+      ...(perdus > 0 ? { perdus } : {}),
     };
     return usage && genre ? selonLaParente(key, tirage, usage, genre) : tirage;
   }
@@ -417,6 +454,7 @@ export function creerCalculFamilial(graine: number, ctx: ContexteFamilial): Calc
       spouse,
       children: remplir(t.children, ecrit("child"), "child"),
       ...(t.genre ? { genre: t.genre } : {}),
+      ...(t.perdus ? { perdus: t.perdus } : {}),
       ...((memeMaison || conjoints.length === 0) && co?.length ? { coConjoints: co } : {}),
       ...((memeMaison || conjoints.length === 0) && t.autresEnfants ? { autresEnfants: t.autresEnfants } : {}),
       ...(extraConjoints.length > 0 ? { extraConjoints } : {}),
@@ -444,6 +482,7 @@ export function creerCalculFamilial(graine: number, ctx: ContexteFamilial): Calc
     ...(t.genre ? { genre: t.genre } : {}),
     ...(t.coConjoints?.length ? { coConjoints: t.coConjoints.map(vivantOuNon) } : {}),
     ...(t.autresEnfants?.length ? { autresEnfants: t.autresEnfants.map(vivantOuNon) } : {}),
+    ...(t.perdus ? { perdus: t.perdus } : {}),
     secrets,
   });
 
@@ -507,6 +546,8 @@ export function creerCalculFamilial(graine: number, ctx: ContexteFamilial): Calc
     delete couple.extraConjoints;
     delete couple.coConjoints;
     delete couple.autresEnfants;
+    // Ceux que ce foyer a perdus ne sont pas ceux du tirage à part.
+    delete couple.perdus;
     const sien = (p: Partial<Tirage>): Tirage => ({ ...couple, ...p });
     const dansLaFratrie = usage!.parente.unions === "many_husbands" && lui.genre === "m" ? couple : propre;
     const uneMaison = (epoux: Proche[], coEpoux: Proche[]): Partial<Tirage> => ({
@@ -549,7 +590,7 @@ export function creerCalculFamilial(graine: number, ctx: ContexteFamilial): Calc
       return sien({ parents: souche.parents, siblings: [...freres.map((p) => comme(p, "sibling")), ...souche.siblings], ...uneMaison([ego], freres), children: enfants });
     }
     const siens = freres.length > 0 && parEpouses ? enfants.filter((c) => c.mere === undefined || c.mere === lui.id) : enfants;
-    return sien({ ...uneMaison([ego], freres), children: siens, autresEnfants: enfants.filter((c) => !siens.includes(c)) });
+    return sien({ ...uneMaison([ego], freres), children: siens, autresEnfants: enfants.filter((c) => !siens.includes(c)), ...(freres.length === 0 && h.perdus ? { perdus: h.perdus } : {}) });
   }
 
   function foyerCle(key: string): Foyer {
@@ -582,6 +623,7 @@ export function creerCalculFamilial(graine: number, ctx: ContexteFamilial): Calc
     ...(f.genre ? { genre: f.genre } : {}),
     ...(f.coConjoints ? { coConjoints: f.coConjoints.map(renomme) } : {}),
     ...(f.autresEnfants ? { autresEnfants: f.autresEnfants.map(renomme) } : {}),
+    ...(f.perdus ? { perdus: f.perdus } : {}),
     secrets: f.secrets.map((s) => {
       switch (s.kind) {
         case "enfant_hors_union":

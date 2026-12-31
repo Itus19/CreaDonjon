@@ -2,7 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { notablesOfCity } from "@/src/core/intrigues/notables";
-import { prochesDesPresents, type PersonneCalculee } from "@/src/core/family/links";
+import type { Foyer } from "@/src/core/family/family";
+import { famillesDesPresents, type PersonneCalculee } from "@/src/core/family/links";
 import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { listAllRelationsForWorld, listNotablePagesForCity } from "@/src/server/repos/relations";
 import { readGameSeed } from "@/src/server/services/tableSettings";
@@ -24,15 +25,15 @@ type TypedClient = SupabaseClient<Database>;
 export async function prochesDontParler(
   supabase: TypedClient,
   p: { worldId: string; campaignId: string; cityId: string; settlement: SettlementBlockData; day: number; presents: readonly { id: string; nom: string }[]; pages?: ReadonlyMap<string, string> }
-): Promise<{ proches: Map<string, PersonneCalculee[]>; pages: ReadonlyMap<string, string> }> {
-  if (p.presents.length === 0) return { proches: new Map(), pages: p.pages ?? new Map() };
+): Promise<{ proches: Map<string, PersonneCalculee[]>; foyers: Map<string, Foyer>; pages: ReadonlyMap<string, string> }> {
+  if (p.presents.length === 0) return { proches: new Map(), foyers: new Map(), pages: p.pages ?? new Map() };
   const [pages, relations, graine] = await Promise.all([
     p.pages ? Promise.resolve(p.pages) : listNotablePagesForCity(supabase, p.worldId, p.cityId),
     listAllRelationsForWorld(supabase, p.worldId),
     readGameSeed(supabase, p.campaignId),
   ]);
   const notables = notablesOfCity(p.settlement, p.cityId);
-  const proches = prochesDesPresents({
+  const { proches, foyers } = famillesDesPresents({
     graine,
     cityId: p.cityId,
     population: p.settlement.population,
@@ -45,5 +46,5 @@ export async function prochesDontParler(
     presents: p.presents,
     ville: p.settlement,
   });
-  return { proches, pages };
+  return { proches, foyers, pages };
 }

@@ -9,6 +9,8 @@ import { maturiteParDefaut, situationIntimeDe } from "../worldgen/intimeEnVille"
 import { deriveSeed } from "../worldgen/seed";
 import { AGE_ADULTE, ageALaSemaine, bornesDuLibelle, semaineDeNaissance } from "./ages";
 import { creerCalculFamilial, type CalculFamilial, type ContexteFamilial, type Foyer, type Genre, type KinLink, type Proche, type RelationEcrite } from "./family";
+import { semaineDeSaison } from "./naissances";
+import { aisanceDuFoyer, naissancesDeLaVille } from "./naissancesEnVille";
 import { nomQuePorte, parenteDuFoyer, regleDHeritage, type NomDeMaison } from "./heritage";
 import { detailler, maisonsDeLaVille, membresDesMaisons, type Lignee, type MaisonDetaillee, type MaisonVoisine } from "./houses";
 
@@ -112,10 +114,11 @@ const LIBELLE: Record<KinLink, string> = {
 };
 
 /** Le nom d'un proche tant qu'on ne connaît pas le vrai : « enfant de Mira Valois », « enfant de « noble, d'âge mûr » ». */
-export function libelleDuProche(lien: KinLink, ancre: string | null | undefined): string {
-  if (!ancre) return `${LIBELLE[lien]} de quelqu'un de la ville`;
+export function libelleDuProche(lien: KinLink, ancre: string | null | undefined, venu?: Pick<Proche, "voie">): string {
+  const dit = lien === "child" && venu?.voie === "adoption" ? "enfant par adoption" : lien === "child" && venu?.voie === "rite" ? "enfant d'un rite" : LIBELLE[lien];
+  if (!ancre) return `${dit} de quelqu'un de la ville`;
   // Un libellé de notable se cite ; un nom se dit tel quel.
-  return `${LIBELLE[lien]} de ${ancre.includes(",") ? `« ${ancre} »` : ancre}`;
+  return `${dit} de ${ancre.includes(",") ? `« ${ancre} »` : ancre}`;
 }
 
 function personne(graine: number, id: string, siteId: string, label: string, extra: Partial<PersonneCalculee>): PersonneCalculee {
@@ -159,7 +162,10 @@ export function liensDeFamille(e: EntreeDesLiens): LiensDeFamille {
   const versCle = new Map([...(e.pages ?? [])].map(([k, page]) => [page, k] as const));
   /** L'identifiant stable : celui du notable ou du proche, avant qu'il n'ait une page. */
   const cle = (id: string) => versCle.get(id) ?? id;
-  const naissanceDe = (id: string) => semaineDeNaissance(e.graine, cle(id));
+  const parente = parenteDuFoyer(e.ville);
+  const naissances = parente && e.ville ? naissancesDeLaVille(e.ville, parente) : null;
+  // V4-387 : une espèce qui a sa saison y met ses enfants au monde.
+  const naissanceDe = (id: string) => (naissances?.facon === "season" ? semaineDeSaison : (n: number) => n)(semaineDeNaissance(e.graine, cle(id)));
   const ages = new Map(e.ages ?? []);
   for (const a of e.ancres) {
     if (ages.has(a.id)) continue;
@@ -168,18 +174,19 @@ export function liensDeFamille(e: EntreeDesLiens): LiensDeFamille {
     if (age !== null) ages.set(a.id, age);
   }
   const nobles = e.ancres.filter((a) => a.archetype === "noble").map((a) => a.id);
-  const parente = parenteDuFoyer(e.ville);
   const regle = parente ? regleDHeritage(parente) : undefined;
   const genres = new Map(e.ancres.flatMap((a) => (a.genre ? [[a.id, a.genre] as const] : [])));
+  const archetypes = new Map(e.ancres.map((a) => [cle(a.id), a.archetype ?? null] as const));
   const base = {
     ...(parente ? { parente, genres } : {}),
+    ...(naissances ? { naissances: { ville: naissances, aisance: aisanceDuFoyer(e.ville!, archetypes) } } : {}),
     population: e.population,
     relations: e.relations,
     ages,
     nobles: new Set(nobles),
     ...(e.pages ? { pages: e.pages } : {}),
     ...(e.morts ? { morts: e.morts } : {}),
-    ...situationsDeLaVille(e.ville, new Map(e.ancres.map((a) => [cle(a.id), a.archetype ?? null]))),
+    ...situationsDeLaVille(e.ville, archetypes),
   };
   // Les maisons d'abord : leurs alliances valent ensuite un conjoint écrit.
   const { maisons: houses, unions } = maisonsDeLaVille(creerCalculFamilial(e.graine, base), {
@@ -228,7 +235,7 @@ export function liensDeFamille(e: EntreeDesLiens): LiensDeFamille {
       const mineur = p.age !== null && ageDuJour(p.id, p.age) < AGE_ADULTE;
       if (mineur) mineurs.add(p.id);
       if (!p.calcule || mineur || ancres.has(p.id) || e.dejaAuVivier.has(p.id) || people.has(p.id)) continue;
-      people.set(p.id, personne(e.graine, p.id, e.cityId, libelleDuProche(p.lien, labelOf.get(f.personneId)), { ancreId: f.personneId, lien: p.lien, ...nomPorte(f.genre, p) }));
+      people.set(p.id, personne(e.graine, p.id, e.cityId, libelleDuProche(p.lien, labelOf.get(f.personneId), p), { ancreId: f.personneId, lien: p.lien, ...nomPorte(f.genre, p) }));
     }
   }
   // Les mariages d'alliance avec une maison voisine : le conjoint n'est pas de cette ville, le lien est écrit quand même.
@@ -238,11 +245,11 @@ export function liensDeFamille(e: EntreeDesLiens): LiensDeFamille {
   const detaillees = houses.map((h) => detailler(h, calc, naissanceDe, (id) => e.pages?.get(id) ?? id, regle));
   const reserve = new Map<string, PersonneCalculee>();
   const liensDeReserve: CastRelation[] = [];
-  const reserver = (ego: string, siteId: string, proches: readonly Pick<Proche, "id" | "lien" | "age" | "vivant" | "genre">[], nom: string | null, maisonId?: string) => {
+  const reserver = (ego: string, siteId: string, proches: readonly Pick<Proche, "id" | "lien" | "age" | "vivant" | "genre" | "voie">[], nom: string | null, maisonId?: string) => {
     for (const p of proches) {
       if (!p.vivant || p.id === ego || ancres.has(p.id) || people.has(p.id) || reserve.has(p.id)) continue;
       const age = p.age === null ? undefined : ageDuJour(p.id, p.age);
-      reserve.set(p.id, personne(e.graine, p.id, siteId, libelleDuProche(p.lien, nom), { ancreId: ego, lien: p.lien, ...nomPorte(calc.familleDe(ego).genre, p), ...(age !== undefined ? { age } : {}), ...(maisonId ? { houseId: maisonId } : {}) }));
+      reserve.set(p.id, personne(e.graine, p.id, siteId, libelleDuProche(p.lien, nom, p), { ancreId: ego, lien: p.lien, ...nomPorte(calc.familleDe(ego).genre, p), ...(age !== undefined ? { age } : {}), ...(maisonId ? { houseId: maisonId } : {}) }));
       liensDeReserve.push(relationDuProche(ego, p.id, p.lien));
     }
   };
@@ -399,6 +406,11 @@ export function prochesDesPresents(e: {
   /** V4-49 — comme `EntreeDesLiens.ville`. */
   ville?: SettlementBlockData;
 }): Map<string, PersonneCalculee[]> {
+  return famillesDesPresents(e).proches;
+}
+
+/** V4-387 — les mêmes proches, avec le foyer de chaque présent là où la parenté vit (réservé au moteur, règle 5). */
+export function famillesDesPresents(e: Parameters<typeof prochesDesPresents>[0]): { proches: Map<string, PersonneCalculee[]>; foyers: Map<string, Foyer> } {
   const sw = (id: string) => e.pages.get(id) ?? id;
   const presents = new Set(e.presents.map((p) => p.id));
   const ancres: AncreDuVivier[] = [
@@ -421,5 +433,5 @@ export function prochesDesPresents(e: {
   });
   const out = new Map<string, PersonneCalculee[]>();
   for (const k of liens.people) if (k.ancreId && presents.has(k.ancreId)) out.set(k.ancreId, [...(out.get(k.ancreId) ?? []), k]);
-  return out;
+  return { proches: out, foyers: new Map(parenteDuFoyer(e.ville) ? e.presents.map((p) => [p.id, liens.calcul.familleDe(p.id)] as const) : []) };
 }

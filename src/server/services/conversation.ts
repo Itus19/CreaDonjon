@@ -75,6 +75,7 @@ import { absentsDontParler } from "@/src/server/services/absents";
 import { appliquerAveu } from "@/src/server/services/aveux";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { discoverEntity } from "@/src/server/services/discoveries";
+import { ceQuOnDitDesSiens } from "@/src/i18n/naissancesFr";
 import { prochesDontParler } from "@/src/server/services/famillesDeLaScene";
 import { lireLesPresents, quiPeutParler } from "@/src/server/services/lesPresents";
 import { revelerNomsDits } from "@/src/server/services/nomPourLaTable";
@@ -148,7 +149,7 @@ async function lireLesConnaissances(supabase: TypedClient, p: QuiParle, presents
   return { slugs: new Map(lignes.map((e) => [e.id, e.slug])), entites, connues: [...entites.values()].filter((e) => e.id !== p.playerEntityId && DONT_ON_PARLE.has(e.kind) && (decouvertes.has(e.id) || ici.has(e.id))) };
 }
 
-type ReglagesDeLaParole = { graine: number; voix: VoixEcrites };
+type ReglagesDeLaParole = { graine: number; voix: VoixEcrites; themesDurs?: boolean };
 
 interface SavoirPret {
   reglages: ReglagesDeLaParole;
@@ -208,11 +209,11 @@ async function lireSonSavoir(supabase: TypedClient, p: QuiParle, t: { scene: Sce
   const quetes = blocsDuMonde.flatMap((b) => (b.block_type === "quest" && zQuestBlockData.safeParse(b.data).data?.state === "in_progress" ? [JSON.stringify(b.data)] : []));
 
   const veutLaFamille = reelle && cityId && life && (t.cle === null || t.cle === "family");
-  const proches = veutLaFamille
-    ? ((await prochesDontParler(supabase, { worldId: p.worldId, campaignId: p.campaignId, cityId, settlement: life.settlement, day: scene.time.day, presents: [{ id: present.id, nom: t.entites.get(present.id)!.name }], pages })).proches.get(present.id) ?? [])
-        .slice(0, PROCHES_DITS)
-        .map((k) => ({ id: k.id, label: t.entites.get(pages.get(k.id) ?? "")?.name ?? k.label }))
-    : [];
+  const familles = veutLaFamille
+    ? await prochesDontParler(supabase, { worldId: p.worldId, campaignId: p.campaignId, cityId, settlement: life.settlement, day: scene.time.day, presents: [{ id: present.id, nom: t.entites.get(present.id)!.name }], pages })
+    : null;
+  const proches = (familles?.proches.get(present.id) ?? []).slice(0, PROCHES_DITS).map((k) => ({ id: k.id, label: t.entites.get(pages.get(k.id) ?? "")?.name ?? k.label }));
+  const foyer = familles?.foyers.get(present.id);
 
   const travailleIci = !reelle && life ? [{ from: present.id, type: "works_at", to: scene.locationId, secret: false }] : [];
   return {
@@ -241,6 +242,7 @@ async function lireSonSavoir(supabase: TypedClient, p: QuiParle, t: { scene: Sce
       legende: legendes ? legendeDite({ graine, informateurId: present.id, ...legendes }) : null,
       offres: deLaPage(blocs, scene.locationId, "price_list").flatMap((b) => (lisible(b) ? (zPriceListBlockData.safeParse(b.data).data?.offers.map((o) => o.label) ?? []) : [])),
       proches,
+      ...(foyer ? { siens: ceQuOnDitDesSiens(foyer, reglages.themesDurs === true) } : {}),
       ...(t.cle === "news" && life ? troneDesNouvelles(scene, life, relations, t.entites) : {}),
     },
     enQuete: new Set([...t.entites.keys()].filter((id) => quetes.some((q) => q.includes(id)))),

@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { computeSortKey, yearLength } from "@/src/core/calendar/sortKey";
+import { naissancesDeLaVille } from "@/src/core/family/naissancesEnVille";
 import { creerCalculFamilial, type CalculFamilial, type Genre, type RelationEcrite } from "@/src/core/family/family";
 import { parenteDuFoyer, regleDHeritage } from "@/src/core/family/heritage";
 import type { LiensDeFamille } from "@/src/core/family/links";
@@ -326,7 +327,7 @@ export async function semaineDeLaMaison(supabase: TypedClient, s: SemaineEnVille
       continue;
     }
     const mortsConnus = new Set([...s.liens.morts, ...m.deuils, defunt]);
-    const calc: CalculFamilial = creerCalculFamilial(s.gameSeed, { population: chez.settlement.population, relations: s.relations, parente, morts: mortsConnus, ...genresDe(blocs) });
+    const calc: CalculFamilial = creerCalculFamilial(s.gameSeed, { population: chez.settlement.population, relations: s.relations, parente, naissances: { ville: naissancesDeLaVille(chez.settlement, parente), aisance: (id) => conditionIci(id, chez.settlement).aisance }, morts: mortsConnus, ...genresDe(blocs) });
     const regle = regleDHeritage(parente);
     const { palier } = conditionIci(defunt, chez.settlement);
     const part = partDHeritage({ foyer: calc.familleDe(defunt), regle, calc, personne: pj, domaineCp: anDeTrainDeVie(palier, joursParAn) });
