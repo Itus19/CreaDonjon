@@ -6,7 +6,7 @@ Thème : [17-le-butin-assemble](00-contexte.md) · Index : [BACKLOG_V4.md](../..
 
 **À faire.**
 - `history/natureDesArtefacts.ts` : composer dans le fonds de V4-402, sans toucher aux deux valeurs séparées (ce qu'il est, ce qu'on en dit).
-- Les panoplies : les artefacts d'une même figure ou d'un même ordre ; deux pièces, puis toutes, éveillent une propriété de plus.
+- Les panoplies : les artefacts d'une même figure ou d'un même ordre ; l'effet d'ensemble grandit avec le nombre de pièces portées (demande de l'auteur) : un premier bonus à deux pièces, plus fort à chaque pièce de plus, entier quand la panoplie est complète.
 - Le poids du résumé du monde ne dépasse pas le budget de `specs/histoire-du-monde.md` §21.
 - Lire d'abord `specs/butin-procedural.md` (les sections citées) et l'ADR 0218.
 
@@ -14,7 +14,7 @@ Thème : [17-le-butin-assemble](00-contexte.md) · Index : [BACKLOG_V4.md](../..
 
 **Critères d'acceptation**
 - [ ] L'artefact d'une figure qui pratiquait la magie pèse plus en moyenne que celui d'un chef de guerre, sur cent mondes (test, comme V4-51).
-- [ ] Porter deux pièces d'une panoplie active sa propriété, en ôter une l'éteint (test).
+- [ ] Porter deux pièces d'une panoplie active son premier bonus, une troisième le fait grandir, en ôter une le fait redescendre (test).
 - [ ] Au réglage « Manuel », rien ne change (test).
 
 **Dépend de.** V4-402, V4-410.
