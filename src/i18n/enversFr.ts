@@ -17,6 +17,10 @@ const CLE_FR: Readonly<Record<string, string>> = {
   "flight:bondage": "la fuite des gens tenus",
   "flight:debt": "la fuite des gens endettés",
   "flight:sentence": "l'évasion",
+  "custom:prevent_birth": "les remèdes qui empêchent les naissances",
+  "custom:end_pregnancy": "les remèdes d'une femme qui ne garde pas l'enfant",
+  "custom:entrust_child": "les enfants confiés à d'autres",
+  "custom:abandon_child": "les enfants abandonnés",
 };
 
 /** Ce qui est interdit, avec son article : « le jeu », « le culte de la Flamme ». */

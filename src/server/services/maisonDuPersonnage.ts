@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { computeSortKey, yearLength } from "@/src/core/calendar/sortKey";
 import { naissancesDeLaVille } from "@/src/core/family/naissancesEnVille";
-import { creerCalculFamilial, type CalculFamilial, type Genre, type RelationEcrite } from "@/src/core/family/family";
+import { creerCalculFamilial, type CalculFamilial, type Foyer, type Genre, type RelationEcrite } from "@/src/core/family/family";
 import { parenteDuFoyer, regleDHeritage } from "@/src/core/family/heritage";
 import type { LiensDeFamille } from "@/src/core/family/links";
 import { aDroitAUneAutreUnion, anDeTrainDeVie, contesterLePartage, gardeLeToit, palierDeLaMaison, partDHeritage, payerLEchange, proposeraitDAdopter, termesDeLUnion, tientLaPlaceDeLEpoux, toitQuiSOuvre, vuDeLAutre, type TermesDeLUnion } from "@/src/core/family/unionEnJeu";
@@ -11,9 +11,10 @@ import { isComputedPersonId } from "@/src/core/intrigues/notables";
 import { gendersFromPronounSets, penchantsOf } from "@/src/core/psyche/orientation";
 import { totalValueCp } from "@/src/core/rules/currency";
 import {
-  avecLaDette, avecLaProposition, avecLeDeuil, avecLeToit, avecLHeritage, JOURS_PAR_MOIS, maisonVide, ouvrirUnToit, paroleDeMaison, passerLesJours, payerUneDette, repondreALaMaison,
+  avecLaDette, avecLaProposition, avecLeDeuil, avecLEnfant, avecLeToit, avecLHeritage, JOURS_PAR_MOIS, maisonVide, ouvrirUnToit, paroleDeMaison, passerLesJours, payerUneDette, repondreALaMaison,
   type HeritageRecu, type MaisonDuPersonnage, type Proposition,
 } from "@/src/core/rules/maisonDuPersonnage";
+import { enfantReconnu, joursDAttente, partager, prixDeLAccord } from "@/src/core/rules/enfantsDuPersonnage";
 import { zPronouns } from "@/src/core/rules/pronouns";
 import { SEUIL_D_AMITIE } from "@/src/core/rules/releve";
 import { sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
@@ -31,6 +32,7 @@ import { parenteDeLaPage } from "@/src/core/worldgen/parenteEnVille";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { SeededRng } from "@/src/core/dice/rng";
 import { lignesDeLaMaison, PAS_DE_TOIT, phraseDeLaContestation, phraseDeLAdoption, phraseDeLaDettePayee, phraseDeLaProposition, phraseDeLaReponse, phraseDeLaSuite, phraseDeLHeritage, phraseDuPaiement, phraseDuRefus, phraseDuService, phraseDuToit, phraseDuVeuvage, type LigneDeMaison } from "@/src/i18n/maisonFr";
+import { phraseDeLAideDonnee } from "@/src/i18n/enfantsFr";
 import { listBlocksByTypeForEntities, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
@@ -216,9 +218,18 @@ export async function repondrePourLaMaison(supabase: TypedClient, p: QuiJoue & {
   return rien;
 }
 
-async function accepter(supabase: TypedClient, p: QuiJoue, scene: SceneState, proposition: Proposition): Promise<{ scene: SceneState; faits: string[] }> {
+async function accepter(supabase: TypedClient, p: QuiJoue & { scene: SceneState }, scene: SceneState, proposition: Proposition): Promise<{ scene: SceneState; faits: string[] }> {
   const m = scene.maisons![p.pcEntityId]!;
   const jour = scene.time.day;
+  if (proposition.genre === "carry" || proposition.genre === "give") {
+    const { prixCp, attente, reconnu } = proposition.accord ?? { prixCp: 0, attente: 1, reconnu: true };
+    const { accordCp, soldeCp } = partager(prixCp);
+    // L'argent d'abord : s'il n'est pas entré, la proposition attend encore.
+    if (!(await bouger(supabase, p, accordCp))) return { scene: p.scene, faits: [] };
+    const carry = proposition.genre === "carry";
+    const m2 = avecLEnfant(m, { id: `enfant:${proposition.de}:${jour}`, voie: carry ? "carried" : "donor", role: carry ? "carries" : "gives", maniere: prixCp > 0 ? "contract" : "gift", avec: { id: proposition.de, nom: proposition.nom }, cityId: proposition.cityId, jour, attendu: jour + attente, soldeCp, reconnu });
+    return { scene: poserLaMaison(scene, p.pcEntityId, m2), faits: [maison(phraseDeLAideDonnee(proposition, p.pcName, accordCp))] };
+  }
   if (proposition.genre === "adoption") {
     await relier(supabase, p, "adopted_by", proposition.de);
     const toit = proposition.toit ? { ...proposition.toit, prochaine: jour + JOURS_PAR_MOIS } : null;
@@ -238,6 +249,10 @@ async function accepter(supabase: TypedClient, p: QuiJoue, scene: SceneState, pr
 /** Une chance sur quatre, par semaine, que quelqu'un qui aime le personnage se déclare ; une sur deux, qu'une maison sans enfant se décide. */
 const CHANCE_DE_SE_DECLARER = 0.25;
 const CHANCE_D_ADOPTER = 0.5;
+/** V4-387 — une chance sur dix, par semaine, qu'un couple ami qui ne peut pas avoir d'enfant demande de l'aide au personnage. */
+const CHANCE_DE_SOLLICITER = 0.1;
+/** Au-delà, un foyer sans enfant ne cherche plus à en avoir. */
+const AGE_MAX_POUR_UN_ENFANT = 50;
 
 const genreDuBloc = (data: unknown): Genre | undefined => {
   const dits = gendersFromPronounSets(zPronouns.safeParse((data as { pronouns?: unknown } | null)?.pronouns).data?.sets ?? []);
@@ -400,9 +415,9 @@ async function quiSePropose(
       const deja = m.sollicitee[id];
       if (dejaDesSiens.has(id) || amitie < LIEN_POUR_UNE_UNION || (deja !== undefined && jour - deja < p.joursParAn)) return [];
       const rng = new SeededRng(deriveSeed(s.settlement.seed, "proposition", id, s.toWeek));
-      return [{ id, amitie, attirance: de("attraction_repulsion"), seDeclare: rng.nextInt(1_000) / 1_000 < CHANCE_DE_SE_DECLARER, adopte: rng.nextInt(1_000) / 1_000 < CHANCE_D_ADOPTER }];
+      return [{ id, amitie, attirance: de("attraction_repulsion"), seDeclare: rng.nextInt(1_000) / 1_000 < CHANCE_DE_SE_DECLARER, adopte: rng.nextInt(1_000) / 1_000 < CHANCE_D_ADOPTER, sollicite: p.genrePj !== undefined && rng.nextInt(1_000) / 1_000 < CHANCE_DE_SOLLICITER }];
     })
-    .filter((c) => (c.seDeclare && c.attirance >= LIEN_POUR_UNE_UNION) || (c.adopte && c.amitie >= SEUIL_D_AMITIE))
+    .filter((c) => (c.seDeclare && c.attirance >= LIEN_POUR_UNE_UNION) || ((c.adopte || c.sollicite) && c.amitie >= SEUIL_D_AMITIE))
     .sort((a, b) => b.amitie + b.attirance - a.amitie - a.attirance || a.id.localeCompare(b.id))
     .slice(0, 3);
   if (candidats.length === 0) return null;
@@ -446,6 +461,10 @@ async function quiSePropose(
         return { genre: "union", ...commun, termes, ...(sesConjoints.length > 0 ? { seconde: true as const } : {}) };
       }
     }
+    if (c.sollicite && c.amitie >= SEUIL_D_AMITIE && !(m.enfants ?? []).some((e) => !e.arrive)) {
+      const demande = demandeDAide({ ville: s.settlement, foyer: s.liens.calcul.familleDe(c.id), age, genrePj: p.genrePj!, genre, aisance: sienne.aisance, joursParAn: p.joursParAn });
+      if (demande) return { ...commun, ...demande };
+    }
     if (c.adopte && c.amitie >= SEUIL_D_AMITIE && p.parents.length === 0) {
       const parente = parenteDuFoyer(s.settlement);
       const foyer = s.liens.calcul.familleDe(c.id);
@@ -455,6 +474,28 @@ async function quiSePropose(
     }
   }
   return null;
+}
+
+/**
+ * V4-387 — un couple de même genre, ou sans enfant, demande au personnage de
+ * porter ou de donner. Qui en a les moyens propose un contrat là où le commerce
+ * l'emporte ; les autres le demandent par amitié. Un tel accord ne se
+ * contraint pas : le personnage répond, et un refus n'a pas de suite.
+ */
+function demandeDAide(p: { ville: SettlementBlockData; foyer: Foyer; age: number | null; genrePj: Genre; genre: Genre | undefined; aisance: Aisance; joursParAn: number }): Pick<Proposition, "genre" | "accord"> | null {
+  const parente = parenteDuFoyer(p.ville);
+  const conjoint = p.foyer.proches.find((x) => x.lien === "spouse" && x.vivant);
+  if (!parente || !conjoint || (p.age ?? p.foyer.age) > AGE_MAX_POUR_UN_ENFANT || p.foyer.proches.some((x) => x.lien === "child" && x.vivant)) return null;
+  const memeGenre = p.genre !== undefined && p.genre === conjoint.genre;
+  // Deux hommes cherchent qui porte, deux femmes qui donne ; un couple qui ne peut pas, l'un ou l'autre.
+  if (memeGenre && p.genre === p.genrePj) return null;
+  const ville = naissancesDeLaVille(p.ville, parente);
+  const voie = p.genrePj === "f" ? "carried" : "donor";
+  const contrat = ville.commerce > 0 && (p.aisance === "comfortable" || p.aisance === "wealthy");
+  return {
+    genre: voie === "carried" ? "carry" : "give",
+    accord: { prixCp: contrat ? prixDeLAccord(voie, p.joursParAn) : 0, attente: joursDAttente(voie, p.joursParAn), reconnu: enfantReconnu(voie, { ...(p.genre ? { genre: p.genre } : {}), conjoint: conjoint.genre ? { genre: conjoint.genre } : {} }, p.aisance, ville) },
+  };
 }
 
 /** La ville d'un lieu, pour la maison d'un mort : le premier bloc « Ville » de la chaîne donnée. */
@@ -489,6 +530,7 @@ export async function lireTaMaison(supabase: TypedClient, p: { campaignId: strin
   const noms = new Map(ids.length > 0 ? (await listEntitiesByIds(supabase, ids)).map((e) => [e.id, e.name]) : []);
   return lignesDeLaMaison(m, {
     cityId: villeDeLaScene(scene),
+    jour: scene.time.day,
     noms,
     // Des promesses devenues un mariage gardent leurs deux liens : on n'en dit qu'un.
     unions: [...new Set(unions.map(autre))].map((avec) => ({ avec, mariage: unions.some((u) => autre(u) === avec && u.relation_type === "married_to") })),

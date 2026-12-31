@@ -18,6 +18,7 @@ type Personne = { nom: string; genre: "f" | "m"; age: number; axes?: Record<stri
 let gens: Record<string, Personne> = {};
 let relations: RelationEcrite[] = [];
 let bourse = 0;
+let sansEnfant: string | null = null;
 let scene: SceneState;
 
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => 0 } }));
@@ -58,6 +59,7 @@ vi.mock("@/src/server/repos/blocks", () => ({
     ]).filter((b) => types.includes(b.block_type)),
 }));
 
+const { suivreLesEnfants } = await import("./enfantsDuPersonnage");
 const { suivreLIntime } = await import("./intime");
 const { lireTaMaison, repondrePourLaMaison, semaineDeLaMaison, vivreEnMaison } = await import("./maisonDuPersonnage");
 
@@ -84,9 +86,10 @@ const QUI = { campaignId: "c", worldId: "w", pcEntityId: "pj", callerId: "u" };
 async function dire(texte: string): Promise<string> {
   const p = { ...QUI, pcName: gens.pj!.nom, sessionEventId: "tour", texte };
   const a = await repondrePourLaMaison({} as never, { ...p, scene });
-  const b = await suivreLIntime({} as never, { ...p, scene: a.scene });
+  const e = a.faits.length === 0 ? await suivreLesEnfants({} as never, { ...p, scene: a.scene }) : { scene: a.scene, faits: [] };
+  const b = await suivreLIntime({} as never, { ...p, scene: e.scene });
   scene = b.scene;
-  return [...a.faits, ...b.faits].join(" ");
+  return [...a.faits, ...e.faits, ...b.faits].join(" ");
 }
 /** Les jours passent, un minuit après l'autre. */
 async function attendre(jours: number): Promise<string> {
@@ -101,8 +104,11 @@ async function attendre(jours: number): Promise<string> {
 }
 async function semaine(toWeek = 1): Promise<string> {
   const { settlement } = scene.life!;
-  const calcul = creerCalculFamilial(3, { population: 3_000, relations, parente: parenteDuFoyer(settlement)! });
-  const liens = { calcul, morts: new Set(), ages: Object.fromEntries(Object.entries(gens).map(([id, g]) => [id, g.age])), relations: [] } as unknown as LiensDeFamille;
+  const calcul = creerCalculFamilial(3, { population: 3_000, relations, parente: parenteDuFoyer(settlement)!, genres: new Map(Object.entries(gens).map(([id, g]) => [id, g.genre])) });
+  // Un foyer que la ville tire sans enfant, pour l'essai.
+  const seul = sansEnfant;
+  const familleDe = (id: string) => (id === seul ? { ...calcul.familleDe(id), proches: calcul.familleDe(id).proches.filter((x) => x.lien !== "child") } : calcul.familleDe(id));
+  const liens = { calcul: { ...calcul, familleDe }, morts: new Set(), ages: Object.fromEntries(Object.entries(gens).map(([id, g]) => [id, g.age])), relations: [] } as unknown as LiensDeFamille;
   const r = await semaineDeLaMaison({} as never, {
     scene, qui: QUI, city: { cityId: "ville" }, settlement, gameSeed: 3, toWeek, places: new Set(["ville", "place"]), relations, liens, villeDAilleurs: async () => null,
     personalities: new Map(Object.keys(gens).map((id) => [id, { __v: 1, poles: [], motive: null, routine: gens[id]!.metier ?? null } as never])),
@@ -118,10 +124,12 @@ const enSemaineOu = async (attendu: RegExp): Promise<string> => {
   throw new Error(`Jamais dit : ${attendu}`);
 };
 const maison = () => scene.maisons!.pj!;
+const maisonOuRien = () => scene.maisons?.pj;
 const EPRIS = { friendship_hostility: 70, attraction_repulsion: 70 };
 
 beforeEach(() => {
   relations = [];
+  sansEnfant = null;
   bourse = 0;
   defait.mockClear();
 });
@@ -333,5 +341,71 @@ describe("un monde à la parenté simple", () => {
     expect(await dire("Mira, veux-tu m'épouser ?")).toContain("promises l'une à l'autre");
     expect(scene.maisons).toBeUndefined();
     expect(await lireTaMaison({} as never, { campaignId: "c", userId: "u" })).toEqual([]);
+  });
+});
+
+describe("les enfants du personnage (V4-387)", () => {
+  beforeEach(() => {
+    gens = { pj: { nom: "Aubin", genre: "m", age: 30 }, mira: { nom: "Mira", genre: "f", age: 28, axes: { friendship_hostility: 60 } }, loic: { nom: "Loïc", genre: "m", age: 33, axes: EPRIS } };
+    relations = [{ from: "pj", type: "married_to", to: "loic" }];
+    entrer(page(SARRANQUE, UN_SEUL), ["mira"]);
+  });
+
+  it("deux hommes demandent à une amie, par contrat : chaque part est dite, l'enfant vient, le reste se paie", async () => {
+    bourse = 100;
+    expect(await dire("Mira, accepterais-tu de porter notre enfant, par contrat ?")).toContain("n'a pas de quoi s'engager");
+    expect(maisonOuRien()).toBeUndefined();
+    bourse = 100_000;
+    const accord = await dire("Mira, accepterais-tu de porter notre enfant, par contrat ?");
+    expect(accord).toContain("Mira accepte librement de porter l'enfant d'Aubin");
+    expect(accord).toContain("à l'arrivée de l'enfant");
+    const [e] = maison().enfants!;
+    expect(bourse).toBe(100_000 - e!.soldeCp);
+    expect(await dire("Je voudrais adopter un enfant.")).toContain("déjà attendu");
+    const lignes = await lireTaMaison({} as never, { campaignId: "c", userId: "u" });
+    expect(lignes.find((l) => l.sorte === "enfant")!.texte).toContain("que Mira porte : attendu dans 270 jours");
+    expect(await attendre(270)).toContain("L'enfant attendu est né, et va bien. Le personnage doit maintenant à Mira");
+    expect(maison().dettes).toMatchObject([{ avec: "mira", cause: "child", due: true }]);
+    expect(await dire("J'appelle mon enfant Élio.")).toContain("s'appelle désormais Élio");
+    expect(maison().enfants).toMatchObject([{ prenom: "Élio", arrive: true }]);
+  });
+
+  it("par don, il faut une vraie amitié ; et jamais avec une personne mineure", async () => {
+    gens.mira!.axes = { friendship_hostility: 5 };
+    expect(await dire("Mira, voudrais-tu porter notre enfant ?")).toContain("leur lien n'est pas assez fort");
+    gens.mira!.axes = { friendship_hostility: 90 };
+    gens.mira!.age = 16;
+    expect(await dire("Mira, voudrais-tu porter notre enfant ?")).toBe("");
+    gens.mira!.age = 28;
+    expect(await dire("Mira, voudrais-tu porter notre enfant ?")).toContain("C'est un don");
+    expect(await dire("Je renonce à cet accord.")).toContain("L'affaire s'arrête là");
+    expect(maison().enfants).toEqual([]);
+  });
+
+  it("il adopte sans demander à personne ; un rite n'existe que si le monde l'admet", async () => {
+    expect(await dire("Je demande un rite pour avoir un enfant.")).toContain("ne connaît de rite");
+    expect(await dire("Je voudrais adopter un enfant.")).toContain("on cherche un enfant sans maison");
+    expect(await attendre(30)).toContain("il arrive chez le personnage");
+  });
+
+  it("là où la parenté est restée simple, la phrase reste une parole", async () => {
+    const simple = page(SARRANQUE, UN_SEUL);
+    delete (simple as { kinship?: unknown }).kinship;
+    delete (simple.history_present as { kinship?: unknown }).kinship;
+    entrer(simple, ["mira"]);
+    expect(await dire("Mira, voudrais-tu porter notre enfant ?")).toBe("");
+  });
+
+  it("un couple ami de deux femmes lui demande de donner, il accepte, et l'enfant est le leur", async () => {
+    relations = [{ from: "mira", type: "married_to", to: "sorya" }];
+    sansEnfant = "mira";
+    gens.sorya = { nom: "Sorya", genre: "f", age: 29 };
+    gens.mira!.axes = { friendship_hostility: 80 };
+    const dit = await enSemaineOu(/de les aider à en avoir un/);
+    expect(dit).toContain("un refus n'aura pas de suite");
+    expect(await dire("J'accepte de donner pour l'enfant de Mira.")).toContain("Aubin accepte librement d'aider");
+    expect(maison().enfants).toMatchObject([{ role: "gives", voie: "donor" }]);
+    expect(await attendre(270)).toContain("il est chez les siens, comme convenu");
+    expect((await lireTaMaison({} as never, { campaignId: "c", userId: "u" })).filter((l) => l.sorte === "enfant")).toEqual([]);
   });
 });

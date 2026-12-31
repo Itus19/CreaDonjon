@@ -1,5 +1,6 @@
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import { conditionDe, graineDeLaCondition, type Aisance } from "../worldgen/condition";
+import { jugementPropre, porteSesValeurs } from "../worldgen/coutumes";
 import { portesDuSoin } from "../worldgen/finances";
 import { villeQuiSoigneDeLaPage } from "../worldgen/financesEnVille";
 import { usagesDeLIntime } from "../worldgen/intime";
@@ -36,6 +37,7 @@ export function naissancesDeLaVille(ville: SettlementBlockData, parente: Parente
     commerce: v?.[rangDeValeur("commerce")] ?? 0,
     servitude: (h?.bondage?.share ?? 0) > 0,
     ...(facon ? { facon } : {}),
+    ...(porteSesValeurs(ville) ? { remedes: jugementPropre("prevent_birth", ville), confier: jugementPropre("entrust_child", ville) } : {}),
   };
 }
 

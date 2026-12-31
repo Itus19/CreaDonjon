@@ -1,5 +1,6 @@
 import type { SeededRng } from "../dice/rng";
 import { AISANCES, type Aisance } from "../worldgen/condition";
+import type { Cran } from "../worldgen/coutumes";
 import type { UsagesDeLIntime } from "../worldgen/intime";
 import type { FaconDeNaitre } from "../worldgen/longevite";
 import type { CranDesRites, Parente } from "../worldgen/parente";
@@ -24,6 +25,14 @@ import type { CranDesRites, Parente } from "../worldgen/parente";
 const PAR_RICHESSE = { ordinaire: [0.85, 1, 1.2], instruite: [1.1, 1, 0.85] } as const;
 const RANG_DE_RICHESSE: Readonly<Record<Aisance, 0 | 1 | 2>> = { destitute: 0, poor: 0, enough: 1, comfortable: 2, wealthy: 2 };
 export const facteurDeRichesse = (instruite: boolean, aisance: Aisance): number => PAR_RICHESSE[instruite ? "instruite" : "ordinaire"][RANG_DE_RICHESSE[aisance]];
+
+/**
+ * Ce que l'usage des remèdes fait au nombre d'enfants : là où ils sont admis,
+ * on en a un peu moins ; là où ils ferment les portes, un peu plus (choix
+ * maison, dans la borne de ±10 % des autres usages, §4.7).
+ */
+const PAR_LES_REMEDES: Readonly<Record<Cran, number>> = { due: 0.9, accepted: 0.93, private: 0.95, frowned: 1, shunned: 1.03, punished: 1.05, unthinkable: 1.05 };
+export const facteurDesRemedes = (usage: Cran | undefined): number => (usage ? PAR_LES_REMEDES[usage] : 1);
 
 export interface VilleOuLOnNait {
   /** On y a faim, ou la ville est pauvre. */
@@ -76,6 +85,9 @@ export interface NaissancesDeLaVille {
   /** Des gens y sont tenus : on peut contraindre une femme à porter. */
   servitude: boolean;
   facon?: FaconDeNaitre;
+  /** Ce qu'on y pense de limiter les naissances, et de confier un enfant ; absents d'un monde sans valeurs nouvelles. */
+  remedes?: Cran;
+  confier?: Cran;
 }
 
 export interface FoyerSansEnfantASoi {
@@ -105,7 +117,7 @@ export function voiesOuvertes(f: FoyerSansEnfantASoi, v: NaissancesDeLaVille): (
   // Un couple que la ville marie, ou un usage qui ne fait pas de différence entre les enfants.
   const reconnue = v.enfants === "equal" || (memeGenre ? v.accueil === "ordinary" : f.qui === "couple");
   const secret = v.enfants !== "equal" && !reconnue;
-  const out: (VoieChoisie & { poids: number })[] = [{ voie: "adoption", reconnue: true, poids: v.lignage > HAUTE ? 3 : v.lignage < -HAUTE ? 6 : 4 }];
+  const out: (VoieChoisie & { poids: number })[] = [{ voie: "adoption", reconnue: true, poids: (v.lignage > HAUTE ? 3 : v.lignage < -HAUTE ? 6 : 4) + (v.confier === "accepted" ? 2 : 0) }];
   // Porter pour d'autres : là où personne dans la maison ne peut porter.
   if (f.qui === "men" || f.qui === "couple" || (f.qui === "alone" && !f.femme)) {
     out.push({ voie: "carried", maniere: "gift", reconnue, poids: v.lignage > HAUTE ? 3 : 1 });

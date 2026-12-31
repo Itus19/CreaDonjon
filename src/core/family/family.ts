@@ -2,7 +2,7 @@ import { SeededRng } from "../dice/rng";
 import { deriveSeed } from "../worldgen/seed";
 import type { UsagesDeLIntime } from "../worldgen/intime";
 import { naissancesDe, type Parente } from "../worldgen/parente";
-import { agesSelonLEspece, facteurDeRichesse, mortsJeunesDuFoyer, PART_DES_SEULS, PART_DES_STERILES, PART_QUI_EN_ELEVE, voieDuFoyer, type ManiereDeLaVoie, type NaissancesDeLaVille, type VoieChoisie, type VoieDUnEnfant } from "./naissances";
+import { agesSelonLEspece, facteurDeRichesse, facteurDesRemedes, mortsJeunesDuFoyer, PART_DES_SEULS, PART_DES_STERILES, PART_QUI_EN_ELEVE, voieDuFoyer, type ManiereDeLaVoie, type NaissancesDeLaVille, type VoieChoisie, type VoieDUnEnfant } from "./naissances";
 import type { Aisance } from "../worldgen/condition";
 import { AGE_ADULTE, DUREE_DE_VIE_MAX, DUREE_DE_VIE_MIN, ECART_PARENT_ENFANT_MAX, ECART_PARENT_ENFANT_MIN } from "./ages";
 
@@ -365,7 +365,7 @@ export function creerCalculFamilial(graine: number, ctx: ContexteFamilial): Calc
     const spouse = marie ? proche("spouse", 0, ageConjoint, situation === null ? ageConjoint < vieConjoint : situation === "married") : null;
 
     const aisance = nes?.aisance(nom(key)) ?? null;
-    let nEnfants = binom(6, Math.min(1, (m * (nes && aisance ? facteurDeRichesse(nes.ville.instruite, aisance) : 1)) / 6));
+    let nEnfants = binom(6, Math.min(1, (m * (nes && aisance ? facteurDeRichesse(nes.ville.instruite, aisance) * facteurDesRemedes(nes.ville.remedes) : 1)) / 6));
     // Un couple sans noces a autant d'enfants qu'un autre ; son partenaire n'est pas un conjoint.
     if (!spouse && situation !== "couple") nEnfants = Math.floor(nEnfants / 2);
     const fertile = age >= AGE_ADULTE + 1 ? Math.min(6, Math.floor((Math.min(age, 50) - AGE_ADULTE) / 2) + 1) : 0;
@@ -379,8 +379,11 @@ export function creerCalculFamilial(graine: number, ctx: ContexteFamilial): Calc
     let perdus = 0;
     if (nes && aisance && genre) {
       const sort = new SeededRng(deriveSeed(graine, "family-births", key));
-      const enCouple = spouse !== null || situation === "couple";
-      const memeGenre = enCouple && ctx.memeGenre?.(key, age, genre) === true;
+      // Un conjoint que le wiki nomme l'emporte sur le tirage : deux femmes mariées sur leur page ont leurs enfants autrement.
+      const nomme = (ecrits.get(key) ?? []).find((e) => e.lien === "spouse")?.autre;
+      const genreNomme = nomme === undefined ? undefined : (ctx.genres?.get(nom(nomme)) ?? ctx.genres?.get(nomme));
+      const enCouple = spouse !== null || situation === "couple" || nomme !== undefined;
+      const memeGenre = genreNomme !== undefined ? genreNomme === genre : enCouple && ctx.memeGenre?.(key, age, genre) === true;
       const [uSterile, uVoulu] = [sort.nextInt(10_000) / 10_000, sort.nextInt(10_000) / 10_000];
       const autrement = memeGenre || (enCouple && uSterile < PART_DES_STERILES);
       if (autrement && uVoulu >= (memeGenre ? PART_QUI_EN_ELEVE[nes.ville.accueil] : PART_QUI_EN_ELEVE.ordinary)) agesEnfants = [];

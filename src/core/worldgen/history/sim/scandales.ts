@@ -1,4 +1,4 @@
-import { bruitDeLaCoutume, CLES_DE_PRATIQUES, CRANS, froidDeLaTemperature, ORDINAIRES, PRATIQUES, rangBrutDeLaReprobation, rudeDuLieu, type Cran, type Pratique } from "../../coutumes";
+import { bruitDeLaCoutume, CLES_DE_PRATIQUES, CRANS, froidDeLaTemperature, ORDINAIRES, PRATIQUES, rangBrutDeLaReprobation, rudeDuLieu, type Cran, type Pratique, type PratiqueDef } from "../../coutumes";
 import { graineDesMorts, maniereDueLegere } from "../../jugementDesCoutumes";
 import { CLES_DE_TRACES, type CleDeTrace } from "../../reponses";
 import { magieCourante, SURCROIT_DE_LA_TORTURE } from "../../savoirs";
@@ -27,8 +27,8 @@ import { NB_AXES } from "../../moeurs";
 
 /** Les pratiques que la simulation sait juger : ni loi ni servitude. */
 const JUGEES: readonly Pratique[] = CLES_DE_PRATIQUES.filter((p) => {
-  const a = PRATIQUES[p].ailleurs;
-  return !a || "mort" in a;
+  const { ailleurs: a, duFoyer }: PratiqueDef = PRATIQUES[p];
+  return !duFoyer && (!a || "mort" in a);
 });
 const RANG_PUNI = CRANS.indexOf("punished");
 const RANG_ADMIS = CRANS.indexOf("accepted");

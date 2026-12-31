@@ -177,3 +177,14 @@ it("les sociétés d'essai gardent leurs unions : les naissances ne touchent ni 
     }
   }
 });
+
+it("deux femmes que le wiki marie ont leurs enfants autrement, jamais nés hors union sans qu'on sache comment", () => {
+  let vus = 0;
+  for (let i = 0; i < 300; i++) {
+    const foyer = calcul({ accueil: "ordinary" }, "enough", { relations: [{ from: `p-${i}`, type: "married_to", to: `q-${i}` }], genres: new Map([[`p-${i}`, "f"], [`q-${i}`, "f"]]) }).familleDe(`p-${i}`);
+    const enfants = foyer.proches.filter((p) => p.lien === "child");
+    for (const e of enfants) expect(e.voie).toBeDefined();
+    vus += enfants.length;
+  }
+  expect(vus).toBeGreaterThan(50);
+});

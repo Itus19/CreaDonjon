@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { zTermesDeLUnion } from "../family/unionEnJeu";
+import { ENFANTS_MAX, enfantsQuiArrivent, zEnfantDuPersonnage, type EnfantDuPersonnage } from "./enfantsDuPersonnage";
 import { PARENTE, type Parente } from "../worldgen/parente";
 import { PALIERS_DE_VIE, SERVICES_SRD, type PalierDeVie, type TablesDeServices } from "./servicesSrd";
 
@@ -41,8 +42,8 @@ export const zDette = z.object({
   avec: zId,
   nom: zNom,
   cityId: zId,
-  /** `reward` : une récompense promise au-delà de ce que son commanditaire pouvait payer (V4-351). */
-  cause: z.enum(["dowry", "bridewealth", "reward"]),
+  /** `reward` : une récompense promise au-delà de ce que son commanditaire pouvait payer (V4-351) ; `child` : ce qui reste dû à qui a porté un enfant ou donné pour lui (V4-387). */
+  cause: z.enum(["dowry", "bridewealth", "reward", "child"]),
   /** `true` : c'est le personnage qui doit. */
   due: z.boolean(),
   resteCp: z.number().int().min(1),
@@ -54,7 +55,8 @@ export const zDette = z.object({
 export type Dette = z.infer<typeof zDette>;
 
 export const zProposition = z.object({
-  genre: z.enum(["union", "adoption"]),
+  /** V4-387 — `carry`, `give` : on demande au personnage de porter un enfant, ou de donner pour qu'il naisse. */
+  genre: z.enum(["union", "adoption", "carry", "give"]),
   de: zId,
   nom: zNom,
   cityId: zId,
@@ -65,6 +67,8 @@ export const zProposition = z.object({
   seconde: z.literal(true).optional(),
   /** Une adoption : le toit qu'elle ouvre. */
   toit: zToit.optional(),
+  /** Porter ou donner : ce que l'accord vaut (0 : un don), et quand l'enfant viendrait. */
+  accord: z.object({ prixCp: zCp, attente: z.number().int().min(1), reconnu: z.boolean() }).optional(),
 });
 export type Proposition = z.infer<typeof zProposition>;
 
@@ -103,6 +107,8 @@ export const zMaisonDuPersonnage = z.object({
   deuils: z.array(zId).max(40),
   /** Qui a déjà proposé, et la semaine : une réponse vaut pour un an. */
   sollicitee: z.record(zId, zJour),
+  /** V4-387 — les enfants attendus et venus, et ceux que le personnage a portés ou aidés à naître. */
+  enfants: z.array(zEnfantDuPersonnage).max(ENFANTS_MAX).optional(),
 });
 export type MaisonDuPersonnage = z.infer<typeof zMaisonDuPersonnage>;
 
@@ -138,6 +144,13 @@ export const avecLaProposition = (m: MaisonDuPersonnage, p: Proposition): Maison
   sollicitee: { ...m.sollicitee, [p.de]: p.jour },
 });
 export const avecLHeritage = (m: MaisonDuPersonnage, h: HeritageRecu): MaisonDuPersonnage => ({ ...m, heritages: [...m.heritages, h].slice(-HERITAGES_MAX) });
+/** Un enfant de plus ; au-delà de la borne, on oublie d'abord ceux que le personnage a portés ou aidés à naître pour d'autres. */
+export function avecLEnfant(m: MaisonDuPersonnage, e: EnfantDuPersonnage): MaisonDuPersonnage {
+  const tous = [...(m.enfants ?? []), e];
+  if (tous.length <= ENFANTS_MAX) return { ...m, enfants: tous };
+  const oublie = tous.find((x) => x.role !== "parent" && x.arrive) ?? tous[0];
+  return { ...m, enfants: tous.filter((x) => x !== oublie) };
+}
 export const avecLeDeuil = (m: MaisonDuPersonnage, id: string): MaisonDuPersonnage => ({ ...m, deuils: [...m.deuils.filter((x) => x !== id), id].slice(-40) });
 
 // ——— Les jours qui passent ————————————————————————————————————————————————————
@@ -157,6 +170,7 @@ export type SuiteDeMaison =
   | { sorte: "manquement"; toit: Toit }
   | { sorte: "porte_fermee"; toit: Toit; cause: "manquements" | "absence" | "dette" }
   | { sorte: "dette_reclamee"; dette: Dette }
+  | { sorte: "enfant_arrive"; enfant: EnfantDuPersonnage }
   | { sorte: "dette_rendue"; dette: Dette; recuCp: number; finie: boolean };
 
 /**
@@ -230,11 +244,17 @@ export function passerLesJours(m: MaisonDuPersonnage, p: { jour: number; cityId:
     suites.push({ sorte: "demande", toit: t, montantCp });
     return [t];
   });
+  // V4-387 : l'enfant attendu arrive ; ce qui restait dû de l'accord se doit à partir de ce jour.
+  const venus = enfantsQuiArrivent(m.enfants ?? [], p.jour);
+  for (const e of venus.arrives) {
+    suites.push({ sorte: "enfant_arrive", enfant: e });
+    if (e.soldeCp > 0 && e.avec) dettes.push({ avec: e.avec.id, nom: e.avec.nom, cityId: e.cityId, cause: "child", due: e.role === "parent", resteCp: e.soldeCp, depuis: p.jour, parMoisCp: e.role === "parent" ? 0 : e.soldeCp });
+  }
   // Une proposition attend un mois, pas davantage.
   const propositions = m.propositions.filter((x) => p.jour - x.jour < JOURS_PAR_MOIS);
   const { service: _ancien, ...reste } = m;
   void _ancien;
-  return { maison: { ...reste, ...(service ? { service } : {}), jour: p.jour, toits, dettes, propositions }, recuCp, suites };
+  return { maison: { ...reste, ...(service ? { service } : {}), jour: p.jour, toits, dettes: dettes.slice(-DETTES_MAX), propositions, ...(m.enfants ? { enfants: venus.enfants } : {}) }, recuCp, suites };
 }
 
 /** Ce que le personnage doit encore à ses beaux-parents avant ses noces avec cette personne. */
@@ -271,7 +291,7 @@ const normaliser = (t: string): string =>
 const ACCEPTE = /\b(?:j'accepte|nous acceptons|je dis oui)\b/;
 const REFUSE = /\b(?:je refuse|je decline|je dis non|je n'accepte pas)\b/;
 /** On n'accepte pas une union en acceptant une bière : la phrase nomme ce à quoi elle répond, ou ne dit que cela. */
-const PROPOSITION = /\b(?:propos\w*|demande|main|mari\w*|epous\w*|union|noces|adopt\w*|maison|famille)\b/;
+const PROPOSITION = /\b(?:propos\w*|demande|main|mari\w*|epous\w*|union|noces|adopt\w*|maison|famille|enfant)\b/;
 const MOTS_D_UNE_REPONSE_SEULE = 4;
 const PAIE = /\b(?:pai(?:e|es|er|ement)|pay(?:e|es|er|ons)|regle[rs]?|rembours\w*|verse[rs]?|acquitt\w*|solder?)\b/;
 const DETTE = /\b(?:ma|la|cette) dette\b|\b(?:prix|dot) (?:de l'union|de la fiancee|du mariage|promise?|due?)\b|\b(?:la|ma) dot\b|\bce que je (?:dois|leur dois|lui dois)\b/;

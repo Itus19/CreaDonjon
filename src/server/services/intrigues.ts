@@ -2,11 +2,11 @@ import "server-only";
 import { rumeurDeLaSemaine } from "@/src/core/voyage/bandes";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { semaineDeLaMaison, villeDeLaChaine } from "@/src/server/services/maisonDuPersonnage";
+import { poserLaMaison, semaineDeLaMaison, villeDeLaChaine } from "@/src/server/services/maisonDuPersonnage";
 import { convoitiseDuPersonnage } from "@/src/server/services/artefactsJouables";
 import { catchUpCity, consignerLesTorts, semainesDuRattrapage, type CityCatchUp, type CityCatchUpInput } from "@/src/core/intrigues/catchUp";
 import { avecLaFamille, avecLesMaisons, habitantsDesTorts, libelleDuProche, liensDeFamille, maisonVoisine, type LiensDeFamille, type PersonneCalculee } from "@/src/core/family/links";
-import { ANS_D_UN_OTAGE, etatDeLaVille, guerresDeLaVille, type GuerreFinie } from "@/src/core/intrigues/querelles";
+import { ANS_D_UN_OTAGE, etatDeLaVille, guerresDeLaVille, type EnfantPromis, type GuerreFinie } from "@/src/core/intrigues/querelles";
 import { computeSortKey } from "@/src/core/calendar/sortKey";
 import type { Lignee, MaisonVoisine } from "@/src/core/family/houses";
 import { gendersFromPronounSets } from "@/src/core/psyche/orientation";
@@ -358,7 +358,7 @@ export async function faireVivreLesIntrigues(
     crimes: [...crimes, ...convoitise],
     familles: { mineurs: famille.liens.mineurs, morts: famille.liens.morts, maisons: famille.liens.maisons },
     // V4-239 : les maisons en détail (réservées au moteur, règle 5), et les morts datées de leurs membres.
-    maisons: { houses: famille.liens.houses, voisines, reserve: avecLesMaisons(famille.liens.reserve.people, famille.liens), guerres: rancunes.guerres },
+    maisons: { houses: famille.liens.houses, voisines, reserve: avecLesMaisons(famille.liens.reserve.people, famille.liens), guerres: rancunes.guerres, ...(player ? { enfantsDuPersonnage: enfantsPromis(scene, player, city.cityId) } : {}) },
     mortsDatees,
     population: settlement.population,
     // V4-236 : une intrigue de suite nomme son tort par la victime ; un notable devenu page depuis y prend son identifiant.
@@ -442,6 +442,12 @@ export async function faireVivreLesIntrigues(
     }
   }
 
+  // V4-387 : l'enfant qu'on n'a pas voulu rendre au personnage grandit chez qui l'a porté.
+  const gardes = resolved.changed.filter((c) => c.state.templateKey === "enfant_garde" && c.state.status === "succeeded").map((c) => c.state.houseTrigger?.about);
+  const sienne = player ? sceneDuTour.maisons?.[player] : undefined;
+  if (player && sienne?.enfants?.some((e) => gardes.includes(e.id) && !e.confie))
+    sceneDuTour = poserLaMaison(sceneDuTour, player, { ...sienne, enfants: sienne.enfants.map((e) => (gardes.includes(e.id) ? { ...e, confie: true as const } : e)) });
+
   // V4-331 : les morts des siens et ce qu'on propose au personnage, une fois par semaine, là où la parenté vit.
   if (player && !caughtUp && settlement.history_present?.kinship) {
     const semaine = await semaineDeLaMaison(supabase, {
@@ -490,6 +496,14 @@ export async function faireVivreLesIntrigues(
   const vie = avecRumeurs.life && semaines.regime ? { ...avecRumeurs.life, regime: regimeAt(semaines.regime, toWeek) } : avecRumeurs.life;
   return { ...avecRumeurs, ...(vie ? { life: vie } : {}), intrigueWeeks: { ...(scene.intrigueWeeks ?? {}), [city.cityId]: out.lastWeek }, ...(redThread ? { redThread } : {}) };
 }
+
+/** V4-387 — les enfants du personnage venus par quelqu'un de cette ville : de quoi ouvrir une querelle. */
+const enfantsPromis = (scene: SceneState, player: string, cityId: string): EnfantPromis[] =>
+  (scene.maisons?.[player]?.enfants ?? []).flatMap((e) =>
+    e.role === "parent" && e.arrive && !e.confie && e.avec && e.cityId === cityId && (e.voie === "carried" || e.voie === "donor")
+      ? [{ id: e.id, parentId: player, avecId: e.avec.id, voie: e.voie, contrat: e.maniere === "contract", semaine: Math.floor(e.attendu / 7) }]
+      : []
+  );
 
 /** Les villes dont les nouvelles peuvent voyager : les plus peuplées, quarante au plus (le tirage de chacune est pur et rapide). */
 const SOURCES_DE_RUMEURS_MAX = 40;
