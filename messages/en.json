@@ -216,6 +216,7 @@
     "choisirEntite": "Choose an entity in the sidebar, or create a new one from the button below."
   },
   "lecteur": {
+    "regles": "Rules",
     "titreMonde": "World",
     "titreWiki": "Wiki",
     "titreRegles": "Rules",

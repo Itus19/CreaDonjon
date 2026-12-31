@@ -5,6 +5,7 @@ import Link from "next/link";
 import { filterEntityTree, type EntityTreeGroup } from "@/src/core/entity-tree/build-tree";
 import { useTranslations } from "next-intl";
 import EntityTree from "@/components/shell/EntityTree";
+import SectionReglesDuLivre from "@/components/rules/SectionReglesDuLivre";
 import FeuilleDuBas from "@/components/shared/FeuilleDuBas";
 import { SectionRecemment } from "@/components/shell/ListeRecents";
 import { ArbreLecteurProvider } from "@/components/shell/ArbreLecteurContext";
@@ -58,6 +59,7 @@ export default function BookSkin({
   banner,
   showLogin,
   recents,
+  reglesBase,
 }: {
   title: string;
   worldSlug: string;
@@ -86,6 +88,12 @@ export default function BookSkin({
    * « Recemment ».
    */
   recents?: EspaceRecents;
+  /**
+   * V4-391 : adresse des fiches de règle (`/m/<monde>/joueur/regles`), donnée
+   * seulement par le livre des joueuses — le sommaire porte alors une section
+   * « Règles ». Ni le wiki public ni l'aperçu ne la passent.
+   */
+  reglesBase?: string;
 }) {
   const t = useTranslations("lecteur");
   // V3.1-30 : sous 768 px le tiroir de gauche devient une feuille du bas ; a
@@ -140,13 +148,16 @@ export default function BookSkin({
     />
   );
   const sommaire = (
-    <EntityTree
-      groups={filteredTree}
-      worldSlug={worldSlug}
-      hrefBase={hrefBase}
-      collapseStorageKey={`creadonjon:collapsed:wiki:${worldSlug}`}
-      defaultCollapsedKinds={defaultCollapsedKinds}
-    />
+    <>
+      <EntityTree
+        groups={filteredTree}
+        worldSlug={worldSlug}
+        hrefBase={hrefBase}
+        collapseStorageKey={`creadonjon:collapsed:wiki:${worldSlug}`}
+        defaultCollapsedKinds={defaultCollapsedKinds}
+      />
+      {reglesBase && <SectionReglesDuLivre worldSlug={worldSlug} base={reglesBase} query={query} />}
+    </>
   );
 
   return (

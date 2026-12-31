@@ -319,7 +319,7 @@ Ce que l'esquisse a vérifié contre le code et qui fait donc foi. Les propositi
 - **Barre latérale MJ** (`Sidebar.tsx`) — panneau plein de 280 px, angles droits, collé au bord, `bg-panel-sunken`, sans flou propre. Sous 768 px : feuille du bas (`FeuilleDuBas`) ouverte par ☰ ; barre flottante en bas (V3.1-29).
 - **Pastille chrome** (`ChromePill.tsx`) — radio et horloge, verre `bg-panel/90`, en haut à droite, sous les fenêtres maximisées.
 - **Coquille joueur** (`PlayerShell.tsx`) — rail de 80 px, sept destinations, jamais l'onglet MJ ; sous 768 px, barre d'onglets en bas.
-- **Wiki public** (`BookSkin.tsx`) — coquille de lecture, aucune commande, aucune donnée MJ dans le HTML servi. Sommaire nu de 256 px + colonne de 70ch, centrés ensemble. Fond par fiche (`.wiki-bg-backdrop`).
+- **Wiki public** (`BookSkin.tsx`) — coquille de lecture, aucune commande, aucune donnée MJ dans le HTML servi. Sommaire nu de 256 px + colonne de 70ch, centrés ensemble. Fond par fiche (`.wiki-bg-backdrop`). Dans le livre des joueuses, le sommaire porte en plus une section « Règles » repliable (V4-391).
 - **Deux comportements seulement** : sous 768 px et à partir de 768 px. Une tablette en portrait reçoit la mise en page desktop — zone d'ombre connue (~490 px pour la fenêtre de fiche à 820 px), à trancher avec la refonte.
 - **Piège CSS** : une liste qui défile dans un conteneur dont la largeur change pose `overflow-y: auto` **et** `overflow-x: hidden`, sinon une barre horizontale apparaît pendant la transition.
 
