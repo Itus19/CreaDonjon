@@ -2750,6 +2750,10 @@
       "titre": "Ce que tu confies",
       "gestes": { "confier": "Confier", "retirer": "Reprendre", "verifier": "Vérifier les livres", "expertiser": "Payer un second regard", "reclamer": "Réclamer ce qui manque", "plaider": "Aller en justice", "tenir": "Consigne : tenir", "etendre": "Consigne : étendre", "epargner": "Consigne : épargner" }
     },
+    "gouverne": {
+      "titre": "Ce que tu gouvernes",
+      "gestes": { "briguer_council": "Le conseil", "briguer_judge": "Juger", "briguer_guard": "La garde", "briguer_collector": "L'impôt", "briguer_fief": "Un fief", "briguer_state": "Le trône", "usurper": "Prendre le trône", "parler": "Parler à la foule", "offrir": "Offrir à boire", "promettre": "Le promettre", "appui": "Demander leur appui", "prendre": "Prendre cette loi", "lever": "Lever cette loi", "ceder": "Céder", "acheter": "Acheter les meneurs", "reprimer": "Envoyer la garde", "quitter": "Rendre la charge", "hand_fair": "Juste", "hand_lenient": "Douce", "hand_harsh": "Dure", "favours_refused": "Refuser", "favours_taken": "Accepter", "local_tax_usual": "À l'usage", "local_tax_low": "Bas", "local_tax_high": "Lourd", "labour_due_usual": "À l'usage", "labour_due_none": "Aucune", "labour_due_heavy": "Lourdes", "guard_usual": "À l'usage", "guard_few": "Petite", "guard_many": "Nombreuse", "tax_usual": "À l'usage", "tax_low": "Bas", "tax_high": "Lourd", "spending_usual": "À l'usage", "spending_spare": "Serrées", "spending_generous": "Larges" }
+    },
     "gens": {
       "titre": "Tes gens",
       "gestes": { "embaucher": "Embaucher", "renvoyer": "Renvoyer", "accorder": "Accorder", "augmenter": "Mieux payer", "baisser": "Moins payer", "menager": "Ménager", "presser": "Presser" }

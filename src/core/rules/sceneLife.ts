@@ -1,3 +1,4 @@
+import { villeGouvernee } from "../fonctions/gouvernement";
 import { doctrineEnBref } from "@/src/i18n/doctrineFr";
 import { phraseDeLaDepense, phraseDeLImpot, phraseDesArmesIci } from "../../i18n/financesFr";
 import { direLaFoi, direLesEcarts, foiDeLaPersonne } from "../worldgen/courants";
@@ -218,6 +219,8 @@ export function poserLaVie(
   delete sansVie.life;
   if (!entrees) return sansVie;
   const { cityId, ...reste } = entrees;
+  // V4-298 : ses lois y sont en vigueur ; tout ce qui lit la ville les lit.
+  if (cityId) reste.settlement = villeGouvernee(reste.settlement, scene.gouvernements?.[cityId]);
   const life = avecLesVies({ locationId: scene.locationId, ...reste, ...(cityId ? { cityId } : {}), agenda: agendaUtile(entrees.agenda ?? [], scene.time), regime: entrees.regime ?? null, computed: [], news: [] }, scene);
   return appliquer({ ...sansVie, life }, life, { nouvelles: false });
 }
