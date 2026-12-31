@@ -2540,7 +2540,9 @@ Trois vérifications sont créées par V4-353 : `band_broken`, `convoy_arrived`,
 
 **La mort** est définitive, comme pour le personnage. La part de la personne morte va à qui hérite d'elle (l'axe `inheritance`, §4), sa plaque au comptoir. Si le personnage meurt, la relève par un compagnon existe déjà (ADR 0130) : la compagnie continue.
 
-**Combien, et à quel coût.** Trois compagnons au plus jouent leur tour auprès du personnage : c'est la compagnie de quatre sur laquelle les dangers de D&D sont réglés. Au-delà, les membres restent à la ville, prennent des quêtes de leur côté (résolues comme celles des rivales, §11.8) ou suivent « à la suite », sans tour. Le coût par tour d'un compagnon est celui de V4-177 : sa décision vient du moteur (son but de combat, la liste fermée d'actions), sans appel de modèle. Son geste est dit par la plume (thème 15), une phrase, ce qui ne grossit pas le récit demandé au modèle. Le temps réel par tour à quatre **n'a pas été mesuré** : c'est un critère du ticket de code.
+**Combien, et à quel coût.** Trois compagnons au plus jouent leur tour auprès du personnage : c'est la compagnie de quatre sur laquelle les dangers de D&D sont réglés. Au-delà, les membres restent à la ville, prennent des quêtes de leur côté (résolues comme celles des rivales, §11.8) ou suivent « à la suite », sans tour. Le coût par tour d'un compagnon est celui de V4-177 : sa décision vient du moteur (son but de combat, la liste fermée d'actions), sans appel de modèle. Son geste est dit par la plume (thème 15), une phrase, ce qui ne grossit pas le récit demandé au modèle. *Mesuré (V4-354)* : 2,2 ms de calcul par tour à quatre contre quatre, sans écriture de plus.
+
+*Fait (V4-354).* La compagnie vit dans la scène (`rules/compagnie.ts`). Restent : le fil de vie dans l'accord, les membres de la ville qui prennent des quêtes, et la trahison jugée par la loi.
 
 ### 11.8 Les autres gens d'aventure
 
@@ -2557,6 +2559,8 @@ Chaque maison a ses compagnies, tirées à graine fixe à la découverte : aucun
 (Choix maison, à régler au banc.) L'issue est un fait : la menace est détruite ou elle passe à l'étape suivante, et la ville change par les règles qui existent. Loin du personnage, rien n'est suivi compagnie par compagnie : la seule chose que l'histoire lit est la force de la maison, qui rend la réponse `bounty` plus sûre (de moitié à force 1, choix maison ; cet effet attend le banc V4-262).
 
 **Les noms.** Une compagnie de rang A ou plus est connue dans son pays : ses hauts faits courent par les voix du §9. Les rangs S et SS sont des personnes qui pèsent (V4-267). Le passé en a aussi : la personne qui a fondé le siège, un rang SS disparu, une compagnie perdue dans un lieu d'aventure que l'on peut retrouver, avec ses plaques. Ce sont des figures de l'histoire (V3.2-199), nées de faits au journal (la première prime, le fléau vaincu), et leurs récits se déforment par les conteurs (V4-45). Aucune n'est écrite d'avance.
+
+*Fait (V4-354), sauf les noms :* `rules/compagniesRivales.ts`. Les villes voisines sont les trois plus proches à 60 km au plus, et ne prennent que les affiches contre une menace ou une bande. Une compagnie perdue laisse en vie la personne qui la menait.
 
 ### 11.9 Ce que l'auteur n'avait pas cité, trié
 
