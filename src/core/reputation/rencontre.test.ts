@@ -31,8 +31,8 @@ describe("aEntendu — V3.2-168 (specs/reputation.md §4)", () => {
 
 describe("jugementDuHautFait — chacun selon ses convictions", () => {
   it("un prêtre attaché à la paix et un mercenaire attaché à la force jugent le même meurtre en sens contraire", () => {
-    const pretre = jugementDuHautFait("meurtre", { peace_force: 70, mercy_justice: 60 });
-    const mercenaire = jugementDuHautFait("meurtre", { peace_force: -70 });
+    const pretre = jugementDuHautFait("meurtre", { peace_force: -70, mercy_justice: -60 });
+    const mercenaire = jugementDuHautFait("meurtre", { peace_force: 70 });
     expect(pretre).toBeLessThan(0);
     expect(mercenaire).toBeGreaterThan(0);
   });

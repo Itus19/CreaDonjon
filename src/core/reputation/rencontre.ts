@@ -53,7 +53,7 @@ export function aEntendu(npcId: string, rumeur: Pick<RumeurDuPorteur, "deedId" |
 /**
  * Son jugement, de −1 (il réprouve) à +1 (il approuve) : les valeurs que
  * l'acte affirme (`NATURES[kind].valeurs`) contre ses propres pôles de
- * convictions (−100 à +100). Sans convictions connues : 0, il réagit en
+ * convictions (−100 au premier pôle, +100 au second). Sans convictions connues : 0, il réagit en
  * auditeur neutre.
  */
 export function jugementDuHautFait(kind: DeedKind, poles: Partial<Record<WorldviewPoleKey, number>>): number {
@@ -62,7 +62,8 @@ export function jugementDuHautFait(kind: DeedKind, poles: Partial<Record<Worldvi
   for (const [pole, sens] of Object.entries(NATURES[kind].valeurs) as [WorldviewPoleKey, number][]) {
     const tenu = poles[pole];
     if (tenu === undefined) continue;
-    score += sens * (tenu / 100);
+    // `NATURES` compte +1 vers le premier pôle du nom ; une fiche, de -100 (ce premier pôle) à +100 (le second).
+    score -= sens * (tenu / 100);
     poids += Math.abs(sens);
   }
   return poids === 0 ? 0 : Math.max(-1, Math.min(1, score / poids));
