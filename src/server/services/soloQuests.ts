@@ -1,4 +1,9 @@
 import "server-only";
+import { COIN_VALUE_CP } from "@/src/core/rules/currency";
+import { splitCp } from "@/src/core/rules/tradeIntent";
+import { formatCpFr } from "@/src/i18n/fr";
+import { phraseDeLaPromesse } from "@/src/i18n/maisonFr";
+import { lireLaBourseDuDonneur, payerOuDevoir } from "@/src/server/services/recompenseDue";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { ref } from "@/src/core/plume/fait";
@@ -368,7 +373,7 @@ async function changerLaQuete(
 
 /** Remet ce que la réussite rapporte : l'XP à l'état de jeu, les pièces et objets au sac. Rend le texte de ce qui a été remis. */
 async function remettreLesRecompenses(supabase: TypedClient, params: { campaignId: string; sessionId: string; callerId: string; playerEntityId: string; data: QuestBlockData; title: string }): Promise<string[]> {
-  const { xp, receive } = remiseDesRecompenses(recompensesARemettre(params.data));
+  const { xp, receive: promis } = remiseDesRecompenses(recompensesARemettre(params.data));
   const remis: string[] = [];
   if (xp > 0) {
     const etat = await getEntityRuntimeState(supabase, params.playerEntityId, params.campaignId);
@@ -383,15 +388,22 @@ async function remettreLesRecompenses(supabase: TypedClient, params: { campaignI
     });
     remis.push(`${xp} XP`);
   }
+  // V4-351 : ce que le donneur ne peut pas payer reste dû, au lieu d'entrer dans la bourse.
+  const scene = promis.length > 0 ? await getSceneState(supabase, params.campaignId) : null;
+  const enPieces = (l: (typeof promis)[number]) => (l.kind === "coins" && Object.hasOwn(COIN_VALUE_CP, l.coin) ? l.amount * COIN_VALUE_CP[l.coin as keyof typeof COIN_VALUE_CP] : 0);
+  const promisCp = promis.reduce((n, l) => n + enPieces(l), 0);
+  const bourse = promisCp > 0 ? await lireLaBourseDuDonneur(supabase, { scene, donneurId: params.data.giver?.kind === "entity" ? params.data.giver.id : null }) : null;
+  const regle = bourse && scene && promisCp > bourse.bourseCp ? await payerOuDevoir(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.playerEntityId, scene, bourse, promisCp }) : null;
+  const receive = regle ? [...promis.filter((l) => enPieces(l) === 0), ...splitCp(regle.payeCp).map((c) => ({ kind: "coins" as const, coin: c.coin, amount: c.amount }))] : promis;
   if (receive.length > 0) {
     const system = await readCurrencySystemForEntity(supabase, { entityId: params.playerEntityId, campaignId: params.campaignId });
     // V4-196 (G3) : un objet reçu en récompense garde d'où il vient (l'objet lié d'une Téléportation).
-    const scene = await getSceneState(supabase, params.campaignId);
     const provenance = scene?.time ? { locationId: scene.locationId, siteId: villeDeLaScene(scene), jour: scene.time.day } : undefined;
     const recu = await applyTrade(supabase, { entityId: params.playerEntityId, trade: { give: [], receive }, actorUserId: params.callerId, system, ...(provenance ? { provenance } : {}) });
     if ("error" in recu || "missing" in recu) console.error("Récompense matérielle de quête non remise", params.title, "error" in recu ? recu.error : "échange court");
-    else remis.push(...params.data.rewards.filter((r) => r.grant && r.grant.kind !== "xp").map((r) => r.text));
+    else remis.push(...params.data.rewards.filter((r) => r.grant && r.grant.kind !== "xp" && !(regle && r.grant.kind === "coins")).map((r) => r.text), ...(regle && regle.payeCp > 0 ? [formatCpFr(regle.payeCp)] : []));
   }
+  if (regle) remis.push(phraseDeLaPromesse(regle.nom, regle.duCp));
   return remis;
 }
 
@@ -524,8 +536,12 @@ async function offrirUnCadeau(
   if (!giverId || sommeConvenue(params.data) !== null) return null;
   const tire = lireBudget(journal(await listJournalDesQuetes(supabase, params.sessionId)), params.blockId);
   if (!tire) return null;
-  const montant = cadeauDeReconnaissance({ budget: tire.budget, attitude: await attitudeEnvers(supabase, params.worldId, giverId, params.playerEntityId), seed: graineDeQuete(params.campaignId, params.title) });
-  if (montant === null) return null;
+  const tirage = cadeauDeReconnaissance({ budget: tire.budget, attitude: await attitudeEnvers(supabase, params.worldId, giverId, params.playerEntityId), seed: graineDeQuete(params.campaignId, params.title) });
+  if (tirage === null) return null;
+  // V4-351 : un cadeau ne dépasse jamais la bourse de qui l'offre, et ne fait pas de dette.
+  const bourse = await lireLaBourseDuDonneur(supabase, { scene: await getSceneState(supabase, params.campaignId), donneurId: giverId });
+  const montant = bourse ? Math.min(tirage, Math.floor(bourse.bourseCp / COIN_VALUE_CP.gp)) : tirage;
+  if (montant < 1) return null;
   const system = await readCurrencySystemForEntity(supabase, { entityId: params.playerEntityId, campaignId: params.campaignId });
   const recu = await applyTrade(supabase, { entityId: params.playerEntityId, trade: { give: [], receive: [{ kind: "coins", coin: "gp", amount: montant }] }, actorUserId: params.callerId, system });
   if ("error" in recu || "missing" in recu) {

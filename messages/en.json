@@ -2628,6 +2628,16 @@
       "jour": "Day {jour}",
       "plusAncien": "Older"
     },
+    "logis": {
+      "titre": "Lodging",
+      "quartier": "District",
+      "rent": "Monthly",
+      "lodger": "Room",
+      "own": "Buy",
+      "regler": "Settle",
+      "partir": "Leave",
+      "ecrire": "Write: “{phrase}”"
+    },
     "maison": {
       "titre": "Your household",
       "gestes": {

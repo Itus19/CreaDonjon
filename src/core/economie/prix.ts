@@ -11,6 +11,7 @@ import type { FinDePacte } from "../worldgen/pactes";
 import type { AbstractWorld } from "../worldgen/world";
 import { EFFECTIF_MIN, pertesEnAttente, type Pertes } from "../worldgen/history/sim/territoires";
 import { CE_QUE_RETIENT_LA_TERRE, calculerAbondance, presentDuCommerce, type AbondanceDuMonde, type BandeQuiPille, type ConvoiRompu, type PresentDuCommerce } from "./abondance";
+import type { EcartDesServices } from "./carteDesServices";
 import { denreeAlteree } from "./denreesAlterees";
 import { DENREES_NOMMEES, FAMILLES_DE_DENREES, FAMILLES_NOURRICIERES, type FamilleDeDenree, type NiveauDAbondance } from "./familles";
 import { familleDeLObjet } from "./objets";
@@ -364,6 +365,8 @@ export interface CarteAuMarche {
   offers: PriceListOffer[];
   /** Les familles de la carte dont le prix s'écarte nettement, ou qui manquent : de quoi dire pourquoi. */
   ecarts: { famille: FamilleDeDenree; raison: RaisonDePrix; absente: boolean; coupure?: Coupure }[];
+  /** V4-351 : pourquoi la nuit et la table s'écartent nettement de l'ordinaire. */
+  services?: EcartDesServices;
   /** V4-80 : ce que la saison et la réserve du pays y changent ; absent pour une carte qui ne les suit pas. */
   nature?: {
     /** Les offres chères parce que leur réserve est maigre. */

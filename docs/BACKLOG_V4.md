@@ -369,7 +369,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-339](backlog-v4/14-la-simulation-eprouvee/339-l-envers-en-jeu.md) | ☑ | Opus | sans | L'envers en jeu : chercher, être introduit, fréquenter, protéger ou trahir (lignes directrices : Fable) |
 | [V4-340](backlog-v4/14-la-simulation-eprouvee/340-le-regime-fiscal-et-les-armes.md) | ☑ | Opus | sans | Le régime fiscal et les armes, déduits : qui paie, qui perçoit, qui se bat (lignes directrices : Fable) |
 | [V4-341](backlog-v4/14-la-simulation-eprouvee/341-la-depense-et-la-levee-dans-l-histoire.md) | ☑ | Opus | sans | La dépense et la levée dans l'histoire : postes, coupes, mutineries, occupation (lignes directrices : Fable) |
-| [V4-342](backlog-v4/14-la-simulation-eprouvee/342-l-impot-l-appel-et-le-soin-en-jeu.md) | ☐ | Opus | sans | L'impôt, l'appel aux armes et le soin en jeu (lignes directrices : Fable) |
+| [V4-342](backlog-v4/14-la-simulation-eprouvee/342-l-impot-l-appel-et-le-soin-en-jeu.md) | ☑ | Opus | sans | L'impôt, l'appel aux armes et le soin en jeu (lignes directrices : Fable) |
 | [V4-343](backlog-v4/14-la-simulation-eprouvee/343-seize-savoirs-et-qui-les-tient.md) | ☑ | Opus | sans | Seize savoirs : ce qu'ils exigent, qui les tient, qui lit (lignes directrices : Fable) |
 | [V4-344](backlog-v4/14-la-simulation-eprouvee/344-les-savoirs-voyagent-et-se-perdent.md) | ☐ | Opus | sans | Les savoirs voyagent et se perdent : porteurs, ruines, magie courante (lignes directrices : Fable) |
 | [V4-345](backlog-v4/14-la-simulation-eprouvee/345-le-savoir-en-jeu.md) | ☐ | Opus | sans | Le savoir en jeu : apprendre, lire, fabriquer ici, porter un savoir (lignes directrices : Fable) |
@@ -378,7 +378,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-348](backlog-v4/14-la-simulation-eprouvee/348-lancer-un-bruit.md) | ☐ | Opus | sans | Lancer un bruit, payer une voix, placarder, démentir, faire taire (lignes directrices : Fable) |
 | [V4-349](backlog-v4/14-la-simulation-eprouvee/349-le-facteur-des-services-et-le-gage-du-jour.md) | ☑ | Opus | sans | Le facteur des services, le gage du jour et le rapport de vie (lignes directrices : Fable) |
 | [V4-350](backlog-v4/14-la-simulation-eprouvee/350-le-logement.md) | ☑ | Opus | sans | Le logement : à qui sont les murs, sept toits, et qui ne paie plus (lignes directrices : Fable) |
-| [V4-351](backlog-v4/14-la-simulation-eprouvee/351-les-prix-le-logis-et-les-recompenses-en-jeu.md) | ☐ | Sonnet | sans | Les prix, le logis et les récompenses en jeu (lignes directrices : Fable) |
+| [V4-351](backlog-v4/14-la-simulation-eprouvee/351-les-prix-le-logis-et-les-recompenses-en-jeu.md) | ☑ | Sonnet | sans | Les prix, le logis et les récompenses en jeu (lignes directrices : Fable) |
 | [V4-352](backlog-v4/14-la-simulation-eprouvee/352-la-maison-d-aventure-et-la-guilde-dans-l-histoire.md) | ☑ | Opus | sans | La maison d'aventure et la guilde dans l'histoire (lignes directrices : Fable) |
 | [V4-353](backlog-v4/14-la-simulation-eprouvee/353-les-rangs-et-le-tableau-de-quetes.md) | ☐ | Opus | sans | Les rangs et le tableau de quêtes (lignes directrices : Fable) |
 | [V4-354](backlog-v4/14-la-simulation-eprouvee/354-les-compagnies-la-sienne-et-les-autres.md) | ☐ | Opus | sans | Les compagnies : la sienne et les autres (lignes directrices : Fable) |

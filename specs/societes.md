@@ -1860,6 +1860,8 @@ Sources : que la part des gens armés élargisse la voix est une thèse d'Andres
 
 **Précisions (V4-341).** Un État relit son impôt, son armée et l'ordre de ses postes tous les dix ans ; entre deux, l'histoire garde ce qu'il a décidé. Il paie autant de postes que son surplus en couvre, et tous si son trésor passe deux années de recette. Un pouvoir que personne n'écoute paie sa garde et son faste. Un groupe ne se plaint d'un impôt au grand jour qu'à partir d'un tort de 0,3. Le trésor mesuré : médiane de 4,8 à 9,6 années selon la graine, sous zéro 3 à 12 % du temps. Détail dans le ticket.
 
+**Précisions (V4-342).** Habiter, c'est tenir un logis depuis quatre-vingt-dix jours : l'impôt annuel, la levée et le serment ne visent que qui habite ; les portes et les ventes restent le péage et la taxe qui existent déjà. Refuser l'appel ou quitter le service est le délit de désertion, jugé par la loi du lieu. Le soin annonce son prix avant de se donner. Les nombres sont des choix maison, dans le ticket.
+
 ### 7.7 Le soin
 
 **Qui soigne** : cinq portes, fermées, chacune déduite pour une ville, comme les portes du secours (§5.5).
@@ -2338,6 +2340,8 @@ Tout vaut pour un PNJ.
 - **Négocier une récompense** : le commanditaire ne peut pas promettre plus que sa bourse sans s'endetter, et le moteur le sait.
 
 Les canaux (§31.5 de l'histoire) : décision du moteur (tous les prix, le plafond, l'expulsion), écran (les cartes de prix, le logis), fait pour la plume (la phrase de la ville).
+
+*Fait (V4-351) :* `economie/carteDesServices.ts`, `seLoger.ts`, `recompense.ts` ; l'écran est la carte « Te loger ». Un loyer se dit en compte rond. Une dette de récompense prend le chemin des dettes de la parenté (cause `reward`) : elle se rend d'un tiers du train de vie de qui doit, par mois. Le trésor d'une ville ne borne pas encore ses annonces.
 
 ### 10.7 Deux villes, les mêmes services
 

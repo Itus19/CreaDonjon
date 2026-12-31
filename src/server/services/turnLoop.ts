@@ -156,6 +156,7 @@ import { lAppatSeReferme } from "@/src/server/services/appatSolo";
 import { suivreLIntime } from "@/src/server/services/intime";
 import { repondreAuPouvoir, vivreSesDevoirs } from "@/src/server/services/devoirs";
 import { repondrePourLaMaison, vivreEnMaison } from "@/src/server/services/maisonDuPersonnage";
+import { repondrePourLeLogis } from "@/src/server/services/logement";
 import { suivreLesMilieux } from "@/src/server/services/milieux";
 import { jugerLesActes, prisALaPorte, risqueDuTrafic, suivreLaJustice, type ActeVu } from "@/src/server/services/justice";
 import { repondreAuRacket } from "@/src/server/services/racket";
@@ -1950,9 +1951,11 @@ async function appliquerLeTour(
         const qui = { campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, pcName: ctx.entityName, callerId: params.callerId, sessionEventId: record.eventId ?? null, texte: params.text };
         // V4-331 — et ce qu'il répond à sa maison : une proposition, une dette, sa part de travail.
         const maison = await repondrePourLaMaison(supabase, { ...qui, scene });
-        const intime = await suivreLIntime(supabase, { ...qui, scene: maison.scene });
+        // V4-351 — son logis : le prendre, le quitter, régler ce qu'il doit.
+        const logis = await repondrePourLeLogis(supabase, { ...qui, scene: maison.scene });
+        const intime = await suivreLIntime(supabase, { ...qui, scene: logis.scene });
         scene = intime.scene;
-        faitsDeLaJustice.push(...maison.faits, ...intime.faits);
+        faitsDeLaJustice.push(...maison.faits, ...logis.faits, ...intime.faits);
         // V4-339 — les milieux de l'ombre : y être, s'y faire introduire, les couvrir ou les livrer.
         const milieux = await suivreLesMilieux(supabase, { ...qui, scene, lanceDesSorts: ctx.sheet.spellcasting !== undefined || ctx.sheet.grantedSpells.length > 0 });
         scene = milieux.scene;

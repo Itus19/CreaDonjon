@@ -9,6 +9,8 @@ import { placeTypeOf, settlementOf, type PlaceFacts } from "@/src/core/worldgen/
 import { settlementForGame } from "@/src/core/worldgen/gameSeed";
 import type { OccupantPlaceType, WikiWorker } from "@/src/core/worldgen/occupants";
 import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
+import type { SceneLife } from "@/src/core/rules/sceneLife";
+import { lireLaVille } from "@/src/server/services/villeConnue";
 import { placeChain } from "@/src/server/services/sceneGeneration";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
@@ -51,7 +53,7 @@ const zWorksAtMetadata = z.object({ seed: z.number().int().min(0).max(0xffffffff
 export async function lireLaVieDuLieu(
   supabase: TypedClient,
   params: { worldId: string; campaignId: string; locationId: string; edges: PartOfEdge[]; gameSeed: number; now: number }
-): Promise<{ placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[]; agenda: LigneAgenda[]; regime: RegimeValues | null; cityId: string | null; annee?: RepereDeLAnnee } | null> {
+): Promise<{ placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[]; agenda: LigneAgenda[]; regime: RegimeValues | null; cityId: string | null; annee?: RepereDeLAnnee; quartiers?: SceneLife["quartiers"] } | null> {
   const chain = placeChain(params.locationId, params.edges);
   const [entities, blocks, workerIds, agendaRows] = await Promise.all([
     listEntitiesByIds(supabase, [params.locationId]),
@@ -98,5 +100,9 @@ export async function lireLaVieDuLieu(
   const cityId = facts.find((f) => f.settlement)?.id ?? null;
   // V4-215 : le calendrier dit quelle semaine est celle de la foire ; lu seulement dans une ville qui a des passages.
   const annee = settlement.history_present?.passages?.some((p) => p.weeks !== null) ? repereDeLaVille(await getCalendar(supabase, params.worldId), settlement) : undefined;
-  return { placeType, settlement, workers, agenda, regime, cityId, ...(annee ? { annee } : {}) };
+  // V4-351 : le quartier du lieu fixe ses prix ; lu sur le plan, et seulement là où les services suivent la ville (trois lectures de plus).
+  const plan = settlement.history_present?.services ? await lireLaVille(supabase, { locationId: params.locationId, edges: params.edges }) : null;
+  const bati = plan && chain.map((id) => plan.batiments.get(id)).find((b) => b !== undefined);
+  const quartiers = plan ? { ici: bati ? plan.plan.wards[bati.ward]!.kind : null, ville: [...new Set(plan.plan.wards.map((w) => w.kind))] } : undefined;
+  return { placeType, settlement, workers, agenda, regime, cityId, ...(annee ? { annee } : {}), ...(quartiers ? { quartiers } : {}) };
 }
