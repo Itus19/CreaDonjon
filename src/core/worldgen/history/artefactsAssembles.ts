@@ -1,13 +1,12 @@
 import { BASES } from "../../butin/bases";
 import type { Intention } from "../../butin/elements";
 import { traitConvient, traitsDeLaFacture } from "../../butin/objetAssemble";
-import { lireDefaut, lirePropriete, poidsDe } from "../../butin/proprietes";
+import { reglagesPossibles, lireDefaut, lirePropriete, poidsDe } from "../../butin/proprietes";
 import { auPoids, tirerUneFacture } from "../../butin/provenance";
 import { poidsDeMagie, rareteDe } from "../../butin/rarete";
 import { FACTURES, PANOPLIE_MAX, PANOPLIE_MIN, type ObjetFait, type PieceDePanoplie } from "../../butin/recette";
 import { posesDeBase, refusDeLaRecette } from "../../butin/refus";
 import { matiereConvient, TABLES_DU_BUTIN, type TablesDuButin } from "../../butin/tables";
-import { reglagesPossibles } from "../../butin/tirage";
 import { SeededRng, type Rng } from "../../dice/rng";
 import type { Rarete } from "../../rules/fabricationSrd";
 import { figureDuResume, type HistorySummary } from "../../schemas/blocks/historySummary";

@@ -155,3 +155,8 @@ export function lireDefaut(d: Defaut, set?: Reglages): { effets: EffetsLus; text
 export function reglagesConnus(settings: Record<string, readonly { value: number | string }[]> | undefined, set: Reglages | undefined): boolean {
   return Object.entries(set ?? {}).every(([nom, v]) => settings?.[nom]?.some((o) => o.value === v) === true);
 }
+
+/** Toutes les façons de régler une propriété ou un défaut. */
+export function reglagesPossibles(settings: Propriete["settings"]): Reglages[] {
+  return Object.entries(settings ?? {}).reduce<Reglages[]>((faits, [nom, options]) => faits.flatMap((f) => options.map((o) => ({ ...f, [nom]: o.value }))), [{}]);
+}

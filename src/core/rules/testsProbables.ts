@@ -1,5 +1,6 @@
 import { normalizeForMatching } from "../linker/normalize";
 import { lireCommandeDAtelier } from "../butin/commande";
+import { parleDeGemme } from "../butin/gemmes";
 import { lireFabrication } from "./fabrication";
 import { estSousHypothese, firstMatch, interpretIntent, lectureSure, testsNommes, type IntentAction, type IntentCatalog } from "./intent";
 import { gesteDePiege } from "./pieges";
@@ -63,7 +64,7 @@ export function testsProbables(phrase: string, catalog: IntentCatalog, lexique: 
   const texte = sansRepliques(phrase).trim();
   if (texte === "" || lectureSure(phrase, catalog)) return null;
   // Ce que le moteur règle déjà par lui-même : dormir, fabriquer, finir son tour, désarmer un piège.
-  if (sommeilDemande(phrase) || lireFabrication(phrase) || lireCommandeDAtelier(phrase) || estFinDeTour(phrase) || gesteDePiege(phrase)) return null;
+  if (sommeilDemande(phrase) || lireFabrication(phrase) || lireCommandeDAtelier(phrase) || parleDeGemme(phrase) || estFinDeTour(phrase) || gesteDePiege(phrase)) return null;
   const lue = interpretIntent(phrase, catalog);
   if (lue.kind === "mechanical" && (lue.actionKind === "weapon_attack" || lue.actionKind === "cast_spell")) return null;
   if (commencePar(texte, lexique.paroles) || NEGATION.test(normalizeForMatching(texte))) return null;

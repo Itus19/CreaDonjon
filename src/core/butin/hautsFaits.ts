@@ -8,12 +8,11 @@ import type { Langue } from "../worldgen/langue";
 import { deriveSeed } from "../worldgen/seed";
 import type { CRANS_DES_EVEILS } from "../worldgen/world";
 import { BASES } from "./bases";
-import { poidsDe } from "./proprietes";
+import { reglagesPossibles, poidsDe } from "./proprietes";
 import { liensDe } from "./rarete";
 import type { ObjetFait } from "./recette";
 import { refusDeLaRecette } from "./refus";
 import { TABLES_DU_BUTIN, type TablesDuButin } from "./tables";
-import { reglagesPossibles } from "./tirage";
 
 /**
  * V4-410 (specs/butin-procedural.md §11, ADR 0218) — un objet garde ses hauts faits, en reçoit un nom, et s'éveille

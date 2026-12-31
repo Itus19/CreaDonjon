@@ -19,7 +19,7 @@ import { formatCpFr } from "@/src/i18n/fr";
  * strates, qui dit d'où vient chaque chiffre. Les deux lisent la même vue du noyau (`src/core/butin/vue.ts`).
  */
 
-const COULEUR_DE_LIGNE: Record<LigneDeMagie["genre"], string> = { magie: "var(--rarity-rare)", eveil: "var(--rarity-legendary)", defaut: "var(--danger)" };
+const COULEUR_DE_LIGNE: Record<LigneDeMagie["genre"], string> = { magie: "var(--rarity-rare)", gemme: "var(--rarity-very-rare)", eveil: "var(--rarity-legendary)", defaut: "var(--danger)" };
 type T = ReturnType<typeof useTranslations<"butin">>;
 
 function motDeRarete(v: VueDObjet, t: T): string {
@@ -100,6 +100,7 @@ export function CarteDeButin({ worldSlug, carte, enTete, force }: { worldSlug: s
         <Groupe>
           {v.traits.length > 0 && <span className="text-ink">{v.traits.map((x) => x.nom).join(" · ")}</span>}
           {v.magie.map((l) => <span key={`${l.genre}-${l.nom}`} style={{ color: COULEUR_DE_LIGNE[l.genre] }}>{l.texte}</span>)}
+          {v.chaton && <span className="text-ink-muted">{v.chaton.gemme ? t("chatonPris", { gemme: v.chaton.gemme }) : t("chatonVide")}</span>}
           {v.inconnu && <span className="italic text-ink-muted">{t("peutEtre")}</span>}
           {v.inscription && <span className="italic text-ink-muted">{t("inscription")}</span>}
         </Groupe>
@@ -181,13 +182,14 @@ export function FicheEnStrates({ worldSlug, carte, force }: { worldSlug: string;
           {v.traits.map((x) => <span key={x.nom}>{x.nom} : {x.texte}</span>)}
           {v.magie.map((l) => (
             <span key={`${l.genre}-${l.nom}`}>
-              <span style={{ color: COULEUR_DE_LIGNE[l.genre] }}>{l.genre === "eveil" ? `${t("eveil")} · ` : ""}{l.nom} : {l.texte}</span>
+              <span style={{ color: COULEUR_DE_LIGNE[l.genre] }}>{l.genre === "eveil" ? `${t("eveil")} · ` : l.genre === "gemme" ? `${t("gemme")} · ` : ""}{l.nom} : {l.texte}</span>
               <span className="text-ink-muted"> · {[...(l.intention ? [[t(`intention.${l.intention}`), ...(l.element ? [t(`element.${l.element}`)] : [])].join(" + ")] : []), l.poids < 0 ? t("rend", { n: -l.poids }) : t("points", { n: l.poids })].join(" · ")}</span>
             </span>
           ))}
           {v.inconnu && <span className="italic text-ink-muted">{t("peutEtre")}</span>}
           {v.traits.length + v.magie.length === 0 && !v.inconnu && <span className="text-ink-muted">{t("rien")}</span>}
         </Strate>
+        {v.chaton && <Strate titre={t("strate.chaton")}><span className={v.chaton.gemme ? "" : "text-ink-muted"}>{v.chaton.gemme ?? t("chatonVide")}</span></Strate>}
         {(v.liens > 0 || v.armure?.forceMinimale) && (
           <Strate titre={t("strate.prerequis")}>
             <Prerequis v={v} force={force} t={t} />

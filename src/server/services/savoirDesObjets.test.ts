@@ -19,7 +19,7 @@ vi.mock("@/src/server/services/blocks", () => ({ createBlockWithData: async () =
 vi.mock("@/src/server/services/discoveries", () => ({ discoverEntity: async (_s: unknown, p: { entityId: string }) => void etat.decouvertes.push(p.entityId) }));
 vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByKinds: async () => etat.pages.map((name) => ({ id: `page:${name}`, name })), listEntitiesByIds: async () => [{ id: "v1", name: "Orsenne" }] }));
 vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypeForEntities: async () => [{ data: null }] }));
-vi.mock("@/src/core/schemas/blocks/settlement", () => ({ zSettlementBlockData: { safeParse: () => ({ success: true, data: { history_present: etat.langue ? { languages: { people: etat.langue } } : {} } }) } }));
+vi.mock("@/src/core/schemas/blocks/settlement", async (vrai) => ({ ...(await vrai<object>()), zSettlementBlockData: { shape: (await vrai<typeof import("@/src/core/schemas/blocks/settlement")>()).zSettlementBlockData.shape, safeParse: () => ({ success: true, data: { history_present: etat.langue ? { languages: { people: etat.langue } } : {} } }) } }));
 vi.mock("@/src/server/services/referenceChips", () => ({ resolveRuleNames: async () => new Map([["longsword", "Épée longue"], ["dagger", "Dague"]]) }));
 
 const apprise = vi.hoisted(() => ({ pages: [] as string[] }));

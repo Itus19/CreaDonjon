@@ -2566,6 +2566,7 @@
       "aria": "Craftspeople's pieces for sale here",
       "pastille": "The stall",
       "pastilleAtelier": "The workshop",
+      "gemmes": "Gems for sale",
       "aide": "The work of local craftspeople. What is sold does not come back; the stall is restocked every month.",
       "acheter": "Buy",
       "ecrire": "Write the purchase: {objet}, {prix}"
@@ -7325,7 +7326,17 @@
     "colDelai": "Time",
     "delai": "{jours, plural, one {# day} other {# days}}",
     "commander": "Order",
-    "traitsDeLAtelier": "{max, plural, =0 {This workshop adds no craft trait.} one {This workshop adds # trait at most.} other {This workshop adds # traits at most.}}"
+    "traitsDeLAtelier": "{max, plural, =0 {This workshop adds no craft trait.} one {This workshop adds # trait at most.} other {This workshop adds # traits at most.}}",
+    "gemmes": {
+      "titre": "Gems",
+      "tailler": "Cut",
+      "sertir": "Set",
+      "retirer": "Remove",
+      "risque": "One day of work. A die and {metier} of craft; under 10, the stone cracks.",
+      "dans": "Item to set it in: {gemme}",
+      "aucunChaton": "No item in the bag has a socket.",
+      "sertie": "In its socket: {gemme}"
+    }
   },
   "butin": {
     "rarete": {
@@ -7340,6 +7351,9 @@
     "panoplie": "{nom}: {n, plural, one {# piece worn} other {# pieces worn}} of {total}",
     "palier": "at {n} pieces: {texte}",
     "horsCapacite": "an artifact knows no limit",
+    "gemme": "Gem",
+    "chatonPris": "In its socket: {gemme}",
+    "chatonVide": "empty socket",
     "pointsAuMoins": "at least {n, plural, one {# point} other {# points}}",
     "auMoins": "at least {rarete}",
     "aReconnaitre": "to be recognised",
@@ -7367,6 +7381,7 @@
       "matiere": "Material",
       "facture": "Craft",
       "proprietes": "Properties",
+      "chaton": "Socket",
       "prerequis": "Requirements",
       "capacite": "Capacity",
       "panoplie": "Set",

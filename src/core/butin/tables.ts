@@ -1,10 +1,12 @@
 import { z } from "zod";
+import gemmes from "@/data/butin/gemmes.json";
 import matieres from "@/data/butin/matieres.json";
 import traits from "@/data/butin/traits-de-facture.json";
 import { FAMILLES_DE_DENREES } from "../economie/familles";
 import { familleDeLObjet } from "../economie/objets";
 import { zModifier } from "../schemas/rule-blocks/primitives";
 import { objetDeMetal } from "../rules/metal";
+import { BIOMES } from "../worldgen/biomes";
 import { ELEMENTS } from "./elements";
 import { DEFAUTS, PROPRIETES, type Defaut, type Propriete } from "./proprietes";
 
@@ -68,6 +70,24 @@ const zTrait = z.strictObject({
 });
 export type TraitDeFacture = z.infer<typeof zTrait>;
 
+/** V4-430 (spec §17) — une sorte de gemme ; `value_cp` : une pierre taillée, au prix du SRD. */
+const zSorteDeGemme = z.strictObject({
+  key: z.string(),
+  name: z.string().min(1),
+  /** Le genre de son nom, pour l'accord (« perle taillée »). */
+  feminine: z.literal(true).optional(),
+  value_cp: z.number().int().positive(),
+  capacity: z.number().int().positive(),
+  element: z.enum(ELEMENTS),
+  craft_min: z.number().int().min(1),
+  frequency: z.number().positive(),
+  /** Les contrées dont le sol en donne. */
+  lands: z.array(z.enum(BIOMES)).min(1),
+  text: z.string().min(1),
+});
+export type SorteDeGemme = z.infer<typeof zSorteDeGemme>;
+export const SORTES_DE_GEMMES: readonly SorteDeGemme[] = z.array(zSorteDeGemme).parse(gemmes.gems);
+
 export const MATIERES: readonly Matiere[] = z.array(zMatiere).parse(matieres.materials);
 export const TRAITS_DE_FACTURE: readonly TraitDeFacture[] = z.array(zTrait).parse(traits.traits);
 
@@ -78,9 +98,11 @@ export interface TablesDuButin {
   /** V4-402 : le fonds de propriétés et de défauts. */
   proprietes: ReadonlyMap<string, Propriete>;
   defauts: ReadonlyMap<string, Defaut>;
+  /** V4-430. */
+  gemmes: ReadonlyMap<string, SorteDeGemme>;
 }
 const parCle = <T extends { key: string }>(l: readonly T[]): ReadonlyMap<string, T> => new Map(l.map((x) => [x.key, x]));
-export const TABLES_DU_BUTIN: TablesDuButin = { matieres: parCle(MATIERES), traits: parCle(TRAITS_DE_FACTURE), proprietes: parCle(PROPRIETES), defauts: parCle(DEFAUTS) };
+export const TABLES_DU_BUTIN: TablesDuButin = { matieres: parCle(MATIERES), traits: parCle(TRAITS_DE_FACTURE), proprietes: parCle(PROPRIETES), defauts: parCle(DEFAUTS), gemmes: parCle(SORTES_DE_GEMMES) };
 
 /** Les étoffes parmi les objets de la denrée « étoffes et cuir » ; le reste est de cuir. */
 const D_ETOFFE: ReadonlySet<string> = new Set(["padded-armor", "bedroll", "blanket", "clothes-travelers", "clothes-fine", "robe", "costume", "net", "sack", "rope", "string", "tent"]);

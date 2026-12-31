@@ -26,6 +26,18 @@ const zPieceDePanoplie = z.strictObject({
 });
 export type PieceDePanoplie = z.infer<typeof zPieceDePanoplie>;
 
+/** V4-430 : l'état d'une pierre, de la moins chère à la plus belle. */
+export const TAILLES_DE_GEMME = ["cracked", "rough", "cut", "fine", "perfect"] as const;
+export type TailleDeGemme = (typeof TAILLES_DE_GEMME)[number];
+/** V4-430 (spec §17) — une gemme, seule dans le sac ou sertie. Sa magie se voit dans la pierre : rien à y reconnaître. */
+export const zGemme = z.strictObject({
+  /** La sorte (`data/butin/gemmes.json`). */
+  kind: zCle,
+  cut: z.enum(TAILLES_DE_GEMME),
+  prop: z.strictObject({ key: zCle, set: zReglages.optional() }).optional(),
+});
+export type Gemme = z.infer<typeof zGemme>;
+
 export const zObjetFait = z.strictObject({
   /** La matière (`data/butin/matieres.json`) ; une clé inconnue se lit comme la matière courante de la base. */
   material: zCle,
@@ -58,8 +70,19 @@ export const zObjetFait = z.strictObject({
   base: zCle.optional(),
   /** V4-411 : la panoplie dont il est une pièce ; se sait en lisant son inscription. */
   set: zPieceDePanoplie.optional(),
+  /** V4-430 : la gemme sertie dans son chaton (trait `socketed`). */
+  gem: zGemme.optional(),
 });
 export type ObjetFait = z.infer<typeof zObjetFait>;
+
+/** Deux pierres de la même sorte, de la même taille et de la même magie : elles s'empilent. */
+export const memeGemme = (a: Gemme | undefined, b: Gemme | undefined): boolean => {
+  const lire = (g: Gemme) => JSON.stringify([g.kind, g.cut, g.prop?.key, Object.entries(g.prop?.set ?? {}).sort()]);
+  return a !== undefined && b !== undefined && lire(a) === lire(b);
+};
+
+/** Toute la magie qu'il porte : la sienne, et celle de sa gemme. Le seul chemin pour la peser ou la jouer. */
+export const proprietesDe = (made: Pick<ObjetFait, "props" | "gem">): NonNullable<ObjetFait["props"]> => [...(made.props ?? []), ...(made.gem?.prop ? [made.gem.prop] : [])];
 
 /** Une arme à mécanique sûre : elle ignore Chargement une fois par tour (lue par `attaquesSelonChargement`). */
 export const MECANIQUE_SURE = "sure-lock";

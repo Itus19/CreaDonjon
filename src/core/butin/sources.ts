@@ -6,7 +6,10 @@ import { deriveSeed } from "../worldgen/seed";
 import { BASES, estDeCombat } from "./bases";
 import type { Rarete } from "../rules/fabricationSrd";
 import { provenanceDeLaVille, type Provenance } from "./provenance";
+import { tirerUneGemme } from "./gemmes";
+import { valeurDeGemme } from "./objetAssemble";
 import { rareteDe } from "./rarete";
+import type { Gemme } from "./recette";
 import { matiereConvient, TABLES_DU_BUTIN } from "./tables";
 import { estEnchante, tirerSousLaValeur, tirerUnObjet, type ObjetTire } from "./tirage";
 
@@ -92,6 +95,10 @@ const BASES_DU_TRESOR: Readonly<Record<Tresor["source"], readonly string[]>> = {
   unpaid_wages: ["war-pick", "light-hammer", "handaxe"],
 };
 const OBJETS_PAR_TRESOR = 4;
+/** V4-430 : une fortune légère se garde là où l'on a mis de la valeur à l'abri. Combien de pierres au plus. */
+const GEMMES_DU_TRESOR: Readonly<Partial<Record<Tresor["source"], number>>> = { power_hoard: 3, tomb_goods: 2, temple_treasure: 2, buried_in_flight: 3, gang_cache: 1 };
+/** Combien de pierres sur mille ont été enchantées, en plus de ce que faisait la ville. */
+const MAGIE_DES_PIERRES = 60;
 
 const enPieces = (cp: number) => ({ gp: Math.floor(cp / 100), sp: Math.floor((cp % 100) / 10), cp: cp % 10 });
 
@@ -100,16 +107,26 @@ const enPieces = (cp: number) => ({ gp: Math.floor(cp / 100), sp: Math.floor((cp
  * exact. `provenance` : la ville de ceux qui l'ont laissé (la victime, quand un monstre amasse), à leur époque. Plus on
  * descend, plus ce qu'on y a mis à l'abri était précieux.
  */
-export function assemblerLeTresor(t: Pick<Tresor, "id" | "source" | "valeurCp" | "rang">, p: { provenance: Provenance; graine: number; origine?: string }): { objets: ObjetTire[]; pieces: { gp: number; sp: number; cp: number } } {
+export function assemblerLeTresor(t: Pick<Tresor, "id" | "source" | "valeurCp" | "rang">, p: { provenance: Provenance; graine: number; origine?: string }): { objets: ObjetTire[]; gemmes: Gemme[]; pieces: { gp: number; sp: number; cp: number } } {
   const objets: ObjetTire[] = [];
   let enObjets = Math.floor(t.valeurCp / 2);
+  // Les pierres d'abord, sur la moitié de cette part : le reste va aux objets.
+  const gemmes: Gemme[] = [];
+  let enPierres = Math.floor(enObjets / 2);
+  for (let i = 0; i < (GEMMES_DU_TRESOR[t.source] ?? 0); i++) {
+    const g = tirerUneGemme({ niveau: Math.max(p.provenance.niveau, t.rang * 2), magie: Math.min(300, MAGIE_DES_PIERRES + p.provenance.enchantes), plafondCp: enPierres }, deriveSeed(p.graine, "gemme-du-tresor", t.id, i));
+    if (!g) break;
+    gemmes.push(g);
+    enPierres -= valeurDeGemme(g);
+    enObjets -= valeurDeGemme(g);
+  }
   for (let i = 0; i < OBJETS_PAR_TRESOR; i++) {
     const o = tirerSousLaValeur({ bases: BASES_DU_TRESOR[t.source], provenance: p.provenance, niveau: t.rang * 2, ...(p.origine ? { origine: p.origine } : {}) }, enObjets, deriveSeed(p.graine, "tresor-assemble", t.id, i));
     if (!o) break;
     objets.push(o);
     enObjets -= o.valeurCp;
   }
-  return { objets, pieces: enPieces(t.valeurCp - objets.reduce((s, o) => s + o.valeurCp, 0)) };
+  return { objets, gemmes, pieces: enPieces(t.valeurCp - objets.reduce((s, o) => s + o.valeurCp, 0) - gemmes.reduce((s, g) => s + valeurDeGemme(g), 0)) };
 }
 
 /** La part de la prime que la guilde peut donner en objet. */

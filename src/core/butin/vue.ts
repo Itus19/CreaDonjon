@@ -4,10 +4,11 @@ import { aReconnaitre } from "../rules/identification";
 import type { ArmorData, WeaponData } from "../rules/srdMapping";
 import type { InventoryItem } from "../schemas/blocks/inventory";
 import type { Element, Intention } from "./elements";
+import { nomDeGemme } from "./gemmes";
 import { armeDeLaLigne, armureDeLaLigne, baseDe, facteurDePoids, objetAssemble, valeurDe } from "./objetAssemble";
 import { lireDefaut, lirePropriete } from "./proprietes";
 import { capaciteEmployee, liensDe, rareteDe } from "./rarete";
-import type { Facture } from "./recette";
+import { proprietesDe, type Facture } from "./recette";
 import { TABLES_DU_BUTIN, type TablesDuButin } from "./tables";
 
 /**
@@ -16,9 +17,9 @@ import { TABLES_DU_BUTIN, type TablesDuButin } from "./tables";
  * pas reconnu n'est pas dans la ligne (règle 5) ; la vue dit seulement qu'il en reste.
  */
 
-/** Une magie de l'objet. `eveil` : née d'un haut fait ; `defaut` : ce que l'objet coûte. */
+/** Une magie de l'objet. `gemme` : celle de la pierre sertie ; `eveil` : née d'un haut fait ; `defaut` : ce que l'objet coûte. */
 export interface LigneDeMagie {
-  genre: "magie" | "eveil" | "defaut";
+  genre: "magie" | "gemme" | "eveil" | "defaut";
   nom: string;
   texte: string;
   element: Element | null;
@@ -46,6 +47,8 @@ export interface VueDObjet {
   armure: { base: number; bonus: number; dexterite: boolean; bouclier: boolean; forceMinimale: number | null; discretionGenee: boolean } | null;
   traits: { nom: string; texte: string; repere: string | null }[];
   magie: LigneDeMagie[];
+  /** V4-430 : son chaton, et la pierre qui y est ; `null` : il n'en a pas. */
+  chaton: { gemme: string | null } | null;
   /** Il reste quelque chose à reconnaître : la rareté et la capacité employée sont un minimum. */
   inconnu: boolean;
   /** V4-407 : il porte une inscription qu'on n'a pas lue ; son nom et sa provenance sont dedans. */
@@ -93,7 +96,7 @@ export function vueDeLObjet(item: InventoryItem, base: DonneesDeLaBase, tables: 
   // Seulement ce qui vaut toujours : une condition (« contre les dragons », « de nuit ») se lit sur la ligne de sa propriété.
   const mods = leMeilleurSeul(lu.modifiers, () => true).filter((x) => !x.if && x.op === "add");
   const somme = (cible: string) => mods.reduce((n, x) => n + (x.target === cible && !x.damageType ? (x.value ?? 0) : 0), 0);
-  const nu = objetAssemble({ ...item, made: { ...made, traits: [], props: [], flaws: [] } }, { source: "", label: "", arme: base.arme, armure: corps }, tables)!.modifiers;
+  const nu = objetAssemble({ ...item, made: { ...made, traits: [], props: [], flaws: [], gem: undefined } }, { source: "", label: "", arme: base.arme, armure: corps }, tables)!.modifiers;
   const deFacture = (cible: string) => nu.reduce((n, x) => n + (x.target === cible && x.op === "add" ? (x.value ?? 0) : 0), 0);
   const arme = base.arme ? armeDeLaLigne(base.arme, item, tables) : null;
   const armure = base.armure ? armureDeLaLigne(base.armure, item, tables) : null;
@@ -122,17 +125,18 @@ export function vueDeLObjet(item: InventoryItem, base: DonneesDeLaBase, tables: 
     },
     traits: lu.traits.map((t) => ({ nom: t.name, texte: t.text, repere: made.traits?.find((c) => c.startsWith(`${t.key}:`))?.slice(t.key.length + 1) ?? null })),
     magie: [
-      ...(made.props ?? []).flatMap((p): LigneDeMagie[] => {
+      ...proprietesDe(made).flatMap((p): LigneDeMagie[] => {
         const fiche = tables.proprietes.get(p.key);
         if (!fiche) return [];
         const lue = lirePropriete(fiche, p.set);
-        return [{ genre: p.awakened ? "eveil" : "magie", nom: fiche.name, texte: lue.texte, element: lue.element, intention: lue.intention, poids: lue.poids }];
+        return [{ genre: p.awakened ? "eveil" : p === made.gem?.prop ? "gemme" : "magie", nom: fiche.name, texte: lue.texte, element: lue.element, intention: lue.intention, poids: lue.poids }];
       }),
       ...(made.flaws ?? []).flatMap((d): LigneDeMagie[] => {
         const fiche = tables.defauts.get(d.key);
         return fiche ? [{ genre: "defaut", nom: fiche.name, texte: lireDefaut(fiche, d.set).texte, element: null, intention: null, poids: -fiche.gives }] : [];
       }),
     ],
+    chaton: lu.chatons > 0 ? { gemme: made.gem ? nomDeGemme(made.gem, tables) : null } : null,
     // Le MJ reçoit la recette entière : rien ne lui reste à reconnaître.
     inconnu: item.identified === false && !aReconnaitre(made),
     inscription: made.read === false,

@@ -7,7 +7,7 @@ import type { EquippedItem, FeatureSpell, Modifier } from "../rules/sheet";
 import type { InventoryBlockData, InventoryItem } from "../schemas/blocks/inventory";
 import { lireDefaut, lirePropriete, type EffetsLus } from "./proprietes";
 import { liensDe, rareteDe } from "./rarete";
-import { FACTURES, MECANIQUE_SURE, type Facture, type ObjetFait } from "./recette";
+import { FACTURES, MECANIQUE_SURE, proprietesDe, type Facture, type Gemme, type ObjetFait, type TailleDeGemme } from "./recette";
 import { famillesDeBase, matiereCourante, TABLES_DU_BUTIN, type Matiere, type TablesDuButin, type TraitDeFacture } from "./tables";
 
 /**
@@ -74,24 +74,36 @@ export function facteurDeValeur(item: InventoryItem, tables: TablesDuButin = TAB
   return (matiereDe(item.made, base, tables).value_mult / courante.value_mult) * EFFETS[item.made.craft].valeur * traits;
 }
 
-/** Ce que vaut l'ouvrage seul, sans sa magie : la base, sa matière, sa facture. Un objet qu'on n'a pas reconnu ne se paie que cela. */
+/** V4-430 — ce que la taille fait à la valeur de la pierre taillée (SRD). */
+export const VALEUR_DE_LA_TAILLE: Readonly<Record<TailleDeGemme, number>> = { cracked: 0.1, rough: 0.5, cut: 1, fine: 1.5, perfect: 2.5 };
+/** Ce que vaut la pierre seule, en pièces de cuivre, sans sa magie. */
+export const valeurDeLaPierre = (g: Gemme | undefined, tables: TablesDuButin = TABLES_DU_BUTIN): number => (g ? Math.round((tables.gemmes.get(g.kind)?.value_cp ?? 0) * VALEUR_DE_LA_TAILLE[g.cut]) : 0);
+
+const valeurDeLaMagie = (made: Pick<ObjetFait, "props" | "flaws" | "gem">, tables: TablesDuButin): number => {
+  const rarete = rareteDe(made, tables);
+  return rarete ? FABRICATION_SRD.magique.parRarete[rarete].valeurCp : 0;
+};
+/** Ce que vaut une gemme, en pièces de cuivre : la pierre, et sa magie comme celle de tout objet. */
+export const valeurDeGemme = (g: Gemme, tables: TablesDuButin = TABLES_DU_BUTIN): number => Math.max(1, valeurDeLaPierre(g, tables)) + valeurDeLaMagie({ gem: g }, tables);
+
+/** Ce que vaut l'ouvrage seul, sans sa magie : la base, sa matière, sa facture. La gemme de son chaton n'y est pas : elle a son propre cours. Un objet qu'on n'a pas reconnu ne se paie que cela. */
 export const valeurDeLOuvrage = (item: InventoryItem, prixDeBaseCp: number, tables: TablesDuButin = TABLES_DU_BUTIN): number =>
   item.made ? Math.max(1, Math.round(prixDeBaseCp * facteurDeValeur(item, tables))) : prixDeBaseCp;
 
 /**
  * La valeur neuve d'une ligne, en pièces de cuivre, d'après le prix de sa base. Un objet magique vaut en plus ce que le
- * SRD donne à sa rareté.
+ * SRD donne à sa rareté. Une gemme sertie ajoute sa valeur entière, magie comprise : la sertir ou la retirer ne crée pas d'or.
  */
 export function valeurDe(item: InventoryItem, prixDeBaseCp: number, tables: TablesDuButin = TABLES_DU_BUTIN): number {
   if (!item.made) return prixDeBaseCp;
-  const rarete = rareteDe(item.made, tables);
-  return valeurDeLOuvrage(item, prixDeBaseCp, tables) + (rarete ? FABRICATION_SRD.magique.parRarete[rarete].valeurCp : 0);
+  const { props, flaws, gem } = item.made;
+  return valeurDeLOuvrage(item, prixDeBaseCp, tables) + valeurDeLaMagie({ props, flaws }, tables) + (gem ? valeurDeGemme(gem, tables) : 0);
 }
 
 /** V4-402 : ce que font les propriétés et les défauts d'une recette ; une clé que le fonds ne connaît plus est muette. */
 export function effetsDuFonds(made: ObjetFait, tables: TablesDuButin = TABLES_DU_BUTIN): EffetsLus[] {
   return [
-    ...(made.props ?? []).flatMap((p) => {
+    ...proprietesDe(made).flatMap((p) => {
       const lue = tables.proprietes.get(p.key);
       return lue ? [lirePropriete(lue, p.set).effets] : [];
     }),

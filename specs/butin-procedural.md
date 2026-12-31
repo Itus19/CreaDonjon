@@ -220,3 +220,16 @@ Une gemme est un petit objet assemblé : une pierre (la matière), une taille (l
 - **Le commerce** : les joailliers achètent et vendent ; le prix suit l'abondance (V4-85) ; une gemme est une fortune légère, donc volée (V4-336), taxée aux portes, et acceptée en paiement par les connaisseurs.
 - **Le sertissage** : dans un objet au trait « à chaton » ; la gemme se retire sans perte. Sa propriété compte dans la rareté et la capacité de l'objet qui la porte.
 - **L'enchantement** d'une gemme attend V4-412 ; d'ici là, une gemme trouvée peut déjà porter une propriété tirée.
+
+**Comme c'est codé (V4-430, `src/core/butin/gemmes.ts`, `data/butin/gemmes.json`).**
+
+- **Douze sortes** : quartz et agate (10 po), onyx et pierre de lune (50), améthyste, perle et jade (100), topaze (500), opale et saphir (1 000), rubis et diamant (5 000). Chacune a ses contrées (biomes), sa capacité (2 à 11), son élément et le niveau de métier que demande sa taille (1 à 12).
+- **Le gisement** : une ville dont le sol donne la ressource `precious` tire une à trois sortes de sa contrée, à la graine de la ville. Une sorte d'ici vaut sept dixièmes de son cours.
+- **La taille** (une journée, outils de joaillier obligatoires) : le jet de facture. Sous 10, la pierre est fêlée ; 10 à 19, taillée ; 20 à 29, fine ; 30 et plus, parfaite. Valeur face à la pierre taillée du SRD : fêlée un dixième, brute la moitié, fine une fois et demie, parfaite deux fois et demie. Une pierre ne se taille qu'une fois.
+- **Le prix** : valeur × cours des métaux précieux et des gemmes × gisement. Un joaillier vend un dixième au-dessus et reprend un dixième en dessous ; aucun marchandage ne fait vendre sous le cours ni reprendre au-dessus, donc l'aller-retour ne rapporte rien. Un connaisseur présent la prend au cours : elle lui sert de paiement. L'octroi et les interdits de l'État jouent comme pour toute denrée.
+- **L'étal** : trois pierres du mois chez un joaillier, une au marché d'une ville, et deux brutes de plus près d'un gisement. Une pierre de grande valeur ne se propose que là où quelqu'un peut la payer. Un trésor mis à l'abri (amas, tombeau, temple, magot) garde une à trois gemmes, prises sur sa valeur.
+- **La magie d'une gemme se voit** : rien à y reconnaître. Son poids tient dans la capacité de sa sorte, et l'élément de la pierre l'attire. Au chaton, elle compte dans la rareté, les liens et la capacité de l'objet, un point de moins si elle est accordée à la pierre.
+- **Le chaton** : une heure, avec des outils de joaillier ou à l'établi d'un joaillier. Une pierre brute ne tient pas. Un objet n'a qu'un chaton (trait « à chaton »).
+- **La valeur** : une gemme sertie ajoute sa valeur entière, magie comprise, et rien de plus ; la sertir ne crée pas d'or. Qui achète un objet ne compte pas sa pierre : il le dit, et mieux vaut la retirer. À l'étal, la pierre d'un objet se paie à son propre cours, pas à celui du fer.
+- **Un objet trouvé** porte déjà sa pierre une fois sur trois quand il a un chaton : une pierre sans magie, à la mesure de l'artisan.
+- **Pas encore** : le vol ciblé d'une gemme (elle se vole comme le reste du sac).

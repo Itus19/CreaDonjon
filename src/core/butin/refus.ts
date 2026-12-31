@@ -2,7 +2,7 @@ import type { WeaponData } from "../rules/srdMapping";
 import { capaciteDe } from "./objetAssemble";
 import { reglagesConnus, type Pose } from "./proprietes";
 import { capaciteEmployee } from "./rarete";
-import type { ObjetFait } from "./recette";
+import { proprietesDe, type ObjetFait } from "./recette";
 import { famillesDeBase, TABLES_DU_BUTIN, type TablesDuButin } from "./tables";
 
 /** V4-402 (specs/butin-procedural.md §5 et §6) — ce que la recette d'un objet n'a pas le droit d'être. Fonctions PURES. */
@@ -35,7 +35,7 @@ export function refusDeLaRecette(
 ): RefusDeRecette | null {
   const poses = posesDeBase(lu.base, lu.arme, lu.armure);
   const prises = new Set<string>();
-  for (const p of made.props ?? []) {
+  for (const p of proprietesDe(made)) {
     const lue = tables.proprietes.get(p.key);
     if (!lue) return { cause: "unknown", key: p.key };
     if (!reglagesConnus(lue.settings, p.set)) return { cause: "settings", key: p.key };
