@@ -167,6 +167,7 @@ import { isDying } from "@/src/core/rules/deathSaves";
 import { getRuntimeState } from "@/src/server/repos/runtimeState";
 import { jouerALInitiative } from "@/src/server/services/aLInitiative";
 import { castSoloSpell, loadSpellBook, spellIntentActions, type SpellErrorReason, type SpellRefusal } from "@/src/server/services/soloSpells";
+import { surPlace } from "@/src/server/services/lieuxDeMagie";
 import type { TargetId, IntentTargetDetail, IntentBarData, TurnRecord } from "@/lib/solo/types";
 
 type TypedClient = SupabaseClient<Database>;
@@ -626,7 +627,8 @@ export async function buildIntentBarData(
     if (!ctx.formeSauvage) actions.push({ id: IMPROVISED_ACTION_ID, kind: "weapon_attack", label: "Arme improvisée", terms: [...TERMES_IMPROVISES_FR] });
   }
   // V3.2-96 : les sorts, après les attaques. Lus seulement pour qui en a (`loadSpellBook` ne lit rien sinon).
-  const spells = await loadSpellBook(supabase, { ctx, locale: params.locale, state: etat });
+  // V5-36 : quand la magie se paie en points, le lieu change ce que chaque sort demande.
+  const spells = await loadSpellBook(supabase, { ctx: await surPlace(supabase, ctx, { campaignId: params.campaignId, scene }), locale: params.locale, state: etat });
   actions.push(...spellIntentActions(spells));
   actions.push(...testActionsFr());
 

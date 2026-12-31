@@ -9,10 +9,13 @@ import { contrecoup } from "@/src/core/rules/composer";
 import { runEffectList } from "@/src/core/rules/effectList";
 import { lireLeSort, prixDuSort, type PrixDUnSort, type SortDuRuleset } from "@/src/core/rules/recettes";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
+import { contrecoupDuLieu, partagerLesPoints, renfortDuLieu, renfortDuRituel } from "@/src/core/rules/lieuxDeMagie";
+import { ressourceQuiCanalise } from "@/src/core/rules/magie";
 import { RECETTES_FR } from "@/src/i18n/recettesFr";
 import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { jouerLaConsequence, porteursDeLaCampagne } from "@/src/server/services/afflictionsEnBase";
 import { recordRoll, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { surPlace, type AideAuRituel } from "@/src/server/services/lieuxDeMagie";
 import { apprendre } from "@/src/server/services/pratique";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { serverRng } from "@/src/server/services/rng";
@@ -30,21 +33,21 @@ type TypedClient = SupabaseClient<Database>;
  * journal ; brisé, les porteurs de la campagne et les dégâts.
  */
 
-/** Ce que ce sort coûte à cette personne ; `null` : la magie ne vient pas du monde. */
-export function prixPour(ctx: Pick<CharacterActionContext, "competences">, sort: SortDuRuleset): PrixDUnSort | null {
-  const c = ctx.competences;
-  return c?.magie ? prixDuSort(c.catalogue, c.lecteur, sort, c.magie.recettes[sort.cle] ?? 0) : null;
+/** V5-36 : un sort lancé à plusieurs, ou longtemps : qui prête ses points, et le nombre d'heures. */
+export interface Rituel {
+  heures: number;
+  aides: readonly AideAuRituel[];
 }
 
-/** La ressource de sa fiche qui tient ses points de magie, sans rien lire. */
-export function ressourceDeMagie(ctx: Pick<CharacterActionContext, "competences" | "sheet">): { key: string; max: number } | null {
-  const cles = new Set((ctx.competences?.catalogue ?? []).filter((c) => c.roles?.includes("channeling")).flatMap((c) => (c.resources ?? []).map((r) => r.key)));
-  return ctx.sheet.resources.find((x) => cles.has(x.key)) ?? null;
+/** Ce que ce sort coûte à cette personne, là où elle est ; `null` : la magie ne vient pas du monde. */
+export function prixPour(ctx: Pick<CharacterActionContext, "competences">, sort: SortDuRuleset, rituel: Rituel | null = null): PrixDUnSort | null {
+  const c = ctx.competences;
+  return c?.magie ? prixDuSort(c.catalogue, c.lecteur, sort, c.magie.recettes[sort.cle] ?? 0, renfortDuLieu(c.magie.lieu) + (rituel ? renfortDuRituel(1 + rituel.aides.length, rituel.heures) : 0)) : null;
 }
 
 /** La réserve de points de cette personne : sa ressource et ce qu'il en reste ; `null` : elle n'a jamais canalisé. */
 export async function reserveDeMagie(supabase: TypedClient, ctx: CharacterActionContext): Promise<{ key: string; max: number; reste: number; depenses: number } | null> {
-  const r = ressourceDeMagie(ctx);
+  const r = ressourceQuiCanalise(ctx.competences?.catalogue ?? [], ctx.sheet.resources);
   if (!r) return null;
   const depenses = (await getEntityRuntimeState(supabase, ctx.entityId, ctx.campaignId)).resources[r.key] ?? 0;
   return { key: r.key, max: r.max, reste: Math.max(0, r.max - depenses), depenses };
@@ -67,7 +70,7 @@ export async function jetDeMagie(supabase: TypedClient, ctx: CharacterActionCont
 /** La magie se retourne : la table du ruleset, ses dégâts et ses états, sur qui a lancé le sort. */
 export async function subirLeContrecoup(supabase: TypedClient, p: { ctx: CharacterActionContext; campaignId: string; callerId: string; de: number }): Promise<string[]> {
   const { ctx } = p;
-  const table = contrecoup(ctx.competences?.catalogue ?? [], p.de);
+  const table = contrecoup(ctx.competences?.catalogue ?? [], p.de + contrecoupDuLieu(ctx.competences?.magie?.lieu));
   if (!table) return [];
   const joue = runEffectList({
     effects: table.effects,
@@ -117,14 +120,17 @@ export async function subirLeContrecoup(supabase: TypedClient, p: { ctx: Charact
   return [RECETTES_FR.contrecoup((tiree?.action === "roll_table" ? tiree.entry : null) ?? "un choc", degats.reduce((n, d) => n + d.montant, 0))];
 }
 
+/** Ce que chacun paie, qui lance d'abord ; `null` : pas assez. */
+const partager = (prix: PrixDUnSort, reserve: { reste: number }, rituel: Rituel | null): number[] | null => partagerLesPoints(prix.points, [reserve.reste, ...(rituel?.aides ?? []).map((a) => a.reste)]);
+
 export type RefusDePayer = "no_magic_points" | "beyond_mastery";
 
 /** Avant tout dé : ce sort est-il à sa portée ? */
-export async function refusDePayer(supabase: TypedClient, ctx: CharacterActionContext, prix: PrixDUnSort): Promise<RefusDePayer | null> {
+export async function refusDePayer(supabase: TypedClient, ctx: CharacterActionContext, prix: PrixDUnSort, rituel: Rituel | null = null): Promise<RefusDePayer | null> {
   if (prix.effort.geste === "refus") return "beyond_mastery";
   // Même un sort devenu gratuit demande de savoir canaliser.
   const reserve = await reserveDeMagie(supabase, ctx);
-  return reserve && reserve.reste >= prix.points ? null : "no_magic_points";
+  return reserve && partager(prix, reserve, rituel) ? null : "no_magic_points";
 }
 
 /** Une heure de magie, partagée entre ce que le sort engage et la compétence qui canalise. */
@@ -139,15 +145,23 @@ export async function pratiquerLaMagie(supabase: TypedClient, ctx: CharacterActi
 }
 
 /** Payer un sort connu. `part` : faux quand le forcer l'a brisé ; ses points sont alors perdus et le contrecoup subi. */
-export async function payerEnPoints(supabase: TypedClient, p: { ctx: CharacterActionContext; campaignId: string; callerId: string; nom: string; prix: PrixDUnSort }): Promise<{ part: boolean; faits: string[] } | { refus: RefusDePayer }> {
+export async function payerEnPoints(supabase: TypedClient, p: { ctx: CharacterActionContext; campaignId: string; callerId: string; nom: string; prix: PrixDUnSort; rituel?: Rituel | null }): Promise<{ part: boolean; faits: string[] } | { refus: RefusDePayer }> {
   const { ctx, prix } = p;
   const reserve = await reserveDeMagie(supabase, ctx);
   if (prix.effort.geste === "refus") return { refus: "beyond_mastery" };
-  if (!reserve || reserve.reste < prix.points) return { refus: "no_magic_points" };
-  if (prix.points > 0) {
-    await applyRuntimeStateChange(supabase, { entityId: ctx.entityId, campaignId: p.campaignId, patch: { resources: { [reserve.key]: reserve.depenses + prix.points } }, note: `${p.nom} : ${prix.points} point(s) de magie`, actor: "player", actorUserId: p.callerId });
+  const parts = reserve && partager(prix, reserve, p.rituel ?? null);
+  if (!reserve || !parts) return { refus: "no_magic_points" };
+  const [sienne = 0, ...leurs] = parts;
+  if (sienne > 0) {
+    await applyRuntimeStateChange(supabase, { entityId: ctx.entityId, campaignId: p.campaignId, patch: { resources: { [reserve.key]: reserve.depenses + sienne } }, note: `${p.nom} : ${sienne} point(s) de magie`, actor: "player", actorUserId: p.callerId });
   }
-  const faits = [RECETTES_FR.paye(ctx.entityName, p.nom, prix.points, reserve.reste - prix.points)];
+  for (const [i, a] of (p.rituel?.aides ?? []).entries()) {
+    const part = leurs[i] ?? 0;
+    if (part > 0) await applyRuntimeStateChange(supabase, { entityId: a.entityId, campaignId: p.campaignId, patch: { resources: { [a.key]: a.depenses + part } }, note: `Rituel, ${p.nom} : ${part} point(s) de magie`, actor: "player", actorUserId: p.callerId });
+  }
+  const faits = [RECETTES_FR.paye(ctx.entityName, p.nom, sienne, reserve.reste - sienne, prix.points === 0)];
+  if (p.rituel) faits.unshift(RECETTES_FR.rituel(ctx.entityName, p.nom, p.rituel.heures, p.rituel.aides.map((a, i) => ({ nom: a.nom, points: leurs[i] ?? 0 }))));
+  if (ctx.competences?.magie?.lieu?.source) faits.push(RECETTES_FR.source_naturelle);
   let part = true;
   if (prix.effort.geste === "forcer") {
     const jet = await jetDeMagie(supabase, ctx, ctx.competences!.lecteur.fond("will"), prix.effort.dd, `Volonté pour forcer ${p.nom}`);
@@ -162,7 +176,8 @@ export async function payerEnPoints(supabase: TypedClient, p: { ctx: CharacterAc
 /** Payer un sort de la fiche dont on n'a que la clé (Se tenir prêt). Un refus se dit comme un sort qui ne part pas. */
 export async function payerLeSortConnu(supabase: TypedClient, p: { ctx: CharacterActionContext; campaignId: string; callerId: string; cle: string; nom: string }): Promise<{ part: boolean; faits: string[] }> {
   const sort = lireLeSort(p.cle, (await resolveEntryBlocksInRuleset(supabase, p.ctx.rulesetId, p.cle))?.blocksByType);
-  const prix = sort ? prixPour(p.ctx, sort) : null;
-  const paye = prix ? await payerEnPoints(supabase, { ...p, prix }) : ({ refus: "no_magic_points" } as const);
+  const ctx = await surPlace(supabase, p.ctx, { campaignId: p.campaignId });
+  const prix = sort ? prixPour(ctx, sort) : null;
+  const paye = prix ? await payerEnPoints(supabase, { ...p, ctx, prix }) : ({ refus: "no_magic_points" } as const);
   return "refus" in paye ? { part: false, faits: [RECETTES_FR.horsDePortee(p.ctx.entityName, p.nom)] } : paye;
 }

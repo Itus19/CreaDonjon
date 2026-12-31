@@ -95,6 +95,9 @@ import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import { getRuntimeState as getRuntimeStateRow } from "@/src/server/repos/runtimeState";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import { magieDuMonde } from "@/src/core/rules/profil";
+import { ressourceQuiCanalise } from "@/src/core/rules/magie";
+import type { LieuDeMagie } from "@/src/core/rules/lieuxDeMagie";
+import { surPlace } from "@/src/server/services/lieuxDeMagie";
 import { heuresDesRecettes, lireLeSort, nombresDeLaRecette, recetteDuSort, type SortDuRuleset } from "@/src/core/rules/recettes";
 import { getCampaignById, getCampaignTableSettingsRaw, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { lanceurSousSilence } from "@/src/server/services/silenceAuLancer";
@@ -269,7 +272,7 @@ export interface CharacterActionContext {
   /** V4-94 : la clé de règle de son espèce (« gnome »), pour les contagions qui l'épargnent ; absente si l'espèce est libre. */
   speciesKey?: string;
   /** V5-20 : les compétences du ruleset sans classes et leur lecture pour cette entité ; absent avec un ruleset à classes. */
-  competences?: { catalogue: CatalogueDeCompetences; lecteur: LecteurDeCompetences; /** V5-25 : ses dons et ses tares. */ dons: DonsPortes; /** V5-48 : les heures de ses langues, par clé de langue. */ langues?: Record<string, number>; /** V5-32 : la magie vient du monde, elle se paie en points ; et ses heures d'étude, par clé de sort. */ magie?: { recettes: Record<string, number> } };
+  competences?: { catalogue: CatalogueDeCompetences; lecteur: LecteurDeCompetences; /** V5-25 : ses dons et ses tares. */ dons: DonsPortes; /** V5-48 : les heures de ses langues, par clé de langue. */ langues?: Record<string, number>; /** V5-32 : la magie vient du monde, elle se paie en points ; et ses heures d'étude, par clé de sort. */ magie?: { recettes: Record<string, number>; /** V5-36 : le lieu où elle se trouve, une fois lu (`surPlace`) ; `null` : un lieu ordinaire. */ lieu?: LieuDeMagie | null } };
   /** V5-20 : le jour de l'horloge de la scène, en solo : la journée où comptent les heures de pratique. */
   jourDeJeu?: number;
   /** V4-183 : les langues du personnage (clés du SRD : espèce, règle générale, choix), pour l'Influence. */
@@ -978,7 +981,7 @@ export async function rollSpellAttack(
     return { error: "item_not_found" };
   }
   // V5-32 : chaque sort a ses nombres quand la magie vient du monde ; la fiche du sort se lit alors ici aussi.
-  const ctx = lu.competences?.magie ? avecLesNombresDuSort(lu, lireLeSort(params.spellKey, (await resolveEntryBlocksInRuleset(supabase, lu.rulesetId, params.spellKey))?.blocksByType)) : lu;
+  const ctx = lu.competences?.magie ? avecLesNombresDuSort(await surPlace(supabase, lu, { campaignId: params.campaignId }), lireLeSort(params.spellKey, (await resolveEntryBlocksInRuleset(supabase, lu.rulesetId, params.spellKey))?.blocksByType)) : lu;
   const bonusDeBase = params.depuisObjet?.attackBonus ?? ctx.sheet.spellcasting?.attackBonus;
   if (bonusDeBase === undefined) return { error: "not_a_spellcaster" };
 
@@ -1112,7 +1115,7 @@ export async function castSpell(
   const nomAffiche = nomTraduit ?? resolved?.name ?? params.spellKey;
   const casting = resolved ? zSpellCastingBlockData.safeParse(resolved.blocksByType.get("spell_casting")) : null;
   const niveauDuSort = casting?.success ? casting.data.level : params.slotLevel;
-  const ctx = lu.competences?.magie ? avecLesNombresDuSort(lu, lireLeSort(params.spellKey, resolved?.blocksByType)) : lu;
+  const ctx = lu.competences?.magie ? avecLesNombresDuSort(await surPlace(supabase, lu, { campaignId: params.campaignId }), lireLeSort(params.spellKey, resolved?.blocksByType)) : lu;
   // V4-171 — Intervention divine : vérifiée avant tout dé et toute dépense ; le sort part à son niveau, sans emplacement.
   let intervention: { souhait: boolean; usesAvant: number } | null = null;
   if (params.interventionDivine) {
@@ -1732,6 +1735,10 @@ export async function takeShortRest(
       ]),
     ],
   };
+  // V5-36 : sur une source naturelle, un repos court refait la réserve de points entière.
+  const puits = ctx.competences?.magie ? ressourceQuiCanalise(ctx.competences.catalogue, ctx.sheet.resources) : null;
+  const surUneSource = puits !== null && (basePatch.resources?.[puits.key] ?? 0) > 0 && (await surPlace(supabase, ctx, { campaignId: params.campaignId })).competences?.magie?.lieu?.source === true;
+  if (puits && surUneSource) basePatch.resources = { ...basePatch.resources, [puits.key]: 0 };
   // V3.2-218 — Restauration magique : la ressource de la règle (une par repos long) et des emplacements dépensés.
   // V4-167 — Ressourcement (Cercle de la Terre) : la même règle, au niveau de Druide, avec sa propre ressource.
   let slotsRecovered: Record<string, number> | undefined;
@@ -1770,7 +1777,7 @@ export async function takeShortRest(
     entityId: params.entityId,
     campaignId: params.campaignId,
     patch: { ...basePatch, ...triggered.patch },
-    note: restNote(`Repos court : ${hpHealed} PV ${hpHealed > 1 ? "rendus" : "rendu"}${slotsRecovered ? `, emplacements rendus (${Object.entries(slotsRecovered).map(([n, c]) => `${c} emplacement${c > 1 ? "s" : ""} niveau ${n}`).join(", ")})` : ""}${pointsRestaures > 0 ? `, Restauration ensorcelée (${pointsRestaures} point${pointsRestaures > 1 ? "s" : ""} de sorcellerie)` : ""}`, [...triggered.notes, ...refreshNotes(ctx, "short_rest")]),
+    note: restNote(`Repos court : ${hpHealed} PV ${hpHealed > 1 ? "rendus" : "rendu"}${slotsRecovered ? `, emplacements rendus (${Object.entries(slotsRecovered).map(([n, c]) => `${c} emplacement${c > 1 ? "s" : ""} niveau ${n}`).join(", ")})` : ""}${pointsRestaures > 0 ? `, Restauration ensorcelée (${pointsRestaures} point${pointsRestaures > 1 ? "s" : ""} de sorcellerie)` : ""}${surUneSource ? ", la source a rendu ses points de magie" : ""}`, [...triggered.notes, ...refreshNotes(ctx, "short_rest")]),
     sessionId,
     actor: "player",
     actorUserId: params.actorUserId,

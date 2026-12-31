@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { lecteurDeCompetences } from "@/src/core/rules/competences";
 import { zComposition } from "@/src/core/rules/composer";
+import type { LieuDeMagie } from "@/src/core/rules/lieuxDeMagie";
 import { MAGIE_D_ESSAI } from "@/src/core/rules/magieEssai";
 import { heuresPour } from "@/src/core/rules/pratique";
 import { cleDeRecette, prixDuSort } from "@/src/core/rules/recettes";
@@ -16,6 +17,7 @@ vi.mock("server-only", () => ({}));
 let etat: RuntimeState;
 let ctx: CharacterActionContext;
 let des: number[];
+let depenses: [string, number][];
 let ouvert: boolean;
 let combat: boolean;
 let ecrites: ImportRulesetEntryInput[];
@@ -25,8 +27,10 @@ vi.mock("./rng", () => ({ serverRng: { nextInt: (max: number) => Math.min(max, d
 vi.mock("./characterActions", () => ({ resolveCharacterActionContext: async () => ctx, getOrInitializeRuntimeState: async () => ({ state: etat }), recordRoll: async () => undefined }));
 vi.mock("./runtimeState", () => ({
   getEntityRuntimeState: async () => etat,
-  applyRuntimeStateChange: async (_s: unknown, p: { patch: Partial<RuntimeState> }) => void (etat = { ...etat, ...p.patch, resources: { ...etat.resources, ...p.patch.resources } }),
+  applyRuntimeStateChange: async (_s: unknown, p: { entityId: string; patch: Partial<RuntimeState> }) => void (p.patch.resources && depenses.push([p.entityId, p.patch.resources.points!]), etat = { ...etat, ...p.patch, resources: { ...etat.resources, ...p.patch.resources } }),
 }));
+let lieu: LieuDeMagie | null;
+vi.mock("./lieuxDeMagie", () => ({ surPlace: async (_s: unknown, c: CharacterActionContext) => (!c.competences?.magie ? c : { ...c, competences: { ...c.competences!, magie: { ...c.competences!.magie!, lieu } } }) }));
 vi.mock("./pratique", () => ({ apprendre: async () => true }));
 vi.mock("./afflictions", () => ({ MOTEUR_DES_AFFLICTIONS: { appliquer: async () => undefined } }));
 vi.mock("./afflictionsEnBase", () => ({ porteursDeLaCampagne: async () => ({ porteurs: [], combatId: null }), jouerLaConsequence: async (_s: unknown, p: { consequence: (typeof coups)[number] }) => void coups.push(p.consequence) }));
@@ -53,6 +57,8 @@ beforeEach(() => {
   des = [];
   ouvert = true;
   combat = false;
+  lieu = null;
+  depenses = [];
   ecrites = [];
   connus = [];
   coups = [];
@@ -101,6 +107,12 @@ describe("découvrir un sort", () => {
     expect(await chercher()).toMatchObject({ ok: true, trouve: true });
   });
 
+  it("sur une source naturelle, ce qu'elle aurait dû forcer part sans effort (V5-36)", async () => {
+    ctx = fiche({ "c-puits": 5, "i-harm": 3, "e-feu": 3, "c-arcanes": 5 });
+    lieu = { source: true, terre: null };
+    des = [10];
+    expect(await chercher()).toMatchObject({ ok: true, trouve: true });
+  });
   it("un mélange essayé reste connu, même raté", async () => {
     ctx = fiche({ "c-puits": 5, "i-harm": 5, "e-feu": 5, "e-eau": 5 });
     des = [1];
@@ -152,5 +164,20 @@ describe("payer un sort connu", () => {
     // Maîtrisé, le même sort coûte deux points de moins.
     expect(await payer(prixA(5, 180))).toMatchObject({ part: true });
     expect(etat.resources.points).toBe(11);
+  });
+  it("en rituel, les points se partagent et chacun paie sa part", async () => {
+    const prix = prixA(5);
+    const aide = { entityId: "mira", nom: "Mira", key: "points", reste: 2, depenses: 1 };
+    etat = { ...etat, resources: { points: 9 } };
+    const r = await payerEnPoints(supabase, { ctx, campaignId: "camp", callerId: "u", nom: "Boule", prix, rituel: { heures: 1, aides: [aide] } });
+    expect(r).toMatchObject({ part: true });
+    expect("faits" in r && r.faits[0]).toContain("avec Mira (2 points de magie)");
+    expect(depenses).toEqual([["pj", 12], ["mira", 3]]);
+  });
+  it("au-delà des points de tout le monde, personne ne paie", async () => {
+    etat = { ...etat, resources: { points: 10 } };
+    const r = await payerEnPoints(supabase, { ctx, campaignId: "camp", callerId: "u", nom: "Boule", prix: prixA(5), rituel: { heures: 1, aides: [{ entityId: "mira", nom: "Mira", key: "points", reste: 2, depenses: 1 }] } });
+    expect(r).toEqual({ refus: "no_magic_points" });
+    expect(depenses).toEqual([]);
   });
 });

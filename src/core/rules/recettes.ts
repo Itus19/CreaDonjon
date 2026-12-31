@@ -72,10 +72,10 @@ export interface PrixDUnSort {
   skills: string[];
 }
 
-export function prixDuSort(catalogue: CatalogueDeCompetences, l: Pick<LecteurDeCompetences, "propres">, sort: SortDuRuleset, heures: number): PrixDUnSort {
+export function prixDuSort(catalogue: CatalogueDeCompetences, l: Pick<LecteurDeCompetences, "propres">, sort: SortDuRuleset, heures: number, /** V5-36 : ce que le lieu et le rituel ajoutent au plafond. */ renfort = 0): PrixDUnSort {
   const { cost, skills } = recetteDuSort(catalogue, sort);
   const cout = Math.max(1, cost - affinage(cost, heures));
-  return { cout, points: pointsAPayer(cout, skills.map((k) => l.propres[k] ?? 0)), effort: effortDuSort(cout, skills.length > 0 ? plafondDuSort(l, skills) : 0), skills };
+  return { cout, points: pointsAPayer(cout, skills.map((k) => l.propres[k] ?? 0)), effort: effortDuSort(cout, (skills.length > 0 ? plafondDuSort(l, skills) : 0) + renfort), skills };
 }
 
 // --- la découverte ------------------------------------------------------------

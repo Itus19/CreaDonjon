@@ -7,7 +7,9 @@ const points = (n: number): string => `${n} point${n > 1 ? "s" : ""} de magie`;
 const nombre = (h: number): string => String(h).replace(".", ",");
 
 export const RECETTES_FR = {
-  paye: (qui: string, sort: string, n: number, reste: number) => (n > 0 ? `${qui} lance ${sort} : ${points(n)}, il en reste ${reste}.` : `${qui} lance ${sort} sans rien puiser : ce sort lui est devenu naturel.`),
+  paye: (qui: string, sort: string, n: number, reste: number, naturel: boolean) => (!naturel ? `${qui} lance ${sort} : ${points(n)}, il en reste ${reste}.` : `${qui} lance ${sort} sans rien puiser : ce sort lui est devenu naturel.`),
+  rituel: (qui: string, sort: string, heures: number, aides: readonly { nom: string; points: number }[]) => `${qui} mène un rituel de ${heures} heure${heures > 1 ? "s" : ""} pour lancer ${sort}${aides.length > 0 ? `, avec ${aides.map((a) => `${a.nom} (${points(a.points)})`).join(", ")}` : ""}.`,
+  source_naturelle: "La magie sourd de cette terre : elle porte le sort plus haut.",
   force: (qui: string, total: number, dd: number, tenu: boolean) => `${qui} force sa magie : Volonté ${total} contre ${dd}, ${tenu ? "le sort tient" : "le sort se brise et se retourne"}.`,
   decouverte: (qui: string, nom: string, total: number, dd: number, trouve: boolean) => `${qui} cherche ${nom} : Arcanes ${total} contre ${dd}, ${trouve ? "le sort est trouvé" : "le sort échappe et se retourne"}.`,
   perdus: (n: number, reste: number) => (n > 0 ? `${points(n)} ${n > 1 ? "dépensés" : "dépensé"}, il en reste ${reste}.` : "Aucun point dépensé."),

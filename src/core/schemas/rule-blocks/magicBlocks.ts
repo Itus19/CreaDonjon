@@ -28,6 +28,8 @@ export const zMagieDeCompetence = z.discriminatedUnion("kind", [
   zNature.extend({
     kind: z.literal("element"),
     spells: zSorts,
+    /** V5-36 : la terre qui le nourrit : maudite, elle lui donne deux niveaux. */
+    thrives: z.literal("cursed").optional(),
     /** Ce qu'il donne mêlé à un autre ; écrit sur l'un des deux seulement. */
     mixes: z.array(zNature.extend({ with: z.string().min(1).max(120), key: z.string().min(1).max(60), name: z.string().min(1).max(60) })).max(12).optional(),
   }),

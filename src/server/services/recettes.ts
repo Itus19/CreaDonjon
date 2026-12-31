@@ -5,11 +5,13 @@ import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { composer, type Composition, type RefusDeComposer } from "@/src/core/rules/composer";
 import { cleDeRecette, ddDuCout, heuresPourApprendre, prixDuSort } from "@/src/core/rules/recettes";
+import { renfortDuLieu } from "@/src/core/rules/lieuxDeMagie";
 import { RECETTES_FR } from "@/src/i18n/recettesFr";
 import { rulesetOuvertA } from "@/src/server/repos/rules";
 import { listCombatsForCampaign } from "@/src/server/repos/combats";
 import { createBlockWithData, updateBlockContent } from "@/src/server/services/blocks";
 import { getOrInitializeRuntimeState, resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { surPlace } from "@/src/server/services/lieuxDeMagie";
 import { jetDeMagie, pratiquerLaMagie, reserveDeMagie, subirLeContrecoup } from "@/src/server/services/magieDuMonde";
 import { importRulesetEntries } from "@/src/server/services/rules";
 import { applyRuntimeStateChange } from "@/src/server/services/runtimeState";
@@ -51,8 +53,9 @@ export async function savoirLeSort(supabase: TypedClient, ctx: CharacterActionCo
 }
 
 export async function decouvrirUnSort(supabase: TypedClient, p: { entityId: string; campaignId: string; callerId: string; locale: Locale; composition: Composition; nom: string }): Promise<Decouverte> {
-  const ctx = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, p.locale);
-  if (!ctx) return non({ raison: "introuvable" });
+  const lu = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, p.locale);
+  if (!lu) return non({ raison: "introuvable" });
+  const ctx = await surPlace(supabase, lu, { campaignId: p.campaignId });
   if (!ctx.competences?.magie) return non({ raison: "magie_des_regles" });
   const { catalogue, lecteur } = ctx.competences;
 
@@ -60,7 +63,7 @@ export async function decouvrirUnSort(supabase: TypedClient, p: { entityId: stri
   const compose = composer(catalogue, p.composition, p.nom);
   if (!compose.ok) return non({ raison: "composition", refus: compose.refus });
   const { sort } = compose;
-  const prix = prixDuSort(catalogue, lecteur, { cle: "", casting: sort.casting }, 0);
+  const prix = prixDuSort(catalogue, lecteur, { cle: "", casting: sort.casting }, 0, renfortDuLieu(ctx.competences.magie.lieu));
   if (prix.effort.geste === "refus") return non({ raison: "trop_haut", de: prix.effort.de });
   const [reserve, combats, ouvert] = await Promise.all([reserveDeMagie(supabase, ctx), listCombatsForCampaign(supabase, p.campaignId), rulesetOuvertA(supabase, ctx.rulesetId, p.callerId)]);
   // Un sort devenu gratuit pour qui le sait coûte encore ses points à qui le cherche.

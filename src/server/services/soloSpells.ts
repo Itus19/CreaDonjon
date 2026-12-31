@@ -74,7 +74,10 @@ import { readTableSettings } from "@/src/server/services/tableSettings";
 import { payerLancerDObjet, preparerLancerDObjet, refusDObjet, sortsDesObjets, type ItemCastRefusal, type LancerDObjetPrepare } from "@/src/server/services/objetsQuiLancent";
 import { niveauDuLancer, quantiteBornee, SORT_INSCRIT } from "@/src/core/rules/objetQuiLance";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
-import { payerEnPoints, prixPour, refusDePayer, ressourceDeMagie, type RefusDePayer } from "@/src/server/services/magieDuMonde";
+import { aidesDuRituel, surPlace } from "@/src/server/services/lieuxDeMagie";
+import { ressourceQuiCanalise } from "@/src/core/rules/magie";
+import { rituelDemande } from "@/src/core/rules/lieuxDeMagie";
+import { payerEnPoints, prixPour, refusDePayer, type RefusDePayer, type Rituel } from "@/src/server/services/magieDuMonde";
 import { lireLeSort, type PrixDUnSort, type SortDuRuleset } from "@/src/core/rules/recettes";
 import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
@@ -255,7 +258,7 @@ export async function loadSpellBook(
 function pointsDuSort(ctx: CharacterActionContext, sort: SortDuRuleset, resources: Readonly<Record<string, number>>): Pick<SpellOption, "points"> {
   const prix = ctx.sheet.grantedSpells.some((g) => g.key === sort.cle) ? null : prixPour(ctx, sort);
   if (!prix) return {};
-  const r = ressourceDeMagie(ctx);
+  const r = ressourceQuiCanalise(ctx.competences?.catalogue ?? [], ctx.sheet.resources);
   const { effort } = prix;
   return { points: { cout: prix.points, reste: r ? Math.max(0, r.max - (resources[r.key] ?? 0)) : 0, ...(effort.geste === "forcer" ? { force: effort.dd } : effort.geste === "refus" ? { hors: effort.de } : {}) } };
 }
@@ -543,11 +546,15 @@ async function issuesImposeesEnSolo(
  * concentration (`castSpell`). Les effets sur la cible (dégâts, soins, états)
  * partent dans la boucle du tour, comme ceux d'une arme.
  */
-/** V5-32 — le prix de ce sort pour cette personne, et sa fiche aux nombres du sort ; `null` : il ne se paie pas en points. */
-async function lirePrix(supabase: TypedClient, ctx: CharacterActionContext, cle: string): Promise<{ ctx: CharacterActionContext; prix: PrixDUnSort } | null> {
+/** V5-32 — le prix de ce sort pour cette personne, là où elle est (V5-36), et sa fiche aux nombres du sort ; `null` : il ne se paie pas en points. */
+async function lirePrix(supabase: TypedClient, p: { ctx: CharacterActionContext; campaignId: string; texte: string }, cle: string): Promise<{ ctx: CharacterActionContext; prix: PrixDUnSort; rituel: Rituel | null } | null> {
+  const ctx = await surPlace(supabase, p.ctx, { campaignId: p.campaignId });
+  // V5-36 : « en rituel » — des heures, et les points de qui prête la main.
+  const demande = rituelDemande(p.texte);
+  const rituel = demande ? { ...demande, aides: await aidesDuRituel(supabase, ctx, p) } : null;
   const sort = lireLeSort(cle, (await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, cle))?.blocksByType);
-  const prix = sort ? prixPour(ctx, sort) : null;
-  return sort && prix ? { ctx: avecLesNombresDuSort(ctx, sort), prix } : null;
+  const prix = sort ? prixPour(ctx, sort, rituel) : null;
+  return sort && prix ? { ctx: avecLesNombresDuSort(ctx, sort), prix, rituel } : null;
 }
 
 export async function castSoloSpell(
@@ -577,7 +584,7 @@ export async function castSoloSpell(
   const { choice } = params;
   const option = params.spells.find((s) => s.key === choice.actionId);
   // V5-32 : quand la magie vient du monde, un sort connu se paie en points et porte ses propres nombres.
-  const enPoints = option?.points && params.campaignId ? await lirePrix(supabase, params.ctx, option.key) : null;
+  const enPoints = option?.points && params.campaignId ? await lirePrix(supabase, { ctx: params.ctx, campaignId: params.campaignId, texte: params.dejaPaye ? "" : (params.text ?? "") }, option.key) : null;
   const ctx = enPoints?.ctx ?? params.ctx;
   const who = ctx.entityName;
   // V4-59 (ADR 0157) : un sort lancé depuis un objet se joue sous la clé de sa fiche ; l'objet paie à la place de l'emplacement.
@@ -630,7 +637,7 @@ export async function castSoloSpell(
   const veutEmplacement = emplacementDemande(params.text ?? "");
   const gratuitPossible = spell.freeCast !== undefined && slotLevel === spell.level && (spell.freeCast === "at_will" || !veutEmplacement);
   if (enPoints && params.dejaPaye !== true) {
-    const refus = ctx.sheet.armureSansFormation ? "armor_untrained" : await refusDePayer(supabase, ctx, enPoints.prix);
+    const refus = ctx.sheet.armureSansFormation ? "armor_untrained" : await refusDePayer(supabase, ctx, enPoints.prix, enPoints.rituel);
     if (refus) return { error: refus };
   }
   if (!rituel && !intervention && !psionique && enPoints === null && params.dejaPaye !== true && objet === null && !gratuitPossible) {
@@ -653,7 +660,7 @@ export async function castSoloSpell(
   if (spell.genre === "attack" && !ctx.sheet.spellcasting && objet?.attackBonus === undefined) return { error: "not_a_spellcaster" };
   // V3.2-97 : une minute d'incantation ne tient pas dans un round de six secondes.
   const running = params.campaignId ? ((await listCombatsForCampaign(supabase, params.campaignId)).find((c) => c.status === "running") ?? null) : null;
-  if ((spell.cost === "long" || rituel) && running) return { error: "spell_too_long_for_combat" };
+  if ((spell.cost === "long" || rituel || enPoints?.rituel) && running) return { error: "spell_too_long_for_combat" };
 
   const runtimeBefore = params.campaignId ? ((await getRuntimeState(supabase, ctx.entityId, params.campaignId))?.state ?? null) : null;
 
@@ -835,7 +842,7 @@ export async function castSoloSpell(
 
   // V5-32 : les points partent quand le sort part vraiment ; un sort forcé peut encore se briser et se retourner.
   if (enPoints && params.campaignId && params.dejaPaye !== true) {
-    const paye = await payerEnPoints(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, nom: spell.label, prix: enPoints.prix });
+    const paye = await payerEnPoints(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, nom: spell.label, prix: enPoints.prix, rituel: enPoints.rituel });
     if ("refus" in paye) return { error: paye.refus };
     facts.push(...paye.faits);
     if (!paye.part) {
@@ -883,7 +890,7 @@ export async function castSoloSpell(
     facts.push(`${who} lance ${spell.label} par ${prixPsi} point${prixPsi > 1 ? "s" : ""} de sorcellerie, sans emplacement${psionique.sansComposantes ? " ni composante verbale ou somatique" : ""}.`);
   }
   const appuye = sortAppuye(ctx.sheet.halfDamageOnSpellMiss, spell.level);
-  const minutes = castingMinutes(spell.castingTime ?? { unit: "action", amount: 1 }, rituel);
+  const minutes = castingMinutes(spell.castingTime ?? { unit: "action", amount: 1 }, rituel) + (enPoints?.rituel ? enPoints.rituel.heures * 60 : 0);
   if (rituel) facts.push(`${who} lance ${spell.label} en rituel : aucun emplacement, ${minutes} minutes d'incantation.`);
   const detail: Record<string, unknown> = {
     spell: {

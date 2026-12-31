@@ -311,6 +311,8 @@ Un sort à 1 point est **gratuit** quand ses deux compétences atteignent 5.
 
 **Les lieux** : une source naturelle refait la réserve au repos court et donne +2 au plafond sur place ; une terre sacrée refait la Faveur ; une terre maudite donne +2 à l'Ombre et aggrave les contrecoups.
 
+**Dans le code** (V5-36, `src/core/rules/lieuxDeMagie.ts`) : seule compte la contrée où l'on se trouve. L'élément que nourrit une terre maudite est écrit sur sa fiche (`thrives`) ; le dépassement lu par le contrecoup y monte de 2 *(chiffre maison)*. Un rituel dure de une à vingt-quatre heures ; un doublement entamé ne compte pas, et les points se paient à parts égales.
+
 ## 8. Les réglages au début de partie
 
 Ils s'inscrivent au **registre** de V4-417, dans les domaines de `specs/debut-de-partie.md`. Aucun écran à part.
