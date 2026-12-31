@@ -5,8 +5,12 @@ import { lireLInscription, type InscriptionVue } from "@/src/core/rules/inscript
 import type { LangueEcrite } from "@/src/core/rules/etudesEtat";
 import type { CompetenceDEnigme, EtatDeMecanisme, FamilleDOffrande, Mecanisme, Solution } from "@/src/core/rules/mecanismes";
 import type { Motif } from "@/src/core/worldgen/culture/peuple";
-import type { AutreChemin, Enigme, FaitDEnigme, FeteDuFeu } from "@/src/core/worldgen/history/donjons/enigmes";
-import { deNom } from "@/src/core/worldgen/history/lieuxAventure";
+import { enigmeDuNiveau, type AutreChemin, type Enigme, type FaitDEnigme, type FeteDuFeu } from "@/src/core/worldgen/history/donjons/enigmes";
+import { niveauDe, type SourcesDuNiveau } from "@/src/core/worldgen/history/donjons/niveau";
+import { profondeurDe } from "@/src/core/worldgen/history/donjons/profondeur";
+import { deNom, type LieuDAventure } from "@/src/core/worldgen/history/lieuxAventure";
+import type { AbstractWorld } from "@/src/core/worldgen/world";
+import { etatDuResume } from "@/src/core/schemas/blocks/historySummary";
 
 /**
  * V4-358 (`specs/histoire-du-monde.md` §32.5) — une énigme en phrases.
@@ -58,6 +62,8 @@ function enonce(e: Enigme): string {
       return "Allume les feux que nous fêtons, eux seuls, et tourne leur lumière vers notre signe.";
     case "motifs":
       return e.mecanisme === "offering" ? "Dépose ce qui porte notre signe." : "Que chaque roue montre le nôtre.";
+    case "written":
+      return f.question;
   }
 }
 
@@ -100,6 +106,8 @@ export function faitEnMots(f: FaitDEnigme): string {
       return { founding: `${f.sujet.nom} a été fondée en ${an(f.annee)}.`, taken: `${f.sujet.nom} a changé de maître pour la dernière fois en ${an(f.annee)}.`, emptied: `Les dernières personnes ont quitté ${f.sujet.nom} en ${an(f.annee)}.` }[f.quoi];
     case "motifs":
       return `Les signes du peuple ${deNom(f.peuple.nom)} : ${enListe(f.motifs.map((m) => MOTIF_FR[m]))}.`;
+    case "written":
+      return `La réponse était : ${f.reponse}.`;
     case "feasts":
       return `Le peuple ${deNom(f.peuple.nom)} fête ${enListe(f.fetes.map((x) => FEU_FR[x].replace(/^le feu /, "").replace(/^des /, "les ").replace(/^du /, "le ").replace(/^de la /, "la ")))} ; son premier signe est ${MOTIF_FR[f.motifs[0]!]}.`;
   }
@@ -134,6 +142,22 @@ export function reponseEnMots(e: Pick<Enigme, "fait" | "choix">, s: Solution, no
 
 /** Ce qu'on raconte de travers, au village : la réponse d'à côté. Seulement quand le fait est vieux (`legende`). */
 export const rumeurDeLEnigme = (e: Enigme, nomDEtat: NomDEtat): string | null => (e.legende ? `On raconte que ce qui ouvre, là-dessous, c'est ${reponseEnMots(e, e.leurre, nomDEtat)}.` : null);
+/** Un monde sans énigme ni profondeur n'a pas de légende à raconter : rien à tirer. */
+export const aDesEnigmes = (w: Pick<AbstractWorld, "enigmes" | "profondeur">): boolean => (w.enigmes ?? "aucune") !== "aucune" && (w.profondeur ?? "plats") !== "plats";
+/** V4-359 — ce que les gens d'à côté racontent de travers sur la première porte d'un lieu profond (§32.5) ; `null` : rien. */
+export function legendeDuLieu(lieu: LieuDAventure, sources: SourcesDuNiveau): string | null {
+  const { world, resume } = sources;
+  const nomDEtat = (id: string): string | null => {
+    const e = resume.states.find((x) => x[0] === id);
+    return e ? etatDuResume(e).name : null;
+  };
+  const profondeur = profondeurDe(lieu, world, resume);
+  for (let rang = 1; profondeur > 1 && rang <= profondeur; rang++) {
+    const enigme = enigmeDuNiveau(lieu, niveauDe(lieu, rang, sources)!, sources);
+    if (enigme) return rumeurDeLEnigme(enigme, nomDEtat);
+  }
+  return null;
+}
 /** Ce que le lieu répond à la légende, gravé à côté du mécanisme. */
 const dementi = (e: Enigme, nomDEtat: NomDEtat): string => `Qu'on n'écoute pas les chansons : ce n'est pas ${reponseEnMots(e, e.leurre, nomDEtat)}.`;
 
@@ -183,6 +207,8 @@ function ouChercher(f: FaitDEnigme): string {
       return `à l'histoire ${deNom(f.sujet.nom)}`;
     case "motifs":
       return `aux signes que portent les villes du peuple ${deNom(f.peuple.nom)}`;
+    case "written":
+      return "à un mot, et à lui seul";
     case "feasts":
       return `à ce que fête le peuple ${deNom(f.peuple.nom)}, et à son signe`;
   }

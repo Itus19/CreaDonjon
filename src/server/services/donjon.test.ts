@@ -99,6 +99,7 @@ vi.mock("@/src/server/services/entities", () => ({
       return { id, name: i.name };
     }),
 }));
+vi.mock("@/src/server/services/etudes", () => ({ litIci: () => () => true }));
 vi.mock("@/src/server/services/facetDiscoveries", () => ({ nameInventoryItems: async (_s: unknown, p: { items: { id: string; label?: string }[] }) => p.items.map((i) => ({ id: i.id, name: i.label ?? i.id })) }));
 vi.mock("@/src/server/services/inventoryActions", () => ({
   applyTrade: async (_s: unknown, p: { trade: { give: unknown[]; receive: typeof base.recu } }) => {
@@ -136,6 +137,7 @@ vi.mock("@/src/server/services/pieges", () => ({ frapperAvecLePiege: async () =>
 vi.mock("@/src/server/services/rules", () => ({ listRuleEntryBlocksByKeys: async (_s: unknown, _w: string, cles: string[]) => Object.fromEntries(cles.map((k) => [k, [{ blockType: "gear", data: { cost: { value: 5, unit: "gp" } } }]])) }));
 
 const { apresLeCombatDuDonjon, arriverDansUnLieu, tourDansLeDonjon } = await import("./donjon");
+const { lireLeDonjon } = await import("./vueDuDonjon");
 const supabase = {} as SupabaseClient<Database>;
 
 const monde = { ...profond, enigmes: "nombreuses" as const };
@@ -450,5 +452,80 @@ describe("la porte, l'énigme et ce qu'elle garde (V4-359)", () => {
       }
     }
     expect.unreachable("aucun trésor en vue dans les lieux d'essai");
+  });
+});
+
+describe("ce que l'onglet Plan en montre (V4-359)", () => {
+  const fiche = { worldId: "w", characterData: { classes: [{ level: 3 }] }, sheet: { passives: { perception: { value: 12 } }, light: null, encumbrance: { carried: 44, capacity: 220 } }, activeEffects: [], inventoryData: { items: [{ id: "r", qty: 3, label: "Rations" }] } } as never;
+  const vue = () => lireLeDonjon(supabase, { campaignId: "c", userId: "u", pcId: "pj", scene: base.scene!, fiche });
+
+  it("hors d'un lieu profond, rien, et aucune lecture", async () => {
+    expect(await vue()).toBeNull();
+    expect(base.lectures).toBe(0);
+  });
+
+  it("un niveau de plus à la descente, sans jamais nommer ce qu'on n'a pas vu ni dire combien il en reste", async () => {
+    const n = niveau(facile, 1);
+    await arriver();
+    const entree = (await vue())!;
+    expect(entree.niveaux.map((x) => x.etat)).toEqual(["here"]);
+    expect(entree.usure).toEqual(["Aucune lumière portée", "Rations : 3", "Sac : 20 kg sur 100"]);
+    const voisines = new Set([0, ...n.liens.filter((l) => l.acces === "open" && l.salles.includes(0)).flatMap((l) => l.salles)]);
+    noms(n).forEach((nom, k) => void (!voisines.has(k) && expect(entree.gestes.some((g) => g.libelle.startsWith(nom) && g.libelle.length <= nom.length + 13)).toBe(false)));
+    await aller(n, n.descentes.find((d) => d.acces === "open" && route(n, d.salle))!.salle);
+    expect((await vue())!.niveaux.map((x) => x.etat)).toEqual(["here", "unknown"]);
+    await tour("Je descends");
+    const bas = (await vue())!;
+    expect(bas.niveaux.map((x) => x.etat).slice(0, 2)).toEqual(["seen", "here"]);
+    expect(bas.gestes.map((g) => g.libelle)).toContain("Remonter");
+    base.scene = { ...base.scene!, activeCombatId: "combat" };
+    expect((await vue())!.gestes).toEqual([]);
+  });
+
+  it("devant un mécanisme, il se montre sans sa réponse", async () => {
+    const devant = deux.find((l) => {
+      const n = niveau(l, 1);
+      const e = enigmeDuNiveau(l, n, { world: monde, resume });
+      return e !== null && route(n, n.salles.findIndex((x) => x.id === e.salle)) !== null;
+    })!;
+    poser(devant);
+    const n = niveau(devant, 1);
+    const e = enigmeDuNiveau(devant, n, { world: monde, resume })!;
+    await arriver();
+    expect((await vue())!.enigme === null || n.salles[0]!.id === e.salle).toBe(true);
+    await aller(n, n.salles.findIndex((x) => x.id === e.salle));
+    const m = (await vue())!.enigme!;
+    expect(m.mecanisme).toBe(e.mecanisme);
+    for (const cle of ["solution", "leurre", "fait", "piege", "salle", "porte"]) expect(Object.keys(m)).not.toContain(cle);
+  });
+});
+
+describe("la main du MJ sur le lieu (V4-359)", () => {
+  const donjon = (data: object) => void base.blocs.push({ id: "donjon", entity_id: "lieu", block_type: "dungeon", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, display_order: 3, data: { __v: 1, depth: null, bottom: null, doors: [], ...data } });
+
+  it("un seul niveau voulu : le lieu s'ouvre comme avant", async () => {
+    donjon({ depth: 1 });
+    expect((await arriver()).faits).toEqual(["comme avant"]);
+  });
+  it("une profondeur voulue dans un monde plat : on descend, et la porte porte sa question", async () => {
+    const plat = { ...monde, profondeur: "plats", enigmes: "aucune" };
+    const accessible = (l: typeof lieu) => route(niveau(l, 1), niveau(l, 1).salles.findIndex((x) => x.role === "trial")) !== null;
+    const choisie = deux.find(accessible)!;
+    poser(choisie, plat);
+    donjon({ depth: 3, doors: [{ level: 1, question: "Qui dort ici ?", answers: ["Anselme"] }] });
+    const n = niveau(choisie, 1);
+    await arriver();
+    expect(base.scene!.niveau).toMatchObject({ rang: 1 });
+    const epreuve = n.salles.findIndex((x) => x.role === "trial");
+    await aller(n, epreuve);
+    expect(JSON.stringify(base.blocs.filter((b) => b.block_type === "text"))).toContain("Qui dort ici ?");
+    const r = await tour("Je dis à la porte : « Anselme ».");
+    expect(r!.faits).toContain("La réponse était : Anselme.");
+  });
+  it("un bloc illisible n'empêche pas d'entrer", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    donjon({ depth: "beaucoup" });
+    await arriver();
+    expect(base.scene!.niveau).toMatchObject({ rang: 1 });
   });
 });

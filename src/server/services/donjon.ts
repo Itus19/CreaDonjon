@@ -25,6 +25,7 @@ import type { EncounterBudgetRow } from "@/src/core/rules/encounter";
 import { creaturesDuGroupe, pense } from "@/src/core/worldgen/history/donjons/danger";
 import { estLaPorte, SORTS_DE_PASSAGE } from "@/src/core/worldgen/history/donjons/enigmes";
 import { caches, chemin, descentesConnues, entreeAPortee, estUnPas, lireLePas, portesFermees } from "@/src/core/worldgen/history/donjons/marche";
+import { avecLaMainDuMj } from "@/src/core/worldgen/history/donjons/mainDuMj";
 import type { Lien } from "@/src/core/worldgen/history/donjons/niveau";
 import { profondeurDe } from "@/src/core/worldgen/history/donjons/profondeur";
 import { alentourDe, passagesDesCompagnies } from "@/src/core/worldgen/history/donjons/retour";
@@ -47,6 +48,7 @@ import type { CharacterActionContext } from "@/src/server/services/characterActi
 import { totalDuTest } from "@/src/server/services/checkClues";
 import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
 import { faireSurgirLaRencontre, ouvrirLeCombat } from "@/src/server/services/embuscade";
+import { litIci } from "@/src/server/services/etudes";
 import { getEncounterBudgetTableForRuleset } from "@/src/server/services/encounters";
 import { createImportedEntities } from "@/src/server/services/entities";
 import { nameInventoryItems } from "@/src/server/services/facetDiscoveries";
@@ -101,7 +103,7 @@ export interface TourDeDonjon {
   combat: boolean;
 }
 
-interface Ouvert {
+export interface Ouvert {
   carte: Carte;
   resume: HistorySummary;
   lieu: LieuDAventure;
@@ -111,6 +113,18 @@ interface Ouvert {
   fiches: Awaited<ReturnType<typeof fichesDeLaPartie>>;
   table: readonly EncounterBudgetRow[] | null;
 }
+
+/** Ce qu'un lieu d'aventure doit savoir de qui y entre. */
+export const quiDescend = (params: { campaignId: string; callerId: string; entityId: string; locale: Locale }, ctx: CharacterActionContext, scene: SceneState): QuiDescend => ({
+  worldId: ctx.worldId,
+  campaignId: params.campaignId,
+  callerId: params.callerId,
+  pcEntityId: params.entityId,
+  locale: params.locale,
+  pcLevel: Math.max(1, ctx.characterData.classes.reduce((n, c) => n + c.level, 0)),
+  perceptionPassive: ctx.sheet.passives.perception.value,
+  saitLire: litIci(scene, params.entityId, ctx),
+});
 
 const pageDuNiveau = (carte: Carte, lieu: LieuDAventure, rang: number): string | null =>
   rang === 1 ? pageConnue(carte.map, lieu) : (carte.map.placePages?.find((x) => x.placeId === `${lieu.id}#${rang}`)?.entity.id ?? null);
@@ -128,13 +142,14 @@ function niveauxDuGroupe(scene: SceneState, p: Pick<QuiDescend, "pcEntityId" | "
 const graineDuGroupe = (o: { carte: Carte; lieu: LieuDAventure }, g: Pick<GroupeEnVie, "id">): number => deriveSeed(o.carte.map.world.seed, "donjon:creatures", o.lieu.id, g.id);
 
 /** Le niveau tel qu'il est ce jour-là. Deux passes : la première dit le danger, d'où viennent les créatures ; la seconde sait alors qui pense. */
-async function ouvrirLeNiveau(supabase: TypedClient, p: QuiDescend, scene: SceneState, ici: NiveauCourant, carteLue?: Carte): Promise<Ouvert | null> {
+export async function ouvrirLeNiveau(supabase: TypedClient, p: QuiDescend, scene: SceneState, ici: NiveauCourant, carteLue?: Carte): Promise<Ouvert | null> {
   const [carte, menaces, fiches, campagne] = await Promise.all([carteLue ?? lireLaCarte(supabase, p.worldId), lireLesMenaces(supabase, p.worldId), fichesDeLaPartie(supabase, p.campaignId), getCampaign(supabase, p.campaignId)]);
   const resume = carte?.map.history;
-  const lieu = lieuxDuResume(resume).find((l) => l.id === ici.lieuId);
-  if (!carte || !resume || !lieu) return null;
+  const tire = lieuxDuResume(resume).find((l) => l.id === ici.lieuId);
+  if (!carte || !resume || !tire) return null;
+  const page = pageConnue(carte.map, tire);
+  const lieu = page ? avecLaMainDuMj(tire, await listBlocksByTypesForEntities(supabase, [page], ["dungeon"])) : tire;
   const table = campagne ? ((await getEncounterBudgetTableForRuleset(supabase, campagne.rulesetId))?.rows ?? null) : null;
-  const page = pageConnue(carte.map, lieu);
   const commun = {
     lieu, rang: ici.rang, world: carte.map.world, resume,
     ecarts: ecartsDe(scene.donjons, ici.lieuId, ici.rang),
@@ -168,7 +183,7 @@ const sansPorte = (s: SceneState): SceneState => {
 const garder = (s: SceneState, ici: NiveauCourant, ecarts: readonly Ecart[]): SceneState => ({ ...s, donjons: ecarts.reduce((d, e) => garderLEcart(d, ici.lieuId, ici.rang, e) ?? d, s.donjons) });
 
 /** Le rang de la salle où l'on se tient ; `null` : devant l'entrée du lieu. */
-const salleIci = (o: Pick<Ouvert, "salles">, scene: SceneState): number | null => {
+export const salleIci = (o: Pick<Ouvert, "salles">, scene: SceneState): number | null => {
   const k = o.salles.findIndex((r) => r.name === pieceCourante(scene));
   return k < 0 ? null : k;
 };
@@ -187,11 +202,12 @@ const texte = (id: string, lignes: readonly string[]): TextBlockData => ({
  * toujours fait.
  */
 export async function arriverDansUnLieu(supabase: TypedClient, p: QuiDescend & { locationId: string }): Promise<Awaited<ReturnType<typeof entrerDansLeLieu>>> {
-  const blocs = await listBlocksByTypesForEntities(supabase, [p.locationId], ["infobox", "rooms"]);
+  const blocs = await listBlocksByTypesForEntities(supabase, [p.locationId], ["infobox", "rooms", "dungeon"]);
   if (!estUnLieu(blocs) || !(await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.callerId }))) return RIEN;
   const carte = await lireLaCarte(supabase, p.worldId);
   const resume = carte?.map.history;
-  const lieu = carte && lieuxDuResume(resume).find((l) => pageConnue(carte.map, l) === p.locationId);
+  const tire = carte && lieuxDuResume(resume).find((l) => pageConnue(carte.map, l) === p.locationId);
+  const lieu = tire && avecLaMainDuMj(tire, blocs);
   if (!carte || !resume || !lieu || profondeurDe(lieu, carte.map.world, resume) === 1) return entrerDansLeLieu(supabase, p);
 
   const faits: string[] = [];
@@ -329,7 +345,7 @@ async function ecrireLaPorte(supabase: TypedClient, p: QuiDescend, o: Ouvert, li
 const siens = (i: InventoryItem): string => ("label" in i ? i.label : "");
 
 /** Ce que voit de l'énigme qui se tient devant ; `null` : il n'y en a pas ici. */
-function vueDIci(p: Pick<QuiDescend, "saitLire">, o: Ouvert, scene: SceneState, items: readonly InventoryItem[]): VueDEnigme | null {
+export function vueDIci(p: Pick<QuiDescend, "saitLire">, o: Ouvert, scene: SceneState, items: readonly InventoryItem[]): VueDEnigme | null {
   const { enigme } = o.vivant;
   if (!enigme) return null;
   const ecarts = ecartsDe(scene.donjons, o.ici.lieuId, o.ici.rang);
@@ -357,7 +373,7 @@ const lignesDeLaPorte = (v: VueDEnigme): string[] => [
 /** Le groupe qui tient cette salle, s'il est encore en vie. */
 const groupeDe = (o: Ouvert, k: number): GroupeEnVie | null => o.vivant.groupes.find((g) => g.salle === o.vivant.niveau.salles[k]!.id) ?? null;
 const enTreve = (o: Ouvert, scene: SceneState, g: GroupeEnVie): boolean => rencontresDe(scene.donjons, o.ici.lieuId, o.ici.rang)[g.id]?.truce === true;
-const visiteesDe = (o: Ouvert, scene: SceneState): ReadonlySet<string> => sallesVisitees(scene.donjons, o.ici.lieuId, o.ici.rang);
+export const visiteesDe = (o: Ouvert, scene: SceneState): ReadonlySet<string> => sallesVisitees(scene.donjons, o.ici.lieuId, o.ici.rang);
 
 /** On entre dans une salle : la scène y est, la page la dit, ce qu'on y voit se dit, et ce qui la tient réagit. */
 async function entrerDansLaSalle(supabase: TypedClient, p: QuiDescend, o: Ouvert, k: number): Promise<{ faits: string[]; combat: boolean }> {

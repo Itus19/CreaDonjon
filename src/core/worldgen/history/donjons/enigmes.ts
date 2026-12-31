@@ -11,6 +11,7 @@ import { langueDuLieu } from "../livresAnciens";
 import type { LieuDAventure } from "../lieuxAventure";
 import { peupleDuLieu, piegesDuGenre } from "../pagesDesLieux";
 import type { Besoin, Groupe } from "./ecologie";
+import type { MainDuMj } from "../../../schemas/blocks/dungeon";
 import type { Niveau, SourcesDuNiveau } from "./niveau";
 
 /**
@@ -52,7 +53,9 @@ export type FaitDEnigme =
   /** `emptied` : l'année où ce lieu s'est vidé, `factId` le fait de la frise. */
   | { genre: "year"; quoi: "founding" | "taken" | "emptied"; sujet: Nomme; annee: number; factId?: string }
   | { genre: "motifs"; peuple: Nomme; motifs: Motif[] }
-  | { genre: "feasts"; peuple: Nomme; fetes: FeteDuFeu[]; motifs: Motif[] };
+  | { genre: "feasts"; peuple: Nomme; fetes: FeteDuFeu[]; motifs: Motif[] }
+  /** V4-359 : la question du MJ, et sa réponse. */
+  | { genre: "written"; question: string; reponse: string };
 
 export interface Enigme {
   /** La salle du mécanisme. */
@@ -302,8 +305,16 @@ function motsQuiPassent(nom: string): string[] {
 
 /** L'année du fait, quand il en a une que les gens peuvent déformer. */
 export function anneeDuFaitDEnigme(f: FaitDEnigme): number | null {
-  if (f.genre === "motifs" || f.genre === "feasts" || f.genre === "count") return null;
+  if (f.genre === "motifs" || f.genre === "feasts" || f.genre === "count" || f.genre === "written") return null;
   return "suite" in f ? f.suite.at(-1)!.annee : f.annee;
+}
+
+/** V4-359 : la porte que le MJ a écrite est un mot de passe ; un nom du même monde, qui ne passe pas, sert d'autre réponse au second indice. */
+function reponseDuMj(p: MainDuMj["doors"][number], lieu: LieuDAventure, { world, resume }: SourcesDuNiveau, rng: SeededRng): Tiree {
+  const words = [...new Set(p.answers.map(motSimple))];
+  const noms = [...world.sites.map((s) => s.name), ...resume.states.map((e) => etatDuResume(e).name)].filter((n) => !words.includes(motSimple(n)));
+  const faux = noms.length > 0 ? tirer(rng, noms) : lieu.name;
+  return { fait: { genre: "written", question: p.question, reponse: p.answers[0]! }, choix: { of: "password" }, solution: { of: "password", name: p.answers[0]!, words }, leurre: { of: "password", name: faux, words: [motSimple(faux)] } };
 }
 
 /** Une énigme à ce niveau ? Au réglage « quelques », un sur trois. */
@@ -318,7 +329,8 @@ function enAUne(world: SourcesDuNiveau["world"], lieu: LieuDAventure, rang: numb
  */
 export function enigmeDuNiveau(lieu: LieuDAventure, niveau: Niveau, sources: SourcesDuNiveau): Enigme | null {
   const { world, resume } = sources;
-  if (!enAUne(world, lieu, niveau.rang)) return null;
+  const duMj = lieu.main?.doors.find((d) => d.level === niveau.rang);
+  if (!duMj && !enAUne(world, lieu, niveau.rang)) return null;
   const prise = niveau.salles.findIndex((s) => s.role === "reward");
   const epreuve = niveau.salles.find((s) => s.role === "trial");
   const lien = niveau.liens.find((l) => l.acces === "closed" && l.salles.includes(prise));
@@ -327,7 +339,7 @@ export function enigmeDuNiveau(lieu: LieuDAventure, niveau: Niveau, sources: Sou
   const rng = new SeededRng(deriveSeed(world.seed, "donjon:enigme", lieu.id, niveau.rang, "salle"));
   // Un même lieu ne pose pas deux fois la même question : chaque niveau prend le mécanisme suivant.
   const ordre = melanger(new SeededRng(deriveSeed(world.seed, "donjon:enigme", lieu.id)), MECANISMES);
-  const possibles = ordre.flatMap((m) => {
+  const possibles = duMj ? [{ mecanisme: "password" as const, ...reponseDuMj(duMj, lieu, sources, rng) }] : ordre.flatMap((m) => {
     const t = solutionDe(lieu, niveau.rang, m, sources);
     return t ? [{ mecanisme: m, ...t }] : [];
   });

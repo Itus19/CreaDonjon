@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import Choix from "./Choix";
+import ReglagesDesDonjons from "./ReglagesDesDonjons";
 import { CRANS_DE_LANGUES } from "@/src/core/worldgen/parlers";
 import { CRANS_DES_RITES } from "@/src/core/worldgen/parente";
 import { CRANS_DE_PERSONNES } from "@/src/core/worldgen/sieges";
@@ -40,6 +41,7 @@ export default function ReglagesDuMonde({ valeurs, onChange, occupe }: { valeurs
       {v.guilde !== "none" && v.guilde !== "mercenary" && (
         <Choix libelle={t("rangs.titre")} options={JEUX_DE_RANGS.map((x) => ({ valeur: x, texte: t(`rangs.${x}`) }))} actuelle={v.rangs} aide={t(`rangs.${v.rangs}Aide`)} occupe={occupe} onChange={(rangs) => onChange({ rangs })} />
       )}
+      <ReglagesDesDonjons valeurs={valeurs} occupe={occupe} onChange={onChange} />
     </>
   );
 }

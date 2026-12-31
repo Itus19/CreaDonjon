@@ -146,7 +146,7 @@ import { frapperLePanVise, lirePanVise } from "@/src/server/services/pansDeMur";
 import { niveauIci, type NiveauCourant } from "@/src/core/rules/donjonsEtat";
 import { estUnPas } from "@/src/core/worldgen/history/donjons/marche";
 import { EN_JEU_FR } from "@/src/i18n/donjonsFr";
-import { arriverDansUnLieu, toucheLeNiveau, tourDansLeDonjon, type QuiDescend, type TourDeDonjon } from "@/src/server/services/donjon";
+import { arriverDansUnLieu, toucheLeNiveau, tourDansLeDonjon, quiDescend, type TourDeDonjon } from "@/src/server/services/donjon";
 import { defendreLaSource, faireSurgirLaMenace } from "@/src/server/services/rencontresDeMenace";
 import { faireVivreLesIntrigues, weekOfDay } from "@/src/server/services/intrigues";
 import { faireVivreLAnneeDeJeu } from "@/src/server/services/mondeApresLePresent";
@@ -166,7 +166,7 @@ import { repondreDeSesGens } from "@/src/server/services/emploi";
 import { repondreDeSesBiens } from "@/src/server/services/biens";
 import { repondreAuCredit, vivreSesPrets } from "@/src/server/services/credit";
 import { vivreDeSesFonctions } from "@/src/server/services/fonctions";
-import { litIci, repondreSurLeSavoir, vivreDeSesEtudes } from "@/src/server/services/etudes";
+import { repondreSurLeSavoir, vivreDeSesEtudes } from "@/src/server/services/etudes";
 import { repondreAuTravail, vivreDeSonTravail } from "@/src/server/services/metier";
 import { repondrePourLaMaison, vivreEnMaison } from "@/src/server/services/maisonDuPersonnage";
 import { repondrePourLeLogis } from "@/src/server/services/logement";
@@ -793,18 +793,6 @@ async function attaqueEncorePossible(
   });
   return null;
 }
-
-/** V4-359 : ce qu'un lieu d'aventure doit savoir de qui y entre. */
-const quiDescend = (params: { campaignId: string; callerId: string; entityId: string; locale: Locale }, ctx: CharacterActionContext, scene: SceneState): QuiDescend => ({
-  worldId: ctx.worldId,
-  campaignId: params.campaignId,
-  callerId: params.callerId,
-  pcEntityId: params.entityId,
-  locale: params.locale,
-  pcLevel: Math.max(1, ctx.characterData.classes.reduce((n, c) => n + c.level, 0)),
-  perceptionPassive: ctx.sheet.passives.perception.value,
-  saitLire: litIci(scene, params.entityId, ctx),
-});
 
 /** V4-303 : tout ce que le tour dit passe par un recueil, qui en garde les faits typés. */
 const applyResolvedTurn: typeof appliquerLeTour = (...p) => recueillir(() => appliquerLeTour(...p));

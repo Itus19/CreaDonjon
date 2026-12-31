@@ -24,6 +24,8 @@ import {
   lieuxDuResume, prendDansLeLieu, prendTout,
 } from "@/src/core/worldgen/history/pagesDesLieux";
 import { formeDeJeu, ligneEtSecret, natureDe } from "@/src/core/worldgen/history/natureDesArtefacts";
+import { avecLaMainDuMj } from "@/src/core/worldgen/history/donjons/mainDuMj";
+import { aDesEnigmes, legendeDuLieu } from "@/src/i18n/enigmesFr";
 import { ALENTOUR_KM, lieuxNommes, sitesWithinKm } from "@/src/core/worldgen/reveal";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { listBlocksByTypeForEntities, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
@@ -160,7 +162,9 @@ async function raconterUnLieu(
   if (!lieu) return null;
   await faireConnaitreLeLieu(supabase, { ...p, carte, lieu });
   const dit = ceQuOnEnDit(lieu, contenuDuLieu(lieu, carte.map.world, resume), { world: carte.map.world, resume, ville: villeDuLieu(carte.map, lieu) });
-  return { phrase: `On raconte : ${dit.texte}`, id: lieu.id };
+  const page = pageConnue(carte.map, lieu);
+  const legende = aDesEnigmes(carte.map.world) ? legendeDuLieu(page ? avecLaMainDuMj(lieu, await listBlocksByTypesForEntities(supabase, [page], ["dungeon"])) : lieu, { world: carte.map.world, resume }) : null;
+  return { phrase: `On raconte : ${dit.texte}${legende ? ` ${legende}` : ""}`, id: lieu.id };
 }
 
 /** V4-345 — ce qu'une chronique ancienne dit d'un lieu des environs de cette ville, dont le personnage ne savait rien ; `null` : il n'y en a pas. */

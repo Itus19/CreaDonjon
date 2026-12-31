@@ -124,6 +124,8 @@ export const INTENT_VERBS_FR: IntentVerb[] = [
       "tirer",
     ],
   },
+  // V4-359 : on tire aussi un levier, une chaîne ou une porte, et ce n'est pas un tir.
+  { kind: "weapon_attack", neutral: true, terms: ["tire", "tirer"].flatMap((v) => ["le levier", "les leviers", "un levier", "chaque levier", "sur le levier", "sur les leviers", "la chaine", "sur la chaine", "la porte", "sur la porte", "le verrou", "la manette", "la corde", "sur la corde"].map((o) => `${v} ${o}`)) },
   { kind: "skill_check", actionId: "investigation", terms: ["fouille", "fouiller", "inspecte", "inspecter", "examine", "examiner"] },
   { kind: "skill_check", actionId: "perception", terms: ["guette", "guetter", "scrute", "scruter", "ecoute", "ecouter", "tends l'oreille", "tendre l'oreille"] },
   // V3.2-46 (retour de jeu, Mabelle) : « j'essaie de déterminer si elle semble

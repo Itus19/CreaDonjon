@@ -89,6 +89,11 @@ export function lireLePas(p: { texte: string; niveau: Niveau; ici: number; visit
     lex,
   );
   if (lu?.kind === "piece") return { kind: "salle", salle: rangDe.get(lu.name)! };
+  if (lu?.kind === "ambigu") {
+    // Le nom entier l'emporte : « la réserve » n'est pas « la réserve du fond », et l'inverse non plus.
+    const entiers = lu.noms.filter((nom) => dit(texte, [normalizeForMatching(nom).replace(/^(?:l[ea]s?|l') ?/, "").replace(/[^a-z0-9']+/g, " ").trim()])).sort((a, b) => b.length - a.length);
+    if (entiers[0] && entiers[0].length !== entiers[1]?.length) return { kind: "salle", salle: rangDe.get(entiers[0])! };
+  }
   if (lu?.kind === "ambigu") return { kind: "ambigu", salles: lu.noms.map((nom) => rangDe.get(nom)!) };
   if (dit(texte, lex.avancer)) {
     const neuves = sallesNeuvesIci(niveau, ici, visitees);

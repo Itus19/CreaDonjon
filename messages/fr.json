@@ -2242,6 +2242,26 @@
     "echecPnjRevenus": "PNJ revenus d'entre les morts : erreur — {message}"
   },
   "solo": {
+    "donjon": {
+      "ici": "ici",
+      "aller": "Où aller",
+      "illisible": "Une inscription, dans une langue que le personnage ne lit pas : {langue}.",
+      "marques": "Les marques du mur, de bas en haut : {liste}.",
+      "rangee": {
+        "roue": "Roue {n}",
+        "figure": "Les figures",
+        "elements": "Ce qu'on peut toucher"
+      },
+      "sansCle": "Le sac n'a aucune clé de cette serrure.",
+      "champ": {
+        "password": "Le mot à dire",
+        "offering": "Ce qu'on dépose, tel qu'il est nommé dans le sac",
+        "weight_plate": "Combien de pains de plomb"
+      },
+      "essayer": "Écrire cet essai",
+      "indices": "Ce que le personnage en sait",
+      "autrement": "Passer autrement"
+    },
     "vies": {
       "titre": "Ce qui lui est arrivé",
       "mjTitre": "Fils de vie (MJ)",
@@ -4369,6 +4389,32 @@
     "enAttente": "En attente de la sauvegarde…"
   },
   "fiche": {
+    "donjon": {
+      "aide": "Réservé au MJ. Un champ vide laisse l'histoire du lieu décider. Les salles, elles, s'écrivent dans le bloc « Pièces ».",
+      "profondeur": "Nombre de niveaux",
+      "fond": "Ce que garde le dernier",
+      "auto": "L'histoire décide",
+      "niveau": "Niveau {n}",
+      "reponses": "On peut répondre : {liste}",
+      "retirer": "Retirer",
+      "duNiveau": "Niveau",
+      "question": "Ce qui est gravé sur la porte",
+      "lesReponses": "Les réponses qui l'ouvrent, séparées par des virgules",
+      "dejaPris": "Ce niveau a déjà son énigme.",
+      "poser": "Poser",
+      "annuler": "Annuler",
+      "ajouter": "Ajouter une énigme",
+      "fonds": {
+        "buried_ruler": "La sépulture d'un pouvoir disparu",
+        "flooded_vein": "Une veine noyée",
+        "unearthed_thing": "Ce qu'on n'aurait pas dû déterrer",
+        "plague_pit": "La fosse de l'épidémie",
+        "garrison_pay": "La paie de la garnison",
+        "sealed_shrine": "Un sanctuaire scellé",
+        "town_cistern": "La grande citerne de la ville",
+        "power_lair": "L'antre d'une puissance"
+      }
+    },
     "tirageAuChoix": {"titre": "Deux tirages : {table}", "note": "Rien ne s'applique avant le choix. La même fenêtre est ouverte chez le MJ et chez la personne qui joue.", "garder": "Garder", "rien": "Rien", "erreur": "Le tirage n'a pas pu être gardé.", "dejaGarde": "L'un des deux tirages est déjà gardé."},
     "armeDAptitude": {"enPlus": "{nom} (action Bonus)", "enPlusDetail": "Après une attaque avec la lame ce tour", "portee": "Lancer {normale}/{longue} m", "botte": "Botte : {botte}", "proprietes": {"finesse": "Finesse", "light": "Légère", "thrown": "Lancer", "reach": "Allonge"}, "bottes": {"vex": "Ouverture", "nick": "Coup double", "sap": "Sape", "slow": "Ralentissement", "topple": "Renversement", "push": "Poussée", "graze": "Écorchure", "cleave": "Enchaînement"}},
     "regime": {
@@ -6482,6 +6528,61 @@
       "erreur": "Ce réglage n'a pas pu être enregistré."
     },
     "histoire": {
+      "donjons": {
+        "titre": "Les donjons",
+        "detail": "Régler chaque chose à part",
+        "aujourdhui": "Comme aujourd'hui",
+        "aujourdhuiAide": "Un tombeau, une mine ou une ruine n'a qu'un niveau, et son danger suit le personnage.",
+        "classiques": "Classiques",
+        "classiquesAide": "Un lieu sur deux descend, sur trois niveaux au plus. Une énigme de temps en temps, et ce qu'on a vidé se repeuple en une année.",
+        "sans_pitie": "Profonds et sans pitié",
+        "sans_pitieAide": "Tous les lieux descendent aussi loin que leur histoire le veut. Le danger ne suit plus le personnage, chaque niveau a son énigme, et une saison suffit à le repeupler.",
+        "sur_mesure": "Sur mesure",
+        "sur_mesureAide": "Chaque réglage est choisi à part, ci-dessous.",
+        "profondeur": {
+          "titre": "Leur profondeur",
+          "plats": "Un niveau",
+          "platsAide": "On entre, on ressort : personne ne descend.",
+          "ordinaires": "Trois au plus",
+          "ordinairesAide": "L'histoire du lieu décide, sans dépasser trois niveaux.",
+          "profonds": "Ce que veut l'histoire",
+          "profondsAide": "Une mine creusée trois siècles a six niveaux ; un camp n'en a toujours qu'un."
+        },
+        "lieuxProfonds": {
+          "titre": "Combien descendent",
+          "rares": "Un sur quatre",
+          "raresAide": "La plupart des lieux restent à un seul niveau.",
+          "ordinaires": "Un sur deux",
+          "ordinairesAide": "On ne sait pas d'avance si un lieu descend.",
+          "nombreux": "Tous",
+          "nombreuxAide": "Tout lieu dont l'histoire est assez longue a plusieurs niveaux."
+        },
+        "letalite": {
+          "titre": "Le danger",
+          "mesuree": "À la mesure du personnage",
+          "mesureeAide": "Ce qui vit là est à sa portée, et devient plus rude à mesure qu'on descend.",
+          "monde": "Celui du lieu",
+          "mondeAide": "Le danger est ce qu'il est : les signes à l'entrée le disent, et certains lieux tuent qui y entre trop tôt."
+        },
+        "enigmes": {
+          "titre": "Les énigmes",
+          "aucune": "Aucune",
+          "aucuneAide": "Une porte fermée se force, se crochète ou se contourne.",
+          "quelques": "Quelques-unes",
+          "quelquesAide": "Un niveau sur trois a un mécanisme, dont la réponse est dans l'histoire du monde.",
+          "nombreuses": "Une par niveau",
+          "nombreusesAide": "Chaque niveau a la sienne ; on peut toujours forcer, contourner ou user de magie."
+        },
+        "repeuplement": {
+          "titre": "Un lieu vidé",
+          "jamais": "Reste vide",
+          "jamaisAide": "Ce que le personnage a tué ne revient pas, et rien ne prend la place.",
+          "lent": "Se repeuple en une année",
+          "lentAide": "Autre chose s'y installe avec le temps, si la région en a.",
+          "vif": "Se repeuple en une saison",
+          "vifAide": "Trois mois suffisent, si la région a de quoi."
+        }
+      },
       "titre": "L'histoire du monde",
       "aideDepart": "Ce que l'histoire simule. Plus elle en simule, plus son calcul est long ; sauf mention contraire, tout se change en cours de partie.",
       "aideEnCours": "Vaut dès l'année suivante : le passé ne se réécrit pas.",
