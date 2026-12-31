@@ -24,6 +24,8 @@ import {
   lieuxDuResume, prendDansLeLieu, prendTout,
 } from "@/src/core/worldgen/history/pagesDesLieux";
 import { formeDeJeu, ligneEtSecret, natureDe } from "@/src/core/worldgen/history/natureDesArtefacts";
+import { avecLaMainDuMj } from "@/src/core/worldgen/history/donjons/mainDuMj";
+import { aDesEnigmes, legendeDuLieu } from "@/src/i18n/enigmesFr";
 import { ALENTOUR_KM, lieuxNommes, sitesWithinKm } from "@/src/core/worldgen/reveal";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { listBlocksByTypeForEntities, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
@@ -62,7 +64,7 @@ type Bloc = Parameters<typeof insertImportedBlocks>[1][number];
  * bloc de la page d'arrivée ; le reste ne se lit qu'à la première entrée.
  */
 
-const bloc = (p: { entityId: string; type: string; label: string; data: unknown; ordre: number; visibilite: "gm" | "public"; userId: string }): Bloc => ({
+export const bloc = (p: { entityId: string; type: string; label: string; data: unknown; ordre: number; visibilite: "gm" | "public"; userId: string }): Bloc => ({
   entityId: p.entityId,
   blockType: p.type,
   display: defaultBlockDisplay(p.type as Parameters<typeof defaultBlockDisplay>[0], p.label) as unknown as Json,
@@ -160,7 +162,9 @@ async function raconterUnLieu(
   if (!lieu) return null;
   await faireConnaitreLeLieu(supabase, { ...p, carte, lieu });
   const dit = ceQuOnEnDit(lieu, contenuDuLieu(lieu, carte.map.world, resume), { world: carte.map.world, resume, ville: villeDuLieu(carte.map, lieu) });
-  return { phrase: `On raconte : ${dit.texte}`, id: lieu.id };
+  const page = pageConnue(carte.map, lieu);
+  const legende = aDesEnigmes(carte.map.world) ? legendeDuLieu(page ? avecLaMainDuMj(lieu, await listBlocksByTypesForEntities(supabase, [page], ["dungeon"])) : lieu, { world: carte.map.world, resume }) : null;
+  return { phrase: `On raconte : ${dit.texte}${legende ? ` ${legende}` : ""}`, id: lieu.id };
 }
 
 /** V4-345 — ce qu'une chronique ancienne dit d'un lieu des environs de cette ville, dont le personnage ne savait rien ; `null` : il n'y en a pas. */
@@ -194,10 +198,10 @@ export async function repondreSurLesLieux(supabase: TypedClient, p: { worldId: s
   return dit ? { facts: [dit.phrase], sceneARelire: true } : { facts: [], sceneARelire: false };
 }
 
-const RIEN: RencontreSurgie = { faits: [], creatures: [], noms: [], combat: false };
+export const RIEN: RencontreSurgie = { faits: [], creatures: [], noms: [], combat: false };
 
 /** La page est-elle celle d'un lieu d'aventure ? Lu sur son infobox. */
-function estUnLieu(blocs: readonly { block_type: string; data: unknown }[]): boolean {
+export function estUnLieu(blocs: readonly { block_type: string; data: unknown }[]): boolean {
   return blocs.some((b) => {
     if (b.block_type !== "infobox") return false;
     const lu = zInfoboxBlockData.safeParse(b.data);

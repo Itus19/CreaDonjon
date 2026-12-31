@@ -34,6 +34,13 @@ describe("le lexique français sur des phrases jouées", () => {
   });
 });
 
+describe("V4-359 — tirer un levier n'est pas tirer sur quelqu'un", () => {
+  it("un levier, une chaîne, une porte se tirent sans jet ; une flèche reste une attaque", () => {
+    for (const p of ["Je tire le levier de la crue, puis celui du séisme", "je tire la chaîne", "je tire sur la porte"]) expect(interpretIntent(p, CATALOG).kind, p).toBe("free");
+    for (const p of ["je tire sur Mabelle", "Je tire le levier puis j'attaque Mabelle"]) expect(interpretIntent(p, CATALOG).kind, p).toBe("mechanical");
+  });
+});
+
 describe("V3.2-84 — cacher sur soi", () => {
   const catalogue: IntentCatalog = {
     ...CATALOG,

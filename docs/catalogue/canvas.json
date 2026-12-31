@@ -13,7 +13,7 @@
     },
     "Ecrans.dc.html": {
       "expand": "fill",
-      "h": 5980,
+      "h": 6210,
       "is_interactive": true,
       "title": "5 · Éléments d'écran",
       "w": 1280,
@@ -58,7 +58,7 @@
     },
     "Solo.dc.html": {
       "expand": "fill",
-      "h": 6790,
+      "h": 7650,
       "is_interactive": true,
       "title": "7 · Mode solo",
       "w": 1280,
@@ -76,7 +76,7 @@
     },
     "WikiVisuel.dc.html": {
       "expand": "fill",
-      "h": 15350,
+      "h": 15810,
       "is_interactive": true,
       "title": "8 · Wiki visuel",
       "w": 1280,

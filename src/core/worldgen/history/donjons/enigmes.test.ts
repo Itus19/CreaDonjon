@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { clesDeLEnigme, faitEnMots, indicesDuJet, reponseEnMots, rumeurDeLEnigme, vueDeLEnigme } from "@/src/i18n/enigmesFr";
+import { clesDeLEnigme, faitEnMots, indicesDuJet, legendeDuLieu, reponseEnMots, rumeurDeLEnigme, vueDeLEnigme } from "@/src/i18n/enigmesFr";
 import { piecesDuNiveau } from "@/src/i18n/donjonsFr";
+import { phraseDeLEssai } from "@/src/i18n/gestesDEnigmeFr";
+import { CATALOGUE_DES_TESTS_FR } from "@/src/i18n/testsDeLaFiche";
+import { TESTS_PROBABLES_FR } from "@/src/i18n/testsProbablesFr";
+import { interpretIntent } from "../../../rules/intent";
+import { testsProbables } from "../../../rules/testsProbables";
+import { gestesDeLaPhrase } from "../../../rules/gestesDEnigme";
 import { essayer, estPret, estResolue, etatInitial, MECANISMES, zEtatDeMecanisme, type EtatDeMecanisme, type Mecanisme, type Solution } from "../../../rules/mecanismes";
 import { piegeSrd } from "../../../rules/piegesSrd";
 import srd from "../../../../../data/srd/srd-2014.json";
@@ -254,5 +260,95 @@ describe("dans le niveau tel qu'on le trouve", () => {
     expect(ouvert.niveau.liens.some((l) => l.acces === "closed")).toBe(false);
     expect(vivre([{ kind: "door", link: [...x.e.porte], how: "forced", day: 9 }]).enigme).toBeNull();
     expect(vivre(faux.ecarts).enigme).toMatchObject({ piege: null });
+  });
+});
+
+describe("l'essai touché à l'écran (V4-359)", () => {
+  it("la phrase qu'il écrit, relue par le moteur, est l'essai lui-même : la bonne réponse ouvre toujours", () => {
+    const vus = new Set<Mecanisme>();
+    const essais = new Map<Mecanisme, number>();
+    for (const { e } of poses) {
+      const vue = vueDeLEnigme({ enigme: { ...e, chemins: [] }, etat: null, trouves: [], saitLire: () => true, nomDEtat, rencontres: new Set(), cles: new Set(e.choix.of === "key_lock" ? e.choix.keys : []) });
+      const nommer = (cles: readonly string[], k = 0) => cles.map((c) => vue.choix[k]!.find((x) => x.cle === c)!.libelle);
+      const s = e.solution;
+      const b =
+        s.of === "key_lock" ? { rangees: [nommer([s.key])], texte: "" }
+        : s.of === "lever_order" ? { rangees: [nommer(s.order)], texte: "" }
+        : s.of === "symbol_match" ? { rangees: s.wheels.map((w, k) => nommer([w], k)), texte: "" }
+        : s.of === "light_beam" ? { rangees: [nommer(s.lit), nommer([s.mirror], 1)], texte: "" }
+        : s.of === "water_level" ? { rangees: [nommer([1, 2, 3].filter((v) => [4, 2, 1][v - 1]! & s.level).map(String))], texte: "" }
+        : s.of === "weight_plate" ? { rangees: [], texte: String(Math.round((s.min + s.max) / 2 / 10)) }
+        : s.of === "password" ? { rangees: [], texte: s.name }
+        : null;
+      if (!b || s.of === "water_level") continue;
+      const texte = phraseDeLEssai(e.mecanisme, b, vue.choix.length)!;
+      const etat = gestesDeLaPhrase({ texte, etat: etatInitial(s), choix: e.choix, rangees: vue.choix, sac: [] });
+      expect(etat, `${e.mecanisme} : ${texte}`).not.toBeNull();
+      expect(estResolue(etat!, s), `${e.mecanisme} : ${texte}`).toBe(true);
+      // Le tour n'y voit ni un coup, ni un jet : le mécanisme répond seul. Quelques phrases de chaque suffisent.
+      const n = essais.get(e.mecanisme) ?? 0;
+      essais.set(e.mecanisme, n + 1);
+      vus.add(e.mecanisme);
+      if (n >= 5) continue;
+      expect(interpretIntent(texte, CATALOGUE_DES_TESTS_FR).kind, texte).toBe("free");
+      expect(testsProbables(texte, CATALOGUE_DES_TESTS_FR, TESTS_PROBABLES_FR), texte).toBeNull();
+    }
+    expect(vus.size).toBeGreaterThanOrEqual(6);
+  });
+
+  it("les vannes touchées sont celles qui s'ouvrent, et un essai incomplet n'écrit rien", () => {
+    const eau = poses.find((x) => x.e.mecanisme === "water_level")!.e;
+    const vue = vueDeLEnigme({ enigme: { ...eau, chemins: [] }, etat: null, trouves: [], saitLire: () => true, nomDEtat, rencontres: new Set(), cles: new Set() });
+    const [un, , trois] = vue.choix[0]!;
+    const texte = phraseDeLEssai("water_level", { rangees: [[trois!.libelle, un!.libelle]], texte: "" })!;
+    expect(gestesDeLaPhrase({ texte, etat: etatInitial(eau.solution), choix: eau.choix, rangees: vue.choix, sac: [] })).toEqual({ of: "water_level", open: [1, 3] });
+    for (const m of MECANISMES) expect(phraseDeLEssai(m, { rangees: [[], []], texte: " " }, 3)).toBeNull();
+  });
+});
+
+describe("la légende au village (V4-359)", () => {
+  it("dit la version fausse de la première porte, et se tait sur un lieu d'un seul niveau ou un fait récent", () => {
+    let dites = 0;
+    for (const lieu of lieux) {
+      const premiere = tires.find((x) => x.world.seed === plein.seed && x.lieu.id === lieu.id && x.e)?.e;
+      const dit = legendeDuLieu(lieu, { world: plein, resume });
+      expect(dit).toBe(premiere?.legende ? rumeurDeLEnigme(premiere, nomDEtat) : null);
+      if (dit) dites++;
+      expect(legendeDuLieu(lieu, { world: { ...plein, profondeur: "plats" }, resume })).toBeNull();
+    }
+    expect(dites).toBeGreaterThan(0);
+  });
+});
+
+describe("la main du MJ (V4-359)", () => {
+  const lieu = lieux[0]!;
+  const main = { depth: 4, bottom: "sealed_shrine" as const, doors: [{ level: 2, question: "Qui a scellé la crypte ?", answers: ["Le frère Anselme", "Anselme"] }] };
+  const mien = { ...lieu, main };
+  const plat: AbstractWorld = { ...profond, profondeur: "plats", enigmes: "aucune" };
+  const sources = { world: plat, resume };
+
+  it("sa profondeur l'emporte, même dans un monde plat ; sans elle, rien ne change", () => {
+    expect(profondeurDe(mien, plat, resume)).toBe(4);
+    expect(profondeurDe({ ...lieu, main: { depth: null, bottom: null, doors: [] } }, plat, resume)).toBe(1);
+    expect(niveauDe(mien, 4, sources)!.fond).toBe(true);
+    expect(niveauDe(mien, 5, sources)).toBeNull();
+  });
+  it("tout genre de lieu peut descendre, et garder ce que le MJ a dit", () => {
+    for (const l of lieux.slice(-54)) {
+      const v = niveauVivant({ lieu: { ...l, main }, rang: 4, ...sources, ecarts: [], jour: 10, niveaux: [3], alentour: alentourDe(l, resume, []) })!;
+      expect(v.fond).toBe("sealed_shrine");
+      expect(v.niveau.salles.length).toBeGreaterThan(1);
+    }
+  });
+  it("sa porte est un mot de passe à lui, dont chaque réponse passe ; les autres niveaux n'ont pas d'énigme", () => {
+    const e = enigmeDuNiveau(mien, niveauDe(mien, 2, sources)!, sources)!;
+    expect(e.mecanisme).toBe("password");
+    for (const mot of ["frère Anselme", "ANSELME"]) expect(estResolue({ of: "password", word: mot }, e.solution), mot).toBe(true);
+    expect(estResolue({ of: "password", word: (e.leurre as { name: string }).name }, e.solution)).toBe(false);
+    const vue = vueDeLEnigme({ enigme: { ...e, chemins: [] }, etat: null, trouves: ["history"], saitLire: () => true, nomDEtat, rencontres: new Set(), cles: new Set() });
+    expect(vue.enonce).toEqual({ lue: true, dit: "Qui a scellé la crypte ?" });
+    expect(JSON.stringify(vue)).not.toContain("Anselme");
+    expect(rumeurDeLEnigme(e, nomDEtat)).toBeNull();
+    expect(enigmeDuNiveau(mien, niveauDe(mien, 1, sources)!, sources)).toBeNull();
   });
 });

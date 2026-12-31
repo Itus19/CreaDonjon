@@ -1,3 +1,4 @@
+import type { MainDuMj } from "../../schemas/blocks/dungeon";
 import { SeededRng } from "../../dice/rng";
 import type { ResumeLieu } from "../../schemas/blocks/historySummary";
 import { deriveSeed } from "../seed";
@@ -46,6 +47,8 @@ export interface LieuDAventure {
   ruinSiteId: string | null;
   /** L'État du fait (le royaume disparu, l'État qui a perdu la place), quand il y en a un. */
   stateId: string | null;
+  /** V4-359 : ce que le MJ a fixé sur la page du lieu ; posé à la lecture, jamais gardé dans le résumé. */
+  main?: MainDuMj;
 }
 
 type Ruine = readonly [siteId: string, name: string, pres: readonly [string, number] | null, ...reste: unknown[]];
