@@ -1,4 +1,5 @@
-import type { RegistreDuRecit } from "../campaigns/recit";
+import type { MatureTone, RegistreDuRecit } from "../campaigns/recit";
+import type { Avance, MotifDeLAvance } from "../psyche/avances";
 import type { Maniere, Ton } from "../rules/repliques";
 import type { DeedKind } from "../reputation/natures";
 import type { Lighting } from "../rules/scene";
@@ -91,6 +92,10 @@ export interface Axes {
   palier: PalierDeVie;
   /** Un corps trouvé (V4-390) : tombé dans la journée, dans la semaine, ou avant. */
   depuis: "frais" | "jours" | "longtemps";
+  /** L'intime (V4-388) : le geste ou l'étape, ce qui décide la réponse, et le ton réglé. */
+  avance: Avance;
+  motif: MotifDeLAvance;
+  cran: MatureTone;
 }
 export type Axe = keyof Axes;
 export const DRAPEAUX = [
@@ -124,6 +129,8 @@ export const DRAPEAUX = [
   "dehors",
   // Une semaine vécue plus bas que voulu (V4-315).
   "descendu",
+  // V4-388 : le niveau le plus explicite de l'intime, fourni par l'auteur.
+  "explicite",
 ] as const;
 export type Drapeau = (typeof DRAPEAUX)[number];
 export type Condition = { [A in Axe]: `${A}:${Axes[A]}` }[Axe] | Drapeau;
@@ -185,6 +192,14 @@ const VALEURS: { readonly [A in Axe]: Readonly<Record<Axes[A], true>> } = {
   palier: { mendiant: true, miserable: true, pauvre: true, modeste: true, confortable: true, riche: true, aristocratique: true },
   visee: { nourriture: true, eau: true, fruits: true, roots: true, mushrooms: true, herbs: true, wood: true, fish: true, small_game: true, big_game: true, predators: true },
   depuis: { frais: true, jours: true, longtemps: true },
+  avance: {
+    regard: true, cour: true, contact: true, baiser: true, declaration: true, invitation: true, nuit: true, approche: true, devetir: true, caresses: true, actes: true,
+    jouissance: true, apres: true, matin: true,
+  },
+  motif: {
+    free: true, not_attracted: true, taken: true, solitary: true, not_enough: true, not_yet: true, not_here: true, slows: true, offers_else: true, hostile: true, insists: true,
+  },
+  cran: { modest: true, romantic: true, raw: true },
   temps_du_voyage: { beau: true, gris: true, pluie: true, neige: true },
 };
 

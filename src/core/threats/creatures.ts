@@ -19,6 +19,7 @@ export interface FicheDeMonstre {
   xp: number;
   /** Le type écrit sur la fiche, en anglais (import du SRD) ou en français (saisie à la main), sous-type compris. */
   type: string;
+  intelligence?: number;
 }
 
 export type TypeDeMenace = "undead" | "monstrosity" | "dragon" | "giant" | "fiend" | "construct" | "swarm" | "ooze";

@@ -185,6 +185,27 @@ export const SYMBOLES_DU_TEMPS_LONG = {
 } as const satisfies Readonly<Record<string, readonly string[]>>;
 export type SymboleDuTempsLong = keyof typeof SYMBOLES_DU_TEMPS_LONG;
 
+/**
+ * L'intime (V4-388), aux trois personnes (`intime.ts`). « @qui » : l'autre personne ; « @autre » : une troisième, quand la
+ * scène en compte trois ; `objet` : un accessoire du sac, « un ruban » ; « @temoin » : le conjoint qui a vu.
+ */
+export const SYMBOLES_DE_L_INTIME = {
+  pc_intime_avance: ["sujet", "@qui"],
+  pc_intime_reponse: ["sujet", "@qui"],
+  pc_intime_etape: ["sujet", "@qui"],
+  pc_intime_a_plusieurs: ["sujet", "@qui", "@autre"],
+  pc_intime_objet: ["sujet", "@qui", "objet"],
+  pc_intime_recue: ["sujet", "@qui"],
+  pc_intime_accord: ["sujet", "@qui"],
+  pc_intime_declin: ["sujet", "@qui"],
+  pc_intime_arret: ["sujet", "@qui"],
+  pc_intime_matin: ["sujet", "@qui"],
+  pc_intime_matin_seul: ["sujet", "@qui"],
+  pc_intime_jalousie: ["sujet", "@qui", "@temoin"],
+  pc_intime_bref: ["sujet", "@qui"],
+} as const satisfies Readonly<Record<string, readonly string[]>>;
+export type SymboleDeLIntime = keyof typeof SYMBOLES_DE_L_INTIME;
+
 /** Le geste du personnage (V4-319) : une famille à part, conjuguée à la personne du récit avant de servir (`gesteDuPersonnage.ts`). */
 export type SymboleDuPersonnage = `pc.${VerbeDeGeste}` | "pc_issue";
 const CASES_DU_GESTE = ["sujet", "cible", "a_cible", "de_cible", "objet", "paroles"];

@@ -6313,7 +6313,9 @@
       "precisions": "Tes précisions, ajoutées au ton (facultatif)",
       "intime": {
         "titre": "Scènes intimes",
-        "aide": "Toujours entre personnages adultes seulement.",
+        "aide": "Toujours entre personnages adultes seulement. Coupées, le moteur dit la réponse à un baiser en une phrase, et rien de plus.",
+        "explicite": "Les phrases les plus explicites",
+        "expliciteAide": "Celles que tu as fournies. Là où il en manque, le moteur garde le ton cru ordinaire.",
         "exemple": "Par exemple : de longs dialogues, de la lenteur, de l'humour entre les personnages.",
         "tons": {
           "modest": "La scène s'installe, puis un fondu au noir avant l'acte.",

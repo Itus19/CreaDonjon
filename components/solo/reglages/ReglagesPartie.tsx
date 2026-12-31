@@ -14,6 +14,7 @@ import {
   type MatureContent,
   type RecitSettings,
 } from "@/src/core/campaigns/recit";
+import { INTIME_EXPLICITE } from "@/src/i18n/plume/intimeCruFr";
 import { DESTINIES, INTRIGUE_DENSITIES } from "@/src/core/intrigues/settings";
 import { PALIERS_DE_VIE, SERVICES_SRD } from "@/src/core/rules/servicesSrd";
 import { formatCpFr } from "@/src/i18n/fr";
@@ -204,6 +205,16 @@ function ContenuMature({
             occupe={occupe}
             onChange={(v) => onChange({ recit: { [champs.ton]: v } })}
           />
+          {/* V4-388 : sans phrase fournie, ce réglage ne changerait rien ; il ne se montre pas. */}
+          {contenu === "intime" && ton === "raw" && INTIME_EXPLICITE.length > 0 && (
+            <Interrupteur
+              actif={recit.intime_explicite}
+              disabled={occupe}
+              onChange={() => onChange({ recit: { intime_explicite: !recit.intime_explicite } })}
+              titre={t("intime.explicite")}
+              aide={t("intime.expliciteAide")}
+            />
+          )}
           <label className="flex flex-col gap-1">
             <span className="text-xs text-ink-muted">{t("precisions")}</span>
             <textarea

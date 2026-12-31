@@ -1,7 +1,11 @@
 import { laLangue } from "@/src/i18n/languesFr";
 import { MOTIF_FR } from "@/src/i18n/cultureFr";
 import type { Batisseur, SigneDeLOccupant, TraceDeLaChute } from "@/src/core/worldgen/history/donjons/batisseurs";
+import type { Alerte } from "@/src/core/worldgen/history/donjons/danger";
+import type { AuFond, Besoin } from "@/src/core/worldgen/history/donjons/ecologie";
 import type { Niveau, Salle } from "@/src/core/worldgen/history/donjons/niveau";
+import type { SourceDeTresor } from "@/src/core/worldgen/history/donjons/tresors";
+import type { NiveauVivant } from "@/src/core/worldgen/history/donjons/vie";
 import type { Manieres } from "@/src/core/worldgen/coutumes";
 import type { Room } from "@/src/core/schemas/blocks/rooms";
 
@@ -88,11 +92,57 @@ const MORTS_FR: Readonly<Record<Manieres, string>> = {
 };
 const PORTES_FR = { low: "Les portes sont basses : il faut se courber.", high: "Les portes et les marches sont trop hautes d'un bon tiers." } as const;
 
+/** V4-357 : ce qui prévient, à l'entrée d'un niveau dangereux. */
+export const ALERTE_FR: Readonly<Record<Alerte, string>> = {
+  tracks: "Des traces fraîches vont et viennent dans la poussière.",
+  bones: "Des ossements ont été poussés contre le mur. Il y en a de toutes les tailles.",
+  guild_plate: "Une plaque de guilde pend à un clou, tordue. Personne n'est revenu la prendre.",
+  carved_warning: "On a gravé un avertissement, à hauteur d'yeux, d'une main pressée : qui descend ne remonte pas.",
+};
+
+const TRACE_DE_COMPAGNIE = {
+  portes: "Des portes ont été forcées, il y a peu, avec de bons outils.",
+  morts: "Des corps équipés pour l'aventure, une plaque au cou.",
+} as const;
+
+/** V4-357 : ce que garde le fond, pour le MJ et le récit, jamais dit avant d'y être. */
+export const FOND_FR: Readonly<Record<AuFond, string>> = {
+  buried_ruler: "La personne qu'on a enterrée là, et sa garde.",
+  flooded_vein: "Une veine intacte, sous l'eau : on a fermé avant d'y toucher.",
+  unearthed_thing: "Ce que l'on a mis au jour en creusant, et qu'il fallait laisser.",
+  plague_pit: "La fosse où l'on a mis les morts de l'épidémie.",
+  garrison_pay: "La paie de la garnison, et qui est resté dans les geôles.",
+  sealed_shrine: "Le sanctuaire scellé : ce qu'une des deux fois voulait cacher à l'autre.",
+  town_cistern: "La citerne de la ville, et ce qui l'a vidée de ses gens.",
+  power_lair: "La couche de la puissance, et son amas.",
+};
+
+/** V4-357 : ce que veut un groupe à qui l'on peut parler. */
+export const BESOIN_FR: Readonly<Record<Besoin, string>> = {
+  food: "de quoi manger",
+  passage: "un chemin sûr au travers du niveau",
+  neighbour_dead: "la mort de ce qui vit à côté",
+  left_alone: "qu'on les laisse tranquilles",
+  thing_below: "une chose qui est au fond",
+};
+
+/** V4-357 : d'où vient un trésor, une fois trouvé. */
+export const TRESOR_FR: Readonly<Record<SourceDeTresor, string>> = {
+  garrison_pay: "la paie de la garnison",
+  tomb_goods: "le mobilier du tombeau",
+  temple_treasure: "le trésor du temple",
+  gang_cache: "la cache d'une bande",
+  buried_in_flight: "ce que des gens ont enterré avant de fuir",
+  power_hoard: "un amas de rançons",
+  unpaid_wages: "une paie jamais remontée",
+  lost_company: "l'équipement d'une compagnie perdue",
+};
+
 /** Ce qui va avec la énième salle d'un genre dans le niveau. */
 const enieme = (liste: readonly string[], numero: number): string | undefined => liste[Math.min(numero, liste.length) - 1];
 
 /** Ce qu'on voit d'une salle ; les pièces de V4-43 gardent leur texte. `dites` : une trace ou un signe se dit une fois par niveau. */
-function vueDeLaSalle(s: Salle, portes: Niveau["portes"], entree: boolean, dites: Set<string>): string {
+function vueDeLaSalle(s: Salle, portes: Niveau["portes"], entree: boolean, dites: Set<string>, vivant: Pick<NiveauVivant, "alerte" | "traces" | "groupes"> | null): string {
   const uneFois = (phrase: string): string => {
     if (dites.has(phrase)) return "";
     dites.add(phrase);
@@ -105,7 +155,10 @@ function vueDeLaSalle(s: Salle, portes: Niveau["portes"], entree: boolean, dites
     s.morts ? MORTS_FR[s.morts] : "",
     s.chute ? uneFois(TRACE_FR[s.chute]) : "",
     // Un gîte abandonné n'est plus tiède.
-    s.signe && !s.etat.occupant ? uneFois(SIGNE_FR[s.signe]) : "",
+    s.signe && !s.etat.occupant && (vivant === null || vivant.groupes.some((g) => g.id.endsWith("-g0"))) ? uneFois(SIGNE_FR[s.signe]) : "",
+    entree && vivant?.alerte ? ALERTE_FR[vivant.alerte] : "",
+    entree && vivant?.traces.some((t) => t.portes) ? TRACE_DE_COMPAGNIE.portes : "",
+    s.role === "trial" && vivant?.traces.some((t) => t.perdue) ? TRACE_DE_COMPAGNIE.morts : "",
     s.motif ? `Partout, le même signe : ${MOTIF_FR[s.motif]}.` : "",
     s.grave ? `Des mots sont gravés, dans ${laLangue(s.grave)}.` : "",
     ...(s.etat.laisse ?? []).map((x) => `On y a laissé : ${x.qty > 1 ? `${x.label} (${x.qty})` : x.label}.`),
@@ -116,8 +169,12 @@ function vueDeLaSalle(s: Salle, portes: Niveau["portes"], entree: boolean, dites
   return texte;
 }
 
-/** Les salles d'un niveau en pièces de lieu : la carte, le plan et le récit les lisent comme n'importe quelle pièce. */
-export function piecesDuNiveau(n: Niveau): Room[] {
+/**
+ * Les salles d'un niveau en pièces de lieu : la carte, le plan et le récit les
+ * lisent comme n'importe quelle pièce. `vivant` (V4-357) ajoute ce que le jour
+ * montre : le signe du danger, le passage d'une compagnie.
+ */
+export function piecesDuNiveau(n: Niveau, vivant: Pick<NiveauVivant, "alerte" | "traces" | "groupes"> | null = null): Room[] {
   const dites = new Set<string>();
   return n.salles.map((s, k): Room => {
     const texte = s.batisseur ? SALLES_FR[s.batisseur] : null;
@@ -126,7 +183,7 @@ export function piecesDuNiveau(n: Niveau): Room[] {
     return {
       id: s.id,
       name: texte ? enieme(texte.noms, s.numero)! : s.piece!.name,
-      description: vueDeLaSalle(s, n.portes, k === 0, dites),
+      description: vueDeLaSalle(s, n.portes, k === 0, dites, vivant),
       kind: s.plan,
       ...(s.plan === "cour-ruinee" ? { exposure: "outdoor" as const } : {}),
       ...(objets.length > 0 ? { features: [...objets] } : {}),

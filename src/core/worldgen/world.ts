@@ -161,6 +161,11 @@ export const CRANS_DE_PROFONDEUR = ["plats", "ordinaires", "profonds"] as const;
 /** Combien de lieux prennent leur profondeur : un sur quatre, un sur deux, tous. */
 export const CRANS_DES_LIEUX_PROFONDS = ["rares", "ordinaires", "nombreux"] as const;
 
+/** V4-357 (§32.4, §32.7) — le danger d'un lieu suit le personnage, ou le lieu seul. */
+export const CRANS_DE_LETALITE = ["mesuree", "monde"] as const;
+/** Un niveau vidé le reste, ou se repeuple après une année, après une saison. */
+export const CRANS_DE_REPEUPLEMENT = ["jamais", "lent", "vif"] as const;
+
 /** V4-349 — le réglage de monde des services (ADR 0208). */
 export const CRANS_DES_SERVICES = ["simple", "alive"] as const;
 
@@ -208,6 +213,10 @@ export const zAbstractWorld = z
     profondeur: z.enum(CRANS_DE_PROFONDEUR).optional(),
     /** V4-356 — combien de lieux prennent leur profondeur ; sans objet quand ils sont plats. */
     lieuxProfonds: z.enum(CRANS_DES_LIEUX_PROFONDS).optional(),
+    /** V4-357 — à quoi se mesure le danger d'un lieu d'aventure ; absent : au personnage. */
+    letalite: z.enum(CRANS_DE_LETALITE).optional(),
+    /** V4-357 — quand un niveau vidé se repeuple ; absent : jamais. */
+    repeuplement: z.enum(CRANS_DE_REPEUPLEMENT).optional(),
     /** V4-375 — chaque peuple a sa langue, et l'on ne se comprend pas partout ; absent : tout le monde se comprend. V4-380 : l'histoire ne le lit que pour sa couche des langues. */
     langues: z.enum(CRANS_DE_LANGUES).optional(),
     /** V4-274 — les personnes rencontrées : `figees` (absent), des photographies ; `vivantes`, leur vie avance à chaque saison. L'histoire ne le lit pas. */
