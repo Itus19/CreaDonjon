@@ -13,8 +13,10 @@ import type { AbstractWorld } from "../world";
 import { artefactDuResume, type Artefact } from "./artefacts";
 import { legendeDuResume } from "./legendes";
 import { deNom, lieuDuResume, type GenreDeLieu, type LieuDAventure } from "./lieuxAventure";
-import { livreDuLieu, nomDuLivre } from "./livresAnciens";
-import type { Livre } from "../../rules/etudesEtat";
+import { langueDuLieu, livreDuLieu, nomDuLivre } from "./livresAnciens";
+import { dansSaLangue } from "../../../i18n/languesFr";
+import { estUneLangueDesRegles } from "../../rules/languesDesRegles";
+import type { LangueEcrite, Livre } from "../../rules/etudesEtat";
 import type { LigneHistoire } from "./histoire";
 
 /**
@@ -201,8 +203,8 @@ const OCCUPANT_FR: Readonly<Record<Occupant, string>> = {
 /** Ce qu'un lieu contient, déduit de son histoire. */
 export interface ContenuDuLieu {
   batisseurs: string | null;
-  /** La langue des inscriptions, celle du peuple qui l'a bâti. */
-  inscriptions: string | null;
+  /** La langue des inscriptions, celle du peuple qui l'a bâti ; au cran des règles, celle de son espèce. */
+  inscriptions: LangueEcrite | null;
   occupant: Occupant;
   pieces: Piece[];
   /** Les fiches d'équipement laissées là, chacune une fois. */
@@ -254,7 +256,7 @@ export function contenuDuLieu(lieu: LieuDAventure, world: AbstractWorld, resume:
   const restes = plusieurs(rng, g.restes, 1 + rng.nextInt(3));
   // Un lieu habité a déjà son danger : il est piégé moins souvent qu'un lieu vide.
   const piege = g.pieges.length > 0 && rng.nextInt(100) < (occupant === "personne" ? 80 : 40) ? { cle: tirer(rng, g.pieges), piece: pieces[pieces.length - 1]!.name } : null;
-  return { batisseurs: peuple, inscriptions: peuple, occupant, pieces, restes, piege, artefacts: artefactsDuLieu(lieu, resume), livre: livreDuLieu(lieu, world, resume) };
+  return { batisseurs: peuple, inscriptions: langueDuLieu(lieu, world, resume), occupant, pieces, restes, piege, artefacts: artefactsDuLieu(lieu, resume), livre: livreDuLieu(lieu, world, resume) };
 }
 
 const titreDuFait = (lieu: LieuDAventure, frise: readonly TimelineEntry[]): string | null => frise.find((e) => e.id === `history:${lieu.factId}`)?.title ?? null;
@@ -263,7 +265,7 @@ const titreDuFait = (lieu: LieuDAventure, frise: readonly TimelineEntry[]): stri
 export function histoireDuLieu(lieu: LieuDAventure, c: ContenuDuLieu, frise: readonly TimelineEntry[], presentYear: number): LigneHistoire[] {
   const g = GABARITS[lieu.genre];
   const lignes: LigneHistoire[] = [];
-  if (c.batisseurs) lignes.push({ year: lieu.year, text: `Bâti par le peuple ${deNom(c.batisseurs)} ; les inscriptions sont dans sa langue.` });
+  if (c.batisseurs) lignes.push({ year: lieu.year, text: `Bâti par le peuple ${deNom(c.batisseurs)}${c.inscriptions ? ` ; les inscriptions sont ${estUneLangueDesRegles(c.inscriptions.key) ? dansSaLangue(c.inscriptions) : "dans sa langue"}` : ""}.` });
   const titre = titreDuFait(lieu, frise);
   lignes.push({ year: lieu.year, text: `${titre ? `${titre}. ` : ""}${g.vide}` });
   for (const a of c.artefacts) lignes.push({ year: a.year, text: `Y est resté : ${a.name}.` });
@@ -360,7 +362,7 @@ export const blocDeLaRumeur = (dit: CeQuOnEnDit): TextBlockData => paragraphe("o
 
 /** Ce qu'on voit du lieu en y entrant, et les inscriptions qu'on ne lit que si l'on connaît la langue. */
 export function blocDeLaVue(lieu: LieuDAventure, c: ContenuDuLieu): TextBlockData {
-  return paragraphe("vue", `${GABARITS[lieu.genre].vue}${c.inscriptions ? ` Les inscriptions sont dans la langue du peuple ${deNom(c.inscriptions)}.` : ""}`);
+  return paragraphe("vue", `${GABARITS[lieu.genre].vue}${c.inscriptions ? ` Les inscriptions sont ${dansSaLangue(c.inscriptions)}.` : ""}`);
 }
 
 const identifiant = (nom: string) => nom.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);

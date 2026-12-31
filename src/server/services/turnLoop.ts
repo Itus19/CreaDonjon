@@ -157,7 +157,8 @@ import { suivreLIntime } from "@/src/server/services/intime";
 import { repondreAuPouvoir, vivreSesDevoirs } from "@/src/server/services/devoirs";
 import { vivreLesCoutumes } from "@/src/server/services/coutumes";
 import { repondreAuCredit, vivreSesPrets } from "@/src/server/services/credit";
-import { repondreSurLeSavoir, vivreDeSesEtudes } from "@/src/server/services/etudes";
+import { vivreDeSesFonctions } from "@/src/server/services/fonctions";
+import { litIci, repondreSurLeSavoir, vivreDeSesEtudes } from "@/src/server/services/etudes";
 import { repondreAuTravail, vivreDeSonTravail } from "@/src/server/services/metier";
 import { repondrePourLaMaison, vivreEnMaison } from "@/src/server/services/maisonDuPersonnage";
 import { repondrePourLeLogis } from "@/src/server/services/logement";
@@ -1679,6 +1680,10 @@ async function appliquerLeTour(
         const etudes = await vivreDeSesEtudes(supabase, { scene, campaignId: params.campaignId, pcEntityId: params.entityId, callerId: params.callerId });
         scene = etudes.scene;
         faitsDeLaVie = [...faitsDeLaVie, ...etudes.faits];
+        // V4-293 — la saison de ce qu'il tient ici, avant les échéances de ce qu'il doit.
+        const fonctions = await vivreDeSesFonctions(supabase, { scene, campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, callerId: params.callerId });
+        scene = fonctions.scene;
+        faitsDeLaVie = [...faitsDeLaVie, ...fonctions.faits];
         // V4-335 — les échéances des prêts, une fois la journée payée.
         const prets = await vivreSesPrets(supabase, { scene, campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, pcName: ctx.entityName, callerId: params.callerId, sessionEventId: record.eventId ?? null, fiche: ctx });
         defautDeCredit = (prets.scene.credits?.[params.entityId]?.marques.length ?? 0) > (scene.credits?.[params.entityId]?.marques.length ?? 0);
@@ -2176,6 +2181,7 @@ async function appliquerLeTour(
           pcLevel: Math.max(1, ctx.characterData.classes.reduce((n, c) => n + c.level, 0)),
           perceptionPassive: ctx.sheet.passives.perception.value,
           locationId: scene.locationId,
+          saitLire: litIci(scene, params.entityId, ctx),
         });
         faitsDuPlan = [...faitsDuPlan, ...surgie.faits];
         if (surgie.creatures.length > 0) embuscade = surgie.combat;

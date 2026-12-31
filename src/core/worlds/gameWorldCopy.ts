@@ -11,7 +11,7 @@ import type { WorldExport } from "../schemas/worldExport";
  * Les « Cours connus » d'une ville (V4-86) restent aussi : c'est ce que le
  * personnage de la partie source a appris, à une date de cette partie-là. De
  * même les « Trouvailles » d'un lieu et les pages d'espèces nées de la
- * cueillette (V4-76) : le nouveau personnage les découvrira.
+ * cueillette (V4-76), et les pages des langues entendues (V4-382) : le nouveau personnage les découvrira.
  *
  * Une mention d'un PJ laissé, écrite dans le texte d'un autre bloc, garde son
  * identifiant d'origine : elle s'affiche comme un lien mort, ce qui vaut
@@ -20,7 +20,7 @@ import type { WorldExport } from "../schemas/worldExport";
  * Pur : ne touche pas à son entrée.
  */
 export function gameWorldCopy(source: WorldExport, params: { name: string; leaveOut: readonly string[] }): WorldExport {
-  const out = new Set([...params.leaveOut, ...source.blocks.filter((b) => b.blockType === "species").map((b) => b.entityRef)]);
+  const out = new Set([...params.leaveOut, ...source.blocks.filter((b) => b.blockType === "species" || b.blockType === "language").map((b) => b.entityRef)]);
   const appris = new Set(["known_prices", "place_finds"]);
   return {
     ...source,

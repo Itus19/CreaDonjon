@@ -33,7 +33,7 @@ export function languesDuPresent(state: WorldSimState, monde: MondeSim, world: A
   calculerCommerce(state, present, monde, t);
   const negoce = new Map<number, Map<number, number>>();
   const ruines = new Map<number, string[]>();
-  const parListe = new Map<string, [number[], string[]]>();
+  const parListe = new Map<string, [number[], string[], string]>();
   monde.siteIds.forEach((id, i) => {
     const premiere = l.parle[i]![0]?.[0];
     if (premiere === undefined) return;
@@ -48,11 +48,15 @@ export function languesDuPresent(state: WorldSimState, monde: MondeSim, world: A
     const region = negoce.get(monde.region[i]!) ?? new Map<number, number>();
     region.set(premiere, (region.get(premiere) ?? 0) + volume);
     negoce.set(monde.region[i]!, region);
-    const ici = l.parle[i]!.filter(([, part], r) => r === 0 || part >= PART_VISIBLE).slice(0, LANGUES_PAR_VILLE).map(([x]) => x);
-    const cle = ici.join(",");
+    const ici = l.parle[i]!.filter(([, part], r) => r === 0 || part >= PART_VISIBLE).slice(0, LANGUES_PAR_VILLE);
+    const langues = ici.map(([x]) => x);
+    const cle = langues.join(",");
+    const parts = ici.length > 1 ? ici.map(([, part]) => Math.min(9, Math.round(10 * part))).join("") : "";
     const deja = parListe.get(cle);
-    if (deja) deja[1].push(id);
-    else parListe.set(cle, [ici, [id]]);
+    if (deja) {
+      deja[1].push(id);
+      deja[2] += parts;
+    } else parListe.set(cle, [langues, [id], parts]);
   });
   const trade = [...negoce].sort(([a], [b]) => a - b).map(([r, langues]): [string, number] => {
     const [premiere] = [...langues].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
@@ -77,8 +81,9 @@ export function languesDuPresent(state: WorldSimState, monde: MondeSim, world: A
 
   // Le groupe le plus nombreux ne nomme pas ses villes : une ville que la liste tait en est.
   const groupes = [...parListe.values()];
-  const commun = groupes.reduce((a, b) => (b[1].length > a[1].length ? b : a), groupes[0]!);
-  const towns = groupes.map((g): [number[], string[]] => (g === commun ? [g[0], []] : g));
+  // V4-382 : seulement un groupe d'une langue, où il n'y a pas de parts à dire ville par ville.
+  const commun = groupes.filter((g) => g[0].length === 1).reduce<(typeof groupes)[number] | null>((a, b) => (a && a[1].length >= b[1].length ? a : b), null);
+  const towns = groupes.map(([langues, villes, parts]): [number[], string[], string?] => (langues === commun?.[0] ? [langues, []] : parts ? [langues, villes, parts] : [langues, villes]));
 
   const deCommerce = new Set(trade.map(([, k]) => k));
   const strength = elan(state, l).map((e, k): ForceDeLangue => (e === "silent" ? "dead" : e === "falling" ? "receding" : e === "rising" && deCommerce.has(k) ? "dominant" : "established"));

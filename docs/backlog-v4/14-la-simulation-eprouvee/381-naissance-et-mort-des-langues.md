@@ -31,7 +31,7 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - *Langue fille* : seuls les chemins **de terre** relient. Un sentier effacé, une guerre, un blocus coupent ; la mer ne relie pas. Une route rouverte efface les années de séparation. Tout le pays coupé change de langue ensemble.
 - *Parler de port* (`mix`) : un port, ou une ville de 2 000 âmes. La langue née prend la moitié des deux camps. `langueMelee` tresse les deux jeux de sons.
 - *Mort* : une langue qui a vécu et qu'aucune ville ne parle plus. Un peuple dont la langue est morte ne la ramène pas : il parle celle d'une voisine.
-- Bornes : deux fois les peuples, soixante-quatre langues, deux naissances par siècle. Quand la place manque, le pays ou le marché le plus peuplé passe d'abord (choix maison).
+- Bornes : deux fois les peuples, soixante-quatre langues, deux naissances par siècle. Quand la place manque, un marché mûr passe d'abord, puis le pays le plus peuplé (choix maison).
 - `language_born` et `language_died` au journal et sur la frise. Une langue née se dit « la langue Vorane », pas « la langue du peuple de Vorane ».
 - Les livres : une ruine garde la dernière langue qu'on y parlait, et le livre dit si elle est morte (`dead`). Un scribe ne rend une langue morte que là où la foi d'ici s'y récite et où l'on sait lire, ou dans une école ; on ne l'apprend que là aussi.
 - Les langues savantes : le personnage qui sait l'elfique le sait même si plus aucune ville ne le parle.
@@ -43,5 +43,7 @@ Banc de partie (dix jours sur Anteau, deux mille ans, langues `peoples`, savoirs
 **À savoir.**
 - Le temps est juste sous la cible en moyenne ; trois graines sur dix la passent (3,2, 3,2 et 3,5 %). La mesure bouge d'un quart de point d'un essai à l'autre.
 - À Anteau, la borne de deux naissances par siècle est atteinte à chaque siècle : la carte a une vingtaine de pays que la terre ne relie pas, et tous finissent par y avoir droit. Les plus peuplés passent d'abord, donc les derniers siècles font naître des langues d'une ou deux villes. Compter la mer comme un chemin n'y change presque rien (essayé sur quatre graines).
-- Les parlers de port naissent dans les tests, pas sur les dix graines : les pays coupés, plus peuplés, prennent les places.
+- Un parler de port naît dans une histoire sur dix à Anteau : 14 à 25 marchés à la fois ont deux langues à parts égales, mais presque jamais deux siècles de suite (120 à 140 ans d'ordinaire). Il en naîtrait plus avec une durée plus courte, validée à deux siècles.
+- Exiger 2 000 ou 5 000 âmes d'un pays coupé ne change pas le nombre de naissances (essayé sur quatre graines) : la borne reste atteinte.
+- Une ville conquise d'une seule langue ne peut pas en changer par la cour seule : la cour, le négoce, le rite et l'école ensemble pèsent 0,8 quand les gens d'ici pèsent 1. Il y faut des arrivées. C'est l'effet des poids validés.
 - Trouvé au banc, présent avant ce ticket : une guerre à douze États donnait un identifiant de plus de 200 caractères, et la partie ne se créait pas. Une seule borne (`zIdDeFait`) vaut maintenant partout où cet identifiant est cité.

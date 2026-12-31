@@ -217,6 +217,7 @@
     "choisirEntite": "Choisissez une entité dans la barre latérale, ou créez-en une nouvelle depuis le bouton en bas."
   },
   "lecteur": {
+    "regles": "Règles",
     "titreMonde": "Monde",
     "titreWiki": "Wiki",
     "titreRegles": "Règles",
@@ -2410,6 +2411,17 @@
         "all_year": "toute l'année"
       }
     },
+    "langue": {
+      "mere": "Née de",
+      "fille": "En est née",
+      "ou": "Où tu l'as entendue",
+      "yEst": "Ce qu'elle y est aujourd'hui",
+      "premiereFois": "La première fois",
+      "histoire": "Son histoire, dans les villes que tu connais",
+      "langues": "Langues entendues ici",
+      "an": "An {annee}",
+      "jour": "jour {jour}"
+    },
     "coursConnus": {
       "vide": "Rien d'appris sur les prix d'ici.",
       "denree": "Denrée",
@@ -4411,6 +4423,7 @@
       "moeurs": "Mœurs",
       "unions": "Couples et unions",
       "savoirs": "Savoirs",
+      "langues": "Langues",
       "traces": "Lois et coutumes",
       "ressources": "Ressources",
       "terre": "Terre",

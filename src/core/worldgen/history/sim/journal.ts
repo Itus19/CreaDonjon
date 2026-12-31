@@ -276,7 +276,13 @@ const FAMILLE_D_UN_FAIT: Readonly<Record<GenreDeFait, Famille>> = {
   haut_fait: "politique",
   contest_helped: "politique",
   contest_broken: "politique",
+  fonction_prise: "politique",
+  fonction_perdue: "politique",
+  decision_publique: "politique",
+  fondation: "fondations",
 };
+/** V4-293 — ce qu'on prend, perd, décide ou fonde se raconte, comme un haut fait. */
+const SE_RACONTENT: ReadonlySet<GenreDeFait> = new Set<GenreDeFait>(["haut_fait", "fonction_prise", "fonction_perdue", "decision_publique", "fondation"]);
 
 export function familleOf(event: HistoryEvent): Famille {
   switch (event.kind) {
@@ -657,13 +663,14 @@ export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): num
 
 /**
  * V4-220 — les faits de la partie qui ont leur entrée de frise : des greniers
- * détruits, la mort d'un notable, un haut fait. Un souverain mort a déjà
+ * détruits, la mort d'un notable, un haut fait, une fonction, une décision ou
+ * une fondation (V4-293). Un souverain mort a déjà
  * l'avènement qui le suit, un fléau porté a son épidémie ; l'argent et les
  * chocs de régime restent au journal.
  */
 export function seRaconte(event: HistoryEvent): boolean {
   if (event.kind !== "played_fact") return false;
-  return event.fact === "reserves_detruites" || (event.title !== null && (event.fact === "haut_fait" || (event.fact === "mort_de_notable" && event.rank !== "souverain")));
+  return event.fact === "reserves_detruites" || (event.title !== null && (SE_RACONTENT.has(event.fact) || (event.fact === "mort_de_notable" && event.rank !== "souverain")));
 }
 
 /** L'événement tel que la chronique le rend : sans importance ni cause. */

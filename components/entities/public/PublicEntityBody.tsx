@@ -10,8 +10,10 @@ import PublicRelations from "./PublicRelations";
 import PublicMusicToggle from "./PublicMusicToggle";
 import RefPreviewLayer from "./RefPreviewLayer";
 import PublicNpcView from "./PublicNpcView";
+import { LanguesDeLaVille } from "@/components/blocks/LanguageView";
 import PublicLawsView from "./PublicLawsView";
 import PublicPsycheView from "./PublicPsycheView";
+import type { LangueDeLaVille } from "@/src/server/services/pagesDesLangues";
 import type { LoisDeLaVille } from "@/src/server/services/loisConnues";
 import type { PsycheDecouverte } from "@/src/core/psyche/psycheDecouverte";
 import type { NpcDisplayView } from "@/src/server/services/facetDiscoveries";
@@ -41,6 +43,7 @@ export default function PublicEntityBody({
   npcViewFirst = false,
   psycheView,
   lawsView,
+  languesView,
 }: {
   entity: EntitySummary;
   blocks: PublicBlock[];
@@ -57,6 +60,8 @@ export default function PublicEntityBody({
   psycheView?: PsycheDecouverte | null;
   /** V4-47 : en partie solo, les lois de cette ville que le personnage connaît. */
   lawsView?: LoisDeLaVille | null;
+  /** V4-382 : en partie solo, les langues entendues dans cette ville. */
+  languesView?: LangueDeLaVille[] | null;
 }) {
   // V2.1-14 : plus aucune branche propre a `session_journal` ici. Le bloc
   // Seance revient dans le fil comme tout autre bloc (il est desormais
@@ -144,7 +149,7 @@ export default function PublicEntityBody({
         )}
       </div>
 
-      {contentBlocks.length === 0 && !npcView && !psycheView && !lawsView && <p className="mt-4 text-sm text-ink-muted">Aucun contenu public pour cette fiche.</p>}
+      {contentBlocks.length === 0 && !npcView && !psycheView && !lawsView && !languesView && <p className="mt-4 text-sm text-ink-muted">Aucun contenu public pour cette fiche.</p>}
       {restBlocks.length > 0 && (
         <div className="mt-4 flex flex-col">
           {/* V2.1-17 : `suppressBottomRule` se decide en regardant le bloc
@@ -170,6 +175,11 @@ export default function PublicEntityBody({
       {npcView && !npcViewFirst && (
         <div className="mt-4 flex flex-col">
           <PublicNpcView view={npcView} />
+        </div>
+      )}
+      {languesView && (
+        <div className="mt-4 flex flex-col">
+          <LanguesDeLaVille langues={languesView} hrefBase={hrefBase} />
         </div>
       )}
       {lawsView && (

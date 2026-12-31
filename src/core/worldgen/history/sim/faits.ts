@@ -23,7 +23,7 @@ import { apresLesPertes, EFFECTIF_MIN, evenementDeBande } from "./territoires";
  * Module PUR et déterministe : les faits passent triés par identifiant.
  */
 
-export const GENRES_DE_FAIT = ["mort_de_notable", "reserves_detruites", "richesse_deplacee", "bande_touchee", "captifs_liberes", "choc_de_regime", "fleau_porte", "haut_fait", "contest_helped", "contest_broken"] as const;
+export const GENRES_DE_FAIT = ["mort_de_notable", "reserves_detruites", "richesse_deplacee", "bande_touchee", "captifs_liberes", "choc_de_regime", "fleau_porte", "haut_fait", "contest_helped", "contest_broken", "fonction_prise", "fonction_perdue", "decision_publique", "fondation"] as const;
 export type GenreDeFait = (typeof GENRES_DE_FAIT)[number];
 
 export const RANGS_DE_NOTABLE = ["souverain", "heritier", "poste"] as const;
@@ -48,7 +48,9 @@ export const zFaitQuiPese = z.object({
    * Selon le genre : la stabilité perdue (0 à 1), la part des réserves
    * détruite (0 à 1), des pièces d'or (positif : elles entrent en ville), des
    * morts, des personnes, des points d'agrégat, la virulence (0 à 1), les
-   * témoins d'un haut fait, ou les degrés d'une contestation (0 à 2).
+   * témoins d'un haut fait, les degrés d'une contestation (0 à 2), la portée
+   * d'une fonction (0 la rue, 1 la ville, 2 un fief, 3 un État), ou les villes
+   * qu'une fondation touche.
    */
   force: z.number().finite(),
   source: z.enum(["personnage", "vie_du_monde"]),
@@ -77,6 +79,11 @@ export const RICHESSE_DEPLACEE_MAX = 0.2;
 
 /** Les seuils du §13.8 : en dessous, le monde ne s'en aperçoit pas. */
 export const SEUILS = { richesse: 0.01, reserves: 0.05, regime: 10, contestation: 0.5 } as const;
+/** V4-293 (`specs/societes.md` §12.13) — une fondation compte à partir de trois villes touchées, une fonction à partir d'une charge de ville. */
+export const VILLES_D_UNE_FONDATION = 3;
+const PORTEE_D_UNE_VILLE = 1;
+/** Ces genres se retiennent sans rien changer d'autre : ce qu'on y décide passe par ses propres règles. */
+const DE_FONCTION: ReadonlySet<GenreDeFait> = new Set<GenreDeFait>(["fonction_prise", "fonction_perdue", "decision_publique", "fondation"]);
 /** V4-277 — en un an, une seule personne ne pousse ni ne freine une contestation de plus de deux degrés. */
 export const DEGRES_PAR_AN = 2;
 
@@ -88,7 +95,7 @@ const part = (x: number) => Math.min(1, Math.max(0, x));
 /** Deux forces du même fait : des parts d'un même grenier se composent, le pire d'une mort ou d'un fléau reste, le reste s'ajoute. */
 function reunir(genre: GenreDeFait, a: number, b: number): number {
   if (genre === "reserves_detruites") return 1 - (1 - part(a)) * (1 - part(b));
-  if (genre === "mort_de_notable" || genre === "fleau_porte" || genre === "haut_fait") return Math.max(a, b);
+  if (genre === "mort_de_notable" || genre === "fleau_porte" || genre === "haut_fait" || DE_FONCTION.has(genre)) return Math.max(a, b);
   if (genre === "contest_helped" || genre === "contest_broken") return Math.min(DEGRES_PAR_AN, a + b);
   return a + b;
 }
@@ -113,6 +120,12 @@ function poids(f: FaitQuiPese): number {
     case "contest_helped":
     case "contest_broken":
       return 0.3 + f.force / 4;
+    case "fonction_prise":
+    case "fonction_perdue":
+    case "fondation":
+      return Math.min(0.7, 0.2 + f.force / 6);
+    case "decision_publique":
+      return 0.6;
   }
 }
 
@@ -150,6 +163,8 @@ export function pese(f: FaitQuiPese, population: number): boolean {
   if (f.genre === "reserves_detruites") return f.force >= SEUILS.reserves;
   if (f.genre === "choc_de_regime") return Math.abs(f.force) >= SEUILS.regime;
   if (f.genre === "contest_helped" || f.genre === "contest_broken") return f.force >= SEUILS.contestation;
+  if (f.genre === "fonction_prise" || f.genre === "fonction_perdue") return f.force >= PORTEE_D_UNE_VILLE;
+  if (f.genre === "fondation") return f.force >= VILLES_D_UNE_FONDATION;
   return true;
 }
 
@@ -226,6 +241,10 @@ export function appliquerLesFaits(state: WorldSimState, year: number, faits: rea
         }
         // Une frise et rien d'autre : ce que le personnage a fait se retient.
         case "haut_fait":
+        case "fonction_prise":
+        case "fonction_perdue":
+        case "decision_publique":
+        case "fondation":
           break;
         // V4-277 : la contestation la plus haute de la ville monte ou retombe ; sous le murmure, elle s'éteint. Sans contestation, le fait se jette.
         case "contest_helped":
