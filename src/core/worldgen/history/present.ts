@@ -97,6 +97,8 @@ export interface PresentDeVille {
   diplomatie: DiplomatiePresente | null;
   /** V4-328 — ce qui décide de ses maisons et que la page ne sait pas trouver ; `null` dans un monde où la parenté est restée simple. */
   parente: FaitsDeParente | null;
+  /** V4-349 — ce qui fixe ici le prix des services ; `null` au réglage « simple ». */
+  services: NonNullable<SettlementHistoryPresent["services"]> | null;
   /** V4-337 — la règle de l'envers vaut dans ce monde (`envers.ts`). */
   ombre: { graft?: number; raided?: string[] } | null;
   /** V4-217 — les parts de ceux qui consomment et des commerces du vice (0 à 0,4), et le statut légal de chaque commerce de l'ombre (`COMMERCES_DE_L_OMBRE`) ; `null` pour une histoire plus ancienne. */
@@ -284,9 +286,16 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     fois: foisDuResume(resume, siteId),
     monnaie: monnaie ? { prix: monnaie[1], source: monnaie[2] } : null,
     parente: parenteDuResume(present.kinship, siteId),
+    services: servicesDuResume(present.services, siteId),
     ombre: present.shadow === 1 ? ombreDuResume(present.shadows ?? [], siteId, maitre) : null,
     vice: present.vice ? viceDe(present.vice, siteId, maitre) : null,
   };
+}
+
+function servicesDuResume(villes: NonNullable<HistorySummary["present"]>["services"], siteId: string): PresentDeVille["services"] {
+  if (!villes) return null;
+  const [, wealth, food, labour, skilled] = villes.find((v) => v[0] === siteId) ?? [siteId, 100, 100, 100, 100];
+  return { wealth: wealth / 100, food: food / 100, labour: labour / 100, skilled: skilled / 100 };
 }
 
 /** Une ville que le résumé ne nomme pas vit le cas ordinaire : aucun fait. */
@@ -391,6 +400,7 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.magie ? { magic: present.magie } : {}),
     ...(present.marqueDeLaTerre ? { hallow: present.marqueDeLaTerre } : {}),
     ...(present.parente ? { kinship: present.parente } : {}),
+    ...(present.services ? { services: present.services } : {}),
     ...(present.ombre ? { shadow: present.ombre } : {}),
     ...(present.vice ? { vice: { users: present.vice.consommateurs, weight: present.vice.poids, laws: [...present.vice.statuts] } } : {}),
   };

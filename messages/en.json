@@ -6375,6 +6375,13 @@
         "alive": "Living",
         "aliveAide": "What a law forbids does not vanish: depending on the guard and on who backs the law, it is tolerated, hides in a back room, or lives on only between people."
       },
+      "services": {
+        "titre": "The price of services",
+        "simple": "Simple",
+        "simpleAide": "A night, a meal and a day's wage cost the rulebook price everywhere.",
+        "alive": "Living",
+        "aliveAide": "Wages and services follow each town's wealth, food and hands; where a day's work no longer pays for a day's living, people live worse."
+      },
       "guilde": {
         "titre": "The adventurers' guild",
         "none": "None",

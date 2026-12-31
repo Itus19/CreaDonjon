@@ -107,6 +107,7 @@ export const zResumeRancune = z.tuple([zId, zId, zId.nullable(), z.number().nonn
  */
 const zFleauPresent = z.tuple([zAnnee, zAnnee.nullable(), z.number().min(0).max(1), z.string().max(200)]);
 const zEpidemiePresente = z.tuple([zAnnee, zAnnee.nullable(), z.string().max(200)]);
+const zCentiemes = z.number().int().min(0).max(1_000);
 export const zPresentVille = z.tuple([zId, zFleauPresent.nullable(), zEpidemiePresente.nullable(), z.number().int().nonnegative()]);
 
 /** V3.2-195 — un État vivant au présent : `[État, stabilité de 0 à 1, la guerre qu'il mène (événement) ou null]`. */
@@ -221,6 +222,11 @@ export const zHistoryPresent = z.object({
   shadow: z.literal(1).optional(),
   /** V4-338 : `[État, ce que les trafics versent à sa garde (0 à 10), []]` ou `[ville, 0, les interdits qu'une rafle y a visés depuis moins de dix ans]`. */
   shadows: z.array(z.tuple([zId, z.number().int().min(0).max(10), z.array(z.string().max(200)).max(40)])).max(5_000).optional(),
+  /**
+   * V4-349 (`specs/societes.md` §10) — ce que chaque ville a pour fixer le prix d'un service, en centièmes : `[ville, sa richesse rapportée à
+   * la moyenne du monde, ce que valent les vivres, le prix du travail à la journée, celui du travail qualifié]`. Absent au réglage « simple ».
+   */
+  services: z.array(z.tuple([zId, zCentiemes, zCentiemes, zCentiemes, zCentiemes])).max(5_000).optional(),
   /** V4-332 : un cinquième nombre, la part des possédants du travail en centièmes, là où le monde lit le travail. */
   kinship: z
     .array(z.union([z.tuple([zId, z.number().int().min(0).max(2), z.union([z.literal(0), z.literal(1)]), z.union([z.literal(0), z.literal(1)])]), z.tuple([zId, z.number().int().min(0).max(2), z.union([z.literal(0), z.literal(1)]), z.union([z.literal(0), z.literal(1)]), z.number().int().min(0).max(100)])]))

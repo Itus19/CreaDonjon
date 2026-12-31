@@ -2,6 +2,7 @@ import { ref, type FaitADire } from "../plume/fait";
 import { z } from "zod";
 import { formatCpFr } from "../../i18n/fr";
 import { SERVICES_SRD, type TablesDeServices } from "./servicesSrd";
+import { gageDuJour, type VilleDesServices } from "../economie/services";
 import { SEUIL_D_AMITIE } from "./releve";
 import { combineAdvantage, type AdvantageState } from "./action";
 import { sensesFromStatBlock } from "./perception";
@@ -97,6 +98,8 @@ export function engager(p: {
   engages: readonly Engagement[];
   /** Sa fiche allégée, si elle en a une : Force et Perception passive, pour sa tâche. */
   fiche?: { force: number; perceptionPassive: number } | null;
+  /** V4-349 : la ville où l'on engage ; le gage est celui du jour, ici. Absente : la table des règles. */
+  ville?: VilleDesServices | null;
   tables?: TablesDeServices;
 }): { ok: true; engagement: Engagement } | { ok: false; raison: RefusDeGages } {
   const tables = p.tables ?? SERVICES_SRD;
@@ -105,7 +108,7 @@ export function engager(p: {
   const metier = tacheDuMetier(p.archetype);
   if (!metier) return { ok: false, raison: "metier" };
   if (p.amitie !== null && p.amitie <= SEUIL_D_HOSTILITE) return { ok: false, raison: "hostile" };
-  const parJourCp = metier.qualifiee ? tables.gagesCp.qualifie : tables.gagesCp.sansFormation;
+  const parJourCp = gageDuJour(p.ville ?? null, metier.qualifiee, tables);
   const fiche = p.fiche ? { force: p.fiche.force, perceptionPassive: p.fiche.perceptionPassive } : {};
   return { ok: true, engagement: { entityId: p.entityId, nom: p.nom, tache: metier.tache, parJourCp, depuis: p.jour, payeJusqua: p.jour, ...fiche } };
 }

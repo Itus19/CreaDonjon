@@ -7,7 +7,7 @@ import { CRANS_DE_POLITIQUE } from "./regimeAxes";
 import { CRANS_DE_DIPLOMATIE } from "./pactes";
 import { CRANS_DE_TRAVAIL } from "./travail";
 import { CRANS_DE_SAVOIRS } from "./savoirs";
-import type { AbstractWorld } from "./world";
+import { CRANS_DES_SERVICES, type AbstractWorld } from "./world";
 
 /**
  * V4-277 — Les réglages de ce que l'histoire d'un monde simule, en une liste.
@@ -23,11 +23,13 @@ export const zReglagesDuMonde = z.object({
   ombre: z.enum(REGLAGES_DE_L_OMBRE).optional(),
   travail: z.enum(CRANS_DE_TRAVAIL).optional(),
   savoirs: z.enum(CRANS_DE_SAVOIRS).optional(),
+  /** V4-349 — le prix des services : `simple`, la table des règles partout ; `alive`, il sort de la ville. */
+  services: z.enum(CRANS_DES_SERVICES).optional(),
   finances: z.enum(CRANS_DE_FINANCES).optional(),
 });
 export type ReglagesDuMonde = z.infer<typeof zReglagesDuMonde>;
 
-export const REGLAGES_PAR_DEFAUT = { politique: "simple", diplomatie: "simple", parente: "simple", guilde: "none", ombre: "simple", travail: "simple", savoirs: "simple", finances: "simple" } as const satisfies Required<ReglagesDuMonde>;
+export const REGLAGES_PAR_DEFAUT = { politique: "simple", diplomatie: "simple", parente: "simple", guilde: "none", ombre: "simple", travail: "simple", savoirs: "simple", services: "simple", finances: "simple" } as const satisfies Required<ReglagesDuMonde>;
 
 /** Le monde avec ces réglages ; un réglage absent garde la valeur du monde. */
 export function avecLesReglages(world: AbstractWorld, r: ReglagesDuMonde | undefined): AbstractWorld {
