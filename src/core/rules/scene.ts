@@ -29,7 +29,7 @@ import { zMaisonDuPersonnage, type MaisonDuPersonnage } from "./maisonDuPersonna
 import { zCoutumesDuPersonnage, type CoutumesDuPersonnage } from "./coutumesEtat";
 import { zDevoirs, type Devoirs } from "./devoirsEtat";
 import { zEtudes, type Etudes } from "./etudesEtat";
-import { zViesSuivies, type ViesSuivies } from "../worldgen/filDeVieEtat";
+import { rangerLesVies, zViesSuivies, type ViesSuivies } from "../worldgen/filDeVieEtat";
 import { zLanguesDuPersonnage, type LanguesDuPersonnage } from "./languesEtat";
 import { zBruits, type Bruits } from "./bruitsEtat";
 import { zMetier, type Metier } from "./metierEtat";
@@ -1465,3 +1465,6 @@ export function saisonDeLaSimulation(jour: number, calendar: CalendarConfig): { 
   if (saison === "winter") return { annee, saison: avant <= longueur / 2 ? 0 : 3 };
   return { annee, saison: saison === "spring" ? 0 : saison === "summer" ? 1 : 2 };
 }
+
+/** V4-274 — la scène telle que la base la garde : `zSceneState` la relit entière. */
+export const sceneAGarder = (scene: SceneState): unknown => (scene.vies ? { ...scene, vies: rangerLesVies(scene.vies) } : scene);

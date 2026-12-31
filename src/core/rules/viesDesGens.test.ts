@@ -3,7 +3,7 @@ import { zSettlementBlockData, type SettlementBlockData } from "../schemas/block
 import { direLeFaitDeVie, nomDeLaVie } from "../../i18n/filDeVieFr";
 import type { VieSuivie } from "../worldgen/filDeVieEtat";
 import { attachedPeople } from "../worldgen/occupants";
-import { emptyScene, enterScene, zSceneState, type SceneState } from "./scene";
+import { emptyScene, enterScene, sceneAGarder, zSceneState, type SceneState } from "./scene";
 import { ancrerPersonneCalculee, conditionDuPnj, poserLaVie, presenceApresLesVies } from "./sceneLife";
 import { avancerLesVies, gestesDuTourSurLesVies, mauxDeLaVille, nommerLesVies, peserSurLesVies, rencontrer, secretDesVies, VIES_VIDES } from "./viesDesGens";
 
@@ -40,6 +40,18 @@ describe("les vies que la partie suit (V4-274)", () => {
     expect(s.vies!.gens[0]).toMatchObject({ id: id(1), ville: "ville", depuis: QUAND });
     expect(rencontrer(s, [fiche(1)])).toBe(s);
     expect(zSceneState.parse(JSON.parse(JSON.stringify(s))).vies).toEqual(s.vies);
+  });
+
+  it("rangées pour la base, les vies se relisent sans perte et pèsent trois fois moins", () => {
+    let s = foule(40);
+    s = peserSurLesVies(s, { actes: [], derobes: [{ id: id(1), objet: "sa bourse" }] });
+    s = { ...s, vies: revenir(s, 12, ville(present({ since: QUAND / 4, end: QUAND / 4 + 2 }))).vies };
+    s = peserSurLesVies(avecVie(s, id(2), { sansNom: true, lieu: AUBERGE, psyche: { poles: { empathy_hardness: -3 }, valeurs: { wealth_honor: 4 }, jamais: ["beg"] } }), { actes: [], derobes: [{ id: id(2), objet: null }] });
+    const garde = JSON.parse(JSON.stringify(sceneAGarder(s)));
+    expect(zSceneState.parse(garde).vies).toEqual(JSON.parse(JSON.stringify(s.vies)));
+    expect(JSON.stringify(garde.vies).length * 3).toBeLessThan(JSON.stringify(s.vies).length);
+    const vieux = { ...garde, vies: { ...garde.vies, g: [["x"]] } };
+    expect(zSceneState.safeParse(vieux).success).toBe(false);
   });
 
   it("le jour de la rencontre, sa condition est celle d'aujourd'hui", () => {
