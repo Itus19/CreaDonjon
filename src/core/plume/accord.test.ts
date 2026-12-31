@@ -179,6 +179,18 @@ describe("l'accord du français (V4-305)", () => {
     expect(conjuguer("danser", "present", x("s"), ESSAI)).toBeNull();
   });
 
+  it("met le pronom devant son verbe, élidé ou non (V4-386)", () => {
+    const dit = (texte: string, x: Partial<Accordable>) => developper(grammaireDe([{ lot: "l", symbole: "s", textes: [texte] }]), { symbole: "s", vraies: new Set(), cases: {}, noms: { x: accordable("Bran", x) }, rng: new SeededRng(1) })?.texte ?? null;
+    const formes = (x: Partial<Accordable>) => ["le coup {lui:x} laisse", "le coup {cod:x} perce", "le coup {cod:x} entaille", "ne {cod:x} atteint"].map((t) => dit(t, x));
+    expect(formes({ genre: "m" })).toEqual(["le coup lui laisse", "le coup le perce", "le coup l'entaille", "ne l'atteint"]);
+    expect(formes({ genre: "f" })).toEqual(["le coup lui laisse", "le coup la perce", "le coup l'entaille", "ne l'atteint"]);
+    expect(formes({ genre: "f", nombre: "p" })).toEqual(["le coup leur laisse", "le coup les perce", "le coup les entaille", "ne les atteint"]);
+    expect(formes({ personne: "tu" })).toEqual(["le coup te laisse", "le coup te perce", "le coup t'entaille", "ne t'atteint"]);
+    expect(formes({ personne: "vous" })).toEqual(["le coup vous laisse", "le coup vous perce", "le coup vous entaille", "ne vous atteint"]);
+    // Genre inconnu ou neutre : la tournure se passe, sauf là où le pronom ne le dit pas.
+    for (const x of [{}, { genre: "n" as const }]) expect(formes(x)).toEqual(["le coup lui laisse", null, "le coup l'entaille", "ne l'atteint"]);
+  });
+
   it("le lexique tient sous cinq cents mots (ADR 0198, point 7)", () => {
     const mots = Object.keys(LEXIQUE.noms).length + Object.keys(LEXIQUE.adjectifs).length + Object.keys(LEXIQUE.verbes).length;
     expect(mots).toBeLessThan(500);
