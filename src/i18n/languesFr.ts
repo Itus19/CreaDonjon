@@ -102,7 +102,7 @@ const ESPECE_FR: Readonly<Record<string, string>> = { dwarf: "des nains", elf: "
 /** D'où vient une langue des règles ; `null` : d'aucune espèce en particulier. */
 export const origineFr = (espece: string | null): string | null => (espece === null ? null : `Langue ${ESPECE_FR[espece] ?? "d'une espèce"}`);
 /** Une ligne de son histoire. */
-export type LigneDeVie = { annee: number } & ({ genre: "nait" | "meurt" } | { genre: "gagne" | "perd"; ville: string; autre: Parler | null; raison: RaisonDeLangue });
+export type LigneDeVie = { annee: number } & ({ genre: "nait" } | { genre: "meurt" } | { genre: "gagne" | "perd"; ville: string; autre: Parler | null; raison: RaisonDeLangue });
 export function ligneDeVieFr(v: LigneDeVie): string {
   if (v.genre === "nait") return "On lui donne un nom : elle est née.";
   if (v.genre === "meurt") return "Plus aucune ville ne la parle.";
