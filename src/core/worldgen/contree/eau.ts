@@ -1,3 +1,4 @@
+import { EAU } from "./codes";
 import { CELL_WATER } from "../../schemas/blocks/mapGeometry";
 import { distances, rangDe, rectDe } from "./cadre";
 import { oasisDe, graineDuBatisseur, type MondeDeLaContree } from "./monde";
@@ -10,7 +11,7 @@ import { casesDeLaLigne, dansLeContour, hasard, type PointKm } from "./trace";
  * une cellule habitée. Le tracé vient de l'arête ou du tronçon, jamais de la
  * cellule qui demande : il est le même des deux côtés.
  */
-export const EAU = { aucune: 0, riviere: 1, lac: 2, mer: 3, oasis: 4 } as const;
+export { EAU };
 
 export interface Eaux {
   eau: Uint8Array;

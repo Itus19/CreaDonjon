@@ -35,6 +35,8 @@ export interface PlanDeLaPieceProps {
   meteo?: EffetsMeteo | null;
   /** Propose un point en mètres ; sans cette fonction, le plan se regarde seulement. */
   onDeplacer?: (point: { x: number; y: number }) => void;
+  /** V5-12 : la molette arrière, une fois tout le plan en vue, remonte au palier du dessus. */
+  onRemonter?: () => void;
   occupe?: boolean;
   className?: string;
 }
@@ -48,7 +50,7 @@ function suivreReduire(rappel: () => void): () => void {
 const reduireMaintenant = () => window.matchMedia(REDUIRE).matches;
 const reduireCoteServeur = () => false;
 
-export default function PlanDeLaPiece({ vue, souvenir, meteo = null, onDeplacer, occupe = false, className = "" }: PlanDeLaPieceProps) {
+export default function PlanDeLaPiece({ vue, souvenir, meteo = null, onDeplacer, onRemonter, occupe = false, className = "" }: PlanDeLaPieceProps) {
   const t = useTranslations("solo.plan");
   const boite = useRef<HTMLDivElement>(null);
   const toile = useRef<HTMLCanvasElement>(null);
@@ -57,6 +59,10 @@ export default function PlanDeLaPiece({ vue, souvenir, meteo = null, onDeplacer,
   const pointeurs = useRef(new Map<number, { x: number; y: number; depart: { x: number; y: number } }>());
   const glisse = useRef<{ de: { x: number; y: number }; vers: { x: number; y: number }; debut: number } | null>(null);
   const courant = useRef({ vue, souvenir, meteo });
+  const remonter = useRef(onRemonter);
+  useEffect(() => {
+    remonter.current = onRemonter;
+  });
   const reduit = useSyncExternalStore(suivreReduire, reduireMaintenant, reduireCoteServeur);
   /** La fonction de dessin du moment, pour que l'image suivante la rappelle sans s'appeler elle-même. */
   const dessinCourant = useRef<(maintenant: number) => void>(() => {});
@@ -172,8 +178,16 @@ export default function PlanDeLaPiece({ vue, souvenir, meteo = null, onDeplacer,
   useEffect(() => {
     const canvas = toile.current;
     if (!canvas) return;
+    const montage = performance.now();
     const molette = (e: WheelEvent) => {
       e.preventDefault();
+      // V5-12 : plus loin que tout le plan, c'est le palier du dessus. Au montage, l'élan de la molette est encore là.
+      const { vue: v } = courant.current;
+      const toutEnVue = Math.min(canvas.clientWidth / v.width, canvas.clientHeight / v.depth);
+      if (e.deltaY > 0 && remonter.current && (camera.current?.scale ?? Infinity) <= Math.max(ZOOM_MIN, 0.7 * toutEnVue)) {
+        if (performance.now() - montage > 450) remonter.current();
+        return;
+      }
       const r = canvas.getBoundingClientRect();
       zoomer(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
     };

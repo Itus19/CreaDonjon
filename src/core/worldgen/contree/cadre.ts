@@ -17,6 +17,7 @@ export const cadreDe = (r: { x0: number; y0: number; x1: number; y1: number }, m
 export const rectDe = (c: Cadre) => ({ x0: c.i0, y0: c.j0, x1: c.i0 + c.l, y1: c.j0 + c.h });
 /** Le rang d'une case dans les colonnes du cadre ; -1 hors du cadre. */
 export const rangDe = (c: Cadre, i: number, j: number): number => (i < c.i0 || j < c.j0 || i >= c.i0 + c.l || j >= c.j0 + c.h ? -1 : (j - c.j0) * c.l + (i - c.i0));
+export const dansLeCadre = (c: Cadre, p: { i: number; j: number }): boolean => rangDe(c, p.i, p.j) >= 0;
 export const caseDe = (c: Cadre, k: number): { i: number; j: number } => ({ i: c.i0 + (k % c.l), j: c.j0 + Math.floor(k / c.l) });
 
 /** Les rangs des voisines par un côté. */

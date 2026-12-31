@@ -1,4 +1,5 @@
 import "server-only";
+import { tenuesAccordees } from "@/src/server/services/registreDesBiens";
 import { auSolIci } from "@/src/core/rules/auSol";
 import { aTaireIci, connaitreLesDelais, saitUnSujetTu } from "@/src/server/services/nouvelles";
 import { rattraperLaVilleDeLaScene } from "@/src/server/services/rattrapageDeLaVille";
@@ -182,6 +183,8 @@ export async function loadSceneView(
     combatId: scene.activeCombatId,
     // V4-180 (esquisse C) : ce qu'il a lâché ici, pour « Au sol, ici ».
     ...(params.perceivedBy && auSolIci(scene, params.perceivedBy).length > 0 ? { auSol: auSolIci(scene, params.perceivedBy) } : {}),
+    // V4-299 : tient-il quelque chose ? Un oui ou rien ; le volet « Mes charges » lit le reste.
+    ...(params.perceivedBy && tenuesAccordees(scene, params.perceivedBy, 0).length > 0 ? { charges: true as const } : {}),
     survival: survie ? jaugesDeSurvie(survie, scene.time.hour) : null,
     ...(lieu ? { lieu } : {}),
     ...(aTaire.length > 0 ? { aTaire } : {}),

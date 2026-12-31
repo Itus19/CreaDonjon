@@ -221,7 +221,7 @@ function seConfie(t: FonctionTenue, tenues: readonly FonctionTenue[]): boolean {
 }
 
 /**
- * « Ce que tu confies », pour la personne qui joue. Lu au geste, jamais en
+ * « Qui s'en occupe » (V4-299), pour la personne qui joue. Lu au geste, jamais en
  * sondage. Coût : la partie et la scène ; les noms des autres villes. Ce qui
  * manque dans les livres n'y est que s'il l'a découvert (règle 5).
  */
@@ -237,13 +237,13 @@ export async function lireCeQueTuConfies(supabase: TypedClient, p: { campaignId:
   const noms = loin.length > 0 ? await listEntitiesByIds(supabase, loin) : [];
   return vues.map((t): LigneDeDelegation => {
     const texte = t.usurpee ? texteUsurpe(t) : t.delegue ? texteConfie(t) : texteSeul(t);
-    if (t.fonction.cityId !== ici?.cityId) return { ville: noms.find((n) => n.id === t.fonction.cityId)?.name ?? "Quelque part", texte, gestes: [] };
+    if (t.fonction.cityId !== ici?.cityId) return { id: t.fonction.id, ville: noms.find((n) => n.id === t.fonction.cityId)?.name ?? "Quelque part", texte, gestes: [] };
     const d = t.delegue;
     const cles: CleDeDelegation[] = t.usurpee
       ? ["plaider"]
       : !d
         ? ["confier"]
         : [...(d.su && d.pris ? ["reclamer" as const] : ["verifier" as const, "expertiser" as const]), ...(["tenir", "etendre", "epargner"] as const).filter((c) => ({ tenir: "hold", etendre: "grow", epargner: "save" })[c] !== d.consigne), "retirer"];
-    return { texte, gestes: cles.map((cle) => ({ cle, phrase: phraseDeDelegation(cle, t) })) };
+    return { id: t.fonction.id, texte, gestes: cles.map((cle) => ({ cle, phrase: phraseDeDelegation(cle, t) })) };
   });
 }

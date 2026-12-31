@@ -63,6 +63,8 @@ export function phraseDesComptesRendus(d: Delegue, p: { partCp: number; ajusteme
 
 export type CleDeDelegation = GesteDeDelegation | "etendre" | "epargner" | "tenir";
 export interface LigneDeDelegation {
+  /** V4-299 : la fonction dont parle la ligne, si c'en est une ; elle va alors dans « Mes charges ». */
+  id?: string;
   ville?: string;
   texte: string;
   gestes: { cle: CleDeDelegation; phrase: string }[];

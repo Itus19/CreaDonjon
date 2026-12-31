@@ -62,6 +62,8 @@ export const EMPLOI_FR = {
 } as const;
 
 export interface LigneDEmploi {
+  /** V4-299 : la fonction dont parle la ligne, si c'en est une ; elle va alors dans « Mes charges ». */
+  id?: string;
   ville?: string;
   texte: string;
   gestes: { cle: GesteDEmploi; phrase: string }[];

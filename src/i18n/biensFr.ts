@@ -89,6 +89,8 @@ export const LES_OCCUPANTS = "les gens qui s'y étaient installés";
 
 export type CleDeGesteDeBien = GesteDeBien | "acheter";
 export interface LigneDeBien {
+  /** V4-299 : la fonction dont parle la ligne, si c'en est une ; elle va alors dans « Mes charges ». */
+  id?: string;
   ville?: string;
   texte: string;
   gestes: { cle: CleDeGesteDeBien | GesteDeTroupeau; phrase: string }[];

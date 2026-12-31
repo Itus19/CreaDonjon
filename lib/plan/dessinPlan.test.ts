@@ -5,6 +5,7 @@ import { aSonDessin, genreDe, retenir, type VueDuPlanRecue } from "./dessinPlan"
 const glyph = { char: "o", ink: "#a0703c", ground: "#2b1d12" };
 const vue = (cle: string, cells: number[], meubles: string[], gens: string[] = []): VueDuPlanRecue => ({
   cle,
+  piece: null,
   width: 9,
   depth: 6,
   cols: 6,

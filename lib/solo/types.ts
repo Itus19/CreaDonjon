@@ -163,6 +163,8 @@ export interface SceneView {
   inCombat: boolean;
   /** V4-180 (esquisse C) : ce que le personnage a lâché là où il se tient ; absent : rien au sol. */
   auSol?: { itemId: string; label: string }[];
+  /** V4-299 : le personnage tient au moins une fonction ; l'entrée « Mes charges » du rail en dépend. Rien d'autre n'en sort ici. */
+  charges?: true;
   /** V4-347 — ce qu'il sait et qu'il sait interdit de dire dans cette ville ; absent tant qu'il ignore cette loi (filtré au serveur). `surveille` : des oreilles traînent. */
   aTaire?: { ville: string; sujet: "ruler" | "succession" | "defeat" | "famine" | "faith" | "proscribed"; surveille: boolean }[];
   /** V3.2-230 — le voyage en cours, résumé par le serveur (`resumeDuVoyage`) ; absent hors voyage. */

@@ -171,7 +171,7 @@ export async function lireTonCommerce(supabase: TypedClient, p: { campaignId: st
   const ici = lieu?.v.services ? lieu : null;
   const ailleurs = tenues.filter((t) => t.commerce && t.fonction.cityId !== ici?.cityId);
   const noms = ailleurs.length > 0 ? await listEntitiesByIds(supabase, ailleurs.map((t) => t.fonction.cityId)) : [];
-  const auLoin = ailleurs.map((t): LigneDeCommerce => ({ ville: noms.find((n) => n.id === t.fonction.cityId)?.name ?? "Quelque part", texte: `${t.fonction.nom}.`, gestes: [] }));
+  const auLoin = ailleurs.map((t): LigneDeCommerce => ({ id: t.fonction.id, ville: noms.find((n) => n.id === t.fonction.cityId)?.name ?? "Quelque part", texte: `${t.fonction.nom}.`, gestes: [] }));
   if (!ici) return auLoin;
 
   const t = commerceDIci(tenues, ici.cityId);
@@ -184,7 +184,7 @@ export async function lireTonCommerce(supabase: TypedClient, p: { campaignId: st
     const gestes = regles.filter((g) => g !== "usuel");
     const mains = tenues.find((x) => x.employes && x.fonction.cityId === ici.cityId)?.employes?.length ?? 0;
     const texte = texteDuCommerce(c, { mains, corps, prix: cranDe(t.fonction, "price"), reserves: cranDe(t.fonction, "stock"), panne: panneDeMatiere(c.metier, marche), matiere: marche?.[METIERS[c.metier].matiere], duCp: t.duCp });
-    return [{ texte, gestes: [...gestes, "fermer" as const].map((cle) => ({ cle, phrase: PHRASE_DE_COMMERCE[cle] })) }, ...auLoin];
+    return [{ id: t.fonction.id, texte, gestes: [...gestes, "fermer" as const].map((cle) => ({ cle, phrase: PHRASE_DE_COMMERCE[cle] })) }, ...auLoin];
   }
   if (placesPourTravailler(tenues, ici.cityId) === 0) return auLoin;
   const marche = await marcheDeLaScene(supabase, qui.worldId, scene);
