@@ -67,10 +67,10 @@ function ouTravailler(scene: SceneState, pc: string, fiche: Fiche): Ici | null {
 const alliance = (scene: SceneState, pc: string, cityId: string): boolean => scene.maisons?.[pc]?.toits.some((t) => t.cityId === cityId) ?? false;
 const estDesLeurs = (scene: SceneState, pc: string, cityId: string): boolean => alliance(scene, pc, cityId) || (scene.metiers?.[pc]?.communes.includes(cityId) ?? false);
 
-/** Il doit déjà ses journées ailleurs : sous les armes, à la corvée, ou au service d'un créancier (V4-335). */
+/** Il doit déjà ses journées ailleurs : sous les armes, à la corvée, en leçon (V4-345), ou au service d'un créancier (V4-335). */
 const dejaPris = (scene: SceneState, pc: string): boolean => {
   const d = scene.devoirs?.[pc];
-  return d?.service !== undefined || d?.impot?.enCours === true || enServitude(scene, pc);
+  return d?.service !== undefined || d?.impot?.enCours === true || scene.etudes?.[pc]?.lecon !== undefined || enServitude(scene, pc);
 };
 
 /**

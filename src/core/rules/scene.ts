@@ -27,6 +27,7 @@ import { zEtatDuMilieu, zMilieuPose, type EtatDuMilieu, type MilieuPose } from "
 import { zJustice, type Justice } from "../reputation/justice";
 import { zMaisonDuPersonnage, type MaisonDuPersonnage } from "./maisonDuPersonnage";
 import { zDevoirs, type Devoirs } from "./devoirsEtat";
+import { zEtudes, type Etudes } from "./etudesEtat";
 import { zMetier, type Metier } from "./metierEtat";
 import { zCredit, type Credit } from "./creditEtat";
 import { zMilieux, type Milieux } from "./milieuxEtat";
@@ -602,6 +603,8 @@ export interface SceneState {
   devoirs?: Record<string, Devoirs>;
   /** V4-334 (`specs/societes.md` §5.11) : par personnage, son travail, les métiers et les communes qui l'ont reçu, son dernier secours. */
   metiers?: Record<string, Metier>;
+  /** V4-345 (`specs/societes.md` §8.8) : par personnage, sa leçon, les savoirs et les langues qu'il a appris, ceux qu'il a portés ailleurs. */
+  etudes?: Record<string, Etudes>;
   /** V4-335 (`specs/societes.md` §5.8) : par personnage, ce qu'il doit, ce qu'on lui doit, et les villes où l'on sait qu'il ne rend pas. */
   credits?: Record<string, Credit>;
   /** V4-97 — les personnes à gages de chaque personnage (`gages.ts`). */
@@ -1040,6 +1043,7 @@ export const zSceneState = z.object({
   milieux: z.record(z.string(), zMilieux).optional(),
   devoirs: z.record(z.string(), zDevoirs).optional(),
   metiers: z.record(z.string(), zMetier).optional(),
+  etudes: z.record(z.string(), zEtudes).optional(),
   credits: z.record(z.string(), zCredit).optional(),
   /** V4-97 : les personnes à gages de chaque personnage. */
   gages: z.record(z.string(), z.array(zEngagement).max(ENGAGES_MAX)).optional(),

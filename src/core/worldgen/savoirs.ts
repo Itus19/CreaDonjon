@@ -92,19 +92,26 @@ export interface VilleDuSavoir {
   savoirs: ReadonlySet<string>;
 }
 
+/** Des champs : la terre nourrit au moins le cinquième d'une bonne terre à blé. Un commerce : tant d'âmes, ou un port (choix maison). */
+export const CHAMPS_MINIMUM = 0.2;
+export const COMMERCE_MINIMUM = 2_000;
+
 /** La ville réunit-elle ce que le savoir exige ? Sans cela il ne naît pas ici, et n'y arrive pas. */
-export function peutTenir(v: VilleDuSavoir, s: Savoir): boolean {
+export const peutTenir = (v: VilleDuSavoir, s: Savoir): boolean => ceQuiManque(v, s) === null;
+
+/** La première chose qui manque à la ville pour tenir ce savoir ; `null` : elle réunit tout. */
+export function ceQuiManque(v: VilleDuSavoir, s: Savoir): keyof Exigence | null {
   const x = EXIGENCES[s];
-  if (x.champs && !v.champs) return false;
-  if (x.eau && !v.eau) return false;
-  if (x.port && !v.port) return false;
-  if (x.ressources && !x.ressources.every((groupe) => groupe.some((r) => v.ressources.has(r)))) return false;
-  if (x.population !== undefined && v.population < x.population && !(x.ouTemple && v.temple)) return false;
-  if (x.magie && (v.magie <= 0 || v.magieInterdite)) return false;
-  if (x.savoirs && !x.savoirs.every((k) => v.savoirs.has(k))) return false;
-  if (x.commerce && !v.commerce) return false;
-  if (x.deuxVilles && v.villesDeLEtat < 2) return false;
-  return true;
+  if (x.champs && !v.champs) return "champs";
+  if (x.eau && !v.eau) return "eau";
+  if (x.port && !v.port) return "port";
+  if (x.ressources && !x.ressources.every((groupe) => groupe.some((r) => v.ressources.has(r)))) return "ressources";
+  if (x.population !== undefined && v.population < x.population && !(x.ouTemple && v.temple)) return "population";
+  if (x.magie && (v.magie <= 0 || v.magieInterdite)) return "magie";
+  if (x.savoirs && !x.savoirs.every((k) => v.savoirs.has(k))) return "savoirs";
+  if (x.commerce && !v.commerce) return "commerce";
+  if (x.deuxVilles && v.villesDeLEtat < 2) return "deuxVilles";
+  return null;
 }
 
 // ——— Qui le tient (§8.3) ————————————————————————————————————————————————————
@@ -222,6 +229,21 @@ const CE_QUE_PORTE: Readonly<Record<Porteur | "voisinage", (k: Keeper) => boolea
 };
 /** Ce porteur peut-il porter un savoir tenu ainsi ? Le voisinage ne porte que ce que tout le monde ou un métier sait. */
 export const portePar = (p: Porteur | "voisinage", k: Keeper): boolean => CE_QUE_PORTE[p](k);
+
+/** V4-345 — ce que seul le jeu fait : un livre passe de main en main, une personne enseigne ce qu'elle sait. L'un et l'autre portent tout. */
+export type PorteurEnJeu = Porteur | "book" | "person";
+
+export type IssueDuPassage = "prend" | "deja" | "refuse" | "manque";
+/**
+ * V4-345 — un savoir arrive dans une ville : la même règle pour des gens chassés
+ * de chez eux, dans l'histoire, et pour le personnage, en jeu. `keeper` : qui le
+ * tenait là d'où il vient ; `null` : personne (une ruine), ou déjà regardé.
+ */
+export function issueDuPassage(p: { porteur: PorteurEnJeu; keeper: Keeper | null; deja: boolean; admise: () => boolean }): IssueDuPassage {
+  if (p.deja) return "deja";
+  if (p.porteur !== "book" && p.porteur !== "person" && p.keeper !== null && !portePar(p.porteur, p.keeper)) return "refuse";
+  return p.admise() ? "prend" : "manque";
+}
 
 /** Pourquoi un savoir s'efface : il ne sert plus (ce qu'il exige manque depuis vingt ans), ou ceux qui le tenaient sont partis. */
 export const PERTES_DE_SAVOIR = ["unused", "holders_left"] as const;

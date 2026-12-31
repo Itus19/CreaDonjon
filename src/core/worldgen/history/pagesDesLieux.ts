@@ -13,6 +13,8 @@ import type { AbstractWorld } from "../world";
 import { artefactDuResume, type Artefact } from "./artefacts";
 import { legendeDuResume } from "./legendes";
 import { deNom, lieuDuResume, type GenreDeLieu, type LieuDAventure } from "./lieuxAventure";
+import { livreDuLieu, nomDuLivre } from "./livresAnciens";
+import type { Livre } from "../../rules/etudesEtat";
 import type { LigneHistoire } from "./histoire";
 
 /**
@@ -208,6 +210,8 @@ export interface ContenuDuLieu {
   /** Le piège, et la pièce qui le porte ; `null` : le lieu n'est pas piégé. */
   piege: { cle: string; piece: string } | null;
   artefacts: Artefact[];
+  /** V4-345 : le livre ancien qu'il a gardé, là où le savoir vit dans l'histoire. */
+  livre: Livre | null;
 }
 
 const tirer = <T>(rng: SeededRng, liste: readonly T[]): T => liste[rng.nextInt(liste.length)]!;
@@ -250,7 +254,7 @@ export function contenuDuLieu(lieu: LieuDAventure, world: AbstractWorld, resume:
   const restes = plusieurs(rng, g.restes, 1 + rng.nextInt(3));
   // Un lieu habité a déjà son danger : il est piégé moins souvent qu'un lieu vide.
   const piege = g.pieges.length > 0 && rng.nextInt(100) < (occupant === "personne" ? 80 : 40) ? { cle: tirer(rng, g.pieges), piece: pieces[pieces.length - 1]!.name } : null;
-  return { batisseurs: peuple, inscriptions: peuple, occupant, pieces, restes, piege, artefacts: artefactsDuLieu(lieu, resume) };
+  return { batisseurs: peuple, inscriptions: peuple, occupant, pieces, restes, piege, artefacts: artefactsDuLieu(lieu, resume), livre: livreDuLieu(lieu, world, resume) };
 }
 
 const titreDuFait = (lieu: LieuDAventure, frise: readonly TimelineEntry[]): string | null => frise.find((e) => e.id === `history:${lieu.factId}`)?.title ?? null;
@@ -370,6 +374,9 @@ export function blocDesPieces(c: ContenuDuLieu): RoomsBlockData {
   };
 }
 
+/** La ligne du livre ancien dans ce qui est caché au lieu. */
+export const LIVRE_DU_LIEU = "livre-ancien";
+
 /** Les restes, cachés dans le lieu (une fouille les trouve) ; `pages` : les artefacts qui ont leur page. */
 export function blocDesRestes(c: ContenuDuLieu, pages: ReadonlyMap<string, string>): InventoryBlockData {
   return {
@@ -381,6 +388,7 @@ export function blocDesRestes(c: ContenuDuLieu, pages: ReadonlyMap<string, strin
         // V4-51 : `artefact` dit lequel c'est ; ce qu'il est (sa fiche) ne s'écrit que dans le sac de qui le prend.
         return { id: `artefact-${k + 1}`, qty: 1, concealed: true, label: a.name, artefact: { id: a.id, name: a.name, ...(page ? { page } : {}) } };
       }),
+      ...(c.livre ? [{ id: LIVRE_DU_LIEU, qty: 1, concealed: true, label: nomDuLivre(c.livre), book: c.livre }] : []),
     ],
     containers: [],
     currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 },

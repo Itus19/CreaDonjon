@@ -2054,6 +2054,8 @@ Tout vaut pour un PNJ.
 
 Les canaux (§31.5) : décision du moteur (qui enseigne, à quel prix, ce qui se fabrique), écran (le bloc « Ville »), événement de la ville (un savoir arrive, se perd), fait pour la plume.
 
+**Précisions du code (V4-345, choix maison).** Une leçon par nuit passée dans la ville, cinquante pour un savoir ou une langue ; l'outil du SRD gagné est dans `OUTIL_DU_SAVOIR`. Ce qu'un livre porte n'est écrit nulle part avant d'être lu. Un savoir porté en jeu vit dans la scène (`etudes.portes`) et se pose sur la ville comme une trace venue d'ailleurs ; une ville pleine cède sa trace la moins vive. `issueDuPassage` sert l'exil dans l'histoire et le personnage.
+
 ### 8.9 Trois histoires, le réglage, le poids, le code, les sources
 
 **Un secret de guilde qui s'en va.** Brumeval (§5.12) tient `fine_metal` en `guild_secret` : il ne passe à aucune voisine depuis un siècle. Les compagnons qui ne passent jamais maîtres s'en vont (§5.9) ; un tiers s'installe à Marenque, qui a du fer et du bois. Événement `knowledge_passed`, porteur « un exil », cause : le départ des compagnons. Brumeval perd son avantage à la guerre, pas son acier.

@@ -36,6 +36,7 @@ import { chansonALArrivee } from "@/src/server/services/conteurs";
 import { histoireDeLieuALArrivee } from "@/src/server/services/lieuxAventure";
 import { rumeurDePrixALArrivee } from "@/src/server/services/comptoir";
 import { laReputationQuiPrecede } from "@/src/server/services/reputation";
+import { rejouerLesSavoirsPortes } from "@/src/server/services/etudes";
 import { readGameSeed } from "@/src/server/services/tableSettings";
 import type { SceneView } from "@/lib/solo/types";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
@@ -352,6 +353,8 @@ export async function setScene(
     }
   }
 
+  // V4-345 — la ville a gardé les savoirs que le personnage y a portés.
+  scene = rejouerLesSavoirsPortes(scene);
   await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });
 
   const nearestCityId = edges.find((e) => e.source_entity_id === params.locationId)?.target_entity_id ?? null;

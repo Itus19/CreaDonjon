@@ -354,7 +354,8 @@ export async function resolveCharacterActionContext(
   const contenances = contenancesDuSac(inventoryData?.items ?? [], magicByKey);
   const carriedWeight = poidsPorteAvecContenants(inventoryData?.items ?? [], weightByKey, inventoryData?.containers ?? [], contenances).total;
   // V4-97 : en solo, les porteurs à gages prennent leur part de la charge (leur Force). Une lecture de la scène, en solo seulement.
-  const porteurs = campaign?.mode === "solo" && campaignId ? forceDesPorteurs((await getSceneState(supabase, campaignId))?.gages?.[entityId] ?? []) : 0;
+  const scene = campaign?.mode === "solo" && campaignId ? await getSceneState(supabase, campaignId) : null;
+  const porteurs = forceDesPorteurs(scene?.gages?.[entityId] ?? []);
 
   const dexScore = characterData.abilities.base.dex;
   const dexMod = Math.floor((dexScore - 10) / 2);
@@ -481,8 +482,8 @@ export async function resolveCharacterActionContext(
       classes: assembled.ruleset.classes,
       features: { ...assembled.ruleset.features, ...choiceFeatures },
       characterRules: assembled.ruleset.characterRules,
-      // V4-90 : les outils choisis (Doué, historique au choix) comptent avec les maîtrises fixes.
-      proficiencyKeys: [...assembled.proficiencies.map((p) => p.key), ...grantedChoices.tools.map((t) => t.key)],
+      // V4-90 : les outils choisis (Doué, historique au choix) comptent avec les maîtrises fixes ; V4-345 : ceux qu'on lui a appris en jeu aussi.
+      proficiencyKeys: [...assembled.proficiencies.map((p) => p.key), ...grantedChoices.tools.map((t) => t.key), ...(scene?.etudes?.[entityId]?.outils ?? [])],
     },
     equippedItems,
     [...activeEffectsForSheet(activeEffects, entityId), ...(formeSauvage ? [effetDuProfil(formeSauvage)] : []), ...(options?.receivedAuras ?? [])],

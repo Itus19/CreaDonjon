@@ -3,6 +3,7 @@ import { zBlockReference } from "./reference";
 import { CLES_D_ALTERATION } from "../../nature/clesDAlteration";
 import { GENRES_DE_RESTES, TAILLES_DE_FOSSILE } from "../../nature/restes";
 import { RESERVE_FAMILIES } from "../../nature/familles";
+import { zLivre } from "../../rules/etudesEtat";
 import { zFabrication } from "../../rules/fabricationOuvrage";
 
 const zItemCommon = z.object({
@@ -86,6 +87,8 @@ const zItemCommon = z.object({
       z.object({ kind: z.literal("fossil"), from: z.string().min(1).max(80), size: z.enum(TAILLES_DE_FOSSILE), species: z.string().min(1).max(80).optional() }),
     ])
     .optional(),
+  /** V4-345 : un livre ancien, sa langue et le lieu où il dormait ; `read`, ce qu'il porte, une fois lu seulement (règle 5). */
+  book: zLivre.optional(),
   /**
    * V4-184 (Antennes de l'oxydeur) : la pénalité de rouille de l'objet de métal, un fait de jeu (pas une valeur
    * dérivée) : −n à la CA qu'offre l'armure, −n aux jets d'attaque de l'arme. Réparation la retire.
