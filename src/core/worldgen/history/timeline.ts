@@ -557,6 +557,19 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: "detail",
       };
     }
+    // V4-344 (§8.7) — un souverain rappelé d'entre les morts.
+    if (event.kind === "ruler_raised") {
+      const ruler = chronicle.lineages?.rulers.find((r) => r.stateId === event.stateId && r.ordinal === event.rulerOrdinal);
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `${ruler ? ruler.name : `Le souverain ${de(nameOf(event.stateId))}`} rappelé d'entre les morts`,
+        summary: `Les mages ${de(siteName.get(event.siteId) ?? event.siteId)} l'ont ramené ; la succession attendra.`,
+        visibility,
+        scope: "notable",
+      };
+    }
     // V4-344 — un savoir qui passe, se perd ou revient.
     if (event.kind === "knowledge_passed" || event.kind === "knowledge_lost" || event.kind === "knowledge_recovered") {
       const ville = siteName.get(event.siteId) ?? event.siteId;
