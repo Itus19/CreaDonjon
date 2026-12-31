@@ -2849,6 +2849,8 @@ Une **fonction** est ce qu'une personne **tient** : un bien, une affaire, des ge
 
 **Précisions (V4-296).** `employer` en jeu : `src/core/fonctions/employer.ts`. Les gens vivent dans le registre (`employes`, une ligne par personne) ; une équipe ne tient que là où le personnage a des établis (six par échoppe à soi). La loyauté est celle du §11.7, sur 100 : on réclame sous 30, on part sous 15, ou après trois saisons mal payées. La moitié de ce que retient qui emploie paie l'outil et la matière.
 
+**Précisions (V4-295).** `keeper` en jeu : `src/core/fonctions/tenir.ts`, dans une échoppe à soi, un commerce par ville. Produit = les mains présentes (§5.2), au plus un dixième de plus que ce qu'on espère vendre ; vendu = la part de la clientèle que prennent ses mains et son prix. Avec un commerce, l'équipe de `employer` y travaille et rend le même compte. Le voisin d'en face est gardé dans la scène (son prix répond au personnage, il ne se déduit pas).
+
 ### 12.3 Posséder
 
 Six genres de bien : la maison, la terre, l'atelier ou l'échoppe, le navire, le troupeau, les parts (d'une compagnie à charte, d'une mine, d'un navire).

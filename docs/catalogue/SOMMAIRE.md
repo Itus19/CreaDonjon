@@ -15,7 +15,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `case` | Case à cocher | components/shared/Checkbox.tsx | 5 |
 | `interrupteur` | Interrupteur | OutilDes.tsx (pas de composant partagé) | 3 |
 
-## Ecrans.dc.html (100 Ko, 13 sections)
+## Ecrans.dc.html (101 Ko, 13 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -29,11 +29,11 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `chargement` | Chargement | WikiFicheSkeleton.tsx · SqueletteEcran.tsx · EntityTree.tsx | 2 |
 | `texte` | Texte d'une fiche | app/globals.css (.rich-text-content, .entity-title, .block-title, .mech) · blocks/TextBlockEditor.tsx | 4 |
 | `regle-centre` | Règle au centre (V3.1-94) | components/rules/RuleEntryView.tsx · LienRegle.tsx · ModifiedBlockBadge.tsx · RuleRefsPanel.tsx · lib/ui/regleEcran.ts | 9 |
-| `nouvelle-partie` | Nouvelle partie et réglages de la partie (V3.2-91, 105, 113) | app/nouvelle-partie/NouvellePartie.tsx · components/solo/nouvellePartie/MondeNeuf.tsx · components/solo/nouvellePartie/PeuplesDeLaCarte.tsx · ReglerLaCarte.tsx · components/solo/reglages/ReglagesPartie.tsx · ReglagesDuMonde.tsx | 24 |
+| `nouvelle-partie` | Nouvelle partie et réglages de la partie (V3.2-91, 105, 113) | app/nouvelle-partie/NouvellePartie.tsx · components/solo/nouvellePartie/MondeNeuf.tsx · components/solo/nouvellePartie/PeuplesDeLaCarte.tsx · ReglerLaCarte.tsx · components/solo/reglages/ReglagesPartie.tsx · ReglagesDuMonde.tsx | 25 |
 | `ouverture` | Scène d'ouverture | ChoixOuverture.tsx | 2 |
 | `depart-solo` | Départ d'une partie solo : étapes et personnages tirés | PlayerShell.tsx (CoquilleSoloHorsJeu) · ChooseCharacterScreen.tsx · ContenuCartePersonnageTire.tsx · V3.2-205, 206 | 4 |
 
-## Fiche.dc.html (184 Ko, 27 sections)
+## Fiche.dc.html (186 Ko, 27 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -54,7 +54,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `porte-monnaie` | Porte-monnaie | InventoryPanel.tsx · FicheJouableSac.tsx · lib/ui/monnaie.ts | 8 |
 | `pastille-de-flamme` | Pastille de flamme | FicheJouableSac.tsx · lib/ui/lumieresDuSac.ts | 2 |
 | `sac-sans-fond` | Sac sans fond dans l'onglet Sac (V4-196) | solo/FicheJouableSac.tsx (prop rangement) · FicheJouableSolo.tsx · /api/entities/[id]/actions/ranger | 5 |
-| `atelier` | Onglet Atelier : ouvrages et « Fabriquer » (V4-212) | blocks/AtelierTab.tsx · lib/ui/atelierApi.ts · /api/entities/[id]/actions/fabrication | 5 |
+| `atelier` | Onglet Atelier : ouvrages et « Fabriquer » (V4-212) | blocks/AtelierTab.tsx · lib/ui/atelierApi.ts · /api/entities/[id]/actions/fabrication | 7 |
 | `fiche-divers` | États, avertissement, barres PV/XP | CharacterSheetHeader.tsx | 3 |
 | `mourant` | Jets contre la mort (0 PV) | components/blocks/BlocMourant.tsx · lib/ui/etatMourant.ts | 6 |
 | `nom-de-regle` | Nom de règle | components/blocks/NomDeRegle.tsx · components/shared/FeuilleDuBas.tsx | 5 |
