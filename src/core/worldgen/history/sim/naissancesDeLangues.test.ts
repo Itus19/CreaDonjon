@@ -108,6 +108,22 @@ describe("naître", () => {
     expect(l.parle[foyer]![0]![1]).toBeCloseTo(0.5, 6);
     for (const mere of ["c-grane", "c-vrie"]) expect(parentes(nee, l.liste.find((x) => x.key === mere)!)).toBe(true);
   });
+
+  it("quand les places manquent, un marché mûr passe avant des pays coupés plus peuplés", () => {
+    const { monde, l, eco, passer, nees, tousGranois, granois, vriens } = banc();
+    const { petite, debout } = tousGranois();
+    expect(debout.length - 1).toBeGreaterThan(NAISSANCES_PAR_SIECLE);
+    monde.port[petite] = 1;
+    eco.ouvertureLien.fill(0);
+    passer(ANS_COUPEE - ANS_COTE_A_COTE);
+    for (let k = 0; k <= ANS_COTE_A_COTE / PAS_DES_LANGUES; k++) {
+      expect(nees).toEqual([]);
+      l.parle[petite] = [[granois, 0.51], [vriens, 0.49]];
+      passer(PAS_DES_LANGUES);
+    }
+    expect(nees).toHaveLength(NAISSANCES_PAR_SIECLE);
+    expect(nees.map((e) => e.reason)).toEqual(["market", "apart"]);
+  });
 });
 
 describe("mourir", () => {
