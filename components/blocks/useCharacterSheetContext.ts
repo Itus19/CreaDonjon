@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { armureDeLaLigne, objetAssemble } from "@/src/core/butin/objetAssemble";
+import { objetsDesPanoplies } from "@/src/core/butin/panoplies";
 import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
 import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
@@ -183,8 +184,8 @@ export function useCharacterSheetContext(
   const dexMod = Math.floor((dexScore - 10) / 2);
 
   const equippedItems: EquippedItem[] = useMemo(
-    () =>
-      (inventory?.items ?? []).map((item) => {
+    () => [
+      ...(inventory?.items ?? []).map((item) => {
         const ref = itemRef(item);
         // AG-19 : un artéfact agit par son bloc « Objet équipable », comme côté serveur.
         const artefact = ref?.kind === "entity" ? artefacts[ref.id] : undefined;
@@ -213,6 +214,9 @@ export function useCharacterSheetContext(
           ...fabriqueTenu(item),
         };
       }),
+      // V4-411 : l'effet d'ensemble des panoplies, d'après les pièces portées, comme côté serveur.
+      ...objetsDesPanoplies(inventory?.items ?? []),
+    ],
     [inventory, equipment, weaponByKey, dexMod, artefacts, objetsMagiques]
   );
 

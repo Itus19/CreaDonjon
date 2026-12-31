@@ -10,6 +10,7 @@ import { faitsDeLaVille, provenanceDe, type Provenance } from "./provenance";
 import { poidsDeMagie } from "./rarete";
 import { zObjetFait } from "./recette";
 import { refusDeLaRecette } from "./refus";
+import { valeurDeGemme } from "./objetAssemble";
 import { assemblerLeSac, assemblerLeTresor, recompenseEnObjet } from "./sources";
 import { tirerSousLaValeur, tirerUnObjet, type SourceDeButin } from "./tirage";
 
@@ -90,13 +91,24 @@ describe("ce que portent les gens", () => {
   });
 });
 
+describe("le chaton d'un objet tiré", () => {
+  it("porte parfois une pierre, sans magie, à la mesure de l'artisan", () => {
+    const faits = Array.from({ length: 1500 }, (_, g) => tirerUnObjet({ bases: ["longsword", "amulet"], provenance: magique, niveau: 12 }, g)!.made).filter((m) => m.traits?.includes("socketed"));
+    const serties = faits.filter((m) => m.gem);
+    expect(serties.length).toBeGreaterThan(0);
+    expect(serties.length).toBeLessThan(faits.length / 2);
+    for (const m of serties) { expect(m.gem!.prop).toBeUndefined(); expect(["cut", "fine", "perfect"]).toContain(m.gem!.cut); }
+  });
+});
+
 describe("les trésors et les récompenses", () => {
   it("un trésor assemblé vaut exactement ce que l'histoire a laissé", () => {
     for (const source of ["garrison_pay", "tomb_goods", "power_hoard", "temple_treasure", "unpaid_wages"] as const) {
       const t = { id: `n1-${source}`, source, rang: 3, valeurCp: 123_457 };
-      const { objets, pieces } = assemblerLeTresor(t, { provenance: magique, graine: 4 });
+      const { objets, gemmes, pieces } = assemblerLeTresor(t, { provenance: magique, graine: 4 });
+      if (source === "tomb_goods" || source === "power_hoard") expect(gemmes.length).toBeGreaterThan(0);
       expect(objets.length).toBeGreaterThan(0);
-      expect(objets.reduce((s, o) => s + o.valeurCp, 0) + pieces.gp * 100 + pieces.sp * 10 + pieces.cp).toBe(123_457);
+      expect(objets.reduce((s, o) => s + o.valeurCp, 0) + gemmes.reduce((s, g) => s + valeurDeGemme(g), 0) + pieces.gp * 100 + pieces.sp * 10 + pieces.cp).toBe(123_457);
     }
   });
 

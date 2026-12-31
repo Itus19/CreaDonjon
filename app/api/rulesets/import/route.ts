@@ -3,6 +3,9 @@ import { createRulesetFromImportSchema } from "@/lib/ruleset/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { createRulesetFromImport } from "@/src/server/services/rules";
 
+/** V5-23 : un jeu de règles entier s'écrit fiche par fiche ; près de deux cents fiches demandent plus que le délai ordinaire. */
+export const maxDuration = 300;
+
 /**
  * Import "notre format" → NOUVEAU ruleset personnel (V2-J4) — distinct de
  * `POST /api/rulesets/[rulesetId]/import` (qui ajoute dans une variante déjà

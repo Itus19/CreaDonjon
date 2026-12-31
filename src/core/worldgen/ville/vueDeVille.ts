@@ -1,5 +1,5 @@
 import type { OccupantPlaceType } from "../occupants";
-import { espacesDesRues, rueDevant, type BatimentDuPlan } from "./lieuxDuPlan";
+import { espacesDesRues, rueDevant, type BatimentDuPlan, type BesoinDUnLieu } from "./lieuxDuPlan";
 import type { PlanPoint, TownPlan, TownWall } from "./planDeVille";
 
 /**
@@ -9,7 +9,7 @@ import type { PlanPoint, TownPlan, TownWall } from "./planDeVille";
  * son nom, et les bâtiments anonymes ne partent pas du tout.
  *
  * Ce qui se voit dès qu'on est dans la ville : la muraille, ses tours et ses
- * portes, la place, la mer. Les rues : seulement les tronçons devant un
+ * portes, la place, la mer, le fleuve, ses ponts et ses quais (V5-13). Les rues : seulement les tronçons devant un
  * bâtiment connu, et ceux que le personnage a parcourus (V3.2-163). Les bâtiments : ceux des lieux découverts, et celui où l'on est.
  */
 
@@ -19,6 +19,8 @@ export interface LieuDeVille {
   readonly type: OccupantPlaceType | null;
   /** V4-326 : la foi que dit la page d'un lieu de culte. */
   readonly foi?: string;
+  /** V5-13 : la surface que demandent ses pièces. */
+  readonly besoin?: BesoinDUnLieu;
 }
 
 export interface BatimentConnu {
@@ -34,6 +36,9 @@ export interface VueDeVille {
   readonly citadel: TownWall | null;
   readonly plaza: readonly PlanPoint[] | null;
   readonly water: readonly (readonly PlanPoint[])[];
+  /** V5-13 : les ponts, d'une rive à l'autre, et les quais. */
+  readonly bridges: TownPlan["bridges"];
+  readonly quays: TownPlan["quays"];
   /** `here` : le tronçon où se tient le personnage (V3.2-163). */
   readonly streets: readonly { readonly id: string; readonly line: readonly PlanPoint[]; readonly here: boolean }[];
   /** V3.2-163 — le personnage se tient sur la place. */
@@ -76,6 +81,8 @@ export function vueDeVilleConnue(params: {
     citadel: plan.citadel,
     plaza: plan.plaza,
     water: plan.water,
+    bridges: plan.bridges,
+    quays: plan.quays,
     streets: [...rues].map(([id, line]) => ({ id, line, here: id === params.rueIci })),
     plazaHere: params.rueIci === "place" && plan.plaza !== null,
     buildings,

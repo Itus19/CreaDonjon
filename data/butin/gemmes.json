@@ -1,0 +1,17 @@
+{
+  "_lisezmoi": "V4-430 — les sortes de gemmes (specs/butin-procedural.md §17). `value_cp` : la valeur du SRD d'une pierre taillée ; `capacity` : le poids de magie qu'elle peut porter ; `element` : une propriété de cet élément y tient mieux ; `craft_min` : le niveau de métier qu'elle demande à la taille ; `frequency` : son poids au tirage ; `lands` : les contrées dont le sol en donne.",
+  "gems": [
+    {"key": "quartz", "name": "quartz", "value_cp": 1000, "capacity": 2, "element": "air", "craft_min": 1, "frequency": 12, "lands": ["grassland", "temperate_deciduous_forest", "taiga", "cold_desert", "tundra"], "text": "claire comme un matin de gel"},
+    {"key": "agate", "name": "agate", "feminine": true, "value_cp": 1000, "capacity": 2, "element": "earth", "craft_min": 1, "frequency": 12, "lands": ["hot_desert", "savanna", "grassland", "temperate_deciduous_forest"], "text": "rayée comme une coupe de terre"},
+    {"key": "onyx", "name": "onyx", "value_cp": 5000, "capacity": 3, "element": "shadow", "craft_min": 3, "frequency": 8, "lands": ["hot_desert", "cold_desert", "savanna", "wetland"], "text": "noire et mate, même au soleil"},
+    {"key": "moonstone", "name": "pierre de lune", "feminine": true, "value_cp": 5000, "capacity": 3, "element": "time", "craft_min": 3, "frequency": 8, "lands": ["temperate_rainforest", "taiga", "tundra", "glacier"], "text": "sa lueur change avec les jours"},
+    {"key": "amethyst", "name": "améthyste", "feminine": true, "value_cp": 10000, "capacity": 4, "element": "mind", "craft_min": 5, "frequency": 6, "lands": ["temperate_deciduous_forest", "grassland", "savanna", "temperate_rainforest"], "text": "on la dit contraire à l'ivresse"},
+    {"key": "pearl", "name": "perle", "feminine": true, "value_cp": 10000, "capacity": 4, "element": "water", "craft_min": 5, "frequency": 6, "lands": ["marine", "wetland", "tropical_rainforest", "tropical_seasonal_forest"], "text": "froide dans la paume"},
+    {"key": "jade", "name": "jade", "value_cp": 10000, "capacity": 4, "element": "life", "craft_min": 5, "frequency": 6, "lands": ["temperate_rainforest", "tropical_seasonal_forest", "tropical_rainforest"], "text": "douce au doigt, dure à l'outil"},
+    {"key": "topaz", "name": "topaze", "feminine": true, "value_cp": 50000, "capacity": 6, "element": "light", "craft_min": 8, "frequency": 3, "lands": ["hot_desert", "savanna", "cold_desert", "taiga"], "text": "elle garde la couleur du soir"},
+    {"key": "opal", "name": "opale", "feminine": true, "value_cp": 100000, "capacity": 8, "element": "space", "craft_min": 10, "frequency": 2, "lands": ["hot_desert", "savanna", "wetland"], "text": "une autre couleur à chaque angle"},
+    {"key": "sapphire", "name": "saphir", "value_cp": 100000, "capacity": 8, "element": "air", "craft_min": 10, "frequency": 2, "lands": ["tropical_rainforest", "tropical_seasonal_forest", "temperate_rainforest", "glacier"], "text": "bleue comme le haut du ciel"},
+    {"key": "ruby", "name": "rubis", "value_cp": 500000, "capacity": 11, "element": "fire", "craft_min": 12, "frequency": 1, "lands": ["tropical_seasonal_forest", "tropical_rainforest", "savanna"], "text": "une braise qui ne chauffe pas"},
+    {"key": "diamond", "name": "diamant", "value_cp": 500000, "capacity": 11, "element": "light", "craft_min": 12, "frequency": 1, "lands": ["cold_desert", "tundra", "glacier", "savanna"], "text": "rien ne la raye"}
+  ]
+}

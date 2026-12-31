@@ -3,7 +3,7 @@ import { resolveChoices, type ChoiceSource, type FeatChoiceData } from "@/src/co
 import type { ResolvedFeature } from "@/src/core/rules/sheet";
 import type { ChoiceGrant } from "@/src/core/schemas/rule-blocks/choices";
 import type { RemainingChoiceView } from "@/components/blocks/useResolvedRuleset";
-import { choixOuverts, construireChemin, positionValide, voisin, type EntreeChemin } from "./cheminCreation";
+import { choixOuverts, construireChemin, etapesHorsDuJeu, positionValide, voisin, type EntreeChemin } from "./cheminCreation";
 import { ASI_FEAT_KEY, asiFeatSources } from "@/src/core/rules/abilityScoreImprovement";
 
 const MAGIC_INITIATE: FeatChoiceData = {
@@ -377,5 +377,23 @@ describe("la sous-classe en sous-étape (V3.1-174)", () => {
     expect(classe[2].sousClasse).toBe("hunter");
     expect(classe[2].source).toBe("Chasseur — Proie du chasseur");
     expect(classe[0].sousClasse).toBeUndefined();
+  });
+});
+
+describe("V5-52 — un parcours sans classe", () => {
+  const entree: EntreeChemin = { restants: [], ouverts: [], sources: [], reponses: {}, avecPointsDeVie: false, avecSorts: false, langues: [], competencesMaitrisees: [], dons: {}, principalesAFaire: ["classe", "histo"] };
+  const fiches = (...types: string[]) => types.map((entryType) => ({ entryType }));
+  it("saute la classe, les caractéristiques et l'historique, et se termine sans rien devoir", () => {
+    const chemin = construireChemin({ ...entree, avecPointsDeVie: true, avecSorts: true, horsDuJeu: etapesHorsDuJeu(fiches("species", "skill", "gift", "origin")) });
+    expect(chemin.etapes.map((e) => e.cle)).toEqual(["ident", "espece", "equip", "apercu"]);
+    expect(chemin.aFaire).toBe(0);
+  });
+  it("ne change rien avec le SRD, ni tant que les fiches ne sont pas chargées", () => {
+    expect(etapesHorsDuJeu(fiches("class", "species", "background", "skill"))).toEqual([]);
+    expect(etapesHorsDuJeu([])).toEqual([]);
+    expect(construireChemin({ ...entree, horsDuJeu: [] })).toEqual(construireChemin(entree));
+  });
+  it("garde les caractéristiques quand rien ne les remplace", () => {
+    expect(etapesHorsDuJeu(fiches("species", "background"))).toEqual(["classe", "pv", "sorts"]);
   });
 });

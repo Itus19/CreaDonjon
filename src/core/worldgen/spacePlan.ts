@@ -33,8 +33,8 @@ export const EXIT_METRES = 1.5;
 export const COVER_LEVELS = ["none", "half", "three_quarters", "total"] as const;
 export type CoverLevel = (typeof COVER_LEVELS)[number];
 
-export type Side = "north" | "east" | "south" | "west";
-const SIDES: readonly Side[] = ["north", "east", "south", "west"];
+export const SIDES = ["north", "east", "south", "west"] as const;
+export type Side = (typeof SIDES)[number];
 
 /** Un meuble possible d'un gabarit. `size.w` court le long du mur pour un meuble adossé. */
 export interface FurnitureSpec {
@@ -81,12 +81,22 @@ export interface SpaceTemplate {
   furniture: readonly FurnitureSpec[];
 }
 
+/** Une sortie demandée. V5-13 : son mur, sa place et l'escalier quand le bâtiment les dit ; sinon ils se tirent. */
+export interface ExitInput {
+  to: string;
+  side?: Side;
+  at?: number;
+  stairs?: "up" | "down";
+}
+
 export interface SpacePlanInput {
   template: SpaceTemplate;
   /** L'identifiant de la pièce dans le bloc `rooms`. */
   roomId: string;
   /** Les espaces voisins : une autre pièce du lieu, ou dehors. */
-  exits: readonly { to: string }[];
+  exits: readonly ExitInput[];
+  /** V5-13 : les dimensions que donne le bâtiment, en mètres ; absentes, elles se tirent dans la fourchette du gabarit. */
+  size?: { w: number; d: number };
   wealth: SettlementWealth;
   /** La graine du lieu, déjà dérivée de celle de la partie. */
   seed: number;
@@ -100,6 +110,8 @@ export interface PlanExit {
   /** Position le long du bord, en mètres, depuis le coin nord-ouest. */
   at: number;
   width: number;
+  /** V5-13 : un escalier ; toutes les pièces d'un autre étage passent par le même. */
+  stairs?: "up" | "down";
 }
 
 export interface PlanFurniture {
@@ -218,11 +230,41 @@ function clearance(exit: { side: Side; at: number; width: number }, cols: number
   }
 }
 
-function placeExits(rng: SeededRng, exits: readonly { to: string }[], cols: number, rows: number) {
-  const placed: { to: string; side: Side; at: number; width: number }[] = [];
+interface PlacedExit {
+  to: string;
+  side: Side;
+  at: number;
+  width: number;
+  stairs?: "up" | "down";
+}
+
+/** V5-13 : une sortie dont le bâtiment dit le mur ; la place libre de ce mur la plus proche de celle demandée. */
+function onItsWall(rng: SeededRng, exit: ExitInput, placed: readonly PlacedExit[], cols: number, rows: number): PlacedExit | null {
+  const { side } = exit;
+  if (side === undefined) return null;
+  const stairs = exit.stairs && placed.find((e) => e.stairs !== undefined);
+  // Un seul escalier : qu'on monte ou qu'on descende, il part du même endroit.
+  if (stairs) return { ...stairs, to: exit.to, stairs: exit.stairs };
+  const len = sideLength(side, cols, rows);
+  const width = Math.min(toUnits(EXIT_METRES), len);
+  const wanted = exit.at === undefined ? rng.nextInt(len - width + 1) : Math.min(len - width, Math.max(0, Math.round(exit.at * 2)));
+  const free = Array.from({ length: len - width + 1 }, (_, at) => at)
+    .filter((at) => !placed.some((e) => e.side === side && at < e.at + e.width && e.at < at + width))
+    .sort((a, b) => Math.abs(a - wanted) - Math.abs(b - wanted) || a - b);
+  return free.length === 0 ? null : { to: exit.to, side, at: free[0]!, width, ...(exit.stairs ? { stairs: exit.stairs } : {}) };
+}
+
+function placeExits(rng: SeededRng, exits: readonly ExitInput[], cols: number, rows: number) {
+  const placed: PlacedExit[] = [];
   const clashes = (side: Side, at: number, width: number) =>
     placed.some((e) => e.side === side && at < e.at + e.width && e.at < at + width);
-  for (const { to } of exits) {
+  for (const exit of exits) {
+    const { to } = exit;
+    const given = onItsWall(rng, exit, placed, cols, rows);
+    if (given) {
+      placed.push(given);
+      continue;
+    }
     let done = false;
     for (let attempt = 0; attempt < ATTEMPTS && !done; attempt++) {
       const side = SIDES[rng.nextInt(SIDES.length)]!;
@@ -286,8 +328,9 @@ export function drawSpacePlan(input: SpacePlanInput): SpacePlan {
     const lo = Math.min(toUnits(min), maxUnits);
     return between(rng, lo, Math.max(lo, Math.min(toUnits(max), maxUnits)));
   };
-  const cols = dim(template.width);
-  const rows = dim(template.depth);
+  const given = (m: number) => Math.min(maxUnits, toUnits(m));
+  const cols = input.size ? given(input.size.w) : dim(template.width);
+  const rows = input.size ? given(input.size.d) : dim(template.depth);
 
   const grid = new Occupancy(cols, rows);
   const exits = placeExits(rng, input.exits, cols, rows);
@@ -365,7 +408,7 @@ export function drawSpacePlan(input: SpacePlanInput): SpacePlan {
   return {
     width: toMetres(cols),
     depth: toMetres(rows),
-    exits: exits.map((e) => ({ to: e.to, side: e.side, at: toMetres(e.at), width: toMetres(e.width) })),
+    exits: exits.map((e) => ({ to: e.to, side: e.side, at: toMetres(e.at), width: toMetres(e.width), ...(e.stairs ? { stairs: e.stairs } : {}) })),
     furniture,
     unplaced,
   };

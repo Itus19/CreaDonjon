@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { CarteDeButin } from "@/components/blocks/CarteDeButin";
+import { magieDeGemme } from "@/src/core/butin/gemmes";
 import { vueDeLObjet } from "@/src/core/butin/vue";
 import type { EtalVue } from "@/src/core/economie/comptoir";
 import { formatCpFr } from "@/src/i18n/fr";
@@ -38,7 +39,7 @@ export default function EtalDesObjets({ worldSlug, etal, occupe, onProposer }: {
               return (
                 vue && (
                   <li key={p.id} className="flex flex-col items-center gap-1.5">
-                    <CarteDeButin worldSlug={worldSlug} carte={{ id: p.id, nom: p.label, base: p.base, vue }} />
+                    <CarteDeButin worldSlug={worldSlug} carte={{ id: p.id, nom: p.label, base: p.base, vue, panoplie: null }} />
                     {p.raison && <p className="max-w-xs text-center text-xs text-ink-muted">{p.raison}</p>}
                     <button
                       type="button"
@@ -54,6 +55,31 @@ export default function EtalDesObjets({ worldSlug, etal, occupe, onProposer }: {
               );
             })}
           </ul>
+          {etal.gemmes.length > 0 && (
+            <ul aria-label={t("gemmes")} className="flex flex-col gap-1.5">
+              {etal.gemmes.map((g) => {
+                const magie = magieDeGemme(g.gem);
+                return (
+                  <li key={g.id} className="flex flex-wrap items-center gap-2 border-t border-edge pt-1.5">
+                    <span className="flex min-w-0 flex-1 basis-40 flex-col">
+                      <span className="text-ink">{g.label}</span>
+                      {magie && <span className="text-xs" style={{ color: "var(--rarity-very-rare)" }}>{magie}</span>}
+                      {g.raison && <span className="text-xs text-ink-muted">{g.raison}</span>}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={occupe}
+                      onClick={() => { onProposer(g.phrase); setOuvert(false); }}
+                      aria-label={t("ecrire", { objet: g.label, prix: formatCpFr(g.priceCp) })}
+                      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-edge px-3 text-xs text-ink transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40 md:min-h-8"
+                    >
+                      {t("acheter")} <span className="font-mech">{formatCpFr(g.priceCp)}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
       )}
     </section>

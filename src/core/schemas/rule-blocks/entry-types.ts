@@ -23,6 +23,9 @@ export const ENTRY_TYPES = [
   "language",
   // V5-20 : une compétence des règles sans classes, ajoutée comme une langue.
   "skill",
+  // V5-25 : un don ou une tare, et une origine, ajoutés de même.
+  "gift",
+  "origin",
 ] as const;
 export type EntryType = (typeof ENTRY_TYPES)[number];
 
@@ -58,4 +61,6 @@ export const REQUIRED_BLOCKS: Partial<Record<EntryType, string[]>> = {
   mount: ["item_properties"],
   language: ["language"],
   skill: ["skill"],
+  gift: ["gift"],
+  origin: ["origin"],
 };

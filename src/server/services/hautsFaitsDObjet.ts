@@ -126,7 +126,13 @@ export async function tenirLaPage(supabase: TypedClient, p: { worldId: string; c
     if (connue) {
       const bloc = (await listBlocksByTypesForEntities(supabase, [connue], ["timeline"]))[0];
       const lu = zTimelineBlockData.safeParse(bloc?.data);
-      if (!bloc || !lu.success) return connue;
+      // V4-411 : la page d'un artefact est née sans frise ; elle la gagne à son premier haut fait.
+      if (!bloc) {
+        const nee = await createBlockWithData(supabase, { entityId: connue, visibilityLevel: "public", visibilityScopeId: null, createdBy: p.userId, blockType: "timeline", label: HAUTS_FAITS_FR.bloc, data: { __v: 1, entries, groupBy: "none" } });
+        if (!nee.ok) console.error("[V4-411] Frise d'un artefact non née", connue);
+        return connue;
+      }
+      if (!lu.success) return connue;
       const ecrit = await updateBlockContent(supabase, { id: bloc.id, expectedVersion: bloc.version, display: bloc.display, data: { ...lu.data, entries }, visibilityLevel: bloc.visibility_level, visibilityScopeId: bloc.visibility_scope_id, changedBy: p.userId });
       if (!ecrit.ok) console.error("[V4-410] Frise d'un objet non écrite", connue, ecrit.reason);
       return connue;

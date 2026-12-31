@@ -23,7 +23,7 @@ import { apresLesPertes, EFFECTIF_MIN, evenementDeBande } from "./territoires";
  * Module PUR et déterministe : les faits passent triés par identifiant.
  */
 
-export const GENRES_DE_FAIT = ["mort_de_notable", "reserves_detruites", "richesse_deplacee", "bande_touchee", "captifs_liberes", "choc_de_regime", "fleau_porte", "haut_fait", "contest_helped", "contest_broken", "fonction_prise", "fonction_perdue", "decision_publique", "fondation"] as const;
+export const GENRES_DE_FAIT = ["mort_de_notable", "reserves_detruites", "richesse_deplacee", "bande_touchee", "captifs_liberes", "choc_de_regime", "fleau_porte", "haut_fait", "contest_helped", "contest_broken", "fonction_prise", "fonction_perdue", "decision_publique", "fondation", "vie_de_cour"] as const;
 export type GenreDeFait = (typeof GENRES_DE_FAIT)[number];
 
 export const RANGS_DE_NOTABLE = ["souverain", "heritier", "poste"] as const;
@@ -126,6 +126,8 @@ function poids(f: FaitQuiPese): number {
       return Math.min(0.7, 0.2 + f.force / 6);
     case "decision_publique":
       return 0.6;
+    case "vie_de_cour":
+      return 0.1;
   }
 }
 
@@ -245,6 +247,7 @@ export function appliquerLesFaits(state: WorldSimState, year: number, faits: rea
         case "fonction_perdue":
         case "decision_publique":
         case "fondation":
+        case "vie_de_cour":
           break;
         // V4-277 : la contestation la plus haute de la ville monte ou retombe ; sous le murmure, elle s'éteint. Sans contestation, le fait se jette.
         case "contest_helped":

@@ -116,6 +116,22 @@ export interface EntreeChemin {
    * alors que rien n'y était choisi.
    */
   principalesAFaire?: readonly CleEtape[];
+  /** V5-52 : les étapes que ces règles ne connaissent pas (`etapesHorsDuJeu`) ; elles quittent le parcours et ne comptent rien à faire. */
+  horsDuJeu?: readonly CleEtape[];
+}
+
+/**
+ * V5-52 — Ce que les règles du monde n'ont pas ne se demande pas : sans
+ * aucune classe, ni classe, ni dés de vie, ni sorts de classe ; si les
+ * compétences progressent par la pratique, pas de caractéristiques non plus
+ * (elles se lisent dessus) ; sans historique, pas d'historique. Des fiches
+ * pas encore chargées ne retirent rien.
+ */
+export function etapesHorsDuJeu(fiches: readonly { entryType: string }[]): CleEtape[] {
+  if (fiches.length === 0) return [];
+  const a = (type: string) => fiches.some((f) => f.entryType === type);
+  const sansClasse: CleEtape[] = a("class") ? [] : ["classe", ...(a("skill") ? (["carac"] as const) : []), "pv", "sorts"];
+  return [...sansClasse, ...(a("background") ? [] : (["histo"] as const))];
 }
 
 const ORDRE_ETAPES: readonly CleEtape[] = ["ident", "descr", "espece", "classe", "carac", "pv", "histo", "equip", "sorts", "apercu"];
@@ -252,7 +268,7 @@ export function construireChemin(entree: EntreeChemin): Chemin {
   rangerSousClasses(sous, entree.sousClasses ?? []);
 
   const etapes: Etape[] = ORDRE_ETAPES.filter(
-    (cle) => (cle !== "pv" || entree.avecPointsDeVie) && (cle !== "sorts" || entree.avecSorts) && (cle !== "descr" || entree.avecDescription === true)
+    (cle) => !entree.horsDuJeu?.includes(cle) && (cle !== "pv" || entree.avecPointsDeVie) && (cle !== "sorts" || entree.avecSorts) && (cle !== "descr" || entree.avecDescription === true)
   ).map((cle) => {
     const ici = sous.filter((s) => s.etape === cle);
     const principale = (cle === "descr" && entree.descriptionAFaire) || (entree.principalesAFaire?.includes(cle) ?? false);

@@ -17,6 +17,8 @@ import { placerLesLieux, type LieuConnu } from "@/src/core/worldgen/contree/lieu
 import { lieuxDAventureDuMonde, relaisDuTrace } from "@/src/core/worldgen/contree/lieuxDuMonde";
 import type { PointKm } from "@/src/core/worldgen/contree/trace";
 import { vueDeContreeConnue, type VueDeContree } from "@/src/core/worldgen/contree/vueDeContree";
+import { trouverPiece } from "@/src/core/rules/rooms";
+import { emboitementDeLaScene } from "@/src/core/worldgen/lieu/lieuDeLaScene";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { getCampaignById } from "@/src/server/repos/campaigns";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
@@ -174,7 +176,8 @@ export async function loadPaliers(supabase: TypedClient, params: { campaignId: s
 export interface PiecesDuLieu {
   id: string;
   nom: string;
-  pieces: { nom: string; ici: boolean }[];
+  /** `etage` : 0 au rez-de-chaussée, -1 à la cave ; absent quand rien ne le dit (V5-13). */
+  pieces: { nom: string; ici: boolean; etage?: number }[];
 }
 
 /**
@@ -202,7 +205,17 @@ export async function loadPiecesDuLieu(supabase: TypedClient, params: { campaign
       const lu = zRoomsBlockData.safeParse(b.data);
       return lu.success ? lu.data.rooms.map((r) => r.name) : [];
     });
+  // V5-13 : l'étage d'une pièce connue, d'après le bâtiment où l'on est ; ailleurs, ce que dit sa page. Seules les pièces connues partent.
+  const toutes = blocs
+    .sort((a, b) => a.display_order - b.display_order)
+    .flatMap((b) => zRoomsBlockData.safeParse(b.data).data?.rooms ?? []);
+  const places = scene.locationId === params.lieu ? emboitementDeLaScene(scene, toutes)?.places : null;
+  const etageDe = (nom: string): { etage?: number } => {
+    const r = trouverPiece(nom, toutes);
+    const etage = r && (places?.get(r.id)?.etage ?? r.floor);
+    return etage === undefined || etage === null ? {} : { etage };
+  };
   const passees = (scene.roomSketches ?? []).filter((r) => r.locationId === params.lieu).map((r) => r.name);
   const noms = [...new Set([...montrees, ...passees, ...(ici ? [ici] : [])])];
-  return { ok: true, lieu: { id: entite.id, nom: entite.name, pieces: noms.map((nom) => ({ nom, ici: nom === ici })) } };
+  return { ok: true, lieu: { id: entite.id, nom: entite.name, pieces: noms.map((nom) => ({ nom, ici: nom === ici, ...etageDe(nom) })) } };
 }

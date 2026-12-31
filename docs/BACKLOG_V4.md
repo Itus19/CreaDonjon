@@ -397,7 +397,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-361](backlog-v4/14-la-simulation-eprouvee/361-le-fil-de-vie-se-voit.md) | ☑ | Sonnet | sans | Le fil de vie se voit : les phrases du retour et la page de la personne (lignes directrices : Fable) |
 | [V4-362](backlog-v4/14-la-simulation-eprouvee/362-les-sieges-et-le-mobile-apres-coup.md) | ☑ | Opus | sans | Les sièges, leurs titulaires et le mobile après coup (lignes directrices : Fable) |
 | [V4-363](backlog-v4/14-la-simulation-eprouvee/363-des-lieux-ou-entrer-dans-chaque-ville.md) | ☑ | Opus | sans | Des lieux où entrer dans chaque ville née de la carte |
-| [V4-364](backlog-v4/14-la-simulation-eprouvee/364-le-present-decide.md) | ☐ | Opus | sans | Le présent décidé : près du personnage, les personnes qui pèsent choisissent pour de bon (lignes directrices : Fable) |
+| [V4-364](backlog-v4/14-la-simulation-eprouvee/364-le-present-decide.md) | ☑ | Opus | sans | Le présent décidé : près du personnage, les personnes qui pèsent choisissent pour de bon (lignes directrices : Fable) |
 | [V4-376](backlog-v4/14-la-simulation-eprouvee/376-le-cran-des-regles.md) | ☑ | Opus | sans | Les langues comme dans les règles : le commun partout, la langue de chaque espèce, les langues rares (lignes directrices : Fable) |
 | [V4-377](backlog-v4/14-la-simulation-eprouvee/377-chaque-personne-parle-ses-langues.md) | ☑ | Opus | sans | Chaque personne parle ses langues à elle (lignes directrices : Fable) |
 | [V4-378](backlog-v4/14-la-simulation-eprouvee/378-la-conversation-et-le-recit-respectent-la-barriere.md) | ☑ | Opus | sans | La conversation et le récit respectent la barrière de la langue (lignes directrices : Fable) |
@@ -448,9 +448,9 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-408](backlog-v4/17-le-butin-assemble/408-fabriquer-et-commander-un-objet-assemble.md) | ☑ | Opus | sans | Fabriquer en choisissant la matière, et commander à un atelier | — |
 | [V4-409](backlog-v4/17-le-butin-assemble/409-le-marche-suit.md) | ☑ | Opus | sans | Les étals vendent ce que la ville sait faire, au prix de sa matière | — |
 | [V4-410](backlog-v4/17-le-butin-assemble/410-l-objet-gagne-une-histoire.md) | ☑ | Opus | sans | Un objet garde ses faits, prend un nom et peut s'éveiller | — |
-| [V4-411](backlog-v4/17-le-butin-assemble/411-artefacts-et-panoplies.md) | ☐ | Opus | sans | Les artefacts de l'histoire et leurs panoplies sont composés, plus copiés | — |
+| [V4-411](backlog-v4/17-le-butin-assemble/411-artefacts-et-panoplies.md) | ☑ | Opus | sans | Les artefacts de l'histoire et leurs panoplies sont composés, plus copiés | — |
 | [V4-412](backlog-v4/17-le-butin-assemble/412-enchanter-sertir-defaire-etudier.md) | ☐ | Opus | sans | Enchanter, c'est lancer un sort qui reste | — |
-| [V4-430](backlog-v4/17-le-butin-assemble/430-les-gemmes-de-la-mine-au-chaton.md) | ☐ | Opus | sans | Les gemmes, de la mine au chaton | — |
+| [V4-430](backlog-v4/17-le-butin-assemble/430-les-gemmes-de-la-mine-au-chaton.md) | ☑ | Opus | sans | Les gemmes, de la mine au chaton | — |
 | [V4-414](backlog-v4/18-le-debut-de-partie/414-auditer-le-debut-de-partie.md) | ☑ | Fable | sans | Auditer le paramétrage d'un début de partie | — |
 | [V4-415](backlog-v4/18-le-debut-de-partie/415-concevoir-le-chemin.md) | ☑ | Fable | sans | Concevoir le chemin du début de partie : la spec et les esquisses | — |
 | [V4-416](backlog-v4/18-le-debut-de-partie/416-le-profil-d-un-jeu-de-regles.md) | ☑ | Opus | sans | Le profil d'un jeu de règles et les domaines, dans le noyau | — |

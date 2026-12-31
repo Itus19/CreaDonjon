@@ -13,9 +13,43 @@ import { grapheDesRues, minutesDeMarche } from "@/src/core/worldgen/ville/ruesDe
 import { estUnCulteCache } from "@/src/core/worldgen/lieuxDeCulte";
 import { estCache } from "@/src/core/worldgen/lieuxDuVice";
 import { faireNaitreLesLieuxDeLaVille } from "@/src/server/services/lieuxDeLaVille";
-import { lireLaVille } from "@/src/server/services/villeConnue";
+import { lireLaVille, type VilleDuLieu } from "@/src/server/services/villeConnue";
+import { espacesDesRues, placeANoter } from "@/src/core/worldgen/ville/lieuxDuPlan";
+import { PLACES_NOTEES_MAX, type PlaceNotee } from "@/src/core/worldgen/ville/placesNotees";
+import { updateBlockContent } from "@/src/server/services/blocks";
 
 type TypedClient = SupabaseClient<Database>;
+
+/**
+ * V5-13 (ADR 0222, point 5) — une page fixe sa place : au premier lieu où l'on
+ * entre, la page de la ville note où se tient chacun de ses lieux. Ensuite le
+ * plan peut changer autour d'eux. Une ville sans site garde l'ancien tirage :
+ * rien à noter. Une écriture refusée ne coûte rien : la prochaine visite notera.
+ */
+async function noterLesPlaces(supabase: TypedClient, ville: VilleDuLieu, userId: string): Promise<Record<string, PlaceNotee>> {
+  const { bloc, settlement } = ville;
+  const notees = settlement.places ?? {};
+  if (!settlement.site) return notees;
+  const espaces = espacesDesRues(ville.plan);
+  const neuves = [...ville.batiments].filter(([id]) => !notees[id]).map(([id, b]) => [id, placeANoter(ville.plan, espaces, b)] as const);
+  if (neuves.length === 0) return notees;
+  const places = Object.fromEntries([...Object.entries(notees), ...neuves].slice(0, PLACES_NOTEES_MAX));
+  try {
+    const ecrit = await updateBlockContent(supabase, {
+      id: bloc.id,
+      expectedVersion: bloc.version,
+      display: bloc.display,
+      data: { ...settlement, places },
+      visibilityLevel: bloc.visibility_level,
+      visibilityScopeId: bloc.visibility_scope_id,
+      changedBy: userId,
+    });
+    if (!ecrit.ok) console.warn("Places des lieux non notées", ville.townId, ecrit.reason);
+  } catch (e) {
+    console.error("Places des lieux non notées", ville.townId, e);
+  }
+  return places;
+}
 
 /**
  * V3.2-163 (ADR 0132) — la scène vient de changer de lieu : si c'est dans une
@@ -31,14 +65,15 @@ type TypedClient = SupabaseClient<Database>;
  *
  * La scène n'est pas écrite ici : l'appelant (`setScene`) l'écrit. Coût : la
  * lecture de la ville (`lireLaVille`, une à trois lectures), seulement au
- * changement de lieu, et une relecture quand des lieux viennent de naître ; le
+ * changement de lieu, une relecture quand des lieux viennent de naître, et une
+ * écriture quand un lieu n'a pas encore sa place notée (V5-13) ; le
  * plan se retire de sa graine, en mémoire.
  */
 export async function marcherEnVille(supabase: TypedClient, params: { scene: SceneState; avant: string | null; edges: PartOfEdge[]; worldId: string; userId: string }): Promise<SceneState> {
   const { scene } = params;
   let { edges } = params;
   let ville = await lireLaVille(supabase, { locationId: scene.locationId, edges });
-  if (!ville) return scene.street ? { ...scene, street: undefined } : scene;
+  if (!ville) return scene.street || scene.batiment ? { ...scene, street: undefined, batiment: undefined } : scene;
   if (scene.locationId === ville.townId) {
     try {
       const nes = await faireNaitreLesLieuxDeLaVille(supabase, { worldId: params.worldId, userId: params.userId, ville });
@@ -55,6 +90,10 @@ export async function marcherEnVille(supabase: TypedClient, params: { scene: Sce
   const lieuDe = (chain: readonly string[]) => chain.find((id) => lieux.has(id)) ?? null;
   const chaineAvant = params.avant ? placeChain(params.avant, edges) : [];
   const avantDansLaVille = chaineAvant.includes(ville.townId);
+  const ici = lieuDe(ville.chain);
+  // Un lieu dans un lieu (la chambre d'une auberge qui aurait sa page) n'a pas tout le bâtiment : il garde l'ancien tirage.
+  const place = ici !== null ? (await noterLesPlaces(supabase, ville, params.userId))[ici] : undefined;
+  const batiment = place && ici === scene.locationId ? { locationId: ici, w: place.w, d: place.d, street: place.street } : undefined;
   const passage = passerEnVille({
     plan: ville.plan,
     graphe: grapheDesRues(ville.plan),
@@ -63,11 +102,11 @@ export async function marcherEnVille(supabase: TypedClient, params: { scene: Sce
     avant: scene.street,
     lieuDAvant: avantDansLaVille ? lieuDe(chaineAvant) : null,
     avantEtaitLaVille: params.avant === ville.townId,
-    lieuDApres: lieuDe(ville.chain),
+    lieuDApres: ici,
   });
-  if (!passage) return scene;
+  if (!passage) return scene.batiment || batiment ? { ...scene, batiment } : scene;
 
-  let next: SceneState = { ...scene, street: passage.rue, streetsWalked: retenirLesTroncons(scene.streetsWalked, ville.townId, passage.parcourus) };
+  let next: SceneState = { ...scene, batiment, street: passage.rue, streetsWalked: retenirLesTroncons(scene.streetsWalked, ville.townId, passage.parcourus) };
   // De retour dans la rue : les places d'un passage d'avant ne valent plus, on sort d'une porte
   // (les positions ne distinguent pas les tronçons, seulement le lieu et la pièce).
   if (scene.locationId === ville.townId && params.avant !== ville.townId && scene.positions?.locationId === ville.townId) {

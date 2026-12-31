@@ -10,7 +10,7 @@ import type { Database } from "@/src/types/database";
 
 vi.mock("server-only", () => ({}));
 
-const settlement = { __v: 1, seed: 42, population: 6_000, zone: "ville", wealth: "correcte", biome: "grassland", townFeatures: { walls: true, plaza: true } };
+const settlement = { __v: 1, seed: 42, population: 6_000, zone: "ville" as const, wealth: "correcte" as const, biome: "grassland", townFeatures: { walls: true, plaza: true } };
 let lieu = "rue";
 let decouvertes = new Set<string>();
 let rueDeLaScene: Record<string, unknown> = {};

@@ -48,7 +48,7 @@ const DE_LA_TAILLE: Readonly<Record<TailleDeLieu, number>> = { village: 0.9, bou
 const DU_PASSAGE: Readonly<Record<GenreDePassage, number>> = { foire: 1.3, pelerinage: 1.2, saisonniers: 1.1, refugies: 1.1, transhumance: 1 };
 /** Un quartier sans toits à louer (un parc, la campagne) ne change rien. */
 export const DU_QUARTIER: Readonly<Record<WardKind, number>> = {
-  slum: 0.7, gate: 0.7, farm: 0.7, craftsmen: 0.9, military: 0.9, market: 1, temple: 1, park: 1, countryside: 1, merchant: 1.2, administration: 1.2, patriciate: 1.5, castle: 1.5,
+  slum: 0.7, gate: 0.7, farm: 0.7, village: 0.8, craftsmen: 0.9, military: 0.9, market: 1, temple: 1, park: 1, countryside: 1, merchant: 1.2, administration: 1.2, patriciate: 1.5, castle: 1.5,
 };
 
 /** Ce qu'il faut savoir d'une ville pour y mettre un prix. */
