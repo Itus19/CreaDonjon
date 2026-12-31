@@ -35,7 +35,8 @@ function assertPositive(qty: number, what: string) {
 /** Même objet, au sens de la pile : même fiche visée, ou même libellé libre. */
 function sameItem(item: InventoryItem, received: ReceivedItem): boolean {
   // V4-51 : un artefact est unique, rien ne s'empile dessus.
-  if (item.artefact) return false;
+  // V4-401 : un objet assemblé a sa matière et sa facture, il ne se fond pas dans une pile.
+  if (item.artefact || item.made) return false;
   if ("ref" in received) {
     if (!("ref" in item)) return false;
     if (item.ref.kind !== received.ref.kind) return false;

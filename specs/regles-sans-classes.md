@@ -1,10 +1,10 @@
 # Les règles sans classes (« Règles CreaDonjon »)
 
-**État** : conception validée par l'auteur entre le 21 et le 31 décembre 2026 (fil « Concevoir mes règles sans classes »). **Décision** : ADR 0221. **Tickets** : `docs/backlog-v4/19-les-regles-sans-classes/`. **Voisins** : `specs/debut-de-partie.md` (profil `sans_classes`, domaines, registre), `specs/butin-procedural.md` (objets), `specs/histoire-du-monde.md` §25 à §26 (fois, puissances, magie des villes), `specs/societes.md` §8 (savoirs).
+**État** : conception validée par l'auteur entre le 21 et le 31 décembre 2026 (fil « Concevoir mes règles sans classes »). **Décision** : ADR 0221. **Tickets** : `docs/backlog-v5/04-les-regles-sans-classes/`. **Voisins** : `specs/debut-de-partie.md` (profil `sans_classes`, domaines, registre), `specs/butin-procedural.md` (objets), `specs/histoire-du-monde.md` §25 à §26 (fois, puissances, magie des villes), `specs/societes.md` §8 (savoirs).
 
-Ce document dit **les mécaniques**. Les listes (compétences, paliers, dons, tares, origines, mélanges, prières) sont **des données du ruleset** de l'auteur, jamais des tables du code ni des fichiers suivis par Git : le moteur lit le ruleset de la partie (ADR 0219). Leur premier jet, validé dans ses grandes lignes, est dans le document de conception du fil ; V4-435 les saisit.
+Ce document dit **les mécaniques**. Les listes (compétences, paliers, dons, tares, origines, mélanges, prières) sont **des données du ruleset** de l'auteur, jamais des tables du code ni des fichiers suivis par Git : le moteur lit le ruleset de la partie (ADR 0219). Leur premier jet, validé dans ses grandes lignes, est dans le document de conception du fil ; V5-23 les saisit.
 
-Tous les chiffres marqués *(à régler)* sont un point de départ accepté par l'auteur, à ajuster par les bancs (V4-436 pour le combat, le banc de cohérence pour l'histoire).
+Tous les chiffres marqués *(à régler)* sont un point de départ accepté par l'auteur, à ajuster par les bancs (V5-24 pour le combat, le banc de cohérence pour l'histoire).
 
 ---
 
@@ -148,7 +148,7 @@ Les PNJ suivent la même règle : âge × métier × origine donnent leurs heure
 
 - **Attaque** : `d20 + compétence de l'arme`. **DD d'un sort** : `8 + niveau de l'élément` (ou du Lien). **Attaque de sort** : `d20 + niveau de l'intention` (ou du Lien).
 - **Classe d'armure** : `10 + bonus d'armure et de bouclier + moitié de la meilleure compétence parmi Réflexes, Bouclier, arme en main`. Décision de l'auteur : la CA de D&D, qui suit l'entraînement.
-- **Points de vie** : `10 + 6 × Vigueur` *(à régler par V4-436)*.
+- **Points de vie** : `10 + 6 × Vigueur` *(à régler par V5-24)*.
 - **Sauvegardes** : `d20 + compétence de fond`.
 - **Port d'armure** : paliers 2, 5, 8 pour porter sans malus l'armure légère, intermédiaire, lourde.
 

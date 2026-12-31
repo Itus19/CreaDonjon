@@ -1,6 +1,6 @@
 # Le butin assemblé
 
-**Version :** 0.2 — 31 décembre 2026 (l'auteur a répondu aux décisions le jour même : §16 ; les chiffres sont un premier jet que le banc de V4-402 règle). **Tickets :** V4-400 à V4-413, `docs/backlog-v4/17-le-butin-assemble/`. **Décision :** ADR 0218 (acceptée). **Document de conception pour l'auteur :** https://claude.ai/artifact/6N4jj1U6YMy3ShnLzNX8md, qui prolonge « Mes règles sans classes » (https://claude.ai/artifact/FU4QYYV2JuHg4xzMBng21G).
+**Version :** 0.2 — 31 décembre 2026 (l'auteur a répondu aux décisions le jour même : §16 ; les chiffres sont un premier jet que le banc de V4-402 règle). **Tickets :** V4-400 à 412, V4-430 et V5-51 (ancien V4-413), `docs/backlog-v4/17-le-butin-assemble/`. **Décision :** ADR 0218 (acceptée). **Document de conception pour l'auteur :** https://claude.ai/artifact/6N4jj1U6YMy3ShnLzNX8md, qui prolonge « Mes règles sans classes » (https://claude.ai/artifact/FU4QYYV2JuHg4xzMBng21G).
 
 Demande de l'auteur (31 décembre 2026) : « une création procédurale, émergente, d'objets, d'armes, d'artefacts, avec des niveaux de rareté un peu à la Diablo, ou à la Path of Exile, quelque chose qui soit hyper riche », pour le solo et pour ses règles personnelles.
 
@@ -70,6 +70,8 @@ Le bonus de facture et un bonus magique de même nature ne se cumulent pas : le 
 ### 4.2 Les traits de facture
 
 Des propriétés sans magie, du même fonds que le §5 avec `magic: false` : acérée, équilibrée, allégée, lestée, renforcée, ajustée, vite mise, dissimulée, mécanique sûre, de voyage, à chaton, ornée. Elles ne pèsent rien dans la rareté et la capacité, ne s'éteignent pas sous une antimagie, et se voient par « jauger » (§9). « Ornée » porte l'id d'un événement de l'histoire du monde.
+
+Codés par V4-401 (`data/butin/traits-de-facture.json`). Deux écarts avec la conception : « acérée » compte un 1 comme un 2 au lieu de le relancer (la cible `die_min` existante), et « équilibrée » se lance à 6 m, sans portée longue.
 
 ## 5. Les propriétés
 

@@ -57,6 +57,17 @@ export const zEtatDeVie = z.object({
 });
 export type EtatDeVie = z.infer<typeof zEtatDeVie>;
 
+/** V4-361 — `mj` : écrit à la main, le moteur ne l'oublie pas ; `texte` : ses mots, à la place de la phrase du moteur. */
+const zFaitGarde = z.object({ saison: zSaison, quoi: z.string().min(1).max(20), cause: z.string().min(1).max(20), dit: z.boolean(), mj: z.literal(true).optional(), texte: z.string().min(1).max(200).optional() });
+export type FaitGarde = z.infer<typeof zFaitGarde>;
+
+/** Les faits que la vie garde, dans leur ordre : on oublie d'abord les plus anciens que personne n'a appris, puis les plus anciens ; en dernier, ceux du MJ. */
+export function garderLesFaits(faits: readonly FaitGarde[]): FaitGarde[] {
+  const rang = (f: FaitGarde) => (f.mj ? 2 : f.dit ? 1 : 0);
+  const oublies = new Set([...faits.keys()].sort((a, b) => rang(faits[a]!) - rang(faits[b]!) || a - b).slice(0, Math.max(0, faits.length - FAITS_GARDES)));
+  return faits.filter((_, k) => !oublies.has(k));
+}
+
 export const zVieSuivie = z.object({
   id: zCle,
   nom: z.string().min(1).max(160),
@@ -82,7 +93,9 @@ export const zVieSuivie = z.object({
   ordinaire: z.object({ bourse: z.number().int().min(0).max(4), toit: zEtatDeVie.shape.toit, travail: zEtatDeVie.shape.travail }),
   gestes: z.array(z.tuple([zSaison, z.enum(GESTES_SUR_UNE_VIE), z.number().int().min(1).max(3)])).max(12),
   /** Ce qui lui est arrivé, du plus ancien au plus récent, et si la personne qui joue l'a appris. Cela ne se rejoue plus. */
-  faits: z.array(z.object({ saison: zSaison, quoi: z.string().min(1).max(20), cause: z.string().min(1).max(20), dit: z.boolean() })).max(FAITS_GARDES),
+  faits: z.array(zFaitGarde).max(FAITS_GARDES),
+  /** V4-361 — où en était sa vie avant ce que le MJ a écrit cette saison : ce qui permet de le retirer. */
+  avantLeMj: zEtatDeVie.optional(),
   /** Le personnage l'a aidée. */
   aidee: z.literal(true).optional(),
 });
@@ -118,7 +131,7 @@ export function rangerLesVies(vies: ViesSuivies): ViesRangees {
   const g = vies.gens.map((v) => {
     const d = v.depart;
     const [ou, travail] = [(e: { toit: EtatDeVie["toit"] }) => rang(e.toit), (e: { travail: EtatDeVie["travail"] }) => rang(e.travail)];
-    const fin = [v.gestes.map(([saison, geste, force]) => [saison, rang(geste), force]), v.faits.map((f) => [f.saison, rang(f.quoi), rang(f.cause), f.dit ? 1 : 0]), v.psyche ?? null];
+    const fin = [v.gestes.map(([saison, geste, force]) => [saison, rang(geste), force]), v.faits.map((f) => [f.saison, rang(f.quoi), rang(f.cause), oui(f.dit, f.mj === true), ...(f.texte ? [rang(f.texte)] : [])]), v.psyche ?? null, v.avantLeMj ?? null];
     // Rien ne lui est arrivé, sa psyché n'est pas écrite : la fin de la ligne ne se garde pas.
     while (fin.length > 0 && (fin.at(-1) === null || (Array.isArray(fin.at(-1)) && (fin.at(-1) as unknown[]).length === 0))) fin.pop();
     return [
@@ -131,7 +144,7 @@ export function rangerLesVies(vies: ViesSuivies): ViesRangees {
   return { s, g, maux: vies.maux };
 }
 
-const zRangees = z.object({ s: z.array(z.string()).max(2_000), g: z.array(z.array(z.unknown()).min(12).max(15)).max(VIES_PAR_PARTIE), maux: z.unknown() });
+const zRangees = z.object({ s: z.array(z.string()).max(2_000), g: z.array(z.array(z.unknown()).min(12).max(16)).max(VIES_PAR_PARTIE), maux: z.unknown() });
 
 /** L'inverse de `rangerLesVies`, sans rien vérifier : le schéma le fait après. Des vies en clair passent telles quelles. */
 function deplierLesVies(brut: unknown): unknown {
@@ -143,7 +156,7 @@ function deplierLesVies(brut: unknown): unknown {
   const nombre = (x: unknown) => (x === -1 ? undefined : x);
   return {
     maux,
-    gens: g.map(([id, nom, ville, lieu, seed, drapeaux, age, adulte, vie, depuis, depart, ordinaire, gestes, faits, psyche]) => {
+    gens: g.map(([id, nom, ville, lieu, seed, drapeaux, age, adulte, vie, depuis, depart, ordinaire, gestes, faits, psyche, avantLeMj]) => {
       const d = liste(depart);
       const o = liste(ordinaire);
       const a = (n: unknown, k: number) => ((Number(n) >> k) & 1) === 1;
@@ -153,8 +166,9 @@ function deplierLesVies(brut: unknown): unknown {
         depart: { bourse: d[0], dette: d[1], toit: mot(d[2]), travail: mot(d[3]), metier: mot(d[4]) ?? null, sante: mot(d[5]), faim: a(d[6], 0), repit: a(d[6], 1), choc: a(d[6], 2), unie: a(d[6], 3), cran: d[7], absente: mot(d[8]) ?? null, enfants: d[9], epuisees: liste(d[10]).map(mot) },
         ordinaire: { bourse: o[0], toit: mot(o[1]), travail: mot(o[2]) },
         gestes: liste(gestes).map((x) => [liste(x)[0], mot(liste(x)[1]), liste(x)[2]]),
-        faits: liste(faits).map((x) => ({ saison: liste(x)[0], quoi: mot(liste(x)[1]), cause: mot(liste(x)[2]), dit: liste(x)[3] === 1 })),
+        faits: liste(faits).map((x) => ({ saison: liste(x)[0], quoi: mot(liste(x)[1]), cause: mot(liste(x)[2]), dit: a(liste(x)[3], 0), ...(a(liste(x)[3], 1) ? { mj: true } : {}), ...(liste(x).length > 4 ? { texte: mot(liste(x)[4]) } : {}) })),
         psyche: psyche ?? undefined,
+        avantLeMj: avantLeMj ?? undefined,
       };
       return Object.fromEntries(Object.entries(plein).filter(([, x]) => x !== undefined));
     }),

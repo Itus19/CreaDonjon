@@ -1,5 +1,6 @@
 import "server-only";
 import { armeDAptitude } from "@/src/core/rules/armesDAptitude";
+import { armeDuSac } from "@/src/core/butin/objetAssemble";
 import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -122,7 +123,7 @@ export async function bottesALaResolution(
   // V4-197 : une arme d'aptitude (Lames psychiques) joue sa botte sans maîtrise choisie.
   const donnee = p.pending.action_id ? armeDAptitude(p.ctx.sheet.features, p.pending.action_id) : null;
   const regle = donnee ? donnee.id : objet && "ref" in objet && objet.ref.kind === "rule" ? objet.ref.key : null;
-  const brute = donnee ? donnee.weapon : regle ? p.ctx.weaponByKey[regle] : null;
+  const brute = donnee ? donnee.weapon : armeDuSac(p.ctx.weaponByKey, objet);
   // V4-137 : l'arme de pacte frappe au Charisme.
   // V4-195 : sous Crosse des druides, le gourdin ou le bâton frappe par la caractéristique d'incantation.
   const arme = brute && objet && regle ? sousLaCrosse(avecLePacte(brute, armeDePacteLiee(p.ctx.activeEffects, objet.id)), regle, p.ctx.sheet.armeDeSort, p.ctx.sheet.spellcasting?.ability) : brute;

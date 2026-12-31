@@ -247,7 +247,7 @@ export async function repondreOpportuniteALaTable(
         degats = touche !== false ? jet.degats : 0;
       }
     } else if (attaquant.entity_id) {
-      const coup = await jetAuPassageDuPj(supabase, { campaignId: params.campaignId, locale: params.locale, entityId: attaquant.entity_id, label: attaquant.label, cible: { label: partant.label, ac: partant.ac }, ...(params.tableDice ? { tableDice: params.tableDice } : {}) });
+      const coup = await jetAuPassageDuPj(supabase, { callerId: params.userId, campaignId: params.campaignId, locale: params.locale, entityId: attaquant.entity_id, label: attaquant.label, cible: { label: partant.label, ac: partant.ac }, ...(params.tableDice ? { tableDice: params.tableDice } : {}) });
       faits = [coup.phrase];
       degats = coup.degats;
       // V4-197 (Vengeur implacable) : la cible touchée s'arrête là (marque Vitesse 0), le paladin peut bouger.

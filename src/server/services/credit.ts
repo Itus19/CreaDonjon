@@ -1,5 +1,6 @@
 import "server-only";
 import { droitsDuPersonnage } from "@/src/server/services/droitsDeGuilde";
+import { valeurDe as valeurAssemblee } from "@/src/core/butin/objetAssemble";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { itemCostPrice, priceCp } from "@/src/core/rules/priceList";
 import { BETES_DE_SOMME } from "@/src/core/economie/negoce";
@@ -82,7 +83,7 @@ function prixNeuf(sac: Sac, ligne: InventoryItem): { key: string; cp: number } |
   const ref = (ligne as { ref?: { kind: string; key?: string } }).ref;
   const cout = ref?.kind === "rule" && ref.key ? sac.costByKey[ref.key] : null;
   const prix = cout ? itemCostPrice({ value: cout.quantity, unit: cout.unit }) : null;
-  return prix ? { key: ref!.key!, cp: priceCp(prix) } : null;
+  return prix ? { key: ref!.key!, cp: valeurAssemblee(ligne, priceCp(prix)) } : null;
 }
 const sesBetes = (sac: Sac) =>
   (sac.inventoryData?.items ?? []).flatMap((i) => {

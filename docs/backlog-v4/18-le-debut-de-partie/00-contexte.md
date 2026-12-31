@@ -18,6 +18,6 @@ Audit : `docs/audit/2026-12-31-debut-de-partie.md`. Décision : ADR 0219 (accept
 2. En parallèle, sans attendre l'écran : V4-418, 419, 420, 421 (des défauts d'aujourd'hui).
 3. V4-416 puis V4-417 (le profil, le registre).
 4. Les écrans sont au backlog V6 (V6-22 puis V6-23, anciens V6-22 et 423) : décision de l'auteur du 31 décembre, pour les faire dans le langage de la refonte et après le moteur de carte.
-5. V4-424 avec les règles sans classes.
+5. V5-52 (ancien V4-424), avec les règles sans classes, au backlog V5.
 
 Les réglages promis par d'autres thèmes (butin V4-404, présence de la magie, dieux, budget de dons) se branchent sur le registre de V4-417, chacun dans son propre ticket.

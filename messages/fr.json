@@ -2252,6 +2252,33 @@
     "echecPnjRevenus": "PNJ revenus d'entre les morts : erreur — {message}"
   },
   "solo": {
+    "vies": {
+      "titre": "Ce qui lui est arrivé",
+      "mjTitre": "Fils de vie (MJ)",
+      "personne": "La partie ne suit encore la vie de personne : cela vient en rencontrant des gens.",
+      "qui": "Personne concernée",
+      "quoi": "Ce qui lui arrive",
+      "texte": "en tes mots (facultatif)",
+      "dit": "le personnage le sait",
+      "cache": "caché",
+      "noter": "noter",
+      "retirer": "retirer",
+      "illisible": "Les fils de vie n'ont pas pu être lus.",
+      "echec": "Le fait n'a pas pu être enregistré.",
+      "sansReponse": "Le serveur n'a pas répondu.",
+      "faits": {
+        "wedding": "des noces",
+        "birth": "une naissance",
+        "bereavement": "un deuil",
+        "illness": "une maladie",
+        "injury": "une blessure",
+        "promotion": "une place meilleure",
+        "ruin": "la ruine",
+        "departure": "un départ",
+        "return": "un retour",
+        "death": "la mort"
+      }
+    },
     "causes": "D'où ça vient : {causes}",
     "questionDuTest": {
       "titre": "Quel test ?",
@@ -6269,7 +6296,7 @@
       "graineAide": "Même graine et même monde de départ : mêmes gens, même météo au départ. Elle ne se change plus une fois la partie lancée.",
       "retirer": "Retirer",
       "regles": "Système de règles",
-      "reglesSource": "Les règles du monde copié.",
+      "reglesSource": "Les règles sont celles du monde copié : elles le suivent.",
       "source": "Monde de départ",
       "sourceVierge": "Un monde vierge",
       "sourceCopie": "Copie d'un de tes mondes",
@@ -6454,6 +6481,8 @@
       "intro": "Tout a une valeur par défaut : tu peux lancer tout de suite, et tout se change ensuite en cours de partie, sauf la graine et le monde de départ.",
       "lancer": "Lancer la partie",
       "lancement": "Lancement…",
+      "reessayer": "Réessayer",
+      "echec": "La partie n'a pas été créée, et rien n'en a été gardé : {raison}",
       "retour": "◁ Accueil",
       "erreur": "La partie n'a pas pu être créée."
     },

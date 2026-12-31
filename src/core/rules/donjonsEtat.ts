@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { COMPETENCES_D_ENIGME, INDICES_PAR_JET, zEtatDeMecanisme } from "./mecanismes";
 
 /**
  * V4-356 (`specs/histoire-du-monde.md` §32.2) — ce que la partie garde d'un
@@ -28,6 +29,10 @@ export const zEcart = z.discriminatedUnion("kind", [
   /** V4-357 : ce qui vivait là a fui devant le personnage, et le sait. */
   z.object({ kind: z.literal("alerted"), room: zSalle, day: zJour }),
   z.object({ kind: z.literal("puzzle"), room: zSalle, day: zJour }),
+  /** V4-358 : un mécanisme commencé, tel qu'on l'a laissé. */
+  z.object({ kind: z.literal("mechanism"), room: zSalle, state: zEtatDeMecanisme, day: zJour }),
+  /** V4-358 : les indices qu'un jet a donnés, par la compétence qui les a trouvés, et celles qui n'ont rien donné ce jour-là. */
+  z.object({ kind: z.literal("clue"), room: zSalle, found: z.array(z.enum(COMPETENCES_D_ENIGME)).max(INDICES_PAR_JET), failed: z.array(z.enum(COMPETENCES_D_ENIGME)).max(2), day: zJour }),
   z.object({ kind: z.literal("trap"), room: zSalle, how: z.enum(["sprung", "disarmed"]), day: zJour }),
   /** Une chose qu'on y a laissée, `id` : sa ligne de sac. */
   z.object({ kind: z.literal("left"), room: zSalle, id: z.string().min(1).max(80), label: z.string().trim().min(1).max(120), qty: z.number().int().min(1).max(100_000), day: zJour }),

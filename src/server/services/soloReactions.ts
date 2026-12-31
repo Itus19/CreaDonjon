@@ -90,7 +90,7 @@ export async function repondreReaction(
       annule = r.annule;
       seulSurSoi = r.seulSurSoi;
     } else {
-      const coup = await jetAuPassageDuPj(supabase, { campaignId: params.campaignId, locale: params.locale, entityId: pj.entity_id, label: pj.label, cible: { label: pnj.label, ac: pnj.ac } });
+      const coup = await jetAuPassageDuPj(supabase, { callerId: params.callerId, campaignId: params.campaignId, locale: params.locale, entityId: pj.entity_id, label: pj.label, cible: { label: pnj.label, ac: pnj.ac } });
       faits = [`${offre.label} : ${coup.phrase}`];
       if (coup.degats > 0) {
         const { changes } = await applyResolvedEffects(supabase, {
