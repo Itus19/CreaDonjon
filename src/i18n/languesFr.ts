@@ -1,6 +1,6 @@
 import { estUneLangueNee, type Comprehension, type ForceDeLangue, type Parler, type PolitiqueDesLangues } from "@/src/core/worldgen/parlers";
 import type { DangerMarque } from "@/src/core/rules/languesSecretes";
-import { estUneLangueDesRegles, langueDesRegles } from "@/src/core/rules/languesDesRegles";
+import { estUneLangueAjoutee, estUneLangueDesRegles, estUneLangueDuSrd, langueDesRegles } from "@/src/core/rules/languesDesRegles";
 import { deNom } from "@/src/core/worldgen/history/lieuxAventure";
 import type { RaisonDeLangue } from "@/src/core/worldgen/history/sim/langues";
 import { formatCpFr } from "@/src/i18n/fr";
@@ -8,7 +8,7 @@ import { formatCpFr } from "@/src/i18n/fr";
 /** V4-375 — les langues en jeu, en phrases. */
 
 /** Celle d'un peuple du monde, une langue née dans l'histoire (V4-381 : « la langue Vorane »), ou celle d'une espèce au cran des règles (V4-376) : « la langue du peuple des Vriens », « le nain ». */
-export const laLangue = (l: Pick<Parler, "key" | "name">): string => (estUneLangueDesRegles(l.key) ? langueDesRegles(l.key).dite : estUneLangueNee(l.key) ? `la langue ${l.name}` : `la langue du peuple ${deNom(l.name)}`);
+export const laLangue = (l: Pick<Parler, "key" | "name">): string => (estUneLangueDuSrd(l.key) ? langueDesRegles(l.key).dite : estUneLangueNee(l.key) || estUneLangueAjoutee(l.key) ? `la langue ${l.name}` : `la langue du peuple ${deNom(l.name)}`);
 /** Le pronom qui la reprend. */
 /** « en nain », « dans la langue du peuple d'Ostral ». */
 export const dansSaLangue = (l: Pick<Parler, "key" | "name">): string => (estUneLangueDesRegles(l.key) ? `en ${l.name.toLowerCase()}` : `dans ${laLangue(l)}`);

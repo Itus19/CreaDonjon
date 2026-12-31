@@ -134,6 +134,34 @@ export const zEmploye = z.object({
 });
 export type Employe = z.infer<typeof zEmploye>;
 
+/** V4-295 (§12.2, §12.9) — les métiers qu'on peut ouvrir dans une échoppe. */
+export const METIERS_DE_COMMERCE = ["forge", "carpentry", "weaving", "brewery", "bakery", "jewelry", "apothecary", "grocery", "tavern"] as const;
+export type MetierDeCommerce = (typeof METIERS_DE_COMMERCE)[number];
+export const PRIX_DE_COMMERCE = ["low", "usual", "high"] as const;
+export type PrixDeCommerce = (typeof PRIX_DE_COMMERCE)[number];
+export const OUTILLAGE_MAX = 2;
+/** Le commerce d'en face : ce qu'il a décidé ne se déduit pas, il répond au personnage. */
+export const zVoisin = z.object({
+  nom: z.string().min(1).max(120),
+  seed: z.number().int().min(0).max(0xffffffff),
+  prix: z.enum(PRIX_DE_COMMERCE),
+  /** Combien de saisons de suite il n'a presque rien vendu. */
+  creuses: z.number().int().min(0).max(100),
+  /** Fermé, depuis combien de saisons. */
+  ferme: z.number().int().min(0).max(100).optional(),
+});
+export type Voisin = z.infer<typeof zVoisin>;
+export const zCommerce = z.object({
+  metier: z.enum(METIERS_DE_COMMERCE),
+  /** Ce que vaut le personnage à cet ouvrage : selon qu'il en maîtrise l'outil. */
+  talent: z.enum(TALENTS),
+  outillage: z.number().int().min(0).max(OUTILLAGE_MAX),
+  /** Ce qui reste en réserve, compté au prix d'usage. */
+  reserveCp: z.number().int().min(0),
+  voisin: zVoisin,
+});
+export type Commerce = z.infer<typeof zCommerce>;
+
 /**
  * Ce que le personnage tient, gardé avec la partie (champ facultatif de la
  * scène, sans migration ; « Annuler ce tour » le défait). Aucun compte n'est
@@ -156,6 +184,8 @@ export const zFonctionTenue = z.object({
   occupee: z.literal(true).optional(),
   /** V4-296 — les personnes qu'il emploie, une par une ; `fonction.gens` en est le compte. */
   employes: z.array(zEmploye).max(EMPLOYES_MAX).optional(),
+  /** V4-295 — l'atelier ou l'échoppe qu'il fait tourner, dans ses murs. */
+  commerce: zCommerce.optional(),
 });
 export type FonctionTenue = z.infer<typeof zFonctionTenue>;
 /** Quatre biens au plus (V4-351), et de quoi tenir le reste. */

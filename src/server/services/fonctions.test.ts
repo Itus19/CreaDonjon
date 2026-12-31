@@ -8,6 +8,9 @@ import type { Database } from "@/src/types/database";
 const PJ = "11111111-1111-4111-8111-111111111111";
 const base = { bourse: 0, scene: null as SceneState | null, mj: true, refuse: false, calendriers: 0 };
 vi.mock("server-only", () => ({}));
+// L'identifiant d'une fonction donnée fait la graine de ses saisons : tiré au hasard, un loyer impayé changeait le compte une fois sur dix. Ici, une saison ordinaire.
+let donnees = 7;
+vi.mock("node:crypto", async (vrai) => ({ ...(await vrai<object>()), randomUUID: () => `00000000-0000-4000-8000-${String(donnees++).padStart(12, "0")}` }));
 vi.mock("@/src/server/repos/campaigns", () => ({ isCampaignGm: async () => base.mj, listCampaignCharacters: async () => [{ entity_id: PJ, is_pc: true }] }));
 vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async () => [{ id: PJ, name: "Ilan" }] }));
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => base.scene, putSceneState: async (_s: unknown, p: { state: SceneState }) => void (base.scene = p.state) }));
@@ -26,7 +29,7 @@ const minuit = (scene: SceneState) => vivreDeSesFonctions(client, { scene, campa
 const MAISON = { kind: "donner", pcEntityId: PJ, genre: "owner", objet: "house", nom: "La maison du Gué" };
 const auJour = (jour: number, cityId?: string): SceneState => ({ ...enVille(jour, cityId), fonctions: base.scene!.fonctions! });
 
-beforeEach(() => void Object.assign(base, { bourse: 0, scene: enVille(10), mj: true, refuse: false, calendriers: 0 }));
+beforeEach(() => void ((donnees = 7), Object.assign(base, { bourse: 0, scene: enVille(10), mj: true, refuse: false, calendriers: 0 })));
 
 describe("le MJ donne et retire (V4-293)", () => {
   it("une maison se donne, se lit avec son compte, se retire ; l'histoire n'en sait rien", async () => {

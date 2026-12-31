@@ -1,7 +1,8 @@
 import "server-only";
 import type { PlayStyle } from "@/src/core/remote/feed";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/src/types/database";
+import type { CampaignTableSettingsPatch } from "@/src/core/campaigns/tableSettings";
+import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { nextSlugCandidate, slugify } from "@/src/core/slug/slug";
 import { zCalendarConfig, type CalendarConfigInput } from "@/src/core/schemas/calendar";
@@ -17,7 +18,6 @@ import {
   listWorldsForCurrentUser,
   ownerHasSlug,
   setWorldCalendar,
-  setWorldDefaultRuleset,
   setWorldEntityKindOrder,
   setWorldWikiWelcomeMessage,
   updateWorldName,
@@ -28,7 +28,7 @@ import { createCampaign, type CampaignSummary } from "@/src/server/services/camp
 import { listWorldPlayerCharacters } from "@/src/server/services/worldPlayerCharacters";
 import { getDisplayNamesForUsers } from "@/src/server/repos/activityJournal";
 import { listNextSessionsForCampaigns } from "@/src/server/repos/scheduling";
-import { copyRulesetForWorld, getRulesetById } from "@/src/server/repos/rules";
+import { copyRulesetForWorld, deleteRuleset, getRulesetById } from "@/src/server/repos/rules";
 import { drawGameSeed } from "@/src/core/worldgen/gameSeed";
 
 type TypedClient = SupabaseClient<Database>;
@@ -204,10 +204,10 @@ export async function generateUniqueSlug(
 
 export async function createWorld(
   supabase: TypedClient,
-  params: { ownerId: string; name: string }
+  params: { ownerId: string; name: string; calendar?: CalendarConfigInput; defaultRulesetId?: string }
 ): Promise<WorldSummary> {
   const slug = await generateUniqueSlug(supabase, params.ownerId, params.name);
-  return insertWorld(supabase, { ownerId: params.ownerId, name: params.name, slug });
+  return insertWorld(supabase, { ...params, calendar: params.calendar as Json | undefined, slug });
 }
 
 /**
@@ -217,11 +217,27 @@ export async function createWorld(
  * ensuite ses mises à jour. La copie se fait avant le monde : si elle échoue,
  * aucun monde n'est créé avec un ruleset qu'on n'a pas choisi.
  */
-async function rulesetPourNouveauMonde(supabase: TypedClient, rulesetId: string, worldName: string): Promise<string> {
+export async function rulesetPourNouveauMonde(supabase: TypedClient, rulesetId: string, worldName: string): Promise<{ id: string; copie: boolean }> {
   const ruleset = await getRulesetById(supabase, rulesetId);
   if (!ruleset) throw new Error("Ruleset introuvable.");
-  if (ruleset.is_official_base) return ruleset.id;
-  return copyRulesetForWorld(supabase, ruleset.id, `${ruleset.name} · ${worldName}`);
+  if (ruleset.is_official_base) return { id: ruleset.id, copie: false };
+  // La fonction SQL refuse le ruleset d'un autre compte, même lisible parce qu'on joue dans son monde.
+  return { id: await copyRulesetForWorld(supabase, ruleset.id, `${ruleset.name} · ${worldName}`), copie: true };
+}
+
+/**
+ * V4-421 — une naissance de monde qui échoue en chemin ne laisse rien
+ * derrière elle : le monde entamé et la copie de règles faite pour lui sont
+ * retirés, puis l'erreur d'origine remonte à l'écran. Sans cela, réessayer
+ * ferait un deuxième monde à côté d'un monde à moitié écrit.
+ */
+export async function defaireLaNaissance(supabase: TypedClient, cree: { worldId?: string; copieDeRegles?: string }): Promise<void> {
+  try {
+    if (cree.worldId) await deleteWorldRow(supabase, cree.worldId);
+    if (cree.copieDeRegles) await deleteRuleset(supabase, cree.copieDeRegles);
+  } catch (error) {
+    console.error("Monde entamé non retiré", cree, error);
+  }
 }
 
 /**
@@ -236,26 +252,32 @@ async function rulesetPourNouveauMonde(supabase: TypedClient, rulesetId: string,
  */
 export async function createWorldWithCampaign(
   supabase: TypedClient,
-  params: { ownerId: string; name: string; rulesetId: string; mode: "campaign" | "solo"; playStyle?: PlayStyle; worldSeed?: number }
+  params: { ownerId: string; name: string; rulesetId: string; mode: "campaign" | "solo"; playStyle?: PlayStyle; worldSeed?: number; calendar?: CalendarConfigInput; reglages?: CampaignTableSettingsPatch }
 ): Promise<{ world: WorldSummary; campaign: CampaignSummary }> {
-  const rulesetId = await rulesetPourNouveauMonde(supabase, params.rulesetId, params.name);
-  const world = await createWorld(supabase, { ownerId: params.ownerId, name: params.name });
-  await setWorldDefaultRuleset(supabase, world.id, rulesetId);
-  const campaign = await createCampaign(supabase, {
-    worldId: world.id,
-    createdBy: params.ownerId,
-    name: params.name,
-    rulesetId,
-    mode: params.mode,
-    playStyle: params.playStyle,
-    // V3.2-90 : une partie solo a sa graine, saisie ou tirée ici au hasard.
-    ...(params.mode === "solo" ? { worldSeed: params.worldSeed ?? drawGameSeed() } : {}),
-  });
-  // Un monde tout juste cree ne peut jamais avoir de campagne existante —
-  // si cette branche est atteinte, c'est un bug ailleurs (cle generee deux
-  // fois ?), jamais un cas a avaler silencieusement.
-  if (campaign === "world_already_has_campaign") {
-    throw new Error("Le monde vient d'être créé mais possède déjà une campagne : incohérence interne.");
+  const regles = await rulesetPourNouveauMonde(supabase, params.rulesetId, params.name);
+  let world: WorldSummary | undefined;
+  try {
+    world = await createWorld(supabase, { ownerId: params.ownerId, name: params.name, defaultRulesetId: regles.id, ...(params.calendar ? { calendar: params.calendar } : {}) });
+    const campaign = await createCampaign(supabase, {
+      worldId: world.id,
+      createdBy: params.ownerId,
+      name: params.name,
+      rulesetId: regles.id,
+      mode: params.mode,
+      playStyle: params.playStyle,
+      // V3.2-90 : une partie solo a sa graine, saisie ou tirée ici au hasard.
+      ...(params.mode === "solo" ? { worldSeed: params.worldSeed ?? drawGameSeed() } : {}),
+      ...(params.reglages ? { reglages: params.reglages } : {}),
+    });
+    // Un monde tout juste cree ne peut jamais avoir de campagne existante —
+    // si cette branche est atteinte, c'est un bug ailleurs (cle generee deux
+    // fois ?), jamais un cas a avaler silencieusement.
+    if (campaign === "world_already_has_campaign") {
+      throw new Error("Le monde vient d'être créé mais possède déjà une campagne : incohérence interne.");
+    }
+    return { world, campaign };
+  } catch (error) {
+    await defaireLaNaissance(supabase, { ...(world ? { worldId: world.id } : {}), ...(regles.copie ? { copieDeRegles: regles.id } : {}) });
+    throw error;
   }
-  return { world, campaign };
 }

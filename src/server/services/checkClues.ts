@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { bonusDeCachette } from "@/src/core/butin/objetAssemble";
 import { z } from "zod";
 import type { Database } from "@/src/types/database";
 import { ABILITY_LABELS, SKILL_ABILITIES, type Ability, type Skill } from "@/src/core/rules/abilities";
@@ -175,7 +176,7 @@ export async function ddDesChosesCachees(
   const blocks = await listBlocksByTypesForEntities(supabase, [cible.entityId], types);
   const gearRow = blocks.find((b) => b.block_type === "inventory");
   const gear = gearRow ? zInventoryBlockData.safeParse(gearRow.data) : null;
-  const objets = gear?.success ? gear.data.items.filter((i) => i.concealed === true).map((i) => i.conceal_dc ?? DEFAULT_CONCEAL_DC) : [];
+  const objets = gear?.success ? gear.data.items.filter((i) => i.concealed === true).map((i) => (i.conceal_dc ?? DEFAULT_CONCEAL_DC) + bonusDeCachette(i)) : [];
   const { marks } = marquesAPortee(blocks, cible.lieuFouille, { actorEntityId: params.actorEntityId, text: params.text });
   // V4-96 : les choses encore cachées des pièges de la pièce (le DD de leur fiche, une fouille vaut pour les deux compétences).
   const pieges = piegesFouilles(blocks, cible.lieuFouille).flatMap((i) => {

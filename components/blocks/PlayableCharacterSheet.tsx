@@ -200,6 +200,7 @@ export default function PlayableCharacterSheet({
     skillChoices,
     languageChoices,
     allLanguages,
+    gameLanguages,
     itemChips,
     equippedWeapons,
     buildChips,
@@ -820,6 +821,7 @@ export default function PlayableCharacterSheet({
                 masteryChips={weaponMasteryChips}
                 languageChoices={languageChoices}
                 allLanguages={allLanguages}
+                gameLanguages={gameLanguages}
                 character={character}
                 patchCharacter={patchCharacter}
                 accordees={sheet.grantedProficiencies}

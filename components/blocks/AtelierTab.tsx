@@ -25,6 +25,8 @@ const messageDe = (e: unknown, parDefaut: string) => (e instanceof ErreurLancer 
  * À la table, les gestes passent par `POST …/actions/fabrication` ; en solo, « Travailler » et « Fabriquer »
  * envoient au fil la phrase que le moteur lit (`envoyerAuJeu`), le même moteur jugeant les mêmes conditions.
  *
+ * V4-295 : en solo, « Ton commerce » s'intercale entre les deux : le même atelier, ce qu'il vend et ses réglages.
+ *
  * Coût (docs/QUOTAS.md) : une lecture à l'ouverture (et à chaque tour solo, tant que l'onglet est ouvert), une de
  * plus en dépliant les objets magiques, une autre en dépliant « Travailler » (les aides) ; jamais en sondage.
  */
@@ -160,6 +162,29 @@ export default function AtelierTab({
         <p role={resultat.erreur ? "alert" : "status"} className={`text-xs ${resultat.erreur ? "text-danger" : "text-ink-muted"}`}>
           {resultat.texte}
         </p>
+      )}
+
+      {atelier.commerce.length > 0 && (
+        <section aria-label={t("commerce")} className="flex flex-col gap-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t("commerce")}</h3>
+          <ul className="flex flex-col gap-2 text-sm">
+            {atelier.commerce.map((l, i) => (
+              <li key={i} className="flex flex-col gap-1.5">
+                {l.ville !== undefined && <span className="text-xs text-ink-muted">{l.ville}</span>}
+                <span className="text-ink">{l.texte}</span>
+                {envoyerAuJeu && l.gestes.length > 0 && (
+                  <span className="flex flex-wrap gap-2">
+                    {l.gestes.map((g) => (
+                      <button key={g.phrase} type="button" className={BOUTON} onClick={() => envoyer(g.phrase)}>
+                        {g.libelle ?? t(`gestesDuCommerce.${g.cle}`)}
+                      </button>
+                    ))}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <section aria-label={t("fabriquer")} className="flex flex-col gap-3">

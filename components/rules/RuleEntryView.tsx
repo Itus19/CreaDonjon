@@ -22,6 +22,7 @@ import CurrencySystemEditor from "@/components/rules/CurrencySystemEditor";
 import BadgeCouverture from "@/components/rules/BadgeCouverture";
 import PucesIdentite, { BLOCS_EN_PUCES } from "@/components/rules/PucesIdentite";
 import CeQuIlLance from "@/components/rules/CeQuIlLance";
+import DevoilementMonstre from "@/components/rules/DevoilementMonstre";
 import { proprietesHorsPuces } from "@/components/rules/blockContentRenderer";
 
 /** V4-59 : le nombre d'activations d'un bloc, pour ne remplacer sa lecture que si chacune lance un sort. */
@@ -261,6 +262,15 @@ export default function RuleEntryView({
       {/* V4-63 : pendant la saisie, l'aperçu de l'éditeur montre la fiche ; la page ne la montre pas deux fois. */}
       {!(editing && editeurUnique) && (
       <>
+      {entry.devoilement && !playerRestricted && !apercu && (
+        <DevoilementMonstre key={entry.entryKey} worldSlug={worldSlug} entryKey={entry.entryKey} initial={entry.devoilement} />
+      )}
+      {entry.histoire && (
+        <section>
+          <h3 className="block-title mb-2">{t("devoilement.histoire")}</h3>
+          <p className="whitespace-pre-line text-sm leading-relaxed text-ink">{entry.histoire}</p>
+        </section>
+      )}
       <MissingBlocksBanner missingBlocks={entry.missingBlocks} />
 
       <div className="flex flex-col">

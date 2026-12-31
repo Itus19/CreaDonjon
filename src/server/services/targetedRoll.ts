@@ -1,4 +1,6 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
+import { casserLArme } from "@/src/server/services/casseDArme";
+import { armeDuSac } from "@/src/core/butin/objetAssemble";
 import { bloqueLesSoinsALaTouche, marqueDeSoinsBloques, phraseDeSoinBloque } from "@/src/core/rules/soinsBloques";
 import { emplacementGardePour } from "@/src/core/rules/briseurDeSorts";
 import "server-only";
@@ -1659,7 +1661,7 @@ export async function resolveTargetedRoll(
     if (donnee) return { key: donnee.id, properties: weaponRollProperties(donnee.weapon), damageType: donnee.weapon.damageType };
     const objet = ctx.inventoryData?.items.find((i) => i.id === action.itemId);
     const ref = objet ? ((objet as { ref?: { kind: "rule"; key: string } | { kind: "entity"; id: string } }).ref ?? null) : null;
-    const brute = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+    const brute = armeDuSac(ctx.weaponByKey, objet);
     // V4-137 : l'arme de pacte porte `pact` (Frappe occulte, Buveuse de vie la lisent).
     // V4-195 : sous Crosse des druides, le gourdin ou le bâton porte la caractéristique d'incantation.
     const donnees = brute && ref?.kind === "rule" ? sousLaCrosse(avecLePacte(brute, armeDePacteLiee(ctx.activeEffects, action.itemId)), ref.key, ctx.sheet.armeDeSort, ctx.sheet.spellcasting?.ability) : null;
@@ -2270,7 +2272,12 @@ export async function resolveTargetedRoll(
     verdict = attaqueRatee ? "miss" : toucheForcee ? "hit" : attackVerdict(attack, caEffective);
     // V4-105 (D9) : un coup qui touche au contact d'un Paralysé, d'un Inconscient, est un critique ; jamais contre une armure en adamantium.
     if (verdict !== null) {
-      const critique = critiqueSelonEtats(verdict === "hit", attack.isCritical, situation);
+      let critique = critiqueSelonEtats(verdict === "hit", attack.isCritical, situation);
+      // V4-401 (armure d'adamantium d'un PJ) : sa fiche n'est lue que sur un critique.
+      if (critique && targetIsPc && target.entity_id) {
+        const visee = ficheCible ?? (await resolveCharacterActionContext(supabase, target.entity_id, params.campaignId, params.locale));
+        if (visee?.sheet.sansCritiqueSubi) critique = false;
+      }
       if (critique !== attack.isCritical && verdict === "hit") {
         hintsBefore.push(critique ? `${target.label} est sans défense au contact : le coup est un critique.` : `${target.label} ne subit pas de critique : coup normal.`);
         attack = { ...attack, isCritical: critique };
@@ -2287,6 +2294,9 @@ export async function resolveTargetedRoll(
     );
     // V4-195 (Image miroir) : une touche sur le porteur de doubles peut frapper l'un d'eux à sa place.
     if (verdict === "hit" && !params.preset?.damage && (await surUnDouble(attaquant, action.kind === "monster_action" ? sensesFromStatBlock(monster?.statBlock?.senses).senses : sensDuPersonnage()))) verdict = "miss";
+    // V4-401 : l'arme fragile ou grossière d'un personnage cède sur un 1 naturel.
+    const casse = action.kind === "weapon" && ctx && attack.isCriticalFail ? await casserLArme(supabase, { ctx, callerId: params.callerId, itemId: action.itemId, naturel: 1 }) : null;
+    if (casse) fait(casse.fait);
     if (actorTriggerKey && caEffective !== null) events = eventsForAttack({ attacker: actorTriggerKey, target: targetKey, result: attack, ac: caEffective, ...(armeDuJet ? { weapon: armeDuJet } : {}) });
     // V3.1-148 : la botte de l'arme, si elle est maîtrisée.
     // Seuls comptent les choix de maîtrise encore ouverts à la fiche (comme l'onglet Actions) : une classe retirée ne laisse pas sa maîtrise.

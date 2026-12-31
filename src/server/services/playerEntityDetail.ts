@@ -1,3 +1,4 @@
+import { bullesPourLaPersonne } from "@/src/server/services/monstresDevoiles";
 import "server-only";
 import { blocSansLEnvers } from "@/src/core/worldgen/enversCache";
 import { referencesDeFiche } from "@/src/core/entities/referencesDeFiche";
@@ -43,6 +44,7 @@ import { asSoloPlayer } from "@/src/core/visibility/soloPlayer";
 import { readNpcDisplayView, readNpcPsycheView, type NpcDisplayView } from "@/src/server/services/facetDiscoveries";
 import { lireLesLanguesDeLaVille, lireUneLangue, type LangueDeLaVille } from "@/src/server/services/pagesDesLangues";
 import { lireLesLoisConnues, type LoisDeLaVille } from "@/src/server/services/loisConnues";
+import { lireSaVie, type FaitDeSaVie } from "@/src/server/services/mainSurLesVies";
 import type { PsycheDecouverte } from "@/src/core/psyche/psycheDecouverte";
 import { zQuestBlockData } from "@/src/core/schemas/blocks/quest";
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
@@ -339,6 +341,8 @@ export async function getPlayerEntityDetail(
   npcView: NpcDisplayView | null;
   /** V3.2-63 : en partie solo, la psyché de ce PNJ que le personnage a découverte. */
   psycheView: PsycheDecouverte | null;
+  /** V4-361 : en partie solo, ce que le personnage a appris de la vie de cette personne. */
+  lifeView: FaitDeSaVie[] | null;
   /** V4-47 : en partie solo, les lois de cette ville que le personnage connaît. */
   lawsView: LoisDeLaVille | null;
   /** V4-382 : en partie solo, les langues qu'il a entendues dans cette ville. */
@@ -457,7 +461,7 @@ export async function getPlayerEntityDetail(
   const { entityIds: citees, ruleKeys: referencedRuleKeys } = citedTargets(blocksWithTimelineCalendar);
   const [entityLookup, ruleRefsByKey] = await Promise.all([
     resolveVisibleCitedEntities(supabase, worldId, [...citees], userId),
-    resolveRuleRefPreviews(supabase, worldId, [...referencedRuleKeys], locale),
+    resolveRuleRefPreviews(supabase, worldId, [...referencedRuleKeys], locale).then((refs) => bullesPourLaPersonne(supabase, worldId, userId, refs)),
   ]);
 
   // V2.1-18 lot 2 — meme resolution que `getPublicEntityDetail`, avec le vrai
@@ -592,7 +596,7 @@ export async function getPlayerEntityDetail(
       ? await readNpcDisplayView(supabase, { campaignId: npcCampaign, entityId: entity.id, userId, world: { id: worldId, slug: params.worldSlug }, locale, atTable: !solo })
       : null;
   // V3.2-63 : en solo seulement (la personne qui joue lit les blocs de psyché du MJ).
-  const psycheView = solo ? await readNpcPsycheView(supabase, { campaignId: solo, entityId: entity.id, userId }) : null;
+  const [psycheView, lifeView] = solo ? await Promise.all([readNpcPsycheView(supabase, { campaignId: solo, entityId: entity.id, userId }), lireSaVie(supabase, { campaignId: solo, entityId: entity.id })]) : [null, null];
 
   // V4-47 : le bloc « Ville » reste réservé au MJ ; seules les peines apprises partent.
   const soloDuLieu = params.worldSlug && entity.entity_kind === "location" ? await soloCampaignFor(supabase, worldId) : null;
@@ -602,7 +606,7 @@ export async function getPlayerEntityDetail(
   const languesView = soloDuLieu ? await lireLesLanguesDeLaVille(supabase, { worldId, entityId: entity.id }) : null;
   const blocs = await Promise.all(blocksWithMapSource.map(async (b) => (b.blockType === "language" ? { ...b, languageView: await lireUneLangue(supabase, { worldId, data: b.data }) } : b)));
 
-  return { entity, blocks: blocs, relations, portraitLayout, wikiBackground, npcView, psycheView, lawsView, languesView };
+  return { entity, blocks: blocs, relations, portraitLayout, wikiBackground, npcView, psycheView, lifeView, lawsView, languesView };
 }
 
 /** Les fiches citées par les blocs de la page, et les clés de règle citées par ses textes. */

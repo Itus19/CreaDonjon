@@ -19,6 +19,7 @@ import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { saisonsDUnBien } from "@/src/server/services/biens";
+import { marcheDeLaScene, saisonsDUnCommerce } from "@/src/server/services/commerceDuPersonnage";
 import { amitiesDesGens, saisonsDUneEquipe } from "@/src/server/services/emploi";
 import { poserLesTenues, tenuesAccordees } from "@/src/server/services/registreDesBiens";
 import { appartenanceDuPersonnage } from "@/src/server/services/devoirs";
@@ -77,8 +78,19 @@ export async function vivreDeSesFonctions(supabase: TypedClient, p: Qui & { scen
   const partis: FonctionTenue[] = [];
   const desNotres = !ville.occupee || (await appartenanceDuPersonnage(supabase, scene, { pc, cityId: ici.cityId, ville: ici.ville })).appartenance === "ours";
   const amities = await amitiesDesGens(supabase, p, tenues.filter((t) => t.fonction.cityId === ici.cityId));
+  const places = placesPourTravailler(tenues, ici.cityId);
+  // V4-295 : un commerce et l'équipe qui y travaille se comptent ensemble ; ce qu'elle fait se vend là.
+  const commerce = tenues.find((t) => t.commerce && t.fonction.cityId === ici.cityId);
+  const sesGens = commerce && places > 0 ? tenues.find((t) => t.employes && t.fonction.cityId === ici.cityId) : undefined;
+  const tenu = commerce && saisonsDUnCommerce(commerce, sesGens ?? null, { saison, bourseCp: bourse, ville: ici.ville, v: ville, places, marche: places > 0 && commerce.aCompter < saison ? await marcheDeLaScene(supabase, p.worldId, scene) : null, vies: scene.vies, amities });
+  if (tenu) {
+    bourse += tenu.bourseCp;
+    dits.push(...tenu.faits);
+  }
   const suite = tenues.flatMap((t) => {
     if (t.fonction.cityId !== ici.cityId) return [t];
+    if (tenu && t === commerce) return tenu.tenue ? [tenu.tenue] : [];
+    if (tenu && t === sesGens) return tenu.equipe ? [tenu.equipe] : [];
     if (t.fonction.genre === "owner") {
       const r = saisonsDUnBien(t, { saison, bourseCp: bourse, ville: ici.ville, v: ville, desNotres });
       bourse += r.bourseCp;
@@ -88,7 +100,7 @@ export async function vivreDeSesFonctions(supabase: TypedClient, p: Qui & { scen
       return [];
     }
     if (t.employes) {
-      const r = saisonsDUneEquipe(t, { saison, bourseCp: bourse, ville: ici.ville, v: ville, places: placesPourTravailler(tenues, ici.cityId), vies: scene.vies, amities });
+      const r = saisonsDUneEquipe(t, { saison, bourseCp: bourse, ville: ici.ville, v: ville, places, vies: scene.vies, amities });
       bourse += r.bourseCp;
       dits.push(...r.faits);
       return r.tenue ? [r.tenue] : [];
@@ -157,7 +169,8 @@ export async function fonctionsDeLaTable(supabase: TypedClient, p: { campaignId:
   const ici = scene && pageDIci(scene);
   const vue = (t: FonctionTenue): FonctionVue => {
     const { id, genre, objet, nom, gens, decisions, cityId } = t.fonction;
-    const compte = ici && cityId === ici.cityId ? compteDeSaison(t.fonction, { talent: "fair", absence: 0 }, villeDesFonctions(ici.ville), graineDeSaison(ici.ville.seed, t.fonction, t.aCompter)) : null;
+    // V4-295 : le compte d'un commerce dépend de la rue et de ses gens ; il se lit dans l'atelier de la fiche.
+    const compte = ici && cityId === ici.cityId && !t.commerce ? compteDeSaison(t.fonction, { talent: "fair", absence: 0 }, villeDesFonctions(ici.ville), graineDeSaison(ici.ville.seed, t.fonction, t.aCompter)) : null;
     return { id, genre, objet, nom, gens, decisions, duCp: t.duCp, coffreCp: t.coffreCp, compte };
   };
   return { ville: Boolean(ici), personnes: personnes.map((x) => ({ ...x, fonctions: (scene?.fonctions?.[x.id] ?? []).map(vue) })) };

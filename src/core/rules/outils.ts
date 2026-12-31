@@ -54,9 +54,9 @@ export function usagesParCompetence(outil: string, competence: Skill): UsageDOut
  * l'interaction avec un objet. `categorie` : celle de l'armure, `null` si
  * l'objet n'en est pas une.
  */
-export function coutDeLEquipement(categorie: "Light" | "Medium" | "Heavy" | "Shield" | null, enfiler: boolean): { kind: "interaction" } | { kind: "action" } | { kind: "minutes"; minutes: number } {
+export function coutDeLEquipement(categorie: "Light" | "Medium" | "Heavy" | "Shield" | null, enfiler: boolean, /** V4-401 (« vite mise ») : le facteur du temps. */ facteur = 1): { kind: "interaction" } | { kind: "action" } | { kind: "minutes"; minutes: number } {
   if (categorie === null) return { kind: "interaction" };
   if (categorie === "Shield") return ACTIONS_SRD.armures.bouclierEnAction ? { kind: "action" } : { kind: "interaction" };
   const table = enfiler ? ACTIONS_SRD.armures.minutesPourEnfiler : ACTIONS_SRD.armures.minutesPourRetirer;
-  return { kind: "minutes", minutes: table[categorie] };
+  return { kind: "minutes", minutes: Math.ceil(table[categorie] * facteur) };
 }

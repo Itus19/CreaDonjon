@@ -278,7 +278,7 @@ async function repondreAUneRiposte(
   if (!params.reagir) {
     faits = [deDeLOrdre(offre.regle) !== null ? `${reacteur.label} laisse passer l'ordre de frapper ${source.label}.` : `${reacteur.label} ne rend pas le coup à ${source.label}.`];
   } else {
-    const coup = await jetAuPassageDuPj(supabase, { campaignId: params.campaignId, locale: params.locale, entityId: reacteur.entity_id, label: reacteur.label, cible: { label: source.label, ac: source.ac }, ...(params.tableDice ? { tableDice: params.tableDice } : {}) });
+    const coup = await jetAuPassageDuPj(supabase, { callerId: params.userId, campaignId: params.campaignId, locale: params.locale, entityId: reacteur.entity_id, label: reacteur.label, cible: { label: source.label, ac: source.ac }, ...(params.tableDice ? { tableDice: params.tableDice } : {}) });
     // V4-197 (Instruction) : sur ordre, le dé de celui qui l'a donné s'ajoute aux dégâts d'une touche (dé du serveur).
     const facesDeLOrdre = deDeLOrdre(offre.regle);
     const enPlus = facesDeLOrdre !== null && coup.degats > 0 ? serverRng.nextInt(facesDeLOrdre) + 1 : 0;

@@ -364,6 +364,19 @@ export async function getBlockVersionsForWorld(supabase: TypedClient, worldId: s
   return (data ?? []).map((l) => ({ id: l.id, entityId: l.entity_id, blockType: l.block_type, version: l.version }));
 }
 
+/** V4-419 — Les peuples du monde généré (leur espèce et ce qu'elle vit ici), sans le reste du bloc ; `null` pour un monde sans carte. */
+export async function getCulturesForWorld(supabase: TypedClient, worldId: string): Promise<Json | null> {
+  const { data, error } = await supabase
+    .from("blocks")
+    .select("cultures:data->world->cultures, entities!inner(world_id, deleted_at)")
+    .eq("block_type", "generated_world")
+    .eq("entities.world_id", worldId)
+    .is("entities.deleted_at", null)
+    .limit(1);
+  if (error) throw new Error(error.message);
+  return data?.[0]?.cultures ?? null;
+}
+
 /**
  * V4-22 — Les légendes du monde généré et son année présente, sans le reste du
  * bloc (la carte entière pèse des centaines de ko) : quelques ko. `null` pour

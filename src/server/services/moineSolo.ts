@@ -1,5 +1,6 @@
 import "server-only";
 import { activationSansRessource } from "@/src/core/rules/activation";
+import { armeDuSac } from "@/src/core/butin/objetAssemble";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -63,8 +64,7 @@ export function moineALaPose(p: { ctx: CharacterActionContext; text: string; ite
   if (deDArtsMartiaux(p.ctx) === null) return null;
   const mainsNues = p.itemId === UNARMED_ACTION_ID;
   const item = p.ctx.inventoryData?.items.find((i) => i.id === p.itemId);
-  const ref = (item as { ref?: { kind?: string; key?: string } } | undefined)?.ref;
-  const arme = ref?.kind === "rule" && typeof ref.key === "string" ? p.ctx.weaponByKey[ref.key] : undefined;
+  const arme = armeDuSac(p.ctx.weaponByKey, item);
   const choix = choixDuMoineALaPose(p.text, p.ctx.sheet.features.map((f) => f.key), { mainsNues, armeDeMoine: arme != null && estArmeDeMoine(arme) });
   if (!choix) return null;
   const notes = [

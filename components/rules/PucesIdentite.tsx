@@ -5,14 +5,14 @@ import type { RuleEntryBlockView } from "@/src/server/services/rules";
 import LienRegle from "@/components/rules/LienRegle";
 import { describePrerequisite } from "@/src/core/rules/prerequisites";
 import { zFeatBlockData, zPrerequisitesBlockData } from "@/src/core/schemas/rule-blocks/featBlocks";
-import { zConditionEffectsBlockData } from "@/src/core/schemas/rule-blocks/blocks";
+import { zConditionEffectsBlockData, zLanguageBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { SRD_CONDITION_EFFECTS } from "@/src/core/rules/etats";
 import { zItemPropertiesBlockData, type ItemPropertiesBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { ITEM_RARITY_LABELS_FR } from "@/src/i18n/fr";
 import { costText, LISTES_DE_SORTS_FR, quantityText } from "@/components/rules/blockContentRenderer";
 
 /** Les blocs que la ligne de puces affiche à la place de leur section (esquisse A de V4-56). */
-export const BLOCS_EN_PUCES = new Set(["feat", "prerequisites"]);
+export const BLOCS_EN_PUCES = new Set(["feat", "prerequisites", "language"]);
 
 /**
  * V4-56 (esquisse A, choisie par l'auteur le 9 décembre) — l'identité d'une
@@ -28,7 +28,8 @@ export default function PucesIdentite({ blocks, worldSlug }: { blocks: readonly 
   const etat = zConditionEffectsBlockData.safeParse(blocks.find((b) => b.blockType === "condition_effects")?.data);
   const inclus = etat.success ? (etat.data.effect?.conditions ?? []) : [];
   const objet = zItemPropertiesBlockData.safeParse(blocks.find((b) => b.blockType === "item_properties")?.data);
-  if (!feat.success && !prerequis.success && inclus.length === 0 && !objet.success) return null;
+  const langue = zLanguageBlockData.safeParse(blocks.find((b) => b.blockType === "language")?.data);
+  if (!langue.success && !feat.success && !prerequis.success && inclus.length === 0 && !objet.success) return null;
 
   const puce = "rounded-full border px-2 py-0.5 text-xs";
   return (
@@ -36,6 +37,12 @@ export default function PucesIdentite({ blocks, worldSlug }: { blocks: readonly 
       {feat.success && <span className={`${puce} border-accent/60 text-accent`}>{t(`categories.${feat.data.category}`)}</span>}
       {prerequis.success && prerequis.data.all.map((p, i) => <span key={i} className={`${puce} border-edge text-ink-soft`}>{describePrerequisite(p)}</span>)}
       {feat.success && feat.data.repeatable && <span className={`${puce} border-edge text-ink-soft`}>{t("repetable")}</span>}
+      {langue.success && <span className={`${puce} border-accent/60 text-accent`}>{t(langue.data.rare ? "langueRare" : "langueCourante")}</span>}
+      {langue.success && langue.data.species && (
+        <LienRegle worldSlug={worldSlug} ruleKey={langue.data.species} className={`${puce} border-edge text-ink-soft underline underline-offset-2`}>
+          {t("langueEspece")}
+        </LienRegle>
+      )}
       {objet.success && <PucesObjet data={objet.data} t={t} />}
       {inclus.length > 0 && <span className="text-xs text-ink-muted">{t("inclut")}</span>}
       {inclus.map((cle) => (

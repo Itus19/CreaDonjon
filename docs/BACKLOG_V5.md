@@ -20,12 +20,13 @@ Trois backlogs, dans cet ordre :
 | 1, à côté | [La carte, du monde à la pièce](backlog-v5/03-la-carte-du-monde-a-la-piece/00-contexte.md) : Azgaar pour la terre seule, la contrée, la météo qui suit le relief, les retouches du MJ, les routes nées du commerce | V5-7 à 18 | Tout de suite ; ne touche pas le même code que les règles |
 | 2 | [Les images du monde](backlog-v5/05-les-images-du-monde/00-contexte.md) : un générateur d'images léger sur le poste | V5-53 à 61 | Après le choix de l'auteur entre les propositions A, B et C ; V5-54 (mesure sur la Surface) peut partir avant |
 | 3 | [La base sur le poste](backlog-v5/01-la-base-sur-le-poste/00-contexte.md) et [le wiki hors ligne](backlog-v5/02-le-wiki-hors-ligne/00-contexte.md) : l'étape C, jouer et préparer sans connexion | V5-1 à 6 | En dernier : on embarque la base quand son schéma a cessé de bouger, et les règles sans classes le changent encore. V5-1 (l'essai sans Docker) ne coûte rien et peut partir plus tôt |
+| Au fil des demandes | [La table et le wiki](backlog-v5/06-la-table-et-le-wiki/00-contexte.md) : ce que les joueuses lisent, ce que le MJ montre | V5-62 | Quand l'auteur le demande |
 
 Les règles et la carte avancent en parallèle. Dans chaque thème, l'ordre des tickets est dans son `00-contexte.md`.
 
 Décisions du hors ligne : ADR 0140 (la sauvegarde la plus récente gagne), ADR 0141 (le wiki de la table hors ligne), ADR 0142 (l'app sur le poste) ; lignes directrices `specs/app-sur-le-poste.md`. De la carte : `docs/audit/2026-12-30-generation-de-carte.md`. Des règles sans classes : `specs/regles-sans-classes.md`, ADR 0221. Des images : `docs/audit/2026-12-30-generateur-d-images.md`. De la dépendance à Supabase et à Vercel : `docs/audit/2026-12-31-dependance-supabase-vercel.md`.
 
-Même format que les autres backlogs : ce fichier est l'index, chaque ticket a son fichier. Pour lire un ticket : `npm run ticket -- V5-20`. La colonne « Ancien numéro » dit d'où vient un ticket déménagé. Prochain numéro libre : **V5-62**.
+Même format que les autres backlogs : ce fichier est l'index, chaque ticket a son fichier. Pour lire un ticket : `npm run ticket -- V5-20`. La colonne « Ancien numéro » dit d'où vient un ticket déménagé. Prochain numéro libre : **V5-63**.
 
 ## Tickets
 
@@ -38,7 +39,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-5](backlog-v5/01-la-base-sur-le-poste/05-la-sauvegarde-la-plus-recente-gagne.md) | ☐ | Opus | sans | Au lancement et à la fermeture, la sauvegarde la plus récente gagne | V4-13 |
 | [V5-6](backlog-v5/02-le-wiki-hors-ligne/06-concevoir-le-wiki-de-la-table-hors-ligne.md) | ☐ | Fable | sans | Concevoir le wiki de la table hors ligne : spécification et tickets | V4-14 |
 | [V5-7](backlog-v5/03-la-carte-du-monde-a-la-piece/07-auditer-la-generation-de-carte.md) | ☑ | Fable | sans | Auditer la génération de carte : Azgaar, les projets ouverts, le zoom du monde à la pièce, le relief et la météo, les routes, les retouches du MJ | — |
-| [V5-8](backlog-v5/03-la-carte-du-monde-a-la-piece/08-une-seule-table-du-climat-par-biome.md) | ☐ | Opus | sans | Une seule table du climat par biome | — |
+| [V5-8](backlog-v5/03-la-carte-du-monde-a-la-piece/08-une-seule-table-du-climat-par-biome.md) | ☑ | Opus | sans | Une seule table du climat par biome | — |
 | [V5-9](backlog-v5/03-la-carte-du-monde-a-la-piece/09-garder-le-climat-et-le-vent-de-chaque-cellule.md) | ☐ | Opus | sans | Garder le climat et le vent de chaque cellule ; lire le climat d'un endroit quelconque | — |
 | [V5-10](backlog-v5/03-la-carte-du-monde-a-la-piece/10-concevoir-les-paliers-et-les-retouches.md) | ☐ | Fable | sans | Concevoir les cinq paliers et les retouches du MJ : ADR, spécification, esquisses | — |
 | [V5-11](backlog-v5/03-la-carte-du-monde-a-la-piece/11-la-contree-a-la-demande.md) | ☐ | Opus | sans | La contrée à la demande : le pays autour d'une ville, tiré par une suite de bâtisseurs | — |
@@ -92,3 +93,4 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-59](backlog-v5/05-les-images-du-monde/59-illustrer-une-page-a-la-demande.md) | ☐ | Sonnet | **avec** | « Illustrer » une page : quatre essais, on en garde un (proposition A) | V4-371 |
 | [V5-60](backlog-v5/05-les-images-du-monde/60-les-images-viennent-seules-en-solo.md) | ☐ | Opus | **avec** | En solo, les lieux et les gens découverts s'illustrent seuls (proposition B) | V4-372 |
 | [V5-61](backlog-v5/05-les-images-du-monde/61-une-bibliotheque-d-images-toute-faite.md) | ☐ | Sonnet | sans | Une bibliothèque d'images toute faite, pour jouer illustré sans IA (proposition C) | V4-373 |
+| [V5-62](backlog-v5/06-la-table-et-le-wiki/62-cacher-les-monstres-et-les-devoiler-par-partie.md) | ☑ | Sonnet | sans | Les monstres sont cachés à la table et se dévoilent par partie | — |

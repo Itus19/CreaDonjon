@@ -1,4 +1,5 @@
 import "server-only";
+import { nomsDesLanguesPour } from "@/src/server/services/languesDuRuleset";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
@@ -6,7 +7,7 @@ import { resolveCheckRoll } from "@/src/core/rules/action";
 import { SKILL_ABILITIES, usesProficiency, type Skill } from "@/src/core/rules/sheet";
 import { abilityModifier } from "@/src/core/rules/combat";
 import { ACTIONS_SRD, outilSrd } from "@/src/core/rules/actionsSrd";
-import { attitudeDnd, cleDInfluenceRatee, comprendLaPersonne, estUneInfluence, influenceExigeDEtreCompris, nomsDesLangues, testDInfluence, type AttitudeDnd } from "@/src/core/rules/influence";
+import { attitudeDnd, cleDInfluenceRatee, comprendLaPersonne, estUneInfluence, influenceExigeDEtreCompris, testDInfluence, type AttitudeDnd } from "@/src/core/rules/influence";
 import { ceQuOnApprend, competencePourLaCreature } from "@/src/core/rules/etudier";
 import { coutDeLEquipement, testAvecOutil, usageDOutil } from "@/src/core/rules/outils";
 import { dcForTier } from "@/src/core/rules/checkDifficulty";
@@ -34,12 +35,10 @@ import { ONCE_ORDRE_DES_EFFETS, type PreferenceDOrdre } from "@/src/core/rules/e
 import { serverRng } from "@/src/server/services/rng";
 import { COMPETENCES_DE_CHERCHER } from "@/src/core/rules/solPiege";
 import { chercherLeSolPiege } from "@/src/server/services/solPiegeTable";
-import { LANGUAGE_LABELS_FR, SKILL_LABELS_FR } from "@/src/i18n/fr";
+import { SKILL_LABELS_FR } from "@/src/i18n/fr";
 import type { Locale } from "@/src/i18n/request";
 
 type TypedClient = SupabaseClient<Database>;
-
-const NOMS_DES_LANGUES = nomsDesLangues(LANGUAGE_LABELS_FR);
 
 /** Ce qu'on joue : l'interaction gratuite, Influencer, Étudier, Chercher, ou Utiliser un outil. */
 export type ActionRestante =
@@ -314,7 +313,7 @@ export async function jouerActionRestante(
       return { ok: true, texte, over: r?.over === true, interdit: null, jet: null };
     }
     // V4-183 : tromper ou persuader une créature qui ne comprend pas le personnage n'a pas lieu (l'action est déjà payée : elle a parlé).
-    if (influenceExigeDEtreCompris(action.skill) && comprendLaPersonne(profil.langues, ctx?.languages ?? ["common"], NOMS_DES_LANGUES) === false) {
+    if (influenceExigeDEtreCompris(action.skill) && comprendLaPersonne(profil.langues, ctx?.languages ?? ["common"], await nomsDesLanguesPour(supabase, params.campaignId, ctx?.languages)) === false) {
       const texte = `${cible.label} ne comprend pas ce que ${qui} lui dit : ${SKILL_LABELS_FR[action.skill]} impossible sans une langue commune.`;
       await journal(texte);
       return { ok: true, texte, over: r?.over === true, interdit: null, jet: null };
@@ -386,7 +385,7 @@ export async function jouerActionRestante(
  * en combat, la catégorie d'armure de l'objet (une lecture), l'écriture du
  * compte de tour et une ligne de journal.
  */
-export async function interactionALEquipement(supabase: TypedClient, params: { entityId: string; userId: string; nomDeLObjet: string; cleDeRegle: string | null; enfiler: boolean }): Promise<void> {
+export async function interactionALEquipement(supabase: TypedClient, params: { entityId: string; userId: string; nomDeLObjet: string; cleDeRegle: string | null; enfiler: boolean; /** V4-401 (« vite mise ») : le facteur du temps d'une armure. */ facteur?: number }): Promise<void> {
   const campagnes = await listCampaignIdsForCharacter(supabase, params.entityId);
   for (const campaignId of campagnes) {
     const combat = await getActiveCombatForCampaign(supabase, campaignId);
@@ -399,7 +398,7 @@ export async function interactionALEquipement(supabase: TypedClient, params: { e
     if (ordre[combat.turn_index]?.id !== ligne.id) continue;
     const campagne = await getCampaignById(supabase, campaignId);
     const armure = params.cleDeRegle && campagne ? ((await resolveEquipmentData(supabase, campagne.ruleset_id, [params.cleDeRegle])).armor[params.cleDeRegle] ?? null) : null;
-    const cout = coutDeLEquipement(armure?.category ?? null, params.enfiler);
+    const cout = coutDeLEquipement(armure?.category ?? null, params.enfiler, params.facteur);
     let note: string;
     if (cout.kind === "minutes") {
       note = `${ligne.label} ${params.enfiler ? "revêt" : "ôte"} ${params.nomDeLObjet} : cela prend ${cout.minutes} minute${cout.minutes > 1 ? "s" : ""}, pas le temps d'un tour de combat (rien n'est compté, le MJ tranche).`;

@@ -4,7 +4,7 @@ import type { Genre } from "@/src/core/family/family";
 import { parenteDuFoyer, regleDHeritage, type Pretendant } from "@/src/core/family/heritage";
 import { cranDe } from "@/src/core/fonctions/fonction";
 import { biensHerites, reprendre } from "@/src/core/fonctions/posseder";
-import { rangDeSaison } from "@/src/core/fonctions/registre";
+import { idDeFonction, rangDeSaison } from "@/src/core/fonctions/registre";
 import { ageFromCharacter } from "@/src/core/genealogy/lifeDates";
 import { gendersFromPronounSets } from "@/src/core/psyche/orientation";
 import type { LienDHeritage } from "@/src/core/rules/heritage";
@@ -58,7 +58,9 @@ export async function transmettreLesPossessions(supabase: TypedClient, p: { worl
   const deja = scene.fonctions?.[p.heritierId] ?? [];
   // Il reprend la maison où le défunt logeait, s'il ne loge nulle part.
   const toit = scene.logis?.[p.heritierId] ? undefined : recus.find((t) => t.fonction.objet === "house" && cranDe(t.fonction, "use") === "live");
-  const suite = [...deja, ...recus.map((t) => (cranDe(t.fonction, "use") === "live" && t !== toit ? reprendre(t, "empty") : t))];
+  // V4-295 : qui reçoit les murs reprend le commerce qui y tourne, sa réserve et ses outils ; pas la main du défunt.
+  const commerces = siens.flatMap((t) => (t.commerce && recus.some((r) => idDeFonction("keeper", r.fonction.id) === t.fonction.id) ? [{ ...t, commerce: { ...t.commerce, talent: "low" as const } }] : []));
+  const suite = [...deja, ...commerces, ...recus.map((t) => (cranDe(t.fonction, "use") === "live" && t !== toit ? reprendre(t, "empty") : t))];
   const logis = toit && scene.logis?.[p.defuntId];
   const avant: SceneState = { ...scene, ...(logis ? { logis: { ...scene.logis, [p.heritierId]: { ...logis, impayes: 0, arriereCp: 0, biens: undefined } } } : {}) };
   const { [p.defuntId]: _defunt, ...autres } = avant.fonctions ?? {};

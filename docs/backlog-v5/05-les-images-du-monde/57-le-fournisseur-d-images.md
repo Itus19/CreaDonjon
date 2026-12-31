@@ -11,6 +11,7 @@ Thème : [05-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V5.md](../
 - Passer par la file locale de V4-26 : jamais une image pendant qu'un récit s'écrit.
 - Écrire `ai_usage_log` à chaque appel, réussi ou non (règle 13).
 - Ranger le fichier par l'interface de stockage (règle 24), converti et réduit avant tout envoi en ligne (`uploadAsset`, `docs/QUOTAS.md` Q5).
+- Enregistrer en WebP (demande de l'auteur, étude §9), et agrandir les images de lieu quatre fois (étude §8).
 - Sans moteur d'images joignable : une erreur dite, jamais un blocage.
 - Valider l'entrée par Zod (règle 4).
 
