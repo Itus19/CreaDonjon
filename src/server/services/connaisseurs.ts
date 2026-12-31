@@ -343,7 +343,7 @@ async function faireNaitre(supabase: TypedClient, p: { worldId: string; callerId
   const qui = { entityId: page.entity.id, archetype: FICHE_DU_METIER[c.metier], seed: c.graine, callerId: p.callerId };
   const fiche = await giveNpcSheet(supabase, { worldId: p.worldId, ...qui });
   if (!fiche.ok) console.warn(`Pas de fiche allégée pour un connaisseur (${fiche.reason})`);
-  const affaires = await giveNpcGear(supabase, { ...qui, wealth: p.scene.life?.settlement.wealth ?? "correcte" });
+  const affaires = await giveNpcGear(supabase, { worldId: p.worldId, ...qui, ville: p.scene.life?.settlement });
   if (!affaires.ok) console.warn("Pas d'équipement pour un connaisseur");
   return { cle: c.cle, siteId: c.siteId, entityId: page.entity.id, nom: c.nom, metier: c.metier, gout: c.gout, bourseCp: c.bourseCp, graine: c.graine, depenseCp: 0, jour: p.scene.time.day };
 }

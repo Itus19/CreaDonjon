@@ -6777,6 +6777,13 @@
         "scarcity": "By scarcity",
         "scarcityAide": "Each town pays dearly for what it lacks and little for what it has plenty of; a war or a cut road shows on the stalls."
       },
+      "butin": {
+        "titre": "Weapons and armour",
+        "manual": "From the rules",
+        "manualAide": "A longsword is the same everywhere; magic items are those of the rule sheets.",
+        "assembled": "Assembled",
+        "assembledAide": "Every weapon and armour has its material, its craftsmanship and sometimes its magic, depending on who carries it and the town it was made in. Items already found do not change."
+      },
       "guilde": {
         "titre": "The adventurers' guild",
         "none": "None",

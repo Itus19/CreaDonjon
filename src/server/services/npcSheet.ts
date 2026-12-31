@@ -8,7 +8,11 @@ import { NPC_SHEET_KEYS, npcSheetFrom, npcSheetKey } from "@/src/core/rules/npcS
 import { npcGear } from "@/src/core/rules/npcGear";
 import type { FaconDeParler } from "@/src/i18n/presentsFr";
 import { defaultBlockData } from "@/src/core/schemas/blocks/registry";
-import type { SettlementWealth } from "@/src/core/schemas/blocks/settlement";
+import type { SettlementBlockData, SettlementWealth } from "@/src/core/schemas/blocks/settlement";
+import { assemblerLeSac, sacAAssembler } from "@/src/core/butin/sources";
+import { provenanceDeLaVille } from "@/src/core/butin/provenance";
+import type { ReglagesDuMonde } from "@/src/core/worldgen/reglagesDuMonde";
+import { lireLesReglagesDuMonde } from "@/src/server/services/reglagesDuMonde";
 import { zInventoryBlockData, type InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { seenAtAGlance } from "@/src/core/rules/facets";
 import { presentsIci } from "@/src/core/rules/scenePresence";
@@ -73,13 +77,22 @@ export async function giveNpcSheet(
  * bloc `inventory` réservé au MJ (`npcGear`). Les objets portés et visibles se
  * découvriront dès que le PNJ est vu ; les objets cachés, par indice.
  *
- * Coût : une création de bloc, une fois par PNJ.
+ * V4-404 : au réglage `assembled` du monde, son arme et son armure sont tirées
+ * pièce par pièce, d'après son métier et la ville où on le rencontre. Tiré une
+ * fois, l'objet reste : changer le réglage ne vaut que pour les pages à naître.
+ *
+ * Coût : une création de bloc, une fois par PNJ, et les réglages du monde
+ * (quelques octets) s'il porte une arme ou une armure et que l'appelant ne les
+ * a pas déjà lus (`butin`).
  */
 export async function giveNpcGear(
   supabase: TypedClient,
-  params: { entityId: string; archetype?: string; seed: number; wealth: SettlementWealth; callerId: string }
+  params: { worldId: string; entityId: string; archetype?: string; seed: number; /** Sa ville, pour sa richesse et ce qu'on y fabrique ; `null` : on ne la connaît pas. */ ville: SettlementBlockData | null | undefined; callerId: string; butin?: ReglagesDuMonde["butin"] }
 ): Promise<{ ok: true; gear: InventoryBlockData } | { ok: false }> {
-  const gear = npcGear({ ...(params.archetype !== undefined ? { archetype: params.archetype } : {}), seed: params.seed, wealth: params.wealth });
+  const qui = params.archetype !== undefined ? { archetype: params.archetype } : {};
+  const ordinaire = npcGear({ ...qui, seed: params.seed, wealth: params.ville?.wealth ?? DEFAULT_NPC_WEALTH });
+  const butin = params.butin ?? (sacAAssembler(ordinaire) ? (await lireLesReglagesDuMonde(supabase, params.worldId))?.butin : undefined);
+  const gear = butin === "assembled" ? assemblerLeSac(ordinaire, { ...qui, provenance: provenanceDeLaVille(params.ville), graine: params.seed }) : ordinaire;
   const created = await createBlockWithData(supabase, {
     entityId: params.entityId,
     blockType: "inventory",
@@ -154,7 +167,6 @@ export async function ensureNpcSheetsForPresents(
     .map((id) => ({ id, sheet: !has(id, "statblock"), gear: !has(id, "inventory") }))
     .filter((m) => m.sheet || m.gear)
     .slice(0, CATCH_UP_PER_TURN);
-  const wealth = scene.life?.settlement.wealth ?? DEFAULT_NPC_WEALTH;
   // L'équipement de chaque PNJ, déjà là ou tiré ce tour-ci : de quoi voir ce qu'il porte.
   const gearById = new Map<string, InventoryBlockData>();
   for (const b of blocks) {
@@ -179,7 +191,7 @@ export async function ensureNpcSheetsForPresents(
       }
     }
     if (m.gear) {
-      const outcome = await giveNpcGear(supabase, { ...who, wealth });
+      const outcome = await giveNpcGear(supabase, { worldId: params.worldId, ...who, ville: scene.life?.settlement });
       if (outcome.ok) gearById.set(m.id, outcome.gear);
       else {
         ok = false;

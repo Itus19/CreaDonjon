@@ -65,6 +65,10 @@ export function faitsDeLaVille(s: SettlementBlockData, solde?: (f: FamilleDeDenr
   };
 }
 
+/** Une bourgade dont on ne sait rien : ce qui se fait partout. */
+const AILLEURS: FaitsDOrigine = { population: 1_500, richesse: 0, denrees: () => 0, savoirs: [], institutions: [], magie: null, domaines: [], terre: null, langue: null };
+export const provenanceDeLaVille = (s: SettlementBlockData | null | undefined, annee?: number): Provenance => provenanceDe(s ? faitsDeLaVille(s) : AILLEURS, annee);
+
 export interface Provenance {
   /** Le poids de tirage de chaque matière. */
   matieres: ReadonlyMap<string, number>;

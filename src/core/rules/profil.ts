@@ -31,7 +31,7 @@ export const REGLES_DES_DOMAINES: Readonly<Record<Domaine, RegleDuDomaine>> = {
   especes: { sources: ["regles"], fixe: true, mondePret: false },
   longevite: { sources: ["regles", "monde"], fixe: true, mondePret: true },
   langues: { sources: ["sans", "regles", "monde"], fixe: false, mondePret: true },
-  objets: { sources: ["regles", "monde"], fixe: false, mondePret: false },
+  objets: { sources: ["regles", "monde"], fixe: false, mondePret: true },
   prix: { sources: ["regles", "monde"], fixe: false, mondePret: true },
   magie: { sources: ["regles", "monde"], fixe: true, mondePret: false },
   fois: { sources: ["sans", "monde"], fixe: false, mondePret: false },
@@ -101,24 +101,26 @@ export type SourcesChoisies = z.infer<typeof zSourcesChoisies>;
 export const SOURCES_DES_REGLAGES = {
   langues: { sans: "simple", regles: "rules", monde: "peoples" },
   services: { regles: "simple", monde: "alive" },
-} as const satisfies { [C in "langues" | "services"]: Partial<Record<Source, NonNullable<ReglagesDuMonde[C]>>> };
+  butin: { regles: "manual", monde: "assembled" },
+} as const satisfies { [C in "langues" | "services" | "butin"]: Partial<Record<Source, NonNullable<ReglagesDuMonde[C]>>> };
 
 /**
  * Les sources d'une partie. Un domaine qui a son propre réglage (les langues,
- * les prix) le suit toujours : il change en jeu, et deux réponses finiraient
+ * les prix, les objets) le suit toujours : il change en jeu, et deux réponses finiraient
  * par se contredire. Les autres suivent ce que la création a gardé. Une partie
  * d'avant n'a rien gardé : elle se lit telle qu'elle se joue.
  */
-export function sourcesDeLaPartie(gardees: SourcesChoisies | null, monde: Pick<ReglagesDuMonde, "langues" | "services">): Sources {
+export function sourcesDeLaPartie(gardees: SourcesChoisies | null, monde: Pick<ReglagesDuMonde, "langues" | "services" | "butin">): Sources {
   return parDomaine((d) => {
     if (d === "langues") return SOURCES.find((s) => SOURCES_DES_REGLAGES.langues[s] === monde.langues) ?? "sans";
     if (d === "prix") return monde.services === SOURCES_DES_REGLAGES.services.monde ? "monde" : "regles";
+    if (d === "objets") return monde.butin === SOURCES_DES_REGLAGES.butin.monde ? "monde" : "regles";
     return gardees?.[d] ?? (d === "fois" ? "sans" : "regles");
   });
 }
 
 /** Ces domaines ont leur propre réglage, changeable en jeu : leur source s'y lit, elle n'est pas gardée à côté. */
-const SUIVENT_UN_REGLAGE: ReadonlySet<Domaine> = new Set(["langues", "prix"]);
+const SUIVENT_UN_REGLAGE: ReadonlySet<Domaine> = new Set(["langues", "prix", "objets"]);
 
 /**
  * Ce que la partie garde de ses sources : celles du profil et les choix de la

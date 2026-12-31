@@ -10,7 +10,7 @@ import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { createBlock } from "@/src/server/services/blocks";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { declencherApresLeGeste, faitDeLaRevelation, naturesDuSac, refusSurObjetMaudit, revelerLaLigne } from "@/src/server/services/maledictionsEtIdentification";
-import { cleMagique, estNonIdentifie } from "@/src/core/rules/identification";
+import { aReconnaitre, cleMagique, estNonIdentifie, recetteConnue } from "@/src/core/rules/identification";
 import { apprendreLaNature } from "@/src/server/services/artefactsJouables";
 import { getEntityById } from "@/src/server/repos/entities";
 import { EMPTY_INVENTORY, loadInventory, writeInventory, type InventoryActionError, type InventoryActionOutcome, type LoadedInventory } from "@/src/server/services/sacEcriture";
@@ -223,11 +223,11 @@ async function revelerPourSEnServir(
   if (!ligne) return null;
   const worldId = (await getEntityById(supabase, p.entityId))?.world_id;
   if (!worldId) return null;
-  const enLigne = cleMagique(ligne) !== null && (await naturesDuSac(supabase, worldId, p.sac.data)).has(cleMagique(ligne)!);
+  const enLigne = aReconnaitre(ligne.made) || cleMagique(ligne) !== null && (await naturesDuSac(supabase, worldId, p.sac.data)).has(cleMagique(ligne)!);
   if (enLigne) {
     const { identified, ...connue } = ligne;
     void identified;
-    const vue = connue as InventoryItem;
+    const vue = (connue.made ? { ...connue, made: recetteConnue(connue.made) } : connue) as InventoryItem;
     const { fait } = await faitDeLaRevelation(supabase, { worldId, item: vue, moyen: p.geste });
     return { sac: { ...p.sac, data: { ...p.sac.data, items: p.sac.data.items.map((i) => (i.id === p.itemId ? vue : i)) } }, ligne: vue, fait };
   }

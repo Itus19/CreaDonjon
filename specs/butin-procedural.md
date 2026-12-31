@@ -132,6 +132,8 @@ Le tirage `tirerUnObjet(source, graine)` : base → matière → facture (un niv
 
 Un **réglage du monde** `butin` : `manual` (les fiches du ruleset, comme aujourd'hui) ou `assembled`. Il rejoint les réglages existants (`REGLAGES_DU_MONDE` dans `src/server/repos/blocks.ts`, V4-277 : guilde, langues, coutumes…) et leur écran ; aucun autre thème n'avait de réglage pour les objets (vérifié le 31 décembre). Modifiable en cours de partie ; les objets déjà tirés ne changent pas.
 
+Codé par V4-404 (`src/core/butin/tirage.ts`, `sources.ts`). Le niveau de qui possède l'objet relève celui de l'artisan (on ne porte pas l'ouvrage d'un apprenti au niveau 12) et la part d'objets enchantés ; sa fortune, de −2 à 3, l'artisan qu'il s'offre. Un objet enchanté prend la plus belle facture de trois ; un sur sept a un défaut. La récompense d'une affiche est prise sur la prime, la moitié au plus.
+
 ## 9. Reconnaître
 
 Trois gestes, qui étendent V4-95 :

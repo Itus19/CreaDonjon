@@ -36,7 +36,7 @@ describe("la source d'un domaine", () => {
   it("les défauts du profil : D&D suit ses règles, un jeu sans classes confie au monde ce qui se joue déjà", () => {
     expect(sourcesParDefaut("srd", srd)).toEqual({ progression: "regles", especes: "regles", longevite: "regles", langues: "regles", objets: "regles", prix: "regles", magie: "regles", fois: "sans" });
     expect(sourcesParDefaut("dnd_personnel", srd)).toEqual(sourcesParDefaut("srd", srd));
-    expect(sourcesParDefaut("sans_classes", sansClasses)).toMatchObject({ longevite: "monde", langues: "monde", prix: "monde", objets: "regles", magie: "regles", fois: "sans" });
+    expect(sourcesParDefaut("sans_classes", sansClasses)).toMatchObject({ longevite: "monde", langues: "monde", prix: "monde", objets: "monde", magie: "regles", fois: "sans" });
   });
   it("un défaut que le jeu de règles ne peut pas tenir retombe sur une source permise", () => {
     const d = sourcesParDefaut("dnd_personnel", contenuDuRuleset(["class"], { heriteDuSrd: false }));
@@ -70,7 +70,7 @@ describe("ce que la partie garde", () => {
     expect(sourcesAGarder("srd", srd, { longevite: "monde", objets: undefined })).toEqual({ gardees: { longevite: "monde" } });
     const lu = sourcesAGarder("sans_classes", sansClasses, {});
     if ("refus" in lu) throw new Error(lu.refus);
-    expect(sourcesDeLaPartie(lu.gardees, { langues: "peoples", services: "alive" })).toEqual(sourcesParDefaut("sans_classes", sansClasses));
+    expect(sourcesDeLaPartie(lu.gardees, { langues: "peoples", services: "alive", butin: "assembled" })).toEqual(sourcesParDefaut("sans_classes", sansClasses));
     expect(sourcesAGarder("sans_classes", sansClasses, { longevite: "regles" })).toEqual({ gardees: null });
   });
   it("un choix impossible est refusé, en disant lequel", () => {

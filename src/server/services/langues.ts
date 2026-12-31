@@ -220,7 +220,7 @@ async function faireVenir(supabase: TypedClient, p: QuiJoue & { scene: SceneStat
   const commun = { entityId: page.entity.id, archetype, seed, callerId: p.callerId };
   const fiche = await giveNpcSheet(supabase, { worldId: p.worldId, ...commun });
   if (!fiche.ok) console.warn(`Pas de fiche allégée pour un interprète (${fiche.reason})`);
-  const affaires = await giveNpcGear(supabase, { ...commun, wealth: scene.life?.settlement.wealth ?? "correcte" });
+  const affaires = await giveNpcGear(supabase, { worldId: p.worldId, ...commun, ville: scene.life?.settlement });
   if (!affaires.ok) console.warn("Pas d'équipement pour un interprète");
   const entree = enterScene(esquisse ? removeSketch(scene, esquisse.id) : scene, { entityId: page.entity.id, zone: "near", ...(esquisse?.room !== undefined ? { room: esquisse.room } : {}) });
   return { id: page.entity.id, nom, scene: calculee === null ? entree : ancrerPersonneCalculee(entree, { sketchId: esquisse!.id, entityId: page.entity.id }) };

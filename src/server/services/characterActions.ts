@@ -169,7 +169,8 @@ export function itemLabel(item: InventoryItem, ruleNameByKey?: Record<string, st
   // Le nom français de la fiche de règle quand il est connu ; la clé SRD seulement en dernier repli.
   if (!ref) return "";
   // V4-95 : un objet magique non identifié se nomme par ce qu'on en voit (sa base), jamais par sa fiche magique.
-  if (estNonIdentifie(item)) return item.magic || item.spell ? (ref.kind === "rule" ? (ruleNameByKey?.[ref.key] ?? ref.key) : ref.id) : apparence(undefined);
+  // V4-404 : une arme assemblée inconnue se nomme par sa matière et sa facture ; « nomAssemble » ne dit que ce qu'on a reconnu.
+  if (estNonIdentifie(item) && !item.made) return item.magic || item.spell ? (ref.kind === "rule" ? (ruleNameByKey?.[ref.key] ?? ref.key) : ref.id) : apparence(undefined);
   // V4-401 : « Épée longue (acier, facture fine) ».
   const base = ref.kind === "rule" ? nomAssemble(ruleNameByKey?.[ref.key] ?? ref.key, item) : ref.id;
   // V4-59 (ADR 0157) : « Épée longue (Arme +1) », « Parchemin de sort (Boule de feu) ».
