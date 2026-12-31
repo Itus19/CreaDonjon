@@ -23,6 +23,6 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - [ ] Coût écrit dans le ticket : moins de 3 % du temps de l'histoire, moins de 10 ko au résumé.
 - [ ] Le banc de partie entière (V4-262) passe.
 
-**Choix maison à valider** : le pas de vingt ans, les cinq poids, le taux de bascule.
+**Choix maison validés le 31 décembre** : le pas de vingt ans, les cinq poids, le taux de bascule.
 
-**Dépend de.** V4-375 ; le oui de l'auteur sur §1.10 bis (ce ticket change les histoires au cran `peoples`).
+**Dépend de.** V4-375. L'auteur a validé §1.10 bis « telle quelle » le 31 décembre 2026 (ce ticket change les histoires au cran `peoples` seulement).

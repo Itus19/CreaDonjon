@@ -22,6 +22,6 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - [ ] Un livre d'une ruine est dans une langue morte dans une histoire au moins, et un scribe ne le traduit que là où quelqu'un la lit.
 - [ ] Coût écrit dans le ticket, sous les cibles de V4-380.
 
-**Choix maison à valider** : trois siècles, deux siècles, le tiers, les bornes.
+**Choix maison validés le 31 décembre** : trois siècles, deux siècles, le tiers, les bornes.
 
 **Dépend de.** V4-380.
