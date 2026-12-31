@@ -1621,16 +1621,16 @@ La dette d'État (V4-48) et le crédit des guildes (V4-39) ne changent pas : ce 
 
 **Le troupeau qui croît** (demande de l'auteur, 31 décembre ; code : V4-385). Le troupeau possédé (§12.3) se compte **en têtes, par saison**, jamais bête par bête : c'est léger, et cela suffit pour le tenir comme un atelier.
 
-| Espèce | Petits par mère et par an | Naissances | Âge de rapport | Ce qu'elle donne |
-|---|---|---|---|---|
-| vache | 1 (neuf mois de gestation) | printemps | 2 à 3 ans | lait, viande, cuir, trait |
-| brebis | 1 à 2 (cinq mois) | fin d'hiver, printemps | 1 an | laine, lait, viande |
-| chèvre | 1 à 3 (cinq mois) | printemps | 1 an | lait, viande, peau |
-| truie | 8 à 12 par portée, deux portées (un peu moins de quatre mois) | printemps et automne | 6 à 8 mois | viande |
-| jument | 1, deux ans sur trois (onze mois) | printemps | 3 à 4 ans | monte, trait |
-| volaille | une couvée de 8 à 12, des œufs de mars à octobre | printemps, été | 5 à 6 mois | œufs, viande, plume |
+| Espèce | Petits élevés par mère et par an | Naissances | Adulte à | Petits perdus par an | Adultes perdues par an | Ce qu'elle donne |
+|---|---|---|---|---|---|---|
+| vache | 0,8 [H, F] | printemps | 3 ans (maison ; 4 ans [F]) | 22 % [F] | 7 % [F] | lait, bête sur pied |
+| brebis | 1,2 [F] | printemps | 1 an | 27 % [F] | 12 % [F] | laine, lait, bête sur pied |
+| chèvre | 1,5 [F] | printemps | 1 an | 28 % [F] | 12 % [F] | lait, bête sur pied |
+| truie | 3,5 par portée, deux portées [H], la moitié sevrée (maison) | printemps et automne | 1 an | 20 % (maison) | 10 % (maison) | bête sur pied |
+| jument | 0,65 [relevés] | printemps | 3 ans et demi (maison) | 15 % (maison) | 5 % (maison) | bête sur pied |
+| poule | 7 [H] | printemps | 6 mois | 20 % (maison) | 25 % (maison) | œufs (115 par an [H]) |
 
-Ces chiffres sont ceux de l'élevage ancien, **donnés de mémoire et à vérifier à la source** par le ticket de code ; ce qui ne se retrouve pas se marque « choix maison ». Une espèce du monde qui n'est pas dans la table (un lézard de bât, une bête altérée) prend la ligne de l'espèce la plus proche par la taille, par un tirage fixé pour le monde.
+Sources : [H] *The Anonymous Husbandry*, XIIIe siècle, trad. E. Lamond, 1890 (<https://sites.uwm.edu/carlin/the-anonymous-husbandry/>) ; [F] Otte et Chilonda, *Cattle and small ruminant production systems in sub-Saharan Africa*, FAO, 2002 ; [relevés] mises bas de 61 à 68 % des juments, études finlandaises et sud-africaines. La viande et le cuir sont dans le prix de la bête vendue. Sous les tropiques, « printemps » se lit « première saison des pluies ». La table qui fait foi est `TABLE`, dans `src/core/economie/troupeau.ts`. Une espèce du monde qui n'y est pas (un lézard géant, un chameau) prend la ligne de l'espèce la plus proche par la taille, par un tirage fixé pour le monde.
 
 À chaque saison : **les naissances** (à la saison de l'espèce, lue dans le climat du lieu comme la réserve, `nature/reserve.ts` : pas de printemps sous les tropiques, mais une saison des pluies), **les pertes** (l'hiver sans fourrage, la sécheresse, les prédateurs quand la réserve de `predators` est haute, l'épizootie de `nature`, la razzia, le vol), **ce qu'on retire** (vendre des jeunes, abattre avant l'hiver ce qu'on ne peut pas nourrir, tondre, traire). La terre borne le troupeau : au-delà de ce que la pâture porte (`land`, sa charge), il faut acheter du fourrage au prix du lieu ou perdre des têtes. Un troupeau sans berger ni chien se perd plus vite ; qui le garde est une personne employée (§12.8 pour le confier).
 

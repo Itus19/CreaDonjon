@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { QUARTIERS } from "../economie/logement";
+import { zTroupeau } from "../economie/troupeauEtat";
 
 /**
  * V4-293 (`specs/societes.md` §12.2, ADR 0213) — une fonction : ce qu'une
@@ -50,6 +51,8 @@ export const LEVIERS = {
     use: { let: {}, live: { recettes: 0, risques: 0.5 }, empty: { recettes: 0 } },
     rent: { usual: {}, low: { recettes: 0.75, risques: 0.5 }, high: { recettes: 1.25, risques: 2 } },
     upkeep: { usual: {}, none: { couts: 0, risques: 2 }, good: { couts: 1.5, risques: 0.5 } },
+    // V4-385 — ce qu'on fait des petits d'un troupeau : ses comptes viennent des têtes, pas d'un facteur.
+    young: { usual: {}, keep: {}, sell: {} },
   },
   keeper: {
     price: { usual: {}, low: { recettes: 0.9, risques: 0.5 }, high: { recettes: 1.15, risques: 1.75 } },
@@ -213,6 +216,8 @@ export const zFonctionTenue = z.object({
   employes: z.array(zEmploye).max(EMPLOYES_MAX).optional(),
   /** V4-295 — l'atelier ou l'échoppe qu'il fait tourner, dans ses murs. */
   commerce: zCommerce.optional(),
+  /** V4-385 — les bêtes d'un troupeau : des têtes, par âge ; `fonction.gens` en est le compte. */
+  troupeau: zTroupeau.optional(),
   /** V4-297 — à qui il l'a confiée. */
   delegue: zDelegue.optional(),
   /** V4-297 — cette personne se l'est appropriée : il ne tient plus qu'une réclamation. */

@@ -2743,7 +2743,7 @@
     },
     "biens": {
       "titre": "What you own",
-      "gestes": { "acheter": "Buy", "vendre": "Sell", "louer": "Rent out", "reprendre": "Take back", "monter": "Raise the rent", "baisser": "Lower the rent", "usuel": "Usual rent", "soigner": "Better upkeep", "negliger": "Stop upkeep", "forgive": "Forgive the debt", "seize": "Seize the furniture", "evict": "Evict" }
+      "gestes": { "acheter": "Buy", "vendre": "Sell", "louer": "Rent out", "reprendre": "Take back", "monter": "Raise the rent", "baisser": "Lower the rent", "usuel": "Usual rent", "soigner": "Better upkeep", "negliger": "Stop upkeep", "forgive": "Forgive the debt", "seize": "Seize the furniture", "evict": "Evict", "agrandir": "Add animals", "mesure": "Follow the pasture", "petits": "Keep the young", "ceder": "Sell the young", "berger": "Hire a shepherd" }
     },
     "confies": {
       "titre": "What you entrust",

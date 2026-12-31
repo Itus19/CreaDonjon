@@ -164,6 +164,7 @@ import { repondreDeSesGens } from "@/src/server/services/emploi";
 import { repondreDeSonPouvoir, vivreDeSonPouvoir } from "@/src/server/services/gouverner";
 import { repondreDeSesDelegations } from "@/src/server/services/delegation";
 import { repondreDeSonCommerce } from "@/src/server/services/commerceDuPersonnage";
+import { repondreDeSonTroupeau } from "@/src/server/services/troupeauDuPersonnage";
 import { repondreDeSesBiens } from "@/src/server/services/biens";
 import { repondreAuCredit, vivreSesPrets } from "@/src/server/services/credit";
 import { vivreDeSesFonctions } from "@/src/server/services/fonctions";
@@ -2013,7 +2014,10 @@ async function appliquerLeTour(
         // V4-351 — son logis : le prendre, le quitter, régler ce qu'il doit.
         const logis = await repondrePourLeLogis(supabase, { ...qui, scene: maison.scene });
         // V4-294 — ce qu'il achète, loue ou vend, et ce qu'il répond à qui ne paie plus.
-        const biens = await repondreDeSesBiens(supabase, { ...qui, scene: logis.scene });
+        const terres = await repondreDeSesBiens(supabase, { ...qui, scene: logis.scene });
+        // V4-385 — les bêtes qu'il achète, garde ou vend.
+        const troupeau = terres.faits.length > 0 ? { scene: terres.scene, faits: [] } : await repondreDeSonTroupeau(supabase, { ...qui, scene: terres.scene });
+        const biens = { scene: troupeau.scene, faits: [...terres.faits, ...troupeau.faits] };
         // V4-296 — qui il embauche à la saison, renvoie, paie mieux ou moins.
         const gens = await repondreDeSesGens(supabase, { ...qui, scene: biens.scene });
         // V4-295 — l'atelier ou l'échoppe qu'il ouvre dans ses murs, ses prix, ses réserves.

@@ -2744,7 +2744,7 @@
     },
     "biens": {
       "titre": "Ce que tu possèdes",
-      "gestes": { "acheter": "Acheter", "vendre": "Vendre", "louer": "Mettre en location", "reprendre": "Reprendre", "monter": "Monter le loyer", "baisser": "Baisser le loyer", "usuel": "Loyer d'usage", "soigner": "Mieux entretenir", "negliger": "Ne plus entretenir", "forgive": "Remettre la dette", "seize": "Saisir les meubles", "evict": "Mettre dehors" }
+      "gestes": { "acheter": "Acheter", "vendre": "Vendre", "louer": "Mettre en location", "reprendre": "Reprendre", "monter": "Monter le loyer", "baisser": "Baisser le loyer", "usuel": "Loyer d'usage", "soigner": "Mieux entretenir", "negliger": "Ne plus entretenir", "forgive": "Remettre la dette", "seize": "Saisir les meubles", "evict": "Mettre dehors", "agrandir": "Agrandir", "mesure": "Suivre la pâture", "petits": "Garder les petits", "ceder": "Vendre les petits", "berger": "Payer un berger" }
     },
     "confies": {
       "titre": "Ce que tu confies",

@@ -6,6 +6,7 @@ import { estAlteree } from "./betesAlterees";
 import { ANIMALS, type Animal, type ReserveFamily } from "./catalogue";
 import { reconnaitre, type Savoir } from "./reconnaitre";
 import { especesPossibles, type EspecePossible } from "./recolte";
+import { saisonDesNaissances } from "./periode";
 import { NIVEAUX_DE_RESERVE, meteoRecente, niveauxDeLaContree, periodeDe, type Contree, type DateDeNature, type NiveauDeReserve, type Pression } from "./reserve";
 
 /**
@@ -36,7 +37,7 @@ function plantesEnVue(c: Contree, date: DateDeNature, niveaux: Niveaux, neige: b
 }
 
 /** Les traces d'une famille de bêtes, d'après ce que la réserve en laisse. */
-function phraseDeLaFaune(c: Contree, famille: "small_game" | "big_game" | "predators", niveau: NiveauDeReserve, neige: boolean, rng: SeededRng, nommer: Nommer): string | null {
+function phraseDeLaFaune(c: Contree, famille: "small_game" | "big_game" | "predators", niveau: NiveauDeReserve, neige: boolean, naissances: boolean, rng: SeededRng, nommer: Nommer): string | null {
   const betes = ANIMALS.filter((a) => familleDeLaBete(a.role) === famille && !estAlteree(a.key) && laisseDesTraces(a) && vitIci(a, c));
   if (betes.length === 0 || niveau === "rien") return null;
   const nom = deNom(nomDeLaBete(betes[rng.nextInt(betes.length)]!, nommer));
@@ -47,7 +48,9 @@ function phraseDeLaFaune(c: Contree, famille: "small_game" | "big_game" | "preda
     abondant: `des traces ${nom} en plusieurs endroits`,
     foisonnant: `beaucoup de traces ${nom}, partout`,
   }[niveau];
-  return `${ou}${phrase}`.replace(/^./, (l) => l.toUpperCase()) + ".";
+  // V4-385 : rien n'est compté bête par bête, mais la saison des petits se voit.
+  const jeunes = naissances && famille !== "small_game" && niveau !== "rare" ? ", et de plus petites à côté : c'est la saison des naissances" : "";
+  return `${ou}${phrase}${jeunes}`.replace(/^./, (l) => l.toUpperCase()) + ".";
 }
 
 type Nommer = (key: string, nomReel: string) => string;
@@ -76,6 +79,7 @@ export function natureARaconter(p: {
 
   const rng = new SeededRng(deriveSeed(c.graineMeteo, "nature-a-raconter", c.id, p.lieu, date.jour));
   const { neige } = meteoRecente(c, date);
+  const naissances = saisonDesNaissances(c.climat, date.phase);
   const plantes = plantesEnVue(c, date, niveaux, neige);
   const tirerUnePlante = (parmi: readonly EspecePossible[]): { espece: EspecePossible; phrase: string } | null => {
     if (parmi.length === 0) return null;
@@ -87,8 +91,8 @@ export function natureARaconter(p: {
   };
 
   const premiere = tirerUnePlante(plantes);
-  const faune = desert ? "Pas un chant d'oiseau, pas une trace de bête." : phraseDeLaFaune(c, gibier, niveaux[gibier], neige, rng, p.nommer);
-  const rodeur = cran(niveaux.predators) >= cran("ordinaire") ? phraseDeLaFaune(c, "predators", niveaux.predators, neige, rng, p.nommer) : null;
+  const faune = desert ? "Pas un chant d'oiseau, pas une trace de bête." : phraseDeLaFaune(c, gibier, niveaux[gibier], neige, naissances, rng, p.nommer);
+  const rodeur = cran(niveaux.predators) >= cran("ordinaire") ? phraseDeLaFaune(c, "predators", niveaux.predators, neige, naissances, rng, p.nommer) : null;
   const seconde = tirerUnePlante(plantes.filter((e) => e.key !== premiere?.espece.key && e.family !== premiere?.espece.family));
   // Le petit cran n'en garde qu'un : tantôt la plante, tantôt les bêtes.
   const debut = rng.nextInt(2) === 0 ? [premiere?.phrase, faune] : [faune, premiere?.phrase];
