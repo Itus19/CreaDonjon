@@ -1,7 +1,7 @@
 import { createElement, Fragment, type CSSProperties } from "react";
 import ImageRevelee from "@/components/shared/ImageRevelee";
 import dynamic from "next/dynamic";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import type { AnchoredImage, AnchorFlow } from "@/src/core/images/blockAnchor";
 import { showsInPage } from "@/src/core/images/backgroundMode";
 import type { Segment, SegmentContentNode } from "@/src/core/schemas/entities/segments";

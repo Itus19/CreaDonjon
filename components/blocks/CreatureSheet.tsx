@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { useTranslations } from "next-intl";
 import type { StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { ABILITY_LABELS as ABILITY_NAMES, SKILLS, type Skill } from "@/src/core/rules/sheet";

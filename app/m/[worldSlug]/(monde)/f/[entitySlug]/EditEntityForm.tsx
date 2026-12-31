@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useFichesLiables } from "@/components/shared/fichesCreees";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -10,8 +11,7 @@ import PortraitUpload from "@/components/entities/PortraitUpload";
 import EntityBlocks, { type BlockItem } from "@/components/blocks/EntityBlocks";
 import PastillesDuLieu from "@/components/entities/PastillesDuLieu";
 import { particularitesDesBlocs } from "@/src/core/schemas/blocks/placeTraits";
-import CharacterCreatorWizard from "@/components/blocks/CharacterCreatorWizard";
-import EditeurPleinEcran, { type ResultatEditeur } from "@/components/blocks/EditeurPleinEcran";
+import type { ResultatEditeur } from "@/components/blocks/EditeurPleinEcran";
 import CarteMapPanel from "@/components/entities/map/CarteMapPanel";
 import Dropdown from "@/components/shared/Dropdown";
 import EyeIcon from "@/components/shared/EyeIcon";
@@ -23,6 +23,10 @@ import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import type { SpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasting";
 import { useAmorcerFicheAvecPage, type FicheAvecPage } from "@/components/blocks/useAmorcerFicheAvecPage";
+
+// V6-18 — l'assistant et l'éditeur ne s'ouvrent que sur un geste : ils se chargent à ce moment-là.
+const CharacterCreatorWizard = dynamic(() => import("@/components/blocks/CharacterCreatorWizard"));
+const EditeurPleinEcran = dynamic(() => import("@/components/blocks/EditeurPleinEcran"));
 
 /** L'en-tete tel qu'enregistre, en une chaine comparable (les alias gardent leur ordre). */
 function enTeteComparable(name: string, entityKind: string, aliases: readonly string[], isPublic: boolean): string {

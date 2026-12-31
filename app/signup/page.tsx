@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { signup, type ActionState } from "./actions";
 
 const initialState: ActionState = null;

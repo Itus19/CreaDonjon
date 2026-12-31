@@ -3,12 +3,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
+import dynamic from "next/dynamic";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import FeuilleDuBas from "@/components/shared/FeuilleDuBas";
 import { useMatchMedia, WINDOWS_MOBILE_QUERY } from "./useMatchMedia";
 import { lireCiblesDeRecherche, lireCreaturesCharmees } from "@/lib/ui/ficheDesApi";
-import OutilDes, { PanneauFlottant, type PositionPanneau } from "./OutilDes";
+import type { PositionPanneau } from "./OutilDes";
 import type { AdvantageState } from "@/src/core/rules/action";
 import type { Ability, Skill } from "@/src/core/rules/sheet";
 import type { DiceRollRow } from "@/src/server/repos/diceRolls";
@@ -23,6 +24,10 @@ import {
   type JetAffiche,
   type PreReglage,
 } from "@/lib/ui/outilDes";
+
+// V6-18 — l'outil ne se charge qu'à la première ouverture : il n'est sur aucun écran au premier affichage.
+const OutilDes = dynamic(() => import("./OutilDes"));
+const PanneauFlottant = dynamic(() => import("./OutilDes").then((m) => m.PanneauFlottant));
 
 /**
  * L'outil de dés unique (V3.1-33) : ce fichier est son FOURNISSEUR. Il garde

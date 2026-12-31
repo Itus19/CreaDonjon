@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { useTranslations } from "next-intl";
 import { IconeFiche } from "@/components/entities/psyche/PortraitRelation";
 import { prenom } from "@/lib/ui/relationFace";

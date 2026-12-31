@@ -1,12 +1,14 @@
 "use client";
 
 import PlanteDuSac from "@/components/blocks/PlanteDuSac";
-import { armeDuSac, facteurDePoids, facteurDeValeur } from "@/src/core/butin/objetAssemble";
+import { armeDuSac, facteurDePoids } from "@/src/core/butin/objetAssemble";
+import NomDeButin from "./CarteDeButin";
+import { carteDeLaLigne, type CarteDuSac } from "@/lib/ui/carteDeButin";
 import PastilleObjetInconnu, { type GesteDIdentification } from "@/components/blocks/PastilleObjetInconnu";
 import { estNonIdentifie, potionInconnueVue } from "@/src/core/rules/identification";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import NomDeRegle from "./NomDeRegle";
 import FicheCourte, { BoutonInfo, useAppuiLong, type ReglePourFiche } from "@/components/rules/FicheCourte";
 import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/blocks/inventory";
@@ -20,7 +22,7 @@ import { lbToKg, ftToM } from "@/src/core/rules/encumbrance";
 import { coinAmount, DEFAULT_CURRENCY_SYSTEM, isStandardCoin, depositCoins, spendCoins, type CurrencySystem } from "@/src/core/rules/currency";
 import { piecesAffichees } from "@/lib/ui/monnaie";
 import { useReferenceChips, refIdentity, type ResolvedChipView } from "./useReferenceChips";
-import { itemRef, nomDeLigne } from "./inventoryItem";
+import { itemRef, nomDeLigne, nomsDeLaCarte } from "./inventoryItem";
 import { ligneAvecLeRecu, recuDeLaLigne } from "@/lib/blocks/objetRecu";
 import ItemAutocomplete from "./ItemAutocomplete";
 import { ChampChoixRecu, PuceChoixRecu } from "./ChoixRecu";
@@ -147,8 +149,6 @@ export function withModifier(base: string, mod: number): string {
  */
 /** V4-401 : le poids et le prix d'une ligne, matière, facture et traits compris. */
 const poidsUnitaire = (lb: number | null | undefined, item: InventoryItem): number | null => (lb == null ? null : lb * facteurDePoids(item));
-const coutUnitaire = (cost: ItemCost | null | undefined, item: InventoryItem): ItemCost | null =>
-  cost ? { ...cost, quantity: Math.round(cost.quantity * facteurDeValeur(item) * 100) / 100 } : null;
 
 function stripDigestPrefix(digest: string): string {
   const match = digest.match(/^.*? \([a-z]+\) — ([\s\S]*)$/);
@@ -199,6 +199,8 @@ export function ItemCard({
   precision,
   etiquette,
   identification,
+  butin,
+  force,
 }: {
   worldSlug: string;
   item: InventoryItem;
@@ -240,6 +242,10 @@ export function ItemCard({
   etiquette?: string;
   /** V4-95 (esquisses A et D) : la pastille « non identifié », ses gestes, « maudit », et la case du MJ. */
   identification?: Parameters<typeof PastilleObjetInconnu>[0];
+  /** V4-406 : un objet assemblé ouvre sa carte de butin, à côté de celle de l'objet porté. */
+  butin?: { carte: CarteDuSac; portee: CarteDuSac | null };
+  /** V4-406 : la Force de la personne, face au minimum d'une armure ; absente hors fiche. */
+  force?: number;
 }) {
   const tv = useTranslations("valeursCalculees");
   const [collapsed, setCollapsed] = useState(collapsible);
@@ -416,7 +422,9 @@ export function ItemCard({
                   place aux noms longs. */}
               <div className="flex items-center gap-2">
                 <div className="min-w-0 flex-1">
-                  {chip?.found && chip.kind === "rule" ? (
+                  {butin && chip?.found && chip.kind === "rule" ? (
+                    <NomDeButin worldSlug={worldSlug} carte={butin.carte} portee={butin.portee} cleDeBase={chip.key} force={force} libelle={title} />
+                  ) : chip?.found && chip.kind === "rule" ? (
                     <NomDeRegle worldSlug={worldSlug} ruleKey={chip.key} className="block max-w-full truncate text-sm font-semibold">
                       {title}
                     </NomDeRegle>
@@ -684,6 +692,7 @@ export default function InventoryPanel({
   harmonisables,
   objetsMagiques,
   mjDe,
+  force,
 }: {
   worldSlug: string;
   inventory: InventoryBlockData | undefined;
@@ -715,6 +724,8 @@ export default function InventoryPanel({
   currencySystem?: CurrencySystem;
   /** V4-95 (esquisse D) : le MJ d'une table regarde ce sac ; le nom de qui le porte, pour la case « inconnu de… ». */
   mjDe?: string;
+  /** V4-406 : la Force de la personne, comparée au minimum d'une armure sur la carte de butin. */
+  force?: number;
 }) {
   const [faitDIdentification, setFaitDIdentification] = useState<string | null>(null);
   const [coinDelta, setCoinDelta] = useState("");
@@ -989,6 +1000,7 @@ export default function InventoryPanel({
           const weapon = armeDuSac(weaponByKey, item);
           const armor = ref?.kind === "rule" ? equipment[ref.key] : null;
           const recu = recuDeLaLigne(item, objetsMagiques);
+          const butin = carteDeLaLigne(item, inventory?.items ?? [], { armes: weaponByKey, armures: equipment, prix: cost, poids: weight }, (i) => nomsDeLaCarte(i, itemChips));
           const precisionRef = item.spell ?? item.magic;
           const precisionChip = precisionRef ? itemChips.get(refIdentity(precisionRef)) : undefined;
           return (
@@ -1000,7 +1012,9 @@ export default function InventoryPanel({
               weapon={weapon}
               armor={armor}
               weightLb={ref?.kind === "rule" ? poidsUnitaire(weight[ref.key], item) : null}
-              cost={ref?.kind === "rule" ? coutUnitaire(cost[ref.key], item) : null}
+              cost={ref?.kind === "rule" ? (butin && butin.carte.vue.valeurCp !== null ? { quantity: butin.carte.vue.valeurCp / 100, unit: "gp" } : (cost[ref.key] ?? null)) : null}
+              butin={butin ?? undefined}
+              force={force}
               strMod={strMod}
               dexMod={dexMod}
               proficiencyBonus={proficiencyBonus}

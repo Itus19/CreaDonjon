@@ -132,7 +132,7 @@ export async function bottesALaResolution(
   const maitrises = Object.fromEntries(p.ctx.remainingChoices.filter((r) => r.kind === "weapon_mastery").map((r) => [r.id, p.ctx.characterData.choices[r.id]]));
   const botte = effectiveMastery({
     weaponMastery: arme.masteryKey ?? null,
-    mastered: donnee ? donnee.botteLibre : isWeaponMastered(maitrises, regle) || botteParLaPratique(p.ctx.sheet, arme.properties),
+    mastered: donnee ? donnee.botteLibre : arme.masteryFree === true || isWeaponMastered(maitrises, regle) || botteParLaPratique(p.ctx.sheet, arme.properties),
     override: p.pending.tactical_mastery ?? null,
     tacticalMaster: possede(p.ctx, BOTTE_TACTIQUE),
   });

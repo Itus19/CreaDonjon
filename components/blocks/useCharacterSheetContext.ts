@@ -207,7 +207,8 @@ export function useCharacterSheetContext(
           ],
           // V3.1-155 : la CA sans armure (Barbare, Moine) dépend de ce que le personnage porte.
           ...(armor ? { armorCategory: armor.category } : {}),
-          ...(magie?.requiresAttunement ? { requiresAttunement: true, attuned: item.attuned ?? false } : {}),
+          ...(assemble?.equipement ?? {}),
+          ...(magie?.requiresAttunement || assemble?.equipement.requiresAttunement ? { requiresAttunement: true, attuned: item.attuned ?? false } : {}),
           // V4-197 (Carte stellaire) : un objet fabriqué tenu en main garde les sorts qu'il accorde.
           ...fabriqueTenu(item),
         };

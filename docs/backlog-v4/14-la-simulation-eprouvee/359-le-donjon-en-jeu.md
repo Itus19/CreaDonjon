@@ -10,6 +10,7 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 3. Les éléments d'énigme sur le plan et dans la demande ; les indices rangés dans la page du lieu.
 4. Les six réglages sous trois préréglages dans « Nouvelle partie » et en cours de partie.
 5. Le champ du MJ sur la page du lieu : profondeur, fond, énigme.
+6. (V4-404) Un trésor ramassé, au réglage du monde `butin` = `assembled` : `assemblerLeTresor` (`src/core/butin/sources.ts`) à la place de `composerLeTresor`, avec la provenance de la ville de ceux qui l'ont laissé ; ses objets magiques entrent au sac par `separerLeSecret` (V4-95).
 
 Esquisses d'abord (trois propositions), puis l'esquisse recommandée est codée sans attendre. Catalogue de l'interface mis à jour. Jamais d'émoji.
 

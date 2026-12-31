@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { useTranslations } from "next-intl";
 import { CLE_RAIL_REPLIE, ecrireRailReplie, lireRailReplie } from "@/lib/ui/rail";
 import FeuilleDuBas from "@/components/shared/FeuilleDuBas";

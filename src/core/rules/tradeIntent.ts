@@ -1,7 +1,8 @@
+import { lireCommandeDAtelier } from "../butin/commande";
 import { normaliser } from "../nature/lexique";
 import { EMPLOI_QUI_DURE } from "./emploiQuiDure";
 import { firstMatch, type IntentTarget } from "./intent";
-import { COIN_VALUE_CP } from "./currency";
+import { splitCp } from "./currency";
 import type { Trade, TradeReceiveLine } from "./trade";
 import { priceCp } from "./priceList";
 import { marchandageDansLaPhrase, prixDeVente, type Reprise } from "../economie/negoce";
@@ -12,6 +13,8 @@ import type { NiveauDAbondance } from "../economie/familles";
 import type { ComptoirVue } from "../economie/comptoir";
 import type { ObjetsRaresVue } from "../economie/connaisseurs";
 import type { PriceListGroup, PriceListOffer } from "../schemas/blocks/priceList";
+
+export { splitCp };
 
 /**
  * V3.2-10 (ADR 0110) — lire un achat, une vente ou un don dans « Que fais-tu ? ».
@@ -248,6 +251,9 @@ export function interpretTrade(rawText: string, catalog: TradeCatalog, targets: 
     if (direction === "settle") return null;
   }
 
+  // V4-408 : « je commande une épée longue en acier à la forge » n'est pas un achat à l'étal.
+  if (direction === "buy" && lireCommandeDAtelier(text)) return null;
+
   const objectHit = direction === "buy" ? firstMatch(text, catalog.offers) : firstMatch(text, catalog.items);
   if (!objectHit) {
     // V4-102 : passer commande à un connaisseur présent n'est pas acheter : le moteur la prend après le tour.
@@ -297,22 +303,6 @@ export function tradeOffersFromPriceList(offers: readonly PriceListOffer[], lodg
     group: offer.group,
     ...(offer.wild ? { wild: offer.wild } : {}),
   }));
-}
-
-/** Les pièces courantes, de la plus grosse à la plus petite : on ne forme jamais de platine ni d'électrum (ADR 0036). */
-const COMMON_COINS = ["gp", "sp", "cp"] as const;
-
-/** Un montant en cuivre, composé en or, argent et cuivre : 1 234 pc → 12 po, 3 pa, 4 pc. */
-export function splitCp(cp: number): { coin: (typeof COMMON_COINS)[number]; amount: number }[] {
-  if (!Number.isInteger(cp) || cp < 0) throw new RangeError(`Montant invalide : ${cp}`);
-  const parts: { coin: (typeof COMMON_COINS)[number]; amount: number }[] = [];
-  let rest = cp;
-  for (const coin of COMMON_COINS) {
-    const amount = Math.floor(rest / COIN_VALUE_CP[coin]);
-    if (amount > 0) parts.push({ coin, amount });
-    rest -= amount * COIN_VALUE_CP[coin];
-  }
-  return parts;
 }
 
 function coinLines(cp: number): { kind: "coins"; coin: string; amount: number }[] {

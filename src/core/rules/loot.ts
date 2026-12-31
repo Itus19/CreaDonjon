@@ -26,7 +26,7 @@ export function butinVisible(inventaire: InventoryBlockData): { give: TradeGiveL
   for (const item of inventaire.items) {
     if (!item.equipped || !enMain(item.slot) || item.concealed || item.qty <= 0) continue;
     give.push({ kind: "item", itemId: item.id, qty: item.qty });
-    receive.push({ kind: "item", item: "ref" in item ? { ref: item.ref } : { label: item.label }, qty: item.qty });
+    receive.push({ kind: "item", item: "ref" in item ? { ref: item.ref, ...(item.made ? { made: item.made, ...(item.identified === false ? { identified: false } : {}) } : {}) } : { label: item.label }, qty: item.qty });
     objets++;
   }
   return { give, receive, objets };

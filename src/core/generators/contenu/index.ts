@@ -1,6 +1,6 @@
 import type { RandomTableData } from "../../tables/types";
 import type { GeneratorData } from "../types";
-import { SECTIONS_BUTIN, TABLES_BUTIN } from "./butin";
+import { CLE_DES_ASSEMBLES, SECTIONS_BUTIN, TABLES_BUTIN, tableDesAssembles } from "./butin";
 import { SECTIONS_ECHOPPE, TABLES_ECHOPPE } from "./echoppe";
 import { SECTIONS_METEO, TABLES_METEO } from "./meteo";
 import { SECTIONS_NOMS, TABLES_NOMS } from "./noms";
@@ -41,7 +41,9 @@ export function sectionFournie(key: string): GeneratorData | null {
   return sectionParCle.get(key) ?? null;
 }
 
-export function tableFournie(key: string): RandomTableData | null {
+/** V4-404 : la table des objets assemblés s'écrit à la demande ; sans graine, toujours la même (c'est elle que le MJ ouvre et retouche). */
+export function tableFournie(key: string, graine = 0): RandomTableData | null {
+  if (key === CLE_DES_ASSEMBLES) return tableDesAssembles(graine);
   return tableParCle.get(key) ?? null;
 }
 

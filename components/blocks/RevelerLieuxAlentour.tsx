@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { useTranslations } from "next-intl";
 import { BoutonPetit, ChampListe } from "@/components/rules/briques/ContexteBriques";
 import { REVEAL_RADII_KM } from "@/lib/worldgen/schemas";

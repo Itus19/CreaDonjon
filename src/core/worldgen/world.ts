@@ -167,6 +167,8 @@ export const CRANS_DE_LETALITE = ["mesuree", "monde"] as const;
 export const CRANS_DE_REPEUPLEMENT = ["jamais", "lent", "vif"] as const;
 /** V4-358 (§32.5) — aucune énigme, une à un niveau sur trois, une par niveau. */
 export const CRANS_DES_ENIGMES = ["aucune", "quelques", "nombreuses"] as const;
+/** V4-404 — les armes et les armures qu'on trouve : `manual`, celles des fiches de règles ; `assembled`, tirées pièce par pièce (`core/butin/`). */
+export const CRANS_DU_BUTIN = ["manual", "assembled"] as const;
 
 /** V4-349 — le réglage de monde des services (ADR 0208). */
 export const CRANS_DES_SERVICES = ["simple", "alive"] as const;
@@ -223,6 +225,8 @@ export const zAbstractWorld = z
     repeuplement: z.enum(CRANS_DE_REPEUPLEMENT).optional(),
     /** V4-358 — les énigmes des lieux profonds ; absent : aucune. */
     enigmes: z.enum(CRANS_DES_ENIGMES).optional(),
+    /** V4-404 — d'où sortent les objets ; absent : des fiches. L'histoire ne le lit pas ; un objet déjà tiré ne change plus. */
+    butin: z.enum(CRANS_DU_BUTIN).optional(),
     /** V4-375 — chaque peuple a sa langue, et l'on ne se comprend pas partout ; absent : tout le monde se comprend. V4-380 : l'histoire ne le lit que pour sa couche des langues. */
     langues: z.enum(CRANS_DE_LANGUES).optional(),
     /** V4-274 — les personnes rencontrées : `figees` (absent), des photographies ; `vivantes`, leur vie avance à chaque saison. L'histoire ne le lit pas. */

@@ -15,6 +15,9 @@ let existingSheets: { entity_id: string; block_type: string; data?: unknown }[] 
 const created: { entityId: string; blockType: string; visibilityLevel: string; data: { based_on?: unknown } }[] = [];
 
 // V3.2-90 : une partie sans graine du monde, les tirages d'avant.
+let butin: "manual" | "assembled" | undefined;
+let lectures = 0;
+vi.mock("@/src/server/services/reglagesDuMonde", () => ({ lireLesReglagesDuMonde: async () => (lectures++, { ...(butin ? { butin } : {}) }) }));
 vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => 0 }));
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene }));
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => isAdmin }));
@@ -55,7 +58,7 @@ vi.mock("@/src/server/services/rules", () => ({
       : null,
 }));
 
-const { ensureNpcSheetsForPresents } = await import("./npcSheet");
+const { ensureNpcSheetsForPresents, giveNpcGear } = await import("./npcSheet");
 const supabase = {} as SupabaseClient<Database>;
 const params = { campaignId: "c1", worldId: "w1", actorEntityId: "pj", callerId: "u1" };
 
@@ -128,5 +131,30 @@ describe("ensureNpcSheetsForPresents", () => {
     knownFacets = new Map([["mabelle", new Set(["item:a"])]]);
     await ensureNpcSheetsForPresents(supabase, params);
     expect(facetRows).toEqual([]);
+  });
+});
+
+describe("l'équipement d'un PNJ, au réglage des objets du monde (V4-404)", () => {
+  const garde = { worldId: "w1", entityId: "garde", archetype: "garde", seed: 11, ville: null, callerId: "u1" };
+  const armes = (r: Awaited<ReturnType<typeof giveNpcGear>>) => (r.ok ? r.gear.items.filter((i) => i.made).length : -1);
+
+  it("absent ou « manual », les objets des règles ; « assembled », son arme et son armure pièce par pièce", async () => {
+    butin = undefined;
+    const avant = await giveNpcGear(supabase, garde);
+    expect(armes(avant)).toBe(0);
+    butin = "assembled";
+    const apres = await giveNpcGear(supabase, garde);
+    expect(armes(apres)).toBeGreaterThanOrEqual(2);
+    expect(await giveNpcGear(supabase, garde)).toEqual(apres);
+    butin = undefined;
+    expect(await giveNpcGear(supabase, garde)).toEqual(avant);
+  });
+
+  it("ne lit le réglage que pour qui porte une arme, et pas quand on le lui donne", async () => {
+    lectures = 0;
+    await giveNpcGear(supabase, { ...garde, archetype: "pilier_inconnu", seed: 1, butin: "manual" });
+    await giveNpcGear(supabase, { ...garde, butin: "assembled" });
+    await giveNpcGear(supabase, { ...garde, archetype: "enfant" });
+    expect(lectures).toBe(0);
   });
 });

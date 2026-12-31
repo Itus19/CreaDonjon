@@ -23,10 +23,10 @@ describe("le registre des réglages (V4-417)", () => {
 
 describe("les défauts d'un profil", () => {
   it("le SRD et le D&D personnel suivent leurs règles", () => {
-    for (const p of ["srd", "dnd_personnel"] as const) expect(defautsDuProfil(sourcesParDefaut(p, srd))).toEqual({ langues: "rules", services: "simple", denrees: "rules" });
+    for (const p of ["srd", "dnd_personnel"] as const) expect(defautsDuProfil(sourcesParDefaut(p, srd))).toEqual({ langues: "rules", services: "simple", denrees: "rules", butin: "manual" });
   });
   it("un jeu sans classes confie les langues et les prix au monde", () => {
-    expect(defautsDuProfil(sourcesParDefaut("sans_classes", sansClasses))).toEqual({ langues: "peoples", services: "alive", denrees: "scarcity" });
+    expect(defautsDuProfil(sourcesParDefaut("sans_classes", sansClasses))).toEqual({ langues: "peoples", services: "alive", denrees: "scarcity", butin: "assembled" });
   });
   it("hors profil, les défauts restent ceux d'aujourd'hui", () => {
     expect(REGLAGES_PAR_DEFAUT).toMatchObject({ langues: "simple", services: "simple", denrees: "scarcity" });

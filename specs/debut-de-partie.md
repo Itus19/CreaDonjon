@@ -33,7 +33,7 @@ Correspondance avec les réglages existants, que les tickets gardent tels quels 
 
 - `langues` : `sans` = `langues: simple`, `regles` = `rules`, `monde` = `peoples`.
 - `prix` : `regles` = `services: simple`, `monde` = `services: alive`. Le prix des denrées selon l'abondance (V4-85) a son réglage à lui, `denrees` : `rules` (le prix du livre partout ; les lois d'un État et du MJ y valent toujours) ou `scarcity`, qui est aussi le défaut des parties déjà créées. Il précise le domaine, dont la source reste dite par `services`.
-- `objets` : le réglage `butin` de V4-404 (`manuel` = `regles`, `assemble` = `monde`).
+- `objets` : le réglage `butin` de V4-404 (`manual` = `regles`, `assembled` = `monde`).
 - `fois`, `magie` côté `monde`, `longevite` côté `monde` : pas encore de réglage ; chacun arrive avec son ticket et s'inscrit au registre.
 
 Tout le reste de la simulation (régimes, alliances, familles, travail, impôt, savoirs, coutumes, parole, ombre des lois, figures, guilde, intrigues, météo, nature) ne dépend d'aucun jeu de règles : c'est le **socle commun**, réglé à l'étape 4.
@@ -53,7 +53,7 @@ Le profil se déduit, sans colonne nouvelle : `srd` si le ruleset est une base o
 | `magie` | `regles` | `regles` | `monde` |
 | `fois` | `sans` | `sans` | `monde` |
 
-Tant qu'un domaine n'a pas son moteur côté `monde` (magie composée, fois, butin assemblé), l'écran montre le choix grisé avec « à venir », et le défaut retombe sur la source disponible.
+Tant qu'un domaine n'a pas son moteur côté `monde` (magie composée, fois), l'écran montre le choix grisé avec « à venir », et le défaut retombe sur la source disponible.
 
 Une partie créée avant V4-416 n'a pas de sources gardées : elle se lit avec celles qui redonnent son comportement (`langues` d'après son réglage, tout le reste `regles`, `fois: sans`).
 

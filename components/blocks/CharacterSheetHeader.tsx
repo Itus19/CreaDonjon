@@ -2,7 +2,7 @@
 
 import PronomsField from "@/components/blocks/PronomsField";
 import { useMemo } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import type { DerivedSheet } from "@/src/core/rules/sheet";

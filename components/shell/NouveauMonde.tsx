@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import RejoindreTable from "./RejoindreTable";
 
 type Chemin = "choix" | "mener" | "rejoindre";

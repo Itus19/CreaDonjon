@@ -1,13 +1,15 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import FenetreDeplacement from "@/components/shell/combat/FenetreDeplacement";
 import { tableSauvegarde } from "@/lib/ui/demandesDeTable";
 import type { VueDeLaDemande } from "@/lib/ui/demande";
 import type { DemandeDeTable } from "@/lib/ui/pileDeLaTable";
 import type { DemandeSauvegarde } from "@/lib/ui/sauvegardes";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
+
+const FenetreDeplacement = dynamic(() => import("@/components/shell/combat/FenetreDeplacement"));
 
 /**
  * V3.1-112 et V4-147, réunis par V4-203 — des sauvegardes demandées, prêtes pour une pile, et la fenêtre qui annonce
