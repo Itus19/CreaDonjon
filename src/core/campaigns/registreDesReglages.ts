@@ -78,6 +78,7 @@ const DU_MONDE: Readonly<Record<keyof ReglagesDuMonde, EntreeDuRegistre>> = {
   services: carte({ domaine: "prix" }),
   denrees: carte({ domaine: "prix" }),
   butin: carte({ domaine: "objets" }),
+  eveils: carte(),
 };
 
 export const REGISTRE = {

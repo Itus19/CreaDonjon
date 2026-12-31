@@ -19,6 +19,7 @@ vi.mock("@/src/server/services/definitionsDEtats", async () => {
 });
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/services/debutDeTour", () => ({ debutDuTourDuPersonnage: async () => [] }));
+vi.mock("@/src/server/services/hautsFaitsDObjet", () => ({ hautsFaitsDuCombat: async () => ({ faits: [], avant: [] }) }));
 
 type Ligne = { id: string; entity_id: string; label: string; is_ally: boolean; initiative: number; display_order: number; hp_current: number; hp_max: number; ac: number; conditions: string[]; pos_x: null; pos_y: null; resources_used?: Record<string, number>; turn_usage?: unknown; source_kind?: string; rule_key?: null; combat_id?: string };
 let lignes: Ligne[] = [];

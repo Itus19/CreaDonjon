@@ -1,3 +1,5 @@
+import { familleDeLObjet } from "../economie/objets";
+import type { FamilleDeDenree } from "../economie/familles";
 import type { ArmorData, WeaponData } from "../rules/srdMapping";
 import { FABRICATION_SRD } from "../rules/fabricationSrd";
 import { resolveDeclaredModifiers } from "../rules/modificateursDeclares";
@@ -38,6 +40,10 @@ const baseDe = (item: InventoryItem): string | null => ("ref" in item && item.re
 const matiereDe = (made: ObjetFait, base: string, tables: TablesDuButin): Matiere =>
   tables.matieres.get(made.material) ?? tables.matieres.get(matiereCourante(base))!;
 
+/** V4-409 — la denrée dont le cours fait le prix de cet objet : celle de sa matière, sinon celle de sa base. */
+export const denreeDeLObjet = (made: Pick<ObjetFait, "material">, base: string, tables: TablesDuButin = TABLES_DU_BUTIN): FamilleDeDenree | null =>
+  tables.matieres.get(made.material)?.goods ?? familleDeLObjet(base);
+
 /** Le trait va-t-il à cette base ? `arme` : ses données d'arme, `null` pour ce qui n'en est pas une. */
 export function traitConvient(t: TraitDeFacture, base: string, arme: Pick<WeaponData, "damageType" | "properties" | "isRanged"> | null, armure: boolean): boolean {
   if (t.only && !t.only.includes(base)) return false;
@@ -68,6 +74,10 @@ export function facteurDeValeur(item: InventoryItem, tables: TablesDuButin = TAB
   return (matiereDe(item.made, base, tables).value_mult / courante.value_mult) * EFFETS[item.made.craft].valeur * traits;
 }
 
+/** Ce que vaut l'ouvrage seul, sans sa magie : la base, sa matière, sa facture. Un objet qu'on n'a pas reconnu ne se paie que cela. */
+export const valeurDeLOuvrage = (item: InventoryItem, prixDeBaseCp: number, tables: TablesDuButin = TABLES_DU_BUTIN): number =>
+  item.made ? Math.max(1, Math.round(prixDeBaseCp * facteurDeValeur(item, tables))) : prixDeBaseCp;
+
 /**
  * La valeur neuve d'une ligne, en pièces de cuivre, d'après le prix de sa base. Un objet magique vaut en plus ce que le
  * SRD donne à sa rareté.
@@ -75,7 +85,7 @@ export function facteurDeValeur(item: InventoryItem, tables: TablesDuButin = TAB
 export function valeurDe(item: InventoryItem, prixDeBaseCp: number, tables: TablesDuButin = TABLES_DU_BUTIN): number {
   if (!item.made) return prixDeBaseCp;
   const rarete = rareteDe(item.made, tables);
-  return Math.max(1, Math.round(prixDeBaseCp * facteurDeValeur(item, tables))) + (rarete ? FABRICATION_SRD.magique.parRarete[rarete].valeurCp : 0);
+  return valeurDeLOuvrage(item, prixDeBaseCp, tables) + (rarete ? FABRICATION_SRD.magique.parRarete[rarete].valeurCp : 0);
 }
 
 /** V4-402 : ce que font les propriétés et les défauts d'une recette ; une clé que le fonds ne connaît plus est muette. */
@@ -205,7 +215,10 @@ export function objetAssemble(
   ];
   const famille = famillesDeBase(base).find((f) => matiere.modifiers?.[f]);
   const declares = [...(famille ? matiere.modifiers![famille]! : []), ...traits.flatMap((t) => t.modifiers ?? [])];
-  const fonds = effetsDuFonds(item.made, tables);
+  // V4-407 : le sort qu'un objet enferme ne se lance pas (et ne se voit pas) tant qu'on ne l'a pas reconnu ; le reste joue.
+  const muets = (cle: string) => tables.proprietes.get(cle)?.bind === "charges";
+  const sue = item.identified === false && item.made.props ? { ...item.made, props: item.made.props.filter((p) => p.known || !muets(p.key)) } : item.made;
+  const fonds = effetsDuFonds(sue, tables);
   const sorts: FeatureSpell[] = fonds.flatMap((e) =>
     e.spells.map((s) => ({ key: s.key, atLevel: 0, alwaysPrepared: true, mentalAbility: true as const, freeCast: { uses: s.uses, refresh: "long_rest" as const } })),
   );

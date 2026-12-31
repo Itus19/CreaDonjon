@@ -1,4 +1,5 @@
 import { fauvesDeLAttaque } from "@/src/server/services/fauvesDuCoup";
+import { noterLesManifestations } from "@/src/server/services/savoirDesObjets";
 import { casserLArme } from "@/src/server/services/casseDArme";
 import { nomAssemble } from "@/src/i18n/butinFr";
 import { armeDuSac } from "@/src/core/butin/objetAssemble";
@@ -107,6 +108,7 @@ import { marquesDeLaCibleSolo, secondeProie } from "@/src/server/services/rodeur
 import { marcheNoirApresTour } from "@/src/server/services/marcheNoir";
 import { milieuCherche } from "@/src/server/services/milieux";
 import { paroleAuDe } from "@/src/server/services/bruits";
+import { apresUnAchatALEtal, etalDIci } from "@/src/server/services/etalDesObjets";
 import { apresUnAchatRare, apresUneVenteRare, objetsRaresDIci, retenirLEstimation } from "@/src/server/services/connaisseurs";
 import { engagerIci, servicesDuLieu } from "@/src/server/services/servicesDuLieu";
 import { compterUnLancer, usagesRestants } from "@/src/core/rules/sortsPayants";
@@ -651,13 +653,15 @@ export async function buildIntentBarData(
   });
   // V4-102 : un objet magique suit son propre marché.
   const rares = await objetsRaresDIci(supabase, { scene, pcEntityId: params.entityId, rulesetId: ctx.rulesetId, items, raresParCle: ctx.raresParCle ?? {}, costByKey: ctx.costByKey, entrees: enGros.items });
-  const commerce: CommerceDIci = { ...enGros, items: rares.items, offers: [...enGros.offers, ...rares.offers] };
+  // V4-409 : l'étal d'un marché ou d'un atelier, quand les objets s'assemblent dans ce monde.
+  const etal = await etalDIci(supabase, { worldId: params.world.id, rulesetId: ctx.rulesetId, scene });
+  const commerce: CommerceDIci = { ...enGros, items: rares.items, offers: [...enGros.offers, ...rares.offers, ...etal.offers] };
 
   return {
     // V4-64 : la vitesse en mètres, pour le bandeau du tour en combat (les mètres qui restent).
     actor: { entityId: ctx.entityId, name: ctx.entityName, vitesseMetres: feetToPlanMetres(ctx.sheet.speed.value) },
     catalog: { actions, targets, verbs: INTENT_VERBS_FR, hypotheticalMarkers: INTENT_HYPOTHETICAL_MARKERS_FR, spellVerbs: SPELL_CAST_VERBS_FR },
-    trade: { ...buildTradeCatalog(ctx, commerce, priceList, scene), ...(rares.vue ? { objetsRares: rares.vue } : {}), ...(services ? { hires: services.hires, engages: services.engages, spellServices: services.spellServices } : {}) },
+    trade: { ...buildTradeCatalog(ctx, commerce, priceList, scene), ...(rares.vue ? { objetsRares: rares.vue } : {}), ...(etal.vue ? { etal: etal.vue } : {}), ...(services ? { hires: services.hires, engages: services.engages, spellServices: services.spellServices } : {}) },
     targetDetails,
     // V3.2-96 : les sorts aussi, pour que l'avertissement « règle non jouable » les nomme avant qu'ils entrent en jeu.
     ruleKeys: [...ctx.sheet.features.map((f) => f.key).filter((k) => !k.startsWith("choice:")), ...spells.map((s) => s.key)],
@@ -928,8 +932,8 @@ async function executeTrade(
   let trade: Trade | null = null;
   let label: string;
   let priceCp: number | null = null;
-  // V4-102 : la pièce d'un connaisseur est unique, quoi que dise la phrase.
-  const unique = choice.direction === "buy" && data.trade.offers.some((o) => o.id === choice.entryId && o.connaisseur);
+  // V4-102, V4-409 : la pièce d'un connaisseur ou d'un étal est unique, quoi que dise la phrase.
+  const unique = choice.direction === "buy" && data.trade.offers.some((o) => o.id === choice.entryId && (o.connaisseur || o.piece));
   const qty = choice.direction === "settle" || unique ? 1 : (choice.qty ?? 1);
   /** V3.2-106 : la rubrique de l'offre achetée, que la faim et la soif lisent dans le journal du tour. */
   let group: string | null = null;
@@ -963,6 +967,7 @@ async function executeTrade(
     } else {
       trade = tradeForOffer(offer, qty, offer.wild && sceneBefore ? fraisJusquA(offer.wild.family, sceneBefore.time.day) : undefined);
       if (offer.connaisseur && sceneBefore) sceneAfter = apresUnAchatRare(sceneBefore, offer.connaisseur, offer.id, priceCp);
+      if (offer.piece && sceneBefore) sceneAfter = apresUnAchatALEtal(sceneBefore, offer.piece.rang);
     }
   } else {
     const item = data.trade.items.find((i) => i.id === choice.entryId);
@@ -1356,6 +1361,9 @@ export async function executeIntent(
     // V4-401 : une arme fragile ou grossière cède sur un 1 naturel ; brisée, elle ne reste pas au sol.
     const casse = await casserLArme(supabase, { ctx, callerId: params.callerId, itemId: choice.actionId, naturel: attack.trace[0]?.value ?? 0 });
     if (casse) facts.push(casse.fait);
+    // V4-407 : la magie qui joue à chaque touche finit par se montrer.
+    const montre = hit === true ? await noterLesManifestations(supabase, { ctx, campaignId: params.campaignId ?? null, userId: params.callerId, occasion: "touche", itemId: choice.actionId }) : null;
+    if (montre) facts.push(...montre.faits);
     const lancer = !casse && tir && !("refus" in tir) && tir.lancee && params.campaignId ? await lancerLArmeAuSol(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, itemId: choice.actionId, targetId: target?.id ?? null }) : null;
     if (lancer?.fait) facts.push(lancer.fait);
     // V4-93 : « je l'assomme », au corps à corps.
@@ -1438,7 +1446,7 @@ export async function executeIntent(
     kind: "roll",
     payload,
     // Le sac et la scène d'avant le premier changement du tour (la munition, puis le lancer, puis la chose frappée).
-    ...(tire || casse || lancer ? { inventoryBefore: (tire ?? casse ?? lancer)!.inventaireAvant ?? null } : {}),
+    ...(tire || casse || lancer || montre?.inventaireAvant ? { inventoryBefore: (tire ?? casse ?? lancer ?? montre)!.inventaireAvant ?? null } : {}),
     ...(tire || lancer || surLaChose ? { sceneBefore: (tire ?? lancer ?? surLaChose)!.sceneAvant } : {}),
   });
     return { kind: "roll", facts, eventId, detail: payload, effects: [...effetsDuSort, ...effetsDeDeviation] };
@@ -2515,6 +2523,8 @@ async function finishResolution(
     // V4-401 : une arme fragile ou grossière cède sur un 1 naturel ; brisée, elle ne reste pas au sol.
     const casse = ctx ? await casserLArme(supabase, { ctx, callerId: params.callerId, itemId: pending.action_id, naturel: natural }) : null;
     if (casse) facts.push(casse.fait);
+    const montre = ctx && hit === true ? await noterLesManifestations(supabase, { ctx, campaignId: params.campaignId, userId: params.callerId, occasion: "touche", itemId: pending.action_id }) : null;
+    if (montre) facts.push(...montre.faits);
     const lancer = !casse && pending.thrown && ctx ? await lancerLArmeAuSol(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, itemId: pending.action_id, targetId: pending.target_id ?? null }) : null;
     if (lancer?.fait) facts.push(lancer.fait);
     const avantLeTir = tire ?? lancer;
@@ -2525,7 +2535,7 @@ async function finishResolution(
       kind: "roll",
       payload,
       ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}),
-      ...(avantLeTir ? { inventoryBefore: avantLeTir.inventaireAvant ?? null, sceneBefore: avantLeTir.sceneAvant } : casse ? { inventoryBefore: casse.inventaireAvant ?? null } : {}),
+      ...(avantLeTir ? { inventoryBefore: avantLeTir.inventaireAvant ?? null, sceneBefore: avantLeTir.sceneAvant } : casse || montre?.inventaireAvant ? { inventoryBefore: (casse ?? montre)!.inventaireAvant ?? null } : {}),
     });
 
     let chained: PendingRequest | null = null;

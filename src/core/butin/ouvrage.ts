@@ -76,6 +76,8 @@ export function objetFini(p: { make: Assemblage; craft: Facture; graine: number;
     ...(traits.length > 0 ? { traits } : {}),
     ...(p.origine ? { origin: p.origine } : {}),
     ...(p.artisan ? { maker: p.artisan } : {}),
+    // V4-407 : qui l'a fait, ou commandé, sait ce qui est écrit dessus.
+    ...(p.origine || p.artisan ? { read: true } : {}),
     seed: p.graine >>> 0,
   };
 }

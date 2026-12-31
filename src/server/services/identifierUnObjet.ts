@@ -3,7 +3,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
-import { SORT_D_IDENTIFICATION, estNonIdentifie, gesteDIdentificationDansLaPhrase, ligneNommeeDansLaPhrase, potionInconnueVue, ligneVueParLeJoueur, type MoyenDIdentifier } from "@/src/core/rules/identification";
+import { aReconnaitre, SORT_D_IDENTIFICATION, estNonIdentifie, gesteDIdentificationDansLaPhrase, ligneNommeeDansLaPhrase, potionInconnueVue, ligneVueParLeJoueur, type MoyenDIdentifier } from "@/src/core/rules/identification";
+import { getCampaignById } from "@/src/server/repos/campaigns";
+import { getSceneState } from "@/src/server/repos/sceneStates";
+import { etudierUnObjet, reconnaitreParLeSort } from "@/src/server/services/savoirDesObjets";
 import { itemLabel, resolveCharacterActionContext, takeShortRest } from "@/src/server/services/characterActions";
 import { loadInventory, writeInventory, type LoadedInventory } from "@/src/server/services/sacEcriture";
 import { apprendreLaNature } from "@/src/server/services/artefactsJouables";
@@ -63,6 +66,17 @@ export async function identifierDepuisLaFiche(
     if (repos && typeof repos === "object" && "error" in repos) return { error: "not_found" };
   }
   const sacFrais = p.moyen === "short_rest" ? ((await loadInventory(supabase, p.entityId)) ?? sac) : sac;
+  // V4-407 : en solo, un objet assemblé se comprend une propriété à la fois ; à la table, il garde la règle du SRD.
+  const enSolo = aReconnaitre(ligne.made) && p.campaignId !== null && (await getCampaignById(supabase, p.campaignId))?.mode === "solo";
+  const qui = { worldId: ctx.worldId, campaignId: p.campaignId, entityId: p.entityId, userId: p.userId, ruleNameByKey: ctx.ruleNameByKey, sac: sacFrais, itemId: p.itemId };
+  const appris = !enSolo ? null
+    : p.moyen === "identify" ? await reconnaitreParLeSort(supabase, qui)
+    : p.moyen === "short_rest" ? await etudierUnObjet(supabase, { ...qui, arcanes: ctx.sheet.skills.arcana.mod, jour: (await getSceneState(supabase, p.campaignId!))?.time.day ?? 0, posement: true })
+    : null;
+  if (appris) {
+    const bloc = appris.block ?? { id: sacFrais.id, version: sacFrais.version, data: sacFrais.data };
+    return { fait: appris.fait, ...(repos ? { repos } : {}), block: { ...bloc, data: await sacPourLeNavigateur(supabase, { worldId: ctx.worldId, entityId: p.entityId, userId: p.userId, data: bloc.data }) } };
+  }
   const r = await identifierEtEcrire(supabase, { worldId: ctx.worldId, entityId: p.entityId, sac: sacFrais, itemId: p.itemId, moyen: p.moyen, userId: p.userId, locale: p.locale });
   if ("error" in r) return { error: r.error };
   const data = await sacPourLeNavigateur(supabase, { worldId: ctx.worldId, entityId: p.entityId, userId: p.userId, data: r.block.data });
@@ -76,7 +90,7 @@ export async function identifierDepuisLaFiche(
  */
 export async function identificationDuTourSolo(
   supabase: TypedClient,
-  p: { worldId: string; entityId: string; callerId: string; texte: string; reposCourtFait: boolean; ruleNameByKey: Record<string, string> },
+  p: { worldId: string; campaignId: string; entityId: string; callerId: string; texte: string; reposCourtFait: boolean; ruleNameByKey: Record<string, string>; /** V4-407 : son bonus en Arcanes, le jour, et le test d'Arcanes que le tour a déjà lancé. */ arcanes: number; jour: number; jetDuTour: number | null },
 ): Promise<string | null> {
   const geste = gesteDIdentificationDansLaPhrase(p.texte);
   if (!geste || (geste === "short_rest" && !p.reposCourtFait)) return null;
@@ -89,6 +103,10 @@ export async function identificationDuTourSolo(
   const candidates = geste === "taste" ? inconnues.filter((i) => potionInconnueVue(ligneVueParLeJoueur(i, natures))) : inconnues;
   const cible = candidates.find((i) => i.id === nommee) ?? candidates[0];
   if (!cible) return geste === "taste" ? "Il n'y a rien d'inconnu à goûter dans le sac." : null;
+  if (geste === "short_rest") {
+    const appris = await etudierUnObjet(supabase, { worldId: p.worldId, campaignId: p.campaignId, entityId: p.entityId, userId: p.callerId, ruleNameByKey: p.ruleNameByKey, sac, itemId: cible.id, arcanes: p.arcanes, jour: p.jour, posement: true, jet: p.jetDuTour });
+    if (appris) return appris.fait;
+  }
   const r = await identifierEtEcrire(supabase, { worldId: p.worldId, entityId: p.entityId, sac, itemId: cible.id, moyen: geste, userId: p.callerId });
   if ("error" in r) {
     if (r.error === "forbidden" || r.error === "conflict") console.error("[V4-95] Identification non écrite", cible.id, r.error);
@@ -100,7 +118,7 @@ export async function identificationDuTourSolo(
 /** Le sort Identification lancé en solo : l'objet nommé par la phrase, sinon le premier inconnu du sac. */
 export async function identificationParLeSortSolo(
   supabase: TypedClient,
-  p: { worldId: string; entityId: string; callerId: string; texte: string; ruleNameByKey: Record<string, string> },
+  p: { worldId: string; campaignId: string | null; entityId: string; callerId: string; texte: string; ruleNameByKey: Record<string, string> },
 ): Promise<string> {
   const sac = await loadInventory(supabase, p.entityId);
   const inconnues = sac?.data.items.filter(estNonIdentifie) ?? [];
@@ -108,6 +126,8 @@ export async function identificationParLeSortSolo(
   const natures = await naturesDuSac(supabase, p.worldId, sac.data);
   const nommee = ligneNommeeDansLaPhrase(p.texte, inconnues.map((i) => ({ id: i.id, nom: itemLabel(ligneVueParLeJoueur(i, natures), p.ruleNameByKey) })));
   const cible = inconnues.find((i) => i.id === nommee) ?? inconnues[0]!;
+  const appris = await reconnaitreParLeSort(supabase, { worldId: p.worldId, campaignId: p.campaignId, entityId: p.entityId, userId: p.callerId, ruleNameByKey: p.ruleNameByKey, sac, itemId: cible.id });
+  if (appris) return appris.fait;
   const r = await identifierEtEcrire(supabase, { worldId: p.worldId, entityId: p.entityId, sac, itemId: cible.id, moyen: "identify", userId: p.callerId });
   if ("error" in r) return r.error === "forbidden" || r.error === "conflict" ? "Le sort a révélé l'objet, mais le sac n'a pas pu être mis à jour : relance le sort." : "Le sort ne révèle rien de cet objet.";
   return r.fait;
