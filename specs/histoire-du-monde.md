@@ -1770,6 +1770,23 @@ Rien n'est gardé : `vieDe(siège, rang)` se recalcule quand on ouvre la page de
 - **Le réglage `personnes`** gagne un quatrième cran, `vivent` : `effacees` (défaut), `mobiles`, `decident` (le passé penche), `vivent` (le présent est décidé).
 - **Si le personnage s'éloigne**, les personnes sorties du cercle reviennent au tirage penché ; ce qu'elles ont décidé reste écrit.
 
+**Comment les jeux d'émergence évitent la dérive, et ce qu'on en garde** (regard du 31 décembre, à la demande de l'auteur).
+
+| Jeu | Ce qui tient son émergence | Chez nous |
+|---|---|---|
+| Dwarf Fortress | Un vocabulaire fermé (les `raws`) : rien ne naît hors des listes. Des plafonds durs (population, sites). Des mondes **rejetés** quand ils sortent des seuils, puis retirés. Quatre principes de Tarn Adams, dont « calquer le modèle sur un analogue réel » pour corriger un défaut d'après le réel | Listes fermées partout ; plafond de soixante ; le banc et son garde-fou du pire monde (§34) |
+| Caves of Qud | L'événement est décidé d'abord, la cause est inventée ensuite d'après l'état des entités : aucune chaîne ne peut diverger | La vie remontée à rebours, le mobile après coup (§33.7) |
+| RimWorld | Un conteur règle la cadence : un délai minimal entre deux gros événements, un gros événement forcé si rien n'arrive trop longtemps | **Ajouté ci-dessous** : un budget de grands faits |
+| Crusader Kings 3 | Chaque décision est pondérée par les traits ; agir contre son caractère coûte (le stress) ; on ne déclare pas une guerre sans motif reconnu (casus belli) ; coalitions contre qui grossit trop | Le choix calculé d'après les pôles ; **ajoutés ci-dessous** : la raison exigée, le frein de retour |
+
+Trois garde-fous de plus, tirés de ce regard (choix maison, à régler au banc court) :
+
+- **La raison exigée.** Une personne ne prend une grande décision (guerre, usurpation, persécution, rupture d'alliance) que si un fait du journal la fonde : une rancune, un droit, une dette, une offense. Sans fait, la décision n'est pas dans ses choix. C'est le casus belli, étendu.
+- **Le budget de grands faits.** Par État et par année jouée, un grand fait décidé au plus ; un second attend l'année suivante. La cadence reste celle du banc long, quelle que soit l'humeur des personnes.
+- **Le frein de retour.** Plus un État s'écarte de ses fourchettes du banc (taille, guerres en cours, trésor), plus les choix qui l'en écartent encore pèsent peu, et plus ses voisins se liguent. La dérive se freine d'elle-même, sans jamais annuler un fait écrit.
+
+Sources : le chapitre de Tarn Adams (*Game AI Pro 2*, ch. 41) relu ; l'article de Grinblat et Bucklew sur Qud (2017) lu par son résumé ; les journaux de développement de CK3 (31 et 58) et les réglages du conteur de RimWorld lus par des reprises de forum ; le rejet des mondes de Dwarf Fortress cité de mémoire (le wiki répond 429).
+
 **Ce que cela coûte.** Rien dans l'instantané pour les vies remontées. Pour le présent décidé : soixante fils de plus, rejoués comme les autres, et quelques faits qui pèsent par an. Le temps **n'a pas été mesuré**.
 
 ### 33.3 Qui pèse : des sièges

@@ -10,6 +10,7 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 3. Leur fil de vie (V4-274) part de leur vie remontée (V4-362) : aucune couture au premier jour.
 4. Leurs décisions s'écrivent comme des faits qui pèsent, lus par le pas annuel. **Aucune entrée dans `COUCHES`.**
 5. Le banc court : dix années jouées sans personnage, sur dix graines, avec ses fourchettes ; l'écrire dans le banc V4-262.
+5 bis. Les trois garde-fous de §33.2 bis : la raison exigée (un fait du journal fonde toute grande décision), le budget d'un grand fait par État et par année, le frein de retour. Un test par garde-fou.
 6. Le réglage `personnes` au cran `vivent`. Aux autres crans, rien ne change (test).
 
 À ne pas faire : un appel de modèle ; suivre des personnes hors du cercle ; allumer le cran sans banc court au vert.
