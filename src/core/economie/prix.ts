@@ -270,7 +270,15 @@ export function commerceDuMonde(world: AbstractWorld, history: HistorySummary | 
     return mieux;
   };
 
+  /** V4-417 : au prix des règles, tout est ordinaire et sans raison ; les lois d'un État et du MJ, elles, valent toujours. */
+  const auPrixDesRegles = world.denrees === "rules";
+  const loiSur = (siteId: string, famille: FamilleDeDenree, politiques: readonly PolitiqueDuLieu[] | undefined): Politique | null => {
+    const p = presentDe(siteId, history, sites.get(siteId)?.regionId);
+    return politiqueDe(avecLaLoiDesDrogues(politiques ?? p?.politiques ?? [], p?.vice?.statuts), famille);
+  };
+
   const coter = (siteId: string, famille: FamilleDeDenree, niveauDe: (a: AbondanceDuMonde) => NiveauDAbondance, cheminDe: (a: AbondanceDuMonde) => readonly string[], km: number | null, politiques: readonly PolitiqueDuLieu[] | undefined): DenreeAuMarche => {
+    if (auPrixDesRegles) return sousLaPolitique({ niveau: "ordinaire", facteur: 1, raison: null }, loiSur(siteId, famille, politiques), presentDe(siteId, history, sites.get(siteId)?.regionId)?.stabilite ?? undefined);
     const niveau = niveauDe(abondance);
     const nourrit = FAMILLES_NOURRICIERES.has(famille) || famille === "drink";
     const presentIci = presentDe(siteId, history, sites.get(siteId)?.regionId);
@@ -307,7 +315,7 @@ export function commerceDuMonde(world: AbstractWorld, history: HistorySummary | 
       raison = "ligue";
       coupure = { genre: "ligue", ligue: ligue.nom, ville: nomDuSite(ligue.ville) };
     } else if (facteur <= NET_BON_MARCHE) raison = "abonde";
-    const politique = politiqueDe(avecLaLoiDesDrogues(politiques ?? presentIci?.politiques ?? [], presentIci?.vice?.statuts), famille);
+    const politique = loiSur(siteId, famille, politiques);
     // V4-279 : sous un traité de commerce, la taxe ne frappe pas ce qui vient de l'autre pays.
     const venu = politique === "tax" && present.sansTaxe && present.sansTaxe.size > 0 ? cheminDe(abondance) : [];
     const exempte = venu.length > 1 && present.sansTaxe!.has(`${etatDe(siteId)}|${etatDe(venu[venu.length - 1]!)}`);

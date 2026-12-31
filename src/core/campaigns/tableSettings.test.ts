@@ -24,6 +24,7 @@ describe("réglages de table (V3.1-108, ADR 0036 §5 et 0043)", () => {
       world_seed: 0,
       source_world_id: null,
       save_base: null,
+      sources: null,
       remote_plan_shown: false,
       player_can_end_turn: true,
     });
@@ -309,5 +310,15 @@ describe("le nom des plantes et des bêtes (V4-76)", () => {
     const patch = zCampaignTableSettings.parse({ solo_nature_names: "real" });
     expect(mergeTableSettings(DEFAULT_TABLE_SETTINGS, patch)).toEqual({ ...DEFAULT_TABLE_SETTINGS, solo_nature_names: "real" });
     expect(zCampaignTableSettings.safeParse({ solo_nature_names: "latin" }).success).toBe(false);
+  });
+});
+
+describe("les sources des domaines (V4-416)", () => {
+  it("posées à la création : lues, gardées par un autre réglage, jamais écrites en jeu", () => {
+    const partie = parseTableSettings({ sources: { longevite: "monde" } });
+    expect(partie.sources).toEqual({ longevite: "monde" });
+    expect(mergeTableSettings(partie, { solo_permadeath: true }).sources).toEqual({ longevite: "monde" });
+    expect(zCampaignTableSettings.safeParse({ sources: { longevite: "regles" } }).success).toBe(false);
+    expect(parseTableSettings({ sources: { magie: "ailleurs" } }).sources).toBeNull();
   });
 });

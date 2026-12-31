@@ -110,6 +110,13 @@ describe("les prix suivent la rareté", () => {
     expect(port).toBeGreaterThan(1_500);
   });
 
+  it("V4-417 : au prix des règles, tout est ordinaire partout ; seule une politique y change quelque chose", () => {
+    const regles = commerceDuMonde({ ...MONDE, denrees: "rules" }, undefined);
+    for (const id of ["mine", "port"]) for (const f of FAMILLES_DE_DENREES) expect(regles.marche(id)![f], `${id} ${f}`).toMatchObject({ niveau: "ordinaire", facteur: 1, raison: null });
+    expect(regles.marche("port", [{ policy: "ban", family: "iron" }])!.iron).toMatchObject({ politique: "ban" });
+    expect(commerceDuMonde({ ...MONDE, denrees: "scarcity" }, undefined).marche("port")).toEqual(commerceDuMonde(MONDE, undefined).marche("port"));
+  });
+
   it("dit pourquoi quand l'écart est net", () => {
     const m = marchesDuMonde(MONDE, undefined);
     expect(m("port")!.iron.raison).toBe("loin");

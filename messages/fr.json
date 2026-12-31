@@ -6653,6 +6653,13 @@
         "alive": "Vivant",
         "aliveAide": "Les gages et les services suivent la richesse, les vivres et les bras de chaque ville ; là où une journée de travail ne paie plus une journée de vie, les gens vivent plus mal."
       },
+      "denrees": {
+        "titre": "Le prix des denrées",
+        "rules": "Celui des règles",
+        "rulesAide": "Tout se paie partout au prix du livre ; seule une loi, une taxe ou un interdit y change quelque chose.",
+        "scarcity": "Selon la rareté",
+        "scarcityAide": "Chaque ville paie cher ce qui y manque et peu ce qui y abonde ; une guerre ou une route coupée se voit sur les étals."
+      },
       "guilde": {
         "titre": "La guilde d'aventure",
         "none": "Aucune",

@@ -15,10 +15,11 @@ vi.mock("server-only", () => ({}));
 
 let surcharges: { entry_key: string; action: string; payload: unknown }[] = [];
 let lectures = 0;
+let lisible = true;
 vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignById: async () => ({ ruleset_id: "perso" }) }));
 vi.mock("@/src/server/repos/rules", () => ({ listOverridesForRulesets: async () => (lectures++, surcharges) }));
 vi.mock("@/src/server/services/rules", () => ({
-  walkRulesetChain: async () => [{ rulesetId: "perso", isOfficialBase: false }, { rulesetId: "srd", isOfficialBase: true }],
+  walkRulesetChain: async () => (lisible ? [{ rulesetId: "perso", isOfficialBase: false }, { rulesetId: "srd", isOfficialBase: true }] : []),
   resolveEntryBlocksInRulesetBatch: async (_s: unknown, _r: string, cles: string[]) =>
     new Map(cles.filter((k) => k !== "retiree").map((k) => [k, { name: "Aasimarien", blocksByType: new Map([["language", { species: "aasimar" }]]) }])),
 }));
@@ -37,11 +38,18 @@ beforeEach(() => {
   oublierLesLangues();
   surcharges = [];
   lectures = 0;
+  lisible = true;
 });
 
 describe("les langues d'un ruleset", () => {
   it("sans langue à lui, les dix-neuf du SRD", async () => {
     expect((await languesDuRuleset(supabase, "perso")).map((l) => l.key)).toEqual(SRD_LANGUAGES);
+  });
+  it("qui ne peut pas lire ce ruleset ne voit pas ses langues, même gardées en mémoire", async () => {
+    surcharges = [langue("aasimarien")];
+    expect(await languesDuRuleset(supabase, "perso")).toHaveLength(20);
+    lisible = false;
+    expect(await languesDuRuleset(supabase, "perso")).toHaveLength(19);
   });
   it("une langue ajoutée est offerte, une fiche retirée ne l'est plus ; relire ne coûte rien", async () => {
     surcharges = [langue("aasimarien"), langue("retiree"), { ...langue("autre"), payload: { name: "Sort", entry_type: "spell" } }];
