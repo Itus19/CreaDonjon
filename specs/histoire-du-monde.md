@@ -1862,6 +1862,15 @@ Huit décisions, fermées. Pour chacune, **le taux d'aujourd'hui devient la pent
 
 Une décision par personne et par an, au plus.
 
+**Codé (V4-268, 31 décembre)** : `worldgen/decisions.ts` (le facteur, sans tirage) et `history/sim/decideurs.ts` (qui décide, les rancunes). Précisions :
+- une guerre contre un signataire d'un pacte est une **trahison** : c'est son facteur qui joue, pas celui de la guerre ; ne pas venir défendre un allié en est une autre ;
+- **qui a déjà décidé dans l'année laisse la place** : le commandement pour la guerre et la persécution ; la grande maison de la ville, puis la première tête de l'institution, pour une fondation. Un édit attend l'année suivante ;
+- **un massacre** vient du pouvoir de la ville, ou de sa grande maison là où personne ne règne ; **un sac** reste l'affaire de la guerre ;
+- **un axe de régime** qui bouge n'est signé de personne : des faits le déplacent. L'édit né d'une famine, d'une guerre ou d'une dette, si ;
+- **les rancunes** : une guerre perdue, une trahison, une capitale mise à sac, une union refusée (la maison à qui l'on en veut offre une alliance : on refuse, et elle en garde l'offense). Elles passent à deux règnes, et une crise du trône les efface : c'est une autre maison ;
+- **une rancune ne rend pas plus violent** : elle détourne vers sa cible la part des autres voisins ;
+- **une usurpation** se tire encore après coup dans les lignées ; elle cite qui a disputé le trône quand la simulation y a vu une crise, sinon qui règne ensuite.
+
 ### 33.6 Une couche, ou un service ?
 
 **Un service, pas une couche.** `titulaireDe(siège, année)` est une fonction pure, sans pas annuel et sans tirage à elle : elle se lit depuis les couches qui existent. Elle n'entre pas dans `COUCHES`, et le gel (V4-261) est respecté. Les couches ne sont pas récrites : chacune reçoit **une ligne** là où elle compare un tirage à un taux.

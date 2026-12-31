@@ -143,6 +143,7 @@ export function stepEdits(state: WorldSimState, year: number, graine: number, mo
     if (capitale < 0) continue;
     // V4-277 : plus il y a de mains qui doivent dire oui, plus l'édit tarde ; la crise qui dure le redemande l'an prochain.
     const rangs = state.regimes?.axes[e];
+    if (!crise.famine && !crise.guerre && !crise.dette) continue;
     // V4-268 : et qui règne le veut plus ou moins.
     const qui = quiRegne(state, monde, "reform", e, capitale, year);
     if (qui.facteur === 0 || (rangs && tirage(graine, 7_000_000 + e, 0) >= chanceDePasser(regimeDepuisRangs(rangs)) * qui.facteur)) continue;

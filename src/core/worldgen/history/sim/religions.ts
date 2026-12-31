@@ -699,13 +699,14 @@ function naissances(state: WorldSimState, year: number, graine: number, monde: M
     if (r.ids.length >= C - 1) return;
     const famille = r.racine[o.religion];
     const u = tirage(graine, o.cle, 0);
-    // Le compte des fidèles coûte : il ne se fait que pour une occasion qui a une chance.
     if (nees.has(famille) || u >= o.chance * DIVISION_MAX * (monde.personnes ? 2 : 1)) continue;
-    mesure ??= mesurerLesFamilles(state);
     const id = `${r.ids[famille]}~${year}~${monde.siteIds[o.centre]}`;
     // V4-268 : qui prêche divise d'autant plus que tout l'oppose à qui règne.
     const maitre = state.politique.maitre[o.centre] ?? -1;
     const qui = quiPreche(state, monde, id, o.centre, maitre, maitre < 0 ? -1 : capitaleDe(state, t, maitre), year);
+    // Le compte des fidèles coûte : il ne se fait que pour une occasion qui a une chance.
+    if (u >= o.chance * DIVISION_MAX * qui.facteur) continue;
+    mesure ??= mesurerLesFamilles(state);
     if (u >= o.chance * chanceDeDivision(mesure.familles[famille]) * qui.facteur) continue;
     const villes = [...new Set([o.centre, ...o.villes()])].filter((i) => r.parts[i * C + o.religion] > 0);
     if (villes.reduce((s, i) => s + r.parts[i * C + o.religion] * o.part * state.population.pop[i], 0) < FIDELES_AU_DEPART * mesure.total) continue;

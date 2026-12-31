@@ -796,16 +796,15 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       // V3.2-192 : dans la fenêtre, la chance est multipliée par `1 + 2 × gain` (la part des villes frontalières de l'autre
       // que la carte donne à l'attaquant) ; en phase stricte, un État hors carte ne déclare plus de guerre.
       // V4-35 : une capitale qui aime la force déclare plus souvent, une capitale paisible moins.
-      // V4-268 : et selon qui la gouverne ; passer outre un pacte est une trahison avant d'être une guerre.
-      const quiA = quiFaceA(state, monde, parole ? "betray" : "war", a, tp.capitale[a], year, b, (x) => tp.voisin[a * S + x] === 1);
-      const quiB = quiFaceA(state, monde, parole ? "betray" : "war", b, tp.capitale[b], year, a, (x) => tp.voisin[b * S + x] === 1);
-      let cab = ab.chance * facteurDeGuerre(state, tp.capitale[a]) * effetDe(state, tp.capitale[a], "guerre") * quiA.facteur;
-      let cba = ba.chance * facteurDeGuerre(state, tp.capitale[b]) * effetDe(state, tp.capitale[b], "guerre") * quiB.facteur;
+      // V4-268 : la place que laissent les personnes en place, avant de demander qui elles sont.
+      const marge = monde.personnes ? 2 : 1;
+      let cab = ab.chance * facteurDeGuerre(state, tp.capitale[a]) * effetDe(state, tp.capitale[a], "guerre");
+      let cba = ba.chance * facteurDeGuerre(state, tp.capitale[b]) * effetDe(state, tp.capitale[b], "guerre");
       // V4-52 : un trésor si creux qu'il ferait demander la paix aussitôt ne paie pas une armée ; depuis la dette (V4-48), ces guerres d'un an se rouvraient sans fin.
       if (state.economie.tresor[a] < PAIX_TRESOR) cab = 0;
       if (state.economie.tresor[b] < PAIX_TRESOR) cba = 0;
       if (year >= tp.convergence) {
-        if (u >= (1 + GAIN_GUERRE) * Math.max(cab, cba)) continue;
+        if (u >= marge * (1 + GAIN_GUERRE) * Math.max(cab, cba)) continue;
         cab *= 1 + GAIN_GUERRE * gainDeLaCarte(state, monde, tp, t, a, b);
         cba *= 1 + GAIN_GUERRE * gainDeLaCarte(state, monde, tp, t, b, a);
         if (year >= tp.stricte) {
@@ -815,13 +814,19 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       }
       if (state.diplomatie) {
         // Un pacte n'augmente jamais la chance au-delà de l'attaque promise : le tirage suffit souvent à passer son chemin.
-        if (u >= ATTAQUE_PROMISE * Math.max(cab, cba)) continue;
+        if (u >= marge * ATTAQUE_PROMISE * Math.max(cab, cba)) continue;
         if (pacteContre(state, "offence", a, -1, b)) cab *= ATTAQUE_PROMISE;
         if (pacteContre(state, "offence", b, -1, a)) cba *= ATTAQUE_PROMISE;
         if (parole) [cab, cba] = [PARJURE * cab, PARJURE * cba];
         const arbitre = arbitrageDesEglises(state, a, b) * droitCommun(state, a, b);
         [cab, cba] = [arbitre * cab, arbitre * cba];
       }
+      if (u >= marge * Math.max(cab, cba)) continue;
+      // V4-268 : et selon qui la gouverne ; passer outre un pacte est une trahison avant d'être une guerre.
+      const quiA = quiFaceA(state, monde, parole ? "betray" : "war", a, tp.capitale[a], year, b, (x) => tp.voisin[a * S + x] === 1);
+      const quiB = quiFaceA(state, monde, parole ? "betray" : "war", b, tp.capitale[b], year, a, (x) => tp.voisin[b * S + x] === 1);
+      cab *= quiA.facteur;
+      cba *= quiB.facteur;
       if (u >= Math.max(cab, cba)) continue;
       // V4-40 : pas de guerre sans front, quand un tiers occupe toutes les villes qui se touchaient.
       if (!seTouchent(monde, t, a, b)) continue;

@@ -282,9 +282,11 @@ export function stepSociete(state: WorldSimState, year: number, graine: number, 
         if (i < 0 || !state.sites[i].founded) continue;
         for (let r = 0; r < DEFS.length; r++) {
           if (!PORTEUSES[r].includes(trace)) continue;
+          const u = tirage(graine, i, r);
+          if (u >= PAR_LA_CRISE * (monde.personnes ? 2 : 1)) continue;
           // V4-268 : qui gouverne la ville la fonde plus ou moins volontiers.
           const qui = quiFonde(state, monde, i, CLES_D_INSTITUTIONS[r], year);
-          if (tirage(graine, i, r) < PAR_LA_CRISE * qui.facteur) fonder(state, s, i, r, year, DE_CRISE, id, { kind: "crise", because: [idOf(e)] }, emit, qui);
+          if (u < PAR_LA_CRISE * qui.facteur) fonder(state, s, i, r, year, DE_CRISE, id, { kind: "crise", because: [idOf(e)] }, emit, qui);
         }
       }
     } else if (e.kind === "town_taken") {
