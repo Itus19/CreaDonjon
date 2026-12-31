@@ -3,6 +3,7 @@ import { zPlayStyle } from "@/src/core/remote/feed";
 import { zWorldExport } from "@/src/core/schemas/worldExport";
 import { zCalendarConfig } from "@/src/core/schemas/calendar";
 import { zCampaignTableSettings } from "@/src/core/campaigns/tableSettings";
+import { zReglagesDeNaissance } from "@/src/core/rules/reglagesDeNaissance";
 import { zSourcesChoisies } from "@/src/core/rules/profil";
 import { isGameSeed } from "@/src/core/worldgen/gameSeed";
 
@@ -34,6 +35,8 @@ export const importWorldSchema = z.object({
   reglages: zCampaignTableSettings.optional(),
   /** V4-416 : la source des domaines (règles ou monde) choisie à l'écran ; le service refuse celle que ces règles ne permettent pas. */
   sources: zSourcesChoisies.optional(),
+  /** V5-37 : qui canalise, le budget de dons, les heures de départ. */
+  birth: zReglagesDeNaissance.optional(),
 });
 
 /** Reglage du calendrier du monde (V2-H2, onglet MJ) : remplace le calendrier entier. */

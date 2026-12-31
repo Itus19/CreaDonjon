@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CRANS_DE_CANALISATION } from "./canalisation";
 import { CRANS_DE_COUTUMES } from "./coutumes";
 import { CRANS_DE_FINANCES } from "./finances";
 import { JEUX_DE_RANGS } from "../rules/rangs";
@@ -61,10 +62,12 @@ export const zReglagesDuMonde = z.object({
   butin: z.enum(CRANS_DU_BUTIN).optional(),
   /** V4-410 — la chance qu'un haut fait éveille un objet assemblé. L'histoire ne le lit pas. */
   eveils: z.enum(CRANS_DES_EVEILS).optional(),
+  /** V5-37 — qui canalise dans ce monde ; fixé à la création. */
+  canalisation: z.enum(CRANS_DE_CANALISATION).optional(),
 });
 export type ReglagesDuMonde = z.infer<typeof zReglagesDuMonde>;
 
-export const REGLAGES_PAR_DEFAUT = { politique: "simple", diplomatie: "simple", parente: "simple", rites: "none", guilde: "none", ombre: "simple", travail: "simple", savoirs: "simple", services: "simple", butin: "manual", eveils: "rare", denrees: "scarcity", finances: "simple", parole: "simple", rangs: "letters", coutumes: "simple", langues: "simple", personnes: "effacees", vies: "figees", profondeur: "plats", lieuxProfonds: "ordinaires", letalite: "mesuree", repeuplement: "jamais", enigmes: "aucune", grandDonjon: "aucun" } as const satisfies Required<ReglagesDuMonde>;
+export const REGLAGES_PAR_DEFAUT = { politique: "simple", diplomatie: "simple", parente: "simple", rites: "none", guilde: "none", ombre: "simple", travail: "simple", savoirs: "simple", services: "simple", butin: "manual", eveils: "rare", canalisation: "learned", denrees: "scarcity", finances: "simple", parole: "simple", rangs: "letters", coutumes: "simple", langues: "simple", personnes: "effacees", vies: "figees", profondeur: "plats", lieuxProfonds: "ordinaires", letalite: "mesuree", repeuplement: "jamais", enigmes: "aucune", grandDonjon: "aucun" } as const satisfies Required<ReglagesDuMonde>;
 
 /** Le monde avec ces réglages ; un réglage absent garde la valeur du monde. */
 export function avecLesReglages(world: AbstractWorld, r: ReglagesDuMonde | undefined): AbstractWorld {

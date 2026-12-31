@@ -9,6 +9,8 @@ import { donsPortes, lectureSousDons, pratiqueSousDons, pvParVigueur, type DonPo
 import { choixDeLOrigine, heuresDeDepart, naitre, partageDesHeures, type JeuDeNaissance, type OrigineDuJeu } from "./naitre";
 import { cleDeCompetence, degatsDeFormule, formuleDeDegats, npcAttackFromAction } from "./npcRolls";
 import { donsTires, foyerTire } from "./personnageNe";
+import { donPourCanaliser, jeuDansCeMonde } from "./reglagesDeNaissance";
+import type { CranDeCanalisation } from "../worldgen/canalisation";
 import { apprisAvantLeJeu, heuresPour, NIVEAU_MAX_EN_SOLITAIRE, PART_DU_FOND, type PratiqueGardee } from "./pratique";
 import { ageDeLaVie, duCorps, facteurDeLAge, regler, vivreJusqua, type NiveauPerdu } from "./vieillir";
 
@@ -92,6 +94,8 @@ export interface PnjANaitre {
   vie?: number | undefined;
   espece?: string | null | undefined;
   donsDeLEspece?: readonly string[] | undefined;
+  /** V5-37 : qui canalise dans ce monde ; absent : qui s'y met. */
+  canalisation?: CranDeCanalisation | undefined;
   parents?: readonly { species: string | null; gifts?: readonly DonPorte[] | undefined }[] | undefined;
 }
 
@@ -165,7 +169,9 @@ function sesJournees(metier: ReadonlyMap<string, number>, jeu: JeuDeNaissance, q
 const demandeUneEcole = (o: OrigineDuJeu): boolean => o.needs?.includes("magic_school") ?? false;
 
 /** La vie d'un PNJ, tirée de sa graine ; `null` si ces règles n'ont aucune origine. */
-export function naitrePnj(p: PnjANaitre, jeu: JeuDeNaissance): VieDUnPnj | null {
+export function naitrePnj(p: PnjANaitre, regles: JeuDeNaissance): VieDUnPnj | null {
+  const cran = p.canalisation ?? "learned";
+  const jeu = jeuDansCeMonde(regles, cran);
   const rng = new SeededRng(deriveSeed(p.graine, "vie-de-pnj"));
   const lifespan = p.vie ?? VIE_DE_REFERENCE;
   const adult = p.adulte ?? ADULTE_ORDINAIRE;
@@ -192,12 +198,14 @@ export function naitrePnj(p: PnjANaitre, jeu: JeuDeNaissance): VieDUnPnj | null 
   const journees = sesJournees(metier.parts, jeu, { magie, aguerri }, rng);
   const temps = partageDesHeures(heuresDeDepart(age, adult));
 
-  const donsDeLEspece = (p.donsDeLEspece ?? []).filter((k) => jeu.dons.some((d) => d.key === k));
+  // V5-37 : là où la magie est réservée, qui en vit est né avec le don qu'il faut.
+  const vitDeMagie = magie || [...metier.parts.keys()].some((k) => jeu.competences.find((c) => c.key === k)?.roles?.includes("channeling"));
+  const donsDeLEspece = [...new Set([...(p.donsDeLEspece ?? []).filter((k) => jeu.dons.some((d) => d.key === k)), ...(vitDeMagie ? donPourCanaliser(jeu, cran).map((d) => d.key) : [])])];
   // Une personne sur deux n'a rien de particulier ; les autres, comme un personnage tiré au sort.
   const dons = rng.nextInt(2) === 0 ? donsTires(rng, jeu, donsDeLEspece.map((key) => ({ key }))) : [];
   const naissance = {
     id: `pnj:${p.graine}`, age, adulte: adult, sang: { species: p.espece ?? null, ...(p.parents?.length ? { parents: p.parents } : {}) },
-    foyers: [{ home: foyerTire(rng, origine.raised_by ?? []), origin: origine.key, choices }], jeunesse: enTete, libres: {}, donsDeLEspece,
+    foyers: [{ home: foyerTire(rng, origine.raised_by ?? []), origin: origine.key, choices }], jeunesse: enTete, libres: {}, donsDeLEspece, canalisation: cran,
   };
   // Ce que le sang ou le sort ont donné peut exclure un don tiré : on naît alors sans ceux du budget.
   const essai = naitre({ ...naissance, dons }, jeu, null);

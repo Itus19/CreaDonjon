@@ -74,6 +74,8 @@ export interface SpellOption {
    * Initié à la magie : les usages qui restent). Absent : aucun lancer gratuit disponible.
    */
   freeCast?: "at_will" | number;
+  /** V5-32 : la magie vient du monde, ce sort se paie en points ; `force`, le DD de Volonté quand il dépasse son plafond ; `hors`, de combien il est hors d'atteinte. */
+  points?: { cout: number; reste: number; force?: number; hors?: number };
   /** V4-129 : l'école de magie (nom anglais, « Evocation ») : Façonneur de sorts. */
   school?: string;
   /** V4-197 : les listes de classes du sort (`spell_casting.classes`). */

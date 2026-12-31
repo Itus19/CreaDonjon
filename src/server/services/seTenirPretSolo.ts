@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
+import { payerLeSortConnu } from "@/src/server/services/magieDuMonde";
 import { DECLENCHEUR_FR, lireSeTenirPret, poserPreparation, type Preparation, type SeTenirPretLu } from "@/src/core/rules/actionPreparee";
 import type { SceneState } from "@/src/core/rules/scene";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
@@ -73,7 +74,7 @@ export async function preparerSolo(
   const sansSort = lireSeTenirPret(params.text, SE_TENIR_PRET_FR);
   if (!sansSort || !params.scene.activeCombatId) return null;
   // Le grimoire seulement s'il pourrait servir : un verbe d'incantation, ou un lanceur de sorts.
-  const etat = params.ctx.sheet.spellcasting || params.ctx.sheet.grantedSpells.length > 0 ? await getEntityRuntimeState(supabase, params.entityId, params.campaignId) : null;
+  const etat = params.ctx.sheet.spellcasting || params.ctx.competences?.magie || params.ctx.sheet.grantedSpells.length > 0 ? await getEntityRuntimeState(supabase, params.entityId, params.campaignId) : null;
   const sorts = etat ? await loadSpellBook(supabase, { ctx: params.ctx, locale: params.locale, state: etat }) : [];
   const lu = lireSeTenirPret(params.text, SE_TENIR_PRET_FR, sorts) ?? sansSort;
 
@@ -85,7 +86,9 @@ export async function preparerSolo(
         ? `${sort.label} ne se lance pas en une action`
         : !GENRES_PREPARABLES.has(sort.genre)
           ? `le moteur ne sait pas encore libérer ${sort.label} sur un déclencheur`
-          : sort.level > 0 && !sort.slots.some((c) => c.remaining > 0)
+          : sort.points && (sort.points.hors !== undefined || sort.points.reste < sort.points.cout)
+            ? sort.points.hors !== undefined ? `${sort.label} dépasse de trop loin ce que le personnage maîtrise` : `il ne reste pas assez de points de magie pour ${sort.label}`
+          : !sort.points && sort.level > 0 && !sort.slots.some((c) => c.remaining > 0)
             ? `plus aucun emplacement pour ${sort.label}`
             : null;
     if (refus) {
@@ -100,11 +103,16 @@ export async function preparerSolo(
   if (geste.interdit) return { geste, fait: `${qui} ne peut pas prendre l'action Se tenir prêt (${geste.interdit}).`, scene: params.scene };
 
   let slotLevel: number | undefined;
+  let avant = "";
   if (sort) {
     // L'emplacement le plus bas qui reste ; un sort mineur n'en prend aucun.
     slotLevel = sort.level === 0 ? 0 : (sort.slots.filter((c) => c.remaining > 0 && c.level >= sort.level).map((c) => c.level).sort((a, b) => a - b)[0] ?? sort.level);
     const niveau = slotLevel;
-    const paye = await castSpell(supabase, { entityId: params.entityId, campaignId: params.campaignId, spellKey: sort.key, slotLevel: niveau, critical: false, rollDamage: false, actorUserId: params.callerId, locale: params.locale });
+    // V5-32 : la magie du monde se paie en points, à la préparation comme au lancer ; forcée, elle peut se briser là.
+    const enPoints = sort.points ? await payerLeSortConnu(supabase, { ctx: params.ctx, campaignId: params.campaignId, callerId: params.callerId, cle: sort.key, nom: sort.label }) : null;
+    if (enPoints && !enPoints.part) return { geste, fait: enPoints.faits.join(" "), scene: params.scene };
+    if (enPoints) avant = `${enPoints.faits.join(" ")} `;
+    const paye = enPoints ? {} : await castSpell(supabase, { entityId: params.entityId, campaignId: params.campaignId, spellKey: sort.key, slotLevel: niveau, critical: false, rollDamage: false, actorUserId: params.callerId, locale: params.locale });
     if ("error" in paye) return { geste, fait: `${qui} ne parvient pas à préparer ${sort.label} (${paye.error === "no_slot_available" ? "plus d'emplacement" : "sort indisponible"}).`, scene: params.scene };
     // La magie est tenue par la concentration jusqu'au déclenchement (elle remplace celle d'avant).
     await setConcentration(supabase, { entityId: params.entityId, campaignId: params.campaignId, incoming: { spell_key: sort.key, label: labelPrepare(sort.label) }, actorUserId: params.callerId });
@@ -119,12 +127,12 @@ export async function preparerSolo(
     round: Number(geste.lu.stamp.split(":")[0]) || 0,
     ...(sort ? { sortKey: sort.key, sortLabel: sort.label, slotLevel } : {}),
   };
-  const quoi = sort ? `${sort.label}${slotLevel && slotLevel > 0 ? ` (emplacement de niveau ${slotLevel} dépensé, tenu par sa concentration)` : " (tenu par sa concentration)"}` : LIBELLE_ACTION[lu.action];
+  const quoi = sort ? `${sort.label}${slotLevel && slotLevel > 0 && !sort.points ? ` (emplacement de niveau ${slotLevel} dépensé, tenu par sa concentration)` : " (tenu par sa concentration)"}` : LIBELLE_ACTION[lu.action];
   const defaut = lu.declencheur === "approche" && !lu.declencheurDit ? " (aucun déclencheur nommé : l'approche d'un ennemi)" : "";
   const hors = geste.over ? " (son action est déjà dépensée ce tour-ci)" : "";
   return {
     geste,
-    fait: `${qui} tient une action prête${hors} : ${quoi}, ${DECLENCHEUR_FR[lu.declencheur]}${defaut}. L'action est perdue au début de son prochain tour si rien ne vient.`,
+    fait: `${avant}${qui} tient une action prête${hors} : ${quoi}, ${DECLENCHEUR_FR[lu.declencheur]}${defaut}. L'action est perdue au début de son prochain tour si rien ne vient.`,
     scene: { ...params.scene, actionsPreparees: poserPreparation(params.scene.actionsPreparees, prep) },
   };
 }

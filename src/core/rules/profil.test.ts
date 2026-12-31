@@ -28,10 +28,17 @@ describe("la source d'un domaine", () => {
   it("une source que le domaine ne connaît pas, ou que rien ne joue encore, est refusée aussi", () => {
     expect(refusDeSource(srd, "progression", "monde")).toBe("hors_du_domaine");
     expect(refusDeSource(srd, "fois", "regles")).toBe("hors_du_domaine");
-    expect(refusDeSource(srd, "magie", "monde")).toBe("a_venir");
+    expect(refusDeSource(srd, "fois", "monde")).toBe("a_venir");
     expect(refusDeSource(srd, "longevite", "monde")).toBeNull();
     // Une seule source possible n'est jamais refusée : il n'y aurait plus rien à choisir.
     expect(refusDeSource(contenuDuRuleset([], { heriteDuSrd: false }), "especes", "regles")).toBeNull();
+  });
+  it("V5-32 : la magie du monde demande des compétences, et pas de classes", () => {
+    const aCompetences = contenuDuRuleset(["species", "item", "skill"], { heriteDuSrd: true });
+    expect(refusDeSource(aCompetences, "magie", "monde")).toBeNull();
+    expect(sourcesParDefaut("sans_classes", aCompetences).magie).toBe("monde");
+    expect(refusDeSource(contenuDuRuleset(["class", "skill"], { heriteDuSrd: true }), "magie", "monde")).toBe("absent_des_regles");
+    expect(refusDeSource(sansClasses, "magie", "monde")).toBe("absent_des_regles");
   });
   it("les défauts du profil : D&D suit ses règles, un jeu sans classes confie au monde ce qui se joue déjà", () => {
     expect(sourcesParDefaut("srd", srd)).toEqual({ progression: "regles", especes: "regles", longevite: "regles", langues: "regles", objets: "regles", prix: "regles", magie: "regles", fois: "sans" });
@@ -74,7 +81,7 @@ describe("ce que la partie garde", () => {
     expect(sourcesAGarder("sans_classes", sansClasses, { longevite: "regles" })).toEqual({ gardees: null });
   });
   it("un choix impossible est refusé, en disant lequel", () => {
-    expect(sourcesAGarder("srd", srd, { magie: "monde" })).toEqual({ refus: "a_venir", domaine: "magie" });
+    expect(sourcesAGarder("srd", srd, { magie: "monde" })).toEqual({ refus: "absent_des_regles", domaine: "magie" });
     expect(sourcesAGarder("sans_classes", contenuDuRuleset(["species"], { heriteDuSrd: false }), { langues: "regles" })).toEqual({ refus: "absent_des_regles", domaine: "langues" });
   });
 });

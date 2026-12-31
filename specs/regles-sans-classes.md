@@ -285,9 +285,11 @@ Un sort à 1 point est **gratuit** quand ses deux compétences atteignent 5.
 - Une **recette** est une composition réussie une fois. Elle se lance ensuite sans jet.
 - **Première fois** : jet de découverte, `d20 + Arcanes` contre `10 + coût`. Échec : points perdus et contrecoup.
 - Une recette réussie devient **une page du wiki de la partie** (une fiche de sort du ruleset de la partie), au nom de qui l'a découverte. Elle s'enseigne, se vend, se lit dans un livre.
-- **Affiner** : des heures d'étude font baisser le coût de 1, puis de 2.
+- **Apprendre et affiner** : 4 heures d'étude par point de coût pour savoir la lancer, 12 pour la payer un point de moins, 36 pour deux *(chiffres maison)*. Une personne qui la sait enseigne deux fois plus vite, jusqu'où elle l'a elle-même étudiée ; un parchemin, une fois et demie, jusqu'à savoir la lancer ; seul·e, on affine ce qu'on sait déjà.
 - **Enchanter** un objet est une recette à durée permanente : voir `specs/butin-procedural.md` et V4-412.
 - **Parchemin** : une recette et ses points, usage unique ; lire sa langue ; si le coût dépasse l'Arcanes de qui lit, un jet décide.
+
+**Dans le code** (V5-32, `src/core/rules/recettes.ts`) : la fiche du sort porte `recipe` (coût, compétences engagées, qui l'a trouvée) dans son bloc `spell_casting` ; sans `recipe`, un sort coûte son niveau, et `rangerUnSort` (V5-39) lit son intention et son élément dans sa charge d'effets. Quand la lecture hésite, la fiche de la compétence tranche : `spells` y nomme les sorts qui lui reviennent, et `apart`, sur la Canalisation, ceux qui n'engagent qu'elle, avec la raison. Les heures d'étude vivent dans la pratique de chacun·e, sous `recipe:<clé du sort>`, et les mélanges déjà essayés dans `practice.mixes`. Un état que laisse le contrecoup tient une minute au plus et se combat à chaque tour (Volonté contre 10 + le dépassement).
 
 ### 7.6 Ce qui rend un sort possible
 
@@ -322,6 +324,8 @@ Un sort à 1 point est **gratuit** quand ses deux compétences atteignent 5.
 
 **Les lieux** : une source naturelle refait la réserve au repos court et donne +2 au plafond sur place ; une terre sacrée refait la Faveur ; une terre maudite donne +2 à l'Ombre et aggrave les contrecoups.
 
+**Dans le code** (V5-36, `src/core/rules/lieuxDeMagie.ts`) : seule compte la contrée où l'on se trouve. L'élément que nourrit une terre maudite est écrit sur sa fiche (`thrives`) ; le dépassement lu par le contrecoup y monte de 2 *(chiffre maison)*. Un rituel dure de une à vingt-quatre heures ; un doublement entamé ne compte pas, et les points se paient à parts égales.
+
 ## 8. Les réglages au début de partie
 
 Ils s'inscrivent au **registre** de V4-417, dans les domaines de `specs/debut-de-partie.md`. Aucun écran à part.
@@ -333,6 +337,8 @@ Ils s'inscrivent au **registre** de V4-417, dans les domaines de `specs/debut-de
 | Les dieux | `fois` | `repondent`, `lointains` (seulement en terre sacrée ou lieu de culte), `muets` | non |
 | Budget de dons et de tares | `progression` | 0 à 6, défaut 3 | oui |
 | Heures de départ | `progression` | d'après l'âge, ou un total fixé | oui |
+
+**Où ils vivent** (V5-37) : « qui canalise » dans les réglages du monde (`canalisation` : `none`, `reserved`, `learned`, `common`), que l'histoire lit, et recopié avec le budget et les heures dans `table_settings.birth`, que la fiche et la naissance lisent. Ce que le monde ferme à quelqu'un se lit comme une tare qui plafonne la Canalisation à zéro ; un don la rouvre s'il porte `opens_channeling`. « Les dieux » attend V5-34.
 
 **Les sorts connus au départ suivent la source de la magie** (décision de l'auteur) : avec `regles`, tout le grimoire du ruleset est connu ; avec `monde`, les recettes **naissent de l'histoire**. Pas de cran « aucun sort ».
 

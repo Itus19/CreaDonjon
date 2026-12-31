@@ -95,6 +95,12 @@ export const zSpellCastingBlockData = z.object({
   components: z.array(z.enum(["V", "S", "M"])),
   material: zSpellMaterial.optional(),
   ritual: z.boolean(),
+  /**
+   * V5-32 — ce que le sort demande quand la magie vient du monde : ses points,
+   * et les compétences qu'il engage, l'intention d'abord. Absent : le coût
+   * d'un sort de ce niveau, sur la seule Canalisation.
+   */
+  recipe: z.object({ cost: z.number().int().min(1).max(60), skills: z.array(z.string().min(1).max(120)).min(1).max(3), found_by: z.string().min(1).max(200).optional() }).optional(),
 });
 export type SpellCastingBlockData = z.infer<typeof zSpellCastingBlockData>;
 

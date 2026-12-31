@@ -25,6 +25,7 @@ import { getRulesetById } from "@/src/server/repos/rules";
 import { claimableView, type ChooseStart } from "@/src/core/campaigns/claimable";
 import { listCampaigns, toSummary, type CampaignSummary } from "@/src/server/services/campaignSummary";
 import { getWorldOwnerId } from "@/src/server/repos/worlds";
+import { NAISSANCE_PAR_DEFAUT, type ReglagesDeNaissance } from "@/src/core/rules/reglagesDeNaissance";
 import { sourcesDuDepart } from "@/src/server/services/profilDuRuleset";
 import type { SourcesChoisies } from "@/src/core/rules/profil";
 import { createEntity, listEntities } from "@/src/server/services/entities";
@@ -87,7 +88,7 @@ export async function getCampaignRulesetOrigin(supabase: TypedClient, campaignId
  */
 export async function createCampaign(
   supabase: TypedClient,
-  params: { worldId: string; createdBy: string; name: string; rulesetId: string; mode: "campaign" | "solo"; playStyle?: PlayStyle; worldSeed?: number; sourceWorldId?: string; reglages?: CampaignTableSettingsPatch; sources?: SourcesChoisies; sourcesCopiees?: SourcesChoisies | null }
+  params: { worldId: string; createdBy: string; name: string; rulesetId: string; mode: "campaign" | "solo"; playStyle?: PlayStyle; worldSeed?: number; sourceWorldId?: string; reglages?: CampaignTableSettingsPatch; sources?: SourcesChoisies; /** V5-37 : qui canalise, les dons et les heures de départ. */ birth?: ReglagesDeNaissance; sourcesCopiees?: SourcesChoisies | null }
 ): Promise<CampaignSummary | "world_already_has_campaign"> {
   // V4-416 : une copie garde les sources de son monde ; ailleurs, le profil des règles et les choix de la personne.
   const sources = params.sourcesCopiees !== undefined ? params.sourcesCopiees : await sourcesDuDepart(supabase, params.rulesetId, params.sources ?? {});
@@ -109,6 +110,8 @@ export async function createCampaign(
     // V3.2-89 (ADR 0126) : et, si son monde est une copie, la trace de sa source.
     ...(params.mode === "solo" && params.sourceWorldId !== undefined ? { source_world_id: params.sourceWorldId } : {}),
     ...(sources ? { sources } : {}),
+    // Une partie qui ne s'écarte de rien n'en garde rien.
+    ...(params.birth && JSON.stringify(params.birth) !== JSON.stringify(NAISSANCE_PAR_DEFAUT) ? { birth: params.birth } : {}),
   };
 
   const campaign = await insertCampaign(supabase, {

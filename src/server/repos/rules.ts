@@ -25,6 +25,13 @@ export async function getRulesetById(supabase: TypedClient, id: string): Promise
   return data;
 }
 
+/** V5-32 — cette personne peut-elle inscrire une fiche dans CE ruleset, sans qu'il se copie en une version neuve (ruleset publié) ? */
+export async function rulesetOuvertA(supabase: TypedClient, rulesetId: string, userId: string): Promise<boolean> {
+  const { data, error } = await supabase.from("rulesets").select("created_by, published_at, is_official_base").eq("id", rulesetId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data !== null && data.created_by === userId && data.published_at === null && !data.is_official_base;
+}
+
 /** Ruleset officiel de base d'un systeme donne ('dnd_srd_51'|'dnd_srd_52') — `null` si aucun (base custom sans officiel). Un seul par systeme en pratique (verrou officiel, SCHEMA.md §9.5). */
 export async function getOfficialBaseRulesetId(supabase: TypedClient, baseSystem: string): Promise<string | null> {
   const { data, error } = await supabase

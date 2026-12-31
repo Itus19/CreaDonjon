@@ -4,6 +4,7 @@ import { GAME_SEED_NONE, isGameSeed } from "../worldgen/gameSeed";
 import { DEFAULT_ROAD_DANGER, ROAD_DANGERS, type RoadDanger } from "../voyage/imprevus";
 import { DEFAULT_DESTINY, DEFAULT_INTRIGUE_DENSITY, DESTINIES, INTRIGUE_DENSITIES, type Destiny, type IntrigueDensity } from "../intrigues/settings";
 import { zSourcesChoisies, type SourcesChoisies } from "../rules/profil";
+import { NAISSANCE_PAR_DEFAUT, zReglagesDeNaissance, type ReglagesDeNaissance } from "../rules/reglagesDeNaissance";
 import { PALIERS_DE_VIE, type PalierDeVie } from "../rules/servicesSrd";
 import { NATURE_NAMES, type NatureNames } from "../nature/reglages";
 import { lireDevoilements, type Devoilement } from "@/src/core/rules/monstresDevoiles";
@@ -107,6 +108,8 @@ export interface CampaignTableSettings {
    * leur propre réglage.
    */
   sources: SourcesChoisies | null;
+  /** V5-37 — ce que la création fixe pour toute entité sans classe (`reglagesDeNaissance.ts`) ; absent du schéma d'écriture, comme les sources. */
+  birth: ReglagesDeNaissance;
   /**
    * V4-174 : le MJ montre le plan du combat aux joueuses du jeu à distance.
    * Coupé par défaut ; ne vaut que pour la façon de jouer « à distance » (à la
@@ -144,6 +147,7 @@ export const DEFAULT_TABLE_SETTINGS: CampaignTableSettings = {
   source_world_id: null,
   save_base: null,
   sources: null,
+  birth: NAISSANCE_PAR_DEFAUT,
   remote_plan_shown: false,
   player_can_end_turn: true,
   monstres_devoiles: {},
@@ -221,6 +225,7 @@ export function parseTableSettings(raw: unknown): CampaignTableSettings {
     source_world_id: typeof source.source_world_id === "string" && z.string().uuid().safeParse(source.source_world_id).success ? source.source_world_id : null,
     save_base: zSaveBase.safeParse(source.save_base).data ?? null,
     sources: zSourcesChoisies.safeParse(source.sources).data ?? null,
+    birth: zReglagesDeNaissance.safeParse(source.birth ?? {}).data ?? NAISSANCE_PAR_DEFAUT,
     remote_plan_shown: source.remote_plan_shown === true,
     // Seul un « false » écrit coupe le droit (même lecture que `end_own_turn`).
     player_can_end_turn: source.player_can_end_turn !== false,
@@ -266,6 +271,7 @@ export function mergeTableSettings(current: CampaignTableSettings, patch: Campai
     source_world_id: current.source_world_id,
     save_base: current.save_base,
     sources: current.sources,
+    birth: current.birth,
     remote_plan_shown: patch.remote_plan_shown ?? current.remote_plan_shown,
     player_can_end_turn: patch.player_can_end_turn ?? current.player_can_end_turn,
   };

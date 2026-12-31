@@ -20,6 +20,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
   const issue = await changerLesReglagesDuMonde(supabase, { worldId: world.id, userId: user.id, patch: parsed.data });
   if (issue === "ok") return NextResponse.json({ ok: true }, { status: 200 });
+  if (issue === "fixed") return NextResponse.json({ error: "Ce réglage se choisit à la création du monde et ne change plus." }, { status: 409 });
   if (issue === "forbidden") return NextResponse.json({ error: "Seule la personne à qui appartient ce monde peut le régler." }, { status: 403 });
   if (issue === "not_found") return NextResponse.json({ error: "Ce monde n'a pas de carte." }, { status: 404 });
   return NextResponse.json({ error: "Le monde a changé entre-temps ; réessaie." }, { status: 409 });

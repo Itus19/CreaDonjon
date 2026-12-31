@@ -32,6 +32,7 @@ const naissance = (etape: Etape, plus: Partial<EntreeDuRegistre> = {}): EntreeDu
 const DE_TABLE: Readonly<Record<keyof CampaignTableSettings, EntreeDuRegistre>> = {
   play_style: table("jeu"),
   sources: table("regles", { fixe: true }),
+  birth: table("regles", { fixe: true, domaine: "progression" }),
   world_seed: table("monde", { fixe: true }),
   source_world_id: table("monde", { fixe: true }),
   inspiration_max: table("partie"),
@@ -80,6 +81,7 @@ const DU_MONDE: Readonly<Record<keyof ReglagesDuMonde, EntreeDuRegistre>> = {
   denrees: carte({ domaine: "prix" }),
   butin: carte({ domaine: "objets" }),
   eveils: carte(),
+  canalisation: carte({ domaine: "magie", fixe: true }),
 };
 
 export const REGISTRE = {
@@ -151,3 +153,6 @@ export function valeurPermise(contenu: ContenuDuRuleset, cle: keyof ReglagesDuMo
 
 /** Les réglages de monde qui suivent un domaine : ceux qu'un autre jeu de règles remet à ses défauts. */
 export const sansLesDomaines = (r: ReglagesDuMonde): ReglagesDuMonde => Object.fromEntries(Object.entries(r).filter(([cle]) => DU_MONDE[cle as keyof ReglagesDuMonde].domaine === undefined));
+
+/** Les réglages de ce lot que la création a fixés : rien ne les change en cours de partie. */
+export const reglagesFixes = (r: ReglagesDuMonde): (keyof ReglagesDuMonde)[] => (Object.keys(r) as (keyof ReglagesDuMonde)[]).filter((cle) => r[cle] !== undefined && DU_MONDE[cle].fixe);

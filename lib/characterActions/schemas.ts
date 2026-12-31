@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { zComposition } from "@/src/core/rules/composer";
 import { PREFERENCES_D_ORDRE } from "@/src/core/rules/effetsSimultanes";
 import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
 import { zSpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasting";
@@ -448,6 +449,9 @@ export const infligerReserveSchema = z.object({
   jeton: z.string().min(1).max(40000),
   parts: z.record(z.string().uuid(), z.number().int().min(0).max(10000)).refine((p) => Object.keys(p).length <= 20, { message: "Trop de cibles." }),
 });
+
+/** V5-32 : chercher un sort nouveau ; la composition est bornée par le noyau, qui la refuse ensuite si elle ne tient pas. */
+export const composeSpellSchema = z.object({ campaignId: z.string().uuid(), name: z.string().trim().min(1).max(80), composition: zComposition }).strict();
 
 /** V5-20 : ce que le MJ accorde, par compétence : des heures (négatives, il en retire), ou un niveau. */
 const zCompetence = z.string().min(1).max(120);

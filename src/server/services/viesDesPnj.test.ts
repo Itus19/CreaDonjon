@@ -10,6 +10,7 @@ import type { BlockRow } from "@/src/server/repos/blocks";
 let classes = false;
 let blocs: BlockRow[] = [];
 const ecrits: { id: string; data: StatblockBlockData }[] = [];
+vi.mock("./profilDuRuleset", () => ({ departDuMonde: async () => null }));
 vi.mock("@/src/server/repos/worlds", () => ({ getWorldDefaultRulesetId: async () => "r" }));
 vi.mock("@/src/server/services/worlds", () => ({ getCalendar: async () => ({ months: [], currentDate: null }) }));
 vi.mock("@/src/core/calendar/sortKey", () => ({ yearLength: () => 365 }));
@@ -73,7 +74,7 @@ describe("la vie des PNJ d'un monde sans classes", () => {
   });
   it("elle enseigne ce que disent ses heures, et le MJ lui en accorde", async () => {
     blocs = [bloc(await naitre())];
-    expect(niveauDe(await heuresDuPnj(supabase, "p", "t-fer"))).toBeGreaterThan(9);
+    expect(niveauDe((await heuresDuPnj(supabase, "p"))["t-fer"]!)).toBeGreaterThan(9);
     const r = await accorderAUnPnj(supabase, { worldId: "w", entityId: "p", callerId: "u", graine: 1, octrois: [{ key: "t-saut", level: 7 }], annees: 3 });
     expect(r).toMatchObject({ ok: true, competences: [{ key: "t-saut" }] });
     expect(ecrits[0]!.data).toMatchObject({ life: { practice: { aged: { age: 43, day: 0 } } } });

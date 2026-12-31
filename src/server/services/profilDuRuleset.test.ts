@@ -19,7 +19,7 @@ vi.mock("@/src/server/services/rules", () => ({
   listChainEntries: async (_s: unknown, _r: string, types: string[]) => (lectures++, fiches.filter((f) => types.includes(f.entry_type))),
 }));
 
-const { oublierLesProfils, profilDuRuleset, sourcesDuDepart, sourcesDuMonde } = await import("./profilDuRuleset");
+const { oublierLesProfils, profilDuRuleset, sourcesDuDepart, departDuMonde } = await import("./profilDuRuleset");
 const supabase = {} as SupabaseClient<Database>;
 const profil = async () => (oublierLesProfils(), profilDuRuleset(supabase, "perso"));
 
@@ -40,7 +40,7 @@ describe("le profil d'un ruleset", () => {
   });
   it("une variante avec classes : le D&D personnel, lu une fois", async () => {
     const lu = await profil();
-    expect(lu).toEqual({ profil: "dnd_personnel", contenu: { classes: true, especes: true, langues: true, objets: true, prix: true, sorts: true } });
+    expect(lu).toEqual({ profil: "dnd_personnel", contenu: { classes: true, especes: true, langues: true, magieComposee: false, objets: true, prix: true, sorts: true } });
     const apres = lectures;
     await profilDuRuleset(supabase, "perso");
     expect(lectures).toBe(apres);
@@ -63,7 +63,7 @@ describe("le profil d'un ruleset", () => {
   it("un ruleset sans base officielle n'a que ses fiches : « les règles » y est refusé pour ce qu'il n'a pas", async () => {
     chaine = [PERSO];
     fiches = [{ entry_key: "elf", entry_type: "species" }];
-    expect((await profil()).contenu).toEqual({ classes: false, especes: true, langues: false, objets: false, prix: false, sorts: false });
+    expect((await profil()).contenu).toEqual({ classes: false, especes: true, langues: false, magieComposee: false, objets: false, prix: false, sorts: false });
     await expect(sourcesDuDepart(supabase, "perso", { langues: "regles" })).rejects.toThrow("les langues : ce jeu de règles n'en dit rien");
     expect(await sourcesDuDepart(supabase, "perso", {})).toMatchObject({ longevite: "monde" });
   });
@@ -71,8 +71,8 @@ describe("le profil d'un ruleset", () => {
 
 describe("les sources d'un monde que l'on copie", () => {
   it("celles de sa partie ; rien sans partie", async () => {
-    expect(await sourcesDuMonde(supabase, "m")).toBeNull();
+    expect((await departDuMonde(supabase, "m"))?.sources ?? null).toBeNull();
     partie = [{ table_settings: { sources: { longevite: "monde" } } }];
-    expect(await sourcesDuMonde(supabase, "m")).toEqual({ longevite: "monde" });
+    expect((await departDuMonde(supabase, "m"))?.sources).toEqual({ longevite: "monde" });
   });
 });

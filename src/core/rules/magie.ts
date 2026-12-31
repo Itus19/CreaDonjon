@@ -28,3 +28,9 @@ export function puitsInterieur(catalogue: CatalogueDeCompetences, l: Pick<Lecteu
 const NIVEAU_DU_SORT_GRATUIT = 5;
 /** Ce qu'on paie d'un sort de ce coût, d'après les niveaux de ce qui le compose. */
 export const pointsAPayer = (cout: number, niveaux: readonly number[]): number => (cout <= 1 && niveaux.length > 0 && niveaux.every((n) => n >= NIVEAU_DU_SORT_GRATUIT) ? 0 : cout);
+
+/** Parmi les ressources d'une fiche, celle qui tient ses points de magie ; `null` : elle n'a jamais canalisé. */
+export function ressourceQuiCanalise<R extends { key: string }>(catalogue: CatalogueDeCompetences, resources: readonly R[]): R | null {
+  const cles = new Set(catalogue.filter((c) => c.roles?.includes("channeling")).flatMap((c) => (c.resources ?? []).map((r) => r.key)));
+  return resources.find((x) => cles.has(x.key)) ?? null;
+}

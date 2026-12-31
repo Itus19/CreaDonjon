@@ -2,7 +2,7 @@ import { z } from "zod";
 import { PROFILS, type ContenuDuRuleset } from "@/src/core/rules/profil";
 import { zEspeceDePeuple, type EspeceDePeuple } from "@/src/core/worldgen/longevite";
 
-const zContenu = z.object({ classes: z.boolean(), especes: z.boolean(), langues: z.boolean(), objets: z.boolean(), prix: z.boolean(), sorts: z.boolean() }) satisfies z.ZodType<ContenuDuRuleset>;
+const zContenu = z.object({ classes: z.boolean(), especes: z.boolean(), langues: z.boolean(), objets: z.boolean(), prix: z.boolean(), sorts: z.boolean(), magieComposee: z.boolean() }) satisfies z.ZodType<ContenuDuRuleset>;
 const zReponse = z.object({ especes: z.array(zEspeceDePeuple), profil: z.enum(PROFILS).optional(), contenu: zContenu.optional() });
 
 /** V4-417 — ce qu'un jeu de règles apporte à un départ. Sans profil (demande sans ruleset, ou lecture en échec), l'écran garde les défauts communs. */
