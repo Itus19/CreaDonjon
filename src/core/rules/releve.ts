@@ -1,3 +1,4 @@
+import { compagnieDeLaReleve } from "./compagnie";
 import type { GameTime, SceneState } from "./scene";
 
 /**
@@ -16,7 +17,9 @@ import type { GameTime, SceneState } from "./scene";
  * `releve` fait passer la suite par l'ouverture.
  */
 export function sceneDeReleve(scene: SceneState, heritage?: NonNullable<SceneState["heritage"]>): SceneState {
-  const { tabs: ardoise, combatMinds: _esprits, deferredDiscoveries: _vols, conversations: _dites, savoir: _savoir, ...reste } = scene;
+  const { tabs: ardoise, combatMinds: _esprits, deferredDiscoveries: _vols, conversations: _dites, savoir: _savoir, compagnies: _compagnies, ...reste } = scene;
+  // V4-354 : une personne qui n'en était pas ne la reprend pas ; ses membres se dispersent.
+  void _compagnies;
   // V4-275 : ce qu'on lui avait confié et ce qu'il avait vendu partent avec lui.
   void _dites;
   void _savoir;
@@ -41,9 +44,10 @@ export function sceneDeReleve(scene: SceneState, heritage?: NonNullable<SceneSta
  * avec les mêmes gens, sans passer par l'ouverture. Le compagnon quitte les
  * présents (il devient le personnage joué) ; le combat, l'ardoise et les
  * derniers événements partent avec le défunt, comme pour toute relève, et
- * le vol à la tire qu'il n'avait pas encore remarqué.
+ * le vol à la tire qu'il n'avait pas encore remarqué. V4-354 : la compagnie
+ * de `pjId`, le défunt, continue avec qui reprend.
  */
-export function sceneDuCompagnon(scene: SceneState, compagnonId: string): SceneState {
+export function sceneDuCompagnon(scene: SceneState, compagnonId: string, pjId?: string): SceneState {
   const { tabs: _ardoise, combatMinds: _esprits, releve: _marque, deferredDiscoveries: _vols, conversations: _dites, savoir: _savoir, ...reste } = scene;
   void _dites;
   void _savoir;
@@ -51,7 +55,9 @@ export function sceneDuCompagnon(scene: SceneState, compagnonId: string): SceneS
   void _vols;
   void _esprits;
   void _marque;
-  return { ...reste, present: scene.present.filter((p) => p.entityId !== compagnonId), activeCombatId: null, recentEvents: [], budgets: {} };
+  const { compagnies, ...sans } = reste;
+  const sienne = pjId === undefined ? undefined : compagnies?.[pjId];
+  return { ...sans, ...(sienne ? { compagnies: { [compagnonId]: compagnieDeLaReleve(sienne, compagnonId) } } : {}), present: scene.present.filter((p) => p.entityId !== compagnonId), activeCombatId: null, recentEvents: [], budgets: {} };
 }
 
 /** Les minutes qui séparent `de` du lendemain à `heure` pile : on n'arrive jamais avant la mort, ni le soir même. */
@@ -86,9 +92,12 @@ export function compagnonsPossibles(p: {
   morts: ReadonlySet<string>;
   attitudes: ReadonlyMap<string, Readonly<Record<string, unknown>>>;
   esprits?: Readonly<Record<string, { but: string; protege: string | null }>>;
+  /** V4-354 : les membres de sa compagnie, liés par elle. */
+  membres?: ReadonlySet<string>;
 }): string[] {
   return p.presents.filter((id) => {
     if (id === p.pjId || p.morts.has(id)) return false;
+    if (p.membres?.has(id)) return true;
     const amitie = p.attitudes.get(id)?.friendship_hostility;
     if (typeof amitie === "number" && amitie >= SEUIL_D_AMITIE) return true;
     const esprit = p.esprits?.[id];

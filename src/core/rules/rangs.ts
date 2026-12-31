@@ -137,3 +137,7 @@ export function droitsDuRang(rang: Rang, statut: StatutDeGuilde): Droit[] {
 export const partDeLaGuilde = (rang: Rang): number => (rang >= 5 ? 1 / 20 : 1 / 10);
 /** Ce que l'on dépose en prenant une affiche ; rendu avec la prime. */
 export const PART_DE_LA_CAUTION = 1 / 10;
+
+/** Ce qu'un tableau affiche (`tableauDeQuetes.ts`). Ici, pour que la scène le lise sans charger le tableau. */
+export const GENRES_D_AFFICHE = ["bounty_band", "threat", "escort", "survey", "hunt", "gather", "missing", "inquiry", "delivery", "guard", "rescue", "call"] as const;
+export type GenreDAffiche = (typeof GENRES_D_AFFICHE)[number];

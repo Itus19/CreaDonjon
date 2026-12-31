@@ -30,6 +30,7 @@ export async function listerCompagnons(supabase: TypedClient, params: { campaign
     morts: new Set(etats.filter(([, e]) => e.death_saves.fail >= 3).map(([id]) => id)),
     attitudes: new Map(attitudes.map((a) => [a.source_entity_id, (a.axes ?? {}) as Record<string, unknown>])),
     esprits: params.scene?.combatMinds?.esprits,
+    membres: new Set((params.scene?.compagnies?.[params.pjId]?.membres ?? []).map((m) => m.entityId)),
   });
   if (ids.length === 0) return [];
   const noms = new Map((await listEntitiesByIds(supabase, ids)).map((e) => [e.id, e.name]));

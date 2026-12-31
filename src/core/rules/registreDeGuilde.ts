@@ -18,6 +18,8 @@ export interface AfficheAuJournal {
   until?: number;
   /** L'objet confié avec elle. */
   entrusts?: string;
+  /** V4-354 : qui la guilde envoie observer, quand c'est l'épreuve du rang. */
+  observer?: string;
   /** Un panneau : personne ne tient de registre, donc aucun point. */
   unregistered?: true;
 }
@@ -27,7 +29,7 @@ export function lireLAffiche(v: unknown): AfficheAuJournal | null {
   const x = v as Record<string, unknown>;
   const rank = lireUnRang(x.rank);
   if (rank === null || typeof x.house !== "string") return null;
-  return { rank, house: x.house, deposit_cp: typeof x.deposit_cp === "number" && x.deposit_cp > 0 ? Math.floor(x.deposit_cp) : 0, ...(typeof x.until === "number" ? { until: x.until } : {}), ...(typeof x.entrusts === "string" ? { entrusts: x.entrusts } : {}), ...(x.unregistered === true ? { unregistered: true as const } : {}) };
+  return { rank, house: x.house, deposit_cp: typeof x.deposit_cp === "number" && x.deposit_cp > 0 ? Math.floor(x.deposit_cp) : 0, ...(typeof x.until === "number" ? { until: x.until } : {}), ...(typeof x.entrusts === "string" ? { entrusts: x.entrusts } : {}), ...(typeof x.observer === "string" ? { observer: x.observer } : {}), ...(x.unregistered === true ? { unregistered: true as const } : {}) };
 }
 
 /** Ce qui arrive à la plaque, hors des quêtes. */
@@ -67,7 +69,7 @@ function monter(r: AuRegistre): AuRegistre {
 function epreuvePassee(r: AuRegistre, a: AfficheAuJournal): boolean {
   if (r.epreuveOuverte === null || a.rank < r.epreuveOuverte) return false;
   const quelle = RANGS[r.epreuveOuverte]!.epreuve;
-  return quelle === "observed" || (quelle === "away" && a.house !== r.maison?.cityId);
+  return (quelle === "observed" && a.observer !== undefined) || (quelle === "away" && a.house !== r.maison?.cityId);
 }
 
 export function auRegistre(events: readonly JournalEvent[], pc: string): AuRegistre {

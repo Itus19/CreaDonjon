@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agresseurCache, campsDuCombat, surprisDuCombat, type PresentAuCombat } from "./combatCamps";
+import { agresseurCache, campsDuCombat, garderLaSuiteDehors, surprisDuCombat, type PresentAuCombat } from "./combatCamps";
 
 const pj = "pj";
 const mabelle = "mabelle";
@@ -146,5 +146,13 @@ describe("agresseurCache (ADR 0121, point 4 ; reste de V3.2-66)", () => {
     expect(
       agresseurCache({ conditions: [], journal: [ev(1, "roll", "player", discretion("success"), "d"), ev(2, "system", "system", { undo_turn: { event_ids: ["d"] } })] })
     ).toBe(false);
+  });
+});
+
+describe("V4-354 — la suite de la compagnie", () => {
+  it("reste hors du combat, sauf qui frappe ou qu'on frappe", () => {
+    const camps = { agresseurs: ["pj", "mira"], defenseurs: ["loup"], plusTard: ["orla"], horsCombat: [] };
+    expect(garderLaSuiteDehors(camps, new Set(["mira", "orla"]), ["pj", "loup"])).toEqual({ agresseurs: ["pj"], defenseurs: ["loup"], plusTard: [], horsCombat: [{ id: "mira", reaction: "se_cache" }, { id: "orla", reaction: "se_cache" }] });
+    expect(garderLaSuiteDehors(camps, new Set(["mira"]), ["mira", "loup"])).toBe(camps);
   });
 });

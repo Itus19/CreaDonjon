@@ -12,6 +12,7 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 5. Les trois jeux de libellés de rang.
 6. Là où le pouvoir interdit la guilde (`statutDansLEtat`, V4-352), l'histoire a fermé la maison : ce qu'il en reste se lit ici, un panneau sous le manteau (spec §11.2).
 7. Laissé par V4-353 : appliquer `droitsDuRang` (la porte sans taxe, le crédit au coffre, le lit à la salle, le rachat des dépouilles), et le choix du jeu de libellés.
+8. Laissé par V4-354 : l'onglet montre `scene.compagnies` (nom, qui mène, partage, caisse, membres et leur place) ; la loyauté se dit par `marcheDeLaLoyaute`. Les gestes de phrase existent : un bouton envoie la phrase, il ne refait pas la règle.
 
 Esquisses d'abord (trois propositions), puis l'esquisse recommandée est codée sans attendre. Catalogue de l'interface mis à jour. Jamais d'émoji.
 

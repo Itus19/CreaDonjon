@@ -4,11 +4,12 @@ import { mortsQuiSuivent } from "@/src/core/rules/mortsAnimes";
 import { convoquesDesMortsEntres } from "@/src/server/services/soloMortsAnimes";
 import { convoquesDesCompagnonsEntres } from "@/src/server/services/soloCompagnon";
 import { compagnonQuiSuit } from "@/src/core/rules/compagnonPrimitif";
+import { auxCotes } from "@/src/core/rules/compagnie";
 import { sceneEnPleinSoleil } from "@/src/server/services/pleinSoleil";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { agresseurCache, campsDuCombat, dernierGeste, surprisDuCombat, type LiensEnvers, type PresentAuCombat } from "@/src/core/rules/combatCamps";
+import { agresseurCache, campsDuCombat, dernierGeste, garderLaSuiteDehors, surprisDuCombat, type LiensEnvers, type PresentAuCombat } from "@/src/core/rules/combatCamps";
 import { rollInitiative } from "@/src/core/rules/combat";
 import { jouerALInitiative } from "@/src/server/services/aLInitiative";
 import { combineAdvantage } from "@/src/core/rules/action";
@@ -136,7 +137,7 @@ export async function ouvrirCombatSolo(
     graine,
   });
   // V3.2-220 : le familier présent se range dans le camp de son maître.
-  const camps = rangerLesFamiliers(
+  const camps = garderLaSuiteDehors(rangerLesFamiliers(
     campsBruts,
     [
       ...Object.entries(scene.familiers ?? {}).flatMap(([maitreId, f]) => (f.absent ? [] : [{ familierId: f.entityId, maitreId }])),
@@ -147,8 +148,10 @@ export async function ouvrirCombatSolo(
         const familierId = compagnonQuiSuit(scene.compagnons, maitreId);
         return familierId ? [{ familierId, maitreId }] : [];
       }),
+      // V4-354 : trois membres de la compagnie au plus se battent à ses côtés.
+      ...Object.entries(scene.compagnies ?? {}).flatMap(([maitreId, c]) => auxCotes(c).flatMap((m) => (presents.some((x) => x.id === m.entityId) ? [{ familierId: m.entityId, maitreId }] : []))),
     ],
-  );
+  ), new Set(Object.values(scene.compagnies ?? {}).flatMap((c) => c.membres.filter((m) => m.place === "following").map((m) => m.entityId))), [params.actorEntityId, params.targetEntityId]);
   // Reste de V3.2-66 : un agresseur caché (état Caché ou Invisible, ou une Discrétion réussie juste avant) surprend tout le camp d'en face.
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
   const [etatAgresseur, journal] = await Promise.all([getEntityRuntimeState(supabase, params.actorEntityId, params.campaignId), finDuJournal(supabase, sessionId, (j) => dernierGeste(j) !== null)]);

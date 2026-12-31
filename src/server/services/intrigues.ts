@@ -1591,14 +1591,14 @@ async function echouerQueteLiee(supabase: TypedClient, p: { callerId: string; qu
  */
 export async function contrecarrerIntrigueDeQuete(
   supabase: TypedClient,
-  p: { campaignId: string; worldId: string; callerId: string; questBlockId: string; sessionId: string }
+  p: { campaignId: string; worldId: string; callerId: string; sessionId: string } & ({ questBlockId: string } | { /** V4-354 : déjouée par une autre compagnie, sans quête du personnage. */ seed: number })
 ): Promise<boolean> {
   const blocks = await listBlocksOfTypeForWorld(supabase, p.worldId, "intrigue");
   const found = blocks
     .map((b) => ({ block: b, parsed: zIntrigueBlockData.safeParse(b.data) }))
-    .find((x) => x.parsed.success && x.parsed.data.questBlockId === p.questBlockId && x.parsed.data.status === "active");
+    .find((x) => x.parsed.success && ("seed" in p ? x.parsed.data.seed === p.seed : x.parsed.data.questBlockId === p.questBlockId) && x.parsed.data.status === "active");
   // V4-240 : pas une intrigue ; la quête vient peut-être d'une menace, dont la source est alors détruite.
-  if (!found || !found.parsed.success) return detruireMenaceDeQuete(supabase, p);
+  if (!found || !found.parsed.success) return "seed" in p ? false : detruireMenaceDeQuete(supabase, p);
   const state = found.parsed.data;
   const template = templateByKey(state.templateKey);
   const scene = await getSceneState(supabase, p.campaignId);
