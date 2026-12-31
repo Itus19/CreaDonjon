@@ -1,8 +1,9 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { nomsDesLanguesPour } from "@/src/server/services/languesDuRuleset";
 import type { Database } from "@/src/types/database";
 import type { Skill } from "@/src/core/rules/abilities";
-import { attitudeDnd, classerDemande, comprendLaPersonne, estUneInfluence, faitSansTest, influenceEnAttente, influenceExigeDEtreCompris, lireDemande, nomsDesLangues, testDInfluence, type AttitudeDnd } from "@/src/core/rules/influence";
+import { attitudeDnd, classerDemande, comprendLaPersonne, estUneInfluence, faitSansTest, influenceEnAttente, influenceExigeDEtreCompris, lireDemande, testDInfluence, type AttitudeDnd } from "@/src/core/rules/influence";
 import { etudeDeLaCreature } from "@/src/core/rules/etudier";
 import { typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
 import { amitieDansLaScene } from "@/src/core/rules/sceneLife";
@@ -16,7 +17,7 @@ import { effectFromRow } from "@/src/core/rules/durableEffects";
 import { getCombatParticipantById, listCombatParticipants } from "@/src/server/repos/combats";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { offreFaceAuManque } from "@/src/server/services/conditionDesGens";
-import { DEMANDES_FR, LANGUAGE_LABELS_FR, SKILL_LABELS_FR } from "@/src/i18n/fr";
+import { DEMANDES_FR, SKILL_LABELS_FR } from "@/src/i18n/fr";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -28,8 +29,6 @@ async function profilDuPnj(supabase: TypedClient, npcId: string): Promise<{ inte
   const lu = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
   return lu?.success ? { intelligence: lu.data.abilities.int, type: typeDeCreatureSrd(lu.data.creature_type), langues: lu.data.languages ?? null } : { intelligence: null, type: null, langues: null };
 }
-
-const NOMS_DES_LANGUES = nomsDesLangues(LANGUAGE_LABELS_FR);
 
 export type InfluenceALaPose =
   | { kind: "sans_test"; fait: string }
@@ -77,7 +76,7 @@ export async function influenceALaPose(
   const esprit = scene?.combatMinds?.esprits[p.npcId];
   const demande = p.surUnSujet ? "renseigner" : lireDemande(p.text, DEMANDES_FR);
   // V4-183 : tromper ou persuader une créature qui ne comprend pas le personnage n'a pas lieu.
-  if (influenceExigeDEtreCompris(p.skill) && comprendLaPersonne(profil.langues, p.langues ?? ["common"], NOMS_DES_LANGUES) === false) {
+  if (influenceExigeDEtreCompris(p.skill) && comprendLaPersonne(profil.langues, p.langues ?? ["common"], await nomsDesLanguesPour(supabase, p.campaignId, p.langues)) === false) {
     return { kind: "refus", fait: `${p.cible} ne comprend pas ce que ${p.qui} lui dit : ni ${SKILL_LABELS_FR[p.skill]} ni prière n'y peuvent rien sans une langue commune.` };
   }
   // V4-183 : après un échec, la même demande de la même manière attend (24 heures, données du SRD).

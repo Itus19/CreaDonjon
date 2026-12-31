@@ -17,6 +17,7 @@ import BlocEtat from "@/components/rules/editeur/BlocEtat";
 import BlocSortsAccordes from "@/components/rules/editeur/BlocSortsAccordes";
 import BlocAptitudesSousClasse from "@/components/rules/editeur/BlocAptitudesSousClasse";
 import BlocIncantationSousClasse from "@/components/rules/editeur/BlocIncantationSousClasse";
+import BlocLangue from "@/components/rules/editeur/BlocLangue";
 import BlocEspece from "@/components/rules/editeur/BlocEspece";
 import BlocHistorique from "@/components/rules/editeur/BlocHistorique";
 import BlocArme from "@/components/rules/editeur/BlocArme";
@@ -55,6 +56,7 @@ export const EDITEURS_DE_BLOC: Partial<Record<BlockType, ComponentType<PropsEdit
   subclass_features: BlocAptitudesSousClasse,
   subclass_spellcasting: BlocIncantationSousClasse,
   species_traits: BlocEspece,
+  language: BlocLangue,
   background: BlocHistorique,
   weapon: BlocArme,
   armor: BlocArmure,

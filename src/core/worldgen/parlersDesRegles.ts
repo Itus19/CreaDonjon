@@ -1,4 +1,4 @@
-import { LE_COMMUN, parlerDeLEspece } from "../rules/languesDesRegles";
+import { LE_COMMUN, parlerDuPeuple } from "../rules/languesDesRegles";
 import type { Parler, ParlersDeVille } from "./parlers";
 import type { AbstractWorld } from "./world";
 
@@ -16,7 +16,7 @@ export const AMES_D_UN_HAMEAU = 200;
 
 export interface VilleDesRegles {
   /** Ses gens, en parts sur une échelle quelconque ; sans espèce connue, ce sont des humains : ils parlent le commun. */
-  peoples: ReadonlyArray<{ share: number; species?: string | undefined }>;
+  peoples: ReadonlyArray<{ share: number; species?: string | undefined; language?: Parler | undefined }>;
   population: number;
   /** Une route y passe, sur terre ou par la mer ; un sentier ne compte pas. */
   route: boolean;
@@ -26,7 +26,7 @@ export function parlersDeLaVilleSelonLesRegles(v: VilleDesRegles): ParlersDeVill
   const total = v.peoples.reduce((s, p) => s + p.share, 0);
   const parts = new Map<string, { parler: Parler; part: number }>();
   for (const p of v.peoples) {
-    const parler = parlerDeLEspece(p.species);
+    const parler = parlerDuPeuple(p.species === undefined ? undefined : { key: p.species, language: p.language });
     parts.set(parler.key, { parler, part: (parts.get(parler.key)?.part ?? 0) + p.share });
   }
   // À égalité, le commun : c'est la langue de tout le monde.

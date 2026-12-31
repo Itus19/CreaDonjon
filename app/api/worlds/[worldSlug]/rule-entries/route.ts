@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getLocale } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
-import { listRuleEntriesForWorld } from "@/src/server/services/rules";
+import { listRuleEntriesForReader } from "@/src/server/services/rules";
 import type { Locale } from "@/src/i18n/request";
 
 /**
@@ -17,7 +17,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const supabase = await createClient();
   const locale = (await getLocale()) as Locale;
 
-  const entries = await listRuleEntriesForWorld(supabase, worldSlug, locale);
+  const entries = await listRuleEntriesForReader(supabase, worldSlug, locale);
   if (entries === null) {
     return NextResponse.json({ error: "Monde introuvable." }, { status: 404 });
   }

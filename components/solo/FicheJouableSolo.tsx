@@ -389,6 +389,7 @@ export default function FicheJouableSolo({
     remainingChoices,
     languageChoices,
     allLanguages,
+    gameLanguages,
     spellLevels,
     fichesAuJet,
     choixDesFiches,
@@ -915,6 +916,7 @@ export default function FicheJouableSolo({
               masteryChips={weaponMasteryChips}
               languageChoices={languageChoices}
               allLanguages={allLanguages}
+              gameLanguages={gameLanguages}
               character={character}
               patchCharacter={patchCharacter}
             />

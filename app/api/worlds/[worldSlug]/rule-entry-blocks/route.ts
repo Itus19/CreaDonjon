@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getLocale } from "next-intl/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { ruleEntryBlocksSchema } from "@/lib/characterCreator/ruleEntryBlocksSchema";
 import { listRuleEntryBlocksByKeys } from "@/src/server/services/rules";
+import { blocsPourLaPersonne } from "@/src/server/services/monstresDevoiles";
 import { getWorldBySlug } from "@/src/server/services/worlds";
 import type { Locale } from "@/src/i18n/request";
 
@@ -40,5 +41,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const locale = (await getLocale()) as Locale;
   const result = await listRuleEntryBlocksByKeys(supabase, world.id, parsed.data.keys, locale);
 
-  return NextResponse.json(result, { status: 200 });
+  const user = await getAuthUser(supabase);
+  return NextResponse.json(await blocsPourLaPersonne(supabase, world.id, user?.id ?? null, result), { status: 200 });
 }
