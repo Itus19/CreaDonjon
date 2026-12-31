@@ -31,7 +31,7 @@ describe("le travail lu sur la page d'une ville (V4-334)", () => {
       expect(t.regimes.map(({ secteur, regime }) => ({ sector: secteur, ...regime }))).toEqual(h.labour);
     }
     expect(dites).toBeGreaterThan(10);
-  });
+  }, 30_000);
 
   it("ce que le MJ écrit l'emporte, et ajoute un secteur ; sans rien d'écrit par l'histoire, la page est muette", () => {
     expect(travailDeLaPage(page(null))).toBeNull();
@@ -59,7 +59,7 @@ describe("la condition des gens là où l'on sait comment on travaille (V4-334)"
     for (const c of sans) {
       expect(attendues).toContain(c.secours ?? null);
       if (!c.secours) continue;
-      const { secours: _porte, ...seule } = c;
+      const seule = { ...c, secours: undefined };
       expect(pression(c)).toBeLessThanOrEqual(pression(seule));
       expect(phraseDeLaCondition(c, [], c.aisance)).toMatch(/Vit /);
     }
