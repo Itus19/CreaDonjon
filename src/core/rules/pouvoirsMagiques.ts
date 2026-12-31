@@ -1,6 +1,7 @@
 import type { FormulaNode } from "../formula/ast";
 import type { DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
 import type { ConductOrder } from "./conduite";
+import { MARQUE_HORS_DU_TEMPS } from "./horsDuTemps";
 import type { EffectNode } from "./triggers";
 
 /**
@@ -43,10 +44,20 @@ export interface ReglagesDuPouvoir {
   metres: number;
   niveau: number;
   ordre: (typeof ORDRES_MAGIQUES)[number];
+  /** Les années que le sort ajoute. */
+  annees: number;
+  /** V5-41 : ce qu'on change, en quoi, et combien de livres. */
+  matiere: Matiere;
+  livres: number;
   /** Le DD de qui lance, en formule. */
   dd: FormulaNode;
 }
-export type Besoin = "tranches" | "type" | "etat" | "metres" | "niveau" | "ordre";
+/** Deux denrées en gros (`DENREES_EN_GROS`). */
+export interface Matiere {
+  de: string;
+  vers: string;
+}
+export type Besoin = "tranches" | "type" | "etat" | "metres" | "niveau" | "ordre" | "annees" | "matiere" | "livres";
 
 /** Ce qu'un pouvoir pose : des effets immédiats, et au plus un effet qui dure. */
 export interface Pose {
@@ -60,6 +71,8 @@ export interface Pouvoir {
   sur: "oppose" | "consent" | "soi" | "point";
   /** Il se tient dans le temps : il lui faut une durée. */
   dure?: true;
+  /** Aussi lourd qu'un état lourd : qui y est pris s'en dégage à la fin de ses tours tant que le sort ne tient que par la concentration. */
+  seCombat?: true;
   besoins?: readonly Besoin[];
   cout: (r: ReglagesDuPouvoir) => number;
   pose: (r: ReglagesDuPouvoir) => Pose;
@@ -77,6 +90,9 @@ const leger = () => GRADES.light;
 const lourd = () => GRADES.heavy;
 const tenu = (modifiers: DurableEffect["modifiers"], reste: Omit<NonNullable<Pose["dure"]>, "modifiers" | "conditions"> & { conditions?: string[] } = {}) => (): Pose => ({ dure: { conditions: [], modifiers, ...reste } });
 const absent = (verbe: Verbe, manque: string): Pouvoir => ({ verbe, sur: "point", cout: () => 0, pose: () => ({}), manque });
+
+/** V5-41 (`specs/poignees-du-temps-et-de-la-matiere.md`) — les livres de matière qu'un point change. Chiffre maison. */
+const LIVRES_PAR_POINT = 250;
 
 /** Un mètre de poussée se paie par trois (la Vague tonnante). */
 const METRES_PAR_POINT = 3;
@@ -98,6 +114,7 @@ export const POUVOIRS = {
   // Entraver
   hinder: { verbe: "hinder", sur: "oppose", dure: true, besoins: ["etat"], cout: (r) => coutDeLEtat(r.etat!), pose: (r) => ({ dure: { conditions: [r.etat!], modifiers: [] } }) },
   slow: { verbe: "hinder", sur: "oppose", dure: true, cout: leger, pose: tenu([{ target: "speed_halved", op: "set", value: 1 }]) },
+  freeze: { verbe: "hinder", sur: "oppose", dure: true, seCombat: true, cout: () => GRADES.extreme, pose: tenu([{ target: "speed", op: "set", value: 0 }], { conditions: ["incapacitated", MARQUE_HORS_DU_TEMPS] }) },
   // Déplacer
   push: { verbe: "move", sur: "oppose", besoins: ["metres"], cout: (r) => coutDeLaPoussee(r.metres), pose: (r) => ({ effets: [pousser(r.metres, "away")] }) },
   pull: { verbe: "move", sur: "oppose", besoins: ["metres"], cout: (r) => coutDeLaPoussee(r.metres), pose: (r) => ({ effets: [pousser(r.metres, "toward")] }) },
@@ -123,8 +140,9 @@ export const POUVOIRS = {
   enlarge: { verbe: "transform", sur: "consent", dure: true, cout: leger, pose: tenu([{ target: "size", op: "add", value: 1 }, { target: "check.str", op: "advantage" }, { target: "save.str", op: "advantage" }, { target: "damage.weapon", op: "add", value: D4 }]) },
   shrink: { verbe: "transform", sur: "oppose", dure: true, cout: leger, pose: tenu([{ target: "size", op: "add", value: -1 }, { target: "check.str", op: "disadvantage" }, { target: "save.str", op: "disadvantage" }, { target: "damage.weapon", op: "add", value: MOINS_D4 }]) },
   mend: { verbe: "transform", sur: "point", cout: leger, pose: () => ({ effets: [{ action: "object_effect", who: "self", op: "repair", max_size_m: 0.3 }] }) },
-  transmute: absent("transform", "V5-41"),
-  age: absent("transform", "V5-41"),
+  // Le prix du permanent : ce qui a changé de matière ne revient pas.
+  transmute: { verbe: "transform", sur: "soi", besoins: ["matiere", "livres"], cout: (r) => 6 + Math.ceil(r.livres / LIVRES_PAR_POINT), pose: (r) => ({ effets: [{ action: "transmute", who: "self", from: r.matiere.de, to: r.matiere.vers, pounds: r.livres }] }) },
+  age: { verbe: "transform", sur: "oppose", besoins: ["annees"], cout: (r) => GRADES.heavy + Math.ceil(Math.log2(r.annees) - 1e-9), pose: (r) => ({ effets: [{ action: "age", who: SUR, years: r.annees }] }) },
   // Créer
   light: { verbe: "create", sur: "consent", dure: true, cout: leger, pose: tenu([{ target: "light.bright", op: "max", value: 6 }, { target: "light.dim", op: "max", value: 6 }]) },
   weather: absent("create", "V5-40"),
@@ -133,7 +151,7 @@ export const POUVOIRS = {
   lift_curse: { verbe: "undo", sur: "consent", cout: () => COUT_DU_NIVEAU[3], pose: () => ({ effets: [{ action: "end_effect", who: SUR, tags: ["curse"], which: "all" }] }) },
   unlock: { verbe: "undo", sur: "point", cout: lourd, pose: () => ({ effets: [{ action: "object_effect", who: "self", op: "open", releases: ["lock", "bar", "stuck"], suppress_minutes: 10 }] }) },
   shatter: { verbe: "undo", sur: "point", cout: lourd, pose: () => ({ effets: [{ action: "object_effect", who: "self", op: "break" }] }) },
-  rewind: absent("undo", "V5-41"),
+  rewind: { verbe: "undo", sur: "soi", cout: () => COUT_DU_NIVEAU[6], pose: () => ({ effets: [{ action: "rewind_round", who: "self" }] }) },
   // Renforcer
   bless: { verbe: "strengthen", sur: "consent", dure: true, cout: leger, pose: tenu([{ target: "attack", op: "add", value: D4 }, { target: "save", op: "add", value: D4 }]) },
   weaken: { verbe: "strengthen", sur: "oppose", dure: true, cout: leger, pose: tenu([{ target: "attack", op: "add", value: MOINS_D4 }, { target: "save", op: "add", value: MOINS_D4 }]) },

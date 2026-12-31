@@ -200,6 +200,17 @@ export type ObjectEffectNode = {
   noise_m?: number;
 };
 
+/**
+ * V5-41 (`specs/poignees-du-temps-et-de-la-matiere.md`) — le temps et la
+ * matière, sans formule (les mêmes résolus) : `who` prend `years` années ; le
+ * combat revient au début du tour précédent de `who` ; `pounds` livres de la
+ * denrée `from` de son sac deviennent des lots de `to`.
+ */
+export type TimeMatterNode =
+  | { action: "age"; who: string; years: number }
+  | { action: "rewind_round"; who: string }
+  | { action: "transmute"; who: string; from: string; to: string; pounds: number };
+
 /** V4-116 (G3) : le voyage lointain, sans formule (le même résolu). */
 export type TravelFarNode = { action: "travel_far"; who: string; to: DestinationLointaine; travelers: number; familiarity?: true };
 
@@ -483,6 +494,7 @@ export type EffectNode =
    * Téléportation), un autre plan, ou le sanctuaire désigné. `voyageLointain.ts`.
    */
   | TravelFarNode
+  | TimeMatterNode
   /**
    * V4-107 (D7) — déplacer l'effet qui dure `effect` que celui qui agit a posé
    * vers `who` (la Marque du chasseur, le Maléfice) ; `when_bearer: "down"` :
@@ -613,6 +625,7 @@ export type ResolvedEffect =
   /** V4-116 (G1, G3) : sans formule, rendus tels quels. */
   | ObjectEffectNode
   | TravelFarNode
+  | TimeMatterNode
   /** V4-116 (G2) : le DD résolu avec les nombres du lanceur. */
   | { action: "create_illusion"; who: string; sense: SensDIllusion; size_m: number; dc: number; see_through?: true; appearance?: string; until_dispelled?: true }
   /** V4-195 (Glyphe de garde) : le DD et le nombre de d8 résolus avec les nombres du lanceur. */
@@ -858,6 +871,9 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       appearance: z.string().min(1).max(200).optional(),
       until_dispelled: z.literal(true).optional(),
     }),
+    z.object({ action: z.literal("age"), who: z.string().min(1), years: z.number().int().min(1).max(1000) }),
+    z.object({ action: z.literal("rewind_round"), who: z.string().min(1) }),
+    z.object({ action: z.literal("transmute"), who: z.string().min(1), from: z.string().min(1).max(120), to: z.string().min(1).max(120), pounds: z.number().int().min(1).max(10_000) }),
     z.object({
       action: z.literal("travel_far"),
       who: z.string().min(1),

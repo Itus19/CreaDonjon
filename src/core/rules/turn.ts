@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { horsDuTemps } from "./horsDuTemps";
 import { soinsBloques } from "./soinsBloques";
 import { ASSOMMER, MARQUE_ASSOMME, reveilDeLAssomme } from "./armesEtArmures";
 import { grantToBudget, zActionBudget, type ActionBudget, type BudgetKind } from "./actionBudget";
@@ -342,7 +343,7 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
         }
         const from = actor.hp;
         // V3.1-168 : les défenses de la cible, d'office, sur un dégât typé.
-        const ajuste = effect.action === "deal_damage" ? adjustDamage(effect.amount, effect.damage_type, actor.defenses, effect.ignore_resistance, effect.from_spell === true) : { amount: effect.amount, reason: null };
+        const ajuste = effect.action === "deal_damage" && horsDuTemps(actor.conditions) && !effect.lethal ? { amount: 0, reason: "immune" as const } : effect.action === "deal_damage" ? adjustDamage(effect.amount, effect.damage_type, actor.defenses, effect.ignore_resistance, effect.from_spell === true) : { amount: effect.amount, reason: null };
         // V4-197 (Égide arcanique, Égide projetée) : un réservoir prend d'abord les dégâts, après les défenses de la cible.
         let subis = ajuste.amount;
         if (effect.action === "deal_damage" && subis > 0) {
