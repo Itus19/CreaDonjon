@@ -149,23 +149,31 @@ function aLaPlace(plan: TownPlan, libres: readonly Candidat[], place: PlanPoint)
   return pres.slice(0, 8).find((c) => contient(plan.wards[c.ward]!.buildings[c.building]!, place)) ?? pres[0];
 }
 
-/** Le bâtiment de chaque lieu. Un lieu manque seulement si la ville n'a plus aucun bâtiment libre. */
-export function batimentsDesLieux(plan: TownPlan, lieux: readonly LieuARaccorder[], seed: number, places: Readonly<Record<string, PlaceNotee>> = {}): Map<string, BatimentDuPlan> {
+/**
+ * Le bâtiment de chaque lieu. Un lieu manque seulement si la ville n'a plus aucun bâtiment libre.
+ * V5-14 : `main` est ce que le MJ a retouché ; un lieu épinglé se sert avant tous les autres, et un
+ * bâtiment posé à la main ne reçoit que lui (ou un lieu dont la place y est notée).
+ */
+export function batimentsDesLieux(plan: TownPlan, lieux: readonly LieuARaccorder[], seed: number, places: Readonly<Record<string, PlaceNotee>> = {}, main?: { epingles: ReadonlyMap<string, PlanPoint>; poses: ReadonlySet<string> }): Map<string, BatimentDuPlan> {
   const tous = candidats(plan);
   const pris = new Set<string>();
   const result = new Map<string, BatimentDuPlan>();
-  for (const lieu of lieux) {
-    const place = places[lieu.id];
-    if (!place || result.has(lieu.id)) continue;
-    const c = aLaPlace(plan, tous.filter((x) => !pris.has(x.cle)), place);
-    if (!c) continue;
-    pris.add(c.cle);
-    result.set(lieu.id, { ward: c.ward, building: c.building });
-  }
+  const servir = (placeDe: (id: string) => PlanPoint | undefined) => {
+    for (const lieu of lieux) {
+      const place = placeDe(lieu.id);
+      if (!place || result.has(lieu.id)) continue;
+      const c = aLaPlace(plan, tous.filter((x) => !pris.has(x.cle)), place);
+      if (!c) continue;
+      pris.add(c.cle);
+      result.set(lieu.id, { ward: c.ward, building: c.building });
+    }
+  };
+  if (main) servir((id) => main.epingles.get(id));
+  servir((id) => places[id]);
   for (const lieu of lieux) {
     if (result.has(lieu.id)) continue;
     const ordre = rangeur(lieu, plan, seed);
-    const libres = tous.filter((c) => !pris.has(c.cle));
+    const libres = tous.filter((c) => !pris.has(c.cle) && !main?.poses.has(c.cle));
     const paliers = QUARTIERS_VOULUS[lieu.type ?? "maison"];
     let choix: Candidat | undefined;
     if (lieu.besoin) {

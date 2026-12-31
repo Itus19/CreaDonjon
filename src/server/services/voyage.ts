@@ -293,7 +293,7 @@ export async function preparerLaRoute(
   const menaces = await menacesSurLesRoutes(supabase, { worldId: p.worldId, places: carte.map.places });
   voyage = { ...voyage, menaces: menaces.length > 0 ? menaces : undefined };
   // V4-214 : le passage et la garde des routes, relus de l'histoire et figés pour le trajet.
-  voyage = { ...voyage, relais: undefined, troncons: await traficDesTroncons(carte.map, voyage.troncons) };
+  voyage = { ...voyage, relais: undefined, troncons: await traficDesTroncons(carte.tire, voyage.troncons) };
   // V4-215 : le calendrier dit quelle semaine est celle de la foire ; lu une fois, au départ, si quelqu'un passe à date fixe.
   if (!voyage.annee && voyage.troncons.some((t) => t.passages?.some((x) => x.semaines !== null))) {
     voyage = { ...voyage, annee: repereDeLaVille(await getCalendar(supabase, p.worldId), sites.find((s) => s.id === voyage.originSiteId)?.settlement) };
@@ -654,7 +654,7 @@ async function lieuDuRelais(supabase: TypedClient, p: { worldId: string; userId:
     ne ??= await pageDuRelais(supabase, { worldId: p.worldId, userId: p.userId, relais: p.relais, route: `${noms.get(p.troncon.from) ?? p.troncon.from} – ${p.troncon.toName}` });
     if (!ne || !route) return ne;
     const inscrit = { rang: p.relais.rang, nom: p.relais.nom, entity: { kind: "entity" as const, id: ne } };
-    const saved = await ecrireLeMonde(supabase, { carte, suivant: { ...carte.map, roads: carte.map.roads?.map((r) => (r.key === key ? { ...r, relais: [...(r.relais ?? []), inscrit] } : r)) }, parties: ["pages"], userId: p.userId });
+    const saved = await ecrireLeMonde(supabase, { carte, suivant: { ...carte.tire, roads: carte.tire.roads?.map((r) => (r.key === key ? { ...r, relais: [...(r.relais ?? []), inscrit] } : r)) }, parties: ["pages"], userId: p.userId });
     if (saved.ok) return ne;
     if (saved.reason !== "conflict") break;
   }

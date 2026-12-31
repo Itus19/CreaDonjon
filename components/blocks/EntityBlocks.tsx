@@ -200,6 +200,7 @@ export const BLOCK_TYPE_LABELS: Record<string, string> = {
   world_season: "Saison du monde",
   traps: "Pièges",
   dungeon: "Donjon",
+  map_edits: "Retouches de la carte",
   place_traits: "Particularités du lieu",
   world_magic: "Magie du lieu",
   wrongs: "Torts",
@@ -687,6 +688,8 @@ export function BarreAjoutBloc({
               // V3.2-124 : seul le moteur retouche un plan.
               type !== "space_plan" &&
               type !== "map_geometry" &&
+              // V5-14 : la première retouche faite sur la carte crée le sien.
+              type !== "map_edits" &&
               // V4-285 : les pages et la saison du monde naissent avec lui.
               type !== "world_pages" &&
               type !== "world_season" &&
@@ -942,7 +945,7 @@ export default function EntityBlocks({
 
   // V4-196 : les « Particularités du lieu » s'affichent dans l'en-tête (pastilles), jamais comme un bloc de la liste.
   // V4-235 : la mémoire des torts d'une ville est une donnée du moteur, sans vue pour l'instant. V4-240 : une menace aussi.
-  const sortedBlocks = blocks.filter((b) => b.blockType !== "place_traits" && b.blockType !== "wrongs" && b.blockType !== "threat").sort(
+  const sortedBlocks = blocks.filter((b) => b.blockType !== "place_traits" && b.blockType !== "wrongs" && b.blockType !== "threat" && b.blockType !== "map_edits").sort(
     (a, b) => a.displayOrder - b.displayOrder,
   );
   const characterBlock = blocks.find((b) => b.blockType === "character");

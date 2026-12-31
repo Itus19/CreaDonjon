@@ -39,6 +39,8 @@ export interface VueDeVille {
   /** V5-13 : les ponts, d'une rive à l'autre, et les quais. */
   readonly bridges: TownPlan["bridges"];
   readonly quays: TownPlan["quays"];
+  /** V5-14 : les murs ajoutés par le MJ ; on les voit comme la muraille. */
+  readonly walls?: TownPlan["walls"];
   /** `here` : le tronçon où se tient le personnage (V3.2-163). */
   readonly streets: readonly { readonly id: string; readonly line: readonly PlanPoint[]; readonly here: boolean }[];
   /** V3.2-163 — le personnage se tient sur la place. */
@@ -83,6 +85,7 @@ export function vueDeVilleConnue(params: {
     water: plan.water,
     bridges: plan.bridges,
     quays: plan.quays,
+    ...(plan.walls ? { walls: plan.walls } : {}),
     streets: [...rues].map(([id, line]) => ({ id, line, here: id === params.rueIci })),
     plazaHere: params.rueIci === "place" && plan.plaza !== null,
     buildings,

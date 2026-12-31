@@ -6,6 +6,9 @@ import { zWorldPagesBlockData } from "@/src/core/schemas/blocks/mondeRange";
 import { assemblerLeMonde } from "@/src/core/worldgen/rangementDuMonde";
 import { zMapGeometryBlockData } from "@/src/core/schemas/blocks/mapGeometry";
 import { WORLD_TIMELINE_KIND } from "@/src/core/timeline/worldTimeline";
+import { retouchesDuMonde } from "@/src/core/schemas/blocks/mapEdits";
+import { retoucherLaGeometrie, retoucherLeMonde } from "@/src/core/worldgen/retouches/monde";
+import { retouchesDuBloc } from "@/src/server/services/carteDuMonde";
 import { mapViewOf, type MapView } from "@/src/core/worldgen/mapView";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { getCampaignById } from "@/src/server/repos/campaigns";
@@ -51,18 +54,21 @@ export async function loadKnownWorldMap(supabase: TypedClient, params: { campaig
   if (!timeline) return { ok: false, reason: "no_map" };
 
   // V4-285 : la carte et ses pages, sans la saison (le présent et l'instantané n'y servent pas), en une lecture.
-  const blocs = await listBlocksByTypesForEntities(supabase, [timeline.id], ["generated_world", "world_pages", "map_geometry"]);
+  const blocs = await listBlocksByTypesForEntities(supabase, [timeline.id], ["generated_world", "world_pages", "map_geometry", "map_edits"]);
   const worldBlock = blocs.find((b) => b.block_type === "generated_world");
   const geometryBlock = blocs.find((b) => b.block_type === "map_geometry");
   if (!worldBlock) return { ok: false, reason: "no_map" };
   if (!geometryBlock) return { ok: false, reason: "no_geometry" };
 
   const pagesBlock = blocs.find((b) => b.block_type === "world_pages");
-  const generated = assemblerLeMonde({ carte: zGeneratedWorldBlockData.parse(worldBlock.data), pages: pagesBlock ? zWorldPagesBlockData.parse(pagesBlock.data) : null, saison: null });
-  const geometry = zMapGeometryBlockData.parse(geometryBlock.data);
+  const tire = assemblerLeMonde({ carte: zGeneratedWorldBlockData.parse(worldBlock.data), pages: pagesBlock ? zWorldPagesBlockData.parse(pagesBlock.data) : null, saison: null });
+  // V5-14 : les retouches du MJ d'abord, puis le même filtre que toujours : ce qu'il a ajouté ne se voit que découvert.
+  const edits = retouchesDuMonde(retouchesDuBloc(blocs.find((b) => b.block_type === "map_edits")));
+  const { carte: generated, retirees } = retoucherLeMonde(tire, edits);
+  const { geometrie: geometry } = retoucherLaGeometrie(zMapGeometryBlockData.parse(geometryBlock.data), tire.world, edits);
   const siteIds = new Set(generated.places.filter((p) => discovered.has(p.entity.id)).map((p) => p.siteId));
   const stateIds = new Set(generated.factions.filter((f) => discovered.has(f.entity.id)).map((f) => f.stateId));
 
   const pages = new Map(generated.places.map((p) => [p.siteId, p.entity.id]));
-  return { ok: true, view: mapViewOf(geometry, generated.world, { kind: "known", siteIds, stateIds, radiusKm: KNOWN_RADIUS_KM }, pages) };
+  return { ok: true, view: mapViewOf(geometry, generated.world, { kind: "known", siteIds, stateIds, radiusKm: KNOWN_RADIUS_KM }, pages, retirees) };
 }

@@ -34,7 +34,7 @@ export async function changerLesReglagesDuMonde(supabase: TypedClient, p: { worl
   for (let essai = 0; essai < 2; essai++) {
     const { carte } = await lireLeMondeEtSesBlocs(supabase, frise.id);
     if (!carte) return "not_found";
-    const ecrit = await ecrireLeMonde(supabase, { carte, suivant: { ...carte.map, world: avecLesReglages(carte.map.world, p.patch) }, parties: ["carte"], userId: p.userId });
+    const ecrit = await ecrireLeMonde(supabase, { carte, suivant: { ...carte.tire, world: avecLesReglages(carte.tire.world, p.patch) }, parties: ["carte"], userId: p.userId });
     if (ecrit.ok) return "ok";
     if (ecrit.reason !== "conflict") return ecrit.reason;
   }

@@ -14,6 +14,7 @@ import { regnesDeLaFrise, successionsApres, type Succession, type TroneApres } f
 import { languesDesEtats } from "@/src/core/worldgen/langue";
 import { viesDesEtats } from "@/src/core/worldgen/longevite";
 import { avecLesVivres } from "@/src/core/economie/vivres";
+import { villesRetirees } from "@/src/core/worldgen/retouches/monde";
 import { fusionnerEntrees, nomDeGuerre, resumeApres, vivreLAbsence, type AbsenceDuMonde } from "@/src/core/worldgen/history/absence";
 import { ajouterAuBlocHistoire, lignesDesEntrees, TITRE_HISTOIRE } from "@/src/core/worldgen/history/histoire";
 import { loisDEtat } from "@/src/core/fonctions/gouvernement";
@@ -98,14 +99,15 @@ export async function faireVivreLesAnnees(
   const frise = zTimelineBlockData.safeParse(blocFrise?.data);
   if (!carte || !blocFrise || !frise.success) return RIEN;
 
-  const g = carte.map;
+  // V5-14 : la simulation vit sur la carte tirée ; ce que le MJ a retiré lui est dit comme une page du wiki.
+  const g = carte.tire;
   const simulation = g.simulation;
   const jusquA = typeof p.jusquA === "number" ? p.jusquA : p.jusquA(g.world);
   // Une année déjà passée ne repasse pas : ni le monde, ni les règnes.
   if (simulation && simulation.derniereAnnee >= jusquA - 1) return RIEN;
   if (!simulation && p.sansEtatGarde === "rien") return RIEN;
 
-  const absence = simulation ? await vivreLeMonde(supabase, { ...p, jusquA, generated: g, entries: frise.data.entries, simulation }) : null;
+  const absence = simulation ? await vivreLeMonde(supabase, { ...p, jusquA, generated: g, retirees: villesRetirees(carte.retouches.edits), entries: frise.data.entries, simulation }) : null;
   // V4-44 : quand le monde a vécu ces années, les règnes finissent aux dates et selon les lois qu'il a jouées.
   const regnes = p.regnes({ entries: frise.data.entries, world: g.world, derniereAnnee: simulation?.derniereAnnee ?? null, morts: souverainsMorts(absence?.faits ?? []), ...(absence ? { trones: absence.trones } : {}) });
 
@@ -224,7 +226,7 @@ type Vecu = AbsenceDuMonde & { blocsDesVilles: BlockRow[]; regimes: BlockRow[]; 
  */
 async function vivreLeMonde(
   supabase: TypedClient,
-  p: { campaignId: string; worldId: string; graine: number; scene: SceneState; calendrier: CalendarConfig; generated: GeneratedWorldBlockData; entries: readonly TimelineEntry[]; simulation: InstantaneGarde; jusquA: number }
+  p: { campaignId: string; worldId: string; graine: number; scene: SceneState; calendrier: CalendarConfig; generated: GeneratedWorldBlockData; retirees: ReadonlyMap<string, number>; entries: readonly TimelineEntry[]; simulation: InstantaneGarde; jusquA: number }
 ): Promise<Vecu | null> {
   const world = p.generated.world;
   const pageDe = new Map(p.generated.places.map((pl) => [pl.siteId, pl.entity.id]));
@@ -246,6 +248,8 @@ async function vivreLeMonde(
     const ville = villeDeLaPage.get(b.entity_id);
     if (lu.success && ville) populations.set(ville, lu.data.population);
   }
+  // V5-14 : une ville retirée par le MJ est une ruine dès cette année-là, qu'elle ait sa page ou non.
+  for (const [ville, population] of p.retirees) populations.set(ville, population);
   // V4-277 : et ce que le MJ a écrit du pouvoir.
   const pouvoirs = new Map<string, PouvoirEcrit>();
   for (const b of regimes) {

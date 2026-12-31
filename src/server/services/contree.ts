@@ -5,18 +5,23 @@ import type { MapGeometryBlockData } from "@/src/core/schemas/blocks/mapGeometry
 import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import type { CampagneDuVoyage } from "@/src/core/voyage/etat";
-import { avecLesHabitatsNotes } from "@/src/core/worldgen/contree/assemblage";
+import { retouchesDeContree } from "@/src/core/schemas/blocks/mapEdits";
+import { rangDe } from "@/src/core/worldgen/contree/cadre";
+import { retoucherLaContree, type ContreeRetouchee } from "@/src/core/worldgen/retouches/contree";
+import { avecLesHabitatsNotes, type Contree } from "@/src/core/worldgen/contree/assemblage";
 import { campagneDuDepart, contreeDuDepart, lireLHabitat } from "@/src/core/worldgen/contree/campagne";
 import { tirerLaCellule, type TirageDeCellule } from "@/src/core/worldgen/contree/cellule";
 import type { Habitat } from "@/src/core/worldgen/contree/habitats";
 import { siteDeLHabitat } from "@/src/core/worldgen/contree/siteDeLaVille";
+import { retoucherLaGeometrie } from "@/src/core/worldgen/retouches/monde";
 import { indexerLaContree, type MondeDeLaContree } from "@/src/core/worldgen/contree/monde";
 import { nomDeLHabitat } from "@/src/core/worldgen/contree/noms";
 import { languesDuMonde } from "@/src/core/worldgen/langue";
 import { lieuxNommes } from "@/src/core/worldgen/reveal";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { insertImportedBlocks, insertImportedRelations } from "@/src/server/repos/worldExport";
-import { lireLaGeometrie, retenirSurLaCarte, type CarteDuMonde } from "@/src/server/services/carteDuMonde";
+import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
+import { lireLaGeometrie, retenirSurLaCarte, retouchesDuBloc, type CarteDuMonde } from "@/src/server/services/carteDuMonde";
 import { createImportedEntities } from "@/src/server/services/entities";
 
 type TypedClient = SupabaseClient<Database>;
@@ -47,7 +52,8 @@ const CELLULES_GARDEES = 24;
 const gardees = new Map<string, Promise<ContreeGardee | null>>();
 
 export async function contreeDeLaCarte(supabase: TypedClient, carte: CarteDuMonde): Promise<ContreeGardee | null> {
-  const cle = `${carte.block.id}:${carte.block.version}`;
+  // V5-14 : une retouche du monde change la carte sans changer le bloc du tirage.
+  const cle = `${carte.block.id}:${carte.block.version}:${carte.retouches.bloc?.version ?? 0}`;
   const deja = gardees.get(cle);
   if (deja) return deja;
   const calcul = preparer(supabase, carte);
@@ -62,12 +68,13 @@ export async function contreeDeLaCarte(supabase: TypedClient, carte: CarteDuMond
 }
 
 async function preparer(supabase: TypedClient, carte: CarteDuMonde): Promise<ContreeGardee | null> {
-  const geometrie = await lireLaGeometrie(supabase, carte.timelineId);
-  if (!geometrie) return null;
+  const tiree = await lireLaGeometrie(supabase, carte.timelineId);
+  if (!tiree) return null;
+  const { geometrie } = retoucherLaGeometrie(tiree, carte.tire.world, carte.retouches.edits);
   const { world } = carte.map;
   // L'index ne sert qu'à qui regarde la contrée : un simple départ entre deux villes ne le calcule pas.
   let index: MondeDeLaContree | null = null;
-  const monde = () => (index ??= indexerLaContree(geometrie, { seed: world.seed, sites: world.sites, links: world.travelLinks ?? world.links }));
+  const monde = () => (index ??= indexerLaContree(geometrie, { seed: world.seed, sites: world.sites, links: world.travelLinks ?? world.links }, { geo: tiree, sites: carte.tire.world.sites }));
   let langues: ReturnType<typeof languesDuMonde> | null = null;
   const tirees = new Map<number, TirageDeCellule>();
   const cultures = new Map(world.sites.map((s) => [s.id, s.cultureId]));
@@ -96,6 +103,26 @@ async function preparer(supabase: TypedClient, carte: CarteDuMonde): Promise<Con
   };
 }
 
+/** Le pays de chaque case d'une contrée ; `null` : de l'eau, ou un monde sans ville placée. */
+export const paysDeLaCase = (garde: ContreeGardee, contree: Contree, c: { i: number; j: number }): string | null => {
+  const n = contree.cellule[rangDe(contree.cadre, c.i, c.j)] ?? -1;
+  return n < 0 ? null : garde.monde.cellules[n]!.pays;
+};
+
+/**
+ * V5-14 — la contrée tirée, les villages qui ont leur page, puis les retouches du MJ, rangées sur la page de la ville
+ * de chaque pays de la fenêtre. Coût : une lecture des seuls blocs de retouches de ces pages. La RLS les réserve au MJ ;
+ * en solo, la personne qui joue l'est de son monde, et la vue filtrée ne lui en dit que ce qu'elle connaît.
+ */
+export async function contreeTelleQuelle(supabase: TypedClient, carte: CarteDuMonde, garde: ContreeGardee, tiree: Contree): Promise<ContreeRetouchee> {
+  const contree = avecLesHabitatsNotes(tiree, habitatsDesPages(carte));
+  const pays = new Set([...new Set(contree.cellule)].flatMap((n) => (n < 0 ? [] : (garde.monde.cellules[n]!.pays ?? []))));
+  const pages = carte.map.places.filter((p) => pays.has(p.siteId)).map((p) => p.entity.id);
+  if (pages.length === 0) return retoucherLaContree(contree, []);
+  const blocs = (await listBlocksByTypesForEntities(supabase, pages, ["map_edits"])).filter((b) => b.block_type === "map_edits");
+  return retoucherLaContree(contree, blocs.flatMap((b) => retouchesDeContree(retouchesDuBloc(b))));
+}
+
 /** Les villages et les hameaux qui ont leur page, à la case que leur identifiant note. */
 export function habitatsDesPages(carte: CarteDuMonde): Habitat[] {
   return (carte.map.placePages ?? []).flatMap((x) => {
@@ -114,11 +141,8 @@ export async function campagneNommee(supabase: TypedClient, p: { carte: CarteDuM
   if (!garde) return null;
   const tiree = contreeDuDepart(garde.monde, p.origine, garde.tirer);
   if (!tiree) return null;
-  const contree = avecLesHabitatsNotes(tiree, habitatsDesPages(p.carte));
-  const paysDe = (h: Pick<Habitat, "i" | "j">) => {
-    const c = contree.cellule[(h.j - contree.cadre.j0) * contree.cadre.l + (h.i - contree.cadre.i0)] ?? -1;
-    return c < 0 ? null : garde.monde.cellules[c]!.pays;
-  };
+  const { contree } = await contreeTelleQuelle(supabase, p.carte, garde, tiree);
+  const paysDe = (h: Pick<Habitat, "i" | "j">) => paysDeLaCase(garde, contree, h);
   const noms = new Map(contree.habitats.map((h) => [h.id, garde.nommer(h, paysDe(h))]));
   let vers: string | null = null;
   if (!p.destinationConnue) {
@@ -151,7 +175,8 @@ export async function pageDeLHabitat(supabase: TypedClient, p: { worldId: string
   const ville = map.world.sites.find((s) => s.id === p.lieu.siteId);
   if (!ville) return null;
   const garde = await contreeDeLaCarte(supabase, p.carte);
-  const contree = garde && contreeDuDepart(garde.monde, p.lieu.id, garde.tirer);
+  const tiree = garde && contreeDuDepart(garde.monde, p.lieu.id, garde.tirer);
+  const contree = garde && tiree ? (await contreeTelleQuelle(supabase, p.carte, garde, tiree)).contree : null;
   const habitat = contree?.habitats.find((h) => h.id === p.lieu.id);
   const [cree] = await createImportedEntities(supabase, { worldId: p.worldId, createdBy: p.userId, items: [{ entityKind: "location", name: p.lieu.name, aliases: [] }], freshWorld: false });
   if (!cree) return null;

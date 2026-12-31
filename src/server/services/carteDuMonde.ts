@@ -4,6 +4,8 @@ import type { Database, Json } from "@/src/types/database";
 import { zGeneratedWorldBlockData, type GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import { zWorldPagesBlockData, zWorldSeasonBlockData } from "@/src/core/schemas/blocks/mondeRange";
 import { zMapGeometryBlockData, type MapGeometryBlockData } from "@/src/core/schemas/blocks/mapGeometry";
+import { retouchesDuMonde, zMapEditsBlockData, type MapEditsBlockData, type RetoucheDuMonde } from "@/src/core/schemas/blocks/mapEdits";
+import { retoucherLeMonde, type MondeRetouche } from "@/src/core/worldgen/retouches/monde";
 import { assemblerLeMonde, carteDe, pagesDe, saisonDe } from "@/src/core/worldgen/rangementDuMonde";
 import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import { deleteBlock, insertBlock, listBlocksByTypesForEntities, type BlockRow } from "@/src/server/repos/blocks";
@@ -18,7 +20,8 @@ type TypedClient = SupabaseClient<Database>;
  * qui a sa page : quand une page naît), `world_season` (le présent et l'instantané : chaque saison rattrapée).
  * Un monde rangé à l'ancienne n'a que le premier, entier : il se lit tel quel et se range à sa première écriture.
  */
-export const TYPES_DU_MONDE = ["generated_world", "world_pages", "world_season"] as const;
+/** V5-14 : et les retouches du MJ, qui se rejouent par-dessus à chaque lecture. */
+export const TYPES_DU_MONDE = ["generated_world", "world_pages", "world_season", "map_edits"] as const;
 
 /** Le monde tel que `lireLaCarte` le rend : rassemblé dans `map`, avec les lignes qui le portent. */
 export interface CarteDuMonde {
@@ -28,7 +31,20 @@ export interface CarteDuMonde {
   /** `null` : monde rangé à l'ancienne. */
   pages: BlockRow | null;
   saison: BlockRow | null;
+  /** La carte telle qu'elle est : le tirage et les retouches du MJ (V5-14). C'est elle qu'on lit. */
   map: GeneratedWorldBlockData;
+  /**
+   * La carte tirée, sans retouche. C'est elle qu'on **écrit** (`ecrireLeMonde`), et elle que la simulation lit : ses
+   * états sont rangés dans l'ordre des villes tirées. Le même objet que `map` tant que rien n'est retouché.
+   */
+  tire: GeneratedWorldBlockData;
+  retouches: RetouchesDuMondeLues;
+}
+
+/** V5-14 — ce que les retouches ajoutent à la carte lue. */
+export interface RetouchesDuMondeLues extends Omit<MondeRetouche, "carte"> {
+  bloc: BlockRow | null;
+  edits: RetoucheDuMonde[];
 }
 
 /** Le plus ancien bloc d'un type (deux rangements concurrents en laissent deux : le premier fait foi). */
@@ -52,11 +68,22 @@ export function carteDesBlocs(timelineId: string, blocs: readonly BlockRow[]): C
     console.error("Carte du monde illisible", timelineId, block.id, (carte.error ?? pages?.error ?? saison?.error)?.issues.slice(0, 3));
     return null;
   }
-  const map = assemblerLeMonde({ carte: carte.data, pages: pages?.data ?? null, saison: saison?.data ?? null });
-  return { timelineId, block, pages: pagesRow, saison: saisonRow, map };
+  const tire = assemblerLeMonde({ carte: carte.data, pages: pages?.data ?? null, saison: saison?.data ?? null });
+  const bloc = premier(blocs, "map_edits");
+  const { carte: map, ...lues } = retoucherLeMonde(tire, retouchesDuMonde(retouchesDuBloc(bloc)));
+  return { timelineId, block, pages: pagesRow, saison: saisonRow, map, tire, retouches: { ...lues, bloc, edits: retouchesDuMonde(retouchesDuBloc(bloc)) } };
 }
 
-/** Les trois blocs du monde de cette frise, et ceux des `autres` types demandés, en une lecture. */
+/** V5-14 — le bloc des retouches validé ; `null` sans bloc, ou s'il est illisible (la carte se lit alors telle que tirée). */
+export function retouchesDuBloc(bloc: Pick<BlockRow, "id" | "data"> | null | undefined): MapEditsBlockData | null {
+  if (!bloc) return null;
+  const lu = zMapEditsBlockData.safeParse(bloc.data);
+  if (lu.success) return lu.data;
+  console.error("Retouches de la carte illisibles", bloc.id, lu.error.issues.slice(0, 3));
+  return null;
+}
+
+/** Les blocs du monde de cette frise, et ceux des `autres` types demandés, en une lecture. */
 export async function lireLeMondeEtSesBlocs(supabase: TypedClient, timelineId: string, autres: readonly string[] = []): Promise<{ carte: CarteDuMonde | null; blocs: BlockRow[] }> {
   const blocs = await listBlocksByTypesForEntities(supabase, [timelineId], [...TYPES_DU_MONDE, ...autres]);
   return { carte: carteDesBlocs(timelineId, blocs), blocs };
@@ -115,6 +142,7 @@ async function ranger(supabase: TypedClient, carte: CarteDuMonde, suivant: Gener
 }
 
 /**
+ * `suivant` part toujours de `carte.tire` (V5-14) : une carte retouchée ne s'écrit jamais dans le tirage.
  * Écrit les parties du monde qu'un geste change, chacune sous sa version ; un monde à l'ancienne se range d'abord.
  * L'ordre suit `parties` : la première est le verrou (une écriture refusée arrête les suivantes).
  */
@@ -153,8 +181,8 @@ export async function retenirLesPages(
 ): Promise<Ecriture> {
   let carte = p.carte;
   for (let essai = 0; essai < 3; essai++) {
-    if (p.deja(carte.map)) return { ok: true };
-    const ecrit = await ecrireLeMonde(supabase, { carte, suivant: p.changer(carte.map), parties: ["pages"], userId: p.userId });
+    if (p.deja(carte.tire)) return { ok: true };
+    const ecrit = await ecrireLeMonde(supabase, { carte, suivant: p.changer(carte.tire), parties: ["pages"], userId: p.userId });
     if (ecrit.ok || ecrit.reason !== "conflict") return ecrit;
     const relue = (await lireLeMondeEtSesBlocs(supabase, carte.timelineId)).carte;
     if (!relue) return { ok: false, reason: "not_found" };
