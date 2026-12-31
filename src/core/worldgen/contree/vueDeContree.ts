@@ -1,8 +1,8 @@
 import type { Contree } from "./assemblage";
 import type { Cadre } from "./cadre";
-import { METIERS_DE_CAMPAGNE, type Habitat } from "./habitats";
+import { METIERS_DE_CAMPAGNE, SOL } from "./codes";
+import type { Habitat } from "./habitats";
 import type { GenreDeLieuConnu } from "./lieux";
-import { SOL } from "./sol";
 import type { PointKm } from "./trace";
 
 /**

@@ -5,7 +5,7 @@ import { sortieTouchee } from "@/src/core/worldgen/ville/flanerie";
 import { flanerDansLaScene } from "@/src/server/services/ruesDeLaScene";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import type { SceneState } from "@/src/core/rules/scene";
+import { pieceCourante, type SceneState } from "@/src/core/rules/scene";
 import { solDifficileDuLieu } from "@/src/server/services/deplacementSolo";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
 import { goTo } from "@/src/core/rules/scenePositions";
@@ -52,7 +52,7 @@ type TypedClient = SupabaseClient<Database>;
  * combat (leur étiquette pour nom), et un toucher déplace la ligne du
  * personnage, au plus du mouvement qui lui reste ce round (`pasDuPjEnCombat`).
  *
- * Coût (`docs/QUOTAS.md`) : à l'ouverture de l'onglet Plan et après chaque
+ * Coût (`docs/QUOTAS.md`) : à l'ouverture du palier de la pièce (onglet Carte, V5-12) et après chaque
  * tour, la campagne, le personnage, la scène, les blocs du lieu, la fiche
  * (vision dans le noir, lumière portée : quelques lectures groupées) et les
  * noms des présents vus ; un déplacement y ajoute une écriture de la scène.
@@ -63,6 +63,8 @@ type TypedClient = SupabaseClient<Database>;
 export type VueDuPlan = PlanView & {
   /** Le lieu et l'espace : la clé sous laquelle le client garde son souvenir des cases vues. */
   cle: string;
+  /** V5-12 : le nom de la pièce où l'on est, pour le fil de la carte ; `null` hors de toute pièce nommée. */
+  piece: string | null;
   /** V4-359 : dans un lieu à plusieurs niveaux seulement. */
   donjon?: VueDuDonjon;
 };
@@ -136,7 +138,7 @@ async function vueDepuis(supabase: TypedClient, campaignId: string, ctx: Context
     const noms = new Map((await listEntitiesByIds(supabase, aNommer)).map((e) => [e.id, e.name]));
     vue.people = vue.people.map((p) => (p.kind === "present" ? { ...p, name: noms.get(p.id) ?? "" } : p));
   }
-  return { ...vue, cle: `${scene.locationId}/${lu.spaceKey}` };
+  return { ...vue, cle: `${scene.locationId}/${lu.spaceKey}`, piece: pieceCourante(scene) };
 }
 
 /** En combat : les participants posés, le personnage compris ; leur étiquette de combat sert de nom (aucune lecture de plus). */
@@ -162,7 +164,7 @@ function vueDuCombat(ctx: Contexte, rows: LignesDuCombat, fiche: Fiche): VueDuPl
     return { id: `${o.entityId}:${o.itemId}`, label: o.itemId === ARMES_DU_PNJ ? (ligne ? `Armes ${deNom(ligne.label)}` : "Des armes") : o.label, at: o.point };
   });
   const vue = planViewOf({ plan: lu.plan, from, light, sight, darkvision: fiche?.sheet.senses.darkvision?.value ?? 0, people, exposure: lu.exposure, ground });
-  return { ...vue, cle: `${scene.locationId}/${lu.spaceKey}` };
+  return { ...vue, cle: `${scene.locationId}/${lu.spaceKey}`, piece: pieceCourante(scene) };
 }
 
 export async function loadVueDuPlan(supabase: TypedClient, params: { campaignId: string; userId: string }): Promise<VueDuPlanResult> {

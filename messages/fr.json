@@ -2986,14 +2986,58 @@
       "rienDeConnu": "Rien de connu sur la carte",
       "rienDeConnuDetail": "La carte se dévoile au fil des villes découvertes.",
       "legende": "Ce que ton personnage connaît du monde : les villes découvertes et le pays alentour.",
-      "selecteur": "Choisir la vue",
-      "ville": "Ville",
-      "monde": "Monde",
       "planTitre": "Plan de {nom}",
       "ici": "ici",
       "echelle": "100 m",
       "aucunLieu": "Tu ne connais encore aucun lieu de cette ville.",
-      "legendeVille": "Ce que ton personnage connaît de la ville : la muraille, la place, les lieux découverts, les rues devant eux et celles déjà parcourues. La rue où tu te tiens est surlignée."
+      "legendeVille": "Ce que ton personnage connaît de la ville : la muraille, la place, les lieux découverts, les rues devant eux et celles déjà parcourues. La rue où tu te tiens est surlignée.",
+      "fil": "Où regarde la carte",
+      "ouJeSuis": "Où je suis",
+      "alentours": "Les alentours",
+      "sansCarteDetail": "Le monde de cette partie n'a pas de carte, et ton personnage n'est pas encore dans un lieu.",
+      "paliersVide": "Rien à montrer ici",
+      "piece": {
+        "piece": "La pièce",
+        "principale": "Espace principal",
+        "rue": "Dans la rue",
+        "route": "Sur la route"
+      },
+      "lieu": {
+        "pieces": "Pièces connues : {nom}",
+        "aucunePiece": "Tu ne connais encore aucune pièce de ce lieu.",
+        "phrase": "Je vais ici : {nom}.",
+        "legende": "Les pièces que ton personnage connaît. Touche celle où tu veux aller : la phrase s'écrit, à toi de la jouer.",
+        "legendeAilleurs": "Les pièces que ton personnage connaît de ce lieu."
+      },
+      "contree": {
+        "titre": "Contrée : {nom}",
+        "ouvrir": "Ouvrir {nom}",
+        "ici": "Ton personnage est ici",
+        "echelle": "10 km",
+        "rienDeConnu": "Ton personnage n'a encore rien parcouru de ce pays.",
+        "legende": "Ce que ton personnage connaît du pays, à 3 km des chemins parcourus. Une case fait un kilomètre ; approche un point pour lire son nom. Touche une ville ou un village découvert pour l'ouvrir.",
+        "habitat": {
+          "village": "{nom}, village ({metier})",
+          "hameau": "{nom}, hameau ({metier})"
+        },
+        "metier": {
+          "labour": "labour",
+          "elevage": "élevage",
+          "peche": "pêche",
+          "mine": "mine",
+          "bois": "bois",
+          "carriere": "carrière"
+        },
+        "lieu": "{nom} ({genre})",
+        "genre": {
+          "relais": "relais",
+          "aventure": "lieu d'aventure",
+          "camp": "camp",
+          "source": "source de magie",
+          "terre_perdue": "terre perdue",
+          "lieu": "lieu"
+        }
+      }
     },
     "plan": {
       "titre": "Plan de la pièce",
@@ -3026,7 +3070,6 @@
       "regles": "Règles",
       "changements": "Changements",
       "carte": "Carte",
-      "plan": "Plan",
       "notes": "Notes",
       "combat": "Combat",
       "reputation": "Ta réputation"

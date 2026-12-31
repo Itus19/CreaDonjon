@@ -80,11 +80,13 @@ export async function lireLaVille(supabase: TypedClient, params: { locationId: s
  * (règle absolue 5). V3.2-163 : avec le tronçon où il se tient et ceux qu'il a
  * parcourus.
  *
+ * V5-12 : `lieu` ouvre la page d'une autre ville ou d'un village déjà découvert.
+ *
  * Coût (docs/QUOTAS.md) : six lectures en quatre vagues (campagne et scène ;
  * relations `part_of` et découvertes ; blocs de la chaîne ; lieux et leurs
- * infobox), à l'ouverture de l'onglet Carte seulement, jamais sondé.
+ * infobox), à l'ouverture du palier seulement, jamais sondé.
  */
-export async function loadVilleConnue(supabase: TypedClient, params: { campaignId: string; userId: string }): Promise<VilleConnueResult> {
+export async function loadVilleConnue(supabase: TypedClient, params: { campaignId: string; userId: string; lieu?: string | undefined }): Promise<VilleConnueResult> {
   const [campaign, scene] = await Promise.all([getCampaignById(supabase, params.campaignId), getSceneState(supabase, params.campaignId)]);
   if (!campaign) return { ok: false, reason: "not_found" };
   if (!scene) return { ok: false, reason: "no_scene" };
@@ -93,9 +95,12 @@ export async function loadVilleConnue(supabase: TypedClient, params: { campaignI
     listPartOfRelationsForWorld(supabase, campaign.world_id),
     listDiscoveredEntityIds(supabase, params.campaignId, params.userId),
   ]);
-  const ville = await lireLaVille(supabase, { locationId: scene.locationId, edges });
+  // V5-12 : une autre ville que celle où l'on est, ouverte depuis la contrée ; il faut l'avoir découverte.
+  if (params.lieu !== undefined && !decouverts.has(params.lieu) && !placeChain(scene.locationId, edges).includes(params.lieu)) return { ok: false, reason: "no_town" };
+  const ville = await lireLaVille(supabase, { locationId: params.lieu ?? scene.locationId, edges });
   if (!ville) return { ok: false, reason: "no_town" };
-  const { townId, lieux, plan, batiments, chain } = ville;
+  const { townId, lieux, plan, batiments } = ville;
+  const chain = placeChain(scene.locationId, edges);
   // Le lieu de la scène, s'il est l'un des lieux de la ville (pas la ville elle-même : on est alors dans la rue).
   const ici = chain.find((id) => lieux.some((l) => l.id === id)) ?? null;
   const rue = scene.street && scene.street.townId === townId ? scene.street : null;

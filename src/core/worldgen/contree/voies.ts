@@ -1,3 +1,4 @@
+import { OUVRAGE, VOIE } from "./codes";
 import { distances, rangDe, rectDe } from "./cadre";
 import { EAU, LOIN, type Eaux } from "./eau";
 import type { MondeDeLaContree } from "./monde";
@@ -8,8 +9,7 @@ import { casesDeLaLigne } from "./trace";
  * V5-11, rang 3 (§12.3) — les voies : les routes et les sentiers de la carte,
  * au genre que l'histoire leur donne (V4-214), et ce qui les fait passer l'eau.
  */
-export const VOIE = { aucune: 0, route: 1, sentier: 2, chemin: 3 } as const;
-export const OUVRAGE = { aucun: 0, pont: 1, gue: 2 } as const;
+export { OUVRAGE, VOIE };
 
 export interface Voies {
   voie: Uint8Array;

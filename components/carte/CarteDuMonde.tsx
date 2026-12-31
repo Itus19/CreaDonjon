@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef } from "react";
+import { COORD_SCALE } from "@/src/core/schemas/blocks/mapGeometry";
 import type { MapView } from "@/src/core/worldgen/mapView";
 import { cameraAjustee, dessinerCarte, preparerCarte, type Camera } from "@/lib/carte/dessinCarte";
 import { dessinerCalques, dessinerGroupe, type Calques } from "@/lib/carte/calques";
@@ -16,6 +17,8 @@ import { dessinerCalques, dessinerGroupe, type Calques } from "@/lib/carte/calqu
 
 const ZOOM_MIN = 0.15;
 const ZOOM_MAX = 40;
+/** Au plus fort grossissement, la molette ouvre le pays de la ville connue la plus proche, jusqu'à cette distance. */
+const PAYS_KM = 60;
 const BOUTON =
   "flex h-8 w-8 items-center justify-center rounded-md border border-edge bg-panel text-ink shadow-sm transition-colors hover:bg-panel-sunken focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent";
 
@@ -28,6 +31,7 @@ export default function CarteDuMonde({
   calques,
   etiquette,
   fixe = false,
+  onVille,
   className = "",
 }: {
   view: MapView;
@@ -36,6 +40,8 @@ export default function CarteDuMonde({
   etiquette?: string;
   /** Un simple aperçu : ni zoom ni déplacement, la page défile par-dessus (V4-245). */
   fixe?: boolean;
+  /** V5-12 : ouvrir le pays d'une ville, touchée ou approchée à la molette au-delà du plus fort grossissement. */
+  onVille?: (siteId: string, nom: string) => void;
   className?: string;
 }) {
   const boite = useRef<HTMLDivElement>(null);
@@ -43,6 +49,11 @@ export default function CarteDuMonde({
   const camera = useRef<Camera | null>(null);
   const image = useRef<number | null>(null);
   const pointeurs = useRef(new Map<number, { x: number; y: number }>());
+  const appuye = useRef<{ x: number; y: number } | null>(null);
+  const ouvrirVille = useRef(onVille);
+  useEffect(() => {
+    ouvrirVille.current = onVille;
+  });
   const carte = useMemo(() => preparerCarte(view), [view]);
   const calquesCourants = useRef(calques);
 
@@ -119,6 +130,19 @@ export default function CarteDuMonde({
     [demander]
   );
 
+  /** La ville la plus proche d'un point de la boîte, à `portee` pixels au plus. */
+  const villeSous = useCallback(
+    (sx: number, sy: number, portee: number) => {
+      const cam = camera.current;
+      const conteneur = boite.current;
+      if (!cam || !conteneur) return null;
+      const loin = (s: { x: number; y: number }) => Math.hypot((s.x / COORD_SCALE - cam.x) * cam.scale + conteneur.clientWidth / 2 - sx, (s.y / COORD_SCALE - cam.y) * cam.scale + conteneur.clientHeight / 2 - sy);
+      const proche = view.sites.reduce<{ s: (typeof view.sites)[number]; d: number } | null>((m, s) => (m === null || loin(s) < m.d ? { s, d: loin(s) } : m), null);
+      return proche && proche.d <= portee ? proche.s : null;
+    },
+    [view]
+  );
+
   // La molette : passive: false pour que la page ne défile pas sous la carte.
   useEffect(() => {
     const canvas = toile.current;
@@ -126,15 +150,20 @@ export default function CarteDuMonde({
     const molette = (e: WheelEvent) => {
       e.preventDefault();
       const r = canvas.getBoundingClientRect();
+      if (e.deltaY < 0 && ouvrirVille.current && (camera.current?.scale ?? 0) >= ZOOM_MAX) {
+        const ville = villeSous(e.clientX - r.left, e.clientY - r.top, (PAYS_KM / view.kmPerUnit) * ZOOM_MAX);
+        if (ville) return ouvrirVille.current(ville.id, ville.name);
+      }
       zoomer(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
     };
     canvas.addEventListener("wheel", molette, { passive: false });
     return () => canvas.removeEventListener("wheel", molette);
-  }, [zoomer]);
+  }, [view, zoomer, villeSous]);
 
   const appui = (e: React.PointerEvent<HTMLCanvasElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     pointeurs.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    appuye.current = pointeurs.current.size === 1 ? { x: e.clientX, y: e.clientY } : null;
   };
 
   const mouvement = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -161,6 +190,13 @@ export default function CarteDuMonde({
 
   const relache = (e: React.PointerEvent<HTMLCanvasElement>) => {
     pointeurs.current.delete(e.pointerId);
+    const depart = appuye.current;
+    appuye.current = null;
+    // Un toucher sans glisser, sur une ville : son pays s'ouvre.
+    if (!depart || !onVille || e.type === "pointercancel" || Math.hypot(e.clientX - depart.x, e.clientY - depart.y) > 6) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const ville = villeSous(e.clientX - r.left, e.clientY - r.top, 18);
+    if (ville) onVille(ville.id, ville.name);
   };
 
   const zoomCentre = (facteur: number) => {
