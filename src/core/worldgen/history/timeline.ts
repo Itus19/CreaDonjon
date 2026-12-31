@@ -8,7 +8,7 @@ import { CATALOGUE_DES_CORPS, nomDuCorps, PHRASE_DE_LA_FIN_D_UN_CORPS } from "..
 import { CATALOGUE_DES_PACTES, direLePacte, PHRASE_DE_LA_FIN, PHRASE_DU_PAIEMENT } from "../pactes";
 import { LOIS_DE_FAMILLE, type CauseDeBascule, type ConditionDeParente, type LoiDeFamille } from "../parente";
 import { phraseDeLaBascule, phraseDeParente } from "../../../i18n/parenteFr";
-import { phraseDuChangementDeLangue } from "../../../i18n/languesFr";
+import { phraseDeLaMort, phraseDeLaNaissance, phraseDuChangementDeLangue } from "../../../i18n/languesFr";
 import { PERTE_FR, PORTEUR_FR } from "../../../i18n/savoirsFr";
 import { CAUSE_DU_TRAVAIL_FR, phraseDeLaBasculeDuTravail, VISAGE_DU_GRIEF_FR } from "../../../i18n/travailFr";
 import { DECLENCHEUR_FR, direLInterdit, DOU_CELA_REVIENT, POURQUOI_AU_JOUR, TENANT_FR, TITRE_DE_LA_RAFLE, violenceVisait } from "../../../i18n/enversFr";
@@ -556,6 +556,19 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         summary: phraseDuChangementDeLangue(event),
         visibility,
         scope: "detail",
+      };
+    }
+    // V4-381 — une langue naît ou meurt : c'est l'affaire du monde, pas d'une ville.
+    if (event.kind === "language_born" || event.kind === "language_died") {
+      const ville = siteName.get(event.siteId) ?? event.siteId;
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: event.kind === "language_born" ? `Une langue naît à ${ville}` : `Une langue s'éteint`,
+        summary: event.kind === "language_born" ? phraseDeLaNaissance(event) : phraseDeLaMort(event, ville),
+        visibility,
+        scope: "notable",
       };
     }
     // V4-333 — on travaille autrement dans une ville : ce qui a changé, et pourquoi.

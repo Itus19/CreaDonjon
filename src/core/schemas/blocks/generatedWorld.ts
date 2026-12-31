@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { zAbstractWorld } from "../../worldgen/world";
-import { zHistorySummary } from "./historySummary";
+import { zHistorySummary, zIdDeFait } from "./historySummary";
 import { zInstantaneGarde } from "../../worldgen/history/sim/instantane";
 
 /** Une fiche du wiki, par la même forme que `zBlockReference` : l'import d'un monde la recale (`remapEntityIds`). */
@@ -28,13 +28,13 @@ export const zGeneratedWorldBlockData = z
     /** V3.2-194 — les royaumes disparus déjà nés en page : un royaume n'en reçoit jamais deux. */
     fallenStates: z.array(z.object({ stateId: z.string().min(1).max(120), entity: zEntityRef })).max(2_000).optional(),
     /** V3.2-200 — les figures de l'histoire déjà nées en page (par leur identifiant `figure:…`) : une figure n'en reçoit jamais deux. */
-    figurePages: z.array(z.object({ figureId: z.string().min(1).max(220), entity: zEntityRef })).max(2_000).optional(),
+    figurePages: z.array(z.object({ figureId: zIdDeFait, entity: zEntityRef })).max(2_000).optional(),
     /** V3.2-199 — les artefacts déjà nés en page (par leur identifiant `artefact:…`) : un artefact n'en reçoit jamais deux. */
-    artefactPages: z.array(z.object({ artefactId: z.string().min(1).max(240), entity: zEntityRef })).max(2_000).optional(),
+    artefactPages: z.array(z.object({ artefactId: zIdDeFait, entity: zEntityRef })).max(2_000).optional(),
     /** V4-43 — les lieux d'aventure dont le personnage a entendu parler (par leur identifiant `lieu:…`), et leur page. */
     placePages: z.array(z.object({ placeId: z.string().min(1).max(160), entity: zEntityRef })).max(5_000).optional(),
     /** V4-45 — les récits que le personnage a entendus (le fait, ou `efface:…`), et leur page : un fait n'en reçoit jamais deux. */
-    storyPages: z.array(z.object({ storyId: z.string().min(1).max(400), entity: zEntityRef })).max(5_000).optional(),
+    storyPages: z.array(z.object({ storyId: zIdDeFait, entity: zEntityRef })).max(5_000).optional(),
     /** V3.2-193 — le résumé compact de l'histoire simulée (spec §7.2) ; absent pour un monde créé avant. */
     history: zHistorySummary.optional(),
     /**

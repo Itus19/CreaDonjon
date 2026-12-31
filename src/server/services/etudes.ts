@@ -25,7 +25,7 @@ import { ceQuePorte } from "@/src/core/worldgen/history/livresAnciens";
 import { lieuxDuResume } from "@/src/core/worldgen/history/pagesDesLieux";
 import { loiDeLaVille } from "@/src/core/worldgen/loi";
 import { ceQuiManque, issueDuPassage, type Savoir } from "@/src/core/worldgen/savoirs";
-import { avecLesSavoirsPortes, peupleDIci, savoirsDeLaPage, seTraduitIci, villeDuSavoirDeLaPage, type SavoirsDeLaPage } from "@/src/core/worldgen/savoirsEnVille";
+import { avecLesSavoirsPortes, peupleDIci, savoirsDeLaPage, seLitIci, seTraduitIci, villeDuSavoirDeLaPage, type SavoirsDeLaPage } from "@/src/core/worldgen/savoirsEnVille";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { ETUDES_FR, lignesDuSavoir, nomDuLivreLu, phraseDeCeQuiSApprend, phraseDeLaLecon, phraseDesLettres, type LigneDuSavoir, type LivreDuSac, type SavoirIci } from "@/src/i18n/etudesFr";
 import type { Locale } from "@/src/i18n/request";
@@ -163,10 +163,11 @@ function litLaLangue(p: { scene: SceneState; pc: string; ici: Ici | null; compre
   return saitLire(p.scene.etudes?.[p.pc], langue, { peupleDIci: p.ici && !parlees ? peupleDIci(p.ici.ville) : null, comprendTout: p.comprend }) || (parlees?.some((x) => x.key === langue.key) ?? false);
 }
 
+const lisibleIci = (ici: Ici, langue: LangueEcrite): boolean => seLitIci(ici.lu, ici.ville.history_present?.languages, langue);
+
 /** Les langues que ses livres demandent, et qu'on lit ici. */
 function languesAApprendre(p: { scene: SceneState; pc: string; comprend: boolean }, ici: Ici, livres: readonly { livre: Livre }[]): LangueEcrite[] {
-  if (!seTraduitIci(ici.lu)) return [];
-  const vues = new Map(livres.filter((x) => !x.livre.read && !litLaLangue({ ...p, ici }, x.livre.language)).map((x) => [x.livre.language.key, x.livre.language]));
+  const vues = new Map(livres.filter((x) => !x.livre.read && lisibleIci(ici, x.livre.language) && !litLaLangue({ ...p, ici }, x.livre.language)).map((x) => [x.livre.language.key, x.livre.language]));
   return [...vues.values()];
 }
 
@@ -207,10 +208,10 @@ async function lireUnLivre(supabase: TypedClient, p: Qui & { scene: SceneState; 
   const aLire = livres.find((x) => !x.livre.read);
   if (!aLire) return dit(ETUDES_FR.dejaLu);
   const ici = savoirsIci(scene);
-  const traduit = ici !== null && seTraduitIci(ici.lu);
+  const traduit = ici !== null && lisibleIci(ici, aLire.livre.language);
   const seul = litLaLangue({ scene, pc, ici, comprend: comprendTout(p.fiche) }, aLire.livre.language);
   if (!seul && !scribe) return dit(ETUDES_FR.illisible(aLire.livre.language, traduit));
-  if (!seul && !traduit) return dit(ETUDES_FR.scribeInconnu);
+  if (!seul && !traduit) return dit(ici && seTraduitIci(ici.lu) ? ETUDES_FR.langueMorte(aLire.livre.language) : ETUDES_FR.scribeInconnu);
   const prix = seul ? 0 : prixDuScribe(scene);
   if (prix > 0 && (await lireLaBourse(supabase, p)) < prix) return dit(ETUDES_FR.bourseDuScribe(prix));
 
@@ -349,9 +350,8 @@ export async function lireTonSavoir(supabase: TypedClient, p: { campaignId: stri
   if (!fiche) return [];
   const comprend = comprendTout(fiche);
   const anciens = livresDe(fiche.inventoryData);
-  const scribeCp = ici && seTraduitIci(ici.lu) ? prixDuScribe(scene) : null;
-  const venteCp = scribeCp === null ? null : prixDUnLivre(scene);
-  const livres = anciens.map(({ item, livre }): LivreDuSac => ({ livre, nom: "label" in item ? item.label : "Livre ancien", lisible: litLaLangue({ scene, pc, ici, comprend }, livre.language), scribeCp, venteCp }));
+  const venteCp = ici && seTraduitIci(ici.lu) ? prixDUnLivre(scene) : null;
+  const livres = anciens.map(({ item, livre }): LivreDuSac => ({ livre, nom: "label" in item ? item.label : "Livre ancien", lisible: litLaLangue({ scene, pc, ici, comprend }, livre.language), scribeCp: ici && lisibleIci(ici, livre.language) ? prixDuScribe(scene) : null, venteCp }));
   const ids = [...new Set([...(ici ? [ici.cityId] : []), ...(etudes?.lecon ? [etudes.lecon.cityId] : [])])];
   const noms = new Map((ids.length > 0 ? await listEntitiesByIds(supabase, ids) : []).map((x) => [x.id, x.name]));
   const villeDe = (id: string) => noms.get(id) ?? "Une ville";

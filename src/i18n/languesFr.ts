@@ -1,4 +1,4 @@
-import type { Comprehension, Parler } from "@/src/core/worldgen/parlers";
+import { estUneLangueNee, type Comprehension, type Parler } from "@/src/core/worldgen/parlers";
 import { estUneLangueDesRegles, langueDesRegles } from "@/src/core/rules/languesDesRegles";
 import { deNom } from "@/src/core/worldgen/history/lieuxAventure";
 import type { RaisonDeLangue } from "@/src/core/worldgen/history/sim/langues";
@@ -6,8 +6,8 @@ import { formatCpFr } from "@/src/i18n/fr";
 
 /** V4-375 — les langues en jeu, en phrases. */
 
-/** Celle d'un peuple du monde, ou d'une espèce au cran des règles (V4-376) : « la langue du peuple des Vriens », « le nain ». */
-export const laLangue = (l: Pick<Parler, "key" | "name">): string => (estUneLangueDesRegles(l.key) ? langueDesRegles(l.key).dite : `la langue du peuple ${deNom(l.name)}`);
+/** Celle d'un peuple du monde, une langue née dans l'histoire (V4-381 : « la langue Vorane »), ou celle d'une espèce au cran des règles (V4-376) : « la langue du peuple des Vriens », « le nain ». */
+export const laLangue = (l: Pick<Parler, "key" | "name">): string => (estUneLangueDesRegles(l.key) ? langueDesRegles(l.key).dite : estUneLangueNee(l.key) ? `la langue ${l.name}` : `la langue du peuple ${deNom(l.name)}`);
 /** Le pronom qui la reprend. */
 const la = (l: Pick<Parler, "key" | "name">): string => (laLangue(l).startsWith("la ") ? "la" : "le");
 /** Demander à l'apprendre ; le mot « langue » y est toujours : c'est lui que le moteur cherche. */
@@ -55,6 +55,15 @@ const RAISON_FR: Readonly<Record<RaisonDeLangue, string>> = {
 };
 
 export const phraseDuChangementDeLangue = (e: { from: Pick<Parler, "key" | "name">; to: Pick<Parler, "key" | "name">; reason: RaisonDeLangue }): string => `On y parlait surtout ${laLangue(e.from)} ; on y parle désormais surtout ${laLangue(e.to)}. ${RAISON_FR[e.reason]}`;
+
+/** V4-381 — une langue naît : d'où elle vient, et pourquoi. */
+export const phraseDeLaNaissance = (e: { language: Pick<Parler, "key" | "name">; mothers: readonly Pick<Parler, "key" | "name">[]; reason: "apart" | "market" }): string =>
+  e.reason === "apart"
+    ? `Sans route depuis des générations vers les villes qui parlent ${enumere(e.mothers.map(laLangue))}, on ne s'y comprend plus qu'à demi. Ce qu'on parle ici a son nom : ${laLangue(e.language)}.`
+    : `Au marché, à force de se côtoyer, ${enumere(e.mothers.map(laLangue))} se sont mêlées. Ce qu'on y parle a son nom : ${laLangue(e.language)}.`;
+/** V4-381 — une langue meurt : personne ne la parle plus à la maison. */
+export const phraseDeLaMort = (e: { language: Pick<Parler, "key" | "name">; to: Pick<Parler, "key" | "name"> | null }, ville: string): string =>
+  `Plus aucune ville ne parle ${laLangue(e.language)}. ${e.to ? `Elle vivait encore à ${ville}, où l'on parle désormais surtout ${laLangue(e.to)}.` : `Elle s'est éteinte avec ${ville}.`} Il en reste ce que les livres en gardent.`;
 
 // ——— La carte « Tes langues » ——————————————————————————————————————————————————
 

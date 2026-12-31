@@ -297,6 +297,10 @@ export type HistoryEvent =
   | { kind: "ruler_raised"; year: number; stateId: string; rulerOrdinal: number; siteId: string }
   /** V4-380 (`specs/societes.md` §1.10 bis) — la première langue d'une ville change, et ce qui a donné l'avantage à la nouvelle. */
   | { kind: "language_shift"; year: number; siteId: string; from: Parler; to: Parler; reason: RaisonDeLangue }
+  /** V4-381 — une langue naît : un pays coupé du foyer de la sienne (`apart`), ou un marché où deux langues se mêlent (`market`). `mothers` : la mère, ou les deux. */
+  | { kind: "language_born"; year: number; siteId: string; language: Parler; mothers: Parler[]; reason: "apart" | "market" }
+  /** V4-381 — plus aucune ville ne parle cette langue. `siteId` : sa dernière grande ville ; `to` : ce qu'on y parle, `null` si la ville est tombée. */
+  | { kind: "language_died"; year: number; siteId: string; language: Parler; to: Parler | null }
   | { kind: "labour_shift"; year: number; siteId: string; sector: Secteur; axis: "owner" | "bond" | "wage_setter" | "entry"; from: string; to: string; reason: CauseDuTravail }
   /** V4-217 — une crise de la drogue dans un État, écrite à sa fin ; `siteIds` : les villes touchées ; `endYear` `null` : elle dure encore. */
   | { kind: "drug_crisis"; year: number; endYear: number | null; stateId: string; siteIds: string[] }
@@ -433,6 +437,8 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   knowledge_recovered: 68,
   ruler_raised: 69,
   language_shift: 70,
+  language_born: 70,
+  language_died: 70,
   crackdown: 62,
   coming_to_light: 63,
   shadow_feud: 64,

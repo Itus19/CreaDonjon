@@ -145,6 +145,17 @@ describe("lire, apprendre une langue, et la carte (V4-345)", () => {
     expect((await dire(enVille(null, "marenque", MARENQUE, 100), "Je lis le livre ancien.", fiche())).faits.join()).toContain("charpente navale");
     expect(base.bourse).toBe(0);
   });
+  it("une langue morte ne se rend que là où la foi s'y récite encore, ou dans une école (V4-381)", async () => {
+    const livre = TRAITE();
+    base.sac = sac([{ ...livre, book: { ...livre.book!, language: { key: "c-morte", name: "Soumi", dead: 700 } } }]);
+    base.bourse = 100_000;
+    const avec = (cult: string) => zSettlementBlockData.parse({ ...PORT, history_present: { ...PORT.history_present, languages: { people: { key: "c-1", name: "Skips" }, cult: { key: cult, name: "x" } } } });
+    const ailleurs = await dire(enVille(null, "port", avec("c-1"), 100), "Je fais traduire le livre par un scribe.");
+    expect(ailleurs.faits.join()).toContain("Plus personne ne la parle");
+    expect(base.bourse).toBe(100_000);
+    const temple = await dire(enVille(null, "port", avec("c-morte"), 100), "Je fais traduire le livre par un scribe.");
+    expect(temple.faits.join()).toContain("traité de la charpente navale");
+  });
   it("on apprend la langue de son livre là où l'on lit, puis on le lit seul", async () => {
     base.sac = sac([TRAITE()]);
     const debut = await dire(enVille(null, "port", PORT, 100), "Je prends des leçons : je veux apprendre la langue du peuple de Skips.");
