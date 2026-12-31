@@ -96,6 +96,7 @@ export function languesDuPresent(state: WorldSimState, monde: MondeSim, world: A
     cults,
     scholarly,
     towns,
+    ...(l.lois && l.lois.length > 0 ? { laws: l.lois.map(([e, politique]): [string, number] => [state.states[e]!.id, politique]) } : {}),
     ...(ruines.size > 0 ? { ruins: [...ruines] } : {}),
   };
 }

@@ -8,7 +8,7 @@ import { CATALOGUE_DES_CORPS, nomDuCorps, PHRASE_DE_LA_FIN_D_UN_CORPS } from "..
 import { CATALOGUE_DES_PACTES, direLePacte, PHRASE_DE_LA_FIN, PHRASE_DU_PAIEMENT } from "../pactes";
 import { LOIS_DE_FAMILLE, type CauseDeBascule, type ConditionDeParente, type LoiDeFamille } from "../parente";
 import { phraseDeLaBascule, phraseDeParente } from "../../../i18n/parenteFr";
-import { phraseDeLaMort, phraseDeLaNaissance, phraseDuChangementDeLangue } from "../../../i18n/languesFr";
+import { phraseDeLaMort, phraseDeLaNaissance, phraseDeLaLoi, phraseDuChangementDeLangue, phraseDuRetour, TITRE_DE_LA_LOI_FR } from "../../../i18n/languesFr";
 import { PERTE_FR, PORTEUR_FR } from "../../../i18n/savoirsFr";
 import { CAUSE_DU_TRAVAIL_FR, phraseDeLaBasculeDuTravail, VISAGE_DU_GRIEF_FR } from "../../../i18n/travailFr";
 import { DECLENCHEUR_FR, direLInterdit, DOU_CELA_REVIENT, POURQUOI_AU_JOUR, TENANT_FR, TITRE_DE_LA_RAFLE, violenceVisait } from "../../../i18n/enversFr";
@@ -554,6 +554,29 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         kind: "society",
         title: `On change de langue à ${siteName.get(event.siteId) ?? event.siteId}`,
         summary: phraseDuChangementDeLangue(event),
+        visibility,
+        scope: "detail",
+      };
+    }
+    // V4-425 — la politique des langues d'un État change ; une langue interdite revient.
+    if (event.kind === "language_law") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: TITRE_DE_LA_LOI_FR[event.policy](nameOf(event.stateId)),
+        summary: phraseDeLaLoi(event),
+        visibility,
+        scope: "notable",
+      };
+    }
+    if (event.kind === "language_revived") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `Une langue interdite se reparle à ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: phraseDuRetour(event),
         visibility,
         scope: "detail",
       };

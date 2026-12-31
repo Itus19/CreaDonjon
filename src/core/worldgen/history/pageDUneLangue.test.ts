@@ -34,10 +34,15 @@ describe("la page d'une langue", () => {
     expect(p.villes.map((v) => langueIciFr(v.ici!))).toEqual(["première langue, sept personnes sur dix, langue du trône", "on ne l'y entend plus"]);
   });
   it("sa vie : les seules villes où il l'a entendue, la plus ancienne d'abord ; une langue jamais entendue n'est pas nommée", () => {
-    expect(page().vie.map((v) => "ville" in v ? [v.annee, v.ville, v.genre, v.autre?.key ?? null] : [])).toEqual([[640, "Ostral", "gagne", "c-vrelin"], [800, "Port-Gris", "perd", null]]);
+    expect(page().vie.map((v) => "autre" in v ? [v.annee, v.ville, v.genre, v.autre?.key ?? null] : [])).toEqual([[640, "Ostral", "gagne", "c-vrelin"], [800, "Port-Gris", "perd", null]]);
     const lignes = page().vie.map(ligneDeVieFr);
     expect(lignes[1]).toBe("On la quitte à Port-Gris, pour une autre langue. C'est la langue de qui gouverne.");
     expect(JSON.stringify(page())).not.toMatch(/Granois|Oubliés|c-grane|c-secret/);
+  });
+  it("interdite en public par la loi d'ici, puis revenue au grand jour (V4-425)", () => {
+    const p = page({ parVille: new Map<string, ParlersDeVille>([["p1", { people: vrien, court: granois, policy: "forbidden", shares: [10] }]]), frise: [{ id: "history:language_revived:820:s2:c-vrie", date: { year: 820 } as never, summary: "" }, { id: "history:language_revived:820:s3:c-vrie", date: { year: 820 } as never, summary: "" }] });
+    expect(langueIciFr(p.villes[0]!.ici!)).toMatch(/, interdite en public$/);
+    expect(p.vie.map(ligneDeVieFr)).toEqual(["Longtemps interdite à Port-Gris, elle s'y parle de nouveau au grand jour."]);
   });
   it("sa mère et ses filles, seulement si elles ont leur page", () => {
     expect(page().filles.map((l) => l.key)).toEqual(["c-vrelin"]);

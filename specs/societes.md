@@ -431,12 +431,12 @@ En jeu depuis V4-375 : `src/core/worldgen/parlers.ts` dit qui comprend qui, `src
 
 #### 1.10 bis Les langues vivent dans l'histoire (cran *nées du monde*, V4-380 et V4-381)
 
-Avant, une langue était son peuple, et rien ne bougeait en deux mille ans. On sépare les deux : **un peuple est une origine, une langue est ce qu'on parle à la maison**. Une ville conquise finit par parler la langue de qui la tient ; un peuple peut perdre la sienne.
+Avant, une langue était son peuple, et rien ne bougeait en deux mille ans. On sépare les deux : **un peuple est une origine, une langue est ce qu'on parle à la maison**. Une ville conquise peut finir par parler la langue de qui la tient, selon ce que ce pouvoir fait des langues (§1.10 septies) ; un peuple peut perdre la sienne.
 
 - **Ce qui est gardé** dans l'état de l'histoire : pour chaque ville, la part de ses gens dont chaque langue est celle du foyer (`parle[ville × langue]`) ; la liste des langues (au départ, une par peuple) ; le nombre de locuteurs de chacune juste avant le dernier pas ; la part de chaque peuple au dernier pas, sans laquelle rien ne dirait qui est arrivé depuis. Rien d'autre. Une ville morte garde ce qu'on y parlait à sa fin.
 - **Le pas** : tous les vingt ans (`PAS_DES_LANGUES`), jamais chaque année. C'est une couche de plus du pas annuel (`COUCHES`), placée après toutes celles qu'elle lit, qui ne tourne qu'au cran *nées du monde* ; aux deux autres crans l'histoire est identique à l'octet près.
 - **Qui arrive apporte sa langue** : la part d'un peuple qui grandit dans une ville y apporte la langue que ce peuple parle le plus dans le monde ; ce qui part s'en va au prorata.
-- **L'attrait d'une langue dans une ville** est une somme de cinq termes, tous lus sur des couches existantes : sa part chez les gens d'ici ; `cour` (c'est la langue la plus parlée dans la capitale de l'État qui tient la ville) ; `commerce` (la part du négoce de la ville fait avec des villes où elle est première, `sim/economie.ts`) ; `culte` (la part des fidèles dont c'est la langue de rite, V4-52) ; `école` (la ville a le savoir `writing`, tenu dans cette langue, §8.3). Poids maison : 1, 0,3, 0,2, 0,15, 0,15.
+- **L'attrait d'une langue dans une ville** est une somme de termes, tous lus sur des couches existantes (cinq ici, deux de plus au §1.10 septies) : sa part chez les gens d'ici ; `cour` (c'est la langue la plus parlée dans la capitale de l'État qui tient la ville) ; `commerce` (la part du négoce de la ville fait avec des villes où elle est première, `sim/economie.ts`) ; `culte` (la part des fidèles dont c'est la langue de rite, V4-52) ; `école` (la ville a le savoir `writing`, tenu dans cette langue, §8.3). Poids maison : 1, 0,3, 0,2, 0,15, 0,15.
 - **La bascule** : à chaque pas, une part des locuteurs de chaque autre langue (0,08, choix maison) passe à la langue de plus fort attrait. Un facteur borné de 0,5 à 2 la freine ou la presse, lu sur les valeurs de la ville (§1.3) : `openness` presse, `ancestors` et `concord` freinent ; le jugement de `foreign_tongue` presse vers la langue des gens d'ici. Sous un centième de la ville, une langue s'y éteint.
 - **La force d'une langue** se déduit, sans rien garder : ses locuteurs, plus les villes où elle est de cour, de commerce, de culte ou d'école. Quatre crans : `dominant` (première d'une région de commerce au moins et en hausse), `established`, `receding` (en baisse depuis le pas d'avant), `dead`. Hausse et baisse se lisent sur la part du monde qui la parle, à un centième près, pas sur le nombre de ses locuteurs : quand le monde se peuple, toutes les langues en gagnent.
 - **Le journal** reçoit trois faits, chacun avec sa cause (le terme d'attrait le plus fort) : `language_shift` (la première langue d'une ville change), `language_born`, `language_died`.
@@ -449,7 +449,7 @@ Avant, une langue était son peuple, et rien ne bougeait en deux mille ans. On s
 
 **Bornes.** Au plus deux fois le nombre de peuples de la carte, et soixante-quatre langues. Les noms de villes et de personnes ne changent pas : la langue de nommage d'un peuple (V4-37) reste la sienne. Quand les places manquent, les marchés passent d'abord (deux siècles à parts égales sont si rares qu'un pays coupé leur prendrait toujours la place), puis le pays le plus peuplé. Un réglage mis en cours de partie vaut à partir de l'année suivante : chaque peuple part alors de sa langue.
 
-**Ce que le banc doit dire** (invariants, sur dix graines d'Anteau, mille ans) : toute ville fondée a une première langue ; entre la moitié et le double de langues vivantes par rapport aux peuples ; au plus deux naissances par siècle ; au moins une langue `dominant` et une `receding` au présent. Coût visé : moins de 3 % du temps de l'histoire, moins de 10 ko au résumé.
+**Ce que le banc doit dire** (invariants, sur dix graines d'Anteau, mille ans) : toute ville fondée a une première langue ; entre la moitié et le double de langues vivantes par rapport aux peuples ; au plus deux naissances par siècle ; au moins une langue `dominant` et une `receding` au présent. Coût visé : moins de 3 % du temps de l'histoire (4,4 % mesurés depuis V4-425, soit environ 90 ms), moins de 10 ko au résumé.
 
 Sources : le poids de la cour, du négoce, du rite et de l'école dans le recul d'une langue est le constat courant de la sociolinguistique (le modèle d'Abrams et Strogatz, 2003, en donne la forme la plus simple : on passe à la langue qui a le plus de locuteurs et de prestige ; cité de mémoire, à relire avant de régler). Les poids, le pas, les trois siècles et les deux siècles sont **à nous**.
 
@@ -489,6 +489,29 @@ Sources : le poids de la cour, du négoce, du rite et de l'école dans le recul 
 - Au réglage des règles, la page dit l'espèce d'où vient la langue, et n'a pas d'histoire. Au réglage simple, aucune page.
 - **La page d'une ville** dit les langues qu'on y a entendues, avec la part de chacune en dixièmes, dite en mots.
 - **En jeu depuis V4-382** : `src/core/worldgen/history/pageDUneLangue.ts`, `src/server/services/pagesDesLangues.ts`.
+
+#### 1.10 septies Le pouvoir, la résistance et le rayonnement (cran *nées du monde*, V4-425)
+
+Demandé par l'auteur le 31 décembre 2026 : conquérir une ville ne suffit pas à en changer la langue. Cela dépend de l'approche du conquérant, de ce que les gens en font, et de l'éclat des langues au-delà des frontières. Code : `sim/politiqueDesLangues.ts`, lu par la couche des langues, au même pas de vingt ans et sans dé.
+
+**L'approche de qui gouverne.** Dès qu'un vingtième de ses gens parle autre chose que sa cour, un État a une politique des langues, relue à chaque pas sur sa capitale :
+
+| Politique | Ce que dit la loi | Poids de la cour |
+|---|---|---|
+| `recognized` | chacun plaide, paie et enseigne dans sa langue | × 0,3 |
+| `tolerated` (le défaut, non gardé) | rien | × 1 |
+| `official` | lois, contrats et impôts dans la seule langue de la cour | × 2 |
+| `forbidden` | rien d'autre en public, à l'école ni par écrit | × 2,7 |
+
+L'envie d'une seule langue = poigne (§2.5) + 0,4 × `law` − 0,7 × `openness` − 0,3 × `concord` ± 0,25 (un tribunal ou des lois d'exception ; la paix des cultes) − ce que coûte le nombre : on n'impose pas sa langue à plus de gens que les siens, à moins de les tenir. Seuils : 0,2, 0,6, 0,95, avec 0,08 de tenue pour qu'une loi ne suive pas chaque frémissement. Le journal dit chaque changement (`language_law`).
+
+**La résistance.** Interdite, une langue n'a plus pour elle ni négoce, ni école, ni éclat ; il lui reste la maison et le temple. Un noyau de fidèles ne change pas de langue : un cinquième de la ville, de 5 à 50 % selon ce qu'on y tient aux ancêtres (`ancestors`) et à la famille (`kinship`) ; faute d'école et d'écrit, il s'amenuise en quatre siècles. Quand le pouvoir change ou que la loi tombe, une langue cachée soixante ans au moins **revient** au grand jour (`language_revived`) et garde un siècle d'élan (0,3 d'attrait).
+
+**Le rayonnement.** L'éclat d'une langue est la moyenne de trois parts, chacune rapportée à celle de la langue qui en a le plus : le négoce, les écoles, les fidèles. Il pèse jusqu'à 0,3 là où quelqu'un l'apporte, et compte aussi pour la langue des gens d'ici, qui en résiste mieux. Une langue qui a pour elle 0,4 d'attrait sans compter ses locuteurs (la cour, le négoce, le rite, l'école, l'éclat) gagne deux centièmes de la ville à chaque pas : une élite l'apprend, un cinquième des gens au plus tant qu'elle n'est pas la plus forte. Elle entre donc sans conquête ; et un conquérant peut prendre la langue des vaincus.
+
+**En jeu.** La page de la ville porte la politique (`languages.policy`). Sous l'interdit, tout le monde parle celle de la cour en public ; la langue des gens d'ici devient ce qui se dit à voix basse : la parler vaut un cran de confiance, comme la langue des siens au cran des règles (§1.10 ter). Langue officielle : chacun l'entend à demi. À l'arrivée, un fait dit la loi.
+
+Tous les nombres sont des choix maison. Aucune autre couche ne lit les langues : un interdit ne nourrit pas encore les révoltes.
 
 Qui contrôle la parole, ce qu'on a le droit de dire et l'écrit appartiennent à V4-287 et V4-284 : cette section ne pose que la compréhension.
 
