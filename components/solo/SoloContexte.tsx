@@ -40,7 +40,7 @@ import type { JaugesBande } from "@/lib/ui/solo";
  * - V3.2-214 — `sceneOuverte` : le bouton « Scène » du bandeau (rendu par la
  *   page serveur) ouvre le changement de scène, que le Jeu affiche.
  */
-export type OngletMonde = "wiki" | "quetes" | "presents" | "regles" | "changements" | "carte" | "notes" | "reglages" | "combat" | "reputation";
+export type OngletMonde = "wiki" | "quetes" | "presents" | "regles" | "changements" | "carte" | "notes" | "reglages" | "combat" | "reputation" | "charges";
 
 interface SoloContexteValeur {
   replie: boolean;

@@ -3076,6 +3076,8 @@ Il faut 4 voix sur 7 · acquises : 3 · la guilde peut bloquer
 
 Chaque chiffre affiché sort du compte du moteur ; l'écran ne calcule rien. Une mécanique prend l'une des sept formes de `specs/grammaire-des-mecaniques.md`. Le MJ humain a le même écran en lecture pour suivre ce que décident les PNJ au pouvoir, et peut donner ou retirer une fonction à la main.
 
+**Précisions (V4-299).** `src/core/fonctions/charges.ts`, `services/charges.ts`, `VoletCharges.tsx`. Le solde montré est celui de la saison en cours si rien n'arrive, et non de la dernière, qui n'est pas gardée ; il se fait sans incident et sur une autre graine que la vraie, pour ne rien annoncer. Un seul écran sert les sept genres. Ce qui s'offre (à vendre, embaucher, briguer) reste dans « Ta réputation ».
+
 ### 12.16 Deux exemples, de bout en bout
 
 **Posséder.** À Brumeval, ville `merchant`, les murs sont aux maisons (`houses`) et se vendent. Le personnage, reçu habitant après un an, achète une maison du quartier du marché : quinze ans de loyer. Il y loge (son train de vie baisse du loyer), puis la loue à Odile en partant. Il la confie à Maëre, consigne `hold`. Deux saisons plus tard, la disette : Odile ne paie plus. Maëre, loyale, attend une saison puis écrit. Au retour, le compte dit : deux loyers perçus, un dû, l'entretien payé. Le personnage remet la dette ; Odile s'en souvient. S'il meurt au loin, la maison va, selon la coutume de Brumeval (`partition`), à sa relève et à son conjoint, par parts.

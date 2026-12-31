@@ -1,18 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import CarteAGestes from "@/components/solo/CarteAGestes";
 import TonLogis from "@/components/solo/TonLogis";
 import type { LigneDeBruit } from "@/src/i18n/bruitsFr";
 import type { LigneDeLangue } from "@/src/i18n/languesFr";
 import type { LigneDeCoutume } from "@/src/i18n/coutumesFr";
+import { useLectureDuVolet } from "@/components/solo/useLectureDuVolet";
 import OngletGuilde from "@/components/solo/OngletGuilde";
 import Tabs, { TabPanel } from "@/components/shared/Tabs";
 import type { VueDeLaGuilde } from "@/src/i18n/guildeFr";
 import type { LigneDeBien } from "@/src/i18n/biensFr";
 import type { LigneDEmploi } from "@/src/i18n/emploiFr";
-import type { LigneDeDelegation } from "@/src/i18n/delegationFr";
 import type { LigneDeGouvernement } from "@/src/i18n/gouvernementFr";
 import type { LigneDeCredit } from "@/src/i18n/creditFr";
 import type { LigneDeDevoir } from "@/src/i18n/devoirsFr";
@@ -44,15 +44,13 @@ type TaReputation = {
   langues: LigneDeLangue[];
   /** V4-355 : `null` dans un monde sans guilde : le volet reste d'un seul tenant. */
   guilde: VueDeLaGuilde | null;
+  /** V4-299 : ce qui se vend, les postes à pourvoir, les charges à briguer ; ce qu'il tient est dans « Mes charges ». */
   biens: LigneDeBien[];
   gens: LigneDEmploi[];
-  confies: LigneDeDelegation[];
   gouverne: LigneDeGouvernement[];
   credit: LigneDeCredit[];
   tenue: LigneDeCoutume[];
 };
-
-type Etat = { statut: "chargement" } | { statut: "erreur" } | { statut: "pret"; donnees: TaReputation };
 
 /**
  * V3.2-169 — Le volet « Ta réputation » du solo : par ville, la renommée en
@@ -69,7 +67,6 @@ export default function VoletReputation({ campaignId }: { campaignId: string }) 
   const tDevoirs = useTranslations("solo.devoirs");
   const tTenue = useTranslations("solo.tenue");
   const tBiens = useTranslations("solo.biens");
-  const tConfies = useTranslations("solo.confies");
   const tGouverne = useTranslations("solo.gouverne");
   const tGens = useTranslations("solo.gens");
   const tCredit = useTranslations("solo.credit");
@@ -79,29 +76,12 @@ export default function VoletReputation({ campaignId }: { campaignId: string }) 
   const tBruits = useTranslations("solo.bruits");
   const tLangues = useTranslations("solo.langues");
   const [onglet, setOnglet] = useState<"parle" | "guilde">("parle");
-  const [etat, setEtat] = useState<Etat>({ statut: "chargement" });
-
-  useEffect(() => {
-    let annule = false;
-    fetch(`/api/campaigns/${campaignId}/solo/reputation`)
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`Réponse ${res.status}`);
-        const donnees = (await res.json()) as TaReputation;
-        if (!annule) setEtat({ statut: "pret", donnees });
-      })
-      .catch((erreur: unknown) => {
-        console.error("Volet Réputation illisible", erreur);
-        if (!annule) setEtat({ statut: "erreur" });
-      });
-    return () => {
-      annule = true;
-    };
-  }, [campaignId]);
+  const etat = useLectureDuVolet<TaReputation>(`/api/campaigns/${campaignId}/solo/reputation`);
 
   if (etat.statut === "chargement") return <p className="text-sm text-ink-muted">{t("chargement")}</p>;
   if (etat.statut === "erreur") return <p className="text-sm text-ink-muted">{t("erreur")}</p>;
-  const { villes, tenue, biens, gens, confies, gouverne, credit, devoirs, travail, maison, logis, milieux, guilde, savoir, bruits, langues } = etat.donnees;
-  const rien = villes.length === 0 && tenue.length === 0 && biens.length === 0 && gens.length === 0 && confies.length === 0 && gouverne.length === 0 && credit.length === 0 && devoirs.length === 0 && travail.length === 0 && savoir.length === 0 && maison.length === 0 && !logis && milieux.length === 0 && bruits.length === 0 && langues.length === 0;
+  const { villes, tenue, biens, gens, gouverne, credit, devoirs, travail, maison, logis, milieux, guilde, savoir, bruits, langues } = etat.donnees;
+  const rien = villes.length === 0 && tenue.length === 0 && biens.length === 0 && gens.length === 0 && gouverne.length === 0 && credit.length === 0 && devoirs.length === 0 && travail.length === 0 && savoir.length === 0 && maison.length === 0 && !logis && milieux.length === 0 && bruits.length === 0 && langues.length === 0;
   const parle = rien ? (
     <p className="text-sm text-ink-muted">{t("vide")}</p>
   ) : (
@@ -113,7 +93,6 @@ export default function VoletReputation({ campaignId }: { campaignId: string }) 
       <CarteAGestes titre={tLangues("titre")} lignes={langues} geste={(c) => tLangues(`gestes.${c}`)} />
       <CarteAGestes titre={tBiens("titre")} lignes={biens} geste={(c) => tBiens(`gestes.${c}`)} />
       <CarteAGestes titre={tGens("titre")} lignes={gens} geste={(c) => tGens(`gestes.${c}`)} />
-      <CarteAGestes titre={tConfies("titre")} lignes={confies} geste={(c) => tConfies(`gestes.${c}`)} />
       <CarteAGestes titre={tGouverne("titre")} lignes={gouverne} geste={(c) => tGouverne(`gestes.${c}`)} />
       <CarteAGestes titre={tCredit("titre")} lignes={credit} geste={(c) => tCredit(`gestes.${c}`)} />
       <CarteAGestes titre={tMaison("titre")} lignes={maison} geste={(c) => tMaison(`gestes.${c}`)} />

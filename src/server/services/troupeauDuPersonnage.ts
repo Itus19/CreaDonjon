@@ -161,10 +161,10 @@ export async function lireTesTroupeaux(supabase: TypedClient, p: { campaignId: s
   const siens = tenuesAccordees(scene, pc, 0).filter((t) => t.fonction.objet === "herd" && !t.usurpee);
   const ailleurs = siens.filter((t) => t.troupeau && t.fonction.cityId !== ici?.cityId);
   const noms = ailleurs.length > 0 ? await listEntitiesByIds(supabase, [...new Set(ailleurs.map((t) => t.fonction.cityId))]) : [];
-  const auLoin = ailleurs.map((t): LigneDeBien => ({ ville: noms.find((n) => n.id === t.fonction.cityId)?.name ?? "Quelque part", texte: texteDuTroupeau(t, t.troupeau!), gestes: [] }));
+  const auLoin = ailleurs.map((t): LigneDeBien => ({ id: t.fonction.id, ville: noms.find((n) => n.id === t.fonction.cityId)?.name ?? "Quelque part", texte: texteDuTroupeau(t, t.troupeau!), gestes: [] }));
   if (!ici) return auLoin;
   const dIci = troupeauxDIci(siens, ici.cityId).map((t) => avecSesBetes(t, ici.ville));
-  const lignes = dIci.map((t): LigneDeBien => ({ texte: texteDuTroupeau(t, t.troupeau!), gestes: gestesDuTroupeau(t).map((cle) => ({ cle, phrase: phraseDeTroupeau(cle, t.troupeau!, LOT[t.troupeau!.espece]) })) }));
+  const lignes = dIci.map((t): LigneDeBien => ({ id: t.fonction.id, texte: texteDuTroupeau(t, t.troupeau!), gestes: gestesDuTroupeau(t).map((cle) => ({ cle, phrase: phraseDeTroupeau(cle, t.troupeau!, LOT[t.troupeau!.espece]) })) }));
   const [bourse, pays, manque] = await Promise.all([
     lireLaBourse(supabase, { campaignId: p.campaignId, pcEntityId: pc }),
     getCalendar(supabase, qui.worldId).then((c) => paysDeLaScene(supabase, qui.worldId, scene, c)),

@@ -6,7 +6,6 @@ import type { Locale } from "@/src/i18n/request";
 import { lireTaTenue } from "@/src/server/services/coutumes";
 import { lireTesTroupeaux } from "@/src/server/services/troupeauDuPersonnage";
 import { lireCeQueTuPossedes } from "@/src/server/services/biens";
-import { lireCeQueTuConfies } from "@/src/server/services/delegation";
 import { lireCeQueTuGouvernes } from "@/src/server/services/gouverner";
 import { lireCeQueTuDois } from "@/src/server/services/credit";
 import { lireTesGens } from "@/src/server/services/emploi";
@@ -53,9 +52,10 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   // V4-294 : ses murs, sa terre, ses parts, et ce qui se vend ici dans ses moyens.
   // V4-385 : ses troupeaux, dans la même liste que ses murs, et ceux qui se vendent ici.
   // V4-296 : les gens qu'il emploie, et ses établis vides.
-  // V4-297 : ce qu'il a confié à quelqu'un, et ce que personne ne garde ; jamais ce qui manque sans qu'il le sache (règle 5).
+  // V4-299 : ce qu'il tient déjà va dans « Mes charges » ; restent ici ce qui se vend, les postes à pourvoir et les charges à briguer.
   // V4-298 : la charge qu'il tient ou brigue ici, ses lois et ce qu'on en pense ; vide dans un monde simple.
   const locale = (await getLocale()) as Locale;
-  const [tenue, murs, betes, gens, confies, gouverne, credit, devoirs, travail, maison, logis, milieux, guilde, savoir, bruits, langues] = await Promise.all([lireTaTenue(supabase, qui), lireCeQueTuPossedes(supabase, qui), lireTesTroupeaux(supabase, qui), lireTesGens(supabase, qui), lireCeQueTuConfies(supabase, qui), lireCeQueTuGouvernes(supabase, qui), lireCeQueTuDois(supabase, qui), lireTesDevoirs(supabase, qui), lireTonTravail(supabase, { ...qui, locale }), lireTaMaison(supabase, qui), lireTonLogis(supabase, qui), lireTesMilieux(supabase, qui), lireTaGuilde(supabase, qui), lireTonSavoir(supabase, { ...qui, locale }), lireTesBruits(supabase, qui), lireTesLangues(supabase, qui)]);
-  return NextResponse.json({ ...lu, tenue, biens: [...murs, ...betes], gens, confies, gouverne, credit, devoirs, travail, maison, logis, milieux, guilde, savoir, bruits, langues }, { status: 200 });
+  const [tenue, murs, betes, gens, gouverne, credit, devoirs, travail, maison, logis, milieux, guilde, savoir, bruits, langues] = await Promise.all([lireTaTenue(supabase, qui), lireCeQueTuPossedes(supabase, qui), lireTesTroupeaux(supabase, qui), lireTesGens(supabase, qui), lireCeQueTuGouvernes(supabase, qui), lireCeQueTuDois(supabase, qui), lireTesDevoirs(supabase, qui), lireTonTravail(supabase, { ...qui, locale }), lireTaMaison(supabase, qui), lireTonLogis(supabase, qui), lireTesMilieux(supabase, qui), lireTaGuilde(supabase, qui), lireTonSavoir(supabase, { ...qui, locale }), lireTesBruits(supabase, qui), lireTesLangues(supabase, qui)]);
+  const offres = <L extends { id?: string }>(lignes: L[]): L[] => lignes.filter((l) => l.id === undefined);
+  return NextResponse.json({ ...lu, tenue, biens: offres([...murs, ...betes]), gens: offres(gens), gouverne: offres(gouverne), credit, devoirs, travail, maison, logis, milieux, guilde, savoir, bruits, langues }, { status: 200 });
 }

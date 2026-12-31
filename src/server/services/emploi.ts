@@ -167,7 +167,7 @@ export async function lireTesGens(supabase: TypedClient, p: { campaignId: string
   const equipes = tenues.filter((t) => t.employes);
   const ailleurs = equipes.filter((t) => t.fonction.cityId !== ici?.cityId);
   const noms = ailleurs.length > 0 ? await listEntitiesByIds(supabase, ailleurs.map((t) => t.fonction.cityId)) : [];
-  const auLoin = ailleurs.map((t): LigneDEmploi => ({ ville: noms.find((n) => n.id === t.fonction.cityId)?.name ?? "Quelque part", texte: t.employes!.map((e) => e.nom).join(", ") + ".", gestes: [] }));
+  const auLoin = ailleurs.map((t): LigneDEmploi => ({ id: t.fonction.id, ville: noms.find((n) => n.id === t.fonction.cityId)?.name ?? "Quelque part", texte: t.employes!.map((e) => e.nom).join(", ") + ".", gestes: [] }));
   if (!ici) return auLoin;
 
   const equipe = equipeIci(tenues, ici.cityId);
@@ -181,8 +181,8 @@ export async function lireTesGens(supabase: TypedClient, p: { campaignId: string
   const reglages = (["augmenter", "baisser", "menager", "presser"] as const).filter((g) => equipe && reglerLEquipe(equipe, g));
   const gestes: Exclude<GesteDEmploi, "renvoyer">[] = [...(equipe?.employes?.some((e) => e.demande) ? ["accorder" as const] : []), ...(permis ? ["embaucher" as const] : []), ...reglages];
   return [
-    { texte: texteDeLEquipe(n, { gages: cranDe(f, "wages"), rythme: cranDe(f, "conditions"), parSaison: gagesDUneSaison(f, ici.v), libres }), gestes: gestes.map((cle) => ({ cle, phrase: PHRASE_DEMPLOI[cle] })) },
-    ...(equipe?.employes ?? []).map((e): LigneDEmploi => ({ texte: texteDeLEmploye(e), gestes: [{ cle: "renvoyer", phrase: phraseDeRenvoi(e.nom) }] })),
+    { ...(equipe ? { id: equipe.fonction.id } : {}), texte: texteDeLEquipe(n, { gages: cranDe(f, "wages"), rythme: cranDe(f, "conditions"), parSaison: gagesDUneSaison(f, ici.v), libres }), gestes: gestes.map((cle) => ({ cle, phrase: PHRASE_DEMPLOI[cle] })) },
+    ...(equipe?.employes ?? []).map((e): LigneDEmploi => ({ id: equipe!.fonction.id, texte: texteDeLEmploye(e), gestes: [{ cle: "renvoyer", phrase: phraseDeRenvoi(e.nom) }] })),
     ...auLoin,
   ];
 }

@@ -33,6 +33,8 @@ export const ICONES_MONDE: Record<OngletMonde, ReactNode> = {
   combat: <path d="M4 4l10 10m-2.5 1.5 3-3M14 14l2 2m0 0 2.5 2.5M16 16l-1.5 1.5M20 4 10 14m2.5 1.5-3-3M10 14l-2 2m0 0-2.5 2.5M8 16l1.5 1.5" />,
   // V3.2-169 : un porte-voix (ce qu'on dit de toi).
   reputation: <path d="M4 10v4h3l7 4V6L7 10H4Zm13 0a3 3 0 0 1 0 4m2-6a6 6 0 0 1 0 8" />,
+  // V4-299 : un trousseau, une clé et son anneau (ce que le personnage tient).
+  charges: <path d="M8 13a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm3.2-1.3L20 20.5m-3-3 2-2m-4.5-.5 2-2" />,
 };
 
 const ORDRE: OngletMonde[] = ["wiki", "quetes", "presents", "carte", "regles", "changements"];
