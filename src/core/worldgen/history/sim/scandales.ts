@@ -168,11 +168,31 @@ function juger(monde: MondeSim, i: number, peuple: number, out: Uint8Array, debu
 }
 
 /**
+ * V4-233 — ce que chaque ville punit et ce qu'elle admet, un bit par pratique
+ * (`MOTS` nombres de 32 bits par ville) : compter un scandale entre deux villes
+ * est un « et » par mot, au lieu d'une comparaison par pratique.
+ */
+const MOTS = Math.ceil(P / 32);
+interface JugementsLus {
+  juges: Uint8Array;
+  annee: Float64Array;
+  punis: Int32Array;
+  admis: Int32Array;
+}
+
+/** Le nombre de bits à 1. */
+function bits(x: number): number {
+  let v = x - ((x >>> 1) & 0x55555555);
+  v = (v & 0x33333333) + ((v >>> 2) & 0x33333333);
+  return Math.imul((v + (v >>> 4)) & 0x0f0f0f0f, 0x01010101) >>> 24;
+}
+
+/**
  * Les jugements de l'année, par ville : un tableau plat (rangs de `CRANS`,
  * dans l'ordre de `JUGEES`) et l'année où chaque ville a été jugée. Hors de
  * l'état : l'instantané n'en garde rien.
  */
-const DE_L_ANNEE = new WeakMap<WorldSimState, { juges: Uint8Array; annee: Float64Array }>();
+const DE_L_ANNEE = new WeakMap<WorldSimState, JugementsLus>();
 
 /** Les jugements d'une ville servent tant d'années : les valeurs nouvelles ne bougent que tous les dix ans (§1.15). */
 export const PAS_DES_JUGEMENTS = 10;
@@ -185,25 +205,36 @@ export const PAS_DES_JUGEMENTS = 10;
  * par an), d'où un écart au plus d'un cran sur une pratique. C'est le prix de
  * la tenue au budget : juger chaque année coûtait 1,8 s de plus sur Anteau.
  */
-function tableauDeLAnnee(state: WorldSimState, monde: MondeSim, i: number, year: number): Uint8Array {
+function lusDeLAnnee(state: WorldSimState, monde: MondeSim, i: number, year: number): JugementsLus {
   const n = monde.siteIds.length;
   const decennie = Math.floor(year / PAS_DES_JUGEMENTS);
   let cache = DE_L_ANNEE.get(state);
   if (!cache || cache.annee.length !== n) {
-    cache = { juges: new Uint8Array(n * P), annee: new Float64Array(n).fill(Number.NaN) };
+    cache = { juges: new Uint8Array(n * P), annee: new Float64Array(n).fill(Number.NaN), punis: new Int32Array(n * MOTS), admis: new Int32Array(n * MOTS) };
     DE_L_ANNEE.set(state, cache);
   }
-  if (cache.annee[i] === decennie) return cache.juges;
+  if (cache.annee[i] === decennie) return cache;
   cache.annee[i] = decennie;
   lire(state, i);
   lireLaVerite(state, monde, i);
   juger(monde, i, monde.peuple[i]!, cache.juges, i * P);
-  return cache.juges;
+  for (let m = 0; m < MOTS; m++) {
+    let punis = 0;
+    let admis = 0;
+    for (let k = m * 32; k < Math.min(P, m * 32 + 32); k++) {
+      const rang = cache.juges[i * P + k]!;
+      if (rang >= RANG_PUNI) punis |= 1 << (k & 31);
+      if (rang <= RANG_ADMIS) admis |= 1 << (k & 31);
+    }
+    cache.punis[i * MOTS + m] = punis;
+    cache.admis[i * MOTS + m] = admis;
+  }
+  return cache;
 }
 
 /** Les jugements de la ville `i` cette année (une vue sur le tableau de l'année, à lire aussitôt). */
 export function jugementsDeLAnnee(state: WorldSimState, monde: MondeSim, i: number, year: number): Uint8Array {
-  return tableauDeLAnnee(state, monde, i, year).subarray(i * JUGEES.length, (i + 1) * JUGEES.length);
+  return lusDeLAnnee(state, monde, i, year).juges.subarray(i * JUGEES.length, (i + 1) * JUGEES.length);
 }
 
 /**
@@ -249,11 +280,10 @@ export function pratiquesDuScandale(a: Uint8Array, b: Uint8Array): Pratique[] {
 /** Le scandale de la ville `i` devant la ville `j` cette année (0 sans valeurs nouvelles : un monde plus ancien, ou la couche coupée). */
 export function scandaleEntreVilles(state: WorldSimState, monde: MondeSim, i: number, j: number, year: number): number {
   if (!state.moeurs?.valeurs || i < 0 || j < 0) return 0;
-  tableauDeLAnnee(state, monde, i, year);
-  const t = tableauDeLAnnee(state, monde, j, year);
-  const P = JUGEES.length;
+  lusDeLAnnee(state, monde, i, year);
+  const { punis, admis } = lusDeLAnnee(state, monde, j, year);
   let n = 0;
-  for (let k = 0; k < P; k++) if (t[i * P + k]! >= RANG_PUNI && t[j * P + k]! <= RANG_ADMIS) n += 1;
+  for (let m = 0; m < MOTS; m++) n += bits(punis[i * MOTS + m]! & admis[j * MOTS + m]!);
   return n;
 }
 

@@ -495,9 +495,11 @@ function stepValeurs(state: WorldSimState, m: MoeursSim, year: number, monde: Mo
   const h = PAS_DES_VALEURS;
   const bruit = (cle: number, k: number) => (tirage(graine, cle, k) + tirage(graine, cle, k + 1) - 1) * Math.sqrt(6);
   for (let g = 0; g < monde.regionIds.length; g++) for (let a = 0; a < V; a++) t.courantValeurs[g * V + a] = COURANT * bruit(1_000_000 + g, 2 * a);
-  const foiDe = (i: number) => (!state.sites[i].founded ? -2 : r ? religionPremiere(r, i) : -1);
+  // Relevée une fois par ville : chaque voisine la relisait (V4-233). `stepMoeurs` la relève de nouveau après.
+  const fois = t.foi;
+  for (let i = 0; i < n; i++) fois[i] = !state.sites[i].founded ? -2 : r ? religionPremiere(r, i) : -1;
   for (let i = 0; i < n; i++) {
-    const foi = foiDe(i);
+    const foi = fois[i];
     if (foi === -2) continue;
     const d = t.deltaValeurs;
     d.fill(0);
@@ -510,7 +512,7 @@ function stepValeurs(state: WorldSimState, m: MoeursSim, year: number, monde: Mo
       const f = maitre[j] ?? -1;
       const poids = (t.proximite[i][q] * pop[j]) / (pop[i] + pop[j] + 1);
       const craint = e >= 0 && f >= 0 && e !== f && relation[e][f] < CRAINTE;
-      const pas = craint ? -RAIDISSEMENT * poids : CONTACT * poids * passage * (foi >= 0 && foiDe(j) === foi ? MEME_FOI : 1);
+      const pas = craint ? -RAIDISSEMENT * poids : CONTACT * poids * passage * (foi >= 0 && fois[j] === foi ? MEME_FOI : 1);
       for (let a = 0; a < V; a++) d[a] += pas * (w[j * V + a] - w[i * V + a]);
     }
     const siege = e >= 0 ? state.states[e] : undefined;

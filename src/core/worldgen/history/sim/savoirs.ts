@@ -16,22 +16,31 @@ import { forceDe } from "./societe";
 
 const BANNIE = CLES_DE_TRACES.indexOf("magic_ban");
 
+/** Les ressources d'une ville, par masque : la carte n'en a que quelques combinaisons, un ensemble chacune suffit (V4-233). */
+const ENSEMBLES = new Map<number, ReadonlySet<Ressource>>();
+function ressourcesDuMasque(bits: number): ReadonlySet<Ressource> {
+  let e = ENSEMBLES.get(bits);
+  if (e === undefined) ENSEMBLES.set(bits, (e = new Set<Ressource>(RESSOURCES.filter((_, r) => (bits & (1 << r)) !== 0))));
+  return e;
+}
+const AUCUN_SAVOIR: ReadonlySet<string> = new Set();
+
+/** Ce que la ville `i` réunit pour le savoir `s` ; ses autres savoirs ne sont relevés que si `s` en demande. */
 export function villeDuSavoirDe(state: WorldSimState, monde: MondeSim, i: number, s: Savoir): VilleDuSavoir {
   const traces = state.reponses?.traces[i] ?? [];
-  const bits = monde.ressources[i] ?? 0;
-  const ressources = new Set<Ressource>(RESSOURCES.filter((_, r) => (bits & (1 << r)) !== 0));
   const pop = state.population.pop[i]!;
   const port = monde.port[i] === 1;
   const e = state.politique.maitre[i] ?? -1;
   let villesDeLEtat = 1;
   // Compter les villes d'un État coûte : seulement pour le savoir qui le demande.
-  if (exigencesDe(s).deuxVilles && e >= 0) {
+  const exige = exigencesDe(s);
+  if (exige.deuxVilles && e >= 0) {
     villesDeLEtat = 0;
     for (let j = 0; j < state.politique.maitre.length; j++) if (state.politique.maitre[j] === e && state.sites[j]!.founded) villesDeLEtat++;
   }
   return {
     population: pop,
-    ressources,
+    ressources: ressourcesDuMasque(monde.ressources[i] ?? 0),
     champs: (monde.fertilite[i] ?? 0) >= CHAMPS_MINIMUM,
     eau: monde.riviere[i] === 1,
     port,
@@ -40,6 +49,6 @@ export function villeDuSavoirDe(state: WorldSimState, monde: MondeSim, i: number
     magieInterdite: traces.some((x) => x[0] === BANNIE),
     commerce: pop >= COMMERCE_MINIMUM || port,
     villesDeLEtat,
-    savoirs: new Set(traces.map((x) => CLES_DE_TRACES[x[0]]!)),
+    savoirs: exige.savoirs ? new Set(traces.map((x) => CLES_DE_TRACES[x[0]]!)) : AUCUN_SAVOIR,
   };
 }

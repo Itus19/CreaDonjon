@@ -130,8 +130,12 @@ function relireFacteurs(r: ReponsesSim, i: number): void {
   const base = i * PAR_VILLE;
   for (let q = 0; q < NF; q++) facteurs[base + q] = 1;
   let stabilite = 0;
-  for (const [trace, force] of liste) {
-    for (const [q, ecart] of CHANGES[trace]) facteurs[base + q] *= 1 + ecart * force;
+  // Relu pour chaque ville tous les cinq ans : par indice, sans défaire chaque trace ni chaque effet (V4-233).
+  for (let k = 0; k < liste.length; k++) {
+    const trace = liste[k][0];
+    const force = liste[k][1];
+    const change = CHANGES[trace];
+    for (let q = 0; q < change.length; q++) facteurs[base + change[q][0]] *= 1 + change[q][1] * force;
     stabilite += STABILITE[trace] * force;
   }
   facteurs[base + NF] = stabilite;
@@ -659,13 +663,13 @@ function transmettre(state: WorldSimState, monde: MondeSim, t: TravailReponses, 
   const offertes = r.traces[i];
   const x = offertes[Math.floor(lequel * offertes.length)];
   if (x === undefined || x[1] < 0.4 || INTIME[x[0]]) return;
-  // V4-343 : l'art des navires n'entre pas dans une ville sans port.
-  if (monde.savoirs === "alive" && SAVOIR[x[0]] && !admiseIci(state, monde, j)(CLES_DE_TRACES[x[0]]!)) return;
   // Un usage contraire à l'un des siens, bien vivant, ne prend pas.
   for (const y of r.traces[j]) if (y[0] === x[0] || (EXCLUES[x[0]][y[0]] === 1 && y[1] >= x[1])) return;
   let gout = 1;
   if (state.moeurs) for (let a = 0; a < NB_AXES; a++) gout *= borner(1 + MOEURS[x[0]][a] * state.moeurs.villes[j * NB_AXES + a], 0.1, 2);
   if (u >= chance * gout) return;
+  // V4-343 : l'art des navires n'entre pas dans une ville sans port. Rien n'est tiré ici : demandé en dernier, car il coûte (V4-233).
+  if (monde.savoirs === "alive" && SAVOIR[x[0]] && !admiseIci(state, monde, j)(CLES_DE_TRACES[x[0]]!)) return;
   // V4-344 (§8.4) : le voisinage ne porte que ce que tout le monde ou un métier sait, et le métier à demi-chance ; l'exil porte tout.
   // Lu après le tirage : qui tient le savoir ne se demande que s'il allait passer.
   if (t.detenteur && SAVOIR[x[0]] && par === undefined) {
@@ -675,6 +679,15 @@ function transmettre(state: WorldSimState, monde: MondeSim, t: TravailReponses, 
   poser(state, j, x[0], 0.6 * x[1] + 0.2, year, x[3], 1);
   if (par && t.detenteur && SAVOIR[x[0]] && r.traces[j].some((y) => y[0] === x[0]))
     par.emit({ kind: "knowledge_passed", year, knowledge: CLES_DE_TRACES[x[0]] as Savoir, fromSiteId: monde.siteIds[i], siteId: monde.siteIds[j], carrier: par.porteur }, { kind: "savoir", because: [...par.because] });
+}
+
+/** Une trace pousse les axes d'une ville, bornés de −1 à 1. */
+function pousser(axes: number[], base: number, poussees: readonly (readonly [number, number])[], force: number): void {
+  for (let q = 0; q < poussees.length; q++) {
+    const a = base + poussees[q][0];
+    const v = axes[a] + poussees[q][1] * force;
+    axes[a] = v < -1 ? -1 : v > 1 ? 1 : v;
+  }
 }
 
 function vieillir(state: WorldSimState, year: number, graine: number, monde: MondeSim, t: TravailReponses, emit: Emit): void {
@@ -693,13 +706,14 @@ function vieillir(state: WorldSimState, year: number, graine: number, monde: Mon
     const oubli = effetDesInstitutions(state, i, "savoirs") * oubliDesSavoirs(state, i);
     // V4-343 : l'écrit garde les autres savoirs de la ville (1 sans lui).
     const ecrit = oubli * r.facteurs[i * PAR_VILLE + RANG_DU_FACTEUR.oubli];
-    for (const x of liste) {
+    for (let k = 0; k < liste.length; k++) {
+      const x = liste[k];
       // V4-39 : une école garde les savoirs que la ville a appris ; un tribunal de la foi les use.
       x[1] -= SAVOIR[x[0]] ? usure * (x[0] === ECRIT ? oubli : ecrit) : usure;
       if (x[1] < OUBLI) oublie = true;
-      if (m) for (const [a, v] of POUSSEES[x[0]]) m[i * NB_AXES + a] = borner(m[i * NB_AXES + a] + v * x[1], -1, 1);
-      if (intimes) for (const [a, v] of POUSSEES_INTIMES[x[0]]) intimes[i * NB_INTIMES + a] = borner(intimes[i * NB_INTIMES + a] + v * x[1], -1, 1);
-      if (valeurs) for (const [a, v] of POUSSEES_VALEURS[x[0]]) valeurs[i * NB_NOUVELLES_VALEURS + a] = borner(valeurs[i * NB_NOUVELLES_VALEURS + a] + v * x[1], -1, 1);
+      if (m) pousser(m, i * NB_AXES, POUSSEES[x[0]], x[1]);
+      if (intimes) pousser(intimes, i * NB_INTIMES, POUSSEES_INTIMES[x[0]], x[1]);
+      if (valeurs) pousser(valeurs, i * NB_NOUVELLES_VALEURS, POUSSEES_VALEURS[x[0]], x[1]);
     }
     if (oublie) r.traces[i] = liste.filter((x) => x[1] >= OUBLI);
     if (t.detenteur && aSonTour(state, year, i)) sansUsage(state, monde, i, year, emit);

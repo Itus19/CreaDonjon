@@ -42,3 +42,19 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 *Essayé et retiré, sans gain :* les peuples sans leurs cases vides dans les migrations, les tableaux relevés en début de passe, la récolte sans puissance. Il n'y a plus de point chaud : 1,4 million d'années de ville à dix-huit couches font environ 0,13 millionième de seconde chacune.
 
 *Ce qui reste, si le portable dépasse les 3 s de la §9 :* faire passer les couches lentes (récoltes, catastrophes) moins souvent, ce qui change l'histoire et demande un nouveau réglage. Les 1,5 s de la §12.9 datent de huit couches : à relever d'après la mesure du portable.
+
+**Reprise du 31 décembre** (après le thème 14, qui ajoute les valeurs nouvelles, les scandales et les politiques de naissance). Le ticket reste ouvert jusqu'à la mesure sur le portable.
+
+*Comparer à machine égale.* Le conteneur du jour est plus lent d'un tiers à deux tiers que celui du 28 décembre : ses chiffres ne se comparent pas aux tableaux d'avant. Le code du 28 décembre, rejoué ici : 5,6 s pour 2 000 ans d'Anteau ; celui du jour, 7,4 s, soit 30 % de plus, presque tout dans la population (les migrants évitent une ville qui les scandalise) et les mœurs (dix-huit valeurs de plus).
+
+*Ce qui a été allégé :*
+- La foi première d'une ville était relue par chacune de ses voisines, au pas des valeurs : une lecture par ville suffit (`moeurs.ts`) ; et cette lecture ne repasse plus sur les courants que la ville ne suit pas (`religions.ts`).
+- Un scandale entre deux villes se comptait pratique par pratique, à chaque départ de migrants : il se compte par masques de bits (`scandales.ts`, un test compare les deux comptes).
+- Les traces d'une crise s'usent et poussent les mœurs par indice, sans défaire chaque trace (`reponses.ts`) ; les politiques de naissance aussi.
+- Au réglage `savoirs` vivant : les ressources d'une ville sont un ensemble par masque, ses autres savoirs ne se relèvent que pour celui qui en demande, et l'on ne lit que le propriétaire du secteur demandé (`savoirs.ts`, `detenteurs.ts`).
+
+*Mesures* (compilé, même conteneur, meilleur de deux à cinq passages, Anteau, 1 000 ans, avant puis après, en ms) : réglages simples, population 658 → 565, mœurs 230 → 160, réponses 207 → 155, religions 174 → 135, tout 2 914 → 2 533 ; tous réglages vivants, tout 5 683 → 5 371.
+
+*Même histoire :* journal et instantané identiques, sur deux graines d'Anteau et trois jeux de réglages (simples, vivants, vivants avec les savoirs).
+
+*Il n'y a de nouveau plus de point chaud* : le reste est réparti sur une trentaine de couches.

@@ -37,4 +37,6 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - La page le sait par un drapeau `knowledge` du résumé, écrit seulement au réglage vivant : les mondes au réglage simple et les histoires d'avant ne changent pas. Identique à l'octet au réglage simple (dix graines).
 - *Pas faits* : l'héritage qui attend sept jours (il n'existe pas encore d'héritage en jeu pour l'attendre) ; le message au loin attend V4-287, comme prévu.
 
-*Reste pour cocher le ticket* : le troisième critère (le coût du pas de `reponses`, +25 % au réglage vivant) : à Gab de l'accepter ou de demander qu'on le réduise.
+*Le coût, repris avec V4-233* (31 décembre, même machine, meilleur de cinq passages) : le pas de `reponses` sans les savoirs vivants 212 → 162 ms, avec eux 306 → 227 ms, histoires identiques. Avec les savoirs, il coûte donc aujourd'hui 7 % de plus que le pas d'avant l'allègement sans eux, mais encore 40 % (65 ms sur mille ans) de plus que le pas d'aujourd'hui sans eux : ce qui reste est le travail lui-même, des villes qui savent davantage et des écoles qui envoient au loin.
+
+*Reste pour cocher le ticket* : le troisième critère (le coût du pas de `reponses`, 65 ms de plus sur mille ans au réglage vivant) : à Gab de l'accepter ou de demander qu'on le réduise.
