@@ -1,4 +1,4 @@
-import type { Cadre } from "./cadre";
+import { dansLeCadre, type Cadre } from "./cadre";
 import type { TirageDeCellule } from "./cellule";
 import type { SolAMarcher } from "./chemins";
 import type { Habitat } from "./habitats";
@@ -66,5 +66,3 @@ export function avecLesHabitatsNotes(c: Contree, notes: readonly Habitat[]): Con
   const manquants = notes.filter((n) => dansLeCadre(c.cadre, n) && !c.habitats.some((h) => h.id === n.id));
   return manquants.length === 0 ? c : { ...c, habitats: [...c.habitats, ...manquants] };
 }
-
-const dansLeCadre = (c: Cadre, p: { i: number; j: number }) => p.i >= c.i0 && p.j >= c.j0 && p.i < c.i0 + c.l && p.j < c.j0 + c.h;

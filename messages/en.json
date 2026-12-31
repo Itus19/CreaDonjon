@@ -3076,14 +3076,58 @@
       "rienDeConnu": "Nothing known on the map yet",
       "rienDeConnuDetail": "The map unfolds as towns are discovered.",
       "legende": "What your character knows of the world: discovered towns and the land around them.",
-      "selecteur": "Choose the view",
-      "ville": "Town",
-      "monde": "World",
       "planTitre": "Plan of {nom}",
       "ici": "here",
       "echelle": "100 m",
       "aucunLieu": "You don't know any place in this town yet.",
-      "legendeVille": "What your character knows of the town: the wall, the square, the places discovered, the streets in front of them and the streets walked. Your current street is highlighted."
+      "legendeVille": "What your character knows of the town: the wall, the square, the places discovered, the streets in front of them and the streets walked. Your current street is highlighted.",
+      "fil": "Where the map is looking",
+      "ouJeSuis": "Where I am",
+      "alentours": "Surroundings",
+      "sansCarteDetail": "This game's world has no map, and your character is not in a place yet.",
+      "paliersVide": "Nothing to show here",
+      "piece": {
+        "piece": "The room",
+        "principale": "Main space",
+        "rue": "In the street",
+        "route": "On the road"
+      },
+      "lieu": {
+        "pieces": "Known rooms: {nom}",
+        "aucunePiece": "You don't know any room of this place yet.",
+        "phrase": "I go here: {nom}.",
+        "legende": "The rooms your character knows. Touch the one you want to go to: the sentence is written, it is yours to play.",
+        "legendeAilleurs": "The rooms your character knows in this place."
+      },
+      "contree": {
+        "titre": "Countryside: {nom}",
+        "ouvrir": "Open {nom}",
+        "ici": "Your character is here",
+        "echelle": "10 km",
+        "rienDeConnu": "Your character has not walked any of this land yet.",
+        "legende": "What your character knows of the land, within 3 km of the paths walked. One square is one kilometre; hover a dot to read its name. Touch a discovered town or village to open it.",
+        "habitat": {
+          "village": "{nom}, village ({metier})",
+          "hameau": "{nom}, hamlet ({metier})"
+        },
+        "metier": {
+          "labour": "farming",
+          "elevage": "herding",
+          "peche": "fishing",
+          "mine": "mining",
+          "bois": "logging",
+          "carriere": "quarrying"
+        },
+        "lieu": "{nom} ({genre})",
+        "genre": {
+          "relais": "coaching inn",
+          "aventure": "adventure site",
+          "camp": "camp",
+          "source": "source of magic",
+          "terre_perdue": "lost land",
+          "lieu": "place"
+        }
+      }
     },
     "plan": {
       "titre": "Room plan",
@@ -3116,7 +3160,6 @@
       "regles": "Rules",
       "changements": "Changes",
       "carte": "Map",
-      "plan": "Room plan",
       "notes": "Notes",
       "combat": "Combat",
       "reputation": "Your reputation"
