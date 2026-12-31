@@ -2172,6 +2172,10 @@ La réputation ne change pas (`src/core/reputation/`). Ce qui s'ajoute : **par q
 - **Un pouvoir qui le craint** : son nom devient un sujet interdit. Le crieur se tait ou le dit coupable ; la rumeur ne passe plus que par le marché et les colporteurs, plus lente, et `hostile` au pouvoir, donc souvent favorable au personnage. Un placard peut porter son signalement : c'est le pouvoir qui use des murs.
 - **Un personnage sans lien avec le pouvoir** : comme aujourd'hui, par le marché.
 
+**Précisions du code (V4-347, choix maison).** Une affaire en cours dans cet État (la garde l'attend, le cherche, l'a banni) le fait craindre ; sinon, un service rendu notable dans une de ses villes le fait crier. Craint, son nom met le double du délai ; crié, la moitié, et le fait gagne un cran de gravité.
+
+La version vraie d'une nouvelle dite officiellement se confie dans une conversation, à la couche « réservée ». La barrière de la langue (§9.2) attend le réglage `langues` (V4-375).
+
 ### 9.7 Ce que le personnage peut faire
 
 Tout passe par des **faits qui pèsent** (V4-220), jamais par un texte de l'IA ; tout vaut pour un PNJ et pour un groupe, par les mêmes fonctions.

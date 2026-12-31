@@ -13,6 +13,7 @@ import BandeauDeConduite, { type ConduiteDuPjVue } from "@/components/solo/Bande
 import BandeauDuTour from "@/components/solo/BandeauDuTour";
 import Comptoir from "@/components/solo/Comptoir";
 import ObjetsRares from "@/components/solo/ObjetsRares";
+import ATaireIci from "@/components/solo/ATaireIci";
 import LigneDeVoyage from "@/components/solo/LigneDeVoyage";
 import type { FicheConnue } from "@/src/core/linker/recit";
 import Fil from "@/components/solo/Fil";
@@ -708,6 +709,8 @@ export default function SoloScreen({
           occupe={tourEnCours || pending !== null}
           onFinir={() => setTexteAEnvoyer((avant) => ({ id: (avant?.id ?? 0) + 1, texte: t("bandeauTour.phraseFin") }))}
         />
+        {/* V4-347 : ce qu'il sait et ne peut pas dire tout haut dans cette ville. */}
+        <ATaireIci sujets={mort ? undefined : sceneView?.aTaire} />
         {/* V3.2-230 : pendant un voyage, où l'on en est et trois réponses rapides. */}
         <LigneDeVoyage
           voyage={sceneView?.voyage}

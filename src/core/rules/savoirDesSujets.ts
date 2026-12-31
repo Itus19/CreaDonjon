@@ -234,6 +234,8 @@ export interface FaitsDesSujetsFixes {
   lieu: { description: string | null; secret: string | null };
   /** Les phrases des nouvelles que le lieu raconte, la plus récente à la fin. */
   nouvelles: readonly { id: string; phrase: string }[];
+  /** V4-347 : ce que la ville ne dit qu'à qui a sa confiance, la version vraie de ce qui blesse le pouvoir. `tu` : il est interdit d'en parler. */
+  confidences?: readonly { id: string; phrase: string; tu: boolean }[];
   /** `null` : pas de légende ici. */
   legende: string | null;
   /** Ce qui est à la carte du lieu. */
@@ -248,6 +250,7 @@ export interface FaitsDesSujetsFixes {
 const rangDe = (quoi: string) => deriveSeed(0, "etape", quoi) % 1_000_000;
 
 const NOUVELLES_MAX = 3;
+const CONFIDENCES_MAX = 2;
 const OFFRES_DITES = 4;
 
 /** Le lieu où cette personne travaille : une relation du wiki, ou le lieu présent quand la scène l'y fait travailler. */
@@ -307,6 +310,7 @@ function etapesFixes(qui: QuiRepond, cle: SujetFixe, f: FaitsDesSujetsFixes, m: 
     case "news":
       return [
         ...[...f.nouvelles].reverse().slice(0, NOUVELLES_MAX).map((n): Etape => ({ rang: rangDe(n.id), couche: "ouverte", sorte: "nouvelle", dit: enBref(n.phrase), nomme: [] })),
+        ...[...(f.confidences ?? [])].reverse().slice(0, CONFIDENCES_MAX).map((n): Etape => ({ rang: rangDe(`confidence-${n.id}`), couche: "reservee", sorte: "se_confier", dit: enBref(n.phrase), nomme: [], effet: { genre: "confidence", faitId: n.id, tu: n.tu } })),
         // V4-325 : qui gouverne, depuis quand ; cela s'écrit sur la page de l'État, que le personnage connaît désormais.
         ...(f.trone ? [{ rang: rangDe("trone"), couche: "ouverte" as const, sorte: "nouvelle" as const, dit: f.trone.dit, nomme: f.trone.etat ? [f.trone.etat.id] : [], ...(f.trone.etat ? { surLaPage: f.trone.etat } : {}) }] : []),
         ...(f.legende ? [{ rang: rangDe("legende"), couche: "ouverte" as const, sorte: "oui_dire" as const, dit: f.legende, nomme: [], longue: true as const }] : []),

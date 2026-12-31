@@ -3,6 +3,7 @@ import { liensDeVoyage, terrainDuLien } from "../voyage/itineraire";
 import { HEURES_DE_MARCHE, kmParHeureEnMer, rythmeTenu, vitesseDuMoyen } from "../voyage/vitesse";
 import type { HistorySummary } from "../schemas/blocks/historySummary";
 import { deriveSeed } from "./seed";
+import { VOIX } from "./voixListe";
 import type { AbstractWorld, WorldLink } from "./world";
 
 /**
@@ -91,6 +92,13 @@ export const zDelaisDeNouvelles = z.object({
   trone: z.number().int().min(0).max(1_000_000).nullable().optional(),
   /** V4-325 : où tombe l'année au calendrier (`troneEnVille.ts`) ; absent sans date réglée au jour. */
   annee: z.object({ an: z.number().int(), premierJour: z.number().int(), longueur: z.number().int().positive() }).optional(),
+  /** V4-347 : au réglage `parole` vivant, les pages des villes du même État, et les villes qu'on vient de prendre (`gagnee` : par le nôtre). */
+  parole: z
+    .object({
+      memeEtat: z.array(z.string().min(1).max(64)).max(500),
+      defaites: z.array(z.object({ cityId: z.string().min(1).max(64), ville: z.string().min(1).max(120), an: z.number().int(), vainqueur: z.string().min(1).max(160), perdue: z.boolean(), gagnee: z.boolean() })).max(20),
+    })
+    .optional(),
 });
 export type DelaisDeNouvelles = z.infer<typeof zDelaisDeNouvelles>;
 /** Au bout de quatre semaines, on relit la carte : la saison ou la guerre ont pu changer. */
@@ -156,6 +164,8 @@ export const zNouvelleSue = z.object({
   heure: z.number().int(),
   /** Les villes où le personnage l'a annoncée avant que la route ne l'apporte. */
   dites: z.array(z.string().min(1).max(64)).max(20).default([]),
+  /** V4-347 : la voix par laquelle il l'a sue ; absente de ce qu'il a vu, et au réglage `parole` simple. */
+  voix: z.enum(VOIX).optional(),
 });
 export type NouvelleSue = z.infer<typeof zNouvelleSue>;
 /** Une nouvelle que le personnage portera quand elle lui aura été dite (V4-222 : elle attend dans la réserve du tamis). */
@@ -177,14 +187,14 @@ export interface NouvelleEnAvance {
 }
 
 /** Ce que le personnage sait et que la ville où il est ignore encore, à cette heure. */
-export function nouvellesEnAvance(p: { sues: readonly NouvelleSue[] | undefined; delais: DelaisDeNouvelles | undefined; cityId: string | null; heure: number }): NouvelleEnAvance[] {
+export function nouvellesEnAvance(p: { sues: readonly NouvelleSue[] | undefined; delais: DelaisDeNouvelles | undefined; cityId: string | null; heure: number; /** V4-347 : combien de fois son délai de route met une nouvelle qu'on tait ici. */ retard?: (n: NouvelleSue) => number }): NouvelleEnAvance[] {
   if (!p.cityId) return [];
   return (p.sues ?? []).flatMap((nouvelle) => {
     if (nouvelle.cityId === p.cityId || nouvelle.dites.includes(p.cityId!) || p.heure - nouvelle.heure >= HEURES_DE_FRAICHEUR) return [];
     const delai = delaiConnu(p.delais, p.cityId, nouvelle.cityId);
     // Sans carte, on ne sait pas qui va le plus vite : le personnage n'a pas d'avance.
     if (delai === undefined) return [];
-    const dans = delai === null ? null : nouvelle.heure + delai - p.heure;
+    const dans = delai === null ? null : nouvelle.heure + delai * (p.retard?.(nouvelle) ?? 1) - p.heure;
     return dans === null || dans > 0 ? [{ nouvelle, dans }] : [];
   });
 }
@@ -203,7 +213,14 @@ const MOTS: Record<string, RegExp> = {
   disette: /\b(disette|famine|pain|grain)\b/,
   complot_decouvert: /\b(complots?|conspirations?)\b/,
   refugies: /\brefugies?\b/,
+  defaite: /\b(defaites?|prise|pris|tombee?|conquise?|perdue?)\b/,
 };
+
+/** La phrase nomme-t-elle cette ville ? */
+export function nommeLaVille(texte: string, ville: string): boolean {
+  const v = norme(ville);
+  return v.length >= 3 && ` ${norme(texte)} `.includes(` ${v} `);
+}
 
 /**
  * La nouvelle que cette phrase annonce, parmi celles qu'on ignore ici : un
@@ -214,8 +231,7 @@ export function nouvelleAnnoncee(texte: string, enAvance: readonly NouvelleEnAva
   const t = norme(texte);
   if (enAvance.length === 0 || !ANNONCER.test(t) || /\?\s*["»]?\s*$/.test(texte) || /\b(ne|n'\w*) ?(dis|raconte|annonce|parle|previens|\w+) (rien|pas)\b/.test(t)) return null;
   const notes = enAvance.map((e) => {
-    const ville = norme(e.nouvelle.ville);
-    const nommee = ville.length >= 3 && ` ${t} `.includes(` ${ville} `);
+    const nommee = nommeLaVille(texte, e.nouvelle.ville);
     const dite = MOTS[e.nouvelle.key]?.test(t) ?? false;
     return { e, note: (nommee ? 1 : 0) + (dite ? 2 : 0) };
   });

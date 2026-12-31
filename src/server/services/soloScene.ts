@@ -1,11 +1,14 @@
 import "server-only";
 import { auSolIci } from "@/src/core/rules/auSol";
-import { connaitreLesDelais } from "@/src/server/services/nouvelles";
+import { aTaireIci, connaitreLesDelais, saitUnSujetTu } from "@/src/server/services/nouvelles";
 import { rattraperLaVilleDeLaScene } from "@/src/server/services/rattrapageDeLaVille";
 import { resumeDuVoyage } from "@/src/core/voyage/recit";
 import { marcherEnVille } from "@/src/server/services/ruesDeLaScene";
 import { faireConnaitreLesFiguresPubliques } from "@/src/server/services/testimony";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { villeDeLaScene } from "@/src/core/rules/sceneLife";
+import { facetteDeLoi } from "@/src/core/worldgen/loi";
+import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { jaugesDeSurvie } from "@/src/core/rules/survival";
 import type { Database } from "@/src/types/database";
 import { dropRoomsOutsideLocation, dropSketchesOutsideLocation, emptyScene, enterScene, leaveScene, type SceneState } from "@/src/core/rules/scene";
@@ -100,7 +103,7 @@ export async function listSceneChoices(
  */
 export async function loadSceneView(
   supabase: TypedClient,
-  params: { campaignId: string; worldId: string; perceivedBy?: string }
+  params: { campaignId: string; worldId: string; perceivedBy?: string; /** Qui regarde : ce qu'il a découvert (V4-347). */ userId?: string }
 ): Promise<SceneView | null> {
   const scene = await getSceneState(supabase, params.campaignId);
   if (!scene) return null;
@@ -157,6 +160,11 @@ export async function loadSceneView(
   // Une lecture de plus (la page du lieu et ses voisins), seulement en solo et seulement à ce cran.
   const lieu = params.perceivedBy && !scene.voyage && sansRecit(parseTableSettings(await getCampaignTableSettingsRaw(supabase, params.campaignId)).recit) ? await lieuVisible(supabase, { campaignId: params.campaignId, worldId: params.worldId, locationId: scene.locationId }) : null;
 
+  // V4-347 : une lecture (les facettes de la ville), seulement quand il sait quelque chose que le pouvoir d'ici tait.
+  const cityId = params.perceivedBy && saitUnSujetTu(scene) ? villeDeLaScene(scene) : null;
+  const loiConnue = cityId !== null && ((await listFacetDiscoveries(supabase, { campaignId: params.campaignId, entityIds: [cityId], userId: params.userId ?? null })).get(cityId)?.has(facetteDeLoi("sedition")) ?? false);
+  const aTaire = aTaireIci(scene, loiConnue);
+
   const aGages = new Set((params.perceivedBy ? (scene.gages?.[params.perceivedBy] ?? []) : []).map((e) => e.entityId));
   return {
     ...(scene.voyage ? { voyage: resumeDuVoyage(scene.voyage) } : {}),
@@ -176,6 +184,7 @@ export async function loadSceneView(
     ...(params.perceivedBy && auSolIci(scene, params.perceivedBy).length > 0 ? { auSol: auSolIci(scene, params.perceivedBy) } : {}),
     survival: survie ? jaugesDeSurvie(survie, scene.time.hour) : null,
     ...(lieu ? { lieu } : {}),
+    ...(aTaire.length > 0 ? { aTaire } : {}),
     present: ici.map((p) => ({
       entityId: p.entityId,
       name: byId.get(p.entityId)?.name ?? p.entityId,

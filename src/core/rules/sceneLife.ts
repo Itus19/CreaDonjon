@@ -8,7 +8,8 @@ import { phraseDeLaDiplomatie } from "../worldgen/diplomatieEnVille";
 import { direLaCause, direLeRegimeDIci } from "../worldgen/politiqueEnVille";
 import { troneSuIci } from "../worldgen/troneEnVille";
 import { direLaPuissance, direLaTerreMarquee, PHRASE_DE_LA_MAGIE, PRATIQUANTS_POUR_MILLE } from "../worldgen/puissances";
-import { nouvellesEnAvance, phraseDeLIgnorance } from "../worldgen/nouvelles";
+import { nouvellesEnAvance, phraseDeLIgnorance, type NouvelleEnAvance } from "../worldgen/nouvelles";
+import { paroleDIci, retardDuTu, type ParoleDIci } from "../worldgen/paroleEnVille";
 import { phraseDuTrone, phraseDuTrouble } from "../worldgen/succession";
 import { ageDeLOccupant, especeDe, temoinsParmi } from "../worldgen/history/temoins";
 import { RUINES_DE_TERRE } from "../worldgen/milieu";
@@ -239,6 +240,17 @@ export function regimeDeLaVie(life: SceneLife): RegimeValues {
   return life.regime ?? effectiveEquilibrium(initialRegime(life.settlement));
 }
 
+/** V4-347 — les voix de la ville où la scène se tient ; `null` hors d'une ville, ou au réglage `parole` simple. `fete` : une fête s'y tient ce jour. */
+export function paroleDeLaScene(scene: Pick<SceneState, "life" | "locationId" | "delaisDeNouvelles">, fete = false): ParoleDIci | null {
+  const cityId = villeDeLaScene(scene);
+  return cityId && scene.life ? paroleDIci(scene.life.settlement, regimeDeLaVie(scene.life), { cityId, delais: scene.delaisDeNouvelles, fete }) : null;
+}
+
+/** Ce que le personnage sait et que la ville ignore encore ; ce qu'elle tait lui parvient au double de son délai (V4-347). */
+export function enAvanceIci(scene: SceneState, parole: ParoleDIci | null = paroleDeLaScene(scene)): NouvelleEnAvance[] {
+  return nouvellesEnAvance({ sues: scene.nouvellesSues, delais: scene.delaisDeNouvelles, cityId: villeDeLaScene(scene), heure: scene.time.day * 24 + scene.time.hour, retard: (n) => retardDuTu(n.key, n.cityId, parole) });
+}
+
 /** V4-35 — les mœurs de la ville où la scène se tient ; rien en route, ou dans un monde sans mœurs. */
 function moeursDuLieu(scene: SceneState): Mores | undefined {
   return scene.life?.locationId === scene.locationId ? scene.life.settlement.history_present?.mores : undefined;
@@ -331,8 +343,7 @@ const NOUVELLES_DITES_AU_MJ = 3;
 /** V4-46 — ce que le personnage a vu ailleurs et que la route n'a pas encore apporté ici : les présents ne peuvent pas le savoir. */
 export function secretDesNouvelles(scene: SceneState | null): { name: string; text: string }[] {
   if (!scene?.life || scene.life.locationId !== scene.locationId) return [];
-  const enAvance = nouvellesEnAvance({ sues: scene.nouvellesSues, delais: scene.delaisDeNouvelles, cityId: scene.life.cityId ?? null, heure: scene.time.day * 24 + scene.time.hour });
-  return enAvance.slice(-NOUVELLES_DITES_AU_MJ).map((e) => ({ name: "Ce qu'on ignore ici", text: phraseDeLIgnorance(e) }));
+  return enAvanceIci(scene).slice(-NOUVELLES_DITES_AU_MJ).map((e) => ({ name: "Ce qu'on ignore ici", text: phraseDeLIgnorance(e) }));
 }
 
 /**

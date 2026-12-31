@@ -121,6 +121,11 @@ export function deformation(fait: HautFaitConnu, holderId: string, sauts: number
   }
 }
 
+/** V4-347 — ce qu'un pouvoir fait crier de qui l'a servi. */
+const FLATTEURS: ReadonlySet<DeedKind> = new Set<DeedKind>(["sauvetage", "guerison", "charite", "protection", "service_rendu", "complot_dejoue", "monstre_vaincu", "victoire"]);
+/** La version du crieur : grossie d'un cran, à la gloire de qui gouverne aussi. */
+const parLeCrieur = (f: HautFaitConnu): VersionRacontee => ({ kind: "exageree", version: `${sansPoint(f.summary)}, et tout le pays lui en doit merci.`, gravityRacontee: DEED_GRAVITIES[Math.min(3, rangDeGravite(f.gravity) + 1)]!, relieAuPersonnage: true });
+
 export interface RumeurDuPorteur extends VersionRacontee {
   deedId: string;
   deedKind: DeedKind;
@@ -138,18 +143,19 @@ export interface RumeurDuPorteur extends VersionRacontee {
  */
 export function rumeursDuPorteur(
   faits: readonly HautFaitConnu[],
-  porteur: { holderId: string; population: number; sautsDepuis: (cityId: string) => number | null; /** V4-46 : le délai par les routes depuis cette ville ; `null` : rien n'en vient ; `undefined` : la carte ne le dit pas. */ heuresDepuis?: (cityId: string) => number | null | undefined; factionId: string | null; hour: number; seed: number }
+  porteur: { holderId: string; population: number; sautsDepuis: (cityId: string) => number | null; /** V4-46 : le délai par les routes depuis cette ville ; `null` : rien n'en vient ; `undefined` : la carte ne le dit pas. */ heuresDepuis?: (cityId: string) => number | null | undefined; factionId: string | null; hour: number; seed: number; /** V4-347 : ce que le pouvoir d'ici fait de son nom : `retard`, en fois le délai des routes ; `criee`, il le crie. */ pouvoir?: { retard: number; criee: boolean } }
 ): RumeurDuPorteur[] {
   const out: RumeurDuPorteur[] = [];
   for (const f of faits) {
     const heures = f.cityId === null || f.cityId === porteur.holderId ? undefined : porteur.heuresDepuis?.(f.cityId);
     const sauts = f.cityId === null || heures === null ? null : f.cityId === porteur.holderId ? 0 : heures !== undefined ? etapesDesHeures(heures) : porteur.sautsDepuis(f.cityId);
-    const parVille = porteeDansLaVille(f, { population: porteur.population, sauts, ...(typeof heures === "number" ? { heures } : {}), hour: porteur.hour });
+    const parVille = porteeDansLaVille(f, { population: porteur.population, sauts, ...(typeof heures === "number" || porteur.pouvoir ? { heures: (heures ?? (sauts ?? 0) * HEURES_PAR_SAUT) * (porteur.pouvoir?.retard ?? 1) } : {}), hour: porteur.hour });
     const parFaction = porteur.factionId ? porteeDansLaFaction(f, { factionId: porteur.factionId, hour: porteur.hour }) : 0;
     const portee = Math.max(parVille, parFaction);
     if (portee < PORTEE_MINIMALE) continue;
     const distance = parVille >= parFaction ? (sauts ?? 0) : 0;
-    out.push({ deedId: f.id, deedKind: f.kind, portee, sauts: distance, isTrue: f.isTrue, ...deformation(f, porteur.holderId, distance, porteur.seed) });
+    const dite = porteur.pouvoir?.criee && parVille >= parFaction && FLATTEURS.has(f.kind) ? parLeCrieur(f) : deformation(f, porteur.holderId, distance, porteur.seed);
+    out.push({ deedId: f.id, deedKind: f.kind, portee, sauts: distance, isTrue: f.isTrue, ...dite });
   }
   return out;
 }

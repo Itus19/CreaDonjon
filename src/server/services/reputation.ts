@@ -1,4 +1,6 @@
 import "server-only";
+import { paroleDeLaScene } from "@/src/core/rules/sceneLife";
+import { lienAuPouvoir, RETARD_DE_LA_RENOMMEE, type LienAuPouvoir } from "@/src/core/worldgen/paroleEnVille";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { placeChain } from "@/src/core/entity-tree/placeChain";
@@ -40,6 +42,8 @@ interface ReserveDeRumeurs {
   population: number;
   edges: Edges;
   seed: number;
+  /** V4-347 : ce que le pouvoir d'ici pense de lui ; `none` au réglage simple. */
+  lien: LienAuPouvoir;
   /** La population de chaque ville rencontrée (lieu actuel, lieux des hauts faits, `autresLieux`). */
   populationDe: Map<string, number>;
   /** La victime de chaque haut fait : elle ne l'apprend pas par ouï-dire. */
@@ -60,7 +64,7 @@ interface ReserveDeRumeurs {
  */
 export async function lireLaReserveDeRumeurs(
   supabase: TypedClient,
-  p: { worldId: string; campaignId: string; pcEntityId: string; locationId: string | null; hour: number; edges?: Edges; autresLieux?: readonly string[]; /** V4-46 : les délais de la scène (`scene.delaisDeNouvelles`). */ delais?: DelaisDeNouvelles }
+  p: { worldId: string; campaignId: string; pcEntityId: string; locationId: string | null; hour: number; edges?: Edges; autresLieux?: readonly string[]; /** V4-46 : les délais de la scène (`scene.delaisDeNouvelles`). */ delais?: DelaisDeNouvelles; /** V4-347 : la scène, pour savoir ce que le pouvoir de la ville où il est fait de son nom. */ scene?: SceneState }
 ): Promise<ReserveDeRumeurs | null> {
   const deeds = await listPcDeeds(supabase, { campaignId: p.campaignId, subjectEntityId: p.pcEntityId });
   if (deeds.length === 0) return null;
@@ -94,9 +98,24 @@ export async function lireLaReserveDeRumeurs(
   }));
   const cityId = villeDe(p.locationId);
   const population = cityId ? (populationDe.get(cityId) ?? 0) : 0;
+  const lien = lienDuPersonnage(p.scene, cityId, faits);
+  const pouvoir = lien === null ? {} : { pouvoir: { retard: RETARD_DE_LA_RENOMMEE[lien], criee: lien === "serves" } };
   const porteur = (factionId: string | null): RumeurDuPorteur[] =>
-    rumeursDuPorteur(faits, { holderId: cityId ?? `hors-ville:${p.locationId ?? ""}`, population, sautsDepuis: (autre) => (cityId ? distanceEnSauts(cityId, autre, edges) : null), heuresDepuis: (autre) => delaiConnu(p.delais, cityId, autre), factionId, hour: p.hour, seed });
-  return { faits, cityId, population, edges, seed, populationDe, victimes: new Map(deeds.map((d) => [d.id, d.victimEntityId])), ville: porteur(null), porteur };
+    rumeursDuPorteur(faits, { holderId: cityId ?? `hors-ville:${p.locationId ?? ""}`, population, sautsDepuis: (autre) => (cityId ? distanceEnSauts(cityId, autre, edges) : null), heuresDepuis: (autre) => delaiConnu(p.delais, cityId, autre), factionId, hour: p.hour, seed, ...pouvoir });
+  return { faits, lien: lien ?? "none", cityId, population, edges, seed, populationDe, victimes: new Map(deeds.map((d) => [d.id, d.victimEntityId])), ville: porteur(null), porteur };
+}
+
+/** Une affaire qui fait craindre son nom : la garde l'attend, le cherche, ou l'a banni. */
+const CRAINT: ReadonlySet<string> = new Set(["posee", "recherchee", "bannie"]);
+
+/** V4-347 (`specs/societes.md` §9.6) — ce que le pouvoir d'ici pense du personnage, lu sur ses affaires et ses services chez lui ; `null` au réglage `parole` simple. */
+function lienDuPersonnage(scene: SceneState | undefined, cityId: string | null, faits: readonly HautFaitConnu[]): LienAuPouvoir | null {
+  const parole = scene ? paroleDeLaScene(scene) : null;
+  if (!scene || !parole || parole.cityId !== cityId) return null;
+  return lienAuPouvoir({
+    recherche: Object.entries(scene.justice ?? {}).some(([ville, a]) => parole.memeEtat.has(ville) && CRAINT.has(a.statut)),
+    aServi: faits.some((f) => f.isTrue && f.cityId !== null && parole.memeEtat.has(f.cityId) && (f.kind === "service_rendu" || f.kind === "complot_dejoue") && f.gravity !== "mineur"),
+  });
 }
 
 /**
@@ -123,7 +142,7 @@ export async function entendreParlerDuPersonnage(
   if (!scene?.locationId) return 0;
   const ici = [...new Set(presentsIci(scene).map((x) => x.entityId))].filter((id) => id !== p.pcEntityId);
   if (ici.length === 0) return 0;
-  const reserve = await lireLaReserveDeRumeurs(supabase, { worldId: p.worldId, campaignId: p.campaignId, pcEntityId: p.pcEntityId, locationId: scene.locationId, hour: scene.time.day * 24 + scene.time.hour, delais: scene.delaisDeNouvelles });
+  const reserve = await lireLaReserveDeRumeurs(supabase, { worldId: p.worldId, campaignId: p.campaignId, pcEntityId: p.pcEntityId, locationId: scene.locationId, hour: scene.time.day * 24 + scene.time.hour, delais: scene.delaisDeNouvelles, scene });
   if (!reserve) return 0;
   if (p.tour) await donnerUnSurnom(supabase, p, p.tour, reserve);
 
@@ -232,13 +251,13 @@ export async function laReputationQuiPrecede(
 ): Promise<SceneState> {
   const life = p.scene.life;
   if (!p.scene.locationId || !life || life.locationId !== p.scene.locationId) return p.scene;
-  const reserve = await lireLaReserveDeRumeurs(supabase, { worldId: p.worldId, campaignId: p.campaignId, pcEntityId: p.pcEntityId, locationId: p.scene.locationId, hour: p.scene.time.day * 24 + p.scene.time.hour, edges: p.edges, delais: p.scene.delaisDeNouvelles });
+  const reserve = await lireLaReserveDeRumeurs(supabase, { worldId: p.worldId, campaignId: p.campaignId, pcEntityId: p.pcEntityId, locationId: p.scene.locationId, hour: p.scene.time.day * 24 + p.scene.time.hour, edges: p.edges, delais: p.scene.delaisDeNouvelles, scene: p.scene });
   if (!reserve?.cityId) return p.scene;
   if (p.avant && placeChain(p.avant, p.edges).includes(reserve.cityId)) return p.scene;
   const visite = p.scene.time.day;
   const id = `reputation-${reserve.cityId}-${visite}`;
   if (life.news.some((n) => n.id === id)) return p.scene;
-  const precede = reputationQuiPrecede(reserve.ville, { cityId: reserve.cityId, visite, seed: reserve.seed });
+  const precede = reputationQuiPrecede(reserve.ville, { cityId: reserve.cityId, visite, seed: reserve.seed, lien: reserve.lien });
   if (!precede) return p.scene;
   // V3.2-169 : le personnage l'a entendue, elle entre dans ce qu'il sait de sa réputation ici.
   await entendreSaReputation(supabase, { campaignId: p.campaignId, cityId: reserve.cityId, deedIds: [precede.deedId], userId: p.callerId, sourceEventId: null });
@@ -285,7 +304,7 @@ export async function raconterSaReputation(
   if (!scene?.locationId || !presentsIci(scene).some((x) => x.entityId === p.npcId)) return 0;
   const sait = await listNpcKnowledge(supabase, { campaignId: p.campaignId, subjectId: p.pcEntityId, knowerIds: [p.npcId] });
   if (!sait.some((k) => k.source === "rumour" && k.facet === facetteDeRumeur(p.deedId))) return 0;
-  const reserve = await lireLaReserveDeRumeurs(supabase, { worldId: p.worldId, campaignId: p.campaignId, pcEntityId: p.pcEntityId, locationId: scene.locationId, hour: scene.time.day * 24 + scene.time.hour, delais: scene.delaisDeNouvelles });
+  const reserve = await lireLaReserveDeRumeurs(supabase, { worldId: p.worldId, campaignId: p.campaignId, pcEntityId: p.pcEntityId, locationId: scene.locationId, hour: scene.time.day * 24 + scene.time.hour, delais: scene.delaisDeNouvelles, scene });
   if (!reserve?.cityId) return 0;
   if (!reserve.faits.some((f) => f.id === p.deedId)) return 0;
   return entendreSaReputation(supabase, { campaignId: p.campaignId, cityId: reserve.cityId, deedIds: [p.deedId], userId: p.callerId, sourceEventId: p.sessionEventId });

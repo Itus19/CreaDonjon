@@ -2505,6 +2505,19 @@
         "aborde": "I press {nom}: {sujet}."
       }
     },
+    "aTaire": {
+      "puni": "Speaking of this is punished here:",
+      "surveille": "Ears are open here, and speaking of this is punished:",
+      "sujet": "{sujet} ({ville})",
+      "sujets": {
+        "ruler": "whoever rules",
+        "succession": "the succession",
+        "defeat": "the defeat",
+        "famine": "the food shortage",
+        "faith": "the faith",
+        "proscribed": "the outlawed"
+      }
+    },
     "voyage": {
       "aria": "Journey in progress",
       "vers": "To {destination} · {km} km · ~{jours, plural, one {# day} other {# days}} · {moyen}",

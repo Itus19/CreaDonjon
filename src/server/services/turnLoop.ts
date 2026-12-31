@@ -1633,7 +1633,7 @@ async function appliquerLeTour(
         const annonce = await annoncerLaNouvelle(supabase, { scene, texte: params.text, worldId: ctx.worldId, campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, pcName: ctx.entityName, sessionEventId: record.eventId ?? null });
         if (annonce) {
           scene = annonce.scene;
-          faitsDesIntrigues.push(annonce.fait);
+          faitsDesIntrigues.push(annonce.fait, ...(annonce.suite ? [annonce.suite] : []));
         }
       } catch (e) {
         // Le tour passe d'abord : sans elle, le récit dit l'annonce, et la ville l'apprendra par la route.

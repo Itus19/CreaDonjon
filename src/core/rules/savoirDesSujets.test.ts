@@ -117,6 +117,11 @@ describe("les sujets fixes", () => {
     expect(plus.find((x) => x.dit === "Une noce.")!.rang).toBe(etapes[0]!.rang);
   });
 
+  it("V4-347 — ce que la ville n'ose pas dire tout haut est une confidence : réservé à qui lui fait confiance", () => {
+    const f = { ...fixes, nouvelles: [], confidences: [{ id: "defaite:1200:col", phrase: "Entre nous, le Col est tombé.", tu: true }] };
+    expect(sur("news", monde(), qui(), f).etapes).toMatchObject([{ couche: "reservee", sorte: "se_confier", dit: "Entre nous, le Col est tombé.", effet: { genre: "confidence", faitId: "defaite:1200:col", tu: true } }]);
+  });
+
   it("V4-325 — les nouvelles disent qui gouverne ; cela s'écrit sur la page de l'État, qui devient connue", () => {
     const f = { ...fixes, nouvelles: [{ id: "a", phrase: "Un incendie." }], trone: { dit: "Le trône de Valmont est tenu, et nul ne le dispute.", etat: { id: "valmont", label: "Valmont" } } };
     const etapes = sur("news", monde(), qui(), f).etapes;

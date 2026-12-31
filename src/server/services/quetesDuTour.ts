@@ -381,7 +381,7 @@ async function laisserVenirUnFil(supabase: TypedClient, p: ParamsQuetesDuTour, t
     }
   }
   if (!fil || fil.forme === "demande" || fil.fait.phrase === undefined) return null;
-  await garderLesFils(supabase, p, { ...fils, montres: noterMontre(fils.montres, fil, c) }, fil.fait.nouvelle);
+  await garderLesFils(supabase, p, { ...fils, montres: noterMontre(fils.montres, fil, c) }, fil.fait.nouvelle ? { ...fil.fait.nouvelle, ...(fil.fait.voix ? { voix: fil.fait.voix } : {}) } : undefined);
   const sorte = `fil_${fil.forme}` as const;
   return { fait: dire({ sorte, texte: fil.fait.phrase, ...(fil.fait.ailleurs === true ? { circonstances: ["ailleurs" as const] } : {}) }), posee: false };
 }
