@@ -1,7 +1,7 @@
 # 0189 — Les mises à jour du poste : une étiquette publie, l'app propose après l'ouverture
 
 **Date :** 2026-12-27
-**Statut :** acceptée (V4-6). Suit l'ADR 0142, point 5, et l'ADR 0188. Point 3 amendé par l'ADR 0197 : chaque fusion publie.
+**Statut :** acceptée (V4-6). Suit l'ADR 0142, point 5, et l'ADR 0188. Point 3 amendé par l'ADR 0197 : chaque fusion publie. Point 2 amendé par l'ADR 0217 : dans l'écran de démarrage, sans question.
 
 ## Contexte
 

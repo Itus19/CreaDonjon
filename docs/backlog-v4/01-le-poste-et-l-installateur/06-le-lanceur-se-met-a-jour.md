@@ -28,3 +28,5 @@ Thème : [01-le-poste-et-l-installateur](00-contexte.md) · Index : [BACKLOG_V4.
 **Comment c'est vérifié.** `poste/scripts/essayer-mise-a-jour.mjs`, sur un vrai Windows à chaque PR : l'app installée refuse un fichier dont la somme est fausse, puis télécharge la version suivante, l'installe et redémarre dessus. Le dépôt dans les « Releases » se verra à la première étiquette, posée par l'auteur ou à sa demande.
 
 **Depuis le 30 décembre 2026** (ADR 0197, décision de l'auteur) : plus d'étiquette à poser, chaque fusion sur `master` qui change l'app publie une version.
+
+**Depuis le 31 décembre 2026** (ADR 0217, demande de l'auteur) : la mise à jour se fait dans l'écran de démarrage, avec une barre et sans question ; « Jouer sans attendre » la remet à la fermeture.
