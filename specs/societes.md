@@ -498,6 +498,8 @@ Les suites passent par ce qui existe : le premier abord (`premierAbord`), le ren
 - *les changer*, quand il tient une charge : c'est une loi (V4-276, V4-298).
 - **Les PNJ font de même** : une personne venue d'ailleurs garde les valeurs de sa ville d'origine (elle les recalcule de là-bas), y manque ici, se fait reprendre ou mettre à l'amende, s'adapte ou s'en va. Les événements de la ville le montrent, et V4-273 en fait un fil de vie.
 
+**Précisions (V4-271).** Un seul manquement se relève par tour, le plus grave, et une seule fois par jour. Une tenue ou une arme se prévient une heure avant la peine ; un geste ne se prévient pas. Une pratique « punie » sans délit dans la loi fait scandale, sans garde. À l'étuve, seul le bain juge. Les échoppes ferment un jour chômé là où vendre est au moins mis au ban ; ailleurs, on vend et cela se remarque. « Vaut pour tout l'État » (§1.14) reste à faire.
+
 ### 1.13 Les garde-fous
 
 - **Adultes seulement**, comme en V4-49 : est adulte qui a atteint la maturité de son espèce **et** dix-huit ans ; quand l'âge n'est pas connu, la personne n'est pas adulte. Ce plancher n'est pas une valeur : il ne dérive pas, aucune coutume ne le déplace, aucun réglage non plus.
