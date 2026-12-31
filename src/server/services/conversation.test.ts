@@ -607,3 +607,29 @@ describe("le savoir comme monnaie (V4-275)", () => {
     expect(await preparer("J'ai quelque chose pour toi, Corvin.")).toMatchObject({ kind: "sujets", conversation: { sujets: [{ cle: cleDuSecret }] } });
   });
 });
+
+describe("la barrière de la langue (V4-378)", () => {
+  const parler = (l: object) => {
+    const ici = { ...scene.life!, settlement: { ...scene.life!.settlement, peoples: [{ key: "c-vrie", share: 1000 }], history_present: { stability: null, famine: null, epidemic: null, war: null, refugees: 0, languages: { people: { key: "c-vrie", name: "Vriens" } } } } };
+    scene = { ...scene, life: ici, langues: { [PJ]: { origine: { key: "c-loin", name: "Orants" }, choisies: [], regles: [], dites: [], ...l } } } as unknown as SceneState;
+  };
+  it("sans langue commune, aucun sujet ne s'ouvre : ni liste ni réponse n'atteignent l'écran", async () => {
+    parler({});
+    expect(await preparer("Je demande à l'aubergiste ce qu'il sait de Mabelle.")).toBeNull();
+    expect(await preparer("Je parle à l'aubergiste.")).toBeNull();
+    for (const cle of [null, `ent-${MABELLE}`, "self", "news"] as (CleDeSujet | null)[]) expect(await preparer("…", { npcId: BRAN, cle })).toEqual({ kind: "tour" });
+    expect(await suiteDeLaConversation(supabase, base, { npcId: BRAN, conge: false, appris: [] })).toBeNull();
+  });
+  it("à demi, on répond à ce que tout le monde peut entendre, jamais à ce qui se confie", async () => {
+    parler({ origine: { key: "c-fille", name: "Vrelins", from: "c-vrie" } });
+    presents = [personne(BRAN, "L'aubergiste", { ressenti: { trust_distrust: 90, friendship_hostility: 90 } })];
+    const issues: unknown[] = [];
+    for (let i = 0; i < 3; i++) issues.push((await dire("…", { npcId: BRAN, cle: "place" })).pourLeMj.couche);
+    expect(issues).toContain("ouverte");
+    expect(issues.every((c) => c === "ouverte" || c === null)).toBe(true);
+  });
+  it("un sort de langues ouvre tout", async () => {
+    parler({ sort: "speaks" });
+    expect((await sujetsDe(BRAN)).conversation.sujets.length).toBeGreaterThan(0);
+  });
+});

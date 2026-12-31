@@ -390,12 +390,12 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-359](backlog-v4/14-la-simulation-eprouvee/359-le-donjon-en-jeu.md) | ☐ | Sonnet | sans | Le donjon en jeu : descendre, la réglette des niveaux et les réglages (lignes directrices : Fable) |
 | [V4-360](backlog-v4/14-la-simulation-eprouvee/360-le-grand-donjon.md) | ☐ | Opus | sans | Le grand donjon : un lieu que tient une puissance, et la ville qui en vit (lignes directrices : Fable) |
 | [V4-361](backlog-v4/14-la-simulation-eprouvee/361-le-fil-de-vie-se-voit.md) | ☐ | Sonnet | sans | Le fil de vie se voit : les phrases du retour et la page de la personne (lignes directrices : Fable) |
-| [V4-362](backlog-v4/14-la-simulation-eprouvee/362-les-sieges-et-le-mobile-apres-coup.md) | ☐ | Opus | sans | Les sièges, leurs titulaires et le mobile après coup (lignes directrices : Fable) |
+| [V4-362](backlog-v4/14-la-simulation-eprouvee/362-les-sieges-et-le-mobile-apres-coup.md) | ☑ | Opus | sans | Les sièges, leurs titulaires et le mobile après coup (lignes directrices : Fable) |
 | [V4-363](backlog-v4/14-la-simulation-eprouvee/363-des-lieux-ou-entrer-dans-chaque-ville.md) | ☑ | Opus | sans | Des lieux où entrer dans chaque ville née de la carte |
 | [V4-364](backlog-v4/14-la-simulation-eprouvee/364-le-present-decide.md) | ☐ | Opus | sans | Le présent décidé : près du personnage, les personnes qui pèsent choisissent pour de bon (lignes directrices : Fable) |
 | [V4-376](backlog-v4/14-la-simulation-eprouvee/376-le-cran-des-regles.md) | ☑ | Opus | sans | Les langues comme dans les règles : le commun partout, la langue de chaque espèce, les langues rares (lignes directrices : Fable) |
-| [V4-377](backlog-v4/14-la-simulation-eprouvee/377-chaque-personne-parle-ses-langues.md) | ☐ | Opus | sans | Chaque personne parle ses langues à elle (lignes directrices : Fable) |
-| [V4-378](backlog-v4/14-la-simulation-eprouvee/378-la-conversation-et-le-recit-respectent-la-barriere.md) | ☐ | Opus | sans | La conversation et le récit respectent la barrière de la langue (lignes directrices : Fable) |
+| [V4-377](backlog-v4/14-la-simulation-eprouvee/377-chaque-personne-parle-ses-langues.md) | ☑ | Opus | sans | Chaque personne parle ses langues à elle (lignes directrices : Fable) |
+| [V4-378](backlog-v4/14-la-simulation-eprouvee/378-la-conversation-et-le-recit-respectent-la-barriere.md) | ☑ | Opus | sans | La conversation et le récit respectent la barrière de la langue (lignes directrices : Fable) |
 | [V4-379](backlog-v4/14-la-simulation-eprouvee/379-l-interprete-est-une-personne.md) | ☐ | Opus | sans | L'interprète est une personne, et un compagnon traduit (lignes directrices : Fable) |
 | [V4-380](backlog-v4/14-la-simulation-eprouvee/380-la-couche-langues-de-l-histoire.md) | ☑ | Opus | sans | La couche « langues » de l'histoire : locuteurs, force d'une langue, bascule d'une ville (lignes directrices : Fable) |
 | [V4-381](backlog-v4/14-la-simulation-eprouvee/381-naissance-et-mort-des-langues.md) | ☑ | Opus | sans | Naissance et mort des langues : langues filles, parlers de port, langues mortes (lignes directrices : Fable) |
@@ -428,6 +428,9 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-374](backlog-v4/15-la-plume-du-moteur/374-le-journal-d-une-longue-partie.md) | ☑ | Opus | sans | Le journal d'une longue partie : lire la fin, et ne plus s'arrêter à mille événements | — |
 | [V4-323](backlog-v4/15-la-plume-du-moteur/323-retirer-l-ancien-recit-structure.md) | ☐ | Opus | **avec** | Retirer l'ancien récit structuré : un seul chemin, moins de code | — |
 | [V4-386](backlog-v4/15-la-plume-du-moteur/386-la-blessure-dit-qui-et-comment.md) | ☐ | Opus | sans | La blessure dit qui elle touche et comment : la cible et la nature du coup dans la phrase | — |
+| [V4-388](backlog-v4/15-la-plume-du-moteur/388-l-intime-raconte-par-le-moteur.md) | ☐ | Opus | sans | L'intime raconté par le moteur : la cour, le baiser, la nuit, décidés sans IA | — |
+| [V4-389](backlog-v4/15-la-plume-du-moteur/389-ecrire-les-tournures-de-l-intime.md) | ☐ | Fable | sans | Écrire les tournures de l'intime, aux trois tons | — |
+| [V4-390](backlog-v4/15-la-plume-du-moteur/390-la-violence-dite-sans-fard.md) | ☐ | Opus | sans | La violence dite sans fard : où le coup porte, ce qu'il laisse, les morts que l'on trouve | — |
 | [V4-365](backlog-v4/16-les-images-du-monde/365-etudier-un-generateur-d-images-leger.md) | ☑ | Fable | sans | Étudier un générateur d'images léger : ce que ça demande, ce que ça rend, trois propositions | — |
 | [V4-366](backlog-v4/16-les-images-du-monde/366-mesurer-les-images-sur-la-surface.md) | ☐ | Sonnet | **avec** | Mesurer sur la Surface : combien de temps pour une image, et avec quelle mémoire | — |
 | [V4-367](backlog-v4/16-les-images-du-monde/367-concevoir-le-fournisseur-d-images.md) | ☐ | Fable | sans | Concevoir les images du monde : le moteur d'exécution, la charte d'image, où vivent les fichiers | — |

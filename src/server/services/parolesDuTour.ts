@@ -2,9 +2,11 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { blockLabel } from "@/src/core/ai/npcPortrait";
-import { npcAddressedBy, npcNomme } from "@/src/core/ai/npcAddressed";
+import { contientParole, npcAddressedBy, npcNomme } from "@/src/core/ai/npcAddressed";
+import { ecouteDe, gesteSansMots, peutLuiParler, saisitLesNuances, saisitSesParoles } from "@/src/core/rules/barriereDeLaLangue";
 import { notablesOfCity } from "@/src/core/intrigues/notables";
 import { absentNomme, demandeOu, demandeUnRendezVous, legendesDeLHistoire, raconterLaLegende, temoigner, tirerLaParole, type LegendeDeLaVille, type PresentQuiParle, type VieDeLAbsent } from "@/src/core/rules/parolesDuTour";
+import { estUneLangueDesRegles } from "@/src/core/rules/languesDesRegles";
 import type { SceneState } from "@/src/core/rules/scene";
 import { zResumeLegende } from "@/src/core/schemas/blocks/historySummary";
 import { zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
@@ -20,6 +22,8 @@ import { getLegendsForWorld, listBlocksByTypesForEntities } from "@/src/server/r
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { listReputationFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { listActiveAgenda } from "@/src/server/repos/lifeAgenda";
+import { direLeGeste, direLIncompris, direQuIlEcoute } from "@/src/i18n/barriereFr";
+import { motsEntendus } from "@/src/server/services/accents";
 import { absentsDontParler } from "@/src/server/services/absents";
 import { appliquerAveu } from "@/src/server/services/aveux";
 import { inscrireRendezVous } from "@/src/server/services/lifeAgenda";
@@ -72,11 +76,32 @@ interface Tablee {
 export async function direLaParole(supabase: TypedClient, p: ParamsDeLaParole, t: Tablee): Promise<ParoleDite | null> {
   if (t.presents.length === 0) return null;
   try {
-    return (await temoignageDemande(supabase, p, t)) ?? (await paroleTiree(supabase, p, t));
+    return (await sansLangueCommune(supabase, p, t)) ?? (await temoignageDemande(supabase, p, t)) ?? (await paroleTiree(supabase, p, t));
   } catch (erreur) {
     console.error("Parole d'un présent impossible à jouer", erreur);
     return null;
   }
+}
+
+/**
+ * V4-378 — on parle à quelqu'un qui ne comprend pas le personnage : un des cinq
+ * gestes, ou une réponse dont il ne saisit que la langue. Ce qu'elle a dit n'est
+ * ni décidé ni écrit : rien n'en part à l'écran ni au récit (règle 5).
+ * Coût : une lecture, au cran des langues du monde seulement.
+ */
+async function sansLangueCommune(supabase: TypedClient, p: ParamsDeLaParole, t: Tablee): Promise<ParoleDite | null> {
+  const geste = gesteSansMots(p.text);
+  if (!geste && !contientParole(p.text) && !demandeUnRendezVous(p.text) && !demandeOu(p.text)) return null;
+  const nomme = npcNomme(p.text, [...t.presents]);
+  const vise = t.presents.find((x) => x.id === nomme) ?? (t.presents.every((x) => !peutLuiParler(ecouteDe(t.scene, p.playerEntityId, x))) ? t.presents[deriveSeed(t.graine, "a-la-cantonade", p.eventId) % t.presents.length]! : null);
+  const ecoute = vise && ecouteDe(t.scene, p.playerEntityId, vise);
+  if (!vise || !ecoute || peutLuiParler(ecoute)) return null;
+  const graine = deriveSeed(t.graine, "barriere", p.eventId);
+  if (geste) return { texte: direLeGeste(geste, vise.name, graine) };
+  if (saisitSesParoles(ecoute)) return { texte: direQuIlEcoute(vise.name) };
+  const { langue } = ecoute;
+  const mots = langue && !estUneLangueDesRegles(langue.key) ? await motsEntendus(supabase, { worldId: p.worldId, peuple: langue.key }) : [];
+  return { texte: direLIncompris({ nom: vise.name, langue, mots, graine }) };
 }
 
 async function temoignageDemande(supabase: TypedClient, p: ParamsDeLaParole, t: Tablee): Promise<ParoleDite | null> {
@@ -86,8 +111,10 @@ async function temoignageDemande(supabase: TypedClient, p: ParamsDeLaParole, t: 
   const absent = absentNomme(p.text, absents, t.presents);
   if (!absent) return null;
   const adresse = npcAddressedBy(p.text, [...t.presents]);
-  // À la cantonade, quelqu'un répond : toujours la même personne pour ce tour.
-  const informateur = t.presents.find((x) => x.id === adresse) ?? t.presents[deriveSeed(graine, "a-la-cantonade", p.eventId) % t.presents.length]!;
+  // À la cantonade, quelqu'un répond : toujours la même personne pour ce tour, et parmi qui a compris la question.
+  const compris = t.presents.filter((x) => peutLuiParler(ecouteDe(scene, p.playerEntityId, x)));
+  const informateur = compris.find((x) => x.id === adresse) ?? compris[deriveSeed(graine, "a-la-cantonade", p.eventId) % compris.length];
+  if (!informateur) return null;
   const dit = temoigner({ graine, day: scene.time.day, hour: scene.time.hour, informateur, absent, vie: await vieDeLAbsent(supabase, p.campaignId, scene, absent) });
   if (dit.claim !== null) {
     const note = await noterTemoignage(supabase, {
@@ -132,7 +159,13 @@ async function lieuxDeRendezVous(supabase: TypedClient, p: ParamsDeLaParole, sce
 }
 
 async function paroleTiree(supabase: TypedClient, p: ParamsDeLaParole, t: Tablee): Promise<ParoleDite | null> {
-  const { scene, presents } = t;
+  const { scene } = t;
+  // V4-378 : une parole que le personnage ne saisit pas ne se tire pas ; à demi, on ne se confie pas à lui.
+  const presents = t.presents.flatMap((x): PresentQuiParle[] => {
+    const ecoute = ecouteDe(scene, p.playerEntityId, x);
+    return !saisitSesParoles(ecoute) ? [] : saisitLesNuances(ecoute) ? [x] : [{ ...x, confidences: [] }];
+  });
+  if (presents.length === 0) return null;
   const agenda = scene.life?.agenda ?? [];
   const aLieu = demandeUnRendezVous(p.text) || agenda.some((l) => l.kind === "agenda" && l.startsAt > enHeures(scene.time) && presents.some((x) => x.id === personneDe(l)));
   const aRumeur = presents.some((x) => x.sait.some((k) => k.facet?.startsWith("rumour:")));

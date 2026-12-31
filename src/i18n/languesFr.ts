@@ -17,7 +17,7 @@ const enumere = (xs: readonly string[]): string => (xs.length < 2 ? (xs[0] ?? ""
 const COMPRIS_FR: Readonly<Record<Comprehension, string>> = {
   fluent: "que le personnage parle",
   half: "que le personnage ne parle pas : il se fait comprendre à demi, sans rien saisir des nuances",
-  none: "que le personnage ne comprend pas : on ne marchande pas avec lui, il convainc mal, et la moitié de ce qui se dit lui échappe",
+  none: "que le personnage ne comprend pas : on ne cause ni ne marchande avec lui, il convainc mal, et la moitié de ce qui se dit lui échappe. Restent les gestes : saluer, montrer, désigner, acheter au prix affiché et payer",
 };
 
 export const LANGUES_FR = {
@@ -72,7 +72,7 @@ export interface LigneDeLangue {
 const TU_COMPRENDS: Readonly<Record<Comprehension, (l: Parler) => string>> = {
   fluent: (l) => `Tu ${la(l)} parles.`,
   half: () => "Tu te fais comprendre à demi : tu peux marchander et convaincre, mais les nuances t'échappent.",
-  none: (l) => `Tu ne ${la(l)} comprends pas : pas de marchandage, un désavantage pour convaincre, et la moitié de ce qui se dit t'échappe.`,
+  none: (l) => `Tu ne ${la(l)} comprends pas : pas de conversation ni de marchandage, un désavantage pour convaincre, et la moitié de ce qui se dit t'échappe. Il te reste les gestes : saluer, montrer un objet, désigner une direction, acheter au prix affiché, payer.`,
 };
 const ENTRE_SOI = (l: Parler, parlee: boolean): string =>
   `Le commun suffit ici pour tout. Entre eux, les gens parlent ${laLangue(l)}${parlee ? ", et toi aussi : tu entends ce qui se dit au marché, et l'on se confie à toi plus volontiers." : ", que tu ne parles pas : ce qui se dit au marché t'échappe."}`;

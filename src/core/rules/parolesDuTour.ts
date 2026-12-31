@@ -46,6 +46,8 @@ export interface PresentQuiParle extends PresentATirer {
   sait: readonly KnowledgeFact[];
   /** Son métier, écrit en clair sur sa page. */
   metier?: string | null;
+  /** V4-377 : la ligne « Langues » de sa fiche. */
+  langues?: string | null;
   /** V4-306 : ce que sa page montre déjà à la personne qui joue, pour le nommer autrement (« l'aubergiste », « elle »). */
   su?: { genre: Genre; metier: string | null };
 }

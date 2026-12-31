@@ -1,4 +1,4 @@
-# ☐ V4-378 — La conversation et le récit respectent la barrière de la langue (lignes directrices : Fable) · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-378 — La conversation et le récit respectent la barrière de la langue (lignes directrices : Fable) · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,8 +15,20 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 À ne pas faire : masquer une réplique par l'affichage ; laisser le modèle inventer la langue ; bloquer le combat.
 
 **Critères d'acceptation**
-- [ ] Sans langue commune, aucune réplique de sujet n'atteint le client ni le prompt (test).
-- [ ] Les cinq gestes sans mots marchent.
-- [ ] Au cran `simple`, les conversations sont celles d'aujourd'hui.
+- [x] Sans langue commune, aucune réplique de sujet n'atteint le client ni le prompt (test).
+- [x] Les cinq gestes sans mots marchent.
+- [x] Au cran `simple`, les conversations sont celles d'aujourd'hui.
 
 **Dépend de.** V4-377.
+
+**Ce qui a été fait** (31 décembre 2026). Aucune migration.
+- **Règle** : `src/core/rules/barriereDeLaLangue.ts` (`ecouteDe` : ce qu'on arrive à dire, ce qu'on saisit, et dans quelle langue la personne répond ; `gesteSansMots`) ; phrases dans `src/i18n/barriereFr.ts`.
+- **Rien** : aucune liste de sujets ne s'ouvre. Le tour se joue, et la personne répond dans sa langue. Ce qu'elle aurait dit n'est **ni tiré ni écrit** : il n'y a rien à cacher, à l'écran comme dans le prompt (règle 5). Cela vaut aussi pour les témoignages, les rendez-vous, les confidences, les rumeurs, la table voisine, les quêtes confiées et les demandes d'aide.
+- **À demi** : la couche ouverte seulement ; ni confidence, ni secret vendu ou acheté.
+- **Les cinq gestes** (`buy`, `show`, `pay`, `greet`, `point`) se lisent dans la phrase ; l'achat au prix affiché passe par le comptoir, comme avant. L'arrivée en ville et la carte « Tes langues » les rappellent.
+- **Le récit** : la conteuse reçoit les noms de qui n'est pas compris, encadrés, avec la consigne de ne rapporter aucune parole ; elle n'est plus invitée à faire répondre cette personne.
+- **Sorts** : *Compréhension des langues* fait entendre sans permettre de demander ; *Don des langues* ouvre tout.
+
+**Coût** : une lecture (les langues du monde, quelques ko) quand quelqu'un répond dans une langue inconnue, au cran *nées du monde* ; une lecture de fiches quand on demande du travail. Rien au réglage simple.
+
+**Choix maison** : les mots entendus sont ceux de l'accent du peuple (V4-310), donc toujours les mêmes d'une personne à l'autre ; une étape d'une quête « parler à » ne se coche pas sans langue commune ; à demi, une personne qui n'a plus rien d'ouvert à dire répond comme si elle ne savait pas.

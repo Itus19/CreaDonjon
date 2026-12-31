@@ -41,7 +41,8 @@ import { modificateurJetPnj } from "@/src/core/rules/npcRolls";
 import { absentNomme, demandeOu, legendeDite, type PresentQuiParle } from "@/src/core/rules/parolesDuTour";
 import { lirePhraseDeConversation, peutOuvrirUneConversation, type PhraseDeConversation } from "@/src/core/rules/phraseDeConversation";
 import { cerclesDe, savoirDuSujet, sujetsFixesDe, type EntiteDuMonde, type FaitsDesSujetsFixes, type IntrigueEnCours, type MondeDuSavoir, type PageDuSujet, type QuiRepond } from "@/src/core/rules/savoirDesSujets";
-import { langueEntreSoi } from "@/src/core/rules/langues";
+import { ecouteDe, peutLuiParler, saisitLesNuances } from "@/src/core/rules/barriereDeLaLangue";
+import { parleLaLangueDesSiens } from "@/src/core/rules/languesDUnePersonne";
 import type { SceneState } from "@/src/core/rules/scene";
 import { graineCalculee, paroleDeLaScene, villeDeLaScene, type SceneLife } from "@/src/core/rules/sceneLife";
 import { facetteDeLoi } from "@/src/core/worldgen/loi";
@@ -310,7 +311,7 @@ function juger(t: { scene: SceneState; pc: string; present: PresentQuiParle; cle
   const disposition = dispositionEnvers(t.present.ressenti);
   const patience = patienceDe({ interet: t.present.ressenti.interest_indifference ?? 0, disposition });
   const conge = patience !== null && echangesFaits(conv, t.scene.time) >= patience;
-  const decision = decider({ savoir: t.savoir, dites: conv?.dites ?? [], cle: t.cle, disposition, dissimule: dissimule(t.present), influence: t.influence ?? null, langueDesSiens: langueEntreSoi(t.scene, t.pc)?.parlee ?? false });
+  const decision = decider({ savoir: t.savoir, dites: conv?.dites ?? [], cle: t.cle, disposition, dissimule: dissimule(t.present), influence: t.influence ?? null, langueDesSiens: parleLaLangueDesSiens(t.scene, t.pc, t.present) });
   return { conge, savoir: t.savoir, decision: conge ? { issue: "refuse", sorte: "prendre_conge", etape: null } : decision };
 }
 
@@ -319,14 +320,14 @@ const mondeDuMarche = (p: QuiParle, t: PourLeMarche): MondeDuMarche => ({ scene:
 
 const LISTE = new Intl.ListFormat("fr", { type: "disjunction" });
 
-function montrerLesSujets(t: { present: PresentQuiParle; nom: string; pret: SavoirPret; connues: readonly EntiteDuMonde[]; scene: SceneState; salut: string | null; marche: Marche; seulement?: readonly CleDeSujet[] }): Extract<ConversationPreparee, { kind: "sujets" }> {
+function montrerLesSujets(t: { present: PresentQuiParle; nom: string; pret: SavoirPret; connues: readonly EntiteDuMonde[]; scene: SceneState; salut: string | null; marche: Marche | null; seulement?: readonly CleDeSujet[] }): Extract<ConversationPreparee, { kind: "sujets" }> {
   const { present, pret } = t;
   const cercle = cerclesDe(present, pret.monde);
   const connues: EntiteConnue[] = t.connues
     .filter((e) => e.id !== present.id && e.id !== t.scene.locationId)
     .map((e) => ({ id: e.id, name: e.name, present: pret.monde.presentIds.has(e.id), enQuete: pret.enQuete.has(e.id) }));
   const abordes = new Set([...sujetsDejaDemandes(present.sait), ...(t.scene.conversations?.find((c) => c.avec === present.id)?.abordes ?? [])]);
-  const tous = dresserLesSujets({ fixes: [...sujetsFixesDe(pret.qui, pret.fixes, pret.monde), ...sujetsDuMarche(t.marche)], connues, duSavoir: new Set(connues.filter((e) => cercle(e.id) !== null).map((e) => e.id)), abordes });
+  const tous = dresserLesSujets({ fixes: [...sujetsFixesDe(pret.qui, pret.fixes, pret.monde), ...(t.marche ? sujetsDuMarche(t.marche) : [])], connues, duSavoir: new Set(connues.filter((e) => cercle(e.id) !== null).map((e) => e.id)), abordes });
   // Deux noms possibles : eux seuls, même si la personne n'en sait rien (elle le dira).
   const vises = t.seulement ?? [];
   const sujets = vises.length > 0 ? vises.map((cle): Sujet => tous.find((s) => s.cle === cle) ?? { cle, libelle: connues.find((e) => `ent-${e.id}` === cle)?.name ?? cle, etat: abordes.has(cle) ? "aborde" : "neuf" }) : tous;
@@ -354,6 +355,10 @@ export async function preparerLaConversation(
     : lirePhraseDeConversation(p.text, { presents, ouverteAvec: conversationOuverte(scene), connues, lieuId: scene.locationId });
   const present = presents.find((x) => x.id === lue?.npcId);
   if (!lue || !present) return null;
+  // V4-378 : sans langue commune, aucun sujet ne passe : le tour se joue, et `direLaParole` dit ce qu'il en reste.
+  const ecoute = ecouteDe(scene, p.playerEntityId, present);
+  if (!peutLuiParler(ecoute)) return p.sujet ? { kind: "tour" } : null;
+  const nuances = saisitLesNuances(ecoute);
   // Une clé reçue de l'écran ne vaut que pour ce que le personnage connaît.
   const cles = lue.cles.filter((c) => { const id = entiteDuSujet(c); return id === null || connues.some((e) => e.id === id); });
 
@@ -364,7 +369,7 @@ export async function preparerLaConversation(
       if (demandeOu(p.text) && absentNomme(p.text, await absentsDontParler(supabase, { ...p, scene, presentIds: presents.map((x) => x.id) }), presents)) return null;
     }
     const pret = await lireSonSavoir(supabase, p, { scene, present, presents, entites, cle: null });
-    const marche = await lireLeMarche(supabase, p, mondeDuMarche(p, { scene, present, entites, connues, pret }));
+    const marche = nuances ? await lireLeMarche(supabase, p, mondeDuMarche(p, { scene, present, entites, connues, pret })) : null;
     // Aborder quelqu'un sans rien demander : la personne salue, et attend.
     const salue = cles.length === 0 && conversationOuverte(scene) !== present.id;
     const [accent, langue] = salue ? await Promise.all([accentEntendu(supabase, { worldId: p.worldId, scene, personneId: present.id }), langueEnvers(supabase, { ...p, scene, present, graine: pret.reglages.graine })]) : [null, null];
@@ -376,6 +381,8 @@ export async function preparerLaConversation(
   // Demander du travail joue le tour : `quetesDuTour` (V4-24) offre une quête, refuse, ou n'a rien à confier.
   const tourOrdinaire = p.sujet ? ({ kind: "tour" } as const) : null;
   if (cle === "quest") return tourOrdinaire;
+  // V4-378 : un secret ne se marchande pas à demi-mot.
+  if (!nuances && (cle === "offer" || cle === "ask" || estUnMarche(cle))) return tourOrdinaire;
   if (cle === "offer" || cle === "ask") {
     // V4-275 : ce qu'on propose et ce qu'on demande se choisit dans une seconde liste, sans passer de tour.
     const pret = await lireSonSavoir(supabase, p, { scene, present, presents, entites, cle: null });
@@ -463,7 +470,9 @@ type Lecture = { scene: SceneState; present: PresentQuiParle; presents: readonly
 async function savoirSur(supabase: TypedClient, p: QuiParle, t: Lecture): Promise<SavoirDuSujet> {
   const entite = entiteDuSujet(t.cle);
   const [pret, page] = await Promise.all([lireSonSavoir(supabase, p, t), entite && entite !== t.present.id && t.entites.has(entite) ? lireLaPage(supabase, p, t.scene, entite) : Promise.resolve(null)]);
-  return savoirDuSujet({ qui: pret.qui, cle: t.cle, page, fixes: pret.fixes, monde: pret.monde });
+  const savoir = savoirDuSujet({ qui: pret.qui, cle: t.cle, page, fixes: pret.fixes, monde: pret.monde });
+  // V4-378 : à demi compris, on n'en tire que ce qui se dit à tout le monde.
+  return saisitLesNuances(ecouteDe(t.scene, p.playerEntityId, t.present)) ? savoir : { ...savoir, etapes: savoir.etapes.filter((e) => e.couche === "ouverte") };
 }
 
 export interface EchangeJoue extends ParoleDite {
@@ -616,13 +625,13 @@ export async function suiteDeLaConversation(supabase: TypedClient, p: QuiParle, 
   if (!scene || scene.activeCombatId) return null;
   const presents = await lireLesPresents(supabase, p, scene, quiPeutParler(scene, p.playerEntityId));
   const present = presents.find((x) => x.id === t.npcId);
-  if (!present) return null;
+  if (!present || !peutLuiParler(ecouteDe(scene, p.playerEntityId, present))) return null;
   const { entites, connues, slugs } = await lireLesConnaissances(supabase, p, presents);
   const pages = t.appris.flatMap((id) => (id !== p.playerEntityId && slugs.has(id) ? [{ nom: entites.get(id)!.name, slug: slugs.get(id)! }] : []));
   const appris = pages.length > 0 ? { appris: pages } : {};
   if (t.conge) return { npc: { id: present.id, nom: present.name }, sujets: [], conge: true, ...appris };
   const pret = await lireSonSavoir(supabase, p, { scene, present, presents, entites, cle: null });
-  const { npc, sujets } = montrerLesSujets({ present, nom: present.name, pret, connues, scene, salut: null, marche: await lireLeMarche(supabase, p, mondeDuMarche(p, { scene, present, entites, connues, pret })) }).conversation;
+  const { npc, sujets } = montrerLesSujets({ present, nom: present.name, pret, connues, scene, salut: null, marche: saisitLesNuances(ecouteDe(scene, p.playerEntityId, present)) ? await lireLeMarche(supabase, p, mondeDuMarche(p, { scene, present, entites, connues, pret })) : null }).conversation;
   return { npc, sujets, ...appris };
 }
 

@@ -5,7 +5,7 @@ import { ORACLE_FACT_PREFIX } from "../rules/oracle";
 import { CRANS_DU_RECIT, jetonsEstimes } from "./cransDuRecit";
 import { sectionsMatures } from "./narrationPrompt";
 import { soloNarrationToolSchema } from "./soloNarrationProposal";
-import type { TurnContextInput, TurnContextNpc } from "./turnContext";
+import { buildTurnContext, type TurnContextInput, type TurnContextNpc } from "./turnContext";
 
 const CRANS: CranConte[] = ["petit", "moyen", "grand"];
 
@@ -287,5 +287,17 @@ describe("nettoyerRecit", () => {
   it("rien d'utilisable : null", () => {
     expect(nettoyerRecit("  ")).toBeNull();
     expect(nettoyerRecit("<think>sans fin")).toBeNull();
+  });
+});
+
+describe("une langue que le personnage ne comprend pas (V4-378)", () => {
+  it("la conteuse reçoit la consigne de n'en rien rapporter, et n'est plus invitée à faire répondre cette personne", () => {
+    for (const cran of CRANS) {
+      const barre = contexteConteuse(tour({ incompris: ["Bram"], addressedIsQuestion: false }), cran);
+      expect(barre).toContain("Ne rapporte aucune de leurs paroles");
+      expect(barre).not.toContain("Cette personne réagit : une parole");
+      expect(contexteConteuse(tour(), cran)).not.toContain("Ne rapporte aucune de leurs paroles");
+    }
+    expect(buildTurnContext(tour({ incompris: ["Bram"], addressedIsQuestion: false }))).toContain("Ne rapporte aucune de leurs paroles");
   });
 });

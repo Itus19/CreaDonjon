@@ -6470,6 +6470,13 @@
         "alive": "Alive",
         "aliveAide": "You see how people dress and what they celebrate. Breaking a custom draws looks, a scandal or the guard, depending on the town."
       },
+      "personnes": {
+        "titre": "Figures of history",
+        "effacees": "In the background",
+        "effaceesAide": "A name, dates, and the events they took part in.",
+        "mobiles": "With their reasons",
+        "mobilesAide": "Every figure who held a throne, an army, a faith or a band has a temperament, an ambition and a whole life. Their page says why they acted, and what those in power, their rivals and legend make of it. History itself does not change. Applies to pages created from now on."
+      },
       "langues": {
         "titre": "Languages",
         "simple": "Simple",

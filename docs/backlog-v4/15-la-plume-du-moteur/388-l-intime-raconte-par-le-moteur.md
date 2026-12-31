@@ -1,0 +1,31 @@
+# ☐ V4-388 — L'intime raconté par le moteur : la cour, le baiser, la nuit, décidés sans IA · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices et tournures : Fable, V4-389)
+
+Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
+
+**Spec.** `specs/plume-du-moteur.md` · `specs/histoire-du-monde.md` §29 (l'intime dans les sociétés, V4-49) · `specs/psyche-pnj.md` §3 · ADR 0198.
+
+**Objectif.** Demande de l'auteur, 31 décembre 2026 : sans IA, la plume ne dit rien du romantique ni de l'intime, alors que le monde les simule. Une fois le ticket fait, le personnage peut courtiser, embrasser, se déclarer, passer la nuit avec quelqu'un, et le moteur décide et raconte, au ton réglé.
+
+**Déjà là. Ne rien doubler.**
+- V4-49 : couples, mariages, attirance, proposition acceptée ou refusée (seuils maison d'amitié et d'attirance), usages de la ville. Adultes seulement : maturité de l'espèce ET dix-huit ans ; âge inconnu = refus.
+- La facette `intimacy` de chaque personne (pudeur, aisance, engagement) et son orientation ; `intimacyNarration.ts` ne sert aujourd'hui qu'au modèle.
+- Le réglage « Récit » : `scenes_intimes`, `ton_intime` (`modest`, `romantic`, `raw`), `style_intime`.
+- Les gestes du personnage (V4-23, V4-319) : lexique fermé, effets sur les ressentis.
+
+**À faire.**
+- Reconnaître, par le lexique fermé, une échelle de gestes : regard et compliment appuyé, cour, contact, baiser, déclaration, invitation, nuit ensemble. Rien de ce qui est tapé n'est recopié.
+- Décider la réponse dans le noyau, sans dé caché de plus que ceux de V4-49 : attirance, relation, orientation, engagement en cours, pudeur, usages du lieu, témoins présents, attitude. Quatre issues fermées : accueille, tempère (« pas ici », « pas encore »), refuse, s'offense. Un refus est toujours respecté par le récit ; insister est un geste hostile, avec ses conséquences (réputation, loi de la ville).
+- Les PNJ aussi peuvent prendre l'initiative envers le personnage, selon les mêmes règles (symétrie PJ et PNJ).
+- Donner à la plume des faits typés : qui, quel geste, quelle issue, où, devant qui, et pour la nuit les étapes (approche, dévêtir, étreinte, acte, après). Les corps se disent d'après la fiche (traits, espèce, ce qui est porté) ; l'anatomie d'une personne vient de sa fiche, jamais d'un tirage au moment d'écrire.
+- Brancher `ton_intime` sur la plume : `modest` s'arrête au seuil et reprend au matin ; `romantic` dit la scène par le sentiment et le geste ; `raw` dit les actes et les corps par leur nom. `scenes_intimes` éteint : le geste est reconnu, l'issue est dite en une phrase, rien de plus.
+- Les suites : ressentis, lien, rumeur selon les témoins et les usages, jalousie d'un conjoint (V4-238), grossesse possible si V4-387 le prévoit.
+- Le ton `raw` a deux niveaux de tournures : le direct, et le plus explicite, que l'auteur fournit (voir V4-389). Le second a son fichier et son réglage, et se replie sur le premier quand il manque une tournure.
+
+**Garde-fous, non négociables.** Adultes seulement, par la règle de V4-49, vérifiée dans le noyau et par un test. Consentement décidé par le moteur avant toute phrase ; aucune tournure ne raconte un acte que l'issue n'a pas accordé. Rien n'est envoyé à qui n'a pas le réglage (règle 5).
+
+**Critères d'acceptation**
+- [ ] Une personne mineure, ou d'âge inconnu, n'est jamais la cible ni l'autrice d'un de ces gestes (test).
+- [ ] La même situation donne la même issue à graine égale, et l'issue se lit dans ses causes (journal).
+- [ ] Les trois tons donnent trois textes différents pour la même scène ; réglage éteint, une phrase (test).
+- [ ] Un refus n'est jamais suivi d'une tournure d'acte (test sur la grammaire).
+- [ ] Le banc de lecture a une partie d'essai avec une liaison, et la page de lecture la montre.

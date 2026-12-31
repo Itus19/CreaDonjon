@@ -469,6 +469,8 @@ Sources : le poids de la cour, du négoce, du rite et de l'école dans le recul 
 - **Deux échelles** : face à une personne nommée (un test social, une conversation, un comptoir), c'est elle qui compte (`comprisDe`) ; face à la foule (coutumes, nouvelles, bruits), c'est la ville (`comprisIci`).
 - **La conversation** : sans langue commune, aucun sujet ne passe ; restent les gestes sans mots d'une liste fermée (acheter au prix affiché, montrer, payer, saluer, désigner une direction). À demi, les sujets publics passent, pas les confidences. Ce qu'une personne dit dans une langue que le personnage ne comprend pas **n'est envoyé ni au récit ni à l'écran** (règle 5) : le moteur dit seulement qu'elle a parlé, et dans quelle langue.
 - **L'interprète est une personne** d'ici qui parle les deux langues, engagée aux gages (V4-97). Elle appartient à un groupe (§2) : quand le sujet touche l'intérêt de son groupe, sa traduction prend le biais de ce groupe (§9.4), et le personnage peut s'en apercevoir (Perspicacité passive contre sa Tromperie, lancée par le moteur). Devant elle, pas de confidence. Un compagnon qui parle la langue traduit sans biais, et les confidences passent.
+- **En jeu depuis V4-377** : `src/core/rules/languesDUnePersonne.ts`.
+- **En jeu depuis V4-378** : `src/core/rules/barriereDeLaLangue.ts` ; sans langue commune, rien ne se tire de ce que la personne aurait dit.
 - **À mi-chemin** de l'étude d'une langue, on la comprend à demi. Deux langues sœurs se comprennent à demi, comme mère et fille.
 
 
