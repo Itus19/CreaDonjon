@@ -361,8 +361,8 @@ Ils s'inscrivent au **registre** de V4-417, dans les domaines de `specs/debut-de
 
 | Années | Sorts connus | Sorts perdus | Le plus cher |
 |---|---|---|---|
-| 100 | 4 · 14 · 33 | 0 · 0 · 1 | 1 · 2 · 2 points |
-| 500 | 7 · 117 · 238 | 0 · 0 · 5 | 1 · 3 · 7 points |
+| 100 | 5 · 14 · 35 | 0 · 0 · 1 | 1 · 2 · 2 points |
+| 500 | 8 · 164 · 251 | 0 · 1 · 9 | 1 · 5 · 7 points |
 | 2 500 | 88 · 332 · 406 | 8 · 120 · 296 | 11 · 13 · 13 points |
 
 - **En jeu** : la page de la ville dit les sorts qu'elle tient et qui a trouvé quoi ; quelqu'un d'ici les enseigne au prix d'une leçon, sauf là où la magie est au ban ; la carte « Ton savoir » les propose ; un mage du lieu en sait autant que son niveau ; le livre d'une ruine porte d'abord un sort perdu, tu avant d'être lu, qui s'étudie ensuite comme un parchemin.
