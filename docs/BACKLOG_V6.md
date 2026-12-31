@@ -43,3 +43,5 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V6-19](backlog-v6/01-la-refonte-graphique/19-petits-defauts.md) | ☐ | Sonnet | sans | Les petits défauts relevés par l'audit |
 | [V6-20](backlog-v6/01-la-refonte-graphique/20-catalogue-et-charte.md) | ☐ | Haiku | sans | Refaire le catalogue et la charte d'après le code final |
 | [V6-21](backlog-v6/01-la-refonte-graphique/21-le-fond-de-scene.md) | ☐ | Fable, puis Sonnet | sans | Le fond de scène : l'image du lieu derrière le récit, lisible partout |
+| [V6-22](backlog-v6/01-la-refonte-graphique/22-le-debut-de-partie-en-etapes.md) | ☐ | Fable, puis Sonnet | sans | Le début de partie en étapes, avec son résumé (ancien V4-422) |
+| [V6-23](backlog-v6/01-la-refonte-graphique/23-la-table-prend-le-meme-chemin.md) | ☐ | Sonnet | sans | La table à MJ humain prend le même chemin, et le solo n'a plus qu'une porte (ancien V4-423) |

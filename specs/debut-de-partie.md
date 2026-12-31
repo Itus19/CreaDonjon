@@ -94,9 +94,9 @@ Après le lancement, rien ne change : choix du personnage, questionnaire, puis l
 
 Deux formes ont été esquissées. **A, retenue** : les étapes à la suite, une frise en haut, un volet de résumé à droite qui se remplit à mesure. **B** : un écran à onglets, tout visible d'un clic. A l'emporte parce que l'ordre des dépendances y est porté par l'écran lui-même ; B laisse régler l'histoire avant les règles, ce qui est le défaut d'aujourd'hui. Sous 900 px de large, le résumé passe sous l'étape (ADR 0192).
 
-Éléments du catalogue réutilisés : `Section`, `Choix`, `Dropdown`, `FriseDuCalcul`, `PeuplesDeLaCarte`, `MondeNeuf`, `SectionTemps`. Élément nouveau : la frise des étapes et la ligne de domaine (une source parmi deux ou trois, une marque « maison »), à ajouter au catalogue par V4-422.
+Éléments du catalogue réutilisés : `Section`, `Choix`, `Dropdown`, `FriseDuCalcul`, `PeuplesDeLaCarte`, `MondeNeuf`, `SectionTemps`. Élément nouveau : la frise des étapes et la ligne de domaine (une source parmi deux ou trois, une marque « maison »), à ajouter au catalogue par V6-22.
 
-Retouches demandées par l'auteur le 31 décembre, portées dans l'esquisse et à suivre par V4-422 :
+Retouches demandées par l'auteur le 31 décembre, portées dans l'esquisse et à suivre par V6-22 :
 
 - **Aucun cercle à cocher natif.** Un choix parmi plusieurs est une carte cliquable (bord et losange d'accent pour celle qui est prise), en grille qui passe à la ligne.
 - **L'étape 4 explique.** Chaque réglage du socle montre ses options côte à côte, chacune avec sa phrase, et sous elles une ligne « En jeu : » qui donne un exemple concret du cran choisi. Les réglages sont rangés en trois groupes (le pouvoir, la société, les échanges et les idées). En tête : « Tout simple », « Tout vivant », et une jauge qui dit combien sont vivants et ce que cela coûte au calcul de l'histoire.

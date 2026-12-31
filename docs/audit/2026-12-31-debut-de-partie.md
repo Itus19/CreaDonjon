@@ -2,7 +2,7 @@
 
 Demande de l'auteur : « un petit audit de comment l'application paramètre aujourd'hui les débuts de partie », parce que la simulation, les règles du SRD, ses règles de D&D 2024, ses futures règles à lui, le solo et la table se croisent ; et « un chemin logique, avec des écrans, pour un paramétrage qui soit cohérent et efficace ». Lecture seule du code de `master` (c06892d6). Rien n'a été cliqué dans l'app : le solo est réservé au superadmin.
 
-Décision proposée : ADR 0219. Tickets : thème 18 du backlog V4 (V4-414 à 424).
+Décision proposée : ADR 0219. Tickets : thème 18 du backlog V4 (V4-414 à 424 (422 et 423 devenus V6-22 et V6-23)).
 
 ## 1. Ce qui se passe aujourd'hui
 
@@ -106,8 +106,8 @@ La table prend le même chemin, plus court : les étapes 3 et 4 peuvent se rédu
 | 5 | V4-419 (Opus) | Les espèces des peuples lues dans le ruleset de la partie, longévité réglable |
 | 6 | V4-420 (Opus) | Les langues des règles lues dans le ruleset de la partie, cran par défaut selon le profil |
 | 7 | V4-421 (Opus) | Une seule écriture au lancement |
-| 8 | V4-422 (Sonnet) | L'écran en étapes |
-| 9 | V4-423 (Sonnet) | La table prend le même chemin ; une seule porte pour le solo |
+| 8 | V6-22 (Sonnet) | L'écran en étapes |
+| 9 | V6-23 (Sonnet) | La table prend le même chemin ; une seule porte pour le solo |
 | 10 | V4-424 (Opus) | Créer un personnage sans classe (attend les tickets des règles sans classes) |
 
 V4-418, 419, 420 et 421 corrigent des défauts réels d'aujourd'hui et ne dépendent pas de l'écran : ils peuvent partir dès le oui de l'auteur sur l'ADR 0219. Les réglages promis ailleurs (butin, présence de la magie, dieux, budget de dons) se branchent ensuite sur le registre de V4-417, chacun par son propre ticket.
