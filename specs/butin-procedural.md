@@ -92,7 +92,10 @@ Le même fonds sert aux traits d'élite des monstres du générateur de créatur
 - **Rareté** = la somme des poids bruts des propriétés magiques (sans défauts, sans accord), lue sur l'échelle : 0 ordinaire ; 1-2 commun ; 3-5 peu commun ; 6-9 rare ; 10-14 très rare ; 15 et plus légendaire. `artifact` est réservé aux objets de l'histoire (§12). Légendaire et artefact ne sont pas deux crans d'une même échelle (précision de l'auteur, 31 décembre) : un objet légendaire est un sommet de facture et d'enchantement, qu'on pourrait refaire ; un artefact est unique, né d'un événement, et peut être faible. À l'écran, chacun a sa couleur : or pour le légendaire, turquoise pour l'artefact, jamais le rouge des défauts. Ce sont les raretés que lisent déjà `connaisseurs.ts`, `fabricationSrd.ts` et `identification.ts`.
 - **Capacité** = celle de la matière + celle de la facture. La somme des poids, accord et défauts déduits, ne la dépasse pas. Seuls un éveil (§11) et un artefact passent au-dessus.
 - **Le banc de calibrage** (V4-402) réécrit les objets magiques du SRD dans le fonds et mesure la part dont la rareté calculée retombe sur la rareté écrite ; cible : 80 % au moins, les écarts listés.
-- **Harmonisation** : demandée à partir de 6 points. Sous D&D 2024, la limite de trois reste.
+- **Harmonisation** : demandée à partir de 6 points. C'est un **réglage de début de partie** (décision de l'auteur, 31 décembre), `harmonisation`, inscrit au registre de V4-417 dans le domaine des objets, en deux parties :
+  - `limit`, le nombre d'objets liés à la fois : `none` (illimité, aucun lien à nouer), `fixed` avec `count` de 1 à 6 (3 par défaut), ou `grows` (trois, quatre à Volonté 8, cinq à Volonté 14 ; proposé seulement quand les règles de la partie ont la compétence Volonté) ;
+  - `bond`, le temps pour se lier : `instant`, `short_rest` (par défaut) ou `long_rest`.
+  Par défaut : `fixed` 3 et `short_rest` sous D&D 2024 (la règle du livre), `grows` et `short_rest` sous les règles sans classes. Comme tout réglage, il se change en cours de partie ; si la limite baisse, la personne choisit quels liens elle garde.
 
 ## 7. La provenance
 
@@ -175,7 +178,7 @@ Tout le calcul est PUR, dans `src/core/butin/` (recette, matières, facture, fon
 
 1. Le réglage `butin` est un réglage du monde (§8). 2. Le bonus de facture sans magie : oui, non cumulé. 3. Les raretés gardent les noms de D&D ; l'artefact a sa couleur. 4. Jamais le niveau du personnage ; la récompense suit le rang de la quête (§8). 5. Pas d'usure pour commencer. 6. L'éveil : oui, rare. 8. Les gemmes : oui, avec toute leur filière (§17). 9. Les panoplies : oui, avec un effet qui grandit (§12). 10. La fiche : B au sac, A sur la page.
 
-Restent ouverts : le nombre d'objets harmonisés (7), que l'auteur a demandé de lui expliquer ; le calibrage par le banc (11), tenu pour la méthode sauf objection.
+Plus rien n'est ouvert : l'harmonisation (7) devient un réglage de début de partie (§ prérequis et harmonisation), et le calibrage par le banc (11) est accepté.
 
 ## 17. Les gemmes
 

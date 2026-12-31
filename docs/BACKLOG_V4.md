@@ -466,10 +466,10 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-416](backlog-v4/18-le-debut-de-partie/416-le-profil-d-un-jeu-de-regles.md) | ☐ | Opus | sans | Le profil d'un jeu de règles et les domaines, dans le noyau | — |
 | [V4-417](backlog-v4/18-le-debut-de-partie/417-un-registre-des-reglages.md) | ☐ | Opus | sans | Un registre des réglages de partie et de monde | — |
 | [V4-418](backlog-v4/18-le-debut-de-partie/418-choisir-ses-regles-pour-tout-depart.md) | ☐ | Opus | sans | Choisir ses règles pour tout départ, carte générée et importée comprises | — |
-| [V4-419](backlog-v4/18-le-debut-de-partie/419-les-especes-des-peuples-et-leur-longevite.md) | ☐ | Opus | sans | Les espèces des peuples viennent des règles de la partie, et leur longévité se règle | — |
+| [V4-419](backlog-v4/18-le-debut-de-partie/419-les-especes-des-peuples-et-leur-longevite.md) | ☐ | Opus | sans | Les espèces du monde viennent des règles de la partie : présence et longévité se règlent | — |
 | [V4-420](backlog-v4/18-le-debut-de-partie/420-les-langues-des-regles-de-la-partie.md) | ☐ | Opus | sans | Les langues « comme dans les règles » sont celles du ruleset de la partie | — |
 | [V4-421](backlog-v4/18-le-debut-de-partie/421-une-seule-ecriture-au-lancement.md) | ☐ | Opus | sans | Une seule écriture au lancement d'une partie | — |
-| [V4-422](backlog-v4/18-le-debut-de-partie/422-l-ecran-en-marches.md) | ☐ | Sonnet | sans | Le début de partie en marches, avec son résumé | — |
+| [V4-422](backlog-v4/18-le-debut-de-partie/422-l-ecran-en-etapes.md) | ☐ | Sonnet | sans | Le début de partie en étapes, avec son résumé | — |
 | [V4-423](backlog-v4/18-le-debut-de-partie/423-la-table-prend-le-meme-chemin.md) | ☐ | Sonnet | sans | La table à MJ humain prend le même chemin, et le solo n'a plus qu'une porte | — |
 | [V4-424](backlog-v4/18-le-debut-de-partie/424-creer-un-personnage-sans-classe.md) | ☐ | Opus | sans | Créer un personnage quand les règles n'ont pas de classe | — |
 

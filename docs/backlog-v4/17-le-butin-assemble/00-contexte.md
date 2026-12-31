@@ -2,7 +2,7 @@
 
 Demande de l'auteur (31 décembre 2026, fil « Concevoir mes règles sans classes ») : « une création procédurale, émergente, d'objets, d'armes, d'artefacts, avec des niveaux de rareté un peu à la Diablo, ou à la Path of Exile, quelque chose qui soit hyper riche », pour le solo et pour ses règles personnelles.
 
-**Hors du chemin critique.** L'auteur a validé la conception et répondu aux décisions le 31 décembre (`specs/butin-procedural.md` §16) ; reste ouvert le nombre d'objets harmonisés, qui ne touche que V4-413. Document de conception : https://claude.ai/artifact/6N4jj1U6YMy3ShnLzNX8md. Décision : ADR 0218 (acceptée).
+**Hors du chemin critique.** L'auteur a validé la conception et répondu aux décisions le 31 décembre (`specs/butin-procedural.md` §16) ; l'harmonisation est un réglage de début de partie, porté par V4-413. Document de conception : https://claude.ai/artifact/6N4jj1U6YMy3ShnLzNX8md. Décision : ADR 0218 (acceptée).
 
 ## Les principes
 

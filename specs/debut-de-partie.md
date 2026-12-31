@@ -36,7 +36,7 @@ Correspondance avec les réglages existants, que les tickets gardent tels quels 
 - `objets` : le réglage `butin` de V4-404 (`manuel` = `regles`, `assemble` = `monde`).
 - `fois`, `magie` côté `monde`, `longevite` côté `monde` : pas encore de réglage ; chacun arrive avec son ticket et s'inscrit au registre.
 
-Tout le reste de la simulation (régimes, alliances, familles, travail, impôt, savoirs, coutumes, parole, ombre des lois, figures, guilde, intrigues, météo, nature) ne dépend d'aucun jeu de règles : c'est le **socle commun**, réglé à la marche 4.
+Tout le reste de la simulation (régimes, alliances, familles, travail, impôt, savoirs, coutumes, parole, ombre des lois, figures, guilde, intrigues, météo, nature) ne dépend d'aucun jeu de règles : c'est le **socle commun**, réglé à l'étape 4.
 
 ## 3. Les profils
 
@@ -63,11 +63,11 @@ Une partie créée avant V4-416 n'a pas de sources gardées : elle se lit avec c
 - Chaque réglage garde son stockage d'aujourd'hui (réglages de table, carte du monde, calendrier). Le registre (V4-417) dit lequel.
 - Une longévité réglée est gardée sur le peuple du monde ; la fiche de l'espèce n'est jamais touchée (règle 18), et rien de dérivé n'est gardé (règle 16).
 
-## 5. Les marches
+## 5. Les étapes
 
-« Lancer » est offert à chaque marche : tout a un défaut. Revenir en arrière ne perd rien.
+« Lancer » est offert à chaque étape : tout a un défaut. Revenir en arrière ne perd rien.
 
-| Marche | Réglages | Fixé à la création | Solo | Table |
+| Étape | Réglages | Fixé à la création | Solo | Table |
 |---|---|---|---|---|
 | **1. La façon de jouer** | solo, table, à distance, les deux (`mode`, `play_style`) ; le nom de la partie | le mode | oui | oui |
 | **2. Les règles** | le ruleset ; le tableau des domaines et de leur source | le ruleset, `progression`, `especes`, `longevite`, `magie` | oui | oui |
@@ -78,10 +78,10 @@ Une partie créée avant V4-416 n'a pas de sources gardées : elle se lit avec c
 
 Règles d'affichage :
 
-- Un domaine confié aux règles **ne montre pas** ses réglages de simulation à la marche 4 ; la ligne dit « suit les règles » et renvoie à la marche 2.
+- Un domaine confié aux règles **ne montre pas** ses réglages de simulation à l'étape 4 ; la ligne dit « suit les règles » et renvoie à l'étape 2.
 - Changer de ruleset remet les sources du profil. Si la personne en avait changé une, l'écran demande confirmation et dit lesquelles.
-- Un monde copié garde ses règles, son calendrier et son histoire : les marches 2 et 4 se montrent en lecture seule, et le disent.
-- Un monde vierge n'a ni carte ni histoire : la marche 4 se réduit au socle commun, qui vaudra quand le monde aura des villes.
+- Un monde copié garde ses règles, son calendrier et son histoire : les étapes 2 et 4 se montrent en lecture seule, et le disent.
+- Un monde vierge n'a ni carte ni histoire : l'étape 4 se réduit au socle commun, qui vaudra quand le monde aura des villes.
 - Ce qui vaut « dès l'année suivante » (réglages de l'histoire) ou « dès la semaine suivante » (intrigues) le dit sous la commande, comme aujourd'hui.
 
 ## 6. Le lancement
@@ -92,14 +92,18 @@ Après le lancement, rien ne change : choix du personnage, questionnaire, puis l
 
 ## 7. L'écran
 
-Deux formes ont été esquissées. **A, retenue** : les marches à la suite, une frise en haut, un volet de résumé à droite qui se remplit à mesure. **B** : un écran à onglets, tout visible d'un clic. A l'emporte parce que l'ordre des dépendances y est porté par l'écran lui-même ; B laisse régler l'histoire avant les règles, ce qui est le défaut d'aujourd'hui. Sous 900 px de large, le résumé passe sous la marche (ADR 0192).
+Deux formes ont été esquissées. **A, retenue** : les étapes à la suite, une frise en haut, un volet de résumé à droite qui se remplit à mesure. **B** : un écran à onglets, tout visible d'un clic. A l'emporte parce que l'ordre des dépendances y est porté par l'écran lui-même ; B laisse régler l'histoire avant les règles, ce qui est le défaut d'aujourd'hui. Sous 900 px de large, le résumé passe sous l'étape (ADR 0192).
 
-Éléments du catalogue réutilisés : `Section`, `Choix`, `Dropdown`, `FriseDuCalcul`, `PeuplesDeLaCarte`, `MondeNeuf`, `SectionTemps`. Élément nouveau : la frise des marches et la ligne de domaine (une source parmi deux ou trois, une marque « maison »), à ajouter au catalogue par V4-422.
+Éléments du catalogue réutilisés : `Section`, `Choix`, `Dropdown`, `FriseDuCalcul`, `PeuplesDeLaCarte`, `MondeNeuf`, `SectionTemps`. Élément nouveau : la frise des étapes et la ligne de domaine (une source parmi deux ou trois, une marque « maison »), à ajouter au catalogue par V4-422.
 
 Retouches demandées par l'auteur le 31 décembre, portées dans l'esquisse et à suivre par V4-422 :
 
 - **Aucun cercle à cocher natif.** Un choix parmi plusieurs est une carte cliquable (bord et losange d'accent pour celle qui est prise), en grille qui passe à la ligne.
-- **La marche 4 explique.** Chaque réglage du socle montre ses options côte à côte, chacune avec sa phrase, et sous elles une ligne « En jeu : » qui donne un exemple concret du cran choisi. Les réglages sont rangés en trois groupes (le pouvoir, la société, les échanges et les idées). En tête : « Tout simple », « Tout vivant », et une jauge qui dit combien sont vivants et ce que cela coûte au calcul de l'histoire.
+- **L'étape 4 explique.** Chaque réglage du socle montre ses options côte à côte, chacune avec sa phrase, et sous elles une ligne « En jeu : » qui donne un exemple concret du cran choisi. Les réglages sont rangés en trois groupes (le pouvoir, la société, les échanges et les idées). En tête : « Tout simple », « Tout vivant », et une jauge qui dit combien sont vivants et ce que cela coûte au calcul de l'histoire.
+- **Le mot est « étape »**, jamais « marche ».
+- **Toutes les espèces du jeu de règles sont listées** à l'étape 4, chacune avec sa présence dans ce monde (absente, rare, au hasard, courante, dominante) et sa longévité. On ne donne pas une espèce à chaque peuple : les peuples naissent de la carte et de l'histoire, qui leur tire une espèce d'après ces parts, à graine fixe. Le choix peuple par peuple ne reste, replié, que pour une carte importée qui a déjà ses peuples.
+- **Le curseur de l'âge du monde** est aux couleurs de l'app (piste fine, losange d'accent), avec quatre repères nommés.
+- **Les réglages de carte** (étendue, forme des terres, nombre d'États) restent à l'étape 3, sans chiffres : leur liste et leurs échelles appartiennent au moteur de carte (backlog V5, thème 3) et seront revues avec lui.
 - **Rien ne dépasse** : une rangée de choix passe à la ligne dans sa colonne (la guilde a cinq options).
 
 Le volet « Réglages » en cours de partie lit le même registre : il montre ce qui se change en jeu, et en lecture seule ce qui est fixé.
