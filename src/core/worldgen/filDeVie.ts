@@ -319,7 +319,7 @@ export function filDe(v: VieSuivie, jusqua: number, { ville, maux }: VilleDuFil)
 }
 
 /** Un événement de vie, dans une saison où rien d'autre n'a bougé (§20.6). Chacun a sa cause ; le premier dont la part contient le tirage arrive. */
-function evenement(e: EtatDeVie, v: VieSuivie, s: number, u: number, mal: ReadonlySet<Mal>, epargnee: boolean, majeure: boolean, noter: (quoi: FaitDeVie["quoi"], cause: CauseDeVie) => void): void {
+function evenement(e: EtatDeVie, v: Pick<VieSuivie, "vie" | "age" | "depuis"> & { ordinaire: { bourse: number } }, s: number, u: number, mal: ReadonlySet<Mal>, epargnee: boolean, majeure: boolean, noter: (quoi: FaitDeVie["quoi"], cause: CauseDeVie) => void): void {
   const vie = v.vie ?? VIE_DE_REFERENCE;
   const lenteur = VIE_DE_REFERENCE / vie;
   const age = v.age === undefined ? null : v.age + (s - v.depuis) / 4;
@@ -351,6 +351,24 @@ function evenement(e: EtatDeVie, v: VieSuivie, s: number, u: number, mal: Readon
     cumul += part;
     if (u < cumul) return arriver();
   }
+}
+
+/**
+ * V4-364 — une saison d'une personne qui tient un siège : les mêmes événements
+ * que tout le monde, sans la chaîne de la gêne (un trône ne perd ni son toit ni
+ * son métier). `p` est mis à jour ; rend ce qui est arrivé.
+ */
+export function saisonDeHautRang(p: { sante: Exclude<EtatDeVie["sante"], "dead">; unie: boolean; enfants: number }, { graine, age, vie, adulte }: { graine: number; age: number; vie: number; adulte: number }, s: number, mal: ReadonlySet<Mal>): EvenementDeVie | null {
+  const rng = new SeededRng(deriveSeed(graine, "fil", String(s)));
+  rng.nextInt(10_000);
+  rng.nextInt(10_000);
+  const e: EtatDeVie = { bourse: 4, dette: 0, toit: "own", travail: "steady", metier: null, sante: p.sante, faim: false, cran: 0, epuisees: [], repit: false, choc: false, absente: null, unie: p.unie, enfants: p.enfants };
+  let quoi: EvenementDeVie | null = null;
+  evenement(e, { vie, age: Math.floor(age), depuis: s, ordinaire: { bourse: 4 } }, s, rng.nextInt(10_000) / 10_000, mal, false, age >= Math.max(18, adulte), (x) => void (quoi = x as EvenementDeVie));
+  if (e.sante !== "dead") p.sante = e.sante;
+  p.unie = e.unie;
+  p.enfants = e.enfants;
+  return quoi;
 }
 
 /** V4-301 — ce qui se voit d'une décision. Une charge qui se vend n'est pas là : cela se cache (`estCache`). */

@@ -6855,7 +6855,9 @@
         "mobiles": "With their reasons",
         "mobilesAide": "Every figure who held a throne, an army, a faith or a band has a temperament, an ambition and a whole life. Their page says why they acted, and what those in power, their rivals and legend make of it. History itself does not change. Applies to pages created from now on.",
         "decident": "They decide",
-        "decidentAide": "On top of that, history leans on who holds the seat: a war, a disputed throne, an edict, a persecution, a schism, a founding, a betrayal or a union comes from a person, their temperament, their ambition and their grudges, which pass down their house. Choose it before creating the world: a history already written is not redone, only the years to come depend on it."
+        "decidentAide": "On top of that, history leans on who holds the seat: a war, a disputed throne, an edict, a persecution, a schism, a founding, a betrayal or a union comes from a person, their temperament, their ambition and their grudges, which pass down their house. Choose it before creating the world: a history already written is not redone, only the years to come depend on it.",
+        "vivent": "They live",
+        "viventAide": "On top of that, once the game has started, those in power in the realm you are in and in neighbouring realms (sixty at most) have lives of their own: they marry, fall ill, die, and their death opens the succession. They decide by their temperament, their grudges and what really happened: no war without a reason. Can be changed during play, for the years to come."
       },
       "langues": {
         "titre": "Languages",
