@@ -5,6 +5,8 @@ import { deriveSeed } from "../seed";
 import { givenName, houseIdOf, houseName, warLosers, type Lineages } from "./lineages";
 import { graineDeBande, nomDuChef } from "./sim/chefs";
 import { idOf, type SimEvent } from "./sim/journal";
+import { prenomDuTitulaire, titulairesDuJournal, type Titulaire } from "./titulaires";
+import type { SiegeTenu } from "../sieges";
 import { ROLES_DU_RESUME, type ResumeFigure } from "../../schemas/blocks/historySummary";
 
 /**
@@ -54,6 +56,8 @@ export interface Figure {
   events: string[];
   /** L'importance de son plus grand événement, plus 1 par événement de plus (le tamis). */
   importance: number;
+  /** V4-362 — le siège qu'elle tenait, au réglage `personnes` « mobiles » ; absent : une figure tirée après coup, sans siège. */
+  siege?: SiegeTenu;
 }
 
 /** Ce que les figures lisent du monde, sans rien d'autre de la simulation. */
@@ -69,6 +73,8 @@ export interface MondeDesFigures {
   langues?: ReadonlyMap<string, Langue>;
   /** V4-41 — l'espèce de chaque peuple qui en a une. */
   especes?: ReadonlyMap<string, EspeceDePeuple>;
+  /** V4-362 — les mœurs d'une ville vers une année ; présent, un fait qui a un siège appelle qui le tenait. */
+  moeursDe?: (siteId: string | null, annee: number) => readonly number[];
 }
 
 /** Un exode fait naître la personne qui le mène dès tant de partants. */
@@ -268,9 +274,48 @@ export function toutesLesFigures(journal: readonly SimEvent[], monde: MondeDesFi
   candidats.sort((a, b) => a.event.year - b.event.year || a.eventId.localeCompare(b.eventId));
   const figures: Figure[] = [];
   const pris = new Set<string>();
+  const titulaires = monde.moeursDe ? titulairesDuJournal(journal, { ...monde, moeursDe: monde.moeursDe }) : null;
+  const parSiege = new Map<string, Figure>();
   for (const c of candidats) {
     const rng = new SeededRng(deriveSeed(monde.seed, "history:figures", c.eventId));
     const annee = c.event.year;
+    // V4-362 : un fait qui a un siège est celui de qui le tenait ; un même règne ne fait qu'une figure, de deux faits au plus.
+    const titulaire = titulaires && titulaireDuFait(c, titulaires);
+    if (titulaire) {
+      const { siege } = titulaire;
+      const cle = `${siege.genre}:${siege.id}:${siege.rang}`;
+      const deja = parSiege.get(cle);
+      if (deja) {
+        if (deja.events.length === 1) deja.events.push(c.eventId);
+        deja.importance = Math.round(Math.max(deja.importance, c.event.importance + 1) * 100) / 100;
+        continue;
+      }
+      const langue = c.cultureId === null ? null : monde.langues?.get(c.cultureId);
+      const seul = c.nom ?? titulaire.nom ?? `${prenomDuTitulaire(monde.seed, siege, langue)} ${titulaire.maison?.name ?? prenomDu(rng, monde, c.cultureId)}`;
+      let name = seul;
+      for (let n = 2; pris.has(name); n++) name = `${seul} ${n}`;
+      pris.add(name);
+      const f: Figure = {
+        id: `figure:${c.eventId}`,
+        name,
+        genre: genreDe(rng),
+        role: c.role,
+        cultureId: c.cultureId,
+        houseId: titulaire.maison?.id ?? null,
+        houseName: titulaire.maison?.name ?? null,
+        stateId: c.stateId,
+        siteId: c.siteId,
+        birthYear: titulaire.naissance,
+        // Un règne écourté l'année même du fait : la figure vit au moins jusqu'à lui.
+        deathYear: titulaire.mort === null ? null : Math.max(titulaire.mort, annee),
+        events: [c.eventId],
+        importance: c.event.importance,
+        siege,
+      };
+      parSiege.set(cle, f);
+      figures.push(f);
+      continue;
+    }
     const espece = c.cultureId === null ? undefined : monde.especes?.get(c.cultureId);
     const vie = facteurDeVie(espece);
     // Une carrière : une figure du même rôle et du même État, vivante, d'un seul événement, le reprend une fois sur trois.
@@ -335,6 +380,18 @@ export function toutesLesFigures(journal: readonly SimEvent[], monde: MondeDesFi
   return figures;
 }
 
+/** V4-362 — qui tenait le siège d'où vient ce fait ; `null` : le fait n'en a pas, ou c'est le vaincu qu'il montre. */
+function titulaireDuFait(c: Candidat, t: ReturnType<typeof titulairesDuJournal>): Titulaire | null {
+  const { event, stateId, siteId, cultureId } = c;
+  const annee = event.year;
+  if (event.kind === "band") return t.origine("band", event.bandId, annee, siteId, cultureId);
+  if (event.kind === "schism") return t.origine("faith", event.religionId, annee, siteId, cultureId);
+  if (stateId === null) return null;
+  if (event.kind === "state_birth" || (event.kind === "founding" && event.isStateFounding)) return t.trone(stateId, annee, siteId, cultureId);
+  if (event.kind === "war_end" || event.kind === "town_taken") return c.perilleux ? null : t.armee(stateId, annee, siteId, cultureId);
+  return null;
+}
+
 function premiereAnnee(f: Figure): number {
   return Number(f.events[0]?.split(":")[1] ?? f.birthYear);
 }
@@ -391,6 +448,7 @@ export function mondeDesFigures(
   lineages: Lineages,
   langues?: ReadonlyMap<string, Langue>,
   especes?: ReadonlyMap<string, EspeceDePeuple>,
+  moeursDe?: MondeDesFigures["moeursDe"],
 ): MondeDesFigures {
   const surLaCarte = new Set(world.states.map((s) => s.id));
   return {
@@ -404,6 +462,7 @@ export function mondeDesFigures(
     lineages,
     ...(langues ? { langues } : {}),
     ...(especes && especes.size > 0 ? { especes } : {}),
+    ...(moeursDe ? { moeursDe } : {}),
   };
 }
 
