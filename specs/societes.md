@@ -482,6 +482,14 @@ Sources : le poids de la cour, du négoce, du rite et de l'école dans le recul 
 - Aucun sort ne donne une langue secrète. Au réglage simple, rien de tout cela n'existe.
 - **En jeu depuis V4-383** : `src/core/rules/inscriptions.ts`, `src/core/rules/languesSecretes.ts`.
 
+#### 1.10 sexies Les langues au wiki (V4-382)
+
+- **Une langue entendue a sa page**, née à la première venue dans une ville où on la parle ; une langue jamais entendue n'en a pas, et aucune page ne la nomme (« une autre langue »).
+- **Ce que la page garde** : la langue, et le jour où on l'a entendue dans chaque ville. **Ce qu'elle relit dans le monde** à chaque ouverture : ce que la langue devient, sa mère et ses filles si on les a entendues, ce qu'elle est dans chacune de ces villes, et les années où ces villes l'ont prise ou quittée.
+- Au réglage des règles, la page dit l'espèce d'où vient la langue, et n'a pas d'histoire. Au réglage simple, aucune page.
+- **La page d'une ville** dit les langues qu'on y a entendues, avec la part de chacune en dixièmes, dite en mots.
+- **En jeu depuis V4-382** : `src/core/worldgen/history/pageDUneLangue.ts`, `src/server/services/pagesDesLangues.ts`.
+
 Qui contrôle la parole, ce qu'on a le droit de dire et l'écrit appartiennent à V4-287 et V4-284 : cette section ne pose que la compréhension.
 
 ### 1.11 La mort

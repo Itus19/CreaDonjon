@@ -369,6 +369,14 @@ function viceDe(v: NonNullable<NonNullable<HistorySummary["present"]>["vice"]>, 
   };
 }
 
+/** V4-382 — la part de chaque langue du groupe dans cette ville, en dixièmes. */
+function partsDuGroupe([langues, villes, parts]: NonNullable<NonNullable<NonNullable<HistorySummary["present"]>["languages"]>["towns"]>[number], siteId: string): { shares?: number[] } {
+  if (langues.length === 1) return { shares: [10] };
+  const debut = villes.indexOf(siteId) * langues.length;
+  const siennes = (parts ?? "").slice(debut, debut + langues.length);
+  return siennes.length === langues.length ? { shares: [...siennes].map(Number) } : {};
+}
+
 /** V4-375 — les langues d'une ville : celles de ses gens (V4-380 : ce que l'histoire en dit ; sinon celles de ses peuples, le plus nombreux d'abord), du commerce de sa région, de son trône et de sa foi. */
 export function parlersDuResume(resume: HistorySummary, siteId: string, regionId: string, maitre: string | null, peoples: readonly (readonly [string, number])[]): ParlersDeVille | null {
   const l = resume.present?.languages;
@@ -378,7 +386,8 @@ export function parlersDuResume(resume: HistorySummary, siteId: string, regionId
     return p && { key: p[0], name: p[1], ...(p[2] === null ? {} : { from: p[2] }), ...(p[3] ? { mix: p[3] } : {}), ...(typeof p[4] === "number" ? { dead: p[4] } : {}) };
   };
   const deCle = <T extends string>(liste: readonly (readonly [T, number])[], cle: string | null | undefined) => parRang(liste.find((x) => x[0] === cle)?.[1]);
-  const duFoyer = l.towns ? ((l.towns.find(([, villes]) => villes.includes(siteId)) ?? l.towns.find(([, villes]) => villes.length === 0))?.[0] ?? []) : [...peoples].sort((a, b) => b[1] - a[1]).map(([id]) => l.peoples.findIndex((p) => p[0] === id));
+  const groupe = l.towns?.find(([, villes]) => villes.includes(siteId)) ?? l.towns?.find(([, villes]) => villes.length === 0);
+  const duFoyer = l.towns ? (groupe?.[0] ?? []) : [...peoples].sort((a, b) => b[1] - a[1]).map(([id]) => l.peoples.findIndex((p) => p[0] === id));
   const [people, ...others] = duFoyer.flatMap((k) => parRang(k) ?? []);
   if (!people) return null;
   const foi = resume.present?.faiths?.find((f) => f[0] === siteId)?.[1][0];
@@ -386,6 +395,7 @@ export function parlersDuResume(resume: HistorySummary, siteId: string, regionId
   return {
     people,
     ...(others.length > 0 ? { others: others.slice(0, 6) } : {}),
+    ...(groupe ? partsDuGroupe(groupe, siteId) : {}),
     ...(court ? { court } : {}),
     ...(trade ? { trade } : {}),
     ...(cult ? { cult } : {}),

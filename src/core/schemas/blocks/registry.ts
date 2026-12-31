@@ -25,6 +25,7 @@ import { zSessionJournalMetaBlockData } from "./sessionJournalMeta";
 import { zEquippableBlockData, DEFAULT_EQUIPPABLE_BLOCK_DATA } from "./equippable";
 import { zPriceListBlockData, DEFAULT_PRICE_LIST_BLOCK_DATA } from "./priceList";
 import { zKnownPricesBlockData, DEFAULT_KNOWN_PRICES_BLOCK_DATA } from "./knownPrices";
+import { zLanguageBlockData, DEFAULT_LANGUAGE_BLOCK_DATA } from "./language";
 import { zPlaceFindsBlockData, zSpeciesBlockData, DEFAULT_PLACE_FINDS_BLOCK_DATA, DEFAULT_SPECIES_BLOCK_DATA } from "./nature";
 import { zSettlementBlockData } from "./settlement";
 import { DEFAULT_REGIME_BLOCK_DATA, zRegimeBlockData } from "./regime";
@@ -168,6 +169,8 @@ import { PERSONALITY_POLE_KEYS, WORLDVIEW_POLE_KEYS } from "@/src/core/psyche/ke
  * V4-76 : species — « Espèce », la page d'une plante ou d'une bête trouvée ;
  * place_finds — « Trouvailles », ce qu'on a pris dans un lieu. Écrits par le
  * moteur, lisibles par la personne qui joue, jamais dans la palette.
+ * V4-382 : language — « Langue », la page d'une langue entendue, écrite et lue
+ * de la même façon.
  */
 export const BLOCK_TYPES = [
   "text",
@@ -211,6 +214,7 @@ export const BLOCK_TYPES = [
   "known_prices",
   "species",
   "place_finds",
+  "language",
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 
@@ -257,6 +261,7 @@ export const DEFAULT_LAYOUT_BY_BLOCK_TYPE: Record<BlockType, BlockDisplayLayout>
   known_prices: "table",
   species: "key_values",
   place_finds: "table",
+  language: "key_values",
   rooms: "key_values",
   settlement: "key_values",
   regime: "key_values",
@@ -302,6 +307,7 @@ const DATA_SCHEMA_BY_BLOCK_TYPE = {
   known_prices: zKnownPricesBlockData,
   species: zSpeciesBlockData,
   place_finds: zPlaceFindsBlockData,
+  language: zLanguageBlockData,
   rooms: zRoomsBlockData,
   settlement: zSettlementBlockData,
   regime: zRegimeBlockData,
@@ -407,6 +413,7 @@ const DEFAULT_DATA_BY_BLOCK_TYPE: Record<BlockType, unknown> = {
   known_prices: DEFAULT_KNOWN_PRICES_BLOCK_DATA,
   species: DEFAULT_SPECIES_BLOCK_DATA,
   place_finds: DEFAULT_PLACE_FINDS_BLOCK_DATA,
+  language: DEFAULT_LANGUAGE_BLOCK_DATA,
   rooms: DEFAULT_ROOMS_BLOCK_DATA,
   settlement: {
     __v: 1,

@@ -65,6 +65,7 @@ function retirer(blockType: string, data: unknown, visibles: ReadonlySet<string>
   // V4-76 : le nom écrit sur la ligne est celui de la page ; page cachée, la ligne entière disparaît.
   const sansLigne = (liste: unknown, cle: string) => (Array.isArray(liste) ? liste.filter((l) => !refCachee(objet(l)?.[cle], visibles)) : liste);
   if (blockType === "species") return { ...d, finds: sansLigne(d.finds, "place") };
+  if (blockType === "language") return { ...d, heard: sansLigne(d.heard, "place") };
   if (blockType === "place_finds") return { ...d, entries: sansLigne(d.entries, "page") };
   if (blockType === "quest") {
     return {

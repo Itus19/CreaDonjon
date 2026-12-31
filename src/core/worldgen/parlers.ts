@@ -43,6 +43,8 @@ export const zParlersDeVille = z.object({
   people: zParler,
   /** Les autres qu'on y parle à la maison. */
   others: z.array(zParler).max(6).optional(),
+  /** V4-382 : la part des gens qui parlent chez eux chacune, en dixièmes, dans l'ordre de `people` puis `others`. 0 : moins d'une personne sur vingt. */
+  shares: z.array(z.number().int().min(0).max(10)).max(7).optional(),
   /** Celle de la capitale. */
   court: zParler.optional(),
   /** Celle de commerce de sa région : la plus pesée par le négoce de ses villes. */

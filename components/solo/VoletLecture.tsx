@@ -9,6 +9,7 @@ import type { EntityPortraitLayout } from "@/src/server/repos/entityPortraits";
 import type { PublicBlock, PublicRelation } from "@/src/server/services/publicShare";
 import type { CibleLecture } from "@/lib/ui/railJeu";
 import type { NpcDisplayView } from "@/src/server/services/facetDiscoveries";
+import type { LangueDeLaVille } from "@/src/server/services/pagesDesLangues";
 import type { LoisDeLaVille } from "@/src/server/services/loisConnues";
 import type { PsycheDecouverte } from "@/src/core/psyche/psycheDecouverte";
 
@@ -28,6 +29,8 @@ interface FicheJoueur {
   psycheView?: PsycheDecouverte | null;
   /** V4-47 : les lois d'une ville que le personnage connaît. */
   lawsView?: LoisDeLaVille | null;
+  /** V4-382 : les langues entendues dans une ville. */
+  languesView?: LangueDeLaVille[] | null;
 }
 
 type Etat = { cle: string; statut: "pret"; fiche?: FicheJoueur; regle?: RuleEntryDetail } | { cle: string; statut: "erreur" };
