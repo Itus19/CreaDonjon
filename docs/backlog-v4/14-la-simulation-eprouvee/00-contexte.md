@@ -135,13 +135,8 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-297](297-deleguer-une-fonction.md) | ☑ | Opus | sans | Déléguer : confier une fonction à quelqu'un et recevoir ses comptes |
 | [V4-298](298-gouverner-tenir-une-charge-publique.md) | ☑ | Opus | sans | Gouverner : tenir une charge publique, du conseil de ville au trône |
 | [V4-299](299-le-volet-mes-charges-et-les-ecrans-de-gestion.md) | ☑ | Sonnet | sans | Le volet « Mes charges » et les écrans de gestion : biens, commerce, personnes, compagnie |
-<<<<<<< HEAD
 | [V4-300](300-l-ecran-de-gouvernement.md) | ☑ | Sonnet | sans | L'écran de gouvernement, le même de la maison au royaume |
-| [V4-301](301-les-pnj-gerent-comme-le-personnage.md) | ☐ | Opus | sans | Les PNJ gèrent comme le personnage : rivaux, concurrents, voisins |
-=======
-| [V4-300](300-l-ecran-de-gouvernement.md) | ☐ | Sonnet | sans | L'écran de gouvernement, le même de la maison au royaume |
 | [V4-301](301-les-pnj-gerent-comme-le-personnage.md) | ☑ | Opus | sans | Les PNJ gèrent comme le personnage : rivaux, concurrents, voisins |
->>>>>>> origin/master
 | [V4-325](325-le-trone-se-voit-en-ville.md) | ☐ | Opus | sans | Le trône se voit en ville : qui règne, et un trouble qui se sent |
 | [V4-326](326-chaque-foi-a-son-lieu.md) | ☑ | Opus | sans | Chaque foi a son lieu : temples, chapelles et cultes cachés |
 | [V4-327](327-la-terre-a-bout-se-voit.md) | ☐ | Opus | sans | La terre à bout se voit : réserve, étal et raison dite |
