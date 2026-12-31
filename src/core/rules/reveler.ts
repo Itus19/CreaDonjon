@@ -23,8 +23,18 @@ export type RevealKind = (typeof REVEAL_KINDS)[number];
  * vulnérabilités d'UNE créature visée (`who` : la cible), lues sur son profil par le service (`phraseDesDefenses`).
  * Ce n'est pas une détection autour du lanceur : `reveler` ne la connaît pas.
  */
-export const REVEAL_EFFECT_KINDS = [...REVEAL_KINDS, "defenses"] as const;
+/**
+ * V5-40 : deux autres lectures d'UNE créature visée. `concealed` : ce qu'elle cache sur elle, objets et signes
+ * dissimulés, sans fouille ni jet ; `mind` : ce qu'elle pense de qui lance, et une chose qu'elle garde pour elle.
+ * Jouées par `sortsSurLEsprit.ts`.
+ */
+export const LECTURES_DE_LA_CIBLE = ["concealed", "mind"] as const;
+export type LectureDeLaCible = (typeof LECTURES_DE_LA_CIBLE)[number];
+export const REVEAL_EFFECT_KINDS = [...REVEAL_KINDS, "defenses", ...LECTURES_DE_LA_CIBLE] as const;
 export type RevealEffectKind = (typeof REVEAL_EFFECT_KINDS)[number];
+
+/** Une détection autour du lanceur, ou la lecture d'une seule créature. */
+export const estUneDetection = (what: RevealEffectKind): what is RevealKind => (REVEAL_KINDS as readonly string[]).includes(what);
 
 export interface RevealSpec {
   what: RevealKind;

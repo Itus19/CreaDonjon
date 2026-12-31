@@ -1,3 +1,4 @@
+import { estUneDetection } from "./reveler";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -91,7 +92,7 @@ describe("V4-112 — les charges du SRD", () => {
     const [e] = jouer("detect-evil-and-good");
     if (e?.action !== "reveal") throw new Error("pas une révélation");
     const what = e.what;
-    if (what === "defenses") throw new Error("pas une détection");
+    if (!estUneDetection(what)) throw new Error("pas une détection");
     const r = reveler({ ...e, what }, [
       { id: "goule", label: "Goule", known: true, distance_m: 6, barrier: null, kind: "creature", creature_type: "undead" },
       { id: "garde", label: "Garde", known: true, distance_m: 3, barrier: null, kind: "creature", creature_type: "humanoid" },

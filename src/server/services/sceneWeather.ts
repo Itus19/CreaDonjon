@@ -15,6 +15,7 @@ import type { WeatherContext } from "@/src/core/weather/sceneWeather";
 import type { Biome } from "@/src/core/worldgen/biomes";
 import { zSettlementClimate } from "@/src/core/weather/climate";
 import { cielDeLaRoute } from "@/src/core/voyage/route";
+import { cielIci, type CielAppele } from "@/src/core/weather/cielAppele";
 import type { Voyage } from "@/src/core/voyage/etat";
 
 type TypedClient = SupabaseClient<Database>;
@@ -45,6 +46,8 @@ export async function loadWeatherContext(
     partOfEdges?: { source_entity_id: string; target_entity_id: string }[];
     /** V3.2-228 — sur la route, le ciel de la ville la plus proche (gardé dans le voyage, aucune lecture de plus). */
     voyage?: Voyage;
+    /** V5-40 — le ciel qu'un sort a posé (`scene.ciel`) ; lu ici pour savoir s'il tombe sur ce lieu. */
+    ciel?: CielAppele | undefined;
   }
 ): Promise<WeatherContext> {
   const edges = params.partOfEdges ?? (await listPartOfRelationsForWorld(supabase, params.worldId));
@@ -78,6 +81,10 @@ export async function loadWeatherContext(
 
   const offres = blocks.flatMap((b) => (b.entity_id === params.locationId && b.block_type === "price_list" ? (zPriceListBlockData.safeParse(b.data).data?.offers ?? []) : []));
 
+  // V5-40 : un ciel appelé ici, dans cette ville ou dans un de ses lieux.
+  const parents = new Map(edges.map((e) => [e.source_entity_id, e.target_entity_id]));
+  const appele = params.ciel && !params.voyage && cielIci(params.ciel, params.locationId, (id) => parents.get(id) ?? null, (id) => settlementOf(id) !== null) ? { ciel: params.ciel } : {};
+
   const ciel = params.voyage ? cielDeLaRoute(params.voyage) : null;
   if (ciel) {
     const climate = zSettlementClimate.safeParse(ciel.climate ?? {});
@@ -104,5 +111,6 @@ export async function loadWeatherContext(
     elevationM: settlement?.climate?.elevation_m ?? null,
     biome: settlement?.biome ?? null,
     offres,
+    ...appele,
   };
 }

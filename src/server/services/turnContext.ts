@@ -973,7 +973,7 @@ export async function buildSoloTurnContext(
 ): Promise<SoloTurnContext> {
   const scene = await getSceneState(supabase, params.campaignId);
   // ME-5 : de quoi calculer la météo de la scène (calendrier, climat, pièces). V3.2-137 : sa date sert aussi à l'âge des présents.
-  const weatherP = scene ? loadWeatherContext(supabase, { worldId: params.worldId, campaignId: params.campaignId, locationId: scene.locationId, ...(scene.voyage ? { voyage: scene.voyage } : {}) }) : Promise.resolve(null);
+  const weatherP = scene ? loadWeatherContext(supabase, { worldId: params.worldId, campaignId: params.campaignId, locationId: scene.locationId, ciel: scene.ciel, ...(scene.voyage ? { voyage: scene.voyage } : {}) }) : Promise.resolve(null);
   // L'échec de la lecture remonte par `Promise.all` plus bas ; ici, il ne fait que retirer l'âge tiré de la naissance (sans rejet orphelin).
   const today = weatherP.then(
     (ctx) => (scene && ctx ? sceneCalendarDate(scene.time.day, ctx.calendar) : null),
@@ -1161,7 +1161,7 @@ export async function buildSoloGmQuestionContext(
   const scene = await getSceneState(supabase, params.campaignId);
   const lecteurs = lecteursDuTour(params.viewer, params.campaignId);
   const veut = (section: SectionDuCran) => CRANS_DU_RECIT[params.cran].sections.has(section);
-  const meteoP = scene ? loadWeatherContext(supabase, { worldId: params.worldId, campaignId: params.campaignId, locationId: scene.locationId, ...(scene.voyage ? { voyage: scene.voyage } : {}) }) : Promise.resolve(null);
+  const meteoP = scene ? loadWeatherContext(supabase, { worldId: params.worldId, campaignId: params.campaignId, locationId: scene.locationId, ciel: scene.ciel, ...(scene.voyage ? { voyage: scene.voyage } : {}) }) : Promise.resolve(null);
   const today = meteoP.then(
     (ctx) => (scene && ctx ? sceneCalendarDate(scene.time.day, ctx.calendar) : null),
     // L'échec remonte par le `Promise.all` plus bas, qui attend la même lecture.

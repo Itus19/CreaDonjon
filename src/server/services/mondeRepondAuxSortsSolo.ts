@@ -1,4 +1,5 @@
 import "server-only";
+import type { CielAppele } from "@/src/core/weather/cielAppele";
 import { deNom } from "@/src/core/plume/accord";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -89,6 +90,8 @@ export interface MondeDuLancer {
   sanctuaires?: Record<string, { locationId: string; nom: string }>;
   /** V4-196 : les séquences de runes apprises au premier Cercle de téléportation. */
   cerclesConnus?: SceneState["cerclesConnus"];
+  /** V5-40 : le ciel appelé sur ce lieu. */
+  ciel?: CielAppele;
   /** Le lieu (page) où la scène passe : le voyage lointain a abouti. */
   lieu?: string;
 }
@@ -167,6 +170,17 @@ export async function leMondeRepondEnSolo(
       };
       monde.illusions = poserIllusion(illusionsQuiTiennent(monde.illusions ?? scene.illusions, maintenant), illusion);
       facts.push(`${p.spell.label} : ${sens === "sound" ? "on entend" : "apparaît"} ${illusion.apparence} (DD ${e.dc} pour la percer, ${minutes} minute${minutes > 1 ? "s" : ""}).`);
+    }
+
+    // V5-40 : commander au ciel ; le lieu et sa ville le gardent le temps du sort.
+    if (e.action === "call_weather") {
+      if (!scene.locationId || scene.voyage) {
+        facts.push(`${p.spell.label} : sur la route, aucun lieu ne garde ce ciel ; le temps ne change pas.`);
+        continue;
+      }
+      const minutes = p.spell.durationRounds === null ? null : Math.max(1, Math.ceil(p.spell.durationRounds / 10));
+      monde.ciel = { ciel: e.sky, lieuId: scene.locationId, jusquA: minutes === null ? Number.MAX_SAFE_INTEGER : maintenant + minutes, lanceurId: p.casterId, sortCle: p.spell.key.slice(0, 120), concentration: p.spell.concentration };
+      facts.push(`${p.spell.label} : ${CIEL_APPELE_FR[e.sky]}${minutes === null ? "" : `, pour ${minutes} minute${minutes > 1 ? "s" : ""}`}.`);
     }
 
     // V4-195 (Glyphe de garde) : le glyphe va dans les pièges du lieu, sur l'objet que la phrase nomme, sinon au sol de la pièce.
@@ -479,6 +493,19 @@ const FAMILIARITE_FR = {
  * joue sur une illusion, fait examiner les PNJ méfiants, et dit au récit ce
  * que voit le personnage.
  */
+/** Le ciel appelé qui ne tient plus s'efface : la météo du jour reprend. Coût : l'état de qui l'a lancé, seulement pour un ciel tenu par concentration. */
+async function leCielTientIl(supabase: TypedClient, scene: SceneState, campaignId: string): Promise<SceneState> {
+  const c = scene.ciel;
+  if (!c) return scene;
+  const tient = minutesAbsolues(scene.time) < c.jusquA && (!c.concentration || (await getEntityRuntimeState(supabase, c.lanceurId, campaignId)).concentration?.spell_key === c.sortCle);
+  if (tient) return scene;
+  const sans = { ...scene };
+  delete sans.ciel;
+  return sans;
+}
+
+const CIEL_APPELE_FR = { clear: "le ciel se dégage", rain: "le ciel se couvre et la pluie tombe", fog: "le brouillard se lève", storm: "l'orage éclate" } as const;
+
 export async function mondeDuTour(
   supabase: TypedClient,
   p: {
@@ -526,6 +553,9 @@ export async function mondeDuTour(
     scene = r.scene;
     faits.push(...r.faits);
   }
+
+  // V5-40 : le ciel appelé, jusqu'à son heure ou la fin de la concentration.
+  scene = await leCielTientIl(supabase, lance?.ciel ? { ...scene, ciel: lance.ciel } : scene, p.campaignId);
 
   const toutes = scene.illusions ?? [];
   if (toutes.length === 0) return { scene, faits, lieu: lance?.lieu ?? null };

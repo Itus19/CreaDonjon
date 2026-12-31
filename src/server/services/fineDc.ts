@@ -88,7 +88,7 @@ export async function ddFinDuTest(
 
   let outdoors: FineDcScene["outdoors"] = null;
   if (scene && WEATHER_TASKS.has(task)) {
-    const weatherCtx = await loadWeatherContext(supabase, { worldId: params.worldId, campaignId: params.campaignId, locationId: scene.locationId, ...(scene.voyage ? { voyage: scene.voyage } : {}) });
+    const weatherCtx = await loadWeatherContext(supabase, { worldId: params.worldId, campaignId: params.campaignId, locationId: scene.locationId, ciel: scene.ciel, ...(scene.voyage ? { voyage: scene.voyage } : {}) });
     const meteo = weatherForScene(weatherCtx, scene.time, pieceCourante(scene));
     if (meteo.exposure === "outdoor") outdoors = { precipitation: meteo.weather.precipitation, wind: meteo.weather.wind, ...(tempeteDeSable(meteo.weather.wind, weatherCtx.biome) ? { sable: true } : {}) };
   }

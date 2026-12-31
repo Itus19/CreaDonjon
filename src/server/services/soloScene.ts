@@ -144,7 +144,7 @@ export async function loadSceneView(
   }
 
   // ME-5 : la météo se calcule à l'heure de la scène, jamais relue d'un tirage stocké.
-  const weatherCtx = await loadWeatherContext(supabase, { worldId: params.worldId, campaignId: params.campaignId, locationId: scene.locationId, partOfEdges: edges, ...(scene.voyage ? { voyage: scene.voyage } : {}) });
+  const weatherCtx = await loadWeatherContext(supabase, { worldId: params.worldId, campaignId: params.campaignId, locationId: scene.locationId, partOfEdges: edges, ciel: scene.ciel, ...(scene.voyage ? { voyage: scene.voyage } : {}) });
   const meteo = weatherForScene(weatherCtx, scene.time, pieceCourante(scene));
 
   const location = byId.get(scene.locationId);

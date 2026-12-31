@@ -4,6 +4,7 @@ import type { EffectsBlockData, SpellCastingBlockData, SpellSchool } from "../sc
 import type { DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
 import type { NatureMagique } from "../schemas/rule-blocks/magicBlocks";
 import { SPELL_DAMAGE_TYPES } from "../schemas/rule-blocks/spellBlocks";
+import { CIELS } from "../weather/cielAppele";
 import type { Ability } from "./abilities";
 import type { CatalogueDeCompetences, CompetenceDuJeu, LecteurDeCompetences } from "./competences";
 import { FOND_DE_LA_CARACTERISTIQUE } from "./competences";
@@ -37,6 +38,7 @@ export const zComposition = z
     metres: z.number().int().min(1).max(60).optional(),
     niveau: z.number().int().min(1).max(9).optional(),
     ordre: z.enum(ORDRES_MAGIQUES).optional(),
+    ciel: z.enum(CIELS).optional(),
     /** Soi, ce qu'on touche, ou un nombre de créatures à vue. */
     cible: z.union([z.enum(["self", "touch"]), z.number().int().min(1).max(64)]).default(1),
     zone: z.object({ forme: z.enum(["cone", "line", "sphere"]), taille: z.number().positive().max(300) }).strict().optional(),
@@ -178,7 +180,7 @@ const dureeDeLEffet = (d: Composition["duree"]): DurableEffect["duration"] => (d
 function charge(c: Composition, l: Lu, r: ReglagesDuPouvoir, nom: string): EffectsBlockData {
   const { pouvoir: p, nature: n } = l;
   const pose = p.pose(r);
-  const sauvegarde = sauvegardeDe(n);
+  const sauvegarde = p.volonte ? "wis" : sauvegardeDe(n);
   const tenus: DurableEffect[] = [];
   const effets: EffectNode[] = [...(pose.effets ?? [])];
   const tenir = (d: NonNullable<typeof pose.dure>) => {
@@ -235,7 +237,7 @@ export function composer(catalogue: CatalogueDeCompetences, c: Composition, nom:
   const refus = verifier(c, l);
   if (refus) return { ok: false, refus };
   const type = c.type ?? l.nature.damage[0];
-  const r: ReglagesDuPouvoir = { tranches: c.tranches ?? 1, metres: c.metres ?? 0, niveau: c.niveau ?? 1, ordre: c.ordre ?? "halt", dd: DD, ...(type ? { type } : {}), ...(c.etat ? { etat: c.etat } : {}) };
+  const r: ReglagesDuPouvoir = { tranches: c.tranches ?? 1, metres: c.metres ?? 0, niveau: c.niveau ?? 1, ordre: c.ordre ?? "halt", ciel: c.ciel ?? "rain", dd: DD, ...(type ? { type } : {}), ...(c.etat ? { etat: c.etat } : {}) };
   const postes = compter(c, l.pouvoir, r);
   const cout = Math.max(1, postes.reduce((n, x) => n + x.points, 0));
   return { ok: true, sort: { casting: incantation(c, l, cout), effects: charge(c, l, r, nom), cout, postes, competences: [c.intention, ...c.elements], ...(l.melange ? { melange: l.melange } : {}) } };

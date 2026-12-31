@@ -5,6 +5,7 @@ import { armeDuSac } from "@/src/core/butin/objetAssemble";
 import { bloqueLesSoinsALaTouche, marqueDeSoinsBloques, phraseDeSoinBloque } from "@/src/core/rules/soinsBloques";
 import { emplacementGardePour } from "@/src/core/rules/briseurDeSorts";
 import "server-only";
+import { estUneDetection } from "@/src/core/rules/reveler";
 import { represaillesDesEffets } from "@/src/core/rules/represailles";
 import { ciblesQuiSeSouviennent } from "@/src/core/rules/spellCast";
 import { elanDeLaLigne } from "@/src/core/rules/dernierPas";
@@ -3373,7 +3374,7 @@ export async function resolveTargetedRoll(
             ...(cast.spellRecall?.gratuit || params.freeCast ? {} : emplacementGardePour(ctx, action.spellKey, objet ? 0 : action.slotLevel)),
           });
           for (const f of faits) fait(f);
-        } else if (e.action === "reveal" && e.what !== "defenses") {
+        } else if (e.action === "reveal" && estUneDetection(e.what)) {
           // Ce que le sort révèle ne va qu'à qui le lance : au MJ dans ses détails, à la joueuse dans sa fenêtre.
           const lu =
             e.what === "magic"

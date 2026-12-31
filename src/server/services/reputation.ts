@@ -1,4 +1,5 @@
 import "server-only";
+import { sansLesOublis } from "@/src/core/rules/npcKnowledge";
 import { paroleDeLaScene } from "@/src/core/rules/sceneLife";
 import { lienAuPouvoir, RETARD_DE_LA_RENOMMEE, type LienAuPouvoir } from "@/src/core/worldgen/paroleEnVille";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -302,7 +303,7 @@ export async function raconterSaReputation(
   if (!(await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.callerId }))) return 0;
   const scene = await getSceneState(supabase, p.campaignId);
   if (!scene?.locationId || !presentsIci(scene).some((x) => x.entityId === p.npcId)) return 0;
-  const sait = await listNpcKnowledge(supabase, { campaignId: p.campaignId, subjectId: p.pcEntityId, knowerIds: [p.npcId] });
+  const sait = sansLesOublis(await listNpcKnowledge(supabase, { campaignId: p.campaignId, subjectId: p.pcEntityId, knowerIds: [p.npcId] }), scene.oublis);
   if (!sait.some((k) => k.source === "rumour" && k.facet === facetteDeRumeur(p.deedId))) return 0;
   const reserve = await lireLaReserveDeRumeurs(supabase, { worldId: p.worldId, campaignId: p.campaignId, pcEntityId: p.pcEntityId, locationId: scene.locationId, hour: scene.time.day * 24 + scene.time.hour, delais: scene.delaisDeNouvelles, scene });
   if (!reserve?.cityId) return 0;
