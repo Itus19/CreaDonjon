@@ -16,6 +16,12 @@ import type { AbstractWorld, WorldLink } from "./world";
 
 /** Le temps qu'une nouvelle met à partir : on la vérifie, on l'écrit, on trouve qui la porte. Qui part aussitôt à cheval arrive avant elle. */
 export const HEURES_DE_DEPART = 24;
+/**
+ * V4-344 (specs/societes.md §8.7) — le message au loin : deux capitales qui ont
+ * chacune un mage se parlent dans la journée. Le reste du pays l'apprend
+ * ensuite par ses routes, depuis sa capitale.
+ */
+export const HEURES_DU_MESSAGE = 8;
 /** L'hiver : la neige et la boue sur terre, les tempêtes en mer. */
 const HIVER: Record<WorldLink["kind"], number> = { road: 1.25, trail: 1.5, sea: 2 };
 /** On contourne une ville en guerre ; on évite une ville malade. */
@@ -46,9 +52,10 @@ function heuresDuLien(world: AbstractWorld, link: WorldLink, hiver: boolean): nu
  * Le délai d'une nouvelle entre `siteId` et chaque ville du réseau, en heures,
  * départ compris (0 pour la ville même) ; une ville hors du réseau n'y est
  * pas : rien n'y parvient. Les liens vont dans les deux sens : le délai vers
- * une ville est aussi celui depuis elle. L'hiver ralentit tout.
+ * une ville est aussi celui depuis elle. L'hiver ralentit tout. `mages` : les
+ * capitales qui s'écrivent de mage à mage, sans route ni saison.
  */
-export function heuresDesNouvelles(world: AbstractWorld, siteId: string, p: { hiver?: boolean; resume?: HistorySummary | null } = {}): Map<string, number> {
+export function heuresDesNouvelles(world: AbstractWorld, siteId: string, p: { hiver?: boolean; resume?: HistorySummary | null; mages?: ReadonlySet<string> } = {}): Map<string, number> {
   const { guerre, epidemie } = villesTroublees(world, p.resume);
   const voisins = new Map<string, { vers: string; heures: number }[]>();
   for (const l of liensDeVoyage(world)) {
@@ -59,18 +66,22 @@ export function heuresDesNouvelles(world: AbstractWorld, siteId: string, p: { hi
   }
   const best = new Map([[siteId, 0]]);
   const ouvert = new Set([siteId]);
+  const mages = p.mages ?? new Set<string>();
   while (ouvert.size > 0) {
     let ici = "";
     let h = Infinity;
     for (const id of ouvert) if (best.get(id)! < h || (best.get(id)! === h && id < ici)) [ici, h] = [id, best.get(id)!];
     ouvert.delete(ici);
-    for (const v of voisins.get(ici) ?? []) {
+    const parMage = mages.has(ici) ? [...mages].filter((id) => id !== ici).map((vers) => ({ vers, heures: HEURES_DU_MESSAGE })) : [];
+    for (const v of [...(voisins.get(ici) ?? []), ...parMage]) {
       if (h + v.heures >= (best.get(v.vers) ?? Infinity)) continue;
       best.set(v.vers, h + v.heures);
       ouvert.add(v.vers);
     }
   }
-  return new Map([...best].map(([id, h]) => [id, id === siteId ? 0 : Math.round(h + HEURES_DE_DEPART)]));
+  // De capitale à capitale, le mage est sur place : personne n'attend un cavalier.
+  const depart = (id: string) => (mages.has(siteId) && mages.has(id) && best.get(id) === HEURES_DU_MESSAGE ? 0 : HEURES_DE_DEPART);
+  return new Map([...best].map(([id, h]) => [id, id === siteId ? 0 : Math.round(h + depart(id))]));
 }
 
 /** La distance d'une nouvelle en étapes, pour les portées (« la région » : trois) : une au moins hors de la ville même. */

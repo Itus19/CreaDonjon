@@ -22,6 +22,7 @@ import { anneeDesNouvelles, sceneCalendarDate, type SceneState } from "@/src/cor
 import { capitaleDuMaitre } from "@/src/core/worldgen/history/present";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
 import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
+import { magieCouranteDeLaVille } from "@/src/core/worldgen/savoirs";
 import { listBlocksByTypeForEntities, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
 import { weekOfDay } from "@/src/server/services/effetsDIntrigue";
 import { ecrireHautsFaits } from "@/src/server/services/hautsFaits";
@@ -52,15 +53,19 @@ export async function connaitreLesDelais(supabase: TypedClient, p: { worldId: st
   const [carte, villes, calendrier] = await Promise.all([lireLaCarte(supabase, p.worldId), listBlocksOfTypeForWorld(supabase, p.worldId, "settlement"), getCalendar(supabase, p.worldId)]);
   if (!carte) return p.scene;
   const date = sceneCalendarDate(p.scene.time.day, calendrier);
-  const parSite = heuresDesNouvelles(carte.map.world, siteId, { hiver: date !== null && seasonOfDate(date, calendrier) === "winter", resume: carte.map.history ?? null });
-  const heures: Record<string, number | null> = {};
   const pages = new Map<string, { id: string; nom: string }>();
+  // V4-344 : les capitales qui s'écrivent de mage à mage, là où le savoir vit et où la loi admet la magie.
+  const capitales = new Set(carte.map.world.states.map((s) => s.capitalSiteId));
+  const mages = new Set<string>();
   for (const b of villes) {
     const lu = zSettlementBlockData.safeParse(b.data);
     if (!lu.success || !lu.data.siteId) continue;
-    heures[b.entity_id] = parSite.get(lu.data.siteId) ?? null;
     pages.set(lu.data.siteId, { id: b.entity_id, nom: b.entity_name ?? "" });
+    if (capitales.has(lu.data.siteId) && magieCouranteDeLaVille(lu.data)) mages.add(lu.data.siteId);
   }
+  const parSite = heuresDesNouvelles(carte.map.world, siteId, { hiver: date !== null && seasonOfDate(date, calendrier) === "winter", resume: carte.map.history ?? null, mages });
+  const heures: Record<string, number | null> = {};
+  for (const [site, page] of pages) heures[page.id] = parSite.get(site) ?? null;
   // V4-325 : d'où partent les nouvelles du trône, et où tombe l'année, pour savoir quand un trouble de l'année arrive ici.
   const capitale = capitaleDuMaitre(carte.map.history ?? null, siteId);
   const annee = anneeDesNouvelles(p.scene.time.day, calendrier);

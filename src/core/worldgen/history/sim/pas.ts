@@ -51,7 +51,7 @@ import { keeperDansLHistoire } from "./detenteurs";
 import { ANS_APRES_LE_RAPPEL, CHANCE_DU_RAPPEL, magieCourante, RAPPEL_PERMIS, type Savoir } from "../../savoirs";
 import { placeDeLaMagie } from "../../puissances";
 import { cranDuRang, jugementsDeLAnnee, PRATIQUES_JUGEES_PAR_LA_SIMULATION } from "./scandales";
-import { oter, reponsesInitiales, stepReponses, travailReponses, type TravailReponses } from "./reponses";
+import { oter, reponsesInitiales, savoirsQuiPartent, stepReponses, travailReponses, type TravailReponses } from "./reponses";
 import { puissancesInitiales, stepPuissances, travailPuissances, type TravailPuissances } from "./puissances";
 import { stepViolences, travailViolences, violencesInitiales, type TravailViolences } from "./violences";
 import { societeInitiale, stepSociete, travailSociete, type TravailSociete } from "./societe";
@@ -479,6 +479,7 @@ function contexte(world: AbstractWorld, monde: MondeSim, state: WorldSimState, j
   const tReligions = travailReligions(world, monde, state);
   const tMoeurs = travailMoeurs(monde, state);
   const tParente = travailParente(world, monde);
+  const tReponses: TravailReponses = { ...travailReponses(monde), ...(monde.savoirs === "alive" ? { detenteur: (st: WorldSimState, i: number, savoir: Savoir) => keeperDansLHistoire(st, monde, i, savoir) } : {}) };
   return {
     world,
     monde,
@@ -487,11 +488,11 @@ function contexte(world: AbstractWorld, monde: MondeSim, state: WorldSimState, j
     travailPopulation: travailPopulation(world, state, monde, travailMigrations(monde, state.population.nbParts, tReligions, tMoeurs)),
     travailReligions: tReligions,
     travailMoeurs: tMoeurs,
-    travailReponses: { ...travailReponses(monde), ...(monde.savoirs === "alive" ? { detenteur: (st: WorldSimState, i: number, savoir: Savoir) => keeperDansLHistoire(st, monde, i, savoir) } : {}) },
+    travailReponses: tReponses,
     travailTerres: { plan: null },
     travailViolences: travailViolences(monde),
     travailServitude: travailServitude(monde),
-    travailSociete: travailSociete(monde),
+    travailSociete: { ...travailSociete(monde), ...(tReponses.detenteur ? { savoirsQuiPartent: (st, i, institution) => savoirsQuiPartent(st, monde, tReponses, i, institution) } : {}) },
     travailPuissances: travailPuissances(world, monde),
     travailContestations: {
       ...travailContestations(world, monde),

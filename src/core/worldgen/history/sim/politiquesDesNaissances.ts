@@ -17,8 +17,12 @@ export function facteurDesPolitiques(state: WorldSimState, i: number, year: numb
   if (state.foyers === undefined) return 1;
   const e = state.politique.maitre[i]!;
   let f = 1;
-  for (const [trace, force, depuis] of state.reponses?.traces[i] ?? []) {
+  // Lue chaque année pour chaque ville : par indice, sans défaire chaque trace (V4-233).
+  const traces = state.reponses?.traces[i];
+  for (let q = 0; traces !== undefined && q < traces.length; q++) {
+    const trace = traces[q]![0];
     if (trace !== PRIME && trace !== LIMITE) continue;
+    const [, force, depuis] = traces[q]!;
     const effet = trace === PRIME ? effetDeLaPrime(year - depuis) : effetDeLaLimite(empriseIci(state, i, e));
     f *= (1 + (effet - 1) * force) / (1 + (AVANT[trace]! - 1) * force);
   }
