@@ -1,4 +1,4 @@
-# ☐ V5-29 — S'entraîner : un geste long, un maître, un livre · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V5-29 — S'entraîner : un geste long, un maître, un livre · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
@@ -13,10 +13,20 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Trente jours auprès d'une maîtresse de niveau 9 créditent 480 heures et jamais au-delà du niveau 9 (test).
-- [ ] Un traité elfique ne s'étudie pas sans Elfique 6 (test).
-- [ ] Avec le SRD, les études de V4-345 sont inchangées (test).
+- [x] Trente jours auprès d'une maîtresse de niveau 9 créditent 480 heures et jamais au-delà du niveau 9 (test).
+- [x] Un traité elfique ne s'étudie pas sans Elfique 6 (test).
+- [x] Avec le SRD, les études de V4-345 sont inchangées (test).
 
 **Dépend de.** V5-20, V4-345.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (31 décembre 2026, sans migration)
+- `src/core/rules/entrainement.ts` lit la phrase, trouve la compétence et joue les journées par le même journal que les jets. `src/server/services/entrainement.ts` trouve la source, son prix et ce qui interrompt ; le tour avance d'autant, et le monde rattrape comme après un voyage.
+- La demande de leçon de V4-275 (5 de renom) s'ouvre dans la conversation, dans un jeu de règles sans classes seulement.
+- Un objet du sac peut être un livre qui enseigne (`manual`) : compétence, niveau, langue.
+- Avec un ruleset à classes, la phrase suit son cours d'avant et les études de V4-345 ne changent pas.
+
+**Limites**
+- Un PNJ n'enseigne que s'il a des heures : V5-47 en donnera à tout le monde. D'ici là, une ville a ses maîtres sans nom.
+- Aucun livre qui enseigne n'est encore en vente ni dans un butin ; les écoles des villes en tiennent lieu.
+- Pas de tirage d'incident pendant ces journées : seules les échéances connues interrompent. Les intrigues, elles, se rattrapent à la fin.
+- Les magies s'apprennent en ville comme le reste jusqu'à V5-39, qui dira où la magie s'enseigne.

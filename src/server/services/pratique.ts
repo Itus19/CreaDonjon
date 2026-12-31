@@ -6,7 +6,7 @@ import type { Locale } from "@/src/i18n/request";
 import { ABILITIES, SKILLS, type Ability, type Skill } from "@/src/core/rules/abilities";
 import { competenceDeLArme, FOND_DE_LA_CARACTERISTIQUE, HEURES_D_UN_JET, pratiquer } from "@/src/core/rules/competences";
 import { pratiqueSousDons } from "@/src/core/rules/dons";
-import { accorder, niveauDe, sourceDuJet, type Octroi, type SourceDHeures } from "@/src/core/rules/pratique";
+import { accorder, niveauDe, sourceDuJet, type Octroi, type PratiqueGardee, type PratiqueSousDons, type SourceDHeures } from "@/src/core/rules/pratique";
 import { UNARMED_ACTION_ID } from "@/src/core/rules/unarmedStrike";
 import { getEntityById } from "@/src/server/repos/entities";
 import { armeDuPersonnage, getOrInitializeRuntimeState, resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
@@ -40,16 +40,22 @@ async function jourDePratique(supabase: TypedClient, qui: Pick<CharacterActionCo
   return `reel:${new Date().toISOString().slice(0, 10)}`;
 }
 
+/** Ce que les dons et l'âge de cette personne changent à l'apprentissage de cette compétence ; `null` : une compétence que ses règles n'ont pas. */
+export async function apprentissageDe(supabase: TypedClient, qui: CharacterActionContext, pratique: PratiqueGardee | undefined, key: string): Promise<PratiqueSousDons | null> {
+  const c = qui.competences?.catalogue.find((x) => x.key === key);
+  if (!qui.competences || !c) return null;
+  const sousDons = pratiqueSousDons(qui.competences.dons, c);
+  // V5-28 : l'enfance et la vieillesse n'apprennent pas le corps au même pas.
+  const facteur = (sousDons.facteur ?? 1) * (await facteurDuTemps(supabase, qui, pratique, c));
+  return { ...sousDons, ...(facteur !== 1 ? { facteur } : {}) };
+}
+
 /** Créditer des heures passées ; sans effet avec un ruleset à classes. */
 export async function apprendre(supabase: TypedClient, qui: CharacterActionContext, geste: { key: string | null; heures: number; sources: readonly SourceDHeures[] }): Promise<boolean> {
   if (!qui.competences || !geste.key) return false;
   const [etat, jour] = await Promise.all([getOrInitializeRuntimeState(supabase, qui, { persist: true }), jourDePratique(supabase, qui)]);
-  const { catalogue, dons } = qui.competences;
-  const c = catalogue.find((x) => x.key === geste.key);
-  const sousDons = c ? pratiqueSousDons(dons, c) : {};
-  // V5-28 : l'enfance et la vieillesse n'apprennent pas le corps au même pas.
-  const facteur = (sousDons.facteur ?? 1) * (c ? await facteurDuTemps(supabase, qui, etat.state.practice, c) : 1);
-  const practice = pratiquer(catalogue, etat.state.practice, { ...geste, jour, dons: { ...sousDons, ...(facteur !== 1 ? { facteur } : {}) } });
+  const dons = await apprentissageDe(supabase, qui, etat.state.practice, geste.key);
+  const practice = pratiquer(qui.competences.catalogue, etat.state.practice, { ...geste, jour, ...(dons ? { dons } : {}) });
   if (!practice) return false;
   // Le jet est déjà au journal : aucun événement de plus.
   await applyRuntimeStateChange(supabase, { entityId: qui.entityId, campaignId: qui.campaignId, patch: { practice }, note: "", actor: "system" });

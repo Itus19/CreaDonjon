@@ -66,7 +66,7 @@ const poser = (scene: SceneState, pc: string, e: Etudes): SceneState => ({ ...sc
 const modeste = SERVICES_SRD.trainDeVieCp.modeste;
 
 /** Ses journées sont prises : un emploi, le service, la corvée, une dette. */
-const dejaPris = (scene: SceneState, pc: string): boolean => {
+export const dejaPris = (scene: SceneState, pc: string): boolean => {
   const d = scene.devoirs?.[pc];
   return scene.metiers?.[pc]?.emploi !== undefined || d?.service !== undefined || d?.impot?.enCours === true || enServitude(scene, pc);
 };

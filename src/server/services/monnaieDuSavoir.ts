@@ -29,12 +29,14 @@ import { listSecretFacetDiscoveries } from "@/src/server/repos/entityFacetDiscov
 import { insertNpcKnowledge } from "@/src/server/repos/npcKnowledge";
 import { listPcDeeds } from "@/src/server/repos/pcDeeds";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
+import { competencesDuRuleset } from "@/src/server/services/competencesDuRuleset";
 import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
 import { weekOfDay } from "@/src/server/services/effetsDIntrigue";
 import { recetteADonner } from "@/src/server/services/fabrication";
 import { ecrireHautsFaits } from "@/src/server/services/hautsFaits";
 import { eclairerLesTorts } from "@/src/server/services/intrigues";
 import { changeCurrency } from "@/src/server/services/inventoryActions";
+import { rulesetDeLaCampagne } from "@/src/server/services/memoireDesRegles";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -82,6 +84,8 @@ export interface Marche {
   actes: ActePourLeRenom[];
   registre: RegistreDuSavoir;
   torts: WrongsBlockData | null;
+  /** V5-29 : le jeu de règles laisse apprendre d'une personne. */
+  lecons: boolean;
 }
 
 /** Un proche, ou celui qu'on sert : on ne le vend pas. */
@@ -161,13 +165,20 @@ function acheteurDe(m: MondeDuMarche): Acheteur {
   };
 }
 
+/** V5-29 : s'entraîne-t-on dans ce jeu de règles ? (La chaîne du ruleset est relue, le reste tient cinq minutes en mémoire.) */
+async function enseigneIci(supabase: TypedClient, p: Pick<QuiVend, "campaignId">): Promise<boolean> {
+  const rulesetId = await rulesetDeLaCampagne(supabase, p.campaignId);
+  return rulesetId !== null && (await competencesDuRuleset(supabase, rulesetId)) !== null;
+}
+
 export async function lireLeMarche(supabase: TypedClient, p: QuiVend, m: MondeDuMarche): Promise<Marche> {
   const pages = m.connues.filter((e) => e.kind === "event" || e.kind === "location").map((e) => e.id);
   const ids = [...new Set([...pages, ...(m.cityId ? [m.cityId] : [])])];
-  const [facettes, blocs, hautsFaits] = await Promise.all([
+  const [facettes, blocs, hautsFaits, lecons] = await Promise.all([
     listSecretFacetDiscoveries(supabase, { campaignId: p.campaignId, userId: p.callerId }),
     ids.length > 0 ? listBlocksByTypesForEntities(supabase, ids, ["text", "infobox", "wrongs"]) : Promise.resolve([]),
     listPcDeeds(supabase, { campaignId: p.campaignId, subjectEntityId: p.playerEntityId }),
+    enseigneIci(supabase, p),
   ]);
   const torts = zWrongsBlockData.safeParse(blocs.find((b) => b.entity_id === m.cityId && b.block_type === "wrongs")?.data).data ?? null;
   return {
@@ -176,6 +187,7 @@ export async function lireLeMarche(supabase: TypedClient, p: QuiVend, m: MondeDu
     actes: hautsFaits.map((d) => ({ kind: d.kind, victimId: d.victimEntityId, factionId: d.factionEntityId, witnessIds: d.witnessIds, isTrue: d.isTrue })),
     registre: m.scene.savoir ?? REGISTRE_VIDE,
     torts,
+    lecons,
   };
 }
 
@@ -194,7 +206,8 @@ export function sousListe(cle: "offer" | "ask", marche: Marche): { sujets: Sujet
   }
   const avec = renoms(marche);
   if (avec.length === 0) return { sujets: [], note: RIEN_A_DEMANDER_FR };
-  const cles = Object.keys(DEMANDES_FR) as CleDeDemande[];
+  // Une leçon ne se demande que dans un jeu de règles où l'on s'entraîne.
+  const cles = (Object.keys(DEMANDES_FR) as CleDeDemande[]).filter((c) => c !== "ask-lecon" || marche.lecons);
   return { note: noteDuRenom(avec.map((x) => ({ nom: x.groupe.nom, renom: x.renom }))), sujets: cles.map((c) => ({ cle: c, libelle: `${DEMANDES_FR[c]} (${COUT_DES_DEMANDES[c.slice(4) as SorteDeDemande]} de renom)`, etat: "neuf" })) };
 }
 
@@ -357,7 +370,7 @@ async function ceQuElleDonne(supabase: TypedClient, p: EnJeu, m: MondeDuMarche, 
       return recette ? { dit: ACCORDS_FR.recette(recette.nom), suite: SUITES_FR.recette(recette.nom), surLaScene: (s) => ({ ...s, savoir: retenirLaRecette(s.savoir ?? REGISTRE_VIDE, recette.cle) }) } : null;
     }
     case "lecon":
-      // Les règles de D&D 2024 n'ouvrent aucun apprentissage auprès d'un maître : la brique attend celles de l'auteur.
-      return null;
+      // V5-29 : la dépense notée ouvre sa porte ; l'entraînement la relit. Sans classes seulement, et de qui a quelque chose à apprendre.
+      return m.present.aUneFiche && (await enseigneIci(supabase, p)) ? { dit: ACCORDS_FR.lecon } : null;
   }
 }

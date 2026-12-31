@@ -7,6 +7,7 @@ import { JOURS_D_UNE_LANGUE } from "./etudes";
 import { enRoute } from "./compagnie";
 import type { GroupeQuiTraduit, LanguesDuPersonnage } from "./languesEtat";
 import { LE_COMMUN, parlerDesRegles } from "./languesDesRegles";
+import { niveauDe } from "./pratique";
 import type { SceneState } from "./scene";
 import { villeDeLaScene } from "./sceneLife";
 import { presentsIci } from "./scenePresence";
@@ -57,6 +58,21 @@ export function languesConnues(scene: SceneState | null | undefined, pc: string)
   // V4-381 : une langue savante morte ne s'entend nulle part ; il la sait quand même.
   const mortes = (page?.scholarly ?? []).flatMap((s): Parler[] => (s.dead !== undefined && s.name !== undefined && savantes.has(s.key) ? [{ key: s.key, name: s.name, dead: s.dead }] : []));
   return [l.origine, ...(l.commerce ? [l.commerce] : []), ...l.choisies, ...(scene.etudes?.[pc]?.langues ?? []), ...(page ? parlersDIci(page).filter((x) => savantes.has(x.key)) : []), ...mortes];
+}
+
+/** V5-29 — la compétence qui garde les heures d'une langue, dans un jeu de règles sans classes. */
+export const cleDeLaLangue = (cle: string): string => `language:${cle}`;
+/** Sans heures comptées : la maternelle, une langue de sa fiche, une langue apprise en ville *(choix maison)*. */
+const NIVEAU_SANS_HEURES = { maternelle: 9, connue: 6, etudiee: 4 } as const;
+/** À quel niveau il parle et lit cette langue ; `Infinity` là où tout le monde se comprend. */
+export function niveauDansLaLangue(scene: SceneState, pc: string, langue: Pick<Parler, "key">, heures: Readonly<Record<string, number>>): number {
+  const connues = languesConnues(scene, pc);
+  if (!connues) return Infinity;
+  const comptees = heures[cleDeLaLangue(langue.key)];
+  if (comptees !== undefined) return niveauDe(comptees);
+  if (connues[0]?.key === langue.key) return NIVEAU_SANS_HEURES.maternelle;
+  if (scene.etudes?.[pc]?.langues.some((l) => l.key === langue.key)) return NIVEAU_SANS_HEURES.etudiee;
+  return connues.some((l) => l.key === langue.key) ? NIVEAU_SANS_HEURES.connue : 0;
 }
 
 /** Combien de langues de sa fiche ne nomment encore aucun peuple du monde. */

@@ -100,7 +100,15 @@ Une seule fiche pour tous les styles. Le MJ peut toujours accorder des heures, u
 
 ### 3.3 S'entraîner comme activité longue
 
-Un geste : quoi, auprès de qui ou dans quel livre, combien de jours. Le moteur avance le calendrier, crédite, prélève le train de vie (V4-97) et les gages, et rattrape le monde comme après un voyage. Un événement proche peut interrompre. À fondre avec les études de V4-345 (`rules/etudes.ts`), qui comptent aujourd'hui en jours fixes.
+Un geste : quoi, auprès de qui ou dans quel livre, combien de jours. Le moteur avance le calendrier, crédite, prélève le train de vie (V4-97) et les gages, et rattrape le monde comme après un voyage. Un événement proche peut interrompre. Les études de V4-345 (`rules/etudes.ts`) gardent leurs jours fixes avec les règles de 2024 ; sans classes, elles servent aux savoirs du monde, et les langues suivent V5-48.
+
+**Dans le code** (V5-29, `src/core/rules/entrainement.ts`, `src/server/services/entrainement.ts`) :
+
+- « Je m'entraîne à l'arc avec Odile pendant dix jours » : la phrase dit quoi, avec qui ou dans quel livre, et combien de temps. Un tour fait 90 jours au plus, 30 avec la faim et la soif.
+- **Une personne présente** enseigne jusqu'à son niveau, qui est celui de ses heures. Elle demande le prix d'une journée de vie modeste ; une amie ne demande rien ; une ennemie refuse, sauf si du renom dépensé a ouvert sa porte (V4-275).
+- **« Un maître »** sans nom se trouve en ville, jusqu'au niveau que permet sa taille : 2 à cent personnes, 4 à mille, 6 à dix mille, 9 au plus *(à régler)*.
+- **Un livre** est un objet du sac (`manual` : compétence, niveau, langue), ou les rayons d'une ville qui a une école, au même niveau que ses maîtres. À partir du niveau 7, c'est un traité *(à régler)*.
+- L'entraînement s'arrête quand la source n'a plus rien à apprendre, quand la bourse ne paie plus, ou la veille d'une échéance : un impôt, un appel aux armes, un prêt.
 
 ## 4. Le temps et la vieillesse
 

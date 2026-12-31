@@ -59,6 +59,7 @@ import { milieuApresLeTemps, milieuAvantLeTour, ventFortAuVol } from "@/src/serv
 import { comptesDeLaVie } from "@/src/server/services/trainDeVie";
 import { vieillirAuFilDesJours } from "@/src/server/services/vieillir";
 import { tourDeFabrication, type TourDeFabrication } from "@/src/server/services/fabrication";
+import { tourDEntrainement } from "@/src/server/services/entrainement";
 import { lireFabrication } from "@/src/core/rules/fabrication";
 import { FABRICATION_SRD } from "@/src/core/rules/fabricationSrd";
 import { avantageAvecGuide, veilleDeLaGarde } from "@/src/core/rules/gages";
@@ -1336,6 +1337,7 @@ async function appliquerLeTour(
   let faitsDuMilieu: string[] = [];
   // V4-89 : la fabrication de ce tour (journées faites, et leurs phrases).
   let fabrication: TourDeFabrication | null = null;
+  let sEntraine = false;
   // 6. La scene avance — l'heure, les zones que les effets ont changees,
   //    et les evenements recents. Ecrite en dernier : si tout ce qui
   //    precede a tenu, elle est le resume de ce tour.
@@ -1492,10 +1494,23 @@ async function appliquerLeTour(
           console.error("Signe d'un fossile non lu", e);
         }
       }
+      // V4-97 : les réglages lus une fois pour la survie et le train de vie.
+      const reglagesDuTour = await reglagesDeVie(supabase, params.campaignId);
       // V4-89 — « je forge une épée longue » : des journées de 8 heures de travail, jouées par le moteur une à une.
       // Plusieurs journées enchaînées passent aussi leurs nuits : elles valent un repos long à la fin.
       if (!route && !sommeil && !pause && !recolte?.heure && !traque && !depecage && !os && !scene.activeCombatId) {
-        if (minutesEcrites !== null && minutesEcrites < FABRICATION_SRD.minutesParJour && lireFabrication(params.text)) {
+        // V5-29 — « je m'entraîne à l'arc pendant dix jours » : sans classes, le même temps long que l'ouvrage.
+        try {
+          fabrication = await tourDEntrainement(supabase, { ctx, scene, texte: params.text, campaignId: params.campaignId, callerId: params.callerId, minutesEcrites, faim: reglagesDuTour.survie });
+          sEntraine = fabrication !== null;
+          if (fabrication) faitsDuPlan.push(...fabrication.faits);
+        } catch (e) {
+          // Le tour passe d'abord : sans entraînement, l'horloge suit son cours habituel.
+          console.error("Entraînement non joué", e);
+        }
+        if (sEntraine) {
+          if (fabrication?.minutes && fabrication.jours > 1) sommeil = decideLongRest({ sommeil: true, minutesEcrites: fabrication.minutes, enCombat: false, maintenant: scene.time, dernierRepos: scene.lastLongRestEnd?.[params.entityId] ?? null, requis: dureeDuRepos });
+        } else if (minutesEcrites !== null && minutesEcrites < FABRICATION_SRD.minutesParJour && lireFabrication(params.text)) {
           faitsDuPlan.push(dire({ sorte: "fabrication_note", texte: `Moins de ${FABRICATION_SRD.minutesParJour / 60} heures de travail : la journée ne compte pas pour l'ouvrage.` }));
         } else {
           try {
@@ -1533,8 +1548,6 @@ async function appliquerLeTour(
       // V3.2-106 — avant que l'horloge avance : les repas du tour comptent pour la journée où ils sont pris.
       const achat = rubriqueAchetee(record.detail.trade);
       const jetCon = jetDeConstitution(ctx.sheet.savingThrows.con.mod);
-      // V4-97 : les réglages lus une fois pour la survie et le train de vie.
-      const reglagesDuTour = await reglagesDeVie(supabase, params.campaignId);
       if (reglagesDuTour.survie) {
         const avant = await repasDuTour(supabase, {
           etat: scene.survival?.[params.entityId],
@@ -2081,7 +2094,7 @@ async function appliquerLeTour(
         faitsDeLaJustice.push(...pouvoir.faits);
         // V4-334 — son travail et le secours, si personne n'a déjà répondu à la même phrase.
         // V4-345 — ce qu'il apprend, lit ou transmet : ces phrases-là nomment un savoir, un livre ou une leçon.
-        const savoir = maison.faits.length + logis.faits.length + regne.faits.length + enfants.faits.length + pouvoir.faits.length === 0 ? await repondreSurLeSavoir(supabase, { ...qui, scene, fiche: ctx }) : { scene, faits: [] };
+        const savoir = maison.faits.length + logis.faits.length + regne.faits.length + enfants.faits.length + pouvoir.faits.length === 0 && !sEntraine ? await repondreSurLeSavoir(supabase, { ...qui, scene, fiche: ctx }) : { scene, faits: [] };
         scene = savoir.scene;
         faitsDeLaJustice.push(...savoir.faits);
         if (maison.faits.length + logis.faits.length + confie.faits.length + regne.faits.length + enfants.faits.length + pouvoir.faits.length + savoir.faits.length === 0) {

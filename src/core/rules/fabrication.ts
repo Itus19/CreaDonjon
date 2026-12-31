@@ -552,7 +552,8 @@ export function lireFabrication(texte: string): FabricationLue | null {
   return null;
 }
 
-function joursDemandes(t: string): number | null {
+/** Les journées que demande une phrase déjà passée par `motsDe` ; `Infinity` : jusqu'au bout. */
+export function joursDemandes(t: string): number | null {
   if (/ jusqu (au bout|a la fin|a ce que (ce soit|ca soit|l ouvrage soit) (fini|termine|acheve)) /.test(t)) return Infinity;
   const m = new RegExp(` (\\d{1,3}|${Object.keys(NOMBRES_FR).join("|")}) (jours|journees|jour|journee) `).exec(t);
   if (!m) return / (une|la) semaine /.test(t) && / (pendant|durant|toute) /.test(t) ? 7 : null;
