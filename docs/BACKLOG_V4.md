@@ -29,6 +29,7 @@ Ce qui reste dans la V3.2 : la sauvegarde de partie en un fichier (V3.2-236 à 2
 7. **Les règles jouables** : V4-54 (le catalogue de briques, sur un échantillon de chaque famille), V4-61 (un seul vocabulaire d'effets dans le noyau), puis une famille de fiches à la fois : V4-55 (sorts), V4-56 (dons, aptitudes, états), puis V4-57, V4-58, V4-59 et V4-60 ; ensuite V4-63 (l'éditeur de fiche unique), et les tickets écrits par V4-54. Les tickets écrits par V4-30 (V4-64 à V4-68 : le tour solo en plusieurs gestes, les réactions, les actions communes) passent avant toute classe complète ; V4-69 trie les fiches 2014 restées dans le ruleset. Lignes directrices : `specs/editeur-de-fiche.md`. **Choix de l'auteur du 9 décembre : ce chantier avance en parallèle des étapes 3 à 6**, dans un fil à part, une famille à la fois.
 8. **La plume du moteur** (demande du 30 décembre : un récit riche sans IA) : V4-302 (conception) est fait (`specs/plume-du-moteur.md`, ADR 0198), V4-304 (la grammaire) aussi ; V4-312 (le banc), V4-303 (le fait typé) et V4-305 (l'accord) aussi ; V4-306 (le plan du récit) et V4-313 (le combat raconté) aussi ; V4-308 (les registres) et V4-316 (les réglages de la plume) aussi. V4-309 (les voix), V4-310 (les accents), V4-307 (les déductions sensibles), V4-318 (le niveau de langue), V4-319 (le geste du personnage), V4-320 (la première vue), V4-321 (la vie du lieu), V4-311 (la mémoire du récit), V4-315 (le voyage, le repos, le commerce et le temps long) et V4-322 (le rappel d'ouverture et le carnet) sont faits. Détail dans [`15-la-plume-du-moteur/`](backlog-v4/15-la-plume-du-moteur/00-contexte.md).
 9. **Les images du monde** (demande du 30 décembre : un générateur d'images léger) : V4-365 (étude) est fait (`docs/audit/2026-12-30-generateur-d-images.md`) ; V4-366 (mesure sur la Surface) peut partir ; le reste attend le choix de l'auteur entre les propositions A, B et C. Hors du chemin critique. Détail dans [`16-les-images-du-monde/`](backlog-v4/16-les-images-du-monde/00-contexte.md).
+10. **Le butin assemblé** (demande du 31 décembre : des objets procéduraux et émergents, à la manière de Diablo et de Path of Exile) : V4-400 (conception) est fait (`specs/butin-procedural.md`, ADR 0218 proposée) ; le code attend le oui de l'auteur sur le document de conception. Hors du chemin critique. Détail dans [`17-le-butin-assemble/`](backlog-v4/17-le-butin-assemble/00-contexte.md).
 
 V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne laisse pas assez de mémoire à l'IA locale).
 
@@ -51,6 +52,7 @@ V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne lai
 | [`14-la-simulation-eprouvee/`](backlog-v4/14-la-simulation-eprouvee/00-contexte.md) | Après l'audit du 30 décembre : éprouver la simulation (révisions, banc de partie entière, table des couches, cibles qui retiennent, gel de la largeur), puis l'approfondir (coutumes à la manière de Dwarf Fortress, mœurs qui sortent de la terre, fil de vie des personnes, présent qui sort de l'histoire, personnes qui pèsent) (V4-260 à 301) |
 | [`15-la-plume-du-moteur/`](backlog-v4/15-la-plume-du-moteur/00-contexte.md) | Un récit riche sans IA : faits typés, plan du récit, grammaire de tournures, accord du français, déductions sensibles, registres, voix et accents, mémoire, banc de lecture (V4-302 à 308) |
 | [`16-les-images-du-monde/`](backlog-v4/16-les-images-du-monde/00-contexte.md) | Un générateur d'images léger sur le poste : paysages, fonds de scène et portraits dans un même style, la consigne écrite par le moteur (V4-365 à 373), hors du chemin critique |
+| [`17-le-butin-assemble/`](backlog-v4/17-le-butin-assemble/00-contexte.md) | Des objets assemblés et non tirés d'une liste : base, matière, facture, propriétés d'un fonds fermé, provenance ; une rareté calculée ; des objets qui gagnent une histoire (V4-400 à 413), hors du chemin critique, en attente du oui de l'auteur |
 
 Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (gabarit `docs/backlog-v3.2/00-gabarit-ticket.md`). Pour lire un ticket : `npm run ticket -- V4-5`. **État** : ☑ terminé, ☐ il reste du travail. **Claude** : le modèle conseillé (Fable ne rédige que la documentation). **IA du jeu** : s'il faut un modèle d'IA joignable pour vérifier.
 
@@ -440,6 +442,20 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-371](backlog-v4/16-les-images-du-monde/371-illustrer-une-page-a-la-demande.md) | ☐ | Sonnet | **avec** | « Illustrer » une page : quatre essais, on en garde un (proposition A) | — |
 | [V4-372](backlog-v4/16-les-images-du-monde/372-les-images-viennent-seules-en-solo.md) | ☐ | Opus | **avec** | En solo, les lieux et les gens découverts s'illustrent seuls (proposition B) | — |
 | [V4-373](backlog-v4/16-les-images-du-monde/373-une-bibliotheque-d-images-toute-faite.md) | ☐ | Sonnet | sans | Une bibliothèque d'images toute faite, pour jouer illustré sans IA (proposition C) | — |
+| [V4-400](backlog-v4/17-le-butin-assemble/400-concevoir-le-butin-assemble.md) | ☑ | Fable | sans | Concevoir le butin assemblé : base, matière, facture, propriétés, provenance | — |
+| [V4-401](backlog-v4/17-le-butin-assemble/401-la-recette-sur-la-ligne-du-sac.md) | ☐ | Opus | sans | Un objet a une matière et une facture, et ça se sent en jeu | — |
+| [V4-402](backlog-v4/17-le-butin-assemble/402-le-fonds-de-proprietes-et-la-rarete.md) | ☐ | Opus | sans | Un objet porte des propriétés tirées d'un fonds, et sa rareté s'en déduit | — |
+| [V4-403](backlog-v4/17-le-butin-assemble/403-la-provenance.md) | ☐ | Opus | sans | Un objet vient de quelque part : un peuple, une ville, une époque | — |
+| [V4-404](backlog-v4/17-le-butin-assemble/404-les-sources-de-butin-et-le-tirage.md) | ☐ | Opus | sans | Ce que portent les gens et ce que gardent les lieux est tiré pièce par pièce | — |
+| [V4-405](backlog-v4/17-le-butin-assemble/405-le-nom-de-l-objet.md) | ☐ | Opus | sans | Un objet se nomme tout seul, et s'accorde | — |
+| [V4-406](backlog-v4/17-le-butin-assemble/406-la-fiche-de-l-objet-assemble.md) | ☐ | Sonnet | sans | La carte de butin au sac, la fiche en strates sur la page | — |
+| [V4-407](backlog-v4/17-le-butin-assemble/407-jauger-reconnaitre-lire.md) | ☐ | Opus | sans | Jauger la facture, reconnaître une propriété, lire l'inscription | — |
+| [V4-408](backlog-v4/17-le-butin-assemble/408-fabriquer-et-commander-un-objet-assemble.md) | ☐ | Opus | sans | Fabriquer en choisissant la matière, et commander à un atelier | — |
+| [V4-409](backlog-v4/17-le-butin-assemble/409-le-marche-suit.md) | ☐ | Opus | sans | Les étals vendent ce que la ville sait faire, au prix de sa matière | — |
+| [V4-410](backlog-v4/17-le-butin-assemble/410-l-objet-gagne-une-histoire.md) | ☐ | Opus | sans | Un objet garde ses faits, prend un nom et peut s'éveiller | — |
+| [V4-411](backlog-v4/17-le-butin-assemble/411-artefacts-et-panoplies.md) | ☐ | Opus | sans | Les artefacts de l'histoire et leurs panoplies sont composés, plus copiés | — |
+| [V4-412](backlog-v4/17-le-butin-assemble/412-enchanter-sertir-defaire-etudier.md) | ☐ | Opus | sans | Enchanter, c'est lancer un sort qui reste | — |
+| [V4-413](backlog-v4/17-le-butin-assemble/413-prerequis-en-competences-et-harmonisation.md) | ☐ | Opus | sans | Les prérequis d'un objet passent aux compétences | — |
 
 ---
 
