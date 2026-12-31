@@ -4198,7 +4198,7 @@ async function jouerTourDesPnjSansSelles(
     const proche = [...ennemis].sort((a, b) => distance(at[pnj.id]!, at[a.id]!) - distance(at[pnj.id]!, at[b.id]!))[0]!;
     const meuble = metalARonger(p, plan.furniture, at[pnj.id]!, at[proche.id]!);
     if (!meuble) return false;
-    const r = await ajouterRetouchesAuPlan(supabase, { locationId: scene.locationId, spaceKey: cleDeLaPiece, edits: [{ kind: "break", id: meuble.id }], callerId: params.callerId, changeSource: "user" });
+    const r = await ajouterRetouchesAuPlan(supabase, { locationId: scene.locationId, spaceKey: cleDeLaPiece, edits: [{ kind: "break", id: meuble.id }], callerId: params.callerId, changeSource: "user", scene });
     if (!r.ok) {
       console.error("V4-184 : la Destruction de métal n'a pas pu être notée au plan", scene.locationId, r.reason);
       return false;

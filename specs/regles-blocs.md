@@ -127,6 +127,8 @@ C'est ce qui garantit que toutes les fiches se ressemblent sans avoir à dessine
 
 **Le bloc `skill`** (V5-20 à V5-22, `specs/regles-sans-classes.md` §2), porté par une entrée de type `skill` : `family` ; `core` (l'une des quatre compétences de fond : `vigor`, `reflexes`, `will`, `power`) ; `trains` (le fond qui reçoit un quart de ses heures) ; `checks` (les tests du SRD qu'elle couvre) ; `weapons` (les armes de son groupe) ; `roles` (`shield`, `armor`, `unarmed`) ; `book_max` (le niveau où un livre n'apprend plus) ; `techniques` (`{ feature, tiers: [{ level, class_level, columns? }] }`, une aptitude citée par sa clé, jamais recopiée). Les fiches elles-mêmes sont des données du ruleset de l'auteur, jamais dans Git.
 
+**Les blocs `gift` et `origin`** (V5-25, `specs/regles-sans-classes.md` §5, `src/core/schemas/rule-blocks/birthBlocks.ts`), portés par des entrées de mêmes noms. `gift` : un don ou une tare (`kind`, `cost`), de lignée (`lineage`) ou tiré au sort (`drawn`), ce qu'il faut nommer (`choose`), et ce qu'il change à l'apprentissage et à la lecture (`learning`, `sources`, `caps`, `day_hours`, `missing_share`, `vigor_hp`, `lifespan`) ; un avantage, une initiative ou un sens restent dans les blocs `modifiers`, `activation` et `resources` de la même fiche. `origin` : `milieu`, `skills` (nommée, à choisir, ou le fond d'une autre), `literate`, `lifestyle`, `goods`, et ce que le lieu doit avoir (`trades`, `needs`, `raised_by`). L'espèce cite les siens dans `species_traits.gifts`.
+
 ### Règles de personnage (V3.1-115, ADR 0046)
 
 | Bloc | Layout | Contenu |

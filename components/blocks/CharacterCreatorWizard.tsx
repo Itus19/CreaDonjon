@@ -30,7 +30,7 @@ import AvantApres, { resumeFiche } from "./characterCreator/AvantApres";
 import { ABILITY_LABELS as ABILITY_ABBR } from "./sheetLabels";
 import EcranChoix from "./characterCreator/EcranChoix";
 import ApercuDirect from "./characterCreator/ApercuDirect";
-import { construireChemin, etapeDe, positionValide, voisin, type CleEtape, type SousClasseAChoisir, type SousEtape } from "@/lib/ui/cheminCreation";
+import { construireChemin, etapeDe, etapesHorsDuJeu, positionValide, voisin, type CleEtape, type SousClasseAChoisir, type SousEtape } from "@/lib/ui/cheminCreation";
 import { sousEtapesNouvelles } from "@/lib/ui/progressionClasse";
 import { cheminMontee, progressionsPersonnage } from "@/lib/ui/progressionsPersonnage";
 import { checkMulticlassEntry, exceedsLevelCap } from "@/src/core/rules/characterRules";
@@ -352,6 +352,7 @@ export default function CharacterCreatorWizard({
     avecDescription,
     descriptionAFaire: descriptionManquante,
     principalesAFaire,
+    horsDuJeu: etapesHorsDuJeu(allEntries),
     sorts: allEntries
       .filter((e) => e.entryType === "spell")
       .map((e) => {

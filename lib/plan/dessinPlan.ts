@@ -326,6 +326,20 @@ function dessinerSorties(ctx: CanvasRenderingContext2D, vue: PlanView, exits: re
     else if (e.side === "south") ctx.fillRect(e.at, vue.depth, e.width, t);
     else if (e.side === "west") ctx.fillRect(-t, e.at, t, e.width);
     else ctx.fillRect(vue.width, e.at, t, e.width);
+    if (e.stairs) dessinerMarches(ctx, vue, e);
+  }
+}
+
+/** V5-13 : un escalier se lit à ses trois marches, au pied du mur. */
+function dessinerMarches(ctx: CanvasRenderingContext2D, vue: PlanView, e: PlanViewExit) {
+  const debout = e.side === "north" || e.side === "south";
+  const [pas, trait] = [0.25, 0.08];
+  ctx.fillStyle = COULEURS_PLAN.porte;
+  for (let k = 1; k <= 3; k++) {
+    const fond = k * pas;
+    const bord = e.side === "north" || e.side === "west" ? fond : (debout ? vue.depth : vue.width) - fond - trait;
+    if (debout) ctx.fillRect(e.at, bord, e.width, trait);
+    else ctx.fillRect(bord, e.at, trait, e.width);
   }
 }
 

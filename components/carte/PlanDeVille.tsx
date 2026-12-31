@@ -97,6 +97,13 @@ export default function PlanDeVille({ nom, view, libelles, onOuvrir, onIci, onRe
             strokeLinejoin="round"
           />
         ))}
+        {/* V5-13 : les quais longent l'eau, les ponts la passent ; ils se voient de loin, comme la muraille. */}
+        {view.quays.map((q, i) => (
+          <polyline key={`q${i}`} points={pts(q)} className="fill-none stroke-ink-muted" strokeWidth={u * 1.6} strokeLinejoin="round" />
+        ))}
+        {view.bridges.map(([a, b], i) => (
+          <line key={`p${i}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="stroke-edge-strong" strokeWidth={u * 3.6} />
+        ))}
         {view.wall && enceinte(view.wall, "muraille")}
         {view.citadel && enceinte(view.citadel, "citadelle")}
         {view.buildings.map((b) => (

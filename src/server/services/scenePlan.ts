@@ -56,9 +56,10 @@ import { getCombatById, listCombatParticipants, updateCombatParticipant, type Co
 import { immunitesDesLignesAvecEtats } from "@/src/server/services/combatAuras";
 import { EMPTY_TURN_USAGE, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { EMPTY_TURN_BUDGET, budgetForTurn, ownTurnStamp, spendMovement } from "@/src/core/rules/turnBudget";
-import { applyPlanEdits, editsForSpace, MAIN_SPACE_KEY, zSpacePlanBlockData, type PlanEdit } from "@/src/core/worldgen/spacePlanEdits";
-import { spaceTemplateFor, type SpaceKind } from "@/src/core/worldgen/spaceTemplates";
-import type { OccupantPlaceType } from "@/src/core/worldgen/occupants";
+import { applyPlanEdits, editsForSpace, MAIN_SPACE_KEY, retoucheAvantLeBatiment, zSpacePlanBlockData, type PlanEdit } from "@/src/core/worldgen/spacePlanEdits";
+import { spaceTemplateFor } from "@/src/core/worldgen/spaceTemplates";
+import { gabaritDuLieu } from "@/src/core/worldgen/lieu/emboitement";
+import { emboitementDeLaScene, graineDuLieu } from "@/src/core/worldgen/lieu/lieuDeLaScene";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { gabaritDuTroncon, rueDuPlanCourant, sortiesDuTroncon, type RueDeLaScene } from "@/src/core/worldgen/ville/marcheEnVille";
 import { APPROACH_VERBS_FR, JUMP_OVER_WORDS_FR, MOVEMENT_MODE_VERBS_FR, RETREAT_VERBS_FR, RUN_UP_WORDS_FR, SEARCH_ROOM_WORDS_FR, CAUTIOUS_MOVE_WORDS_FR } from "@/src/i18n/fr";
@@ -84,24 +85,6 @@ type TypedClient = SupabaseClient<Database>;
  * lecture des noms des présents seulement quand la phrase contient un verbe de
  * déplacement.
  */
-
-/** Le gabarit de l'espace principal d'après le genre du lieu, quand la vie du lieu le connaît. */
-const MAIN_KIND_BY_PLACE: Record<OccupantPlaceType, SpaceKind> = {
-  inn: "salle-commune",
-  tavern: "salle-commune",
-  temple: "nef",
-  market: "place",
-  barracks: "salle-commune",
-  workshop: "atelier",
-  hermitage: "piece",
-  embassy: "piece",
-  bathhouse: "salle-commune",
-  burial_ground: "place",
-  smoking_den: "salle-commune",
-  gambling_house: "salle-commune",
-  brothel: "salle-commune",
-  fighting_pit: "salle-commune",
-};
 
 /** Une pièce pas encore entrée dans le wiki (une esquisse) n'a pas d'identifiant : on le dérive de son nom. */
 function roomKeyOf(name: string, rooms: readonly Room[]): string {
@@ -151,23 +134,25 @@ export function planDepuisBlocs(
   const room = name ? trouverPiece(name, rooms) : null;
   const spaceKey = name ? roomKeyOf(name, rooms) : MAIN_SPACE_KEY;
   const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
-  const template = name
-    ? spaceTemplateFor({ name, kind: room?.kind, exposure: room?.exposure })
-    : spaceTemplateFor({ name: "", kind: life ? MAIN_KIND_BY_PLACE[life.placeType] : undefined, exposure: mainExposure });
-  const exits = name ? [{ to: MAIN_SPACE_KEY }] : [{ to: "dehors" }, ...rooms.slice(0, 8).map((r) => ({ to: r.id }))];
-  const seed = deriveSeed(life?.settlement.seed ?? 0, scene.locationId);
+  const template = name ? spaceTemplateFor({ name, kind: room?.kind, exposure: room?.exposure }) : gabaritDuLieu(life?.placeType ?? null, mainExposure);
+  const seed = graineDuLieu(scene);
+  const planBlock = blocks.find((b) => b.block_type === "space_plan");
+  const edits = planBlock ? zSpacePlanBlockData.safeParse(planBlock.data) : null;
+  if (edits && !edits.success) console.warn(`Bloc « Plans des pièces » illisible sur ${scene.locationId}, retouches ignorées`);
+  // V5-13 : les pièces tiennent dans le bâtiment, sauf si ce lieu a été retouché du temps de l'ancien tirage.
+  const emboitement = edits?.success && retoucheAvantLeBatiment(edits.data) ? null : emboitementDeLaScene(scene, rooms, mainExposure);
+  const place = emboitement?.places.get(spaceKey);
+  const exits = emboitement?.sortiesDe(spaceKey) ?? (name ? [{ to: MAIN_SPACE_KEY }] : [{ to: "dehors" }, ...rooms.slice(0, 8).map((r) => ({ to: r.id }))]);
   const drawn = drawSpacePlan({
     template,
     roomId: spaceKey,
     exits,
+    ...(place ? { size: { w: place.w, d: place.d } } : {}),
     wealth: life?.settlement.wealth ?? "correcte",
     seed,
     features: room?.features,
   });
   if (drawn.unplaced.length > 0) console.warn(`Plan de ${scene.locationId}/${spaceKey} : sans place pour ${drawn.unplaced.join(", ")}`);
-  const planBlock = blocks.find((b) => b.block_type === "space_plan");
-  const edits = planBlock ? zSpacePlanBlockData.safeParse(planBlock.data) : null;
-  if (edits && !edits.success) console.warn(`Bloc « Plans des pièces » illisible sur ${scene.locationId}, retouches ignorées`);
   const { plan, ignored } = applyPlanEdits(drawn, edits?.success ? editsForSpace(edits.data, spaceKey) : []);
   if (ignored.length > 0) console.warn(`Plan de ${scene.locationId}/${spaceKey} : ${ignored.length} retouche(s) sans effet`);
   const marks = blocks
@@ -904,7 +889,7 @@ export async function pasDuPjEnCombat(
       const partie = lu ? await getCampaignById(supabase, params.campaignId) : null;
       const callerId = partie?.gm_user_id ?? null;
       if (sceneDuJeu && lu && callerId) {
-        for (const vent of siens) disperses.push(...(await eteindreLesFlammes(supabase, { locationId: sceneDuJeu.locationId, spaceKey: lu.spaceKey, plan: params.plan, vent, callerId })));
+        for (const vent of siens) disperses.push(...(await eteindreLesFlammes(supabase, { locationId: sceneDuJeu.locationId, spaceKey: lu.spaceKey, plan: params.plan, vent, callerId, scene: sceneDuJeu })));
       }
     } catch (e) {
       console.error("V4-187 : flammes non soufflées après le pas du personnage", combat.id, e);

@@ -69,6 +69,8 @@ export interface PlanViewExit {
   at: number;
   width: number;
   outside: boolean;
+  /** V5-13 : un escalier vers un autre étage. */
+  stairs?: true;
 }
 
 export interface PlanViewPerson {
@@ -156,7 +158,7 @@ export function planViewOf(input: PlanViewInput): PlanView {
 
   const exits: PlanViewExit[] = plan.exits
     .filter((e) => exitCells(plan, e).some(seen))
-    .map((e) => ({ side: e.side, at: e.at, width: e.width, outside: outside.has(e.to) }));
+    .map((e) => ({ side: e.side, at: e.at, width: e.width, outside: outside.has(e.to), ...(e.stairs ? { stairs: true as const } : {}) }));
 
   const people: PlanViewPerson[] = input.people
     .filter((p) => {

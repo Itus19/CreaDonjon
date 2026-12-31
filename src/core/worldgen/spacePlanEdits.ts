@@ -43,6 +43,11 @@ export const zSpacePlanBlockData = z.object({
   __v: z.literal(1),
   /** Par espace (identifiant de pièce, ou `@lieu`), les retouches dans l'ordre où elles ont eu lieu. */
   spaces: z.record(zSpaceKey, z.array(zPlanEdit).max(200)),
+  /**
+   * V5-13 — le tirage sous lequel ce lieu a été retouché : 2, ses pièces tiennent dans son bâtiment. Absent : 1, et tout
+   * le lieu garde ses anciennes dimensions, pour qu'aucune retouche ne bouge.
+   */
+  tirage: z.literal(2).optional(),
 });
 export type SpacePlanBlockData = z.infer<typeof zSpacePlanBlockData>;
 
@@ -51,6 +56,10 @@ export const DEFAULT_SPACE_PLAN_BLOCK_DATA: SpacePlanBlockData = { __v: 1, space
 export function editsForSpace(block: SpacePlanBlockData, spaceKey: string): PlanEdit[] {
   return block.spaces[spaceKey] ?? [];
 }
+
+export const aDesRetouches = (block: SpacePlanBlockData): boolean => Object.values(block.spaces).some((l) => l.length > 0);
+/** V5-13 : ce lieu a des retouches posées sur l'ancien tirage : ses pièces gardent leurs dimensions d'alors. */
+export const retoucheAvantLeBatiment = (block: SpacePlanBlockData): boolean => block.tirage === undefined && aDesRetouches(block);
 
 /** Le bloc avec une retouche de plus, sans muter l'original. */
 export function withEdit(block: SpacePlanBlockData, spaceKey: string, edit: PlanEdit): SpacePlanBlockData {

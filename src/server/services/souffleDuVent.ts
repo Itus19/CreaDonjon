@@ -6,6 +6,7 @@ import { effectFromRow } from "@/src/core/rules/durableEffects";
 import { flammesNuesPortees, lireMarqueDeLumiere, lumiereDeLObjet, sansFlammeNue } from "@/src/core/rules/lumieres";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { posOf } from "@/src/server/services/zonesLecture";
+import type { SceneState } from "@/src/core/rules/scene";
 import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
 import { deleteFeatureEffect } from "@/src/server/repos/activeEffects";
@@ -54,11 +55,11 @@ export async function disperserLesGaz(
  */
 export async function eteindreLesFlammes(
   supabase: TypedClient,
-  p: { locationId: string; spaceKey: string; plan: SpacePlan; vent: ZonePosee; callerId: string },
+  p: { locationId: string; spaceKey: string; plan: SpacePlan; vent: ZonePosee; callerId: string; scene: Pick<SceneState, "locationId" | "batiment"> },
 ): Promise<string[]> {
   const flammes = flammesSoufflees(p.plan.furniture, p.vent);
   if (flammes.length === 0) return [];
-  const r = await ajouterRetouchesAuPlan(supabase, { locationId: p.locationId, spaceKey: p.spaceKey, edits: flammes.map((f) => ({ kind: "snuff" as const, id: f.id })), callerId: p.callerId, changeSource: "user" });
+  const r = await ajouterRetouchesAuPlan(supabase, { locationId: p.locationId, spaceKey: p.spaceKey, edits: flammes.map((f) => ({ kind: "snuff" as const, id: f.id })), callerId: p.callerId, changeSource: "user", scene: p.scene });
   if (!r.ok) {
     console.error("V4-187 : les flammes soufflées n'ont pas pu être notées au plan", p.locationId, r.reason);
     return [`${p.vent.label} souffle ${flammes.map((f) => f.landmark).join(", ")} ; le plan n'a pas pu le noter.`];

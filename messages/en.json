@@ -2807,6 +2807,7 @@
       "du": "You still owe {montant}.",
       "coffre": "The chest holds {montant}.",
       "decisions": "Your decisions",
+      "peser": "Weigh your decisions",
       "confier": "Who looks after it",
       "consigne": {
         "hold": "to hold steady",
@@ -2862,6 +2863,57 @@
         "grazing": "Grazing",
         "fodder": "Fodder",
         "managed": "Share of whoever runs it"
+      }
+    },
+    "tableau": {
+      "nom": "The table of decisions",
+      "titre": "{nom}, {ville}",
+      "fermer": "Close",
+      "chargement": "Weighing the decisions…",
+      "erreur": "The table could not be read. Close it and open it again.",
+      "rien": "Nothing to decide from here.",
+      "mj": "Power here",
+      "mjOuvrir": "See who rules and what people think",
+      "tresor": {
+        "purse": "Your purse: {signe} {montant} a season",
+        "coffer": "The common chest: {signe} {montant} a season",
+        "treasury": "The treasury: {signe} {montant} a season"
+      },
+      "decide": {
+        "alone": "One person makes the law here: a decree is enough, and anger is its price.",
+        "vote": "A law goes to a vote: it takes {n} votes in a hundred."
+      },
+      "dejaPrise": "A law was already put forward this season: the next one will wait.",
+      "crises": "Pressing matters",
+      "decision": "Decision",
+      "risque": "Risk",
+      "solde": "Per season",
+      "agir": "Act",
+      "enVigueur": "In force",
+      "rienEnVigueur": "No particular rule.",
+      "aPrendre": "Open to you",
+      "rienAPrendre": "Nothing else to decide here.",
+      "tout": "Show all ({n})",
+      "moins": "Show fewer",
+      "choisir": "Choose",
+      "legende": "+ gains, − loses, · not affected. For risk, + means a safer season. The effect shown is the one the game applies.",
+      "demandee": "People ask for it",
+      "passe": "{pour} votes in a hundred: it passes",
+      "tombe": "{pour} votes in a hundred, {ilFaut} needed",
+      "bloquent": "blocked by: {qui}",
+      "colere": "expected anger: {degre}",
+      "sens": {
+        "-2": "loses a lot",
+        "-1": "loses",
+        "0": "not affected",
+        "1": "gains",
+        "2": "gains a lot"
+      },
+      "pourquoi": {
+        "purse": "purse",
+        "safety": "protection",
+        "rank": "honour",
+        "liberty": "freedom"
       }
     },
     "gouverne": {
@@ -3102,6 +3154,8 @@
       },
       "lieu": {
         "pieces": "Known rooms: {nom}",
+        "etage": "{n, plural, =-1 {Cellar} =0 {Ground floor} =1 {First floor} =2 {Second floor} other {Level {n}}}",
+        "sansEtage": "Other rooms",
         "aucunePiece": "You don't know any room of this place yet.",
         "phrase": "I go here: {nom}.",
         "legende": "The rooms your character knows. Touch the one you want to go to: the sentence is written, it is yours to play.",
@@ -3262,6 +3316,8 @@
     "ficheACreerIntro": "Your GM gave you this character. It still needs its character sheet.",
     "creerFiche": "Create {prenom}'s sheet",
     "introSolo": "{monde} · create your own, or play one of the characters drawn for this game, one per class.",
+    "introSoloOrigines": "{monde} · create your own, or play one of the characters drawn for this game, one per origin.",
+    "tireAge": "{age, plural, one {# year old} other {# years old}}",
     "tireNiveau": "{classe} 1",
     "tireFoi": "Faith: {foi}",
     "tireBadge": "drawn",

@@ -76,41 +76,49 @@ export interface VueDeCharge {
 /** Tient-il quelque chose ? Tout ce que la page en sait : l'entrée « Mes charges » existe, ou non. */
 export const tientQuelqueChose = (scene: SceneState, pc: string): boolean => tenuesAccordees(scene, pc, 0).length > 0;
 
-interface Ici {
+export interface Ici {
   cityId: string;
   ville: SettlementBlockData;
 }
 
-/** La saison en cours de chaque fonction d'ici, si rien n'arrive. */
-async function comptesAttendus(supabase: TypedClient, worldId: string, scene: SceneState, ici: Ici, toutes: readonly FonctionTenue[]): Promise<Map<string, CompteDeSaison>> {
-  const out = new Map<string, CompteDeSaison>();
+/**
+ * De quoi compter la saison en cours de chaque fonction d'ici, si rien n'arrive.
+ * Les lectures se font une fois ; le calcul rendu se refait autant qu'on veut,
+ * avec d'autres réglages (V4-300 : l'effet attendu d'une décision). `null` : la
+ * date du monde ne se lit pas.
+ */
+export async function preparerLesComptes(supabase: TypedClient, worldId: string, scene: SceneState, ici: Ici, siennes: readonly FonctionTenue[]): Promise<{ saison: number; compter: (toutes: readonly FonctionTenue[]) => Map<string, CompteDeSaison> } | null> {
   const calendrier = await getCalendar(supabase, worldId);
   const quand = saisonDeLaSimulation(scene.time.day, calendrier);
-  if (!quand) return out;
+  if (!quand) return null;
   const saison = rangDeSaison(quand);
-  const tenues = toutes.filter((t) => t.fonction.cityId === ici.cityId && !t.usurpee).map((t) => ({ ...t, aCompter: saison }));
   const v = villeSansRisque(villeDesFonctions(ici.ville));
   const ville = { ...ici.ville, seed: deriveSeed(ici.ville.seed, "compte attendu") };
-  const places = placesPourTravailler(toutes, ici.cityId);
-  const commerce = tenues.find((t) => t.commerce);
-  const betes = troupeauxDIci(tenues, ici.cityId);
-  const [marche, pays] = await Promise.all([commerce && places > 0 ? marcheDeLaScene(supabase, worldId, scene) : null, betes.length > 0 ? paysDeLaScene(supabase, worldId, scene, calendrier) : null]);
-  for (const t of tenues) {
-    const gere = t.delegue ? { gere: t.delegue.talent } : {};
-    const pour = { saison: saison + 1, bourseCp: 0, ville, v, ...gere };
-    const equipe = { ...pour, page: ville, ville: v, graine: ville.seed, places, vies: new Map(), amities: new Map(), gere: t.delegue !== undefined };
-    const c = t.commerce
-      ? places > 0 ? saisonsDUnCommerce(t, tenues.find((x) => x.employes) ?? null, { ...pour, places, marche, vies: undefined, amities: new Map() }).comptes[0] : undefined
-      : t.employes
-        ? vivreUneEquipe(t, { ...equipe, ...(commerce ? { auCommerce: { absence: 0, venduCp: 0 } } : {}) }).comptes[0]
-        : t.troupeau
-          ? pays ? saisonsDUnTroupeau(avecSesBetes(t, ici.ville), { ...pour, desNotres: true, tenues: toutes, pays }).comptes[0] : undefined
-          : t.fonction.genre === "owner"
-            ? saisonsDUnBien(t, { ...pour, desNotres: true }).comptes[0]
-            : compteDeSaison(t.fonction, { talent: t.delegue?.talent ?? "fair", absence: 0 }, v, ville.seed);
-    if (c) out.set(t.fonction.id, t.delegue ? compteConfie(c, t.delegue) : c);
-  }
-  return out;
+  const places = placesPourTravailler(siennes, ici.cityId);
+  const dIci = siennes.filter((t) => t.fonction.cityId === ici.cityId && !t.usurpee);
+  const [marche, pays] = await Promise.all([dIci.some((t) => t.commerce) && places > 0 ? marcheDeLaScene(supabase, worldId, scene) : null, troupeauxDIci(dIci, ici.cityId).length > 0 ? paysDeLaScene(supabase, worldId, scene, calendrier) : null]);
+  const compter = (toutes: readonly FonctionTenue[]) => {
+    const out = new Map<string, CompteDeSaison>();
+    const tenues = toutes.filter((t) => t.fonction.cityId === ici.cityId && !t.usurpee).map((t) => ({ ...t, aCompter: saison }));
+    const commerce = tenues.find((t) => t.commerce);
+    for (const t of tenues) {
+      const gere = t.delegue ? { gere: t.delegue.talent } : {};
+      const pour = { saison: saison + 1, bourseCp: 0, ville, v, ...gere };
+      const equipe = { ...pour, page: ville, ville: v, graine: ville.seed, places, vies: new Map(), amities: new Map(), gere: t.delegue !== undefined };
+      const c = t.commerce
+        ? places > 0 ? saisonsDUnCommerce(t, tenues.find((x) => x.employes) ?? null, { ...pour, places, marche, vies: undefined, amities: new Map() }).comptes[0] : undefined
+        : t.employes
+          ? vivreUneEquipe(t, { ...equipe, ...(commerce ? { auCommerce: { absence: 0, venduCp: 0 } } : {}) }).comptes[0]
+          : t.troupeau
+            ? pays ? saisonsDUnTroupeau(avecSesBetes(t, ici.ville), { ...pour, desNotres: true, tenues: toutes, pays }).comptes[0] : undefined
+            : t.fonction.genre === "owner"
+              ? saisonsDUnBien(t, { ...pour, desNotres: true }).comptes[0]
+              : compteDeSaison(t.fonction, { talent: t.delegue?.talent ?? "fair", absence: 0 }, v, ville.seed);
+      if (c) out.set(t.fonction.id, t.delegue ? compteConfie(c, t.delegue) : c);
+    }
+    return out;
+  };
+  return { saison, compter };
 }
 
 const montrer = (l: CompteDeSaison["recettes"]): LigneMontree[] => l.map((x) => ({ quoi: x.quoi, montant: formatCpFr(x.cp) }));
@@ -127,7 +135,7 @@ export async function lireTesCharges(supabase: TypedClient, p: { campaignId: str
   const a = (veut: (t: FonctionTenue) => unknown) => tenues.some(veut);
   const [villes, comptes, murs, betes, commerce, gens, gouverne, confies] = await Promise.all([
     listEntitiesByIds(supabase, [...new Set(tenues.map((t) => t.fonction.cityId))]),
-    ici && a((t) => t.fonction.cityId === ici.cityId) ? comptesAttendus(supabase, qui.worldId, scene, ici, tenues) : new Map<string, CompteDeSaison>(),
+    ici && a((t) => t.fonction.cityId === ici.cityId) ? preparerLesComptes(supabase, qui.worldId, scene, ici, tenues).then((c) => c?.compter(tenues)) : undefined,
     a((t) => t.fonction.genre === "owner" && !t.troupeau) ? lireCeQueTuPossedes(supabase, p) : [],
     a((t) => t.troupeau) ? lireTesTroupeaux(supabase, p) : [],
     a((t) => t.commerce) ? lireTonCommerce(supabase, { ...p, entityId: qui.entityId, outils: [] }) : [],
@@ -140,7 +148,7 @@ export async function lireTesCharges(supabase: TypedClient, p: { campaignId: str
     const f = t.fonction;
     const dela = <L extends { id?: string }>(lignes: readonly L[]): L[] => lignes.filter((l) => l.id === f.id);
     const chezLui = f.cityId === ici?.cityId;
-    const compte = comptes.get(f.id);
+    const compte = comptes?.get(f.id);
     const siennes = f.genre === "company" || f.genre === "master" ? (chezLui && !t.usurpee ? lignesDesReglages(f) : []) : dela(gouverne);
     return {
       id: f.id,

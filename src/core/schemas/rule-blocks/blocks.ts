@@ -6,6 +6,7 @@ import { zCharacterRulesBlockData, zMulticlassPrerequisites } from "./characterR
 import { zChoicesBlockData, zGrantedSpell } from "./choices";
 import { zTrigger } from "../../rules/triggers";
 import { SKILLS } from "../../rules/abilities";
+import { zGiftBlockData, zOriginBlockData } from "./birthBlocks";
 import { TAILLES } from "../../rules/tailles";
 import { zActivationBlockData, zCoverageBlockData, zRuleResourcesBlockData } from "./playable";
 import { SAVE_OUTCOMES, zDurableEffect } from "./effectVocabulary";
@@ -81,6 +82,9 @@ export const BLOCK_TYPES = [
   "language",
   // V5-20 : une compétence des règles sans classes.
   "skill",
+  // V5-25 : un don ou une tare, et l'origine d'une entité sans classe.
+  "gift",
+  "origin",
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 
@@ -795,6 +799,8 @@ export const zSpeciesTraitsBlockData = z.object({
   /** V4-387 : ce que ses naissances ont de particulier ; absent, rien. */
   births: z.enum(FACONS_DE_NAITRE).optional(),
   traits: z.array(zReference),
+  /** V5-25 : les dons et les tares de l'espèce, par leur clé, hors du budget de naissance. Lus sans classe seulement. */
+  gifts: z.array(z.string().min(1).max(120)).max(20).optional(),
 });
 export type SpeciesTraitsBlockData = z.infer<typeof zSpeciesTraitsBlockData>;
 
@@ -901,6 +907,8 @@ const DATA_SCHEMA_BY_BLOCK_TYPE = {
   dependence: zDependenceBlockData,
   language: zLanguageBlockData,
   skill: zSkillBlockData,
+  gift: zGiftBlockData,
+  origin: zOriginBlockData,
 } satisfies Record<BlockType, z.ZodTypeAny>;
 
 /** Registre : le moteur demande le schema Zod d'un block_type et recoit une forme garantie. */

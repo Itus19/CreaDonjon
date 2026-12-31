@@ -184,7 +184,7 @@ export default function ChooseCharacterScreen({
       <div className="text-center">
         <h1 className="block-title text-base">{t("titre")}</h1>
         <p className="text-xs text-ink-muted">
-          {tires.length > 0 ? t("introSolo", { monde: worldName }) : t("intro", { monde: worldName, campagne: campaignName, n: cartes.length })}
+          {tires.length > 0 ? t(tires[0]?.sansClasse ? "introSoloOrigines" : "introSolo", { monde: worldName }) : t("intro", { monde: worldName, campagne: campaignName, n: cartes.length })}
         </p>
       </div>
 

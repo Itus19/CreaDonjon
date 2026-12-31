@@ -48,11 +48,15 @@ export type WardKind =
   | "slum"
   | "military"
   | "park"
-  | "gate";
+  | "gate"
+  /** V5-13 : un village entier, sans quartiers. */
+  | "village";
 
 export const MAIN_STREET = 2.0;
 export const REGULAR_STREET = 1.0;
 export const ALLEY = 0.6;
+/** V5-13 : un faubourg se tient au bord de sa route, moins serré qu'à la porte. */
+const DENSITE_LE_LONG_D_UNE_ROUTE = 0.6;
 
 /** Un quartier : la parcelle, et les bâtiments qu'on y découpe (`geometry`). */
 export class Ward {
@@ -135,7 +139,9 @@ export class Ward {
         ? 1
         : model.patchByVertex(v).every((p) => p.withinCity)
           ? 2 * alea.float()
-          : 0,
+          : model.voies !== null && model.arteries.some((a) => a.includes(v))
+            ? DENSITE_LE_LONG_D_UNE_ROUTE
+            : 0,
     );
 
     this.geometry = this.geometry.filter((building) => {
@@ -462,6 +468,20 @@ const PATRICIAT: TypeDeQuartier = { creer: (m, p) => new PatriciateWard(m, p), n
 const MARCHE: TypeDeQuartier = { creer: (m, p) => new Market(m, p), noter: Market.rateLocation };
 const MILITAIRE: TypeDeQuartier = { creer: (m, p) => new MilitaryWard(m, p), noter: MilitaryWard.rateLocation };
 const PARC: TypeDeQuartier = { creer: (m, p) => new Park(m, p) };
+
+/** V5-13 : comment bâtir et placer chaque genre, pour une ville dont la société choisit les quartiers. */
+export const TYPES: Partial<Record<WardKind, TypeDeQuartier>> = {
+  craftsmen: ARTISANS,
+  merchant: MARCHANDS,
+  temple: TEMPLE,
+  administration: ADMINISTRATION,
+  slum: TAUDIS,
+  patriciate: PATRICIAT,
+  market: MARCHE,
+  military: MILITAIRE,
+  park: PARC,
+  gate: { creer: (m, p) => new GateWard(m, p) },
+};
 
 /** L'ordre dans lequel l'original place les quartiers intérieurs (`Model.WARDS`). */
 export const WARDS: readonly TypeDeQuartier[] = [

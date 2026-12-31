@@ -154,10 +154,11 @@ export function lignesDeCampagne(v: VilleGouvernee, g: Gouvernement): LigneDeGou
 }
 
 /** Les réglages d'une fonction, une ligne chacun : où il en est, et les autres crans. */
+export const texteDuReglage = (f: Fonction, levier: string, cran: string): string => `${maj(dire(f.genre, levier).replace(/ (?:de )?(?:ma|mon|mes) .*/, ""))} : ${REGLAGES[f.genre]?.[levier]?.crans[cran] ?? cran}`;
 export function lignesDesReglages(f: Fonction): LigneDeGouvernement[] {
   return Object.entries(REGLAGES[f.genre] ?? {}).map(([levier, { crans }]): LigneDeGouvernement => {
     const la = cranDe(f, levier);
-    return { texte: `${maj(dire(f.genre, levier).replace(/ (?:de )?(?:ma|mon|mes) .*/, ""))} : ${crans[la] ?? la}.`, gestes: Object.keys(crans).filter((c) => c !== la).map((c) => ({ cle: `${levier}_${c}`, phrase: P.regler(f.genre, levier, c) })) };
+    return { texte: `${texteDuReglage(f, levier, la)}.`, gestes: Object.keys(crans).filter((c) => c !== la).map((c) => ({ cle: `${levier}_${c}`, phrase: P.regler(f.genre, levier, c) })) };
   });
 }
 
@@ -181,7 +182,7 @@ export function lignesDeLaCharge(v: VilleGouvernee, g: Gouvernement, t: Fonction
   });
   return [tete, ...lignesDeLaColere(v, g), ...reglages, ...siennes, ...demandes];
 }
-function lignesDeLaColere(v: VilleGouvernee, g: Gouvernement): LigneDeGouvernement[] {
+export function lignesDeLaColere(v: VilleGouvernee, g: Gouvernement): LigneDeGouvernement[] {
   return parLoi(coleresVues(v, g)).slice(0, TROIS).flatMap((cs): LigneDeGouvernement[] => {
     const loi = loiDeLaCle(cs[0]!.law);
     return loi ? [{ texte: GOUVERNEMENT_FR.monte(v.page, cs), gestes: [{ cle: "ceder", phrase: P.ceder(loi) }, { cle: "acheter", phrase: P.acheter(loi) }, { cle: "reprimer", phrase: P.reprimer(loi) }] }] : [];

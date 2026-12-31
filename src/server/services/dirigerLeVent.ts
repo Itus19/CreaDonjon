@@ -176,5 +176,5 @@ export async function flammesDuPlanEnSolo(supabase: TypedClient, p: { campaignId
   const scene = await getSceneState(supabase, p.campaignId);
   const lu = scene ? await planDeLaPiece(supabase, scene) : null;
   if (!scene || !lu) return [];
-  return eteindreLesFlammes(supabase, { locationId: scene.locationId, spaceKey: lu.spaceKey, plan: lu.plan, vent: p.vent, callerId: p.callerId });
+  return eteindreLesFlammes(supabase, { locationId: scene.locationId, spaceKey: lu.spaceKey, plan: lu.plan, vent: p.vent, callerId: p.callerId, scene });
 }

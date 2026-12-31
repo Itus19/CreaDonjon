@@ -6,6 +6,8 @@ import { rangerLeMonde } from "./rangementDuMonde";
 import type { MapGeometryBlockData } from "../schemas/blocks/mapGeometry";
 import { WORLD_TIMELINE_ENTITY_NAME, WORLD_TIMELINE_KIND } from "../timeline/worldTimeline";
 import { parlersDeLaVilleSelonLesRegles, routeVers } from "./parlersDesRegles";
+import { sitesDesVilles } from "./contree/siteDeLaVille";
+import type { SiteDeVille } from "./ville/site";
 import type { AbstractWorld } from "./world";
 import type { Chronicle } from "./history/simulate";
 import { chronicleToTimelineEntries } from "./history/timeline";
@@ -63,6 +65,7 @@ export function worldToExport(source: AbstractWorld, options: { name: string; ch
 
   const notables = world.sites.filter((s) => s.notable);
   const timelineRef = "world_timeline";
+  const sites = options.geometry ? sitesDesVilles(options.geometry, world, notables.map((s) => s.id)) : new Map<string, SiteDeVille>();
 
   const entities: WorldExport["entities"] = [
     ...world.states.map((s) => ({ ref: stateRef(s.id), entityKind: "faction", name: s.name, aliases: [], currentRevisionNumber: null })),
@@ -74,7 +77,7 @@ export function worldToExport(source: AbstractWorld, options: { name: string; ch
     entityRef: siteRef(s.id),
     blockType: "settlement" as const,
     display: defaultBlockDisplay("settlement", "Ville"),
-    data: villeAuPresent(s, resume, world),
+    data: { ...villeAuPresent(s, resume, world), ...leSite(sites.get(s.id)) },
     displayOrder: 0,
     visibilityLevel: "gm" as const,
   }));
@@ -184,6 +187,9 @@ export function presentDeLaPage(site: Pick<AbstractWorld["sites"][number], "id" 
   const languages = world.langues === "rules" ? parlersDeLaVilleSelonLesRegles({ peoples: gens, population: site.settlement.population, route: routeVers(world, site.id) }) : null;
   return { ...reste, ...(lignees ? { ancestry: lignees } : {}), ...(languages ? { languages } : {}), ...souvenirsDeLaVille(site.id, present.peuples, resume, world.cultures) };
 }
+
+/** V5-13 : ce que la carte dit du site d'une ville entre dans sa page à sa naissance, et n'y change plus. */
+export const leSite = (site: SiteDeVille | null | undefined) => (site ? { site } : {});
 
 /** Ce que la carte ajoute au présent d'une ville : les espèces de ses peuples, ses routes, et le cran des langues. */
 export type MondeDeLaPage = Pick<AbstractWorld, "cultures" | "links" | "langues">;
