@@ -28,6 +28,7 @@ const AIDE = `Joue une partie solo entière, sans IA, contre la base LOCALE, et 
     --graine 262           la graine : même graine, mêmes faits
     --annees 2000          années d'histoire simulées avant la partie
     --classe fighter       la classe du personnage
+    --reglages vies=vivantes   les réglages du monde à changer, séparés par des virgules
     --passages 2           2 : rejoue tout et compare les faits montrés ; 1 : un seul passage
     --sortie page.html     où écrire la page lisible et son relevé .json (sinon node_modules/.cache/)
     --avec ancien.json     un relevé d'avant, montré à côté de celui-ci
@@ -53,13 +54,14 @@ interface Passage {
   classe: string;
   jours: number;
   suivre: boolean;
+  reglages: Record<string, string>;
 }
 
 async function jouerLaPartie(p: Passage): Promise<RelevePartie> {
   semer(p.graine);
   oublierLeFil();
   const { admin, userId } = await connecter(p.graine);
-  let partie = await creerLaPartie({ carte: p.carteJson, graine: p.graine, annees: p.annees, classe: p.classe, mois: 11, jour: 8, especes: [] }, userId);
+  let partie = await creerLaPartie({ carte: p.carteJson, graine: p.graine, annees: p.annees, classe: p.classe, mois: 11, jour: 8, especes: [], reglages: p.reglages }, userId);
   const calendrier = await getCalendar(clientDuBanc(), partie.world.id);
   suivreLesPhrases(p.suivre);
   const ecran = await relire(partie);
@@ -151,6 +153,7 @@ async function main(): Promise<void> {
     classe: option("classe") ?? "fighter",
     jours: entier("jours", 100, 1, 400),
     suivre: true,
+    reglages: Object.fromEntries((option("reglages") ?? "").split(",").filter(Boolean).map((r) => r.split("=") as [string, string])),
   };
   const passages = entier("passages", 2, 1, 2);
   // Le premier passage est mesuré sans suivi des phrases (il coûte du temps au moteur) ; le second les suit, et doit montrer les mêmes.

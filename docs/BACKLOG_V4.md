@@ -329,7 +329,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-271](backlog-v4/14-la-simulation-eprouvee/271-les-coutumes-en-jeu.md) | ☑ | Opus | sans | Les coutumes se voient et se vivent en partie (lignes directrices : Fable) | — |
 | [V4-272](backlog-v4/14-la-simulation-eprouvee/272-des-moeurs-de-depart-qui-sortent-de-la-terre.md) | ☑ | Opus | sans | Des mœurs de départ penchées par le milieu et par l'espèce | — |
 | [V4-273](backlog-v4/14-la-simulation-eprouvee/273-concevoir-le-fil-de-vie-des-personnes.md) | ☑ | Fable | sans | Concevoir le fil de vie : les personnes rencontrées ont une vie qui avance | — |
-| [V4-274](backlog-v4/14-la-simulation-eprouvee/274-le-fil-de-vie-des-personnes.md) | ☐ | Opus | sans | Les personnes rencontrées vivent entre deux visites (lignes directrices : Fable) | — |
+| [V4-274](backlog-v4/14-la-simulation-eprouvee/274-le-fil-de-vie-des-personnes.md) | ☑ | Opus | sans | Les personnes rencontrées vivent entre deux visites (lignes directrices : Fable) | — |
 | [V4-275](backlog-v4/14-la-simulation-eprouvee/275-le-savoir-comme-monnaie.md) | ☑ | Opus | sans | Le savoir comme monnaie : un secret se vend au groupe qui le cherche, et le renom paie un enseignement | — |
 | [V4-276](backlog-v4/14-la-simulation-eprouvee/276-concevoir-les-lois-et-la-contestation.md) | ☑ | Fable | sans | Concevoir les lois, leurs effets et la contestation, pour toute forme de société | — |
 | [V4-277](backlog-v4/14-la-simulation-eprouvee/277-les-lois-et-la-contestation.md) | ☑ | Opus | sans | Les lois ont des gagnants et des perdants, et on les conteste (lignes directrices : Fable) | V4-276 |

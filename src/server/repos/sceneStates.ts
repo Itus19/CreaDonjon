@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { zSceneState, type SceneState } from "@/src/core/rules/scene";
+import { sceneAGarder, zSceneState, type SceneState } from "@/src/core/rules/scene";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -66,7 +66,7 @@ export async function putSceneState(
   const { error } = await supabase.from("scene_states").upsert(
     {
       campaign_id: params.campaignId,
-      state: state as unknown as Json,
+      state: sceneAGarder(state) as Json,
       updated_at: new Date().toISOString(),
       updated_by: params.updatedBy,
     },

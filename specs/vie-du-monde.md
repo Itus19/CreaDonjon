@@ -715,6 +715,8 @@ Huit gestes, lus au journal de la partie, qui pèsent en premier dans la saison 
 
 **La main du MJ** : un fait de vie écrit à la main sur la page d'une personne est épinglé comme les autres, et l'emporte.
 
+**Au code (V4-274, ADR 0211, « Précisions du code »)** : les vies suivies se gardent dans la scène, pas au journal ni dans `life_agenda`, pour que « Annuler ce tour » les défasse ; à chaque retour, l'état atteint est épinglé et seule l'absence suivante se rejoue ; soixante vies par partie. Une personne sans page est suivie dès qu'on lui a parlé, vendu, donné ou pris quelque chose, si on la retrouvera à sa place (qui tient le lieu, qui y travaille, qui y a ses habitudes) ; quand elle dit son nom, sa vie passe à sa page. Les notables et les proches n'entrent que lorsqu'on les rencontre.
+
 ### 20.10 Le gel, le réglage et le coût
 
 - **Ce n'est pas une couche du pas annuel** (V4-261). Le fil ne tourne qu'au présent, pour les villes visitées, et **ne change aucun agrégat de la ville** : une aubergiste ruinée ne rend pas la ville plus pauvre. La ville agit sur les personnes, pas l'inverse ; ce que le personnage change à l'échelle de la ville passe par les huit faits fermés de V4-220, comme aujourd'hui.

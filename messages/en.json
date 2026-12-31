@@ -6493,6 +6493,13 @@
         "alive": "Alive",
         "aliveAide": "You see how people dress and what they celebrate. Breaking a custom draws looks, a scandal or the guard, depending on the town."
       },
+      "vies": {
+        "titre": "People you meet",
+        "figees": "Frozen",
+        "figeesAide": "Nothing happens to them between two visits.",
+        "vivantes": "Living",
+        "vivantesAide": "Their lives move on every season: a famine, a loss, a wedding, a lost position. What your character did to them counts first, and their temperament decides how they behave. When you return to town, you hear what has changed. Takes effect from the next season."
+      },
       "personnes": {
         "titre": "Figures of history",
         "effacees": "In the background",
