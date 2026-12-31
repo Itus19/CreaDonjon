@@ -17,6 +17,8 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 
 **La référence de ton** (31 décembre 2026). L'auteur a remis des récits à lui : présent, deuxième personne, mots simples et anatomiques sans métaphore, montée lente par l'attente, regard porté sur le plaisir de l'autre, consentement dit à chaque étape. Ce sont des textes personnels : ils ne sont ni commités ni copiés ; les tournures qu'on en tire remplacent tout prénom par une case.
 
+**La commande est écrite** : [389-commande-de-tournures.md](389-commande-de-tournures.md) liste les groupes de phrases qui manqueront sans doute, la façon de les écrire et la consigne pour un autre outil. À réviser quand V4-388 a fixé les symboles.
+
 **Le gabarit à fournir à l'auteur**, dès que V4-388 a fixé les symboles : un fichier texte, une phrase par ligne, rangé par étape de la scène (approche, dévêtir, caresses, acte, fin, après) et par issue ; la liste des cases permises (`{nom:qui}`, `{sujet}`, `[tu|vous|il]`) ; les règles (adultes, consentement acquis, aucun genre ni anatomie supposés : une ligne par anatomie, marquée) ; et la quantité : douze phrases par étape pour commencer, soit une centaine, trois cents pour une longue liaison sans redite.
 
 **Critères d'acceptation**
