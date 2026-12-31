@@ -422,8 +422,8 @@ export function ItemCard({
                   place aux noms longs. */}
               <div className="flex items-center gap-2">
                 <div className="min-w-0 flex-1">
-                  {butin && chip?.found && chip.kind === "rule" ? (
-                    <NomDeButin worldSlug={worldSlug} carte={butin.carte} portee={butin.portee} cleDeBase={chip.key} force={force} libelle={title} />
+                  {butin && (!chip || (chip.found && chip.kind === "rule")) ? (
+                    <NomDeButin worldSlug={worldSlug} carte={butin.carte} portee={butin.portee} cleDeBase={chip?.found && chip.kind === "rule" ? chip.key : null} force={force} libelle={title} />
                   ) : chip?.found && chip.kind === "rule" ? (
                     <NomDeRegle worldSlug={worldSlug} ruleKey={chip.key} className="block max-w-full truncate text-sm font-semibold">
                       {title}

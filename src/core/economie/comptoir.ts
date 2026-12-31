@@ -14,9 +14,10 @@ import {
   type Cours,
 } from "./negoce";
 import { facteurAuNoir, facteurDeVenteAuNoir, coursAuNoir } from "./marcheNoir";
+import type { Gemme } from "../butin/recette";
 import type { DonneesDeLaBase } from "../butin/vue";
 import type { InventoryItem } from "../schemas/blocks/inventory";
-import type { ContactDuMilieu, SensDuMarchandage } from "./memoire";
+import type { ConnaisseurConnu, ContactDuMilieu, SensDuMarchandage } from "./memoire";
 
 /**
  * V4-86 — le comptoir : où l'on achète et vend en gros, et à quel prix, dans
@@ -84,6 +85,13 @@ export function coursDuComptoir(p: { commerce: CommerceDuMonde; siteId: string; 
 /** Y a-t-il ici quelqu'un à qui parler ? Une rumeur se demande à une personne. */
 export function quelquUnIci(scene: SceneState, pcEntityId: string): boolean {
   return presentsIci(scene).some((p) => p.entityId !== pcEntityId) || esquissesIci(scene).length > 0;
+}
+
+/** V4-102 — les connaisseurs que le personnage connaît, et qui sont là. */
+export function connaisseursPresents(scene: SceneState | null): ConnaisseurConnu[] {
+  if (!scene || scene.activeCombatId || !scene.connaisseurs?.length) return [];
+  const ici = new Set(presentsIci(scene).map((p) => p.entityId));
+  return scene.connaisseurs.filter((c) => ici.has(c.entityId));
 }
 
 /** V4-87 — les politiques que le MJ a posées sur la ville de la scène ; `undefined` : elle suit celles de son État. */
@@ -237,6 +245,8 @@ export interface AuNoirVue {
 export interface EtalVue {
   atelier: boolean;
   pieces: { id: string; label: string; base: string; ligne: InventoryItem; donnees: DonneesDeLaBase; priceCp: number; raison: string | null; phrase: string }[];
+  /** V4-430 : les gemmes à vendre. */
+  gemmes: { id: string; label: string; gem: Gemme; priceCp: number; raison: string | null; phrase: string }[];
 }
 
 /** Ce que l'écran montre du comptoir (esquisse A) : mots et nombres déjà faits par le serveur. `phrase` : ce qu'écrit une ligne touchée. */

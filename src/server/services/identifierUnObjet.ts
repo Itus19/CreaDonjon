@@ -31,6 +31,8 @@ async function identifierEtEcrire(
   if (r.kind === "a_ecrire") {
     const ecrit = await writeInventory(supabase, p.sac, r.data, p.userId);
     if ("error" in ecrit) return { error: ecrit.error === "forbidden" ? "forbidden" : "conflict" };
+    const connue = r.data.items.find((i) => i.id === p.itemId);
+    if (connue?.artefact && connue.made) await apprendreLaNature(supabase, { worldId: p.worldId, userId: p.userId, item: connue, ...(p.locale ? { locale: p.locale } : {}) });
     return { fait: r.fait, block: { id: ecrit.block.id, version: ecrit.block.version, data: r.data } };
   }
   await apprendreLaNature(supabase, { worldId: p.worldId, userId: p.userId, item: r.item, ...(p.locale ? { locale: p.locale } : {}) });

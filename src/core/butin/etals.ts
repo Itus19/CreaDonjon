@@ -10,7 +10,7 @@ import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import { deriveSeed } from "../worldgen/seed";
 import { BASES } from "./bases";
 import { niveauDeLAtelier } from "./commande";
-import { denreeDeLObjet, valeurDe, valeurDeLOuvrage } from "./objetAssemble";
+import { denreeDeLObjet, valeurDe, valeurDeGemme, valeurDeLOuvrage } from "./objetAssemble";
 import { faitsDeLaVille, provenanceDe, type Provenance } from "./provenance";
 import { rareteDe } from "./rarete";
 import { FACTURES } from "./recette";
@@ -30,12 +30,18 @@ import { tirerUnObjet, type ObjetTire } from "./tirage";
  * chez un connaisseur : au-dessus de son estimation, que la matière peut relever mais jamais brader ; le racheter pour le
  * revendre ne rapporte donc rien, dans aucune ville. `marchandage` : le facteur du jour.
  */
-export function prixALEtal(item: InventoryItem, prixDeBaseCp: number, cours = 1, marchandage = 1): number {
+export function prixALEtal(item: InventoryItem, prixDeBaseCp: number, cours = 1, marchandage = 1, coursDesGemmes = 1): number {
+  // V4-430 : la pierre sertie se paie à son propre cours, comme chez un joaillier.
+  const pierre = item.made?.gem ? valeurDeGemme(item.made.gem) * Math.max(1, coursDesGemmes) : 0;
+  const avecLaPierre = (n: number) => n + Math.max(Math.ceil(pierre), Math.round(pierre * PART_DU_JOAILLIER * marchandage));
   const ouvrage = valeurDeLOuvrage(item, prixDeBaseCp);
-  if (!item.made || rareteDe(item.made) === null) return Math.max(1, Math.round(ouvrage * cours * marchandage));
-  const estimation = valeurDe(item, prixDeBaseCp);
-  return Math.max(estimation, Math.round((estimation + ouvrage * Math.max(0, cours - 1)) * PART_A_LA_VENTE.reserve * marchandage));
+  if (!item.made || rareteDe({ props: item.made.props }) === null) return avecLaPierre(Math.max(1, Math.round(ouvrage * cours * marchandage)));
+  const estimation = valeurDe({ ...item, made: { ...item.made, gem: undefined } }, prixDeBaseCp);
+  return avecLaPierre(Math.max(estimation, Math.round((estimation + ouvrage * Math.max(0, cours - 1)) * PART_A_LA_VENTE.reserve * marchandage)));
 }
+
+/** Un dixième au-dessus de la pierre, comme `gemmes.ts`. */
+const PART_DU_JOAILLIER = 1.1;
 
 // ——— Ce qui s'y vend ———
 

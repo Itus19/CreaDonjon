@@ -1,4 +1,5 @@
 import { lignePorteeAComparer, vueDeLObjet, type DonneesDeLaBase, type VueDObjet } from "@/src/core/butin/vue";
+import { panoplieDeLaLigne, type PanopliePortee } from "@/src/core/butin/panoplies";
 import { BASES } from "@/src/core/butin/bases";
 import { matiereCourante } from "@/src/core/butin/tables";
 import type { Rarete } from "@/src/core/rules/fabricationSrd";
@@ -68,6 +69,8 @@ export interface CarteDuSac {
   nom: string;
   base: string;
   vue: VueDObjet;
+  /** V4-411 : la panoplie dont il est une pièce, et où l'on en est ; `null` : aucune, ou on ne le sait pas. */
+  panoplie: PanopliePortee | null;
 }
 
 /** Ce que la fiche a déjà chargé du ruleset, par clé de règle. */
@@ -89,7 +92,7 @@ export function carteDeLaLigne(item: InventoryItem, sac: readonly InventoryItem[
   };
   const carte = (i: InventoryItem): CarteDuSac | null => {
     const vue = vueDeLObjet(i, base(i));
-    return vue && { id: i.id, ...noms(i), vue };
+    return vue && { id: i.id, ...noms(i), vue, panoplie: panoplieDeLaLigne(i, sac) };
   };
   const c = carte(item);
   if (!c) return null;

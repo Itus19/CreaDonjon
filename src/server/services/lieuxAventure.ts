@@ -23,6 +23,8 @@ import {
   ETIQUETTE_DU_LIEU, blocDeLaRumeur, blocDeLaVue, blocDesPieces, blocDesRestes, blocDuPiege, ceQuOnEnDit, contenuDuLieu, creaturesDuLieu, demandeLesLieux, histoireDuLieu, infoboxDuLieu,
   lieuxDuResume, prendDansLeLieu, prendTout,
 } from "@/src/core/worldgen/history/pagesDesLieux";
+import { aReconnaitre } from "@/src/core/rules/identification";
+import { ligneAssemblee } from "@/src/core/worldgen/history/artefactsAssembles";
 import { formeDeJeu, ligneEtSecret, natureDe } from "@/src/core/worldgen/history/natureDesArtefacts";
 import { avecLaMainDuMj } from "@/src/core/worldgen/history/donjons/mainDuMj";
 import { aDesEnigmes, legendeDuLieu } from "@/src/i18n/enigmesFr";
@@ -345,9 +347,16 @@ async function prendreLArtefact(supabase: TypedClient, p: Prise & { worldId: str
   if (!resume || !(await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.callerId }))) return false;
   const page = map.artefactPages?.find((x) => x.artefactId === p.artefact.id)?.entity.id ?? (await faireNaitreLArtefact(supabase, p));
   const nature = natureDe(p.artefact, map.world.seed, resume);
-  const forme = formeDeJeu(p.artefact, nature, map.world.seed, await raretesDuRuleset(supabase, p.worldId, [p.artefact]));
-  const { ligne, secret } = ligneEtSecret(p.artefact, forme, { id: crypto.randomUUID(), page });
-  await upsertItemSecret(supabase, { entityId: p.entityId, itemId: ligne.id, secret: secret as unknown as Json });
+  const id = crypto.randomUUID();
+  // V4-411 : au réglage `assembled`, un artefact composé dans le fonds ; ce qu'il a de magique se reconnaît sur la ligne même.
+  const composer = (): ReturnType<typeof ligneEtSecret> => {
+    const ville = map.places.find((x) => x.siteId === p.artefact.siteId)?.entity.id;
+    const l = ligneAssemblee(p.artefact, { id, page, origine: ville ? `town:${ville}@${p.artefact.year}` : null, seed: map.world.seed, histoire: resume });
+    return { ligne: l, secret: "ref" in l ? { ref: l.ref } : { label: l.label } };
+  };
+  const { ligne, secret } = map.world.butin === "assembled" ? composer() : ligneEtSecret(p.artefact, formeDeJeu(p.artefact, nature, map.world.seed, await raretesDuRuleset(supabase, p.worldId, [p.artefact])), { id, page });
+  // Un objet composé qui a de la magie n'a rien à ranger à part ; un objet sans magie garde son secret, comme les autres.
+  if (!aReconnaitre(ligne.made)) await upsertItemSecret(supabase, { entityId: p.entityId, itemId: ligne.id, secret: secret as unknown as Json });
   const range = await rangerUneLigne(supabase, { entityId: p.entityId, ligne, actorUserId: p.callerId, provenance: p.provenance });
   if ("error" in range) {
     console.error("Artefact non rangé dans le sac", p.entityId, p.artefact.id, range.error);
