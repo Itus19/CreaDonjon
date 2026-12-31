@@ -1,5 +1,6 @@
 import type { HistorySummary } from "../../schemas/blocks/historySummary";
 import type { Livre, LangueEcrite } from "../../rules/etudesEtat";
+import { estUneLangueDesRegles, parlerDeLEspece } from "../../rules/languesDesRegles";
 import type { AbstractWorld } from "../world";
 import { deriveSeed } from "../seed";
 import { deNom, type GenreDeLieu, type LieuDAventure } from "./lieuxAventure";
@@ -26,6 +27,7 @@ function langueDuLieu(lieu: LieuDAventure, world: AbstractWorld): LangueEcrite |
   // Une ruine dont la carte ne dit pas le peuple parlait comme la ville la plus proche.
   const cle = peupleDe(lieu.ruinSiteId) ?? peupleDe(lieu.anchorSiteId);
   const peuple = cle === null ? undefined : world.cultures.find((c) => c.id === cle);
+  if (world.langues === "rules") return parlerDeLEspece(peuple?.species?.key);
   return peuple ? { key: peuple.id, name: peuple.name } : null;
 }
 
@@ -48,4 +50,4 @@ export function ceQuePorte(lieu: LieuDAventure, world: AbstractWorld, resume: Hi
 }
 
 /** Ce qu'on en voit sans savoir le lire. */
-export const nomDuLivre = (l: Pick<Livre, "language">): string => `Livre ancien, dans la langue du peuple ${deNom(l.language.name)}`;
+export const nomDuLivre = (l: Pick<Livre, "language">): string => (estUneLangueDesRegles(l.language.key) ? `Livre ancien, en ${l.language.name.toLowerCase()}` : `Livre ancien, dans la langue du peuple ${deNom(l.language.name)}`);

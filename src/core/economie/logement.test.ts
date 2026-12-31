@@ -171,7 +171,7 @@ describe("dans un monde simulé", () => {
   it("chaque ville a ses murs, et les gens leurs toits", { timeout: 60_000 }, () => {
     const w = { ...grandMonde(), services: "alive" as const };
     const resume = simulateHistory(w, { years: 300 }).summary!;
-    const villes = w.sites.map((s) => villeAuPresent(s, resume, w.cultures)).filter((v) => v.history_present?.services);
+    const villes = w.sites.map((s) => villeAuPresent(s, resume, w)).filter((v) => v.history_present?.services);
     expect(villes.length).toBeGreaterThan(0);
     expect(villes.every((v) => landlordDeLaPage(v) !== null)).toBe(true);
   });

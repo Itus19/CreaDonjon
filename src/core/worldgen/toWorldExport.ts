@@ -5,6 +5,7 @@ import type { GeneratedWorldBlockData } from "../schemas/blocks/generatedWorld";
 import { rangerLeMonde } from "./rangementDuMonde";
 import type { MapGeometryBlockData } from "../schemas/blocks/mapGeometry";
 import { WORLD_TIMELINE_ENTITY_NAME, WORLD_TIMELINE_KIND } from "../timeline/worldTimeline";
+import { parlersDeLaVilleSelonLesRegles, routeVers } from "./parlersDesRegles";
 import type { AbstractWorld } from "./world";
 import type { Chronicle } from "./history/simulate";
 import { chronicleToTimelineEntries } from "./history/timeline";
@@ -73,7 +74,7 @@ export function worldToExport(source: AbstractWorld, options: { name: string; ch
     entityRef: siteRef(s.id),
     blockType: "settlement" as const,
     display: defaultBlockDisplay("settlement", "Ville"),
-    data: villeAuPresent(s, resume, world.cultures),
+    data: villeAuPresent(s, resume, world),
     displayOrder: 0,
     visibilityLevel: "gm" as const,
   }));
@@ -158,9 +159,9 @@ export function partsDePeuples(peuples: ReadonlyArray<readonly [string, number]>
  * Posé sur la page seulement, pas dans le monde gardé, pour ne pas alourdir
  * le bloc `generated_world` de chaque ville de la carte.
  */
-export function villeAuPresent(site: AbstractWorld["sites"][number], resume: HistorySummary | undefined, cultures: AbstractWorld["cultures"] = []) {
+export function villeAuPresent(site: AbstractWorld["sites"][number], resume: HistorySummary | undefined, world: MondeDeLaPage = SANS_CARTE) {
   const present = presentDe(site.id, resume, site.regionId);
-  return { ...site.settlement, siteId: site.id, ...(present && resume ? { history_present: presentDeLaPage(site.id, present, resume, cultures) } : {}) };
+  return { ...site.settlement, siteId: site.id, ...(present && resume ? { history_present: presentDeLaPage(site, present, resume, world) } : {}) };
 }
 
 /**
@@ -168,9 +169,9 @@ export function villeAuPresent(site: AbstractWorld["sites"][number], resume: His
  * que les espèces de la carte y ajoutent. V4-32 : une lignée porte l'espèce de
  * son peuple, même si plus personne en ville ne se dit de ce peuple.
  */
-export function presentDeLaPage(siteId: string, present: PresentDeVille, resume: HistorySummary, cultures: AbstractWorld["cultures"]): SettlementHistoryPresent {
+export function presentDeLaPage(site: Pick<AbstractWorld["sites"][number], "id" | "settlement">, present: PresentDeVille, resume: HistorySummary, world: MondeDeLaPage): SettlementHistoryPresent {
   const { ancestry, ...reste } = presentPourLaVille(present);
-  const especes = especesDuMonde({ cultures });
+  const especes = especesDuMonde(world);
   const lignees = ancestry && {
     ...ancestry,
     peoples: ancestry.peoples.map((p) => {
@@ -178,8 +179,15 @@ export function presentDeLaPage(siteId: string, present: PresentDeVille, resume:
       return espece ? { ...p, species: espece.key } : p;
     }),
   };
-  return { ...reste, ...(lignees ? { ancestry: lignees } : {}), ...souvenirsDeLaVille(siteId, present.peuples, resume, cultures) };
+  // V4-376 : au cran des règles, les langues se lisent sur qui vit là et sur la carte ; l'histoire n'en garde rien.
+  const gens = lignees?.peoples ?? present.peuples.map(([key, share]) => ({ share, species: especes.get(key)?.key }));
+  const languages = world.langues === "rules" ? parlersDeLaVilleSelonLesRegles({ peoples: gens, population: site.settlement.population, route: routeVers(world, site.id) }) : null;
+  return { ...reste, ...(lignees ? { ancestry: lignees } : {}), ...(languages ? { languages } : {}), ...souvenirsDeLaVille(site.id, present.peuples, resume, world.cultures) };
 }
+
+/** Ce que la carte ajoute au présent d'une ville : les espèces de ses peuples, ses routes, et le cran des langues. */
+export type MondeDeLaPage = Pick<AbstractWorld, "cultures" | "links" | "langues">;
+const SANS_CARTE: MondeDeLaPage = { cultures: [], links: [] };
 
 /** V4-41 — l'espèce des peuples de la ville, et ce que ses habitants les plus âgés ont vu. */
 function souvenirsDeLaVille(siteId: string, peuples: ReadonlyArray<readonly [string, number]>, resume: HistorySummary, cultures: AbstractWorld["cultures"]) {
@@ -208,11 +216,11 @@ export function climatApres(climat: SettlementClimate | undefined, resume: Histo
  * la population du monde à jour, le présent de l'histoire et son climat. Le
  * reste de la page (ce que le MJ y a écrit) ne bouge pas.
  */
-export function villeApresLesAnnees(ville: SettlementBlockData, site: AbstractWorld["sites"][number], resume: HistorySummary | undefined, cultures: AbstractWorld["cultures"] = []): SettlementBlockData {
+export function villeApresLesAnnees(ville: SettlementBlockData, site: AbstractWorld["sites"][number], resume: HistorySummary | undefined, world: MondeDeLaPage = SANS_CARTE): SettlementBlockData {
   const present = presentDe(site.id, resume, site.regionId);
   const suite: SettlementBlockData = { ...ville, population: site.settlement.population };
   delete suite.history_present;
-  if (present && resume) suite.history_present = presentDeLaPage(site.id, present, resume, cultures);
+  if (present && resume) suite.history_present = presentDeLaPage(site, present, resume, world);
   const climat = climatApres(ville.climate, resume, site.id, site.regionId);
   delete suite.climate;
   if (climat) suite.climate = climat;

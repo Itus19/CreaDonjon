@@ -4,7 +4,7 @@ import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { getWorldBySlug } from "@/src/server/services/worlds";
 import { listCampaigns } from "@/src/server/services/campaigns";
 import { listCartesPersonnage } from "@/src/server/services/choixPersonnage";
-import { lireLaFoiDeLaPage, listerLesFois } from "@/src/server/services/foiDuPersonnage";
+import { lireLaFoiDeLaPage, listerLesFoisEtLeurDoctrine } from "@/src/server/services/foiDuPersonnage";
 import { getEntityById } from "@/src/server/repos/entities";
 import type { Locale } from "@/src/i18n/request";
 import AssistantNouveauPersonnage from "./AssistantNouveauPersonnage";
@@ -39,7 +39,7 @@ export default async function JoueurNouveauPersonnagePage({
   if (!user) notFound();
   const t = await getTranslations("choixPersonnage");
 
-  const [[campaign = null], fois] = await Promise.all([listCampaigns(supabase, world.id), listerLesFois(supabase, world.id)]);
+  const [[campaign = null], fois] = await Promise.all([listCampaigns(supabase, world.id), listerLesFoisEtLeurDoctrine(supabase, world.id)]);
 
   if (!pj) {
     // V3.2-88 / 104 : en solo, c'est ici qu'on arrive après « Jouer en solo » ; la description y est exigée.

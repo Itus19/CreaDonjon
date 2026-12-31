@@ -272,6 +272,29 @@
       }
     ]
   },
+  "druid-druidic": {
+    "_regle": "Druidique (druide, niveau 1) : le druidique est acquis (V4-376).",
+    "grants": [
+      {
+        "id": "druidic",
+        "label": {
+          "fr": "Druidique",
+          "en": "Druidic"
+        },
+        "from": {
+          "kind": "language",
+          "options": [
+            "druidic"
+          ]
+        }
+      }
+    ],
+    "presets": {
+      "druid-druidic.druidic": [
+        "druidic"
+      ]
+    }
+  },
   "rogue-thieves-cant": {
     "_regle": "Argot des voleurs (roublard, niveau 1) : l'Argot des voleurs est acquis, plus une langue au choix.",
     "grants": [

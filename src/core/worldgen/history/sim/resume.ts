@@ -20,6 +20,8 @@ import { languesDuMonde } from "../../langue";
 import { FAMILLES_DE_DENREES } from "../../../economie/familles";
 import { POLITIQUES } from "../../../economie/politiques";
 import { FOIS_MAX, STATUTS_DE_FOI } from "../../courants";
+import { ecartsHerites, faitsDesFois } from "../../doctrine";
+import { NB_INTIMES } from "../../intime";
 import { capitaleDe, rapportDesFois, religionPremiere } from "./religions";
 import type { AbstractWorld } from "../../world";
 import { GENRES_DE_FLEAU, type HistorySummary } from "../../../schemas/blocks/historySummary";
@@ -368,7 +370,7 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
   // V4-279 : les corps qui ne sont d'aucun État.
   const bodies = corpsDuPresent(state, monde, (id) => world.sites.find((s) => s.id === id)?.name ?? id);
 
-  const foi = state.religions && croyancesAuPresent(state, monde);
+  const foi = state.religions && croyancesAuPresent(state, monde, world);
 
   // V4-39 : les classes et les institutions de chaque ville qui vit ; V4-352 : et ce que son État fait de la guilde.
   const guilde = maisonPermise(monde.guilde) ? guildeDeLAnnee(state, monde, state.year) : undefined;
@@ -425,7 +427,7 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
 }
 
 /** V4-52 — les courants encore suivis, et ce que chaque ville pratique : le sien d'abord, puis les autres selon ce que son maître en fait. */
-function croyancesAuPresent(state: WorldSimState, monde: MondeSim): Pick<NonNullable<HistorySummary["present"]>, "creeds" | "faiths"> {
+function croyancesAuPresent(state: WorldSimState, monde: MondeSim, world: AbstractWorld): Pick<NonNullable<HistorySummary["present"]>, "creeds" | "faiths" | "doctrines"> {
   const r = state.religions!;
   const t = { indiceDe: new Map(monde.siteIds.map((id, i) => [id, i])) };
   const rangs = new Map<number, number>();
@@ -446,7 +448,36 @@ function croyancesAuPresent(state: WorldSimState, monde: MondeSim): Pick<NonNull
     return [[siteId, ici] as [string, typeof ici]];
   });
   const creeds = [...rangs.keys()].map((k): [string, string, string | null, number[]] => [r.ids[k], r.noms[k], r.racine[k] === k ? null : r.noms[r.racine[k]], r.ecarts[k]]);
-  return { creeds, faiths };
+  return { creeds, faiths, doctrines: doctrinesAuPresent(state, monde, world, [...rangs.keys()]) };
+}
+
+/** V4-384 (spec §25.7) — de quoi déduire la doctrine de ces fois : ce que tiennent les villes où on les suit, d'où elles viennent, et les dieux de leur religion mère. */
+function doctrinesAuPresent(state: WorldSimState, monde: MondeSim, world: AbstractWorld, suivies: readonly number[]): NonNullable<HistorySummary["present"]>["doctrines"] {
+  const r = state.religions!;
+  const m = state.moeurs;
+  const vivantes = monde.siteIds.flatMap((_, i) => {
+    if (!state.sites[i]!.founded) return [];
+    const valeurs = [...(m ? moresAuRang(m.villes, i) : []), ...(m?.intimes ? intimatesAuRang(m.intimes, i) : new Array<number>(NB_INTIMES).fill(0)), ...(m?.valeurs ? valuesAuRang(m.valeurs, i) : [])].map((x) => x / 10);
+    return [{ i, poids: state.population.pop[i]!, valeurs }];
+  });
+  const climats = climatsDesPeuples(monde);
+  const ligneeDe = (k: number): number[][] => (r.parent[k]! < 0 ? [] : [...ligneeDe(r.parent[k]!), r.ecarts[r.parent[k]!]!]);
+  // Un courant devenu une religion à part garde les dieux de la carte : on remonte toute la lignée, pas seulement sa famille.
+  const premiere = (k: number): number => (r.parent[k]! < 0 ? k : premiere(r.parent[k]!));
+  return faitsDesFois({
+    graine: monde.graine,
+    religions: world.religions ?? [],
+    peuples: new Map(monde.peupleIds.map((id, k) => [id, climats[k] ?? null])),
+    langues: languesDuMonde(world),
+    monde: vivantes,
+    fois: suivies.map((k) => ({
+      id: r.ids[k]!,
+      racine: r.ids[premiere(k)]!,
+      born: r.motif[k]! >= 0 && r.naissance[k] !== null ? [r.motif[k]!, r.naissance[k]!] : null,
+      inherited: ecartsHerites(ligneeDe(k), r.ecarts[k]!),
+      villes: vivantes.flatMap((v) => (r.parts[v.i * r.capacite + k]! > 0 ? [{ poids: v.poids * r.parts[v.i * r.capacite + k]!, valeurs: v.valeurs }] : [])),
+    })),
+  });
 }
 
 /** V4-215 — ce que les villes de la carte voient du calendrier des passages : leur foire, leurs pèlerins, les réfugiés qui y arrivent. */

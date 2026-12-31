@@ -4421,6 +4421,7 @@
       "puissanceIci": "its lair is here",
       "magie": "Magic",
       "marqueDeLaTerre": "Marked land",
+      "doctrine": "What it implies",
       "foiStatuts": { "first": "most followed", "tolerated": "accepted", "hidden": "practised in secret" },
       "peines": "Penalties",
       "travail": "Work",
@@ -5607,6 +5608,15 @@
       "erreur": "Could not save the eras."
     }
   },
+  "doctrine": {
+    "nature": "Nature",
+    "signe": "Its sign is {signe}.",
+    "dogmes": "Dogmas",
+    "valeurs": "Values",
+    "rites": "Rites",
+    "condamne": "It condemns",
+    "admet": "It allows"
+  },
   "creation": {
     "foi": {
       "titre": "Faith",
@@ -5901,10 +5911,6 @@
         "option": "Option {nom}",
         "aChoisir": "To choose: {objet}"
       }
-    },
-    "langues": {
-      "thieves-cant": "Thieves' Cant",
-      "druidic": "Druidic"
     },
     "choixDeNiveau": "Level choices",
     "languesAcquises": "Known from the start: {liste}; choose {n, plural, one {one more} other {# more}}.",
@@ -6468,6 +6474,8 @@
         "titre": "Languages",
         "simple": "Simple",
         "simpleAide": "Everyone understands everyone; languages only colour names and narration.",
+        "rules": "As in the rules",
+        "rulesAide": "Common is spoken everywhere and is enough for everything. Each species speaks its own language among its kin: knowing it lets the character hear market talk and be trusted sooner. The character speaks the languages on their sheet.",
         "peoples": "By people",
         "peoplesAide": "Each people has its language, each region its trade tongue. Where nobody understands the character: no haggling, disadvantage to persuade, news and customs only half learned. A language can be learned, and an interpreter hired by the day."
       },

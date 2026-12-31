@@ -183,7 +183,7 @@ export async function creerLesPagesDesVilles(
       entityId: pageDeVille(k).id,
       blockType: "settlement",
       display: defaultBlockDisplay("settlement", "Ville") as unknown as Json,
-      data: villeAuPresent(s, map.history, map.world.cultures) as unknown as Json,
+      data: villeAuPresent(s, map.history, map.world) as unknown as Json,
       displayOrder: 0,
       visibilityLevel: "gm",
       createdBy: params.userId,
@@ -205,7 +205,7 @@ export async function creerLesPagesDesVilles(
     ...(resume
       ? figures.map((f, k) => {
           const site = siteById.get(f.siteId ?? "");
-          const peuples = site ? repartitionsDeLaVille(villeAuPresent(site, resume, map.world.cultures), { graine: graineDesTraits, cle: site.id }) : [];
+          const peuples = site ? repartitionsDeLaVille(villeAuPresent(site, resume, map.world), { graine: graineDesTraits, cle: site.id }) : [];
           return {
             entityId: pageDeFigure(k).id,
             blockType: "infobox",

@@ -7,7 +7,7 @@ import {
   SKILL_LABELS_FR,
 } from "@/src/i18n/fr";
 import type { Skill } from "@/src/core/rules/sheet";
-import type { LanguageKey } from "@/src/core/rules/srdMapping";
+import { langueDesRegles, type LanguageKey } from "@/src/core/rules/languesDesRegles";
 import { ftToM } from "@/src/core/rules/encumbrance";
 
 /*
@@ -64,7 +64,7 @@ export function metricizeFeet(text: string): string {
  * `stat_block.languages` (V1-E4 retour utilisateur point 3) est un texte
  * libre du SRD ("Deep Speech, telepathy 120 ft."), jamais une liste de
  * `LanguageKey` structuree — impossible a traduire par une simple recherche
- * de cle. On remplace les noms de langue connus (memes 16 valeurs que
+ * de cle. On remplace les noms de langue connus (memes valeurs que
  * `LANGUAGE_LABELS_FR`) et "telepathy" par leur forme FR, puis on convertit
  * les distances. Toute prose non reconnue (rare, quelques monstres a
  * langage particulier) reste en anglais plutot que d'inventer une
@@ -72,10 +72,7 @@ export function metricizeFeet(text: string): string {
  */
 const LANGUAGE_EN_TO_FR: [string, string][] = (Object.keys(LANGUAGE_LABELS_FR) as LanguageKey[])
   .map((key): [string, string] => [
-    key
-      .split("-")
-      .map((w) => w[0].toUpperCase() + w.slice(1))
-      .join(" "),
+    langueDesRegles(key).en,
     LANGUAGE_LABELS_FR[key],
   ])
   .sort((a, b) => b[0].length - a[0].length);

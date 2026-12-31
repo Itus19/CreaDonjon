@@ -7,8 +7,8 @@ import { z } from "zod";
  * léger : la scène le lit.
  */
 
-/** `simple` : tout le monde se comprend. `peoples` : chaque peuple a sa langue. */
-export const CRANS_DE_LANGUES = ["simple", "peoples"] as const;
+/** `simple` : tout le monde se comprend. `rules` : le commun, et la langue de chaque espèce (`languesDesRegles.ts`). `peoples` : chaque peuple a sa langue. */
+export const CRANS_DE_LANGUES = ["simple", "rules", "peoples"] as const;
 
 /** Une langue : la clé et le nom du peuple qui la parle, et le peuple dont il est né. */
 export const zParler = z.object({ key: z.string().min(1).max(200), name: z.string().min(1).max(200), from: z.string().min(1).max(200).optional() });
@@ -32,20 +32,12 @@ export const zParlersDeVille = z.object({
   cult: zParler.optional(),
   /** Les langues de règles liées à une espèce, attachées à son peuple le plus ancien ; les mêmes dans tout le monde. */
   scholarly: z.array(z.object({ rule: z.string().min(1).max(60), key: z.string().min(1).max(200) })).max(12).optional(),
+  /** V4-376 : ce sont les langues des règles ; le commun y suffit, et la langue des gens d'ici se parle entre soi. */
+  rules: z.literal(1).optional(),
+  /** V4-376 : un hameau sans route, où le commun ne passe qu'à demi. Au cran des règles seulement. */
+  isolated: z.literal(1).optional(),
 });
 export type ParlersDeVille = z.infer<typeof zParlersDeVille>;
-
-/** L'espèce dont une langue de règles est la langue savante. */
-export const ESPECE_DE_LA_LANGUE: Readonly<Record<string, string>> = {
-  dwarvish: "dwarf",
-  elvish: "elf",
-  giant: "goliath",
-  gnomish: "gnome",
-  halfling: "halfling",
-  orc: "orc",
-  draconic: "dragonborn",
-  infernal: "tiefling",
-};
 
 /** Ce qu'on comprend : tout, à demi, rien. */
 export const COMPREHENSIONS = ["none", "half", "fluent"] as const;

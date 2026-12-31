@@ -250,7 +250,7 @@ describe("ce que la page en garde (§6.5 et §6.8)", () => {
     const maitre = resume.towns.find((t) => t[0] === site.id)!;
     const etat = resume.present!.states.map((s) => s[0]).find((id) => JSON.stringify(maitre).includes(id))!;
     resume.present!.vice = { ...resume.present!.vice!, states: resume.present!.vice!.states.map((s) => (s[0] === etat ? [s[0], [0, 4, 0, 0], ...s.slice(2)] : s)) as never };
-    const page = (shadows: [string, number, string[]][]) => zSettlementBlockData.parse(villeAuPresent(site, { ...resume, present: { ...resume.present!, shadows } }, vivant.cultures));
+    const page = (shadows: [string, number, string[]][]) => zSettlementBlockData.parse(villeAuPresent(site, { ...resume, present: { ...resume.present!, shadows } }, vivant));
     const [calme, raflee] = [page([]), page([[etat, 6, []], [site.id, 0, ["vice:gambling"]]])];
     expect(calme.history_present!.shadow).toEqual({});
     expect(raflee.history_present!.shadow).toEqual({ graft: 6, raided: ["vice:gambling"] });

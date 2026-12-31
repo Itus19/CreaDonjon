@@ -136,6 +136,9 @@ export const zWorldReligion = z.object({
   kind: z.enum(RELIGION_KINDS),
   cultureId: zId.nullable(),
   centerSiteId: zId.nullable(),
+  /** V4-384 — sa forme (« Polytheism ») et son dieu (« Napsahaikaa, The Mother of the Word ») tels que la carte les dit. */
+  form: z.string().trim().min(1).max(60).optional(),
+  deity: z.string().trim().min(1).max(200).optional(),
 });
 export type WorldReligion = z.infer<typeof zWorldReligion>;
 

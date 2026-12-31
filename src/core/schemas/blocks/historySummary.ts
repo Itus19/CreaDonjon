@@ -14,6 +14,7 @@ import { NATURES_DE_RUINE } from "../../worldgen/milieu";
 import { z } from "zod";
 import { GENRES_DE_PASSAGE, SEMAINES_PAR_AN } from "../../worldgen/passages";
 import { CAUSES_DE_BANDE, GENRES_DE_BANDE } from "../../worldgen/bandes";
+import { zFaitsDeFoi } from "../../worldgen/doctrineFaits";
 import { CLES_D_ECARTS, ECARTS_MAX, FOIS_MAX, STATUTS_DE_FOI } from "../../worldgen/courants";
 import { zLangue } from "../../worldgen/langue";
 import { FORMES_DE_MARQUE, MARQUES_MAX } from "../../worldgen/violence";
@@ -348,6 +349,8 @@ export const zHistoryPresent = z.object({
    */
   creeds: z.array(z.tuple([zId, z.string().min(1).max(200), z.string().min(1).max(200).nullable(), z.array(z.number().int().min(0).max(CLES_D_ECARTS.length - 1)).max(ECARTS_MAX)])).max(1_000).optional(),
   faiths: z.array(z.tuple([zId, z.array(z.tuple([z.number().int().min(0).max(999), z.number().int().min(1).max(10), z.number().int().min(0).max(STATUTS_DE_FOI.length - 1)])).max(FOIS_MAX)])).max(5_000).optional(),
+  /** V4-384 (spec §25.7) — de quoi déduire les dieux, les dogmes et les rites de chaque foi, au même rang que `creeds`. Absent d'un résumé écrit avant ce ticket. */
+  doctrines: z.array(zFaitsDeFoi).max(1_000).optional(),
   /** V4-42 (spec §26) — les puissances en place : `[ville du siège, rang du genre, rang de la conduite, année, nom, les villes qu'elle tient]`. */
   powers: z.array(z.tuple([zId, z.number().int().min(0).max(GENRES_DE_PUISSANCE.length - 1), z.number().int().min(0).max(CONDUITES.length - 1), zAnnee, z.string().min(1).max(120), z.array(zId).max(200)])).max(200).optional(),
   /** V4-42 — la place de la magie dans les villes, en dixièmes ; une ville absente n'en a presque pas. */
