@@ -33,7 +33,7 @@ Aucun texte de modèle ne crée ni ne change un bruit : le récit le raconte, le
 - Le DD d'un bruit part de 12 : plus haut contre qui l'on estime (un pouvoir légitime, une guilde, une foi), plus bas s'il est vrai ou si l'on en parle déjà. Faux, c'est la Tromperie ; vrai, la Persuasion. Un essai par jour et par ville.
 - La cible fait démentir au bout d'une semaine. L'enquête avance d'un indice au plus par semaine ; au second, on sait. Une lettre cache mieux son auteur qu'un prêche.
 - Découvert, le personnage paie quand il est dans la ville du bruit : rancune, fraude si le bruit est faux et que la loi la punit, et un bruit lancé sur lui en retour.
-- Au bout d'une semaine sans démenti qui tienne, un bruit sur le pouvoir ou la foi pousse la contestation en cours, ou ébranle la stabilité ; sur les gens de métier, il entame la prospérité.
+- Au bout d'une semaine sans démenti qui tienne, un bruit sur le pouvoir ou la foi pousse la contestation en cours, ou ébranle la stabilité ; sur les gens de métier, il entame la prospérité. Hors contestation, il en faut trois dans l'année pour que l'histoire le sente.
 
 **Ce qui reste**
 - Un bruit ne change pas encore le prix de l'étal de la personne visée ; sur une personne, il ne marque que les présents du wiki qui l'entendent.
