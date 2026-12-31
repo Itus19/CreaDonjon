@@ -16,7 +16,7 @@ Thème : [17-le-butin-assemble](00-contexte.md) · Index : [BACKLOG_V4.md](../..
 - [x] Le document de conception existe et liste les décisions à prendre.
 - [x] `specs/butin-procedural.md` et l'ADR 0218 (proposée) existent.
 - [x] Les esquisses montrent un objet simple et un objet complexe.
-- [x] Les tickets V4-401 à V4-413 existent.
+- [x] Les tickets V4-401 à 412 et V5-51 (ancien V4-413) existent.
 
 **Dépend de.** rien.
 
