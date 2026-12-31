@@ -14,7 +14,7 @@ import {
   filtrerCatalogue,
   membresComptes,
   niveauMoyenArrondi,
-  typeDeBase,
+  typesDeBase,
   typesDuCatalogue,
 } from "@/lib/ui/atelierRencontres";
 
@@ -52,8 +52,9 @@ function estPalier(valeur: string | null): valeur is EncounterBudgetBand {
  */
 /** Le type de base d'une créature en français (table du SRD FR, plus la nuée) ; une base inconnue s'affiche telle quelle. */
 function typeLabel(type: string): string {
-  const base = typeDeBase(type);
-  return base === "swarm" ? "Nuée" : (CREATURE_TYPE_LABELS_FR[base] ?? base);
+  return typesDeBase(type)
+    .map((base) => (base === "swarm" ? "Nuée" : (CREATURE_TYPE_LABELS_FR[base] ?? base)))
+    .join(" ou ");
 }
 
 export default function EncounterBuilder({

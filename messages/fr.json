@@ -1949,7 +1949,7 @@
     "rencontres": "Rencontres",
     "initiative": "Initiative",
     "creationPersonnage": "Création de personnage",
-    "calendrier": "Calendrier ingame",
+    "calendrier": "Calendrier du monde",
     "personnalisation": "Personnalisation",
     "reglesActives": "Règles actives",
     "publication": "Publication",
@@ -3286,7 +3286,7 @@
     "caracteristique": "Caractéristique"
   },
   "calendrier": {
-    "titre": "Calendrier ingame",
+    "titre": "Calendrier du monde",
     "intro": "Un seul calendrier par monde : l'année d'un coup d'œil. Rien n'est enregistré avant « Enregistrer ».",
     "friseTitre": "Frise des ères",
     "friseVide": "Aucune ère nommée. Touchez pour en ajouter.",
