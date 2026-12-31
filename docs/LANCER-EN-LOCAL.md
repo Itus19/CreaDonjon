@@ -49,3 +49,18 @@ Le mode développement prend environ 1,4 Go de mémoire pour Node, contre 0,3 Go
 3. Ouvre http://localhost:3000.
 
 Ne pose **jamais** cette variable sur Vercel ni sur un serveur hébergé : elle laisserait le serveur appeler son propre réseau privé sur ordre de n'importe quel compte (`docs/SECURITE.md` §4). L'app l'ignore d'ailleurs quand elle tourne sur Vercel. L'app installée pose ce réglage elle-même.
+
+## Remplir une base locale neuve (V5-3)
+
+Pour jouer ou lancer le banc de partie contre une base **locale**, avec ses adresses et ses clés dans `.env.local` (jamais celles de la base en ligne). Dans cet ordre :
+
+1. Les migrations : `supabase db reset` (il vide la base locale).
+2. Les règles du SRD : `npm run ingest:srd`.
+3. Les fiches écrites à part, que l'import ne crée pas : le budget de rencontre, puis le commerce et la monnaie, puis le train de vie.
+   ```bash
+   npx tsx --env-file=.env.local scripts/write-encounter-budget-2024.ts --write
+   npx tsx --env-file=.env.local scripts/write-commerce-2024.ts --write
+   npx tsx --env-file=.env.local scripts/write-lifestyle-expenses-2024.ts --write
+   ```
+
+Les étapes 2 et 3 se relancent sans rien doubler. **Ce qui manque encore** : le français. Le SRD s'importe en anglais ; les noms et les textes français de la base en ligne ont été posés par d'autres scripts, et une base neuve n'a que ceux des créatures convoquées et des manifestations occultes. Le jeu marche, avec des sorts et des objets aux noms anglais.

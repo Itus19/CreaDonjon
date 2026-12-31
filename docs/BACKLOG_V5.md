@@ -34,7 +34,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 |---|---|---|---|---|---|
 | [V5-1](backlog-v5/01-la-base-sur-le-poste/01-essayer-la-base-sans-docker.md) | ☑ | Opus | sans | Essayer la base sur le poste sans Docker, pour chiffrer la suite | V4-9 |
 | [V5-2](backlog-v5/01-la-base-sur-le-poste/02-une-base-neuve-se-monte-sans-retouche.md) | ☑ | Opus | sans | Une base neuve se monte sans retouche : deux migrations portent le même numéro | V4-10 |
-| [V5-3](backlog-v5/01-la-base-sur-le-poste/03-commerce-et-train-de-vie-sur-une-base-neuve.md) | ☐ | Opus | sans | Le commerce et le train de vie s'écrivent aussi sur une base neuve | V4-11 |
+| [V5-3](backlog-v5/01-la-base-sur-le-poste/03-commerce-et-train-de-vie-sur-une-base-neuve.md) | ☑ | Opus | sans | Le commerce et le train de vie s'écrivent aussi sur une base neuve | V4-11 |
 | [V5-4](backlog-v5/01-la-base-sur-le-poste/04-le-lanceur-local-complet.md) | ☐ | Sonnet | sans | Un double-clic lance le jeu en local : base, app et fenêtre de jeu | V4-12 |
 | [V5-5](backlog-v5/01-la-base-sur-le-poste/05-la-sauvegarde-la-plus-recente-gagne.md) | ☐ | Opus | sans | Au lancement et à la fermeture, la sauvegarde la plus récente gagne | V4-13 |
 | [V5-6](backlog-v5/02-le-wiki-hors-ligne/06-concevoir-le-wiki-de-la-table-hors-ligne.md) | ☐ | Fable | sans | Concevoir le wiki de la table hors ligne : spécification et tickets | V4-14 |
