@@ -65,7 +65,7 @@ import { formatCpFr } from "@/src/i18n/fr";
 import { lireLaReserveDeRumeurs } from "@/src/server/services/reputation";
 import type { DeedGravity, DeedKind } from "@/src/core/reputation/natures";
 import type { IntrigueSideEffect } from "@/src/core/rules/turnUndo";
-import { mondeBrutDesBlocs } from "@/src/core/worldgen/rangementDuMonde";
+import { mondeRetoucheDesBlocs, TYPES_DU_MONDE } from "@/src/server/services/carteDuMonde";
 import { detruireMenaceDeQuete, ecrireLesMenaces, entreeDesMenaces, genresDuRuleset, instantaneDesMenaces, menacesDesBlocs, faitsDesMenaces, ouvrirQuetesDeMenace, type MenaceLue } from "@/src/server/services/menaces";
 import { indicesALArrivee, indicesOuverts } from "@/src/core/threats/contact";
 import type { InstantaneDesMenaces } from "@/src/core/threats/threats";
@@ -746,13 +746,13 @@ async function rancunesDeLaVille(
 ): Promise<ReturnType<typeof grudgeNotables> & { grudges: Grudge[]; presentYear: number | null; lignees: Lignee[]; guerres: GuerreFinie[]; resume: HistorySummary | null; instantane: InstantaneDesMenaces | null; carte: unknown }> {
   if (!p.siteId) return { people: [], relations: [], grudges: [], presentYear: null, lignees: [], guerres: [], resume: null, instantane: null, carte: null };
   // V4-285 : le monde généré tient en trois blocs, lus ensemble et rassemblés.
-  const [rows, generes] = await Promise.all([listBlocksOfTypeForWorld(supabase, p.worldId, "timeline"), listBlocksOfTypeForWorld(supabase, p.worldId, ["generated_world", "world_pages", "world_season"])]);
+  const [rows, generes] = await Promise.all([listBlocksOfTypeForWorld(supabase, p.worldId, "timeline"), listBlocksOfTypeForWorld(supabase, p.worldId, TYPES_DU_MONDE)]);
   const entries = rows.flatMap((r) => {
     const parsed = zTimelineBlockData.safeParse(r.data);
     return parsed.success ? parsed.data.entries : [];
   });
   // V3.2-193 : le résumé de l'histoire simulée, quand le monde en a un (rancunes d'États, royaumes disparus, villes perdues).
-  const brut = mondeBrutDesBlocs(generes);
+  const brut = mondeRetoucheDesBlocs(generes);
   const resume = typeof brut === "object" && brut !== null && "history" in brut ? zHistorySummary.safeParse(brut.history) : null;
   const histoire = resume?.success ? resume.data : null;
   const grudges = siftGrudges(entries, histoire);

@@ -1,4 +1,5 @@
 import "server-only";
+import { terreDuSite } from "@/src/core/nature/terreDuSite";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -23,7 +24,8 @@ import { zRoomsBlockData, type Room } from "@/src/core/schemas/blocks/rooms";
 import type { TextBlockData } from "@/src/core/schemas/blocks/text";
 import type { TrapsBlockData } from "@/src/core/schemas/blocks/traps";
 import type { EncounterBudgetRow } from "@/src/core/rules/encounter";
-import { creaturesDuGroupe, pense } from "@/src/core/worldgen/history/donjons/danger";
+import type { GenreDePuissance } from "@/src/core/worldgen/puissances";
+import { basesDuGroupe, creaturesDuGroupe, pense } from "@/src/core/worldgen/history/donjons/danger";
 import { estLaPorte, SORTS_DE_PASSAGE } from "@/src/core/worldgen/history/donjons/enigmes";
 import { caches, chemin, descentesConnues, entreeAPortee, estUnPas, lireLePas, portesFermees } from "@/src/core/worldgen/history/donjons/marche";
 import { avecLaMainDuMj } from "@/src/core/worldgen/history/donjons/mainDuMj";
@@ -56,6 +58,7 @@ import type { CharacterActionContext } from "@/src/server/services/characterActi
 import { totalDuTest } from "@/src/server/services/checkClues";
 import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
 import { faireSurgirLaRencontre, ouvrirLeCombat } from "@/src/server/services/embuscade";
+import type { Naissance } from "@/src/server/services/naissanceDesCreatures";
 import { litIci } from "@/src/server/services/etudes";
 import { getEncounterBudgetTableForRuleset } from "@/src/server/services/encounters";
 import { createImportedEntities } from "@/src/server/services/entities";
@@ -444,6 +447,19 @@ function tresorsVus(o: Ouvert, scene: SceneState, salle: string): Tresor[] {
 
 // ——— Qui vit là ———
 
+/** V5-46 — où naît ce groupe : la terre du lieu, sa profondeur, et le temps qu'il le tient. Au réglage `monde`, le danger est celui du lieu. */
+function naissanceDuGroupe(o: Ouvert, g: GroupeEnVie, puissance: GenreDePuissance | null): Naissance {
+  return {
+    terre: { ...terreDuSite(o.carte.map, o.lieu.anchorSiteId), profond: true, depuis: Math.max(0, o.carte.map.world.presentYear - o.lieu.year) },
+    parmi: basesDuGroupe({ occupant: g.occupant, danger: o.vivant.danger, fiches: o.fiches, puissance })
+      // Un groupe qui parle garde à sa tête quelqu'un qui pense.
+      .filter((f) => g.besoin === null || pense(g.occupant, [f]))
+      .map((f) => ({ key: f.key, xp: f.xp, nom: f.name })),
+    ...(puissance && puissance !== "archmage" ? { agee: true } : {}),
+    ...(puissance && o.carte.map.world.letalite === "monde" ? { sansBorne: true } : {}),
+  };
+}
+
 /** Le personnage et un groupe sont face à face. Un groupe déjà vu garde ses créatures ; qui pense et n'est pas en embuscade parle d'abord. */
 async function rencontrer(supabase: TypedClient, p: QuiDescend, o: Ouvert, g: GroupeEnVie, frappe: boolean): Promise<{ faits: string[]; combat: boolean }> {
   const avant = await getSceneState(supabase, p.campaignId);
@@ -464,7 +480,7 @@ async function rencontrer(supabase: TypedClient, p: QuiDescend, o: Ouvert, g: Gr
     .flatMap(({ fiche, combien }) => Array.from({ length: combien }, (_, i) => ({ key: fiche.key, nom: fiche.name, xp: fiche.xp, label: combien > 1 ? `${fiche.name} ${i + 1}` : fiche.name })))
     .map((c, k) => (elle && k === 0 ? { ...c, label: elle.nom } : c));
   if (composees.length === 0) return { faits: [], combat: false };
-  const surgie = await faireSurgirLaRencontre(supabase, { ...p, genre: g.occupant === "brigands" ? "brigands" : "menace", composees, terrain: "hill", danger: "normal", seed: graineDuGroupe(o, g), attaque });
+  const surgie = await faireSurgirLaRencontre(supabase, { ...p, genre: g.occupant === "brigands" ? "brigands" : "menace", composees, terrain: "hill", danger: "normal", seed: graineDuGroupe(o, g), attaque, naissance: naissanceDuGroupe(o, g, elle?.genre ?? null) });
   if (surgie.creatures.length === 0) return { faits: [], combat: false };
   await changer(supabase, p, (s) => ({ ...s, donjons: noterLaRencontre(s.donjons, o.ici.lieuId, o.ici.rang, g.id, { room: g.salle, creatures: surgie.creatures.slice(0, 12) }) }));
   return { faits: [...surgie.faits, ...(attaque ? [] : dire(surgie.noms))], combat: surgie.combat };

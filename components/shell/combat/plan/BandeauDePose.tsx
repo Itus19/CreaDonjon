@@ -74,7 +74,8 @@ interface Apercu {
   refus: boolean;
 }
 
-function Bandeau({ consigne, apercu, erreur, occupe, pret, onAnnuler, onValider, children }: { consigne: string; apercu: Apercu | null; erreur: string | null; occupe: boolean; pret: boolean; onAnnuler: () => void; onValider: () => void; children?: ReactNode }) {
+/** Le bandeau nu ; V5-14 : les retouches de la carte s'en servent aussi. */
+export function Bandeau({ consigne, apercu, erreur, occupe, pret, onAnnuler, onValider, children }: { consigne: string; apercu: Apercu | null; erreur: string | null; occupe: boolean; pret: boolean; onAnnuler: () => void; onValider: () => void; children?: ReactNode }) {
   const t = useTranslations("planCombat");
   return (
     <div role="group" aria-label={t("pose.titre")} data-testid="bandeau-de-pose" className="flex shrink-0 flex-col gap-1.5 rounded-xl border border-accent bg-accent/10 px-2.5 py-1.5">

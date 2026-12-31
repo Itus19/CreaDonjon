@@ -5,6 +5,7 @@ import { z } from "zod";
 import { zBlockReference, type BlockReference } from "../schemas/blocks/reference";
 import { bourseEnMots } from "./ficheDecouverte";
 import { isPsycheFacet } from "../psyche/psycheDecouverte";
+import { defensesEnMots } from "./reveler";
 import { estIncantation, FACETTE_MAGIE, incantationDuPnj, sortsReconnus } from "./npcSpells";
 
 /**
@@ -30,7 +31,9 @@ import { estIncantation, FACETTE_MAGIE, incantationDuPnj, sortsReconnus } from "
 
 const ABILITY_KEYS: readonly BlockAbility[] = ["str", "dex", "con", "int", "wis", "cha"];
 // V3.2-147 : `magic` (il sait lancer des sorts), `spell_seen:<clé>` (vu, pas reconnu), `spell:<clé>` (reconnu), `npcSpells.ts`.
-const FACET_PATTERN = /^(?:ac|seen|hp|speed|purse|speech|magic|nature|(?:law|edict|custom):[a-z_]{1,32}|(?:spell|spell_seen):[a-z0-9-]{1,64}|ability:(?:str|dex|con|int|wis|cha)|(?:action|trait):\d{1,3}|(?:item|mark|trap|taken|seen):[A-Za-z0-9_-]{1,64})$/;
+/** V5-46 — ses faiblesses et ses défenses, reconnues par qui sait assez de son domaine. */
+export const FACETTE_DEFENSES = "defenses";
+const FACET_PATTERN = /^(?:ac|seen|defenses|hp|speed|purse|speech|magic|nature|(?:law|edict|custom):[a-z_]{1,32}|(?:spell|spell_seen):[a-z0-9-]{1,64}|ability:(?:str|dex|con|int|wis|cha)|(?:action|trait):\d{1,3}|(?:item|mark|trap|taken|seen):[A-Za-z0-9_-]{1,64})$/;
 
 export function isFacetKey(value: string): boolean {
   // V3.2-63 : et les facettes de psyché (`pole:<clé>`, `aspiration:<id>`…, `psycheDecouverte.ts`).
@@ -48,6 +51,8 @@ export interface PlayerStatblockView {
   magic?: true;
   /** V3.2-147 — les clés des sorts de sa fiche que le personnage a reconnus. */
   spells?: string[];
+  /** V5-46 — ce qui la blesse, ce qui ne la blesse pas, en mots ; vide : on sait qu'elle n'a rien de tel. */
+  defenses?: string[];
 }
 
 export function playerViewOfStatblock(data: StatblockBlockData, known: ReadonlySet<string>): PlayerStatblockView {
@@ -63,6 +68,10 @@ export function playerViewOfStatblock(data: StatblockBlockData, known: ReadonlyS
   if (known.has("hp")) view.hp = data.hp.value;
   if (known.has("speed")) view.speed = data.speed;
   if (known.has(FACETTE_MAGIE)) view.magic = true;
+  if (known.has(FACETTE_DEFENSES)) {
+    const d = data.defenses ?? {};
+    view.defenses = defensesEnMots({ immunites: d.damage_immunities ?? [], resistances: d.damage_resistances ?? [], vulnerabilites: d.damage_vulnerabilities ?? [], etats: d.condition_immunities ?? [] });
+  }
   const siens = new Set(incantationDuPnj(data.actions)?.sorts.map((s) => s.key) ?? []);
   const reconnus = sortsReconnus(known).filter((k) => siens.has(k));
   if (reconnus.length > 0) view.spells = reconnus;

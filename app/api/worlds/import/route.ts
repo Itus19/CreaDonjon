@@ -38,6 +38,7 @@ export async function POST(request: NextRequest) {
       ...(parsed.data.calendar ? { calendar: parsed.data.calendar } : {}),
       ...(parsed.data.reglages ? { reglages: parsed.data.reglages } : {}),
       ...(parsed.data.sources ? { sources: parsed.data.sources } : {}),
+      ...(parsed.data.birth ? { birth: parsed.data.birth } : {}),
     });
     return NextResponse.json(result, { status: 201 });
   } catch (error) {

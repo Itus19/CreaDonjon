@@ -157,6 +157,8 @@ function SpellCasting({ data }: { data: unknown }) {
     { label: "Composantes", value: formatComponents(c.components, c.material) },
     { label: "Durée", value: formatDuration(c.duration, c.concentration) },
     ...(c.ritual ? [{ label: "Rituel", value: "Oui" }] : []),
+    // V5-32 : ce qu'une recette demande de points quand la magie vient du monde.
+    ...(c.recipe ? [{ label: "Coût", value: `${c.recipe.cost} point${c.recipe.cost > 1 ? "s" : ""} de magie` }] : []),
   ];
   return <KeyValues items={items} />;
 }

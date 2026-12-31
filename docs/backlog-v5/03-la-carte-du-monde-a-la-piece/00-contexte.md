@@ -25,6 +25,7 @@ Demande de l'auteur (30 décembre 2026, fil « Auditer la génération de carte 
 - **Azgaar pour la terre seule** : il donne les terres, les eaux, le relief, le climat par cellule, les biomes et les emplacements habitables ; notre histoire décide des villes, des populations, des États, des frontières et des routes (avec V4-265 et V4-266). Une carte dessinée par l'auteur garde ses villes et ses États. Écrire notre propre relief n'est pas prévu : la question se repose après V5-18, si le relief d'Azgaar se révèle la limite.
 - **Cinq paliers** (Monde, Contrée, Ville, Lieu, Pièce) avec un sélecteur, pas un zoom continu (recommandation de l'audit, prise par défaut).
 - **La conception des paliers** (V5-10, 31 décembre) : ADR 0222 et `specs/generation-du-monde.md` §12. Esquisses A (fil d'Ariane) et R1 (outil « Carte » de la barre du plan) prises par défaut ; deux points des retouches attendent l'auteur, avec un défaut écrit.
+- **La terre et les routes** (V5-16, 31 décembre) : ADR 0227 et `specs/histoire-du-monde.md` §35. Trois options, A recommandée (les emplacements de la carte, notre mesure, nos routes) ; le choix attend l'auteur, et le code de V5-17 et V5-18 avec lui.
 
 ## Ordre
 
@@ -49,9 +50,9 @@ Ce thème ne dépend pas de la base embarquée (V5-1 à 5).
 | [V5-11](11-la-contree-a-la-demande.md) | ☑ | Opus | sans | La contrée à la demande : le pays autour d'une ville, tiré par une suite de bâtisseurs |
 | [V5-12](12-l-ecran-des-paliers.md) | ☑ | Sonnet | sans | L'écran des paliers : du monde à la pièce dans l'onglet Carte |
 | [V5-13](13-le-plan-de-ville-lit-son-site-et-sa-societe.md) | ☑ | Opus | sans | Le plan d'une ville lit son site et sa société |
-| [V5-14](14-les-retouches-du-mj.md) | ☐ | Opus | sans | Le MJ retouche la carte : le monde, la contrée et la ville |
+| [V5-14](14-les-retouches-du-mj.md) | ☑ | Opus | sans | Le MJ retouche la carte : le monde, la contrée et la ville |
 | [V5-15](15-la-meteo-se-deplace.md) | ☑ | Opus | sans | La météo se déplace, et la saison ferme des passages |
-| [V5-16](16-concevoir-les-routes-qui-naissent.md) | ☐ | Fable | sans | Concevoir les routes qui naissent et la capacité d'accueil d'une terre |
+| [V5-16](16-concevoir-les-routes-qui-naissent.md) | ☑ | Fable | sans | Concevoir les routes qui naissent et la capacité d'accueil d'une terre |
 | [V5-17](17-une-terre-qui-dit-ce-qu-elle-nourrit.md) | ☐ | Opus | sans | Une terre qui dit ce qu'elle nourrit : la capacité d'accueil par cellule |
 | [V5-18](18-les-routes-naissent-du-commerce.md) | ☐ | Opus | sans | Les routes naissent du commerce, sur le relief |
 | [V5-63](63-importer-un-donjon-dessine-ailleurs.md) | ☑ | Sonnet | sans | Importer un donjon dessiné ailleurs comme un lieu du wiki |

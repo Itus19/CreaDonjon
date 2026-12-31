@@ -10,6 +10,8 @@ import { imprevuALHeure, menaceDuTroncon, typeImprevu, type RoadDanger } from "@
 import { bandeEnRoute, phraseDeLEmbuscade, tenueDeLaRoute, type BandeEnRoute } from "@/src/core/voyage/bandes";
 import type { CalendarConfig } from "@/src/core/calendar/types";
 import { empreinteDuJour } from "@/src/core/nature/empreinte";
+import type { TerreDeNaissance } from "@/src/core/nature/naissance";
+import { terreDuSite } from "@/src/core/nature/terreDuSite";
 import { avecSesBetesPerdues } from "@/src/core/nature/terresPerdues";
 import { betesDuPays, phraseDeLaNuit, type BetesDuPays } from "@/src/core/nature/betes";
 import { contreeDuTroncon } from "@/src/core/nature/pays";
@@ -28,7 +30,7 @@ const REVEIL_ETOUFFE = 15;
 
 export interface NuitDuSommeil extends NuitCoupee {
   /** V3.2-227 — une rencontre hostile de la route, à faire prendre corps. */
-  rencontre?: { genre: GenreDeRencontre; terrain: TravelTerrain; seed: number; danger: RoadDanger; /** V4-78 : les bêtes de la contrée. */ pays?: BetesDuPays["rencontre"]; /** V4-240 : le bloc de la menace dont les créatures surgissent. */ menaceId?: string; /** V4-216 : la bande qui tient cette route. */ bande?: BandeEnRoute };
+  rencontre?: { genre: GenreDeRencontre; terrain: TravelTerrain; seed: number; danger: RoadDanger; /** V4-78 : les bêtes de la contrée. */ pays?: BetesDuPays["rencontre"]; /** V4-240 : le bloc de la menace dont les créatures surgissent. */ menaceId?: string; /** V4-216 : la bande qui tient cette route. */ bande?: BandeEnRoute; /** V5-46 : la terre où naissent ces créatures. */ naissance?: { terre: TerreDeNaissance } };
 }
 
 /**
@@ -61,7 +63,10 @@ export async function nuitDuSommeil(
     // V4-78 : les bêtes de la nuit sont celles de la contrée, au rythme de sa réserve.
     const marches = await marchesDe(supabase, p.worldId);
     const contree = avecSesBetesPerdues(contreeDuTroncon(marches?.world.sites ?? [], troncon, voyage.kmFaits, reglages === "not_found" ? 0 : reglages.world_seed, marches?.history), marches?.world);
-    const betes = contree ? betesDuPays(contree, dateDeNature(scene.time.day, p.calendrier ?? CALENDRIER_SANS_SAISONS, contree.climat.latitude), scene.prelevements ?? [], marches ? empreinteDuJour(marches, contree.id, scene.time.day, p.calendrier ?? CALENDRIER_SANS_SAISONS) : undefined) : null;
+    const terre = contree && marches ? empreinteDuJour(marches, contree.id, scene.time.day, p.calendrier ?? CALENDRIER_SANS_SAISONS) : undefined;
+    // V5-46 : la terre où naissent les créatures de la nuit.
+    const naissance = contree && marches && terre ? { naissance: { terre: terreDuSite(marches, contree.id, terre) } } : {};
+    const betes = contree ? betesDuPays(contree, dateDeNature(scene.time.day, p.calendrier ?? CALENDRIER_SANS_SAISONS, contree.climat.latitude), scene.prelevements ?? [], terre) : null;
     const lieu = { cle, kind: troncon.kind, terrain, kmDeLaVille: Math.min(voyage.kmFaits, troncon.km - voyage.kmFaits), regime: (voyage.regime ?? null) as RegimeValues | null, ...(menace ? { menace: menace.stage } : {}), ...(tenue ? { tenue } : {}), ...(troncon.trafic ? { trafic: traficDuJour(troncon, scene.time.day, voyage.annee) } : {}), ...(betes ? { betes: betes.facteur } : {}) };
     let rencontre: NuitDuSommeil["rencontre"];
     const tirer = (fin: GameTime): EvenementDeNuit | null => {
@@ -69,7 +74,7 @@ export async function nuitDuSommeil(
       const type = tire ? typeImprevu(tire.key) : null;
       if (!tire || !type) return null;
       if (tire.genre === "hostile") {
-        rencontre = tire.key === "menace" && menace ? { genre: "menace", terrain, seed: tire.seed, danger, menaceId: menace.blockId } : tire.key === "brigands" ? { genre: "brigands", terrain, seed: tire.seed, danger, ...(bande && tenue === "bande" ? { bande } : {}) } : { genre: "bete", terrain, seed: tire.seed, danger, pays: betes?.rencontre };
+        rencontre = tire.key === "menace" && menace ? { genre: "menace", terrain, seed: tire.seed, danger, menaceId: menace.blockId, ...naissance } : tire.key === "brigands" ? { genre: "brigands", terrain, seed: tire.seed, danger, ...(bande && tenue === "bande" ? { bande } : {}) } : { genre: "bete", terrain, seed: tire.seed, danger, pays: betes?.rencontre, ...naissance };
         const phrase = (tire.key === "brigands" ? phraseDeLEmbuscade(bande) : null) ?? type.phrase;
         return { phrase: `Dans la nuit, ${phrase.charAt(0).toLowerCase()}${phrase.slice(1)}`, reveil: null };
       }

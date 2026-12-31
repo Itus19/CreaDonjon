@@ -65,6 +65,12 @@ export function paroleDEntrainement(texte: string): ParoleDEntrainement | null {
   return { jours, comment };
 }
 
+/** Le sort que nomme la phrase, son nom entier et le plus long d'abord. */
+export const sortNomme = (texte: string, sorts: readonly { cle: string; nom: string }[]): string | null => {
+  const t = motsDe(texte);
+  return [...sorts].sort((a, b) => b.nom.length - a.nom.length).find((s) => t.includes(` ${motsDe(s.nom).trim()} `))?.cle ?? null;
+};
+
 /** « Arcs » et « arc », « Mains nues » et « main nue » : un mot sans son pluriel. */
 const singulier = (mot: string): string => mot.replace(/(?<=\p{L}{3})[sx]$/u, "");
 const DEVANT = new Set(["a", "au", "aux", "la", "le", "les", "l", "de", "du", "des", "d", "en", "mon", "ma", "mes", "ce", "cette"]);

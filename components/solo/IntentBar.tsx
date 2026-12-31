@@ -24,6 +24,7 @@ import { useSoloContexte } from "@/components/solo/SoloContexte";
 import QuestionDuTest from "@/components/solo/QuestionDuTest";
 import { testsProbables } from "@/src/core/rules/testsProbables";
 import { TESTS_PROBABLES_FR } from "@/src/i18n/testsProbablesFr";
+import { ritualRequested } from "@/src/core/rules/castableSpells";
 
 /**
  * **La bulle à hauteur fixe** (esquisse validée par l'auteur le 25 novembre).
@@ -389,7 +390,12 @@ export default function IntentBar({
   // Un sort de clerc non préparé ne part que par l'Intervention divine.
   const sortNonPrepare = chosenSpell?.intervention?.prepare === false && !parIntervention;
   const sortSansEmplacement =
-    chosenSpell !== null && !chosenSpell.objet && chosenSpell.level > 0 && chosenSpell.slots.length === 0 && chosenSpell.freeCast === undefined && !parIntervention && !sortNonPrepare;
+    chosenSpell !== null && !chosenSpell.objet && chosenSpell.level > 0 && chosenSpell.slots.length === 0 && chosenSpell.freeCast === undefined && !chosenSpell.points && !parIntervention && !sortNonPrepare;
+  // V5-32 : la magie du monde se paie en points ; hors d'atteinte ou faute de points, le serveur refuserait, la barre le dit avant.
+  const pointsDuSort = chosenSpell?.points ?? null;
+  // V5-36 : un rituel relève le plafond et réunit les points de plusieurs : seul le serveur sait s'il suffit.
+  const enRituel = pointsDuSort !== null && ritualRequested(text);
+  const sortHorsDAtteinte = enRituel ? null : pointsDuSort?.hors !== undefined ? "Ce sort dépasse de trop loin ce que tu maîtrises : même en forçant, il ne partira pas." : pointsDuSort && pointsDuSort.reste < pointsDuSort.cout ? "Plus assez de points de magie pour ce sort : le repos les rend." : null;
   // V3.2-97 : une zone touche aussi les autres présents que la phrase nomme (« les gobelins ») ; corriger la cible à la main n'en garde qu'une.
   const autresDansLaZone =
     chosenSpell?.area && overrideTargetId === null && proposal.kind === "mechanical"
@@ -928,6 +934,17 @@ export default function IntentBar({
           {SPELL_COST_LABELS[chosenSpell.cost]}
         </span>
       )}
+      {pointsDuSort && !enRituel && !sortHorsDAtteinte && (
+        <span className="shrink-0 text-xs text-ink-soft max-md:hidden" title={`Il te reste ${pointsDuSort.reste} points de magie.${pointsDuSort.force ? ` Ce sort dépasse ce que tu maîtrises : un jet de Volonté contre ${pointsDuSort.force} dira s'il tient.` : ""}`}>
+          {pointsDuSort.cout} pt{pointsDuSort.cout > 1 ? "s" : ""}
+          {pointsDuSort.force ? ` · Volonté ${pointsDuSort.force}` : ""}
+        </span>
+      )}
+      {sortHorsDAtteinte && (
+        <span className="shrink-0 text-xs text-danger" title={sortHorsDAtteinte}>
+          {pointsDuSort?.hors !== undefined ? "hors d'atteinte" : "plus de points"}
+        </span>
+      )}
       {sortSansEmplacement && (
         <span className="shrink-0 text-xs text-danger" title="Plus aucun emplacement pour ce sort : un repos long les rend.">
           plus d&apos;emplacement
@@ -1076,7 +1093,7 @@ export default function IntentBar({
               type="button"
               className={isQuestion ? BTN_SECONDARY : BTN_PRIMARY}
               onClick={() => submit()}
-              disabled={busy || data.mort === true || (!data.aTerre && (vide || tradeBlocked || cibleManquante || sortSansEmplacement || sortNonPrepare))}
+              disabled={busy || data.mort === true || (!data.aTerre && (vide || tradeBlocked || cibleManquante || sortSansEmplacement || sortNonPrepare || sortHorsDAtteinte !== null))}
               title={
                 data.aTerre
                   ? "À 0 PV, ton tour est un jet contre la mort : le serveur lance le d20."
@@ -1084,9 +1101,10 @@ export default function IntentBar({
                     ? "Sur qui ? Choisis la cible parmi les présents."
                     : sortSansEmplacement
                       ? "Plus aucun emplacement pour ce sort : un repos long les rend."
-                      : sortNonPrepare
+                      : sortHorsDAtteinte ??
+                        (sortNonPrepare
                         ? "Ce sort n'est pas préparé : il ne part que par Intervention divine, en le disant dans la phrase."
-                        : undefined
+                        : undefined)
               }
             >
               {busy && lastAttempt === "submit" ? "…" : data.aTerre ? JET_CONTRE_LA_MORT : trade ? TRADE_LABELS[trade.direction].button : "Jouer"}

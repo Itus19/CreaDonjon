@@ -109,7 +109,7 @@ describe("une seule écriture (V4-421)", () => {
   it("V4-416 : l'écart choisi aux règles part avec la campagne ; un choix que rien ne joue encore est refusé, sans rien laisser", async () => {
     await importer({ sources: { longevite: "monde", langues: "regles" } });
     expect(repos.insertCampaign.mock.calls[0]![1].tableSettings).toEqual({ world_seed: 7, sources: { longevite: "monde" } });
-    await expect(importer({ sources: { magie: "monde" } })).rejects.toThrow("la magie : le monde ne sait pas encore");
+    await expect(importer({ sources: { fois: "monde" } })).rejects.toThrow("les fois : le monde ne sait pas encore");
     expect(repos.insertCampaign).toHaveBeenCalledTimes(1);
     expect(repos.deleteWorldRow).toHaveBeenCalledWith(supabase, "monde");
   });

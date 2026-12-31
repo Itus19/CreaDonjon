@@ -665,6 +665,8 @@ export function statblockFromMonsterBlocks(params: {
   const { statBlock, traits, actions, legendaryActions } = params;
   const entree = (a: ActionEntry) => ({ name: a.name, text: a.description, ...(a.id ? { id: a.id } : {}), ...(a.play ? { play: a.play } : {}) });
   const toutes = actions?.actions ?? [];
+  // V5-46 : ses défenses la suivent sur sa page ; sans elles, le combat la croyait sans résistance ni immunité.
+  const defenses = Object.fromEntries((["damage_immunities", "damage_resistances", "damage_vulnerabilities", "condition_immunities"] as const).flatMap((k) => (statBlock[k]?.length ? [[k, statBlock[k]]] : [])));
   return {
     __v: 1,
     size: statBlock.size,
@@ -685,6 +687,7 @@ export function statblockFromMonsterBlocks(params: {
     actions: toutes.filter((a) => a.play?.cost !== "reaction").map(entree),
     reactions: toutes.filter((a) => a.play?.cost === "reaction").map(entree),
     legendary_actions: (legendaryActions?.actions ?? []).map(entree),
+    ...(Object.keys(defenses).length > 0 ? { defenses } : {}),
   };
 }
 

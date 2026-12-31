@@ -6,6 +6,7 @@ import { dansLeCadre } from "@/src/core/worldgen/contree/cadre";
 import { lireLesHabitats, type VueDeContree } from "@/src/core/worldgen/contree/vueDeContree";
 import { COULEURS_CARTE } from "@/lib/carte/dessinCarte";
 import { CARACTERE_DE_REPLI, dessinDeLaContree, etiquettesLisibles, type TraitDeContree } from "@/lib/carte/dessinContree";
+import CalqueDuPinceau, { type PinceauSurLaCarte } from "@/components/carte/CalqueDuPinceau";
 import { useMolettePalier } from "@/components/carte/useMolettePalier";
 
 /**
@@ -32,6 +33,8 @@ export default function Contree({
   onOuvrir,
   onIci,
   onRemonter,
+  pinceau,
+  legende,
 }: {
   nom: string;
   view: VueDeContree;
@@ -41,6 +44,9 @@ export default function Contree({
   onOuvrir: (id: string, nom: string) => void;
   onIci: () => void;
   onRemonter: () => void;
+  /** V5-14 : le MJ retouche ; les points sont des cases du monde. Plus rien ne s'ouvre tant qu'un pinceau est pris. */
+  pinceau?: PinceauSurLaCarte;
+  legende?: string;
 }) {
   const t = useTranslations("solo.carte.contree");
   const dessin = useMemo(() => dessinDeLaContree(view), [view]);
@@ -60,7 +66,7 @@ export default function Contree({
     const chose = view.villes.find((v) => v.id === id) ?? habitats.find((h) => h.id === id);
     if (chose) onOuvrir(id, chose.nom);
   };
-  const boite = useMolettePalier<SVGSVGElement>({ onDescendre: ouvrir, onRemonter });
+  const boite = useMolettePalier<SVGSVGElement>({ onDescendre: ouvrir, onRemonter: pinceau ? () => {} : onRemonter });
 
   /** Un groupe qui s'ouvre porte `data-ouvre` : la molette le retrouve sous le curseur. */
   const touche = (id: string, libelle: string) =>
@@ -164,9 +170,20 @@ export default function Contree({
         <text x={6.5} y={cadre.h - 2.2} fontSize={1.2} {...TEXTE}>
           {t("echelle")}
         </text>
+        {pinceau && (
+          <CalqueDuPinceau
+            x={0}
+            y={0}
+            w={cadre.l}
+            h={cadre.h}
+            pas={1}
+            rayon={0.45}
+            pinceau={{ ...pinceau, marques: pinceau.marques.map((m) => ({ x: m.x - cadre.i0 + 0.5, y: m.y - cadre.j0 + 0.5 })), onToucher: (p) => pinceau.onToucher({ x: cadre.i0 + Math.floor(p.x), y: cadre.j0 + Math.floor(p.y) }) }}
+          />
+        )}
       </svg>
       {dessin.vide && <p className="text-sm text-ink-soft">{t("rienDeConnu")}</p>}
-      <figcaption className="text-xs text-ink-muted">{t("legende")}</figcaption>
+      <figcaption className="text-xs text-ink-muted">{legende ?? t("legende")}</figcaption>
     </figure>
   );
 }

@@ -16,12 +16,18 @@ let bourse: number;
 let present: { id: string; nom: string } | null;
 vi.mock("./characterActions", () => ({ getOrInitializeRuntimeState: async () => ({ state: etat }), itemLabel: (i: { label: string }) => i.label }));
 vi.mock("./runtimeState", () => ({ applyRuntimeStateChange: async (_s: unknown, p: { patch: Partial<RuntimeState> }) => void (etat = { ...etat, ...p.patch }) }));
+/** V5-32 : les sorts que le personnage vient d'apprendre, et la fiche de Boule d'Ael (5 points). */
+const appris: string[] = [];
+vi.mock("./recettes", () => ({ savoirLeSort: async (_s: unknown, _c: unknown, cle: string) => (appris.push(cle), true) }));
+vi.mock("./objetsQuiLancent", () => ({ sortsDesObjets: (c: { parchemins?: string[] }) => (c.parchemins ?? []).map((spellKey) => ({ spellKey, lancer: { consomme: true } })) }));
+vi.mock("./referenceChips", () => ({ resolveRuleNames: async (_s: unknown, _r: string, _l: string, cles: string[]) => new Map(cles.map((c) => [c, "Boule d'Ael"])) }));
+vi.mock("./rules", () => ({ resolveEntryBlocksInRuleset: async () => ({ blocksByType: new Map([["spell_casting", { level: 3, school: "Evocation", classes: [], casting_time: { unit: "action", amount: 1 }, range: { kind: "self" }, duration: { unit: "instantaneous" }, concentration: false, components: ["V"], ritual: false, recipe: { cost: 5, skills: ["t-forge"] } }]]) }) }));
 vi.mock("./pratique", () => ({ apprentissageDe: async () => ({}) }));
 vi.mock("./biens", () => ({ presentNomme: async () => present }));
 vi.mock("./etudes", () => ({ dejaPris: () => false }));
 vi.mock("./maisonDuPersonnage", () => ({ lireLaBourse: async () => bourse, bouger: async (_s: unknown, _p: unknown, cp: number) => ((bourse += cp), true) }));
 let desSaFiche = 0;
-vi.mock("./viesDesPnj", () => ({ heuresDuPnj: async () => desSaFiche }));
+vi.mock("./viesDesPnj", () => ({ heuresDuPnj: async () => ({ "t-forge": desSaFiche }) }));
 vi.mock("./recueilDesFaits", () => ({ dire: (f: { texte: string }) => f.texte }));
 vi.mock("@/src/server/repos/runtimeState", () => ({ getRuntimeState: async () => ({ state: maitresse }) }));
 vi.mock("@/src/server/repos/psyche", () => ({ listAttitudesTowardTarget: async () => (amitie === null ? [] : [{ axes: { friendship_hostility: amitie } }]) }));
@@ -119,6 +125,37 @@ describe("s'entraîner sans aide", () => {
     const avecClasses = ctx();
     delete avecClasses.competences;
     expect(await jouer("Je m'entraîne à l'arc pendant dix jours", { ctx: avecClasses })).toBeNull();
+  });
+});
+
+describe("étudier un sort (V5-32)", () => {
+  const CLE = "recipe:boule";
+  const mage = (p: { connus?: string[]; parchemins?: string[] } = {}) => {
+    const c = ctx();
+    return { ...c, competences: { ...c.competences!, magie: { recettes: {} } }, spellcastingData: { known: (p.connus ?? []).map((key) => ({ ref: { kind: "rule", key }, origin: "recipe" })) }, parchemins: p.parchemins } as unknown as CharacterActionContext;
+  };
+  beforeEach(() => void (appris.length = 0));
+  it("auprès d'une personne qui le sait, il s'apprend, et les leçons se paient", async () => {
+    maitresse = { ...defaultRuntimeState(), practice: { hours: { [CLE]: 20 } } };
+    const r = await jouer("J'étudie Boule d'Ael avec Odile pendant dix jours", { ctx: mage() });
+    expect(r).toMatchObject({ jours: 2 });
+    expect(r?.faits[0]).toContain("sait désormais le lancer");
+    expect(appris).toEqual(["boule"]);
+    expect(bourse).toBe(100_000 - 2 * 100);
+  });
+  it("qui ne le sait pas ne l'enseigne pas ; un parchemin suffit à l'apprendre", async () => {
+    const PHRASE = (avec: string) => `J'étudie Boule d'Ael ${avec} pendant dix jours`;
+    expect((await jouer(PHRASE("avec Odile"), { ctx: mage({ parchemins: ["boule"] }) }))?.faits[0]).toContain("Odile ne connaît pas ce sort");
+    present = null;
+    expect(await jouer(PHRASE("dans mon parchemin"), { ctx: mage({ parchemins: ["boule"] }) })).toMatchObject({ jours: 2 });
+    expect(appris).toEqual(["boule"]);
+  });
+  it("seul·e, on affine un sort qu'on sait déjà", async () => {
+    present = null;
+    const r = await jouer("Je m'entraîne à Boule d'Ael pendant cinq jours", { ctx: mage({ connus: ["boule"] }) });
+    expect(etat.practice?.hours[CLE]).toBe(60);
+    expect(r?.faits[0]).toContain("un point de moins");
+    expect(appris).toEqual([]);
   });
 });
 

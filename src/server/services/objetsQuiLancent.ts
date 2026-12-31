@@ -24,6 +24,8 @@ import {
 } from "@/src/core/rules/objetQuiLance";
 import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
+import type { NiveauLu } from "@/src/core/rules/competences";
+import { ddDuCout, recetteDuSort, type SortDuRuleset } from "@/src/core/rules/recettes";
 import type { RuleResource } from "@/src/core/schemas/rule-blocks/playable";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
 import { changeResourceUsage, recordRoll, reussirLActivation, type CharacterActionContext } from "@/src/server/services/characterActions";
@@ -131,7 +133,9 @@ export type LancerDObjetPrepare = {
   attackBonus?: number;
   /** Le DD du test de niveau trop haut, `null` sans test. */
   testTropHaut: number | null;
-  /** V5-51 : sans classes, le jet d'Arcanes ou d'élément qui le remplace. */
+  /** V5-32 : la compétence qui porte ce test dans un jeu sans classes ; absente, la caractéristique d'incantation. */
+  testPar?: NiveauLu;
+  /** V5-51 : sans classes, le jet d'Arcanes ou d'élément qui active une propriété à charges. */
   epreuve?: EpreuveDActivation;
 };
 
@@ -151,6 +155,16 @@ function valeursEcrites(item: { scroll?: { dc?: number; attack_bonus?: number } 
   const s = item?.scroll;
   if (!s) return {};
   return { ...(s.dc !== undefined ? { dc: s.dc } : {}), ...(s.attack_bonus !== undefined ? { attackBonus: s.attack_bonus } : {}) };
+}
+
+/** Un parchemin trop fort demande un jet : au-delà de ses emplacements, ou, sans classes, quand son coût dépasse les Arcanes de qui le lit (§7.5). */
+function testDeLecture(ctx: CharacterActionContext, sort: SortDObjet, fiche: SortDuRuleset): Pick<LancerDObjetPrepare, "testTropHaut" | "testPar"> {
+  const c = ctx.competences;
+  if (!c) return { testTropHaut: ddDuTestTropHaut(sort.lancer, fiche.casting.level, plusHautEmplacement(ctx)) };
+  if (!sort.lancer.surLaListe) return { testTropHaut: null };
+  const arcanes = c.lecteur.test("arcana");
+  const { cost } = recetteDuSort(c.catalogue, fiche);
+  return cost > arcanes.level ? { testTropHaut: ddDuCout(cost), testPar: arcanes } : { testTropHaut: null };
 }
 
 /** Refuse avant tout dé, sans rien dépenser. `amount` : les charges de plus (une par niveau). */
@@ -184,11 +198,11 @@ export async function preparerLancerDObjet(
   });
   if (refus) return { ok: false, reason: refus };
   const niveau = niveauDuLancer(sort.lancer, casting.data.level, amount);
-  // V5-51 : x se passe de tout savoir ; le reste demande des Arcanes ou l'élément du sort.
-  const epreuve = ctx.competences && casting.data.level > 0 ? epreuveDActivation(ctx.competences.catalogue, ctx.competences.lecteur, { poids: poidsDuSort(niveau), degats: typesDeDegatsDuSort(fiche?.blocksByType.get("effects")) }) : null;
+  // V5-51 : une propriété à charges demande des Arcanes ou l'élément du sort ; un sort mineur, rien ; un parchemin a son propre jet (`testDeLecture`).
+  const epreuve = ctx.competences && casting.data.level > 0 && !sort.lancer.surLaListe ? epreuveDActivation(ctx.competences.catalogue, ctx.competences.lecteur, { poids: poidsDuSort(niveau), degats: typesDeDegatsDuSort(fiche?.blocksByType.get("effects")) }) : null;
   return {
     ok: true,
-    prepare: { sort, niveau, amount, ...nombresFixes(sort.lancer, niveau), ...valeursEcrites(item), testTropHaut: ctx.competences ? null : ddDuTestTropHaut(sort.lancer, casting.data.level, plusHautEmplacement(ctx)), ...(epreuve ? { epreuve } : {}) },
+    prepare: { sort, niveau, amount, ...nombresFixes(sort.lancer, niveau), ...valeursEcrites(item), ...testDeLecture(ctx, sort, { cle: sort.spellKey, casting: casting.data }), ...(epreuve ? { epreuve } : {}) },
   };
 }
 
@@ -216,12 +230,12 @@ export async function payerLancerDObjet(
   if (sort.lancer.consomme) faits.push(...(await consommerLaLigne(supabase, ctx, sort.inventoryId, sort.itemLabel)));
 
   if (prepare.epreuve && !(await reussirLActivation(supabase, { ctx, epreuve: prepare.epreuve, objet: sort.itemLabel }))) {
-    faits.push(`${sort.itemLabel} ne répond pas : jet de ${prepare.epreuve.competence} raté contre DD ${prepare.epreuve.dc}.`);
+    faits.push(`${sort.itemLabel} ne répond pas : jet raté (${prepare.epreuve.competence}, DD ${prepare.epreuve.dc}).`);
     return { part: false, faits };
   }
   if (prepare.testTropHaut !== null) {
     const ability = ctx.sheet.spellcasting?.ability;
-    const mod = ability ? ctx.sheet.abilityChecks[ability].mod : 0;
+    const mod = prepare.testPar?.level ?? (ability ? ctx.sheet.abilityChecks[ability].mod : 0);
     const jet = resolveCheckRoll({ modifier: mod, advantage: "normal" }, serverRng);
     const reussi = jet.total >= prepare.testTropHaut;
     await recordRoll(supabase, ctx.campaignId, {
@@ -232,7 +246,7 @@ export async function payerLancerDObjet(
       attribution: { entityId: ctx.entityId, kind: "check", naturalD20: naturalD20FromTrace(jet.trace) },
       detail: { who: ctx.entityName, what: `Test pour lancer depuis ${sort.itemLabel} (DD ${prepare.testTropHaut})`, trace: jet.trace },
     });
-    const car = ability ? ABILITY_LABELS[ability] : "caractéristique";
+    const car = prepare.testPar ? prepare.testPar.name : ability ? ABILITY_LABELS[ability] : "caractéristique";
     faits.push(`Sort au-delà de son niveau : test de ${car} ${jet.total} contre DD ${prepare.testTropHaut}, ${reussi ? "réussi" : "raté, le sort s'efface sans effet"}.`);
     if (!reussi) return { part: false, faits };
   }

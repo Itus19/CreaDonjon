@@ -1,4 +1,4 @@
-# ☐ V5-16 — Concevoir les routes qui naissent et la capacité d'accueil d'une terre · `M` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V5-16 — Concevoir les routes qui naissent et la capacité d'accueil d'une terre · `M` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
@@ -12,9 +12,23 @@ Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V
 - Comparer deux ou trois options chiffrées, une recommandée, posées à l'auteur en une carte. Lignes directrices dans V5-17 et V5-18.
 
 **Critères d'acceptation**
-- [ ] Spec et ADR proposés, écrits avec V4-265.
-- [ ] Le choix de l'auteur est noté ici.
+- [x] Spec et ADR proposés, écrits avec V4-265.
+- [ ] Le choix de l'auteur est noté ici : **en attente** (carte posée le 31 décembre). Le défaut écrit est l'option A.
 
 **Dépend de.** V4-264 (un banc qui retient) ; à écrire avec V4-265.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (31 décembre 2026, documents seulement)
+- `specs/histoire-du-monde.md` §35 : ce qui existe, trois options chiffrées, la capacité d'accueil d'une cellule (la formule entière), le pays et le terroir d'un emplacement, ce que le monde abstrait reçoit, l'effort et les liens possibles, la naissance et l'entretien des routes, les passages devenus des lieux, les fourchettes du banc, le garde-fou du monde raté, le budget, les cartes importées.
+- ADR 0227, proposée. Écrite avec le §34 et l'ADR 0214 (V4-265 et V4-266, faits) : même drapeau à la création, même garde-fou, même règle pour les cartes importées.
+- **Mesuré** par un prototype jetable sur Anteau (hors dépôt : `carte-routes-et-accueil/prototype-anteau.mjs` dans les fichiers du projet). 908 emplacements, 2 295 liens possibles en 20 ms, dont 666 des 733 liens de terre d'Azgaar ; 39 liens par 32 cols, 175 passages de rivière ; une capacité médiane de 4 600 par emplacement (4 800 aujourd'hui), un total de 4,7 millions (4,4 aujourd'hui).
+- **Extension de la couche `routes`**, aucune couche nouvelle. Le gel de la largeur (V4-261) est de toute façon levé : V4-262 et V4-263 sont faits.
+- **Aucune esquisse** : aucun écran nouveau, la carte garde ses deux traits (sentier, route).
+- Lignes directrices écrites dans V5-17 et V5-18.
+
+**Le choix de l'auteur.** Trois options (§35.2) : A, les emplacements de la carte, notre mesure, nos routes (recommandée) ; B, tout de notre main ; C, la mesure seule. **En attente.** A est le défaut écrit dans la spec, l'ADR et les deux tickets. Si l'auteur choisit B, un ticket de plus s'écrit avant V5-17 ; s'il choisit C, V5-18 perd ses deux premiers points. Le code de V5-17 et de V5-18 attend son oui.
+
+**Limites.**
+- Les constantes sont des choix maison, réglés sur une seule carte (Anteau, une carte importée) : les dix cartes du générateur n'ont pas été mesurées, faute d'outil sans le dépôt installé. V5-17 commence par là.
+- La règle de la capitale (6 % des plafonds de ses villes) n'est pas mesurée : seule la raison de l'ajouter l'est (la plus grande ville tombe de 56 000 à 16 000 sans elle).
+- Le poids des liens en plus (une centaine de kilo-octets) est une estimation ; V5-18 mesure.
+- V4-264 (le banc qui retient) n'est pas fait : V5-17 et V5-18 relancent le banc à la main, comme V4-266 l'a fait.

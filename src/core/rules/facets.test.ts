@@ -142,4 +142,11 @@ describe("playerViewOfStatblock — V3.2-147, l'action d'incantation", () => {
     const mage = { ...FICHE, actions: [{ name: "Spellcasting", text: "At Will: Light 1/Day: Fireball" }] };
     expect(playerViewOfStatblock(mage, new Set(["action:0"])).actions).toEqual([]);
   });
+  it("V5-46 : les défenses ne partent que reconnues ; sans rien de tel, la liste vide le dit", () => {
+    const fiche = { ...FICHE, defenses: { damage_immunities: ["poison"] } };
+    expect(playerViewOfStatblock(fiche, new Set(["ac"]))).not.toHaveProperty("defenses");
+    expect(playerViewOfStatblock(fiche, new Set(["defenses"])).defenses).toEqual(["immunité aux dégâts de poison"]);
+    expect(playerViewOfStatblock(FICHE, new Set(["defenses"])).defenses).toEqual([]);
+    expect(isFacetKey("defenses")).toBe(true);
+  });
 });

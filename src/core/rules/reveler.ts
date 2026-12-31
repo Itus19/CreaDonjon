@@ -190,6 +190,17 @@ const DEGATS_FR: Record<string, string> = {
   force: "de force",
 };
 
+/** Les défenses d'une créature, une par morceau de phrase. Vide : elle n'en a pas. */
+export function defensesEnMots(defenses: DefensesDeCreature): string[] {
+  const degats = (l: readonly string[]) => liste(l.map((t) => DEGATS_FR[t.trim().toLowerCase()] ?? t.trim()));
+  return [
+    ...(defenses.immunites.length > 0 ? [`immunité aux dégâts ${degats(defenses.immunites)}`] : []),
+    ...(defenses.resistances.length > 0 ? [`résistance aux dégâts ${degats(defenses.resistances)}`] : []),
+    ...(defenses.vulnerabilites.length > 0 ? [`vulnérabilité aux dégâts ${degats(defenses.vulnerabilites)}`] : []),
+    ...(defenses.etats.length > 0 ? [`immunité aux états ${liste(defenses.etats.map((e) => e.trim()))}`] : []),
+  ];
+}
+
 /**
  * V4-197 (Observation de l'ennemi) — la phrase du moteur : ce que le personnage sait des défenses de la créature.
  * `cible` : son nom tel que le personnage le connaît, ou `null` (« la créature »). `defenses` : `null`, le profil
@@ -198,13 +209,7 @@ const DEGATS_FR: Record<string, string> = {
 export function phraseDesDefenses(lanceur: string, regle: string, cible: string | null, defenses: DefensesDeCreature | null): string {
   const qui = cible ?? "la créature";
   if (defenses === null) return `${regle} : ${lanceur} étudie ${qui} ; le moteur ne connaît pas ses défenses, le MJ les dit.`;
-  const degats = (l: readonly string[]) => liste(l.map((t) => DEGATS_FR[t.trim().toLowerCase()] ?? t.trim()));
-  const morceaux = [
-    ...(defenses.immunites.length > 0 ? [`immunité aux dégâts ${degats(defenses.immunites)}`] : []),
-    ...(defenses.resistances.length > 0 ? [`résistance aux dégâts ${degats(defenses.resistances)}`] : []),
-    ...(defenses.vulnerabilites.length > 0 ? [`vulnérabilité aux dégâts ${degats(defenses.vulnerabilites)}`] : []),
-    ...(defenses.etats.length > 0 ? [`immunité aux états ${liste(defenses.etats.map((e) => e.trim()))}`] : []),
-  ];
+  const morceaux = defensesEnMots(defenses);
   if (morceaux.length === 0) return `${regle} : ${lanceur} sait que ${qui} n'a ni immunité, ni résistance, ni vulnérabilité.`;
   return `${regle} : ${lanceur} sait que ${qui} a ${liste(morceaux)}.`;
 }

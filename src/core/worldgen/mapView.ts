@@ -95,9 +95,15 @@ function auPresentDeLHistoire(geo: MapGeometryBlockData, world: AbstractWorld): 
   return { geo: { ...geo, cells: { ...geo.cells, state }, sites }, ruines: geo.sites.filter((s) => vide(s.id)) };
 }
 
-/** `pages` : la page de chaque ville qui en a une (`generated_world.places`), par identifiant de ville. */
-export function mapViewOf(geometrie: MapGeometryBlockData, world: AbstractWorld, knowledge: MapKnowledge, pages: ReadonlyMap<string, string> = new Map()): MapView {
-  const { geo, ruines: vides } = world.presentLibre ? auPresentDeLHistoire(geometrie, world) : { geo: geometrie, ruines: [] };
+const sansLesVilles = (geo: MapGeometryBlockData, retirees: ReadonlySet<string>): { geo: MapGeometryBlockData; ruines: MapGeometryBlockData["sites"] } =>
+  retirees.size === 0 ? { geo, ruines: [] } : { geo: { ...geo, sites: geo.sites.filter((s) => !retirees.has(s.id)) }, ruines: geo.sites.filter((s) => retirees.has(s.id)) };
+
+/**
+ * `pages` : la page de chaque ville qui en a une (`generated_world.places`), par identifiant de ville.
+ * `retirees` (V5-14) : les villes que le MJ a retirées ; elles se dessinent en ruine.
+ */
+export function mapViewOf(geometrie: MapGeometryBlockData, world: AbstractWorld, knowledge: MapKnowledge, pages: ReadonlyMap<string, string> = new Map(), retirees: ReadonlySet<string> = new Set()): MapView {
+  const { geo, ruines: vides } = world.presentLibre ? auPresentDeLHistoire(geometrie, world) : sansLesVilles(geometrie, retirees);
   const siteById = new Map(world.sites.map((s) => [s.id, s]));
   const enRuine = (sites: typeof vides) => (sites.length === 0 ? {} : { ruines: sites.map((s) => ({ name: siteById.get(s.id)?.name ?? s.id, x: s.x, y: s.y })) });
   const toSite = (p: MapGeometryBlockData["sites"][number]): MapViewSite[] => {

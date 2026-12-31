@@ -78,4 +78,12 @@ describe("facetsRevealedByCheck — V3.2-50 (ADR 0118 §5)", () => {
     expect(facetsRevealedByCheck({ check: { kind: "skill", key: "investigation" }, total: 15, dc: 10, npc: tatouee, known: rien })).toContain("mark:s2");
     expect(facetsRevealedByCheck({ check: { kind: "skill", key: "perception" }, total: 15, dc: 10, npc: tatouee, known: rien })).toContain("mark:s2");
   });
+
+  it("V5-46 : un savoir poussé dit aussi ses défenses ; un autre jet, ou un savoir ordinaire, non", () => {
+    const p = { total: 15, dc: 15, npc: { sheet: { actions: 1, traits: 0 }, gear: null }, known: new Set<string>() };
+    expect(facetsRevealedByCheck({ ...p, check: { kind: "skill", key: "nature" }, reconnait: true })).toEqual(["defenses"]);
+    expect(facetsRevealedByCheck({ ...p, check: { kind: "skill", key: "nature" } })).toEqual([]);
+    expect(facetsRevealedByCheck({ ...p, check: { kind: "skill", key: "perception" }, reconnait: true })).not.toContain("defenses");
+    expect(facetsRevealedByCheck({ ...p, total: 14, check: { kind: "skill", key: "nature" }, reconnait: true })).toEqual([]);
+  });
 });

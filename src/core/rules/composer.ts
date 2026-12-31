@@ -224,6 +224,7 @@ function incantation(c: Composition, l: Lu, cout: number): SpellCastingBlockData
     concentration: c.duree === "minute",
     components: ["V", "S"],
     ritual: false,
+    recipe: { cost: cout, skills: [c.intention, ...c.elements] },
   };
 }
 
@@ -258,8 +259,22 @@ export function effortDuSort(cout: number, plafond: number): Effort {
   return de > FORCER_AU_PLUS ? { geste: "refus", de } : { geste: "forcer", de, dd: 10 + cout };
 }
 
+/** Un état que laisse le contrecoup tient une minute au plus, et se combat à chaque tour (Volonté, 10 + le dépassement). */
+const secouer = (etat: string, de: number): DurableEffect => ({ id: `contrecoup-${etat}`, label: { fr: "Contrecoup" }, conditions: [etat], modifiers: [], ends_on: [], duration: { unit: "minute", amount: 1 }, concentration: false, token: null, repeat_save: { ability: "wis", dc: { op: "num", value: 10 + de } } }) as DurableEffect;
+
 /** Le contrecoup de ce ruleset, avec le dépassement que lisent ses formules ; `null` : il n'en a pas. */
-export function contrecoup(catalogue: CatalogueDeCompetences, de: number): { effects: EffectNode[]; refs: Record<string, number> } | null {
+export function contrecoup(catalogue: CatalogueDeCompetences, de: number): { effects: EffectNode[]; durable: DurableEffect[]; refs: Record<string, number> } | null {
   const puits = catalogue.map((c) => c.magic).find((m) => m?.kind === "well");
-  return puits?.kind === "well" ? { effects: [puits.backlash], refs: { overcast: Math.max(1, de) } } : null;
+  if (puits?.kind !== "well" || puits.backlash.action !== "roll_table") return null;
+  const overcast = Math.max(1, de);
+  const durable = new Map<string, DurableEffect>();
+  const tenir = (e: EffectNode): EffectNode => {
+    // À terre se quitte en se relevant ; tout autre état a besoin d'une fin.
+    if (e.action !== "apply_condition" || e.key === "prone") return e;
+    const etat = secouer(e.key, overcast);
+    durable.set(etat.id, etat);
+    return { action: "apply_effect", who: e.who, effect: etat.id };
+  };
+  const table = { ...puits.backlash, entries: puits.backlash.entries.map((l) => ({ ...l, effects: l.effects.map(tenir) })) };
+  return { effects: [table], durable: [...durable.values()], refs: { overcast } };
 }

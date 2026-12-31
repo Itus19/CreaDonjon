@@ -106,6 +106,8 @@ export interface NpcDisplayView {
   /** V3.2-147 — il a été vu lancer un sort ; `spells` : les noms de ceux que le personnage a reconnus (jamais un sort vu sans être reconnu). */
   castsSpells: boolean;
   spells: string[];
+  /** V5-46 — ses défenses en mots, reconnues par un savoir ; vide : on sait qu'elle n'en a pas. */
+  defenses?: string[];
   hasSheet: boolean;
   hasGear: boolean;
 }
@@ -196,6 +198,7 @@ export async function readNpcDisplayView(
     ...(view.gear?.purseWords ? { purseWords: view.gear.purseWords } : {}),
     castsSpells: view.sheet?.magic === true,
     spells: sortsReconnus.map((k) => nomsDesSorts.get(k) ?? k),
+    ...(view.sheet?.defenses ? { defenses: view.sheet.defenses } : {}),
     hasSheet: view.sheet !== null,
     hasGear: view.gear !== null,
   };

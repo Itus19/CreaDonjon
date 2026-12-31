@@ -1,3 +1,4 @@
+import { plafondDeMagie } from "../../canalisation";
 import { sourcesNaturelles } from "../../../nature/sourcesMagiques";
 import { TEINTES, type Teinte } from "../../../nature/teintes";
 import { SeededRng } from "../../../dice/rng";
@@ -226,7 +227,7 @@ function magieVisee(state: WorldSimState, t: TravailPuissances, i: number, mages
   // V4-39 : une école enseigne aussi la magie, un tribunal de la foi la poursuit ; moitié moins qu'une école de magie ou qu'un interdit.
   ecole = Math.max(ecole, 0.5 * forceDe(state, i, "school"));
   interdit = Math.max(interdit, 0.5 * forceDe(state, i, "faith_tribunal"));
-  return cibleDeMagie({ nouveaute: m?.[i * NB_AXES] ?? 0, ouverture: m?.[i * NB_AXES + 2] ?? 0, piete: m?.[i * NB_AXES + 3] ?? 0, source: t.source[i], ecole, interdit, foi: foiEtMagie(state, i, fois), mage: mages.has(i) });
+  return Math.min(plafondDeMagie(t.world.canalisation), cibleDeMagie({ nouveaute: m?.[i * NB_AXES] ?? 0, ouverture: m?.[i * NB_AXES + 2] ?? 0, piete: m?.[i * NB_AXES + 3] ?? 0, source: t.source[i], ecole, interdit, foi: foiEtMagie(state, i, fois), mage: mages.has(i) }));
 }
 
 /** Les villes d'une région où un mage hors du commun règne ou veille. */

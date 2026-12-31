@@ -29,7 +29,10 @@ const statblock = {
   actions: [{ name: "Gourdin", text: "Corps à corps : +4." }],
   reactions: [],
   legendary_actions: [],
+  defenses: { damage_vulnerabilities: ["fire"], condition_immunities: ["charmé"] },
 };
+let reconnait = false;
+vi.mock("@/src/server/services/reconnaitUneCreature", () => ({ reconnaitUneCreature: async () => reconnait }));
 const inventaire = {
   __v: 1,
   items: [
@@ -108,6 +111,16 @@ describe("revealCluesFromCheck — V3.2-50", () => {
     const out = await revealCluesFromCheck(supabase, { ...base, detail: perception(13) });
     expect(ecrites).toEqual([{ entityId: "mabelle", facets: ["ability:str", "item:pnj-1"], userId: "u", sourceEventId: "ev-7" }]);
     expect(out).toEqual({ facts: ["Indices découverts sur Mabelle : Force 14 (+2), Couteau (caché)."], revealed: 2 });
+  });
+
+  it("V5-46 : un savoir au palier 5 dit aussi ce qui la blesse", async () => {
+    const etude = { ...perception(16), intent: { kind: "skill_check", action_id: "history", target_id: "entity:mabelle" } };
+    expect((await revealCluesFromCheck(supabase, { ...base, detail: etude })).facts[0]).toContain("Rien trouvé");
+    reconnait = true;
+    const out = await revealCluesFromCheck(supabase, { ...base, detail: etude });
+    reconnait = false;
+    expect(ecrites.at(-1)?.facets).toEqual(["defenses"]);
+    expect(out.facts[0]).toContain("vulnérabilité aux dégâts de feu, immunité aux états charmé");
   });
 
   it("un jet raté ne révèle rien, et se dit comme une fouille vide", async () => {

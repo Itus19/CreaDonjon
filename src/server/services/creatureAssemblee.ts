@@ -1,7 +1,8 @@
 import "server-only";
+import { estUnAge, pieceDAge } from "@/src/core/rules/ageDeCreature";
 import { assembler, lireLaCleDAssemblage, type CreatureEnBlocs, type FicheDAssemblage } from "@/src/core/rules/assemblerCreature";
 import { blocSansClasse } from "@/src/core/rules/creatureSansClasse";
-import type { ActionsBlockData, BlockType, LegendaryActionsBlockData, StatBlockBlockData, TraitsBlockData } from "@/src/core/schemas/rule-blocks";
+import type { ActionsBlockData, BlockType, DescriptionBlockData, LegendaryActionsBlockData, StatBlockBlockData, TraitsBlockData } from "@/src/core/schemas/rule-blocks";
 import { DEFAULT_BLOCK_DISPLAY } from "@/src/core/schemas/rule-blocks/blockDisplay";
 import type { CreatureTemplateBlockData } from "@/src/core/schemas/rule-blocks/creatureTemplate";
 import { nomDeLAssemblage } from "@/src/i18n/creatureAssembleeFr";
@@ -22,21 +23,32 @@ export function pieceDuRuleset(key: string, fiche: ResolvedEntryBlocks | undefin
   const actions = (fiche!.blocksByType.get("actions") as ActionsBlockData | undefined)?.actions;
   const traits = (fiche!.blocksByType.get("traits") as TraitsBlockData | undefined)?.traits;
   const legendary = fiche!.blocksByType.get("legendary_actions") as LegendaryActionsBlockData | undefined;
-  return { ...piece, key, name: fiche!.name ?? key, ...(traits ? { traits } : {}), ...(actions ? { actions } : {}), ...(legendary ? { legendary } : {}) };
+  // V5-46 : sa première phrase est ce qu'on en voit au premier regard.
+  const vue = (fiche!.blocksByType.get("description") as DescriptionBlockData | undefined)?.segments[0]?.text;
+  return { ...piece, key, name: fiche!.name ?? key, ...(vue ? { vue } : {}), ...(traits ? { traits } : {}), ...(actions ? { actions } : {}), ...(legendary ? { legendary } : {}) };
 }
 
-/** La fiche assemblée à partir de celle de sa base ; `null` quand une pièce n'existe pas (ou plus) dans ce ruleset. */
-export function ficheAssemblee(cle: string, base: RuleEntryDetail, pieces: readonly (FicheDAssemblage | null)[]): RuleEntryDetail | null {
-  const connues = pieces.filter((p): p is FicheDAssemblage => p !== null);
-  const bloc = <T>(type: BlockType) => base.blocks.find((b) => b.blockType === type)?.data as T | undefined;
+/** Les blocs de combat d'une fiche de créature ; `null` sans ses statistiques. */
+export function blocsDeLaCreature(fiche: Pick<RuleEntryDetail, "blocks">): CreatureEnBlocs | null {
+  const bloc = <T>(type: BlockType) => fiche.blocks.find((b) => b.blockType === type)?.data as T | undefined;
   const stat = bloc<StatBlockBlockData>("stat_block");
-  if (!stat || connues.length !== pieces.length) return null;
+  if (!stat) return null;
   const actions = bloc<ActionsBlockData>("actions");
   const traits = bloc<TraitsBlockData>("traits");
   const legendaires = bloc<LegendaryActionsBlockData>("legendary_actions");
-  const c: CreatureEnBlocs = assembler({ bloc: stat, ...(actions ? { actions } : {}), ...(traits ? { traits } : {}), ...(legendaires ? { legendaires } : {}) }, connues);
+  return { bloc: stat, ...(actions ? { actions } : {}), ...(traits ? { traits } : {}), ...(legendaires ? { legendaires } : {}) };
+}
+
+/** La fiche assemblée à partir de celle de sa base ; `null` quand une pièce n'existe pas (ou plus) dans ce ruleset. */
+export function ficheAssemblee(cle: string, base: RuleEntryDetail, recette: { base: string; pieces: readonly string[] }, fiches: ReadonlyMap<string, ResolvedEntryBlocks>): RuleEntryDetail | null {
+  const blocs = blocsDeLaCreature(base);
+  if (!blocs) return null;
+  // V5-46 : un âge n'est pas une fiche du ruleset, il se calcule de la base.
+  const connues = recette.pieces.flatMap((k) => (estUnAge(k) ? pieceDAge(k, recette.base, blocs) : pieceDuRuleset(k, fiches.get(k))) ?? []);
+  if (connues.length !== recette.pieces.length) return null;
+  const c = assembler(blocs, connues);
   // V5-43 : dans un jeu sans classes, la base arrive déjà avec son danger ; l'assemblage recompte le sien.
-  const lu = stat.danger ? blocSansClasse(c.bloc, c.actions, c.legendaires) : c.bloc;
+  const lu = blocs.bloc.danger ? blocSansClasse(c.bloc, c.actions, c.legendaires) : c.bloc;
   const nouveaux: Partial<Record<BlockType, unknown>> = { stat_block: lu, traits: c.traits, actions: c.actions, legendary_actions: c.legendaires };
   const ajoutes = (Object.entries(nouveaux) as [BlockType, unknown][])
     .filter(([type, data]) => data !== undefined && !base.blocks.some((b) => b.blockType === type))

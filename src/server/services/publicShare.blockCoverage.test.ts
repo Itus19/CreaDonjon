@@ -74,6 +74,9 @@ const NEEDS_SERVER_RESOLUTION: readonly BlockType[] = [
   // posés (« la bourse de Garin ») et leur place. Toujours réservé au MJ, et
   // écarté de la réponse publique avant tout filtrage, comme une intrigue.
   "space_plan",
+  // map_edits (V5-14) : les retouches de la carte par le MJ, dont les pages épinglées par identifiant. Toujours
+  // réservé au MJ, et écarté de la réponse publique avant tout filtrage, comme les retouches des plans.
+  "map_edits",
   // price_list (V3.2-9, V4-85) : les prix sont calculés ici d'après la carte du
   // monde, réservée au MJ. Seules les offres sortent (ADR 0185).
   "price_list",
