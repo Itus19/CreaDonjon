@@ -6915,6 +6915,8 @@
     "reessayer": "Réessayer",
     "enCours": "En cours",
     "aucunOuvrage": "Aucun ouvrage en cours.",
+    "commerce": "Ton commerce",
+    "gestesDuCommerce": { "ouvrir": "Ouvrir", "baisser": "Baisser tes prix", "monter": "Monter tes prix", "usuel": "Prix d'usage", "stocker": "Plus de réserves", "alleger": "Moins de réserves", "outiller": "De meilleurs outils", "fermer": "Fermer" },
     "fabriquer": "Fabriquer",
     "aucunOutil": "Aucun outil du sac ne permet de fabriquer : ajoute-en un à l'onglet Sac.",
     "magiques": "Objets magiques et parchemins",
