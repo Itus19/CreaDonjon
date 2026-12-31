@@ -6,7 +6,7 @@ import { prixDeLaLecon } from "@/src/core/rules/etudes";
 import { SEUIL_D_HOSTILITE } from "@/src/core/rules/gages";
 import { langueNommee, niveauDansLaLangue, pageDesLangues } from "@/src/core/rules/langues";
 import { languesDuPresent } from "@/src/core/rules/languesDUnePersonne";
-import { cleDeLangue, HEURES_PAR_JOUR, langueDeLaCle, niveauDe, plusDHeures, type PratiqueGardee, type SourceDHeures } from "@/src/core/rules/pratique";
+import { cleDeLangue, HEURES_PAR_JOUR, langueDeLaCle, niveauDe, plusDHeures, type PratiqueGardee, type SourceDHeures, noterLesHeures, provenance } from "@/src/core/rules/pratique";
 import { SEUIL_D_AMITIE } from "@/src/core/rules/releve";
 import type { SceneState } from "@/src/core/rules/scene";
 import { villeDeLaScene } from "@/src/core/rules/sceneLife";
@@ -239,7 +239,7 @@ export async function tourDEntrainement(supabase: TypedClient, p: Params & { min
   });
   if (e.heures <= 0) return rien(e.epuise ? ENTRAINEMENT_FR.epuise(quoi, source.avec) : ENTRAINEMENT_FR.journeePleine);
   const cp = source.prixCp * e.jours;
-  if (!(await retenir(supabase, p, e.pratique, cp))) return rien(ENTRAINEMENT_FR.bourse(source.prixCp));
+  if (!(await retenir(supabase, p, noterLesHeures(state.practice, e.pratique, { key, from: provenance([source.source]), day: `scene:${scene.time.day}` }), cp))) return rien(ENTRAINEMENT_FR.bourse(source.prixCp));
   const arret = e.epuise ? ENTRAINEMENT_FR.arret.epuise : b.arret(e.jours);
   return {
     minutes: courte !== null ? courte * 60 : (e.jours - 1) * 24 * 60 + HEURES_PAR_JOUR * 60,

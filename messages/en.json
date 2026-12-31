@@ -2175,6 +2175,7 @@
     "survol": "{face}: {nombre, plural, one {# time} other {# times}}"
   },
   "table": {
+    "niveaux": "Levels",
     "sauvegardes": "Requested saves and checks",
     "niveauJoueursTitre": "Use the \"Players\" level",
     "niveauJoueursAide": "Off, visibility is just Public, GM and Private. Content already set to \"Players\" keeps it.",
@@ -3261,6 +3262,8 @@
     "bandeEpuisement": "Exh.",
     "bandePvTitre": "{pv} hit points out of {max}",
     "bandeNiveauCourt": "Lvl {niveau}",
+    "bandeNiveaux": "Levels",
+    "bandeNiveauxTitre": "Sum of levels: {somme}. Last day of practice: {heures} h of {max}",
     "bandeXpTitre": "{xp} / {plafond} XP to level {niveau}",
     "bandeChargeTitre": "Load: {porte} / {capacite} kg",
     "bandeChargeTitreEncombre": "Load: {porte} / {capacite} kg — encumbered",
@@ -7756,5 +7759,23 @@
         "long_rest": "The bond forms during the next long rest."
       }
     }
+  },
+  "pratique": {
+    "titre": "Skills",
+    "journee": "last day: {heures} of {max} h",
+    "rien": "Nothing practised yet. A skill enters here with its first hours.",
+    "versSuivant": "{faites} of {total} towards level {niveau}",
+    "jet": "Roll {nom}",
+    "jetCourt": "Roll",
+    "detail": "Details of {nom}",
+    "dernieres": "Latest hours",
+    "techniques": "Techniques",
+    "prochaine": "At level {n}:",
+    "dormantes": "Never practised ({n})",
+    "voisine": "{niveau}, lent by {nom}",
+    "dons": "Gifts and flaws",
+    "sauvegarde": "Save",
+    "regle": "Its rule",
+    "somme": "Sum of levels, for display only"
   }
 }

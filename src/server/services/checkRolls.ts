@@ -34,7 +34,8 @@ import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { serverRng } from "@/src/server/services/rng";
 import { interveneOnRoll, nomsDesReactions, selfReactorPool } from "@/src/server/services/rollWindows";
 import { combinerTous, demandeUneSource, immunitesDEtat, profilDEtats, raisonsDeSauvegarde, sauvegardeSelonEtats, testSelonEtats, type ProfilDEtats } from "@/src/core/rules/etats";
-import { FOND_DE_LA_CARACTERISTIQUE, plancherDuD20DuTest } from "@/src/core/rules/competences";
+import { caracteristiqueDeLaCompetence } from "@/src/core/rules/fichePratique";
+import { FOND_DE_LA_CARACTERISTIQUE, D20_DU_TALENT_FIABLE, plancherDuD20DuTest, talentFiable } from "@/src/core/rules/competences";
 import { apprendreDuJet } from "@/src/server/services/pratique";
 import { conditionsWithSource } from "@/src/core/rules/forcedSaveFailure";
 import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
@@ -99,7 +100,8 @@ export interface RollOutcome {
 export type SheetCheckReplay =
   | { fn: "ability"; ability: Ability }
   | { fn: "skill"; skill: Skill }
-  | { fn: "save"; ability: Ability };
+  | { fn: "save"; ability: Ability }
+  | { fn: "competence"; competence: string };
 
 interface RollParams {
   entityId: string;
@@ -554,6 +556,44 @@ export async function rollSkillCheck(
   return { ok: true, roll };
 }
 
+/**
+ * V5-27 (`specs/regles-sans-classes.md` §2.3) — le jet d'une compétence par
+ * son nom (« Natation »), dans un jeu de règles sans classes : son niveau, ou
+ * la moitié de sa meilleure voisine, sous les états qui pèsent sur son fond.
+ */
+export async function rollCompetenceCheck(supabase: TypedClient, params: RollParams & { competence: string }): Promise<CheckRollResult> {
+  const check = await requireCanRollForEntity(supabase, params);
+  if (!check.ok) return check;
+  const isAdmin = await isWorldAdmin(supabase, { worldId: check.worldId, userId: params.callerId });
+  const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+  const c = ctx?.competences?.catalogue.find((x) => x.key === params.competence);
+  if (!ctx?.competences || !c) return { ok: false, reason: "not_found" };
+  const lu = ctx.competences.lecteur.lire(c.key);
+  const ability = caracteristiqueDeLaCompetence(c);
+  const etats = testSelonEtats(await etatsDuPersonnage(supabase, ctx, { callerIsGm: isAdmin, locale: params.locale }), { ability });
+  const roll = await recordAndBuildOutcome(supabase, {
+    campaignId: params.campaignId,
+    entityId: check.entity.id,
+    kind: "check",
+    who: check.entity.name,
+    what: `Test : ${c.name}` + mentionDesEtats(etats.avantage, etats.raisons) + (params.reroll ? REROLL_SUFFIX : ""),
+    chips: [{ label: lu.borrowed ? `${lu.name} (la moitié)` : c.name, value: lu.level }],
+    dice: [],
+    proficient: lu.level > 0 && !lu.borrowed,
+    advantage: combinerTous(params.advantage, etats.avantage, avantageDeTestDeLaFiche(ctx.sheet, { kind: "ability", key: ability })),
+    ...(talentFiable(lu) ? { plancherDuD20: { value: D20_DU_TALENT_FIABLE, label: "Plancher du d20" } } : {}),
+    // Jamais pratiquée, elle apprend quand même : c'est elle qu'on essaie, pas sa voisine.
+    pratique: c.key,
+    dc: params.dc,
+    hidden: params.hidden,
+    isAdmin,
+    dcPrivate: (params.dcPrivate ?? false) && isAdmin,
+    react: { callerId: params.callerId, locale: params.locale, replay: { fn: "competence", competence: c.key }, params: sansPreset(params), preset: params.preset },
+    emit: { ctx, sheet: ctx.sheet, events: (passed, total, dc) => eventsForCheck({ who: ctx.entityId, kind: "skill", key: c.key, ability, passed, total, dc }) },
+  });
+  return { ok: true, roll };
+}
+
 export async function rollSavingThrow(
   supabase: TypedClient,
   params: RollParams & { ability: Ability }
@@ -627,7 +667,7 @@ export async function rollInitiativeCheck(supabase: TypedClient, params: RollPar
   return { ok: true, roll };
 }
 
-export type HeroicRerollCheck = { kind: "ability"; ability: Ability } | { kind: "skill"; skill: Skill } | { kind: "save"; ability: Ability };
+export type HeroicRerollCheck = { kind: "ability"; ability: Ability } | { kind: "skill"; skill: Skill } | { kind: "save"; ability: Ability } | { kind: "competence"; competence: string };
 export type HeroicRerollResult = CheckRollResult | { ok: false; reason: "no_inspiration" };
 
 /**
@@ -652,6 +692,7 @@ export async function rerollWithHeroicInspiration(
 
   const rollParams = { ...params, reroll: true };
   if (params.check.kind === "skill") return rollSkillCheck(supabase, { ...rollParams, skill: params.check.skill });
+  if (params.check.kind === "competence") return rollCompetenceCheck(supabase, { ...rollParams, competence: params.check.competence });
   if (params.check.kind === "save") return rollSavingThrow(supabase, { ...rollParams, ability: params.check.ability });
   return rollAbilityCheck(supabase, { ...rollParams, ability: params.check.ability });
 }

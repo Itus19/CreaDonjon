@@ -128,6 +128,20 @@ export function apprisAvantLeJeu(p: PratiqueGardee, competence: CompetenceAppris
   return competence.trains && competence.trains !== competence.key ? avecDesHeures(apres, competence.trains, credite * PART_DU_FOND) : apres;
 }
 
+export type ProvenanceDHeures = NonNullable<PratiqueGardee["last"]>[number]["from"];
+/** La source qui a le plus appris, parmi celles d'un geste. */
+export const provenance = (sources: readonly SourceDHeures[]): ProvenanceDHeures =>
+  sources.some((s) => s.kind === "teacher") ? "teacher" : sources.some((s) => s.kind === "stake" && s.near) ? "near" : sources.some((s) => s.kind === "book") ? "book" : sources.some((s) => s.kind === "stake") ? "stake" : "alone";
+const DERNIERES_HEURES = 24;
+/** V5-27 : retient d'où viennent les heures gagnées entre deux états ; le même usage dans la même journée tient sur une ligne. */
+export function noterLesHeures(avant: PratiqueGardee | undefined, apres: PratiqueGardee, note: { key: string; from: ProvenanceDHeures; day: string }): PratiqueGardee {
+  const gagnees = rond((apres.hours[note.key] ?? 0) - (avant?.hours[note.key] ?? 0));
+  if (gagnees <= 0) return apres;
+  const meme = (x: { key: string; from: string; day: string }) => x.key === note.key && x.from === note.from && x.day === note.day;
+  const deja = apres.last ?? [];
+  return { ...apres, last: [{ ...note, hours: rond(gagnees + (deja.find(meme)?.hours ?? 0)) }, ...deja.filter((x) => !meme(x))].slice(0, DERNIERES_HEURES) };
+}
+
 /** Ce que le MJ accorde ou corrige : des heures (en moins, elles se retirent) ou un niveau, hors de tout plafond. */
 export type Octroi = { key: string; hours: number } | { key: string; level: number };
 export const accorder = (p: PratiqueGardee, o: Octroi): PratiqueGardee => avecDesHeures(p, o.key, "level" in o ? heuresPour(o.level) - (p.hours[o.key] ?? 0) : o.hours);

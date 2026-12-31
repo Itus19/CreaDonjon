@@ -144,6 +144,8 @@ Depuis le 12 octobre, le cliquet ne compte plus les lignes de commentaire : 17 d
 
 **Le plan de la pièce (V3.2-140, 6 décembre)** : `components/solo/OngletPlan.tsx` lit `/api/campaigns/:id/plan` **à l'ouverture de son palier dans l'onglet Carte (V5-12), puis quand la scène change** (l'heure, le lieu ou les présents : un tour joué), jamais en sondage. Côté serveur : campagne, personnage et scène ensemble, blocs du lieu, fiche (vision dans le noir, lumière portée), noms des présents vus. Toucher le plan propose un déplacement (`POST`, une écriture de la scène) et la réponse porte la vue d'après : aucune relecture. Cas « à l'ouverture ». Un fichier de plus. Dans un lieu à plusieurs niveaux (V4-359), la même réponse porte la réglette des niveaux et le mécanisme devant soi : aucune requête de plus depuis l'écran.
 
+**L'atelier de sorts (V5-33, 31 décembre)** : `components/blocks/MagieDuMonde.tsx` lit `/api/entities/:id/magie` **à l'ouverture de l'onglet Magie, puis à chaque tour tant qu'il est ouvert et après une recherche** (par `lib/ui/atelierDeMagieApi.ts`), sans sondage. La fiche sans classe (V5-27), elle, arrive avec `/sheet` : aucune requête de plus.
+
 Le test échoue si un compte augmente. Une correction qui le fait baisser **abaisse le plafond dans le même commit**. Un nouveau cas vraiment nécessaire se justifie dans son commit et ici.
 
 ## 7. Le recâblage (V3.1-62, étape 3)

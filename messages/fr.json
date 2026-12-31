@@ -2175,6 +2175,7 @@
     "survol": "{face} : {nombre} fois"
   },
   "table": {
+    "niveaux": "Niveaux",
     "sauvegardes": "Sauvegardes et tests demandés",
     "niveauJoueursTitre": "Utiliser le niveau « Joueur·euses »",
     "niveauJoueursAide": "Coupé, la visibilité se résume à Public, MJ et Privé. Ce qui est déjà « Joueur·euses » le reste.",
@@ -3261,6 +3262,8 @@
     "bandeEpuisement": "Épuis.",
     "bandePvTitre": "{pv} points de vie sur {max}",
     "bandeNiveauCourt": "Niv. {niveau}",
+    "bandeNiveaux": "Niveaux",
+    "bandeNiveauxTitre": "Somme des niveaux : {somme}. Dernière journée de pratique : {heures} h sur {max}",
     "bandeXpTitre": "{xp} / {plafond} XP vers le niveau {niveau}",
     "bandeChargeTitre": "Charge : {porte} / {capacite} kg",
     "bandeChargeTitreEncombre": "Charge : {porte} / {capacite} kg — encombrement",
@@ -7753,5 +7756,23 @@
         "long_rest": "Le lien se noue pendant le prochain repos long."
       }
     }
+  },
+  "pratique": {
+    "titre": "Compétences",
+    "journee": "dernière journée : {heures} sur {max} h",
+    "rien": "Rien n'a encore été pratiqué. Une compétence entre ici dès ses premières heures.",
+    "versSuivant": "{faites} sur {total} vers le niveau {niveau}",
+    "jet": "Lancer {nom}",
+    "jetCourt": "Lancer",
+    "detail": "Détail de {nom}",
+    "dernieres": "Dernières heures",
+    "techniques": "Techniques",
+    "prochaine": "Au niveau {n} :",
+    "dormantes": "Jamais pratiquées ({n})",
+    "voisine": "{niveau}, prêté par {nom}",
+    "dons": "Dons et tares",
+    "sauvegarde": "Sauvegarde",
+    "regle": "Sa règle",
+    "somme": "Somme des niveaux, pour l'affichage seulement"
   }
 }
