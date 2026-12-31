@@ -38,7 +38,10 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Mesuré** sur dix graines d'Anteau, mille ans : aux crans `simple` et `rules`, histoires identiques à l'octet près, et au cran `peoples` tout le reste de l'histoire aussi. Quatorze langues naissent dans chaque histoire, une ou deux meurent ; de 21 à 26 langues vivantes pour 14 peuples. Quatre histoires sur dix ont au moins un livre de ruine dans une langue morte. Coût de la couche entière : 2,8 % du temps de l'histoire en moyenne sur les dix (cible 3 %), de 2,3 à 3,5 % selon la graine ; 7,8 à 9,1 ko au résumé (cible 10) ; ≈ 34 à 38 ko à l'instantané (≈ 9 ko compressé).
 
+Banc de partie (dix jours sur Anteau, deux mille ans, langues `peoples`, savoirs `alive`) : deux passages, mêmes faits montrés.
+
 **À savoir.**
 - Le temps est juste sous la cible en moyenne ; trois graines sur dix la passent (3,2, 3,2 et 3,5 %). La mesure bouge d'un quart de point d'un essai à l'autre.
 - À Anteau, la borne de deux naissances par siècle est atteinte à chaque siècle : la carte a une vingtaine de pays que la terre ne relie pas, et tous finissent par y avoir droit. Les plus peuplés passent d'abord, donc les derniers siècles font naître des langues d'une ou deux villes. Compter la mer comme un chemin n'y change presque rien (essayé sur quatre graines).
 - Les parlers de port naissent dans les tests, pas sur les dix graines : les pays coupés, plus peuplés, prennent les places.
+- Trouvé au banc, présent avant ce ticket : une guerre à douze États donnait un identifiant de plus de 200 caractères, et la partie ne se créait pas. Une seule borne (`zIdDeFait`) vaut maintenant partout où cet identifiant est cité.
