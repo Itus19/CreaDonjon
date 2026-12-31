@@ -5,7 +5,7 @@ import type { TimelineEntry } from "../../schemas/blocks/timeline";
 import { ageAdulte, especesDuMonde, facteurDeVie, VIE_DE_REFERENCE } from "../longevite";
 import { decisionDuFait, mobileDe, type Mobile } from "../mobiles";
 import { deriveSeed } from "../seed";
-import { ambitionDe, graineDuSiege, polesDe, siegeDuResume, type Ambition, type GenreDeSiege, type SiegeTenu } from "../sieges";
+import { ambitionDe, RAISONS, graineDuSiege, polesDe, siegeDuResume, type Ambition, type GenreDeSiege, type SiegeTenu } from "../sieges";
 import type { AbstractWorld } from "../world";
 import type { LigneHistoire } from "./histoire";
 import { DECISION_FR, lignesDuMobile, phraseDuCaractere } from "@/src/i18n/mobilesFr";
@@ -55,7 +55,9 @@ export function mobilesDeLaFigure(f: FigureDuResume, siege: SiegeTenu, { world, 
     const decision = eventId.split(":").length > 3 && eventId.startsWith("war_end:") ? null : decisionDuFait(eventId, f.role);
     if (decision === null) return [];
     const annee = Number(eventId.split(":")[1]);
-    return [{ eventId, annee, mobile: mobileDe({ graine: world.seed, eventId, annee, aujourdhui: resume.presentYear, decision, siege, ambition, facteurDeVie: facteurDeVie(espece) }) }];
+    // V4-268 : la raison que l'histoire a gardée, quand cette personne a vraiment décidé.
+    const notee = resume.decided?.find(([id]) => id === eventId)?.[1];
+    return [{ eventId, annee, mobile: mobileDe({ graine: world.seed, eventId, annee, aujourdhui: resume.presentYear, decision, siege, ambition, facteurDeVie: facteurDeVie(espece), ...(notee === undefined ? {} : { notee: RAISONS[notee]! }) }) }];
   });
 }
 

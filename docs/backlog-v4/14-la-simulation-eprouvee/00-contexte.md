@@ -103,7 +103,7 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-265](265-concevoir-le-present-qui-sort-de-l-histoire.md) | ☑ | Fable | sans | Concevoir un monde généré dont le présent sort de l'histoire |
 | [V4-266](266-le-present-sort-de-l-histoire.md) | ☑ | Opus | sans | Un monde généré vit son histoire sans convergence (lignes directrices : Fable) |
 | [V4-267](267-concevoir-les-personnes-qui-pesent.md) | ☑ | Fable | sans | Concevoir les personnes qui pèsent : quelques centaines de vies qui causent l'histoire |
-| [V4-268](268-les-personnes-qui-pesent.md) | ☐ | Opus | sans | Les personnes qui pèsent causent les événements de l'histoire (lignes directrices : Fable) |
+| [V4-268](268-les-personnes-qui-pesent.md) | ☑ | Opus | sans | Les personnes qui pèsent causent les événements de l'histoire (lignes directrices : Fable) |
 | [V4-269](269-concevoir-les-coutumes-a-la-maniere-de-dwarf-fortress.md) | ☑ | Fable | sans | Concevoir les coutumes visibles, au plus près de Dwarf Fortress |
 | [V4-270](270-les-coutumes-dans-la-simulation.md) | ☐ | Opus | sans | Les valeurs et les coutumes d'une société, dans la simulation (lignes directrices : Fable) |
 | [V4-271](271-les-coutumes-en-jeu.md) | ☑ | Opus | sans | Les coutumes se voient et se vivent en partie (lignes directrices : Fable) |

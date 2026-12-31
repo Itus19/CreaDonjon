@@ -1,6 +1,8 @@
 import { SeededRng } from "../dice/rng";
 import { deriveSeed } from "./seed";
-import type { Ambition, SiegeTenu } from "./sieges";
+import { RAISONS, type Ambition, type Raison, type SiegeTenu } from "./sieges";
+
+export { RAISONS, type Raison };
 
 /**
  * V4-362 (`specs/histoire-du-monde.md` §33.7) — pourquoi une personne a fait ce
@@ -13,9 +15,6 @@ import type { Ambition, SiegeTenu } from "./sieges";
 /** Ce que le fait demande à qui le décide. */
 export const DECISIONS = ["war", "conquest", "founding", "secession", "preaching", "banding"] as const;
 export type Decision = (typeof DECISIONS)[number];
-
-export const RAISONS = ["arms", "quiet", "order", "liberty", "gain", "honour", "self", "kin", "hold", "grow", "avenge", "faith"] as const;
-export type Raison = (typeof RAISONS)[number];
 
 /** La décision d'un fait (`idOf`) ; `null` : personne ne l'a décidé. */
 export function decisionDuFait(eventId: string, role: string): Decision | null {
@@ -47,7 +46,7 @@ const SENS: Record<Decision, Partial<Record<Raison, number>>> = {
   banding: { arms: 0.8, liberty: 0.9, gain: 1.2, self: 0.9, kin: 0.7, hold: 0.8, grow: 0.7 },
 };
 
-const DE_L_AMBITION: Record<Ambition, Raison> = { keep: "hold", expand: "grow", enrich: "gain", avenge: "avenge", convert: "faith" };
+export const DE_L_AMBITION: Record<Ambition, Raison> = { keep: "hold", expand: "grow", enrich: "gain", avenge: "avenge", convert: "faith" };
 /** L'ambition pèse comme un pôle très marqué. */
 const POIDS_DE_L_AMBITION = 0.7;
 
@@ -77,14 +76,15 @@ export interface Mobile {
 /** Deux générations : au-delà, plus personne n'a connu qui l'a vu. */
 export const DEUX_GENERATIONS = 60;
 
-/** Pourquoi cette personne a pris cette décision, en quatre versions, toujours les mêmes. */
-export function mobileDe(p: { graine: number; eventId: string; annee: number; aujourdhui: number; decision: Decision; siege: Pick<SiegeTenu, "poles" | "defaite">; ambition: Ambition; facteurDeVie?: number }): Mobile {
+/** Pourquoi cette personne a pris cette décision, en quatre versions, toujours les mêmes. `notee` (V4-268) : la raison que le journal a gardée, quand elle a vraiment décidé. */
+export function mobileDe(p: { graine: number; eventId: string; annee: number; aujourdhui: number; decision: Decision; siege: Pick<SiegeTenu, "poles" | "defaite">; ambition: Ambition; facteurDeVie?: number; notee?: Raison }): Mobile {
   const f = forces(p.siege.poles, p.ambition);
   const possibles = RAISONS.filter((r) => (SENS[p.decision][r] ?? 0) > 0 && (f[r] ?? 0) > 0 && (r !== "avenge" || p.siege.defaite !== null));
   // Une personne sans rien de marqué tient, tout simplement, à ce qu'elle a.
-  const raisons: readonly Raison[] = possibles.length > 0 ? possibles : ["hold"];
+  const deduites: readonly Raison[] = possibles.length > 0 ? possibles : ["hold"];
+  const raisons = p.notee === undefined || deduites.includes(p.notee) ? deduites : [...deduites, p.notee];
   const poids = (r: Raison) => (SENS[p.decision][r] ?? 0) * (f[r] ?? 0);
-  const vraie = [...raisons].sort((a, b) => poids(b) - poids(a) || RAISONS.indexOf(a) - RAISONS.indexOf(b))[0]!;
+  const vraie = p.notee ?? [...raisons].sort((a, b) => poids(b) - poids(a) || RAISONS.indexOf(a) - RAISONS.indexOf(b))[0]!;
   const parHonneur = [...raisons].sort((a, b) => HONORABLE.indexOf(a) - HONORABLE.indexOf(b));
   const rng = new SeededRng(deriveSeed(p.graine, "mobile", p.eventId));
   const ancien = p.aujourdhui - p.annee >= DEUX_GENERATIONS * (p.facteurDeVie ?? 1);

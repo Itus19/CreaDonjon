@@ -1,3 +1,4 @@
+import { garderRancune, quiPersecute } from "./decideurs";
 import { NB_AXES as NOMBRE_D_AXES } from "../../moeurs";
 import { CLES_DE_TRACES } from "../../reponses";
 import { FORMES_DE_MARQUE, MARQUES_MAX, type FormeDeMarque } from "../../violence";
@@ -177,6 +178,8 @@ function sacs(state: WorldSimState, year: number, graine: number, monde: MondeSi
     marquer(state, i, year, "sack", 0.6 + 2.5 * morts, preneur, -1);
     const sac: Extract<HistoryEvent, { kind: "violence" }> = { kind: "violence", year, form: "sack", siteId: monde.siteIds[i], stateId: chef.id, peopleId: null, deaths: Math.round(avant * morts), fled: Math.max(0, Math.round(avant * (1 - morts) - p.pop[i])), toSiteId: monde.siteIds[refuge] ?? null };
     if (vaincu >= 0) state.guerres.rancunes[vaincu].push({ contre: preneur, ville: i, poids: RANCUNE_DU_SAC, source: idOf(sac) });
+    // V4-268 : dans une capitale mise à sac, le trône a perdu des siens.
+    if (vaincu >= 0 && state.states[vaincu].capitales.some((c) => c[1] === monde.siteIds[i])) garderRancune(state, vaincu, preneur, year, idOf(sac));
     // La vieille rancune qui a pesé se dit aussi : c'est elle qui fait d'une prise un sac.
     emit(sac, { kind: "guerre", because: [guerre, ...(rancune >= 1 ? [rancunes[rancunes.length - 1].source] : [])] });
   }
@@ -205,11 +208,17 @@ function massacres(state: WorldSimState, year: number, graine: number, monde: Mo
     if (!accusation) continue;
     const massacre = FORMES_DE_MARQUE.indexOf("massacre");
     if (state.violences!.marques[i].some((m) => m[1] === massacre && year - m[0] < GENERATION)) continue;
-    if (tirage(graine, i, 10) >= chanceDuMassacre({ persecution, accusation, ouverture: moeursDe(state, i, AXE_OUVERTURE) })) continue;
+    const u = tirage(graine, i, 10);
+    const chance = chanceDuMassacre({ persecution, accusation, ouverture: moeursDe(state, i, AXE_OUVERTURE) });
+    if (u >= chance * (monde.personnes ? 2 : 1)) continue;
     // La minorité visée : la plus nombreuse après le premier peuple.
     const premier = premierPeuple(state, i);
     let visee = -1;
     for (let k = 0; k < K; k++) if (k !== premier && (visee < 0 || p.parts[i * K + k] > p.parts[i * K + visee])) visee = k;
+    // V4-268 : quelqu'un laisse faire, ou montre du doigt.
+    const maitre = state.politique.maitre[i];
+    const qui = quiPersecute(state, monde, maitre, maitre < 0 ? -1 : (t.indiceDe.get(state.states[maitre].capitales.at(-1)?.[1] ?? "") ?? -1), i, year, monde.peupleIds[visee] ?? null);
+    if (u >= chance * qui.facteur) continue;
     const part = visee < 0 ? 0 : p.parts[i * K + visee];
     if (part < MINORITE_MIN) continue;
     const tues = part * entre(MASSACRE_MORTS, tirage(graine, i, 11));
@@ -221,7 +230,7 @@ function massacres(state: WorldSimState, year: number, graine: number, monde: Mo
     const ban = interditVise(state, i, `people:${monde.peupleIds[visee]}`);
     emit(
       { ...(ban ? { ban } : {}), kind: "violence", year, form: "massacre", siteId: id, stateId: null, peopleId: monde.peupleIds[visee] ?? null, deaths: Math.round(avant * tues), fled: Math.max(0, Math.round(avant * (1 - tues) - p.pop[i])), toSiteId: monde.siteIds[refuge] ?? null },
-      { kind: "peur", because: [idOf(e)] },
+      { kind: "peur", because: [idOf(e)], ...qui.signer() },
     );
   }
 }
@@ -242,7 +251,8 @@ function purge(state: WorldSimState, year: number, graine: number, monde: MondeS
   if (i < 0 || !state.sites[i].founded || state.politique.maitre[i] !== x) return;
   const forme = FORMES_DE_MARQUE.indexOf("purge");
   if (state.violences!.marques[i].some((m) => m[1] === forme && year - m[0] < GENERATION)) return;
-  if (tirage(graine, i, 20) >= chanceDeLaPurge({ pouvoirSansPartage: traceVive(state, i, "strong_rule", year), liberte: moeursDe(state, i, AXE_LIBERTE) })) return;
+  const qui = quiPersecute(state, monde, x, i, i, year);
+  if (tirage(graine, i, 20) >= chanceDeLaPurge({ pouvoirSansPartage: traceVive(state, i, "strong_rule", year), liberte: moeursDe(state, i, AXE_LIBERTE) }) * qui.facteur) return;
   faites.add(x);
   const morts = entre(PURGE_MORTS, tirage(graine, i, 21));
   const avant = state.population.pop[i];
@@ -250,7 +260,7 @@ function purge(state: WorldSimState, year: number, graine: number, monde: MondeS
   state.economie.richesse[i] *= 1 - PURGE_RICHESSE;
   marquer(state, i, year, "purge", 0.5, x, -1);
   const ban = interditVise(state, i, "dissent:power");
-  emit({ ...(ban ? { ban } : {}), kind: "violence", year, form: "purge", siteId: monde.siteIds[i], stateId: s.id, peopleId: null, deaths: Math.round(avant * morts), fled: 0, toSiteId: null }, { kind: "pouvoir", because: [idOf(e)] });
+  emit({ ...(ban ? { ban } : {}), kind: "violence", year, form: "purge", siteId: monde.siteIds[i], stateId: s.id, peopleId: null, deaths: Math.round(avant * morts), fled: 0, toSiteId: null }, { kind: "pouvoir", because: [idOf(e)], ...qui.signer() });
 }
 
 export function stepViolences(state: WorldSimState, year: number, graine: number, monde: MondeSim, murailles: Uint8Array, t: TravailViolences, journal: readonly SimEvent[], emit: Emit): void {

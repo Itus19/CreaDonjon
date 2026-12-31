@@ -1,3 +1,4 @@
+import type { Decideur } from "../../sieges";
 import type { FamilleNegociee, Paiement } from "../../approvisionnement";
 import { ROUTES_OUVERTES, type FinDePacte, type GenreDePacte } from "../../pactes";
 import type { HistorySummary } from "../../../schemas/blocks/historySummary";
@@ -127,7 +128,7 @@ export function signer(state: WorldSimState, p: Omit<PacteSim, "id" | "depuis" |
  * moins de deux membres, il n'y a plus de pacte. Rend l'identifiant de
  * l'événement, que la rancune de qui a été laissé seul cite.
  */
-export function rompre(state: WorldSimState, p: PacteSim, par: number | null, raison: FinDePacte, year: number, because: readonly string[], emit: Emit, lien?: string[]): string {
+export function rompre(state: WorldSimState, p: PacteSim, par: number | null, raison: FinDePacte, year: number, because: readonly string[], emit: Emit, lien?: string[], signature: { par?: Decideur } = {}): string {
   const pactes = state.diplomatie!.pactes;
   const avant = ids(state, p.membres);
   const sort = par === null ? null : state.states[par]!.id;
@@ -137,7 +138,7 @@ export function rompre(state: WorldSimState, p: PacteSim, par: number | null, ra
   if (parjure !== null) state.diplomatie!.parjures = [...state.diplomatie!.parjures.filter((x) => x[0] !== parjure), [parjure, year]];
   const fini = par === null || p.membres.length < 2;
   if (fini) pactes.splice(pactes.indexOf(p), 1);
-  emit({ kind: "pact_broken", year, since: p.depuis, pact: p.genre, stateIds: avant, againstId: idDe(state, p.contre), reason: raison, byStateId: sort, ended: fini, ...(p.convoi ? { family: p.convoi.famille } : {}), ...(lien ? { siteIds: lien } : {}) }, { kind: "pacte", because: [p.id, ...because] });
+  emit({ kind: "pact_broken", year, since: p.depuis, pact: p.genre, stateIds: avant, againstId: idDe(state, p.contre), reason: raison, byStateId: sort, ended: fini, ...(p.convoi ? { family: p.convoi.famille } : {}), ...(lien ? { siteIds: lien } : {}) }, { kind: "pacte", because: [p.id, ...because], ...signature });
   return eventId("pact_broken", year, nomDuPacte(p.genre, avant, p.convoi?.famille));
 }
 

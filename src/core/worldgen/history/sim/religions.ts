@@ -1,3 +1,4 @@
+import { quiPreche } from "./decideurs";
 import type { AbstractWorld } from "../../world";
 import { CLES_D_ECARTS, ECARTS, MOTIFS_DE_COURANT, nommerLeCourant, tirerLesEcarts, type EcartDef, type MotifDeCourant } from "../../courants";
 import { MORES_AXES, NB_AXES, type MoresAxis } from "../../moeurs";
@@ -698,17 +699,21 @@ function naissances(state: WorldSimState, year: number, graine: number, monde: M
     if (r.ids.length >= C - 1) return;
     const famille = r.racine[o.religion];
     const u = tirage(graine, o.cle, 0);
+    if (nees.has(famille) || u >= o.chance * DIVISION_MAX * (monde.personnes ? 2 : 1)) continue;
+    const id = `${r.ids[famille]}~${year}~${monde.siteIds[o.centre]}`;
+    // V4-268 : qui prêche divise d'autant plus que tout l'oppose à qui règne.
+    const maitre = state.politique.maitre[o.centre] ?? -1;
+    const qui = quiPreche(state, monde, id, o.centre, maitre, maitre < 0 ? -1 : capitaleDe(state, t, maitre), year);
     // Le compte des fidèles coûte : il ne se fait que pour une occasion qui a une chance.
-    if (nees.has(famille) || u >= o.chance * DIVISION_MAX) continue;
+    if (u >= o.chance * DIVISION_MAX * qui.facteur) continue;
     mesure ??= mesurerLesFamilles(state);
-    if (u >= o.chance * chanceDeDivision(mesure.familles[famille])) continue;
+    if (u >= o.chance * chanceDeDivision(mesure.familles[famille]) * qui.facteur) continue;
     const villes = [...new Set([o.centre, ...o.villes()])].filter((i) => r.parts[i * C + o.religion] > 0);
     if (villes.reduce((s, i) => s + r.parts[i * C + o.religion] * o.part * state.population.pop[i], 0) < FIDELES_AU_DEPART * mesure.total) continue;
     nees.add(famille);
     const b = r.ids.length;
     const m = state.moeurs?.villes;
     const penchant = (axe: MoresAxis) => m?.[o.centre * NB_AXES + MORES_AXES.indexOf(axe)] ?? 0;
-    const id = `${r.ids[famille]}~${year}~${monde.siteIds[o.centre]}`;
     const nomDuCentre = t.nomDe.get(monde.siteIds[o.centre]) ?? monde.siteIds[o.centre];
     r.ids.push(id);
     r.noms.push(nommerLeCourant(o.motif, nomDuCentre, penchant("novelty") >= 0, new Set(r.noms)));
@@ -724,11 +729,10 @@ function naissances(state: WorldSimState, year: number, graine: number, monde: M
       r.parts[i * C + b] += pris;
       r.parts[i * C + o.religion] -= pris;
     }
-    const maitre = state.politique.maitre[o.centre] ?? -1;
     const chef = o.motif === "chute" ? o.cle - 100_000_000 : maitre;
     emit(
       { kind: "schism", year, religionId: id, name: r.noms[b], parentId: r.ids[o.religion], parentName: r.noms[o.religion], motive: o.motif, ways: r.ecarts[b].map((x) => CLES_D_ECARTS[x]), stateId: state.states[chef]?.id ?? null, siteIds: villes.slice(0, 20).map((i) => monde.siteIds[i]) },
-      o.cause,
+      { ...o.cause, ...qui.signer() },
     );
   }
 }

@@ -97,6 +97,8 @@ export const zSimSnapshot = z.object({
       foyers: z.record(z.string(), z.unknown()).optional(),
       /** V4-279 — absents d'un instantané écrit avant, et d'un monde au réglage simple : aucun pacte ne tient encore. */
       diplomatie: z.record(z.string(), z.unknown()).optional(),
+      /** V4-268 : les rancunes des trônes ; absentes quand les personnes ne décident pas. */
+      personnes: z.object({ rancunes: z.array(z.tuple([z.number().int(), z.number().int(), z.number().int(), z.number().int(), z.string()])) }).optional(),
       /** V4-338 — absents d'un instantané écrit avant, et d'un monde au réglage simple : les interdits se relisent dans les dix ans. */
       envers: z.record(z.string(), z.unknown()).optional(),
       /** V4-341 — absentes d'un instantané écrit avant, et d'un monde au réglage simple : chaque État refait son budget à l'année suivante. */

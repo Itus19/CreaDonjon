@@ -1,3 +1,5 @@
+import type { Decideur } from "../../sieges";
+import { enVeutA, garderRancune, oublierLesRancunes, quiPretend, quiRegne } from "./decideurs";
 import { CORPS_MAX } from "../../corps";
 import { regimeDepuisRangs } from "../../regimeAxes";
 import type { CranDeParente } from "../../parente";
@@ -133,10 +135,10 @@ function causeDuTrouble(state: WorldSimState, e: number, x: NonNullable<TroneSim
   return x.genre === 0 ? { kind: "heritier_enfant", because } : { kind: CAUSE[RAISONS_DE_CRISE[x.raison]], because };
 }
 
-function ouvrirLeTrouble(state: WorldSimState, e: number, year: number, trone: TroneSim, trouble: NonNullable<TroneSim["trouble"]>, newLaw: LoiDeSuccession | null, o: OutilsDuTrone): void {
+function ouvrirLeTrouble(state: WorldSimState, e: number, year: number, trone: TroneSim, trouble: NonNullable<TroneSim["trouble"]>, newLaw: LoiDeSuccession | null, o: OutilsDuTrone, signature: { par?: Decideur } = {}): void {
   trone.trouble = trouble;
   const event = evenementDuTrouble(state, e, trone, trouble.jusqua < state.presentYear ? trouble.jusqua : null);
-  o.emit({ ...event, newLaw }, causeDuTrouble(state, e, trouble));
+  o.emit({ ...event, newLaw }, { ...causeDuTrouble(state, e, trouble), ...signature });
 }
 
 /**
@@ -207,13 +209,14 @@ function unir(state: WorldSimState, e: number, year: number, trone: TroneSim, o:
 /** Une succession sans histoire : la famille se lie parfois à une maison voisine et amie. */
 function marier(state: WorldSimState, e: number, year: number, trone: TroneSim, o: OutilsDuTrone): void {
   // V4-49 : là où l'on arrange les unions, la famille cherche plus volontiers une alliance.
-  if (tirage(o.graine, e, 907) >= MARIAGE * facteurDesAlliances(intimeDe(state, o.politique.capitale[e], AXE_CHOIX))) return;
+  const qui = quiRegne(state, o.monde, "marry", e, o.politique.capitale[e], year);
+  if (tirage(o.graine, e, 907) >= MARIAGE * facteurDesAlliances(intimeDe(state, o.politique.capitale[e], AXE_CHOIX)) * qui.facteur) return;
   const S = state.states.length;
   const relation = state.politique.relation;
   let b = -1;
   let mieux = 0;
   for (let x = 0; x < S; x++) {
-    if (x === e || !state.states[x].founded || o.politique.voisin[e * S + x] !== 1 || relation[e][x] < MARIAGE_RELATION) continue;
+    if (x === e || !state.states[x].founded || o.politique.voisin[e * S + x] !== 1 || relation[e][x] < MARIAGE_RELATION || enVeutA(state, e, x)) continue;
     const note = relation[e][x] * (0.5 + tirage(o.graine, e, 1_000 + x));
     if (note > mieux) {
       mieux = note;
@@ -221,6 +224,8 @@ function marier(state: WorldSimState, e: number, year: number, trone: TroneSim, 
     }
   }
   if (b < 0) return;
+  // V4-268 : une maison qui en veut à l'autre refuse, et l'offense se garde.
+  if (enVeutA(state, b, e)) return garderRancune(state, e, b, year, finDuRegne(state, e, year));
   const autre = troneDe(state, b, o.graine, o.politique, o.loi, o.filiation);
   // Deux règnes finis la même année : une maison ne se lie qu'une fois l'an, sinon la frise dirait deux fois le même mariage.
   if (trone.mariage?.annee === year || autre.mariage?.annee === year) return;
@@ -228,7 +233,7 @@ function marier(state: WorldSimState, e: number, year: number, trone: TroneSim, 
   autre.mariage = { etat: e, annee: year };
   relation[e][b] = relation[b][e] = Math.min(1, relation[e][b] + MARIAGE_AMITIE);
   const [x, y] = [e, b].sort((p, q) => (state.states[p].id < state.states[q].id ? -1 : 1));
-  o.emit({ kind: "succession", year, endYear: null, stateId: state.states[x].id, otherStateId: state.states[y].id, outcome: "marriage", law: LOIS_DE_SUCCESSION[trone.loi], newLaw: null, reason: null, siteIds: [] }, { kind: "avenement", because: [finDuRegne(state, e, year)] });
+  o.emit({ kind: "succession", year, endYear: null, stateId: state.states[x].id, otherStateId: state.states[y].id, outcome: "marriage", law: LOIS_DE_SUCCESSION[trone.loi], newLaw: null, reason: null, siteIds: [] }, { kind: "avenement", because: [finDuRegne(state, e, year)], ...qui.signer() });
 }
 
 /** V4-277 (`specs/societes.md` §2.4) — ses crises de succession sont une fois et demie plus fréquentes. */
@@ -245,6 +250,8 @@ export function succeder(state: WorldSimState, e: number, year: number, o: Outil
   const regime = rangs ? regimeDepuisRangs(rangs) : null;
   const fragile = (1.6 - state.states[e].stabilite) * (regime?.lawmaker === "one" && regime.powers === "one" ? UNE_MAIN_SEULE : 1);
 
+  // V4-268 : qui dispute le trône fait la crise plus ou moins probable.
+  const pretend = quiPretend(state, o.monde, e, o.politique.capitale[e], year);
   const crise = (raison: RaisonDeCrise): void => {
     let newLaw: LoiDeSuccession | null = null;
     if (o.loi === undefined && u(908) < LOI_CHANGEE) {
@@ -254,7 +261,9 @@ export function succeder(state: WorldSimState, e: number, year: number, o: Outil
     }
     state.states[e].stabilite = Math.max(0, state.states[e].stabilite - SECOUSSE);
     state.states[e].causeStabilite = "succession";
-    ouvrirLeTrouble(state, e, year, trone, { genre: 1, depuis: year, jusqua: year + 1 + Math.floor(u(910) * CRISE_ANNEES), raison: RAISONS_DE_CRISE.indexOf(raison), regne: state.states[e].reignOrdinal - 1 }, newLaw, o);
+    ouvrirLeTrouble(state, e, year, trone, { genre: 1, depuis: year, jusqua: year + 1 + Math.floor(u(910) * CRISE_ANNEES), raison: RAISONS_DE_CRISE.indexOf(raison), regne: state.states[e].reignOrdinal - 1 }, newLaw, o, pretend.signer());
+    // V4-268 : la maison qui prend un trône disputé ne porte pas les rancunes de l'autre.
+    oublierLesRancunes(state, e);
     if (newLaw !== null) trone.loi = LOIS_DE_SUCCESSION.indexOf(newLaw);
   };
 
@@ -267,18 +276,18 @@ export function succeder(state: WorldSimState, e: number, year: number, o: Outil
   // Un pouvoir qui ne tenait qu'à une personne ne lui survit jamais sans crise.
   if (regime?.legitimacy_source === "person") return crise(loi === "election" ? "disputed_vote" : loi === "designation" ? "disputed_choice" : "rival_heirs");
   if (loi === "election" || loi === "designation") {
-    if (u(902) < CRISE[loi] * fragile) return crise(loi === "election" ? "disputed_vote" : "disputed_choice");
+    if (u(902) < CRISE[loi] * fragile * pretend.facteur) return crise(loi === "election" ? "disputed_vote" : "disputed_choice");
     return marier(state, e, year, trone, o);
   }
   if (u(903) < (ELIGIBLES[trone.eligibles] === "all" ? SANS_HERITIER : SANS_HERITIER_FERME)) {
     if (unir(state, e, year, trone, o)) return;
-    if (u(904) < CRISE_SANS_HERITIER * fragile) return crise("no_heir");
+    if (u(904) < CRISE_SANS_HERITIER * fragile * pretend.facteur) return crise("no_heir");
     return;
   }
   if (loi === "partition" && u(905) < PLUSIEURS) {
     if (u(911) < DIVISION && partager(state, e, year, trone, o)) return;
-    if (u(902) < CRISE.partition * fragile) return crise("rival_heirs");
-  } else if (loi === "primogeniture" && u(902) < CRISE.primogeniture * fragile) return crise("rival_heirs");
+    if (u(902) < CRISE.partition * fragile * pretend.facteur) return crise("rival_heirs");
+  } else if (loi === "primogeniture" && u(902) < CRISE.primogeniture * fragile * pretend.facteur) return crise("rival_heirs");
   if (u(912) < ENFANT) {
     return ouvrirLeTrouble(state, e, year, trone, { genre: 0, depuis: year, jusqua: year + REGENCE_MIN + Math.floor(u(913) * REGENCE_ECART), raison: -1, regne: state.states[e].reignOrdinal - 1 }, null, o);
   }

@@ -4,6 +4,7 @@ import type { HistoryEvent } from "../simulate";
 import type { Entree } from "./servitude";
 import type { FinDInstitution, OrigineDInstitution } from "../../societe";
 import type { GenreDeFait } from "./faits";
+import type { Decideur } from "../../sieges";
 
 /**
  * V3.2-186 — Le journal de la simulation : chaque événement daté, avec son
@@ -11,7 +12,12 @@ import type { GenreDeFait } from "./faits";
  * le moteur la connaît, sa cause structurée. La cause est un fait, jamais une
  * phrase : l'explication rédigée viendra après coup (spec §3, principe 2).
  */
-export type Cause =
+export type Cause = CauseDuFait & {
+  /** V4-268 — qui l'a décidé, au réglage `personnes` « décident ». Une raison vraie : réservée au MJ (règle 5). */
+  par?: Decideur;
+};
+
+type CauseDuFait =
   | { kind: "voisinage" }
   /**
    * V3.2-187 (spec §12.5) — ce qui a affamé une région : le terme de perte le

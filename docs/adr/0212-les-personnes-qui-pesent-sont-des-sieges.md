@@ -31,6 +31,13 @@ L'auteur propose de mêler C et A selon le temps, et c'est désormais la recomma
 9. **Le présent**, pour soixante personnes au plus près du personnage, passe à un vrai choix calculé à la saison, avec un fil de vie (V4-364). Leurs décisions s'écrivent comme des faits qui pèsent : toujours aucune couche.
 10. Un **banc court** (dix années jouées) garde ce présent décidé ; le réglage `personnes` gagne le cran `vivent`.
 
+## Précisions du code (V4-268, 31 décembre)
+
+11. **Le facteur est une puissance de deux d'une somme de termes centrés** (le pôle, l'ambition moins ce qu'on attendait d'elle, la rancune moins sa part), dont les poids font 1 au plus : il reste entre 0,5 et 2 sans écrêtage, qui aurait faussé la moyenne.
+12. **La personne se lit dans la cause du fait** (`Cause.par`), pas dans l'événement : la chronique que l'on montre ne la porte jamais.
+13. **Une décision par personne et par an** : qui a déjà décidé laisse la place (le commandement pour la guerre, la grande maison puis la première tête de l'institution pour une fondation). Le taux n'est donc pas rogné.
+14. **Un axe de régime qui bouge n'est pas signé** : des faits le déplacent, personne ne le décide. Une loi arrachée par un groupe non plus.
+
 ## Conséquences
 
 - Au cran `decident`, les histoires changent ; les fourchettes du banc doivent tenir sans retouche.
