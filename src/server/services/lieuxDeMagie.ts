@@ -7,14 +7,16 @@ import { normalizeForMatching } from "@/src/core/linker/normalize";
 import { lecteurDeCompetences, type CatalogueDeCompetences } from "@/src/core/rules/competences";
 import { lecteurSurPlace, lieuDeMagie, type LieuDeMagie } from "@/src/core/rules/lieuxDeMagie";
 import { puitsInterieur } from "@/src/core/rules/magie";
+import { plusDHeures } from "@/src/core/rules/pratique";
 import type { SceneState } from "@/src/core/rules/scene";
 import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import { marchesDe } from "@/src/server/services/marche";
-import { contreeDeLaScene } from "@/src/server/services/contree";
+import { contreeDeLaScene } from "@/src/server/services/contreeDeLaScene";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { listerCompagnons } from "@/src/server/services/soloCompagnons";
+import { heuresDuPnj } from "@/src/server/services/viesDesPnj";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -70,8 +72,8 @@ export async function aidesDuRituel(supabase: TypedClient, ctx: CharacterActionC
   const nommes = compagnons.filter((c) => normalizeForMatching(c.nom).split(/\s+/).some((mot) => mot.length > 2 && new RegExp(`(?:^|[^a-z0-9])${mot.replace(/[^a-z0-9]/g, "")}(?:[^a-z0-9]|$)`).test(phrase)));
   const aides = await Promise.all(
     (nommes.length > 0 ? nommes : compagnons).map(async (c): Promise<AideAuRituel | null> => {
-      const etat = await getEntityRuntimeState(supabase, c.id, p.campaignId);
-      const r = reserveDApresLesHeures(catalogue, etat.practice?.hours ?? {});
+      const [siennes, etat] = await Promise.all([heuresDuPnj(supabase, c.id), getEntityRuntimeState(supabase, c.id, p.campaignId)]);
+      const r = reserveDApresLesHeures(catalogue, plusDHeures(siennes, etat.practice?.hours));
       if (!r) return null;
       const depenses = etat.resources[r.key] ?? 0;
       return { entityId: c.id, nom: c.nom, key: r.key, reste: Math.max(0, r.max - depenses), depenses };

@@ -69,7 +69,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-34](backlog-v5/04-les-regles-sans-classes/34-la-foi-la-ferveur-et-la-faveur.md) | ☐ | Opus | sans | La foi : Ferveur, Faveur, prières, faute et pénitence | V4-446 |
 | [V5-35](backlog-v5/04-les-regles-sans-classes/35-le-pacte-avec-une-puissance.md) | ☐ | Opus | sans | Le pacte avec une puissance, et sa dette | V4-447 |
 | [V5-36](backlog-v5/04-les-regles-sans-classes/36-lieux-de-magie-et-rituels.md) | ☑ | Opus | sans | Les lieux de magie et le rituel à plusieurs | V4-448 |
-| [V5-37](backlog-v5/04-les-regles-sans-classes/37-les-reglages-de-la-magie-et-de-la-naissance.md) | ☐ | Opus | sans | Les réglages des règles sans classes, au registre du début de partie | V4-449 |
+| [V5-37](backlog-v5/04-les-regles-sans-classes/37-les-reglages-de-la-magie-et-de-la-naissance.md) | ☑ | Opus | sans | Les réglages des règles sans classes, au registre du début de partie | V4-449 |
 | [V5-38](backlog-v5/04-les-regles-sans-classes/38-les-recettes-naissent-de-l-histoire.md) | ☐ | Opus | sans | Les recettes naissent de l'histoire du monde | V4-450 |
 | [V5-39](backlog-v5/04-les-regles-sans-classes/39-les-sorts-du-ruleset-en-recettes.md) | ☑ | Opus | sans | Les sorts du ruleset deviennent des recettes | V4-451 |
 | [V5-40](backlog-v5/04-les-regles-sans-classes/40-les-poignees-de-l-esprit-et-du-ciel.md) | ☐ | Opus | sans | Briques nouvelles : lire les pensées, effacer un souvenir, voir à travers, commander au ciel | V4-452 |
@@ -79,7 +79,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-44](backlog-v5/04-les-regles-sans-classes/44-gabarits-et-traits-d-elite.md) | ☑ | Opus | sans | Fabriquer des créatures : gabarits, traits d'élite, assembleur | V4-456 |
 | [V5-45](backlog-v5/04-les-regles-sans-classes/45-les-creatures-uniques.md) | ☐ | Opus | sans | Les créatures uniques : une grammaire de corps | V4-457 |
 | [V5-46](backlog-v5/04-les-regles-sans-classes/46-les-creatures-vivent-dans-le-monde.md) | ☐ | Opus | sans | Les créatures apprennent, naissent quelque part et se découvrent | V4-458 |
-| [V5-47](backlog-v5/04-les-regles-sans-classes/47-les-pnj-sans-classe.md) | ☐ | Opus | sans | Les PNJ dans les règles sans classes | V4-459 |
+| [V5-47](backlog-v5/04-les-regles-sans-classes/47-les-pnj-sans-classe.md) | ☑ | Opus | sans | Les PNJ dans les règles sans classes | V4-459 |
 | [V5-48](backlog-v5/04-les-regles-sans-classes/48-les-langues-en-competences.md) | ☑ | Opus | sans | Les langues comme compétences | V4-460 |
 | [V5-49](backlog-v5/04-les-regles-sans-classes/49-l-entretien-des-esquisses-de-fiches.md) | ☐ | Fable | sans | Montrer les fiches du ruleset à l'auteur, famille par famille | V4-461 |
 | [V5-50](backlog-v5/04-les-regles-sans-classes/50-le-solo-joue-les-regles-sans-classes.md) | ☐ | Opus | sans | Une partie solo entière avec les règles sans classes | V4-462 |

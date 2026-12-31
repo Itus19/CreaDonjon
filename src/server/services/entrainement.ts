@@ -6,7 +6,7 @@ import { prixDeLaLecon } from "@/src/core/rules/etudes";
 import { SEUIL_D_HOSTILITE } from "@/src/core/rules/gages";
 import { langueNommee, niveauDansLaLangue, pageDesLangues } from "@/src/core/rules/langues";
 import { languesDuPresent } from "@/src/core/rules/languesDUnePersonne";
-import { cleDeLangue, HEURES_PAR_JOUR, langueDeLaCle, niveauDe, type PratiqueGardee, type SourceDHeures } from "@/src/core/rules/pratique";
+import { cleDeLangue, HEURES_PAR_JOUR, langueDeLaCle, niveauDe, plusDHeures, type PratiqueGardee, type SourceDHeures } from "@/src/core/rules/pratique";
 import { SEUIL_D_AMITIE } from "@/src/core/rules/releve";
 import type { SceneState } from "@/src/core/rules/scene";
 import { villeDeLaScene } from "@/src/core/rules/sceneLife";
@@ -32,6 +32,7 @@ import { bouger, lireLaBourse } from "@/src/server/services/maisonDuPersonnage";
 import { apprentissageDe } from "@/src/server/services/pratique";
 import { dire } from "@/src/server/services/recueilDesFaits";
 import { applyRuntimeStateChange } from "@/src/server/services/runtimeState";
+import { heuresDuPnj } from "@/src/server/services/viesDesPnj";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -70,8 +71,11 @@ async function aupresDe(supabase: TypedClient, p: Params, qui: { id: string; nom
   return typeof accord === "string" ? accord : { source: { kind: "teacher", level }, avec: { sorte: "personne", nom: qui.nom }, prixCp: accord.prixCp };
 }
 
-/** Les heures de pratique de quelqu'un d'autre. */
-const heuresDe = async (supabase: TypedClient, p: Params, id: string): Promise<Readonly<Record<string, number>>> => zRuntimeState.safeParse((await getRuntimeState(supabase, id, p.campaignId))?.state).data?.practice?.hours ?? {};
+/** Les heures de pratique de quelqu'un d'autre : un PNJ les garde dans sa fiche (V5-47) ; un personnage, dans son état de jeu. */
+async function heuresDe(supabase: TypedClient, p: Params, id: string): Promise<Readonly<Record<string, number>>> {
+  const [siennes, etat] = await Promise.all([heuresDuPnj(supabase, id), getRuntimeState(supabase, id, p.campaignId)]);
+  return plusDHeures(siennes, zRuntimeState.safeParse(etat?.state).data?.practice?.hours);
+}
 
 /** Cette personne veut-elle bien enseigner, et à quel prix par jour ? Un texte : elle refuse. */
 async function accordDe(supabase: TypedClient, p: Params, qui: { id: string; nom: string }): Promise<{ prixCp: number } | string> {

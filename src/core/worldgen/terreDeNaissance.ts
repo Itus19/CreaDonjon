@@ -115,7 +115,7 @@ const SANS_CELA: Readonly<Record<BesoinDOrigine, string>> = {
 };
 
 /** Une clé de métier est un nom affiché (« bûcheron·ne ») : on le lit par son début. */
-const estLeMetier = (cle: string, debut: string): boolean => normalizeForMatching(cle).startsWith(normalizeForMatching(debut));
+export const estLeMetier = (cle: string, debut: string): boolean => normalizeForMatching(cle).startsWith(normalizeForMatching(debut));
 
 /** Pourquoi cette origine n'existe pas ici, en mots ; `null` : on peut y grandir ainsi. Sans lieu (`null`), la table décide. */
 export function refusDeLOrigine(o: Pick<OriginBlockData, "needs" | "trades">, terre: TerreDeNaissance | null): string | null {

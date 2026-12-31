@@ -322,4 +322,11 @@ describe("les sources des domaines (V4-416)", () => {
     expect(zCampaignTableSettings.safeParse({ sources: { longevite: "regles" } }).success).toBe(false);
     expect(parseTableSettings({ sources: { magie: "ailleurs" } }).sources).toBeNull();
   });
+  it("V5-37 : ce que fixe la naissance se lit, reste, et ne s'écrit jamais en jeu", () => {
+    const partie = parseTableSettings({ birth: { channeling: "reserved", gift_budget: 5, starting_hours: 4_000 } });
+    expect(partie.birth).toEqual({ channeling: "reserved", gift_budget: 5, starting_hours: 4_000 });
+    expect(mergeTableSettings(partie, { solo_permadeath: true }).birth).toEqual(partie.birth);
+    expect(zCampaignTableSettings.safeParse({ birth: { channeling: "common" } }).success).toBe(false);
+    expect(parseTableSettings({ birth: { channeling: "tous" } }).birth).toEqual(DEFAULT_TABLE_SETTINGS.birth);
+  });
 });

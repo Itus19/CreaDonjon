@@ -18,6 +18,6 @@ L'option 2. L'état de jeu est déjà lu à chaque jet, déjà propre à une par
 ## Conséquences
 
 - Aucune migration, aucune lecture de plus. Une écriture par jet qui crédite des heures, groupée avec le tour en solo.
-- Chercher « qui a tant d'heures en Haches » dans tout un monde demanderait une table ; rien n'en a besoin. Les PNJ (V5-47) tirent leurs niveaux d'agrégats, ils ne gardent pas d'heures.
+- Chercher « qui a tant d'heures en Haches » dans tout un monde demanderait une table ; rien n'en a besoin. Les PNJ gardent les leurs dans leur fiche (ADR 0226).
 - Une technique cite l'aptitude du ruleset et le niveau de classe que ses formules lisent (`skill:<clé>@<niveau>`), pour que l'exécuteur d'effets ne change pas.
 - Les six caractéristiques restent dans la fiche dérivée comme l'ombre des quatre compétences de fond : tout ce qui lit une caractéristique marche sans être réécrit.

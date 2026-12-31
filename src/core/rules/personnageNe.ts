@@ -3,12 +3,12 @@ import type { CharacterBlockData } from "../schemas/blocks/character";
 import type { InventoryBlockData, InventoryItem } from "../schemas/blocks/inventory";
 import { givenName, houseName } from "../worldgen/history/lineages";
 import { splitCp } from "./currency";
-import { refusDesDons, type DonPorte } from "./dons";
+import { BUDGET_DE_DONS, refusDesDons, type DonPorte } from "./dons";
 import type { Foyer } from "./foyers";
 import { choixDeLOrigine, heuresDeDepart, naitre, partageDesHeures, type JeuDeNaissance, type Naissance, type Ne } from "./naitre";
 import { graineDuTirage, type GenreTire } from "./personnageTire";
 import { niveauDe } from "./pratique";
-import { NAISSANCE_PAR_DEFAUT, type ReglagesDeNaissance } from "./reglagesDeNaissance";
+import { donPourCanaliser, jeuDansCeMonde, NAISSANCE_PAR_DEFAUT, type ReglagesDeNaissance } from "./reglagesDeNaissance";
 import { SERVICES_SRD } from "./servicesSrd";
 
 /**
@@ -64,7 +64,7 @@ function melange<T>(rng: SeededRng, l: readonly T[]): T[] {
   return r;
 }
 
-function foyerTire(rng: SeededRng, eleve: readonly ("institution" | "none")[]): Foyer {
+export function foyerTire(rng: SeededRng, eleve: readonly ("institution" | "none")[]): Foyer {
   // Qui n'a eu personne : c'est toute cette origine.
   if (eleve.includes("none")) return "none";
   const parmi = eleve.includes("institution") ? [...FOYERS_COURANTS, ["institution", 3] as const] : FOYERS_COURANTS;
@@ -74,7 +74,7 @@ function foyerTire(rng: SeededRng, eleve: readonly ("institution" | "none")[]): 
 }
 
 /** Un don ou deux que le budget permet, avec parfois la tare qui les paie ; jamais un don de lignée, que rien ici ne prouve. */
-function donsTires(rng: SeededRng, jeu: JeuDeNaissance, recus: readonly DonPorte[], budget: number): DonPorte[] {
+export function donsTires(rng: SeededRng, jeu: JeuDeNaissance, recus: readonly DonPorte[], budget: number = BUDGET_DE_DONS): DonPorte[] {
   const nomme = (key: string): DonPorte => {
     const choix = jeu.dons.find((d) => d.key === key)?.choose;
     const permises = choix ? jeu.competences.filter((c) => choix.among?.includes(c.family) ?? true) : [];
@@ -96,10 +96,15 @@ function donsTires(rng: SeededRng, jeu: JeuDeNaissance, recus: readonly DonPorte
   return refusDesDons(jeu.dons, jeu.competences, { choisis, recus, budget }).length > 0 ? [] : choisis;
 }
 
+const coutDe = (jeu: JeuDeNaissance, dons: readonly DonPorte[]): number => dons.reduce((n, p) => n + (jeu.dons.find((d) => d.key === p.key)?.cost ?? 0), 0);
+
 /** Tire la personne d'une origine ; `null` si ces règles ne la connaissent pas. */
-export function tirerNaissance(jeu: JeuDeNaissance, especes: readonly EspeceANaitre[], graine: number, origineKey: string, compteur: number, reglages: ReglagesDeNaissance = NAISSANCE_PAR_DEFAUT): PersonnageNe | null {
+export function tirerNaissance(regles: JeuDeNaissance, especes: readonly EspeceANaitre[], graine: number, origineKey: string, compteur: number, reglages: ReglagesDeNaissance = NAISSANCE_PAR_DEFAUT): PersonnageNe | null {
+  // V5-37 : là où la magie est réservée, on n'a grandi dans une école de magie qu'avec le don qu'il faut.
+  const jeu = jeuDansCeMonde(regles, reglages.channeling);
   const origine = jeu.origines.find((o) => o.key === origineKey);
   if (!origine) return null;
+  const doue = origine.needs?.includes("magic_school") ? donPourCanaliser(jeu, reglages.channeling) : [];
   const rng = new SeededRng(graineDuTirage(graine, origineKey, compteur));
   const espece = especes.length > 0 ? pick(rng, especes) : null;
   const adulte = espece?.adulte ?? 18;
@@ -136,10 +141,10 @@ export function tirerNaissance(jeu: JeuDeNaissance, especes: readonly EspeceANai
 
   const id = `tire:${graine}:${origineKey}:${compteur}`;
   const donsDeLEspece = (espece?.gifts ?? []).filter((k) => jeu.dons.some((d) => d.key === k));
-  const vie: Naissance = { id, age, adulte, sang: { species: espece?.key ?? null }, foyers: [{ home, origin: origineKey, choices }], jeunesse, libres, donsDeLEspece, dons: donsTires(rng, jeu, donsDeLEspece.map((key) => ({ key })), reglages.gift_budget), budget: reglages.gift_budget, heures: reglages.starting_hours, canalisation: reglages.channeling };
+  const vie: Naissance = { id, age, adulte, sang: { species: espece?.key ?? null }, foyers: [{ home, origin: origineKey, choices }], jeunesse, libres, donsDeLEspece, dons: [...doue, ...donsTires(rng, jeu, [...donsDeLEspece.map((key) => ({ key })), ...doue], reglages.gift_budget - coutDe(jeu, doue))], budget: reglages.gift_budget, heures: reglages.starting_hours, canalisation: reglages.channeling };
   // Le sort peut donner à la naissance un don qui exclut un don tiré : on naît alors sans ceux du budget.
   const essai = naitre(vie, jeu, null);
-  const fini = "ne" in essai ? essai : naitre({ ...vie, dons: [] }, jeu, null);
+  const fini = "ne" in essai ? essai : naitre({ ...vie, dons: doue }, jeu, null);
   if (!("ne" in fini)) return null;
 
   const prenom = givenName(rng);

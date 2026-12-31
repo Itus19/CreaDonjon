@@ -69,9 +69,7 @@ export type FaitQuiPese = z.infer<typeof zFaitQuiPese>;
 export const FAITS_MAX = 200;
 export const zFaitsQuiPesent = z.array(zFaitQuiPese).max(FAITS_MAX);
 
-export function idDeFait(genre: GenreDeFait, annee: number, sujet: string): string {
-  return `${genre}:${annee}:${sujet}`.slice(0, 200);
-}
+export { idDeFait } from "./idDeFait";
 
 /** La stabilité que perd l'État quand un notable meurt, selon son rang. */
 export const PERTE_PAR_RANG: Readonly<Record<RangDeNotable, number>> = { souverain: 0.15, heritier: 0.1, poste: 0.05 };

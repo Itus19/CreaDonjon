@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { CRANS_DE_CANALISATION, type CranDeCanalisation } from "../worldgen/canalisation";
 import type { CatalogueDeCompetences } from "./competences";
-import { BUDGET_DE_DONS, type DonDuJeu, type DonsPortes } from "./dons";
+import { BUDGET_DE_DONS, type DonDuJeu, type DonPorte, type DonsPortes } from "./dons";
+import type { JeuDeNaissance } from "./naitre";
 
 /**
  * V5-37 (`specs/regles-sans-classes.md` §8) — ce que la partie fixe à sa
@@ -40,3 +41,25 @@ export function donsDansCeMonde(catalogue: CatalogueDeCompetences, dons: DonsPor
   const ferme: DonDuJeu = { key: "world:channeling", name: "Sans magie en soi", kind: "flaw", cost: 0, caps: fermees.map((skill) => ({ skill, level: 0 })) };
   return [...dons, { don: ferme }];
 }
+
+const plafonneLaMagie = (jeu: Pick<JeuDeNaissance, "competences">, d: DonDuJeu): boolean => d.caps?.some((p) => p.level === 0 && jeu.competences.some((c) => c.key === p.skill && c.roles?.includes("channeling"))) ?? false;
+
+/**
+ * Les règles telles qu'elles s'offrent à qui naît dans ce monde. Sans magie,
+ * ni la Canalisation, ni ses écoles, ni ses dons ; réservée, pas de tare qui
+ * ferme ce qui est déjà fermé ; ailleurs, pas de don pour ouvrir ce qui
+ * l'est à tout le monde.
+ */
+export function jeuDansCeMonde<J extends JeuDeNaissance>(jeu: J, cran: CranDeCanalisation): J {
+  const ouverte = cran === "learned" || cran === "common";
+  return {
+    ...jeu,
+    dons: jeu.dons.filter((d) => (cran === "reserved" || d.opens_channeling !== true) && (ouverte || !plafonneLaMagie(jeu, d))),
+    ...(cran === "none"
+      ? { competences: jeu.competences.filter((c) => !c.roles?.includes("channeling")), origines: jeu.origines.filter((o) => !o.needs?.includes("magic_school")) }
+      : {}),
+  };
+}
+
+/** Le don qu'il faut, dans un monde qui réserve la magie, à qui l'a pourtant apprise ; aucun ailleurs. */
+export const donPourCanaliser = (jeu: Pick<JeuDeNaissance, "dons">, cran: CranDeCanalisation): DonPorte[] => (cran === "reserved" ? jeu.dons.filter((d) => d.opens_channeling === true && !d.lineage).slice(0, 1).map((d) => ({ key: d.key })) : []);

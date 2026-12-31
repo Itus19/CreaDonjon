@@ -36,6 +36,16 @@ vi.mock("@/src/server/services/blocks", () => ({
     return { ok: true };
   },
 }));
+// V5-47 : un monde à classes, sauf dans les tests qui disent le contraire.
+let sansClasses = false;
+const vecues: string[] = [];
+vi.mock("@/src/server/services/viesDesPnj", () => ({
+  jeuDuMonde: async () => (sansClasses ? {} : null),
+  avecSaVie: async (_s: unknown, _p: unknown, fiche: unknown) => fiche,
+  vecuDeLaScene: () => ({}),
+  donnerSaVie: async (_s: unknown, _p: unknown, b: { entity_id: string }) => void vecues.push(`vie:${b.entity_id}`),
+  vivreLeursAnnees: async (_s: unknown, p: { fiches: { entity_id: string }[] }) => void vecues.push(`annees:${p.fiches.map((f) => f.entity_id).join()}`),
+}));
 vi.mock("@/src/server/services/rules", () => ({
   getRuleEntryForWorld: async (_s: unknown, _w: string, key: string) =>
     key === "commoner"
@@ -87,6 +97,16 @@ describe("ensureNpcSheetsForPresents", () => {
     ];
     expect((await ensureNpcSheetsForPresents(supabase, params)).given).toEqual(["mabelle"]);
     expect(created.map((c) => `${c.entityId}:${c.blockType}`)).toEqual(["mabelle:inventory"]);
+  });
+
+  it("V5-47 : sans classes, une fiche d'avant reçoit sa vie et chacun vit ses années ; à classes, rien", async () => {
+    existingSheets = [{ entity_id: "mabelle", block_type: "statblock", data: { life: {} } }, { entity_id: "ourse", block_type: "statblock", data: {} }];
+    await ensureNpcSheetsForPresents(supabase, params);
+    expect(vecues).toEqual([]);
+    sansClasses = true;
+    await ensureNpcSheetsForPresents(supabase, params);
+    expect(vecues).toEqual(["vie:ourse", "annees:mabelle,ourse"]);
+    sansClasses = false;
   });
 
   it("sans droit de MJ, ne fait rien", async () => {
