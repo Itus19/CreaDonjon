@@ -3,6 +3,7 @@ import type { Rang } from "../../../rules/rangs";
 import type { HistorySummary } from "../../../schemas/blocks/historySummary";
 import type { AbstractWorld } from "../../world";
 import type { Artefact } from "../artefacts";
+import { DE_LA_PUISSANCE, puissanceAuFond, puissanceDuLieu } from "../grandDonjon";
 import type { LieuDAventure } from "../lieuxAventure";
 import { contenuDuLieu, type Occupant } from "../pagesDesLieux";
 import { alerteDuRang, dangerDuNiveau, indiceDuNiveau, pense, rangDuPersonnage, type Alerte, type Danger } from "./danger";
@@ -42,6 +43,19 @@ export interface NiveauVivant {
   enigme: (Enigme & { chemins: AutreChemin[] }) | null;
 }
 
+/** V4-360 — le groupe que mène la puissance d'un grand donjon, au fond ; `null` : ce n'est pas ce niveau-là, ou pas un tel lieu. */
+export const groupeDeLaPuissance = (lieu: LieuDAventure, rang: number, profondeur: number): string | null => (puissanceDuLieu(lieu) && rang === profondeur ? `n${rang}-g0` : null);
+
+/** V4-360 — le personnage l'a-t-il vaincue ? Lu sur ce que la scène garde du fond : la salle où elle se tenait est vide. */
+export function puissanceVaincue(lieu: LieuDAventure, sources: { world: AbstractWorld; resume: HistorySummary }, ecartsDuNiveau: (rang: number) => readonly Ecart[]): boolean {
+  if (!puissanceDuLieu(lieu)) return false;
+  const profondeur = profondeurDe(lieu, sources.world, sources.resume);
+  const morts = ecartsDuNiveau(profondeur).filter((e) => e.kind === "occupant" && e.how === "killed");
+  if (morts.length === 0) return false;
+  const chef = groupesDuNiveau(niveauDe(lieu, profondeur, sources)!, lieu, contenuDuLieu(lieu, sources.world, sources.resume), sources).find((g) => g.id === groupeDeLaPuissance(lieu, profondeur, profondeur));
+  return morts.some((e) => e.kind === "occupant" && e.room === chef?.salle);
+}
+
 export function niveauVivant(p: {
   lieu: LieuDAventure;
   rang: number;
@@ -55,6 +69,8 @@ export function niveauVivant(p: {
   passages?: readonly Passage[];
   /** Ces occupants pensent-ils ? Les gens, toujours ; les autres, selon les fiches que le serveur a tirées. */
   pensent?: (o: Occupant) => boolean;
+  /** V4-360 : le personnage a vaincu, au fond, la puissance d'un grand donjon ; le monde ne l'apprendra qu'à l'année suivante. */
+  vaincue?: boolean;
 }): NiveauVivant | null {
   const { lieu, rang, world, resume, ecarts } = p;
   const tire = niveauDe(lieu, rang, p);
@@ -70,14 +86,17 @@ export function niveauVivant(p: {
   const danger = dangerDuNiveau({ lieu, rang, profondeur, letalite: world.letalite, niveaux: p.niveaux, graine: world.seed });
 
   const deDepart = groupesDuNiveau(tire, lieu, contenu, p);
-  const venu = repeuplementDuNiveau({ niveau, groupes: deDepart, ecarts, jour: p.jour, repeuplement: world.repeuplement, alentour: p.alentour, graine: world.seed });
+  const creusePar = puissanceDuLieu(lieu);
+  const puissance = creusePar && (!p.vaincue && puissanceAuFond(lieu, resume) ? DE_LA_PUISSANCE[creusePar] : ("vaincue" as const));
+  const venu = repeuplementDuNiveau({ puissance, niveau, groupes: deDepart, ecarts, jour: p.jour, repeuplement: world.repeuplement, alentour: p.alentour, graine: world.seed });
   const vivants = [...deDepart.filter((g) => !ecarts.some((e) => e.kind === "occupant" && e.room === g.salle)), ...(venu ? [venu.groupe] : [])];
   const pensent = p.pensent ?? ((o: Occupant) => pense(o, []));
   const partis = new Set<string>();
   const restes = vivants.flatMap((g) => {
     // Qui s'est installé depuis n'a pas connu le personnage d'avant.
     const siens = g === venu?.groupe ? ecarts.filter((e) => e.day >= venu.depuis) : ecarts;
-    const suite = apresLaFuite({ niveau, groupe: g, pense: pensent(g.occupant), jour: p.jour, ecarts: siens, graine: world.seed });
+    // V4-360 : celle qui creuse ne quitte pas son fond.
+    const suite = apresLaFuite({ niveau, groupe: g, pense: g.id !== groupeDeLaPuissance(lieu, rang, profondeur) && pensent(g.occupant), jour: p.jour, ecarts: siens, graine: world.seed });
     if (suite.etat !== "gone") return [{ ...g, ...suite }];
     partis.add(g.id);
     return [];

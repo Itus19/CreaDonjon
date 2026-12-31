@@ -6594,7 +6594,7 @@
         "classiques": "Classiques",
         "classiquesAide": "Un lieu sur deux descend, sur trois niveaux au plus. Une énigme de temps en temps, et ce qu'on a vidé se repeuple en une année.",
         "sans_pitie": "Profonds et sans pitié",
-        "sans_pitieAide": "Tous les lieux descendent aussi loin que leur histoire le veut. Le danger ne suit plus le personnage, chaque niveau a son énigme, et une saison suffit à le repeupler.",
+        "sans_pitieAide": "Tous les lieux descendent aussi loin que leur histoire le veut. Le danger ne suit plus le personnage, chaque niveau a son énigme, et une saison suffit à le repeupler. L'un d'eux descend jusqu'à trente niveaux.",
         "sur_mesure": "Sur mesure",
         "sur_mesureAide": "Chaque réglage est choisi à part, ci-dessous.",
         "profondeur": {
@@ -6639,6 +6639,15 @@
           "lentAide": "Autre chose s'y installe avec le temps, si la région en a.",
           "vif": "Se repeuple en une saison",
           "vifAide": "Trois mois suffisent, si la région a de quoi."
+        },
+        "grandDonjon": {
+          "titre": "Le grand donjon",
+          "aucun": "Aucun",
+          "aucunAide": "Le lieu le plus profond du monde est celui que veut son histoire.",
+          "un": "Un dans le monde",
+          "unAide": "Si un dragon, un mage, un seigneur des morts ou un fiélon tient encore une région, il y creuse dix à trente niveaux qui se repeuplent tant qu'il est là. La ville voisine en vit.",
+          "plusieurs": "Un par grande terre",
+          "plusieursAide": "Trois au plus, chacun avec ce qui le creuse et sa ville."
         }
       },
       "titre": "L'histoire du monde",

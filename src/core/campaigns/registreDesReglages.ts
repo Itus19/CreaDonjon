@@ -74,6 +74,7 @@ const DU_MONDE: Readonly<Record<keyof ReglagesDuMonde, EntreeDuRegistre>> = {
   letalite: carte(),
   repeuplement: carte(),
   enigmes: carte(),
+  grandDonjon: carte(),
   langues: carte({ domaine: "langues" }),
   services: carte({ domaine: "prix" }),
   denrees: carte({ domaine: "prix" }),

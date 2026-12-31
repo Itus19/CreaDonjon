@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { zQuestBlockData } from "../schemas/blocks/quest";
 import { construireQueteProposee, etapesConstatees, repondreALOffre, RIEN_A_CONSTATER, validerAnnonce, type ContexteDEtape } from "./soloQuests";
+import { niveauDeLaSource } from "./compagniesRivales";
 import { GENRES_D_AFFICHE, SANS_FAIT, tableauDe, type FaitsDuTableau, type MaisonAuTableau } from "./tableauDeQuetes";
 
 /** V4-353 (`specs/societes.md` §11.6) — le tableau : une vue des faits du monde. */
@@ -52,6 +53,17 @@ describe("ce qui s'affiche", () => {
   it("une menace que personne ne paie ne s'affiche pas, sauf quand le lieu est perdu", () => {
     expect(tableauDe(COMPTOIR, faits({ menaces: [{ ...MENACE, prime: false }] }))).toEqual([]);
     expect(tableauDe(COMPTOIR, faits({ menaces: [{ ...MENACE, prime: false, etape: 3 }] }))[0]).toMatchObject({ genre: "call", pourTous: true });
+  });
+  it("V4-360 — le grand donjon a une affiche par niveau, au rang de ce niveau, que la ville paie", () => {
+    const donjon = { ...ici, jours: 1, id: "antre", lieuId: "lieu:7:b", nom: "Antre de Vharzul", niveau: 4, rang: 2 as const };
+    const [a] = tableauDe(COMPTOIR, faits({ donjons: [donjon] }));
+    const [b] = tableauDe(COMPTOIR, faits({ donjons: [{ ...donjon, niveau: 5 }] }));
+    expect(a).toMatchObject({ genre: "survey", source: "antre#4", rang: 2 });
+    expect(a!.quete.objectives[0]!.check).toEqual({ kind: "level_reached", place: "lieu:7:b", level: 4 });
+    expect(b!.source).not.toBe(a!.source);
+    expect(b!.quete.title).not.toBe(a!.quete.title);
+    expect(niveauDeLaSource(a!.source)).toEqual({ page: "antre", niveau: 4 });
+    expect(niveauDeLaSource("tour")).toBeNull();
   });
   it("une épidémie appelle des remèdes", () => {
     const [a] = tableauDe(COMPTOIR, faits({ epidemie: { plante: { cle: "sauge", nom: "Sauge" }, pour: garin } }));
@@ -110,6 +122,15 @@ describe("ce que le moteur constate", () => {
     const allee = prise("survey");
     allee.objectives[0]!.done = true;
     expect(etapesConstatees(allee, { ...RIEN_A_CONSTATER, ville: "brumeval" })).toEqual(["o2"]);
+  });
+  it("V4-360 — un niveau de donjon s'atteint dans ce lieu-là, à ce rang ou plus bas", () => {
+    const [a] = tableauDe(COMPTOIR, faits({ donjons: [{ ...ici, id: "antre", lieuId: "l", nom: "Antre", niveau: 4, rang: 2 }] }));
+    const valide = validerAnnonce(a!.quete, { titresConnus: [] });
+    if (!valide.ok) throw new Error(valide.raison);
+    const r = repondreALOffre(construireQueteProposee(valide, { giverId: null, rewards: [], newId: () => "o" }), "accept");
+    if (!r.ok) throw new Error(r.raison);
+    const la = (niveau?: ContexteDEtape["niveau"]) => etapesConstatees(r.data, { ...RIEN_A_CONSTATER, ...(niveau ? { niveau } : {}) }).length > 0;
+    expect([la(), la({ lieuId: "l", rang: 3 }), la({ lieuId: "autre", rang: 9 }), la({ lieuId: "l", rang: 4 }), la({ lieuId: "l", rang: 6 })]).toEqual([false, false, false, true, true]);
   });
   it("la garde tient si l'on est encore là le dernier jour", () => {
     expect(vu("guard", { ville: "brumeval", jour: 15 })).toEqual([]);

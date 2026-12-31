@@ -6593,7 +6593,7 @@
         "classiques": "Classic",
         "classiquesAide": "One place in two goes down, three levels at most. A puzzle now and then, and what you cleared fills again within a year.",
         "sans_pitie": "Deep and merciless",
-        "sans_pitieAide": "Every place goes as deep as its history calls for. Danger no longer follows the character, every level has its puzzle, and a season is enough to fill it again.",
+        "sans_pitieAide": "Every place goes as deep as its history calls for. Danger no longer follows the character, every level has its puzzle, and a season is enough to fill it again. One of them goes down as far as thirty levels.",
         "sur_mesure": "Custom",
         "sur_mesureAide": "Each setting is chosen separately, below.",
         "profondeur": {
@@ -6638,6 +6638,15 @@
           "lentAide": "Something else settles in with time, if the region has any.",
           "vif": "Fills again in a season",
           "vifAide": "Three months are enough, if the region has any."
+        },
+        "grandDonjon": {
+          "titre": "The great dungeon",
+          "aucun": "None",
+          "aucunAide": "The deepest place in the world is the one its history calls for.",
+          "un": "One in the world",
+          "unAide": "If a dragon, a mage, a lord of the dead or a fiend still holds a region, it digs ten to thirty levels there, which fill again as long as it remains. The nearby town lives off it.",
+          "plusieurs": "One per large landmass",
+          "plusieursAide": "Three at most, each with what digs it and its town."
         }
       },
       "titre": "The world's history",

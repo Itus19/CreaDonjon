@@ -3,6 +3,7 @@ import { gageDuJour } from "../../../economie/services";
 import { RANGS, type Rang } from "../../../rules/rangs";
 import { etatDuResume, villeDuResume, type HistorySummary } from "../../../schemas/blocks/historySummary";
 import { deriveSeed } from "../../seed";
+import { NIVEAUX_DU_GRAND_DONJON, puissanceDuLieu } from "../grandDonjon";
 import type { LieuDAventure } from "../lieuxAventure";
 import type { Batisseur } from "./batisseurs";
 import type { Groupe } from "./ecologie";
@@ -34,6 +35,9 @@ export interface Tresor {
 const PRIMES_AU_PLUS = 5;
 export const plafondDesTresors = (rang: Rang): number => RANGS[rang]!.primePo * PRIMES_AU_PLUS * 100;
 
+/** V4-360 — dans un grand donjon, un trésor tous les tant de niveaux. */
+const PALIER_D_UN_GRAND = 5;
+
 /** Où chaque trésor se range d'abord ; à défaut, dans la salle qui récompense le niveau. */
 const SALLES: Readonly<Record<Exclude<SourceDeTresor, "lost_company">, readonly Batisseur[]>> = {
   garrison_pay: ["vault", "sanctum"],
@@ -60,6 +64,12 @@ function laisses(lieu: LieuDAventure, resume: HistorySummary, tenuPar: string | 
   const gens = v ? villeDuResume(v).peakPopulation : 0;
   const bande = tenuPar === "brigands" ? resume.present?.bands?.find((b) => b[3] === lieu.anchorSiteId || b[6].some(([id]) => id === lieu.anchorSiteId)) : undefined;
   const butin: Laisse[] = bande ? [{ source: "gang_cache", gens: bande[4], jours: 15, rang: 1, cache: true }] : [];
+  // V4-360 : la puissance d'un grand donjon a son amas au fond, et ce qu'elle a pris en route dort tous les cinq niveaux.
+  const puissance = puissanceDuLieu(lieu);
+  if (puissance) {
+    const enRoute = Array.from({ length: Math.ceil(NIVEAUX_DU_GRAND_DONJON[puissance] / PALIER_D_UN_GRAND) - 1 }, (_, k): Laisse => ({ source: "power_hoard", gens: gens / 20, jours: 20, rang: (k + 1) * PALIER_D_UN_GRAND }));
+    return [...butin, ...enRoute, { source: "power_hoard", gens: gens / 5, jours: 60, rang: null }];
+  }
   switch (lieu.genre) {
     case "camp":
     case "village":

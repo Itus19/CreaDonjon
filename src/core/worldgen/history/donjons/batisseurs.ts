@@ -73,7 +73,7 @@ const CHUTE_DU_FAIT: Readonly<Record<string, Chute>> = {
   schism: "schism", state_religion: "schism",
   state_fall: "extinction",
   uprising: "revolt", tax_revolt: "revolt", servile_revolt: "revolt",
-  power_end: "power",
+  power_end: "power", power_rise: "power",
   magic_disaster: "spell",
   climate_era: "scourge",
 };

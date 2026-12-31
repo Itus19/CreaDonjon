@@ -261,6 +261,14 @@ describe("le présent de l'histoire", () => {
     expect([...(p.enGuerre ?? [])].sort()).toEqual(["s-a", "s-b"]);
   });
 
+  it("V4-360 — la ville qui vit d'un grand donjon vend ce qu'on en remonte ; les autres, rien de plus", () => {
+    const present = presentDuCommerce({ ...RESUME, present: { ...RESUME.present!, powers: [["mont", 0, 0, 200, "Vharzul", [], "port"], ["mont", 0, 0, 200, "Oru", []]] } });
+    expect([...present.donjons!]).toEqual(["port"]);
+    const [sans, avec] = [calculerAbondance(CHEMIN_DU_SEL), calculerAbondance(CHEMIN_DU_SEL, { present: { donjons: present.donjons! } })];
+    for (const f of ["iron", "precious", "remedies"] as const) expect(avec.valeur("port", f), f).toBeGreaterThan(sans.valeur("port", f));
+    for (const f of ["grain", "salt"] as const) expect(avec.valeur("port", f)).toBe(sans.valeur("port", f));
+    expect(avec.valeur("mont", "iron")).toBe(sans.valeur("mont", "iron"));
+  });
   it("un monde sans histoire n'a pas de présent", () => {
     expect(presentDuCommerce(undefined)).toEqual({});
   });

@@ -235,6 +235,8 @@ export interface ContexteDEtape {
   pertesDesBandes: readonly Pertes[];
   /** V4-353 : la ville où il se trouve (sa page) ; `null` sur la route. */
   ville: string | null;
+  /** V4-360 : le niveau de donjon où il se tient ; absent : nulle part sous terre. */
+  niveau?: { lieuId: string; rang: number };
   jour: number;
 }
 
@@ -270,6 +272,8 @@ function estConstate(o: QuestObjective, c: QuestCheck, giverId: string | null, c
       return ctx.ville === c.entity_id;
     case "guard_held":
       return ctx.ville === c.entity_id && ctx.jour >= c.day;
+    case "level_reached":
+      return ctx.niveau?.lieuId === c.place && ctx.niveau.rang >= c.level;
   }
 }
 

@@ -14,7 +14,8 @@ import { palierDuPiege } from "@/src/core/rules/pieges";
 import { piegeSrd } from "@/src/core/rules/piegesSrd";
 import { RANGS } from "@/src/core/rules/rangs";
 import { changerDePiece, pieceCourante, ramenerIci } from "@/src/core/rules/scenePresence";
-import type { SceneState } from "@/src/core/rules/scene";
+import { faitDUnePuissance } from "@/src/core/rules/faitsDuTour";
+import { saisonDeLaSimulation, type SceneState } from "@/src/core/rules/scene";
 import { zDcDetail } from "@/src/core/schemas/runtimeState";
 import { etatDuResume, type HistorySummary } from "@/src/core/schemas/blocks/historySummary";
 import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
@@ -30,8 +31,10 @@ import type { Lien } from "@/src/core/worldgen/history/donjons/niveau";
 import { profondeurDe } from "@/src/core/worldgen/history/donjons/profondeur";
 import { alentourDe, passagesDesCompagnies } from "@/src/core/worldgen/history/donjons/retour";
 import { composerLeTresor, type Tresor } from "@/src/core/worldgen/history/donjons/tresors";
-import { niveauVivant, type GroupeEnVie, type NiveauVivant } from "@/src/core/worldgen/history/donjons/vie";
+import { groupeDeLaPuissance, niveauVivant, puissanceVaincue, type GroupeEnVie, type NiveauVivant } from "@/src/core/worldgen/history/donjons/vie";
+import { puissanceAuFond } from "@/src/core/worldgen/history/grandDonjon";
 import type { LieuDAventure } from "@/src/core/worldgen/history/lieuxAventure";
+import { cumuler, faitsEnAttente, type FaitQuiPese } from "@/src/core/worldgen/history/sim/faits";
 import { ETIQUETTE_DU_LIEU, blocDeLaVue, blocDesRestes, blocDuPiege, contenuDuLieu, lieuxDuResume, prendDansLeLieu, prendTout, restesDuGenre, type Occupant } from "@/src/core/worldgen/history/pagesDesLieux";
 import { ALERTE_FR, BESOIN_FR, EN_JEU_FR, FOND_FR, nomDuNiveau, piecesDuNiveau, TRESOR_FR } from "@/src/i18n/donjonsFr";
 import { clesDeLEnigme, faitEnMots, indicesDuJet, vueDeLEnigme, type VueDEnigme } from "@/src/i18n/enigmesFr";
@@ -61,6 +64,7 @@ import { preuveDuLieu } from "@/src/server/services/pagesDesRecits";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { frapperAvecLePiege } from "@/src/server/services/pieges";
 import { listRuleEntryBlocksByKeys } from "@/src/server/services/rules";
+import { getCalendar } from "@/src/server/services/worlds";
 
 type TypedClient = SupabaseClient<Database>;
 type Carte = NonNullable<Awaited<ReturnType<typeof lireLaCarte>>>;
@@ -157,6 +161,7 @@ export async function ouvrirLeNiveau(supabase: TypedClient, p: QuiDescend, scene
     niveaux: niveauxDuGroupe(scene, p, ici),
     alentour: alentourDe(lieu, resume, menaces.filter((m) => m.state.status === "active").map((m) => m.state.kind)),
     passages: page ? passagesDesCompagnies(scene.rivales, page) : [],
+    vaincue: puissanceVaincue(lieu, { world: carte.map.world, resume }, (rang) => ecartsDe(scene.donjons, lieu.id, rang)),
   };
   const premier = niveauVivant(commun);
   if (!premier) return null;
@@ -448,8 +453,11 @@ async function rencontrer(supabase: TypedClient, p: QuiDescend, o: Ouvert, g: Gr
     const combat = await ouvrirLeCombat(supabase, { ...p, creatures: connue.creatures, noms, but: "vaincre", surpris: false });
     return { faits: combat.faits, combat: combat.combat };
   }
-  const composees = creaturesDuGroupe({ occupant: g.occupant, danger: o.vivant.danger, fiches: o.fiches, table: o.table, graine: graineDuGroupe(o, g) })
-    .flatMap(({ fiche, combien }) => Array.from({ length: combien }, (_, i) => ({ key: fiche.key, nom: fiche.name, xp: fiche.xp, label: combien > 1 ? `${fiche.name} ${i + 1}` : fiche.name })));
+  // V4-360 : au fond d'un grand donjon, celle qui le creuse mène, sous son nom.
+  const elle = g.id === groupeDeLaPuissance(o.lieu, o.ici.rang, profondeurDe(o.lieu, o.carte.map.world, o.resume)) ? puissanceAuFond(o.lieu, o.resume) : null;
+  const composees = creaturesDuGroupe({ ...(elle ? { puissance: elle.genre } : {}), occupant: g.occupant, danger: o.vivant.danger, fiches: o.fiches, table: o.table, graine: graineDuGroupe(o, g) })
+    .flatMap(({ fiche, combien }) => Array.from({ length: combien }, (_, i) => ({ key: fiche.key, nom: fiche.name, xp: fiche.xp, label: combien > 1 ? `${fiche.name} ${i + 1}` : fiche.name })))
+    .map((c, k) => (elle && k === 0 ? { ...c, label: elle.nom } : c));
   if (composees.length === 0) return { faits: [], combat: false };
   const surgie = await faireSurgirLaRencontre(supabase, { ...p, genre: g.occupant === "brigands" ? "brigands" : "menace", composees, terrain: "hill", danger: "normal", seed: graineDuGroupe(o, g), attaque });
   if (surgie.creatures.length === 0) return { faits: [], combat: false };
@@ -815,12 +823,40 @@ async function composer(supabase: TypedClient, p: QuiDescend, o: Ouvert, tresors
 
 // ——— Après un combat ———
 
-/** Le combat est clos : ce qui est mort ne vit plus au niveau, et ce qui a fui s'en souvient. Écrit la scène, sans rien lire d'autre. */
-export async function apresLeCombatDuDonjon(supabase: TypedClient, p: { campaignId: string; callerId: string; gagne: boolean; morts: ReadonlySet<string>; presents: ReadonlySet<string> }): Promise<void> {
+/**
+ * Le combat est clos : ce qui est mort ne vit plus au niveau, et ce qui a fui
+ * s'en souvient. Écrit la scène, sans rien lire d'autre ; V4-360 : quand tombe
+ * ce qui se tenait au fond, la carte et le calendrier se lisent aussi, pour
+ * que l'histoire sache qui n'est plus. Rend ce que le récit doit savoir.
+ */
+export async function apresLeCombatDuDonjon(supabase: TypedClient, p: { campaignId: string; callerId: string; gagne: boolean; morts: ReadonlySet<string>; presents: ReadonlySet<string> }): Promise<string[]> {
   const scene = await getSceneState(supabase, p.campaignId);
   const ici = scene && niveauIci(scene);
-  if (!scene || !ici) return;
+  if (!scene || !ici) return [];
   const donjons = apresUnCombat(scene.donjons, ici.lieuId, ici.rang, { ...p, jour: scene.time.day });
-  if (donjons !== scene.donjons) await putSceneState(supabase, { campaignId: p.campaignId, state: { ...scene, donjons }, updatedBy: p.callerId });
+  if (donjons === scene.donjons) return [];
+  const chef = `n${ici.rang}-g0`;
+  const tombe = rencontresDe(scene.donjons, ici.lieuId, ici.rang)[chef] !== undefined && rencontresDe(donjons, ici.lieuId, ici.rang)[chef] === undefined;
+  const fin = tombe && ici.rang > 1 ? await finDeLaPuissance(supabase, p.campaignId, scene, ici) : null;
+  await putSceneState(supabase, { campaignId: p.campaignId, state: { ...scene, donjons, ...(fin?.faits ? { faitsQuiPesent: fin.faits } : {}) }, updatedBy: p.callerId });
+  return fin?.phrases ?? [];
 }
 
+/** V4-360 — ce qui vient de tomber était-il ce qui creusait ce lieu ? Si oui, le fait pèsera sur l'année (V4-220) : la puissance y finit, et la ville n'en vit plus. */
+async function finDeLaPuissance(supabase: TypedClient, campaignId: string, scene: SceneState, ici: NiveauCourant): Promise<{ faits?: FaitQuiPese[]; phrases: string[] } | null> {
+  const worldId = (await getCampaign(supabase, campaignId))?.worldId;
+  const carte = worldId ? await lireLaCarte(supabase, worldId) : null;
+  const resume = carte?.map.history;
+  const tire = lieuxDuResume(resume).find((l) => l.id === ici.lieuId);
+  const elle = tire && puissanceAuFond(tire, resume);
+  if (!worldId || !carte || !resume || !tire || !elle) return null;
+  const page = pageConnue(carte.map, tire);
+  const lieu = page ? avecLaMainDuMj(tire, await listBlocksByTypesForEntities(supabase, [page], ["dungeon"])) : tire;
+  if (groupeDeLaPuissance(lieu, ici.rang, profondeurDe(lieu, carte.map.world, resume)) === null) return null;
+  const phrases = [EN_JEU_FR.puissanceVaincue(elle.nom)];
+  const quand = saisonDeLaSimulation(scene.time.day, await getCalendar(supabase, worldId));
+  if (!quand) return { phrases };
+  const fait = faitDUnePuissance({ quand, source: lieu.factId, ville: lieu.anchorSiteId, nom: elle.nom, lieu: lieu.name });
+  // Une année de marge, comme les autres faits du tour (`faitsQuiPesent.ts`).
+  return { phrases, faits: cumuler(faitsEnAttente(scene.faitsQuiPesent ?? [], quand.annee - 2), fait) };
+}

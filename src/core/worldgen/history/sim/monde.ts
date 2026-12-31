@@ -61,6 +61,8 @@ export interface MondeSim {
   graine: number;
   /** V4-352 — le réglage du monde ; absent : aucune maison d'aventure. */
   guilde?: CranDeGuilde;
+  /** V4-360 — les grands donjons que le monde permet ; absent : aucun. */
+  grandDonjon?: "un" | "plusieurs";
   /** V4-277 — le réglage du monde ; absent : simple, aucune contestation. */
   politique?: CranDePolitique;
   /** V4-279 — le réglage du monde ; absent : simple. */
@@ -383,6 +385,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     peuple,
     graine: world.seed,
     ...(world.guilde ? { guilde: world.guilde } : {}),
+    ...(world.grandDonjon && world.grandDonjon !== "aucun" ? { grandDonjon: world.grandDonjon } : {}),
     ...(world.politique ? { politique: world.politique } : {}),
     ...(world.diplomatie ? { diplomatie: world.diplomatie } : {}),
     ...(world.personnes === "decident" ? { personnes: travailPersonnes() } : {}),
