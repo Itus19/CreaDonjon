@@ -6,7 +6,7 @@ import type { BandeDeVille } from "../worldgen/bandes";
 import type { FormeDeMaison } from "../worldgen/guilde";
 import { deriveSeed } from "../worldgen/seed";
 import type { SettlementWealth } from "../schemas/blocks/settlement";
-import { dangerDeLaMenace, partDeLaGuilde, RANGS, rangDeLaQuete, type Danger, type Rang } from "./rangs";
+import { GENRES_D_AFFICHE, dangerDeLaMenace, type GenreDAffiche, partDeLaGuilde, RANGS, rangDeLaQuete, type Danger, type Rang } from "./rangs";
 import type { AnnonceProposee, EtapeProposee } from "./soloQuests";
 
 /**
@@ -16,8 +16,7 @@ import type { AnnonceProposee, EtapeProposee } from "./soloQuests";
  * d'affiche. Chacune cite le sien, et devient une quête par le chemin de
  * toutes les autres (`construireQueteProposee`). Module PUR.
  */
-export const GENRES_D_AFFICHE = ["bounty_band", "threat", "escort", "survey", "hunt", "gather", "missing", "inquiry", "delivery", "guard", "rescue", "call"] as const;
-export type GenreDAffiche = (typeof GENRES_D_AFFICHE)[number];
+export { GENRES_D_AFFICHE, type GenreDAffiche };
 
 export interface MaisonAuTableau {
   /** La page de la ville. */

@@ -313,8 +313,10 @@ describe("ses réponses à la face", () => {
     const dur = dans(enFace({ geste: "avouer", week: 3 }));
     expect(dur.changed[0]!.state.status).toBe("active");
     expect(dur.changed[0]!.state.face?.answer).toBeUndefined();
-    const parSesValeurs = dans(enFace({ geste: "avouer", week: 3 }), { pool: ville({ vengeur: { valeurs: { mercy_justice: 60 } } }) });
+    const parSesValeurs = dans(enFace({ geste: "avouer", week: 3 }), { pool: ville({ vengeur: { valeurs: { mercy_justice: -60 } } }) });
     expect(parSesValeurs.wrongs.past.find((w) => w.id === t.id)?.status).toBe("repaired");
+    const justicier = dans(enFace({ geste: "avouer", week: 3 }), { pool: ville({ vengeur: { valeurs: { mercy_justice: 60 } } }) });
+    expect(justicier.changed[0]!.state.status).toBe("active");
   });
 
   it("mentir avec succès relance la recherche, moitié moins sûre ; le porteur ne sait plus", () => {

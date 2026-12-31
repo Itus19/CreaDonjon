@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import type { TurnOutcome } from "@/lib/solo/types";
+import { compagniesDuTour, type ParamsCompagnies } from "@/src/server/services/compagnies";
 import { anchorSketchesNamedInText } from "@/src/server/services/sceneSketches";
 import { ensureNpcSheetsForPresents } from "@/src/server/services/npcSheet";
 import { revealAcFromAttack, revealCluesFromCheck } from "@/src/server/services/checkClues";
@@ -110,6 +111,9 @@ interface SortieChaine {
   facts: string[];
   /** La colonne Quêtes ou le Wiki a changé : la scène dans la réponse fait relire l'écran (docs/CABLAGE.md C5). */
   sceneARelire: boolean;
+  /** V4-354 : la quête prise, et celles perdues ce tour. */
+  prise?: ParamsCompagnies["prise"];
+  echouees?: number;
 }
 
 /** Un recueil à elles : ce que les suites disent se garde avec elles (V4-303). */
@@ -149,6 +153,7 @@ async function jouerLesSuites(supabase: TypedClient, p: ParamsApresTour): Promis
         const reponse = await repondreAOffreDeQuete(supabase, { campaignId, sessionId, callerId, playerEntityId: entityId, decision: p.reponseQuete.decision, blockId: p.reponseQuete.blockId });
         if (reponse.ok) {
           sortie.facts.push(reponse.fait, ...(reponse.suites ?? []));
+          sortie.prise = reponse.prise ?? null;
           // Acceptée, la quête entre dans la colonne Quêtes, rendue par la page.
           if (p.reponseQuete.decision === "accept") sortie.sceneARelire = true;
         } else console.warn(`Réponse à l'offre de quête non appliquée (${reponse.raison})`);
@@ -172,6 +177,7 @@ async function jouerLesSuites(supabase: TypedClient, p: ParamsApresTour): Promis
         const abandon = await abandonnerQueteParLaPhrase(supabase, { worldId: world.id, campaignId, sessionId, callerId, playerEntityId: entityId, phrase: p.text });
         if (abandon.ok) {
           sortie.facts.push(abandon.fait, ...(abandon.suites ?? []));
+          sortie.echouees = 1;
           sortie.sceneARelire = true;
         } else console.warn(`Abandon de quête non appliqué (${abandon.raison})`);
       } catch (erreur) {
@@ -181,7 +187,10 @@ async function jouerLesSuites(supabase: TypedClient, p: ParamsApresTour): Promis
     try {
       const echecs = await constaterLesEchecs(supabase, { worldId: world.id, campaignId, sessionId, callerId, playerEntityId: entityId });
       sortie.facts.push(...echecs);
-      if (echecs.length > 0) sortie.sceneARelire = true;
+      if (echecs.length > 0) {
+        sortie.sceneARelire = true;
+        sortie.echouees = (sortie.echouees ?? 0) + 1;
+      }
     } catch (erreur) {
       console.error("Échecs de quête impossibles à constater", erreur);
     }
@@ -361,9 +370,17 @@ async function jouerLesSuites(supabase: TypedClient, p: ParamsApresTour): Promis
     console.error("Quêtes du tour impossibles à jouer", erreur);
   }
   marque("étapes et offres de quête");
+  // V4-354 — les compagnies, en dernier : elles jugent ce que le tour a fait, et la scène n'a plus d'autre écriture.
+  let compagnies = { faits: [] as string[], sceneARelire: false };
+  try {
+    compagnies = await compagniesDuTour(supabase, { worldId: world.id, campaignId, sessionId, playerEntityId: entityId, callerId, text: p.text, prise: quetes.prise ?? null, echouees: quetes.echouees ?? 0, aTerre: p.aTerre });
+  } catch (erreur) {
+    console.error("Compagnies du tour impossibles à jouer", erreur);
+  }
+  marque("compagnies");
 
   // L'ordre des faits est celui d'avant : quêtes, indices, pistes, dissimulation, puis les étapes et l'offre.
-  const suites = [...quetes.facts, ...indices.facts, ...pistesOuvertes, ...(cache ? [cache] : []), ...pieges, ...negoce.facts, ...lieux.facts, ...prises, ...quetesFaites.faits];
+  const suites = [...quetes.facts, ...indices.facts, ...pistesOuvertes, ...(cache ? [cache] : []), ...pieges, ...negoce.facts, ...lieux.facts, ...prises, ...quetesFaites.faits, ...compagnies.faits];
   result.record.facts.push(...suites);
   // V4-242 — le journal du tour est déjà écrit : ces faits s'y ajoutent, pour le récit demandé après le dé et « raconter autrement ».
   try {

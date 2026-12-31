@@ -104,17 +104,19 @@ describe("le registre, relu dans le journal", () => {
     const j = [inscrire(), ...plusieurs(15, D)];
     expect(auRegistre(j, "pj")).toMatchObject({ rang: D, points: 30, epreuveOuverte: C });
     expect(auRegistre([...j, ...jouer(D, "succeeded")], "pj")).toMatchObject({ rang: D });
-    expect(auRegistre([...j, ...jouer(C, "succeeded")], "pj")).toMatchObject({ rang: C, epreuveOuverte: null });
+    // V4-354 : l'épreuve se passe sous les yeux de quelqu'un du comptoir.
+    expect(auRegistre([...j, ...jouer(C, "succeeded")], "pj")).toMatchObject({ rang: D, epreuveOuverte: C });
+    expect(auRegistre([...j, ...jouer(C, "succeeded", { observer: "Orla" })], "pj")).toMatchObject({ rang: C, epreuveOuverte: null });
   });
   it("le rang A se passe hors de sa ville, et le rang S se reçoit", () => {
-    const j = [inscrire(), ...plusieurs(15, D), ...plusieurs(50, C)];
+    const j = [inscrire(), ...plusieurs(15, D), ...plusieurs(50, C, "succeeded", { observer: "Orla" })];
     expect(auRegistre(j, "pj")).toMatchObject({ rang: B, epreuveOuverte: A });
     expect(auRegistre([...j, ...jouer(A, "succeeded")], "pj")).toMatchObject({ rang: B });
     expect(auRegistre([...j, ...jouer(A, "succeeded", { house: "orsene" })], "pj")).toMatchObject({ rang: A });
     expect(auRegistre([...j, ev({ guild_change: { kind: "named", rank: S } })], "pj")).toMatchObject({ rang: S });
   });
   it("deux rangs sous le sien, rien ne se gagne", () => {
-    const j = [inscrire(), ...plusieurs(15, D), ...jouer(C, "succeeded")];
+    const j = [inscrire(), ...plusieurs(15, D), ...jouer(C, "succeeded", { observer: "Orla" })];
     expect(auRegistre([...j, ...jouer(E, "succeeded")], "pj").points).toBe(auRegistre(j, "pj").points);
   });
   it("échouer retire la moitié des points de la quête, abandonner le quart, sans jamais faire perdre le rang", () => {

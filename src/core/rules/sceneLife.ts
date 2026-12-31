@@ -248,7 +248,8 @@ export function amitieDansLaScene(scene: SceneState | null, personne: string, co
   if (scene === null) return connue;
   const aGages = Object.values(scene.gages ?? {}).some((gens) => gens.some((g) => g.entityId === personne));
   const suit = [...Object.values(scene.compagnons ?? {}), ...Object.values(scene.familiers ?? {})].some((c) => c.entityId === personne);
-  return aGages || suit ? connue : amitieDansLaVille(connue, moeursDuLieu(scene), personne);
+  const membre = Object.values(scene.compagnies ?? {}).some((c) => c.membres.some((m) => m.entityId === personne));
+  return aGages || suit || membre ? connue : amitieDansLaVille(connue, moeursDuLieu(scene), personne);
 }
 
 /** V4-37 — la langue de la ville où l'on est, pour nommer une personne qu'on y croise ; rien en route, ni dans un monde plus ancien. */

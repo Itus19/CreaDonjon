@@ -4,7 +4,7 @@ import type { Database } from "@/src/types/database";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { createBlockWithData } from "@/src/server/services/blocks";
 import { statblockFromMonsterBlocks } from "@/src/core/rules/srdMapping";
-import { npcSheetFrom, npcSheetKey } from "@/src/core/rules/npcSheet";
+import { NPC_SHEET_KEYS, npcSheetFrom, npcSheetKey } from "@/src/core/rules/npcSheet";
 import { npcGear } from "@/src/core/rules/npcGear";
 import type { FaconDeParler } from "@/src/i18n/presentsFr";
 import { defaultBlockData } from "@/src/core/schemas/blocks/registry";
@@ -39,9 +39,10 @@ export type GiveNpcSheetOutcome =
  */
 export async function giveNpcSheet(
   supabase: TypedClient,
-  params: { worldId: string; entityId: string; archetype?: string; seed: number; callerId: string }
+  params: { worldId: string; entityId: string; archetype?: string; /** V4-354 : la fiche de départ, quand le rang la dit mieux que le métier. */ fiche?: string; seed: number; callerId: string }
 ): Promise<GiveNpcSheetOutcome> {
-  const { key, fallback } = npcSheetKey(params.archetype);
+  const voulue = NPC_SHEET_KEYS.find((k) => k === params.fiche);
+  const { key, fallback } = voulue ? { key: voulue, fallback: false } : npcSheetKey(params.archetype);
   // Le nom des blocs ne sert pas ici : seules les valeurs du `stat_block` sont reprises.
   const entry = await getRuleEntryForWorld(supabase, params.worldId, key, "fr");
   const statBlock = entry?.blocks.find((b) => b.blockType === "stat_block")?.data as StatBlockBlockData | undefined;

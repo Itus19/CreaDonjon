@@ -191,6 +191,7 @@ export async function promoteSketch(
     worldId: params.worldId,
     entityId: promoted.entity.id,
     ...(archetype !== undefined ? { archetype } : {}),
+    ...(sketch.fiche !== undefined ? { fiche: sketch.fiche } : {}),
     seed: ownSeed,
     callerId: params.callerId,
   });
