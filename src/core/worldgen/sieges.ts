@@ -11,9 +11,11 @@ import { deriveSeed } from "./seed";
  * couche : rien ici ne tire dans la simulation. Module PUR.
  */
 
-/** Le réglage de monde `personnes` : `effacees`, l'histoire d'avant ; `mobiles`, un caractère, une vie et des raisons aux figures. L'histoire ne change pas. */
-export const CRANS_DE_PERSONNES = ["effacees", "mobiles"] as const;
+/** Le réglage de monde `personnes` : `effacees`, l'histoire d'avant ; `mobiles`, un caractère, une vie et des raisons aux figures, sans changer l'histoire ; `decident` (V4-268), et l'histoire penche selon qui la décide. */
+export const CRANS_DE_PERSONNES = ["effacees", "mobiles", "decident"] as const;
 export type CranDePersonnes = (typeof CRANS_DE_PERSONNES)[number];
+/** Les figures de ce monde ont un caractère et des raisons. */
+export const ontDesMobiles = (cran: CranDePersonnes | undefined): boolean => cran === "mobiles" || cran === "decident";
 
 /** L'ordre est celui des données gardées : on ajoute à la fin. */
 export const SIEGES = ["throne", "heir", "band", "faith", "house", "institution", "body", "command"] as const;
@@ -41,6 +43,12 @@ const ECART_AUX_MOEURS = 0.3;
 const borne = (x: number): number => Math.max(-1, Math.min(1, x));
 const enDixieme = (x: number): number => Math.round(borne(x) * 10) || 0;
 
+/** Ce qui l'écarte des mœurs de sa ville, par pôle, de −1 à 1 : un tirage uniforme et symétrique, jamais écrêté. */
+export function ecartsDe(graine: number): number[] {
+  const rng = new SeededRng(deriveSeed(graine, "poles"));
+  return POLES_DE_SIEGE.map(() => (rng.nextInt(2_001) - 1_000) / 1_000);
+}
+
 /**
  * Les pôles d'une personne, en dixièmes : tirés autour des mœurs de sa ville
  * (`mores`, de −1 à 1) au jour où elle prend son siège, à ± 0,3. Le tirage est
@@ -49,24 +57,41 @@ const enDixieme = (x: number): number => Math.round(borne(x) * 10) || 0;
 export function polesDe(graine: number, mores: readonly number[]): number[] {
   const m = (axe: (typeof MORES_AXES)[number]) => mores[MORES_AXES.indexOf(axe)] ?? 0;
   const centre: Record<PoleDeSiege, number> = { peace_force: m("warlike"), order_freedom: m("freedom"), wealth_honor: 0.5 * m("piety"), individual_collective: m("mutual_aid") };
-  const rng = new SeededRng(deriveSeed(graine, "poles"));
-  return POLES_DE_SIEGE.map((p) => enDixieme(centre[p] + ((rng.nextInt(2_001) - 1_000) / 1_000) * ECART_AUX_MOEURS));
+  const ecarts = ecartsDe(graine);
+  return POLES_DE_SIEGE.map((p, k) => enDixieme(centre[p] + ecarts[k]! * ECART_AUX_MOEURS));
 }
 
-/** Ce qu'elle veut, d'après ses pôles (en dixièmes) et ce qu'elle trouve en arrivant. */
-export function ambitionDe(graine: number, genre: GenreDeSiege, poles: readonly number[], defaite: boolean): Ambition {
+/** Le poids de chaque ambition, d'après ses pôles (en dixièmes) et ce qu'elle trouve en arrivant. */
+export function poidsDesAmbitions(genre: GenreDeSiege, poles: readonly number[], defaite: boolean): Record<Ambition, number> {
   const [force = 0, , honneur = 0, siens = 0] = poles.map((x) => x / 10);
   const plus = (x: number) => Math.max(0, x);
-  return tirerPondere(graine, "ambition", {
+  return {
     keep: 1 + 2 * plus(-force) + plus(siens),
     expand: genre === "faith" ? 0.3 : 0.6 + 3 * plus(force),
     enrich: 0.6 + 3 * plus(-honneur) + (genre === "band" ? 2 : 0),
     avenge: defaite ? 3 + 2 * plus(honneur) + 2 * plus(force) : 0,
     convert: genre === "faith" ? 4 : genre === "band" ? 0 : 0.2 + plus(honneur),
-  } satisfies Record<Ambition, number>);
+  };
 }
 
+/** Ce qu'elle veut. */
+export const ambitionDe = (graine: number, genre: GenreDeSiege, poles: readonly number[], defaite: boolean): Ambition => tirerPondere(graine, "ambition", poidsDesAmbitions(genre, poles, defaite));
+
 export const graineDuSiege = (graineDuMonde: number, genre: GenreDeSiege, id: string, rang: number): number => deriveSeed(graineDuMonde, "siege", genre, id, rang);
+
+/** V4-268 — qui a décidé un fait du journal : le siège, le rang, son caractère ce jour-là, et ses raisons, la plus lourde d'abord. */
+export interface Decideur {
+  genre: GenreDeSiege;
+  id: string;
+  rang: number;
+  poles: number[];
+  /** L'année de la défaite que son camp n'a pas digérée ; `null` sinon. */
+  defaite: number | null;
+  raisons: Raison[];
+}
+
+export const RAISONS = ["arms", "quiet", "order", "liberty", "gain", "honour", "self", "kin", "hold", "grow", "avenge", "faith"] as const;
+export type Raison = (typeof RAISONS)[number];
 
 const zAnnee = z.number().int();
 /**

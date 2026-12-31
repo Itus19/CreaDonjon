@@ -1,3 +1,4 @@
+import { quiRegne } from "./decideurs";
 import { poigneDe } from "../../regimeAxes";
 import type { FamilleDeDenree } from "../../../economie/familles";
 import { POIGNES, RECETTE_DANS_L_HISTOIRE, type CauseDEdit, type Poigne, type Politique } from "../../../economie/politiques";
@@ -142,7 +143,9 @@ export function stepEdits(state: WorldSimState, year: number, graine: number, mo
     if (capitale < 0) continue;
     // V4-277 : plus il y a de mains qui doivent dire oui, plus l'édit tarde ; la crise qui dure le redemande l'an prochain.
     const rangs = state.regimes?.axes[e];
-    if (rangs && tirage(graine, 7_000_000 + e, 0) >= chanceDePasser(regimeDepuisRangs(rangs))) continue;
+    // V4-268 : et qui règne le veut plus ou moins.
+    const qui = quiRegne(state, monde, "reform", e, capitale, year);
+    if (qui.facteur === 0 || (rangs && tirage(graine, 7_000_000 + e, 0) >= chanceDePasser(regimeDepuisRangs(rangs)) * qui.facteur)) continue;
     const axe = (a: number) => state.moeurs?.villes[capitale * NB_AXES + a] ?? 0;
     const poigne = poigneDe(axe(LIBERTE), etat.stabilite);
     for (const cause of ["famine", "guerre", "dette"] as const) {
@@ -156,7 +159,7 @@ export function stepEdits(state: WorldSimState, year: number, graine: number, mo
       emit(
         { kind: "edict", year, stateId: etat.id, policy: politique, family: famille, outcome: "issued", grip: nomDeLaPoigne(poigne) },
         // La guerre se relie après coup (`relierLesCauses`) : son identifiant ne se fixe qu'à la paix.
-        { kind: cause, because: cause === "dette" && dette !== null ? [eventId("debt", dette, etat.id)] : cause === "famine" ? famineDe(state, monde, e) : [] },
+        { kind: cause, because: cause === "dette" && dette !== null ? [eventId("debt", dette, etat.id)] : cause === "famine" ? famineDe(state, monde, e) : [], ...qui.signer() },
       );
       break;
     }

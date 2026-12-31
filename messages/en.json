@@ -6505,7 +6505,9 @@
         "effacees": "In the background",
         "effaceesAide": "A name, dates, and the events they took part in.",
         "mobiles": "With their reasons",
-        "mobilesAide": "Every figure who held a throne, an army, a faith or a band has a temperament, an ambition and a whole life. Their page says why they acted, and what those in power, their rivals and legend make of it. History itself does not change. Applies to pages created from now on."
+        "mobilesAide": "Every figure who held a throne, an army, a faith or a band has a temperament, an ambition and a whole life. Their page says why they acted, and what those in power, their rivals and legend make of it. History itself does not change. Applies to pages created from now on.",
+        "decident": "They decide",
+        "decidentAide": "On top of that, history leans on who holds the seat: a war, a disputed throne, an edict, a persecution, a schism, a founding, a betrayal or a union comes from a person, their temperament, their ambition and their grudges, which pass down their house. Choose it before creating the world: a history already written is not redone, only the years to come depend on it."
       },
       "langues": {
         "titre": "Languages",

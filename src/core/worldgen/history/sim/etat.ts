@@ -1,3 +1,5 @@
+import type { Decideur } from "../../sieges";
+import type { PersonnesSim } from "./decideurs";
 import type { LanguesSim } from "./langues";
 import type { RegimesSim } from "./contestations";
 import type { EnversSim } from "./silence";
@@ -328,6 +330,8 @@ export interface GuerreSim {
   /** V4-270 — pour la cause `scandale` : les pratiques de l'autre que l'attaquant ne pardonne pas, les plus graves d'abord. */
   pratiques?: string[];
   because: string[];
+  /** V4-268 — qui l'a déclarée ; absent quand les personnes ne décident pas. */
+  par?: Decideur;
   /** Les paires d'États (clés `a|b`) réservées dans `busy`, prolongées chaque année de guerre. */
   cles: string[];
 }
@@ -409,6 +413,8 @@ export interface WorldSimState {
   foyers?: FoyersSim;
   /** V4-279 — les pactes entre États ; absents d'un monde dont le réglage `diplomatie` est simple. */
   diplomatie?: DiplomatieSim;
+  /** V4-268 — les rancunes des trônes ; absentes d'un monde où les personnes ne décident pas. */
+  personnes?: PersonnesSim;
   /** V4-338 — les interdits suivis et leur degré de l'ombre ; absents d'un monde dont le réglage `ombre` est simple. */
   envers?: EnversSim;
   /** V4-341 — le budget de chaque État et les gens chassés ; absent au réglage simple. */

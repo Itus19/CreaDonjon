@@ -23,6 +23,8 @@
 //
 // V4-266 : et une troisième fois au présent libre, pour le thème « présent libre ».
 //
+// V4-268 : et une quatrième, au réglage « décident », jugée aux mêmes fourchettes.
+//
 // V4-262 : écrit en plus le relevé (.json) et sa page lisible (.html, à ouvrir
 // d'un double-clic) dans node_modules/.cache/, ou là où dit --sortie page.html ;
 // --avec ancien.json met un relevé d'avant à côté de celui-ci.
@@ -61,6 +63,9 @@ const essaisAllies: Passage[] = essais.map((p) => passer({ ...p.world, diplomati
 /** V4-266 : les mêmes graines, présent libre. */
 const libres: Passage[] = anteau.map((p) => passer({ ...p.world, presentLibre: true }, annees));
 const essaisLibres: Passage[] = essais.map((p) => passer({ ...p.world, presentLibre: true }, annees));
+/** V4-268 : les mêmes graines, les personnes en place décident. */
+const decides: Passage[] = anteau.map((p, k) => passer({ ...p.world, personnes: "decident" }, annees, k === 0 ? { chrono: true } : {}));
+const essaisDecides: Passage[] = essais.map((p) => passer({ ...p.world, personnes: "decident" }, annees));
 const tTotal = performance.now() - t0;
 
 /** Ce que le monde d'essai juge encore : les règles strictes et le garde-fou du pire monde, pas les parts par ville. */
@@ -84,9 +89,9 @@ console.log(`Banc de cohérence : ${anteau.length > 0 ? `${anteau.length} graine
 console.log(`Temps : ${(tTotal / 1000).toFixed(1)} s en tout${anteau.length > 0 ? `, dont ${(tAnteau / 1000).toFixed(1)} s pour Anteau` : ""}.\n`);
 let ecarts = 0;
 const mesures: MesureDeCoherence[] = [];
-for (const { theme, alliances, libre, verifications } of VERIFICATIONS) {
-  const surCarte = libre ? libres : alliances ? allies : anteau;
-  const surPetits = libre ? essaisLibres : alliances ? essaisAllies : essais;
+for (const { theme, alliances, libre, decident, verifications } of VERIFICATIONS) {
+  const surCarte = decident ? decides : libre ? libres : alliances ? allies : anteau;
+  const surPetits = decident ? essaisDecides : libre ? essaisLibres : alliances ? essaisAllies : essais;
   console.log(`— ${theme} —`);
   console.log(`  ${"Vérification".padEnd(36)}  ${"Anteau".padStart(12)}  ${"Essai".padStart(12)}  Fourchette`);
   for (const v of verifications) {
@@ -106,6 +111,7 @@ for (const { theme, alliances, libre, verifications } of VERIFICATIONS) {
 }
 const duree = (p: Passage): number => Object.values(p.chrono ?? {}).reduce((a, b) => a + b, 0);
 if (anteau[0] && allies[0]) console.log(`Alliances vivantes : ${(100 * (duree(allies[0]) / duree(anteau[0]) - 1)).toFixed(1)} % de temps en plus (une mesure, à quelques % près).\n`);
+if (anteau[0] && decides[0]) console.log(`Personnes qui décident : ${(100 * (duree(decides[0]) / duree(anteau[0]) - 1)).toFixed(1)} % de temps en plus (une mesure, à quelques % près).\n`);
 const premier = anteau[0] ?? essais[0];
 if (premier) {
   const titre = anteau.length > 0 ? `Banc de cohérence, ${anteau.length} graine(s) d'Anteau, ${annees} ans` : `Banc de cohérence, ${graines} graines du monde d'essai, ${annees} ans`;

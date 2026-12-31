@@ -1,3 +1,4 @@
+import { quiFonde, type QuiDecide } from "./decideurs";
 import { ANS_SANS_LE_POSTE } from "../../depense";
 import { partDesRefugies, posteEteint } from "./coffres";
 import { MORES_AXES, NB_AXES as NOMBRE_D_AXES } from "../../moeurs";
@@ -193,7 +194,7 @@ export function facteurDeSociete(state: WorldSimState, monde: MondeSim, i: numbe
 }
 
 /** Fonde une institution, si la ville ne l'a pas : au-delà du plafond, il n'y a pas la place. */
-function fonder(state: WorldSimState, s: SocieteSim, i: number, rang: number, year: number, origine: number, siteId: string, cause: Cause, emit: Emit): void {
+function fonder(state: WorldSimState, s: SocieteSim, i: number, rang: number, year: number, origine: number, siteId: string, cause: Cause, emit: Emit, qui: QuiDecide): void {
   const liste = s.villes[i];
   const deja = liste.find((x) => x[0] === rang);
   if (deja) {
@@ -203,7 +204,7 @@ function fonder(state: WorldSimState, s: SocieteSim, i: number, rang: number, ye
   }
   if (liste.length >= INSTITUTIONS_MAX) return;
   liste.push([rang, FORCE_NEE, year, origine]);
-  emit({ kind: "institution_founded", year, siteId, institution: CLES_D_INSTITUTIONS[rang], origin: ORIGINES_D_INSTITUTION[origine] }, cause);
+  emit({ kind: "institution_founded", year, siteId, institution: CLES_D_INSTITUTIONS[rang], origin: ORIGINES_D_INSTITUTION[origine] }, { ...cause, ...qui.signer() });
 }
 
 /** Le terreau de l'institution `r` est-il réuni dans la ville `i` ? Déjà née, il lui en faut moins (`marge` sous 1). */
@@ -224,7 +225,8 @@ function stepMaisons(state: WorldSimState, s: SocieteSim, year: number, graine: 
   const naitre = (i: number, because: string) => {
     if (guilde?.interdite(i)) return;
     const chance = LE_PANNEAU_RESTE * (forceDe(state, i, "military_order") >= ORDRE_FORT ? 0.5 : 1);
-    if (tirage(graine, i, 60) < chance) fonder(state, s, i, MAISON, year, DES_PRIMES, monde.siteIds[i], { kind: "institution", facteur: "bounty", because: [because] }, emit);
+    const qui = quiFonde(state, monde, i, CLES_D_INSTITUTIONS[MAISON], year);
+    if (tirage(graine, i, 60) < chance * qui.facteur) fonder(state, s, i, MAISON, year, DES_PRIMES, monde.siteIds[i], { kind: "institution", facteur: "bounty", because: [because] }, emit, qui);
   };
   const fin = journal.length;
   for (let q = t.debutDuJournal; q < fin; q++) {
@@ -279,7 +281,10 @@ export function stepSociete(state: WorldSimState, year: number, graine: number, 
         const i = t.indiceDe.get(id) ?? -1;
         if (i < 0 || !state.sites[i].founded) continue;
         for (let r = 0; r < DEFS.length; r++) {
-          if (PORTEUSES[r].includes(trace) && tirage(graine, i, r) < PAR_LA_CRISE) fonder(state, s, i, r, year, DE_CRISE, id, { kind: "crise", because: [idOf(e)] }, emit);
+          if (!PORTEUSES[r].includes(trace)) continue;
+          // V4-268 : qui gouverne la ville la fonde plus ou moins volontiers.
+          const qui = quiFonde(state, monde, i, CLES_D_INSTITUTIONS[r], year);
+          if (tirage(graine, i, r) < PAR_LA_CRISE * qui.facteur) fonder(state, s, i, r, year, DE_CRISE, id, { kind: "crise", because: [idOf(e)] }, emit, qui);
         }
       }
     } else if (e.kind === "town_taken") {
@@ -340,12 +345,15 @@ export function stepSociete(state: WorldSimState, year: number, graine: number, 
     }
     if (liste.length >= INSTITUTIONS_MAX) continue;
     // Un seul tirage par ville : il dit si l'une d'elles pourrait naître, et laquelle.
-    const u = tirage(graine, i, 40) / (PAS_LENT * PAR_LE_TERREAU);
+    const brut = tirage(graine, i, 40) / (PAS_LENT * PAR_LE_TERREAU);
+    if (brut >= A_TERREAU.length * (monde.personnes ? 2 : 1)) continue;
+    const qui = quiFonde(state, monde, i, "terreau", year);
+    const u = brut / qui.facteur;
     if (u >= A_TERREAU.length) continue;
     const r = A_TERREAU[Math.floor(u)];
     if (!porte(state, monde, i, r, 1) || liste.some((x) => x[0] === r)) continue;
     const coutume = DEFS[r].terreau!.moeurs !== undefined;
-    fonder(state, s, i, r, year, coutume ? DE_COUTUME : DE_RICHESSE, monde.siteIds[i], { kind: "institution", facteur: coutume ? "custom" : "wealth", because: [] }, emit);
+    fonder(state, s, i, r, year, coutume ? DE_COUTUME : DE_RICHESSE, monde.siteIds[i], { kind: "institution", facteur: coutume ? "custom" : "wealth", because: [] }, emit, qui);
   }
 }
 

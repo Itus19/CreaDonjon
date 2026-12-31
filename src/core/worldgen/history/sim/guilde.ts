@@ -1,3 +1,4 @@
+import { quiFonde } from "./decideurs";
 import { corpsPermis, maisonPermise, reconnue, statutDeLaGuilde } from "../../guilde";
 import { CORPS_MAX, MAISONS_MAX, type FinDeCorps } from "../../corps";
 import { formeDeSociete } from "../../groupes";
@@ -188,7 +189,7 @@ export function stepGuilde(state: WorldSimState, year: number, monde: MondeSim, 
       if (!state.sites[j]!.founded || state.population.pop[j]! < BOURG || maisonDe(state, j) || s.villes[j]!.length >= INSTITUTIONS_MAX || !admise(j)) continue;
       s.villes[j]!.push([MAISON, FORCE_D_UN_COMPTOIR, year, DE_LA_GUILDE]);
       c.maisons.push(j);
-      emit({ kind: "institution_founded", year, siteId: monde.siteIds[j]!, institution: "adventurers_hall", origin: "branch" }, { kind: "institution", facteur: "branch", because: [c.id] });
+      emit({ kind: "institution_founded", year, siteId: monde.siteIds[j]!, institution: "adventurers_hall", origin: "branch" }, { kind: "institution", facteur: "branch", because: [c.id], ...quiFonde(state, monde, j, "adventurers_hall", year).signer() });
     }
   }
 }

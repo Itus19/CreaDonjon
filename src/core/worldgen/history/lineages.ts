@@ -1,3 +1,4 @@
+import type { Decideur } from "../sieges";
 import { SeededRng } from "../../dice/rng";
 import { languesDuMonde, type Langue } from "../langue";
 import { deriveSeed } from "../seed";
@@ -55,6 +56,8 @@ export type LineageEvent =
       year: number;
       stateId: string;
       usurperHouseId: string;
+      /** V4-268 — qui a pris le trône, et pourquoi, au réglage « décident ». Pour le MJ seul. */
+      par?: Decideur;
       deposedHouseId: string;
       /** La guerre perdue juste avant, si c'est elle qui a coûté le trône (couche 3). */
       afterWarYear: number | null;

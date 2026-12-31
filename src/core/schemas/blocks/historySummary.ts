@@ -14,7 +14,7 @@ import { NATURES_DE_RUINE } from "../../worldgen/milieu";
 import { z } from "zod";
 import { GENRES_DE_PASSAGE, SEMAINES_PAR_AN } from "../../worldgen/passages";
 import { CAUSES_DE_BANDE, GENRES_DE_BANDE } from "../../worldgen/bandes";
-import { zSiegeTenu } from "../../worldgen/sieges";
+import { RAISONS, zSiegeTenu } from "../../worldgen/sieges";
 import { zFaitsDeFoi } from "../../worldgen/doctrineFaits";
 import { CLES_D_ECARTS, ECARTS_MAX, FOIS_MAX, STATUTS_DE_FOI } from "../../worldgen/courants";
 import { zLangue } from "../../worldgen/langue";
@@ -515,6 +515,8 @@ export const zHistorySummary = z.object({
   figures: z.array(zResumeFigure).max(1_000).optional(),
   /** V4-362 — le siège que tenaient des figures, et leur caractère. Absent au réglage `personnes` « effacées », et d'un résumé écrit avant. */
   seats: z.array(zSiegeTenu).max(1_000).optional(),
+  /** V4-268 — la vraie raison d'un fait de figure que la simulation a décidé : `[événement, rang de la raison]` (`RAISONS`). Pour le MJ seul. Absent quand les personnes ne décident pas. */
+  decided: z.array(z.tuple([z.string().min(1).max(300), z.number().int().min(0).max(RAISONS.length - 1)])).max(2_000).optional(),
   /** V3.2-199 — les légendes ; absentes d'un résumé écrit avant ce ticket. */
   legends: z.array(zResumeLegende).max(500).optional(),
   /** V3.2-199 — les artefacts ; absents d'un résumé écrit avant ce ticket. */

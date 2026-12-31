@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { figureDuResume, zHistorySummary } from "../../schemas/blocks/historySummary";
 import { MONDE_ESSAI } from "./mondeEssai";
 import { simulateHistory } from "./simulate";
+import { RAISONS } from "../sieges";
 import { blocDuCaractere, mobilesDeLaFigure, siegeDeLaFigure, vieDeFigure, type MondeDesVies } from "./viesDesFigures";
 
 const mobile = { ...MONDE_ESSAI, personnes: "mobiles" as const };
@@ -52,5 +53,17 @@ describe("la vie d'une figure, remontée depuis les faits (V4-362)", () => {
     const siege = siegeDeLaFigure(general!, vieux);
     expect(siege?.genre).toBe("command");
     expect(vieDeFigure(general!, siege!, vieux, [])[0]!.year).toBe(general!.birthYear);
+  });
+
+  it("V4-268 : quand la personne a vraiment décidé, sa page dit la raison que l'histoire a gardée", () => {
+    const world = { ...MONDE_ESSAI, personnes: "decident" as const };
+    const decide = zHistorySummary.parse(JSON.parse(JSON.stringify(simulateHistory(world, { years: 800 }).summary)));
+    const vues = { world, resume: decide };
+    expect(decide.decided!.length).toBeGreaterThan(0);
+    const raisons = new Map((decide.figures ?? []).map(figureDuResume).flatMap((f) => {
+      const siege = siegeDeLaFigure(f, vues);
+      return siege ? mobilesDeLaFigure(f, siege, vues).map((x) => [x.eventId, x.mobile.raisons.true] as const) : [];
+    }));
+    for (const [id, rang] of decide.decided!) expect(raisons.get(id), id).toBe(RAISONS[rang]);
   });
 });

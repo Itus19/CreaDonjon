@@ -1,3 +1,4 @@
+import { travailPersonnes, type TravailPersonnes } from "./decideurs";
 import type { CranDeFinances } from "../../finances";
 import type { ReglageDeLOmbre } from "../../envers";
 import type { CranDeDiplomatie } from "../../pactes";
@@ -65,6 +66,8 @@ export interface MondeSim {
   politique?: CranDePolitique;
   /** V4-279 — le réglage du monde ; absent : simple. */
   diplomatie?: CranDeDiplomatie;
+  /** V4-268 — les personnes en place, au réglage « décident » ; absent sinon. */
+  personnes?: TravailPersonnes;
   /** V4-338 — le réglage de l'envers des lois ; absent : simple. */
   ombre?: ReglageDeLOmbre;
   /** V4-341 — le réglage des finances ; absent : simple. */
@@ -383,6 +386,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     ...(world.guilde ? { guilde: world.guilde } : {}),
     ...(world.politique ? { politique: world.politique } : {}),
     ...(world.diplomatie ? { diplomatie: world.diplomatie } : {}),
+    ...(world.personnes === "decident" ? { personnes: travailPersonnes() } : {}),
     ...(world.ombre ? { ombre: world.ombre } : {}),
     ...(world.finances ? { finances: world.finances } : {}),
     ...(world.parente ? { parente: world.parente } : {}),

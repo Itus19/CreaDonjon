@@ -6,7 +6,7 @@ import { givenName, houseIdOf, houseName, warLosers, type Lineages } from "./lin
 import { graineDeBande, nomDuChef } from "./sim/chefs";
 import { idOf, type SimEvent } from "./sim/journal";
 import { prenomDuTitulaire, titulairesDuJournal, type Titulaire } from "./titulaires";
-import type { SiegeTenu } from "../sieges";
+import type { Raison, SiegeTenu } from "../sieges";
 import { ROLES_DU_RESUME, type ResumeFigure } from "../../schemas/blocks/historySummary";
 
 /**
@@ -58,6 +58,8 @@ export interface Figure {
   importance: number;
   /** V4-362 — le siège qu'elle tenait, au réglage `personnes` « mobiles » ; absent : une figure tirée après coup, sans siège. */
   siege?: SiegeTenu;
+  /** V4-268 — la vraie raison de ses faits, quand la simulation l'a fait décider : `[événement, raison]`. Pour le MJ seul. */
+  raisons?: [string, Raison][];
 }
 
 /** Ce que les figures lisent du monde, sans rien d'autre de la simulation. */
@@ -285,8 +287,13 @@ export function toutesLesFigures(journal: readonly SimEvent[], monde: MondeDesFi
       const { siege } = titulaire;
       const cle = `${siege.genre}:${siege.id}:${siege.rang}`;
       const deja = parSiege.get(cle);
+      const par = c.perilleux ? undefined : c.event.cause?.par;
+      const raison: [string, Raison] | null = par && par.genre === siege.genre && par.id === siege.id && par.rang === siege.rang ? [c.eventId, par.raisons[0]!] : null;
       if (deja) {
-        if (deja.events.length === 1) deja.events.push(c.eventId);
+        if (deja.events.length === 1) {
+          deja.events.push(c.eventId);
+          if (raison) deja.raisons = [...(deja.raisons ?? []), raison];
+        }
         deja.importance = Math.round(Math.max(deja.importance, c.event.importance + 1) * 100) / 100;
         continue;
       }
@@ -311,6 +318,7 @@ export function toutesLesFigures(journal: readonly SimEvent[], monde: MondeDesFi
         events: [c.eventId],
         importance: c.event.importance,
         siege,
+        ...(raison ? { raisons: [raison] } : {}),
       };
       parSiege.set(cle, f);
       figures.push(f);
@@ -384,6 +392,13 @@ export function toutesLesFigures(journal: readonly SimEvent[], monde: MondeDesFi
 function titulaireDuFait(c: Candidat, t: ReturnType<typeof titulairesDuJournal>): Titulaire | null {
   const { event, stateId, siteId, cultureId } = c;
   const annee = event.year;
+  // V4-268 : quand la simulation a fait décider quelqu'un, c'est cette personne, pas une autre tirée après coup.
+  const par = c.perilleux ? undefined : event.cause?.par;
+  if (par && (par.genre === "faith" || par.id === stateId)) {
+    const nommee = t.nommee(par, event.kind === "war_end" ? event.warYear : annee, siteId, cultureId);
+    // Une guerre peut survivre à qui l'a déclarée : sa victoire revient alors à qui la finit.
+    if (nommee && (nommee.mort === null || nommee.mort >= annee)) return nommee;
+  }
   if (event.kind === "band") return t.origine("band", event.bandId, annee, siteId, cultureId);
   if (event.kind === "schism") return t.origine("faith", event.religionId, annee, siteId, cultureId);
   if (stateId === null) return null;

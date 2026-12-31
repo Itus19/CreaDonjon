@@ -15,6 +15,8 @@ import { effetDe } from "./reponses";
 import { arbitrageDesEglises, droitCommun, ligueDuPacte, uneSeuleCouronne } from "./maisons";
 import { jugementsDeLAnnee, pratiquesDuScandale } from "./scandales";
 import { apresLaPaix } from "./paix";
+import type { Decideur } from "../../sieges";
+import { garderRancune, quiFaceA } from "./decideurs";
 import { defenseDe, lies, pacteContre, pacteEntre, paroleEntre, rompre, type PacteSim } from "./pactes";
 
 /**
@@ -237,8 +239,9 @@ function prolonger(state: WorldSimState, cle: string, debut: number, year: numbe
 /** La cause d'une guerre, telle que le journal la garde. */
 function causeDeLaGuerre(w: GuerreSim): Cause | undefined {
   if (w.cause === null) return undefined;
-  if (w.cause === "scandale") return { kind: "scandale", pratiques: w.pratiques ?? [], because: w.because };
-  return w.cause === "convoitise" ? { kind: "convoitise", siteId: w.convoitee ?? "", because: w.because } : { kind: w.cause, because: w.because };
+  const par = w.par ? { par: w.par } : {};
+  if (w.cause === "scandale") return { kind: "scandale", pratiques: w.pratiques ?? [], because: w.because, ...par };
+  return w.cause === "convoitise" ? { kind: "convoitise", siteId: w.convoitee ?? "", because: w.because, ...par } : { kind: w.cause, because: w.because, ...par };
 }
 
 /** Les membres d'un camp (le chef d'abord). */
@@ -544,6 +547,7 @@ function faireLaPaix(state: WorldSimState, w: GuerreSim, year: number, monde: Mo
     for (const i of cedees) rancunes.push({ contre: gagnant, ville: i, poids: i === tp.capitale[perdant] ? RANCUNE_CAPITALE : RANCUNE_VILLE, source: paixId });
     rancunes.push({ contre: gagnant, ville: -1, poids: RANCUNE_DEFAITE, source: paixId });
     g.defaiteEn[perdant] = year;
+    garderRancune(state, perdant, gagnant, year, paixId);
     // Un vassal qui bat son suzerain est libre ; un vaincu qui perd sa capitale ou plus de la moitié de ses villes devient vassal.
     if (g.suzerain[gagnant] === perdant) g.suzerain[gagnant] = -1;
     const restantes = villesDe(state, perdant);
@@ -584,14 +588,14 @@ function faireLaPaix(state: WorldSimState, w: GuerreSim, year: number, monde: Mo
   // V4-223 : la paix a pour cause la guerre qu'elle clôt (même identifiant que l'événement de guerre, imposée ou non).
   emit(
     { kind: "war_end", year, warYear: w.debut, attackers, defenders, winner: fin.winner, siteIds: cedees.map((i) => monde.siteIds[i]), tribute: tribut, vassal, ...(w.pertes ? { deaths: [Math.round(w.pertes[0]), Math.round(w.pertes[1])] as [number, number] } : {}) },
-    { kind: "guerre", because: [guerreId] },
+    { kind: "guerre", because: [guerreId], ...(w.par ? { par: w.par } : {}) },
   );
   // V4-279 : la trêve jurée quand personne n'a gagné, et le rachat des captifs.
   apresLaPaix(state, a, b, gagnant < 0, year, monde.graine, paixId, emit);
 }
 
 /** Ouvre une guerre entre les chefs `a` (l'attaquant) et `b`, avec leurs alliés. */
-function ouvrir(state: WorldSimState, year: number, a: number, b: number, allies: [number[], number[]], t: TravailGuerres, options: { imposee: boolean; fin: number | null; cause: GuerreSim["cause"]; because: string[]; convoitee?: string; pratiques?: string[] }): void {
+function ouvrir(state: WorldSimState, year: number, a: number, b: number, allies: [number[], number[]], t: TravailGuerres, options: { imposee: boolean; fin: number | null; cause: GuerreSim["cause"]; because: string[]; par?: Decideur; convoitee?: string; pratiques?: string[] }): void {
   const S = state.states.length;
   const w: GuerreSim = {
     chefs: [a, b],
@@ -607,6 +611,7 @@ function ouvrir(state: WorldSimState, year: number, a: number, b: number, allies
     prisesEn: [],
     cause: options.cause,
     because: options.because,
+    ...(options.par ? { par: options.par } : {}),
     ...(options.convoitee ? { convoitee: options.convoitee } : {}),
     ...(options.pratiques ? { pratiques: options.pratiques } : {}),
     cles: [],
@@ -625,13 +630,20 @@ function ouvrir(state: WorldSimState, year: number, a: number, b: number, allies
   state.guerres.enCours.push(w);
 }
 
+/** Qui n'est pas venu, et (V4-268) qui en a décidé. */
+interface Absent {
+  c: number;
+  pacte: PacteSim;
+  par: { par?: Decideur };
+}
+
 /**
  * Les alliés et les vassaux qui suivent un chef dans sa guerre contre `ennemi`.
  * V4-279 : qui a signé un pacte de défense ne suit plus son humeur, mais sa
  * parole : il vient si l'on attaque un signataire (`defend`), et `absents`
  * reçoit celui qui ne vient pas.
  */
-function suivre(state: WorldSimState, chef: number, ennemi: number, graine: number, k: number, pris: Set<number>, t: TravailGuerres, defend: boolean, absents: { c: number; pacte: PacteSim }[]): number[] {
+function suivre(state: WorldSimState, chef: number, ennemi: number, graine: number, k: number, pris: Set<number>, t: TravailGuerres, defend: boolean, absents: Absent[], monde: MondeSim, tp: TravailPolitique, year: number): number[] {
   const S = state.states.length;
   const g = state.guerres;
   const rel = state.politique.relation;
@@ -646,8 +658,10 @@ function suivre(state: WorldSimState, chef: number, ennemi: number, graine: numb
     if (pacte && !vassal) {
       if ((!defend && pacte !== attaque) || !pacte.membres.includes(chef) || pacte.membres.includes(ennemi) || g.suzerain[c] === ennemi || state.economie.tresor[c] < PAIX_TRESOR) continue;
       // V4-279 (§3.4) : dans une ligue, la caisse est commune et l'on vient toujours.
-      if (!ligueDuPacte(state, pacte.id) && tirage(graine, k, 100 + c) >= PAROLE_TENUE) {
-        absents.push({ c, pacte });
+      // V4-268 : et qui règne sur lui penche vers sa parole, ou vers son intérêt.
+      const qui = quiFaceA(state, monde, "betray", c, tp.capitale[c], year, chef, (x) => pacte.membres.includes(x) && x !== c);
+      if (!ligueDuPacte(state, pacte.id) && tirage(graine, k, 100 + c) >= 1 - (1 - PAROLE_TENUE) * qui.facteur) {
+        absents.push({ c, pacte, par: qui.signer() });
         continue;
       }
       out.push(c);
@@ -782,8 +796,11 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       // V3.2-192 : dans la fenêtre, la chance est multipliée par `1 + 2 × gain` (la part des villes frontalières de l'autre
       // que la carte donne à l'attaquant) ; en phase stricte, un État hors carte ne déclare plus de guerre.
       // V4-35 : une capitale qui aime la force déclare plus souvent, une capitale paisible moins.
-      let cab = ab.chance * facteurDeGuerre(state, tp.capitale[a]) * effetDe(state, tp.capitale[a], "guerre");
-      let cba = ba.chance * facteurDeGuerre(state, tp.capitale[b]) * effetDe(state, tp.capitale[b], "guerre");
+      // V4-268 : et selon qui la gouverne ; passer outre un pacte est une trahison avant d'être une guerre.
+      const quiA = quiFaceA(state, monde, parole ? "betray" : "war", a, tp.capitale[a], year, b, (x) => tp.voisin[a * S + x] === 1);
+      const quiB = quiFaceA(state, monde, parole ? "betray" : "war", b, tp.capitale[b], year, a, (x) => tp.voisin[b * S + x] === 1);
+      let cab = ab.chance * facteurDeGuerre(state, tp.capitale[a]) * effetDe(state, tp.capitale[a], "guerre") * quiA.facteur;
+      let cba = ba.chance * facteurDeGuerre(state, tp.capitale[b]) * effetDe(state, tp.capitale[b], "guerre") * quiB.facteur;
       // V4-52 : un trésor si creux qu'il ferait demander la paix aussitôt ne paie pas une armée ; depuis la dette (V4-48), ces guerres d'un an se rouvraient sans fin.
       if (state.economie.tresor[a] < PAIX_TRESOR) cab = 0;
       if (state.economie.tresor[b] < PAIX_TRESOR) cba = 0;
@@ -813,15 +830,23 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       const [att, def, choix] = aAttaque ? [a, b, ab] : [b, a, ba];
       // V4-270 (§1.5) : une hostilité entre deux sociétés qui se scandalisent se dit par ce qui scandalise ; la chance ne change pas.
       const scandale = choix.cause === "hostilite" && state.moeurs?.valeurs ? pratiquesDuScandale(jugementsDeLAnnee(state, monde, tp.capitale[att], year), jugementsDeLAnnee(state, monde, tp.capitale[def], year)) : [];
-      if (parole) g.rancunes[def].push({ contre: att, ville: -1, poids: RANCUNE_DE_PARJURE, source: rompre(state, parole, att, "perjury", year, [], emit) });
+      const signature = (aAttaque ? quiA : quiB).signer();
+      if (parole) {
+        const source = rompre(state, parole, att, "perjury", year, [], emit, undefined, signature);
+        g.rancunes[def].push({ contre: att, ville: -1, poids: RANCUNE_DE_PARJURE, source });
+        garderRancune(state, def, att, year, source);
+      }
       const pris = new Set([a, b]);
-      const absents: { c: number; pacte: PacteSim }[] = [];
-      const alliesAtt = suivre(state, att, def, graine, k, pris, t, false, absents);
-      const alliesDef = suivre(state, def, att, graine, k + S * S, pris, t, true, absents);
-      ouvrir(state, year, att, def, [alliesAtt, alliesDef], t, { imposee: false, fin: null, cause: scandale.length > 0 ? "scandale" : choix.cause, ...(scandale.length > 0 ? { pratiques: scandale.slice(0, 3) } : {}), because: choix.cause === "rancune" ? sourcesDeRancune(state, att, def) : choix.cause === "commerce" ? [interditQuiPrive(state, def, att, year) ?? ""].filter((id) => id !== "") : [], ...(choix.cause === "convoitise" ? { convoitee: monde.siteIds[t.convoitee[def]] } : {}) });
-      for (const { c, pacte } of absents) {
+      const absents: Absent[] = [];
+      const alliesAtt = suivre(state, att, def, graine, k, pris, t, false, absents, monde, tp, year);
+      const alliesDef = suivre(state, def, att, graine, k + S * S, pris, t, true, absents, monde, tp, year);
+      ouvrir(state, year, att, def, [alliesAtt, alliesDef], t, { imposee: false, fin: null, ...signature, cause: scandale.length > 0 ? "scandale" : choix.cause, ...(scandale.length > 0 ? { pratiques: scandale.slice(0, 3) } : {}), because: choix.cause === "rancune" ? sourcesDeRancune(state, att, def) : choix.cause === "commerce" ? [interditQuiPrive(state, def, att, year) ?? ""].filter((id) => id !== "") : [], ...(choix.cause === "convoitise" ? { convoitee: monde.siteIds[t.convoitee[def]] } : {}) });
+      for (const { c, pacte, par } of absents) {
         const trahi = pacte.genre === "offence" ? att : def;
-        if (state.diplomatie!.pactes.includes(pacte)) g.rancunes[trahi].push({ contre: c, ville: -1, poids: RANCUNE_ABANDON, source: rompre(state, pacte, c, "absent", year, [], emit) });
+        if (!state.diplomatie!.pactes.includes(pacte)) continue;
+        const source = rompre(state, pacte, c, "absent", year, [], emit, undefined, par);
+        g.rancunes[trahi].push({ contre: c, ville: -1, poids: RANCUNE_ABANDON, source });
+        garderRancune(state, trahi, c, year, source);
       }
     }
   }

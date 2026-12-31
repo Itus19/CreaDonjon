@@ -26,6 +26,7 @@ import { stepLigues } from "./ligues";
 import { stepApprovisionnement } from "./approvisionnement";
 import { stepDiplomatie } from "./diplomatie";
 import { diplomatieInitiale } from "./pactes";
+import { personnesInitiales } from "./decideurs";
 import { editsDeDepart, stepEdits } from "./edits";
 import { monnaieDeDepart, stepMonnaie } from "./monnaie";
 import { finishVice, stepVice, viceDeDepart } from "./vice";
@@ -397,6 +398,7 @@ export function* runSimulationParSiecles(carte: AbstractWorld, options: Simulati
   if (actives.has("politique") && monde.politique === "alive") state.regimes = regimesInitiaux();
   if (actives.has("moeurs") && monde.parente === "alive") state.foyers = foyersInitiaux(monde.siteIds.length);
   if (actives.has("politique") && monde.diplomatie === "alive") state.diplomatie = diplomatieInitiale();
+  if (monde.personnes) state.personnes = personnesInitiales();
   if (actives.has("violences") && monde.ombre === "alive") state.envers = enversInitial();
   if (actives.has("politique") && actives.has("economie") && monde.finances === "alive") state.finances = financesInitiales();
   if (actives.has("vice")) state.vice = viceDeDepart(monde.siteIds.length);
@@ -655,6 +657,9 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   // Un instantané du premier lot ne garde pas encore les convois rompus.
   if (monde.diplomatie === "alive") state.diplomatie = { ...diplomatieInitiale(), ...state.diplomatie };
   else delete state.diplomatie;
+  // V4-268 : de même pour les personnes ; quand elles ne décident plus, leurs rancunes s'effacent.
+  if (monde.personnes) state.personnes ??= personnesInitiales();
+  else delete state.personnes;
   // V4-338 : le réglage de l'envers change en cours de partie comme les autres.
   if (monde.ombre === "alive") state.envers ??= enversInitial();
   else delete state.envers;

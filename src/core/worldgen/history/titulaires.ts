@@ -1,7 +1,7 @@
 import { SeededRng } from "../../dice/rng";
 import type { Langue } from "../langue";
 import { ageAdulte, facteurDeVie, VIE_DE_REFERENCE, type EspeceDePeuple } from "../longevite";
-import { GENERATION_DU_COMMANDEMENT, graineDuSiege, MEMOIRE_D_UNE_DEFAITE, polesDe, type Acces, type GenreDeSiege, type SiegeTenu } from "../sieges";
+import { GENERATION_DU_COMMANDEMENT, graineDuSiege, MEMOIRE_D_UNE_DEFAITE, polesDe, type Acces, type Decideur, type GenreDeSiege, type SiegeTenu } from "../sieges";
 import { houseIdOf, warLosers, type Lineages } from "./lineages";
 import { givenName, houseName } from "./noms";
 import type { SimEvent } from "./sim/journal";
@@ -47,6 +47,8 @@ export interface Titulaires {
   armee(stateId: string, annee: number, ville: string | null, cultureId: string | null): Titulaire | null;
   /** La personne à l'origine d'une foi ou d'une bande. */
   origine(genre: "faith" | "band", id: string, annee: number, ville: string | null, cultureId: string | null): Titulaire;
+  /** V4-268 — la personne que la simulation a fait décider, telle que le journal la nomme ; `null` : son siège n'a pas de règne au journal. */
+  nommee(par: Decideur, annee: number, ville: string | null, cultureId: string | null): Titulaire | null;
 }
 
 export function titulairesDuJournal(journal: readonly SimEvent[], monde: MondeDesTitulaires): Titulaires {
@@ -127,20 +129,32 @@ export function titulairesDuJournal(journal: readonly SimEvent[], monde: MondeDe
     };
   };
 
+  const commandement = (stateId: string, rang: number, ville: string | null, cultureId: string | null): Titulaire => {
+    const debut = debutDe(stateId);
+    const prise = debut + rang * GENERATION_DU_COMMANDEMENT;
+    const { naissance, mortNaturelle } = vieDe(new SeededRng(graineDuSiege(monde.seed, "command", stateId, rang)), cultureId, prise, Math.min(prise + GENERATION_DU_COMMANDEMENT, monde.presentYear), [30, 50]);
+    return { siege: siege("command", stateId, rang, prise, "succession", ville, derniereDefaite(stateId, prise), null), nom: null, maison: null, naissance, mort: auPresent(mortNaturelle) };
+  };
+  const origine: Titulaires["origine"] = (genre, id, annee, ville, cultureId) => {
+    const { naissance, mortNaturelle } = vieDe(new SeededRng(graineDuSiege(monde.seed, genre, id, 0)), cultureId, annee, annee, [22, 50]);
+    return { siege: siege(genre, id, 0, annee, "founding", ville, null, null), nom: null, maison: null, naissance, mort: auPresent(mortNaturelle) };
+  };
+
   return {
     trone,
     armee(stateId, annee, ville, cultureId) {
       const regne = trone(stateId, annee, ville, cultureId);
       if (regne === null || regne.siege.poles[0]! > 0) return regne;
-      const debut = debutDe(stateId);
-      const rang = Math.floor((annee - debut) / GENERATION_DU_COMMANDEMENT);
-      const prise = debut + rang * GENERATION_DU_COMMANDEMENT;
-      const { naissance, mortNaturelle } = vieDe(new SeededRng(graineDuSiege(monde.seed, "command", stateId, rang)), cultureId, prise, Math.min(prise + GENERATION_DU_COMMANDEMENT, monde.presentYear), [30, 50]);
-      return { siege: siege("command", stateId, rang, prise, "succession", ville, derniereDefaite(stateId, prise), null), nom: null, maison: null, naissance, mort: auPresent(mortNaturelle) };
+      return commandement(stateId, Math.floor((annee - debutDe(stateId)) / GENERATION_DU_COMMANDEMENT), ville, cultureId);
     },
-    origine(genre, id, annee, ville, cultureId) {
-      const { naissance, mortNaturelle } = vieDe(new SeededRng(graineDuSiege(monde.seed, genre, id, 0)), cultureId, annee, annee, [22, 50]);
-      return { siege: siege(genre, id, 0, annee, "founding", ville, null, null), nom: null, maison: null, naissance, mort: auPresent(mortNaturelle) };
+    origine,
+    nommee(par, annee, ville, cultureId) {
+      // L'année d'une succession a deux règnes : le journal dit lequel.
+      const regnant = par.genre === "throne" ? ([annee, annee + 1].map((y) => trone(par.id, y, ville, cultureId)).find((x) => x?.siege.rang === par.rang) ?? null) : null;
+      const t = par.genre === "throne" ? regnant : par.genre === "command" ? commandement(par.id, par.rang, ville, cultureId) : par.genre === "faith" ? origine("faith", par.id, annee, ville, cultureId) : null;
+      // Le rang du journal fait foi : un autre rang serait une autre personne.
+      if (t === null || t.siege.rang !== par.rang) return null;
+      return { ...t, siege: { ...t.siege, poles: [...par.poles], defaite: par.defaite ?? t.siege.defaite } };
     },
   };
 }
