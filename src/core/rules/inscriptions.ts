@@ -12,7 +12,7 @@ export const lireLInscription = <T>(i: { langue: LangueEcrite | null; dit: T }, 
   i.langue === null || saitLire(i.langue) ? { lue: true, dit: i.dit } : { lue: false, langue: i.langue };
 
 export type ParoleDesInscriptions = "lire" | "copier" | "scribe";
-const ECRIT = "(?:les |l'|une |des |cette |ces |mes |ma |la )?(?:inscriptions?|steles?|copies?(?: des inscriptions)?)\\b";
+const ECRIT = "(?:les |l'|une |des |cette |ces |mes |ma |la )?(?:inscriptions?|gravures?|runes?|steles?|copies?(?: des inscriptions)?)\\b";
 const PAROLES: readonly (readonly [ParoleDesInscriptions, RegExp])[] = [
   ["scribe", new RegExp(`\\b(?:fais|faire) (?:lire|traduire|dechiffrer) ${ECRIT}|\\b(?:donne|montre|confie|apporte) ${ECRIT}.{0,30}\\bscribe\\b`)],
   ["copier", new RegExp(`\\b(?:recopi\\w*|copi(?:e|er|ons)|releve|relever|note|noter) ${ECRIT}`)],

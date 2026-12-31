@@ -45,7 +45,7 @@ vi.mock("@/src/server/services/blocks", async (orig) => ({
   },
 }));
 
-const { consignerLesTortsDuPersonnage } = await import("./intrigues");
+const { consignerLesRuines, consignerLesTortsDuPersonnage } = await import("./intrigues");
 const supabase = {} as SupabaseClient<Database>;
 const meurtre = { id: "d0", named: false, kind: "meurtre" as const, gravity: "marquant" as const, victimId: BRAM, witnessIds: [ILSE], anonymousWitnesses: 0 };
 const p = (faits = [meurtre]) => ({ worldId: "w", campaignId: "c", callerId: "u", sessionEventId: "tour-1", pcEntityId: PJ, placeId: "taverne", hour: 24 * 70, faits });
@@ -78,5 +78,16 @@ describe("consignerLesTortsDuPersonnage — V4-237", () => {
     expect(await consignerLesTortsDuPersonnage(supabase, p([{ ...meurtre, victimId: null as never }]))).toBe(0);
     expect(await consignerLesTortsDuPersonnage(supabase, { ...p(), placeId: "ailleurs" })).toBe(0);
     expect(base.crees).toEqual([]);
+  });
+});
+
+describe("consignerLesRuines — V4-301", () => {
+  const ruine = (victimes: string[]) => consignerLesRuines(supabase, { scene: { locationId: "taverne", time: { day: 70, hour: 0, minute: 0 } } as never, worldId: "w", campaignId: "c", callerId: "u", sessionEventId: "tour-1", pcEntityId: PJ, victimes });
+  it("le commerce qu'il a fait fermer laisse une ruine, dont la victime sait l'auteur, relevée avec le tour", async () => {
+    expect(await ruine([])).toBe(0);
+    expect(base.crees).toHaveLength(0);
+    expect(await ruine([BRAM])).toBe(1);
+    expect(base.crees[0]).toMatchObject({ blockType: "wrongs", visibilityLevel: "gm", data: { live: [{ kind: "ruin", gravity: "notable", victimId: BRAM, authorId: PJ, knownBy: [BRAM] }] } });
+    expect(base.releves).toMatchObject([{ sessionId: "session-1", payload: { intrigue_effect: { kind: "block_created", block_type: "wrongs" } } }]);
   });
 });

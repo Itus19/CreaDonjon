@@ -55,7 +55,8 @@ describe("le nom d'un objet assemblé (V4-405)", () => {
     expect(nomCourant("Épée longue", made)).toBe("Épée longue d'argent");
     expect(nomPropreConnu(made)).toBeNull();
     const reconnu = { ...made, props: [connue("strike_fire"), made.props![1]!] };
-    expect(nomPropreConnu(reconnu)).toBe("Valmorne");
+    expect(nomPropreConnu(reconnu)).toBeNull();
+    expect(nomPropreConnu({ ...reconnu, read: true })).toBe("Valmorne");
     expect(nomCourant("Épée longue", reconnu)).toBe("Épée longue ardente d'argent");
   });
 

@@ -76,3 +76,34 @@ export function tortsDeLaConvoitise(p: {
   }
   return out;
 }
+
+/** Ce qui vaut qu'on se retourne : l'objet a survécu à quelqu'un, et ce n'est pas tout ce qu'on en raconte. */
+const FAITS_QUI_FONT_PARLER = 2;
+
+/**
+ * V4-410 (spec `butin-procedural.md` §11) — un objet assemblé dont l'histoire se raconte et qui a survécu à qui le portait :
+ * une personne qui collectionne, dans la première ville où on le voit, estime qu'il devrait être chez elle. Un seul tort par
+ * objet, jamais deux.
+ */
+export function tortsDesObjetsNommes(p: {
+  objets: readonly { id: string; faits: number }[];
+  cityId: string;
+  week: number;
+  playerId: string;
+  gens: readonly CastPerson[];
+  bloc: WrongsBlockData;
+  /** Les prétendants déjà pris cette semaine. */
+  pris: readonly string[];
+}): Wrong[] {
+  const connus = new Set([...p.bloc.live, ...p.bloc.past].map((t) => t.cause.id));
+  const pris = new Set(p.pris);
+  return p.objets.flatMap((o): Wrong[] => {
+    const cause = causeDe(o.id, "collection");
+    if (o.faits < FAITS_QUI_FONT_PARLER || connus.has(cause)) return [];
+    const victime = p.gens.filter((g) => g.siteId === p.cityId && !g.isPlayer && !g.familyOnly && g.archetype === PORTE_PAROLE.collection && !pris.has(g.id)).sort((x, y) => (x.id < y.id ? -1 : 1))[0];
+    if (!victime) return [];
+    connus.add(cause);
+    pris.add(victime.id);
+    return [{ id: wrongId(p.week, victime.id, "dispossession"), kind: "dispossession", gravity: "notable", week: p.week, siteId: p.cityId, victimId: victime.id, authorId: p.playerId, knownBy: [victime.id], cause: { kind: "history", id: cause }, rank: 0, status: "live", answers: [] }];
+  });
+}

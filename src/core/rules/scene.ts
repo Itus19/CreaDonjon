@@ -55,8 +55,8 @@ import { zRueDeLaScene, zTronconsParcourus, type RueDeLaScene } from "../worldge
 import { zPasDansLaContree, type PasDansLaContree } from "../worldgen/contree/pas";
 import { zVoyage, type Voyage } from "../voyage/etat";
 import {
-  CONNAISSEURS_CONNUS_MAX, ESTIMATIONS_SUIVIES_MAX, VENTES_SUIVIES_MAX, zConnaisseurConnu, zEstimationTentee, zMarchandage, zVentesRecentes,
-  type ConnaisseurConnu, type EstimationTentee, type Marchandage, type VentesRecentes,
+  CONNAISSEURS_CONNUS_MAX, ETALS_SUIVIS_MAX, ESTIMATIONS_SUIVIES_MAX, VENTES_SUIVIES_MAX, zConnaisseurConnu, zEstimationTentee, zEtalEntame, zMarchandage, zVentesRecentes,
+  type ConnaisseurConnu, type EstimationTentee, type EtalEntame, type Marchandage, type VentesRecentes,
   CONTACTS_CONNUS_MAX, zContactDuMilieu, zRechercheDuMarcheNoir, type ContactDuMilieu, type RechercheDuMarcheNoir,
 } from "../economie/memoire";
 import { zIntimeEnScene, type IntimeEnScene } from "../psyche/avances";
@@ -278,6 +278,8 @@ export interface SceneState {
   /** V4-102 : les connaisseurs rencontrés, et les objets du sac dont le personnage a cherché la valeur. Facultatifs, sans changer `__v`. */
   connaisseurs?: ConnaisseurConnu[];
   estimations?: EstimationTentee[];
+  /** V4-409 : ce que le personnage a déjà pris à un étal ce mois-ci. Facultatif, sans changer `__v`. */
+  etals?: EtalEntame[];
   /** V4-88 : les gens du milieu que le personnage a trouvés, et sa dernière recherche du marché noir. Facultatifs, sans changer `__v`. */
   contactsDuMilieu?: ContactDuMilieu[];
   marcheNoirCherche?: RechercheDuMarcheNoir;
@@ -843,6 +845,7 @@ export const zSceneState = z.object({
   piedsAlteres: z.array(zPiedPris).max(PIEDS_SUIVIS_MAX).optional(),
   fossiles: z.array(zFossilesConnus).max(FOSSILES_SUIVIS_MAX).optional(),
   connaisseurs: z.array(zConnaisseurConnu).max(CONNAISSEURS_CONNUS_MAX).optional(),
+  etals: z.array(zEtalEntame).max(ETALS_SUIVIS_MAX).optional(),
   estimations: z.array(zEstimationTentee).max(ESTIMATIONS_SUIVIES_MAX).optional(),
   contactsDuMilieu: z.array(zContactDuMilieu).max(CONTACTS_CONNUS_MAX).optional(),
   marcheNoirCherche: zRechercheDuMarcheNoir.optional(),

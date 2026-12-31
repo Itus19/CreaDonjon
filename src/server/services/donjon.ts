@@ -29,6 +29,10 @@ import { avecLaMainDuMj } from "@/src/core/worldgen/history/donjons/mainDuMj";
 import type { Lien } from "@/src/core/worldgen/history/donjons/niveau";
 import { profondeurDe } from "@/src/core/worldgen/history/donjons/profondeur";
 import { alentourDe, passagesDesCompagnies } from "@/src/core/worldgen/history/donjons/retour";
+import { faitsDeLaVille, provenanceDe, provenanceDeLaVille } from "@/src/core/butin/provenance";
+import { assemblerLeTresor } from "@/src/core/butin/sources";
+import { estEnchante } from "@/src/core/butin/tirage";
+import { ligneVueParLeJoueur } from "@/src/core/rules/identification";
 import { composerLeTresor, type Tresor } from "@/src/core/worldgen/history/donjons/tresors";
 import { niveauVivant, type GroupeEnVie, type NiveauVivant } from "@/src/core/worldgen/history/donjons/vie";
 import type { LieuDAventure } from "@/src/core/worldgen/history/lieuxAventure";
@@ -770,7 +774,7 @@ async function prendre(supabase: TypedClient, p: Tour, o: Ouvert, scene: SceneSt
       receive: [
         ...cles.map((c) => ({ kind: "item" as const, item: { label: c.nom }, qty: 1 })),
         ...composes.flatMap((t) => [
-          ...t.objets.map((key) => ({ kind: "item" as const, item: { ref: { kind: "rule" as const, key } }, qty: 1 })),
+          ...t.objets.map((i) => ({ kind: "item" as const, item: { ref: i.ref, ...(i.made ? { made: i.made } : {}), ...(i.identified === false ? { identified: false } : {}) }, qty: 1 })),
           ...(["gp", "sp", "cp"] as const).flatMap((coin) => (t.pieces[coin] > 0 ? [{ kind: "coins" as const, coin, amount: t.pieces[coin] }] : [])),
         ]),
       ],
@@ -786,19 +790,33 @@ async function prendre(supabase: TypedClient, p: Tour, o: Ouvert, scene: SceneSt
   // La salle est vide quand plus rien n'y attend, clés comprises : un trésor encore caché ne se dit pas ici, il reste à trouver.
   const reste = o.vivant.tresors.some((t) => t.salle === salle && !vus.includes(t)) || (vus.length > 0 ? cles.length < pendues.length : o.vivant.tresors.some((t) => t.salle === salle));
   if (!reste) await changer(supabase, p, (s) => garder(s, o.ici, [{ kind: "emptied", room: salle, day: s.time.day }]));
-  const noms = new Map((await nommer(supabase, p, [...new Set(composes.flatMap((t) => t.objets))].map((key) => ({ id: key, qty: 1, ref: { kind: "rule", key } }) as InventoryItem))).map((n) => [n.id, n.name]));
+  const noms = new Map((await nommer(supabase, p, composes.flatMap((t) => t.objets).map((i) => ligneVueParLeJoueur(i, new Map())))).map((n) => [n.id, n.name]));
   return {
     faits: [
       ...(cles.length > 0 ? [EN_JEU_FR.prendLesCles(cles.map((c) => c.nom))] : []),
-      ...composes.map((t) => EN_JEU_FR.prend(TRESOR_FR[t.source], [...t.objets.map((key) => noms.get(key) ?? key), ...(t.pieces.gp > 0 ? [`${t.pieces.gp} po`] : []), ...(t.pieces.sp > 0 ? [`${t.pieces.sp} pa`] : []), ...(t.pieces.cp > 0 ? [`${t.pieces.cp} pc`] : [])])),
+      ...composes.map((t) => EN_JEU_FR.prend(TRESOR_FR[t.source], [...t.objets.map((i) => noms.get(i.id) ?? i.ref.key), ...(t.pieces.gp > 0 ? [`${t.pieces.gp} po`] : []), ...(t.pieces.sp > 0 ? [`${t.pieces.sp} pa`] : []), ...(t.pieces.cp > 0 ? [`${t.pieces.cp} pc`] : [])])),
     ],
     bouge: false,
     combat: false,
   };
 }
 
+type LigneDeTresor = InventoryItem & { ref: { kind: "rule"; key: string } };
+
 /** Ce qu'il y a dans ces trésors : des objets que ce genre de lieu garde, au prix de leur fiche dans le ruleset, et des pièces. */
 async function composer(supabase: TypedClient, p: QuiDescend, o: Ouvert, tresors: readonly Tresor[]) {
+  const { world, places } = o.carte.map;
+  const ligne = (t: Tresor, k: number, key: string) => ({ id: `${t.id}-${k}`, qty: 1, ref: { kind: "rule" as const, key } });
+  // V4-404 : au réglage `assembled`, ce que ceux de la ville voisine portaient et gardaient, à l'époque où ils l'ont laissé.
+  if (world.butin === "assembled") {
+    const ville = world.sites.find((s) => s.id === o.lieu.anchorSiteId)?.settlement;
+    const page = places.find((x) => x.siteId === o.lieu.anchorSiteId)?.entity.id;
+    const provenance = ville ? provenanceDe(faitsDeLaVille(ville), o.lieu.year) : provenanceDeLaVille(null);
+    return tresors.map((t) => {
+      const { objets, pieces } = assemblerLeTresor(t, { provenance, graine: deriveSeed(world.seed, "tresor-du-lieu", o.lieu.id), ...(page ? { origine: `town:${page}@${o.lieu.year}` } : {}) });
+      return { source: t.source, pieces, objets: objets.map((x, k): LigneDeTresor => ({ ...ligne(t, k, x.base.key), made: x.made, ...(estEnchante(x.made) ? { identified: false } : {}) })) };
+    });
+  }
   const cles = restesDuGenre(o.lieu.genre);
   const blocs = await listRuleEntryBlocksByKeys(supabase, p.worldId, [...cles], "en");
   const EN_CUIVRE: Readonly<Record<string, number>> = { pp: 1000, gp: 100, ep: 50, sp: 10, cp: 1 };
@@ -810,7 +828,10 @@ async function composer(supabase: TypedClient, p: QuiDescend, o: Ouvert, tresors
     })[0];
     return prix ? [{ key, prixCp: prix }] : [];
   });
-  return tresors.map((t) => ({ source: t.source, ...composerLeTresor(t, fiches, o.carte.map.world.seed) }));
+  return tresors.map((t) => {
+    const { objets, pieces } = composerLeTresor(t, fiches, world.seed);
+    return { source: t.source, pieces, objets: objets.map((key, k): LigneDeTresor => ligne(t, k, key)) };
+  });
 }
 
 // ——— Après un combat ———

@@ -158,4 +158,11 @@ describe("tenir un commerce (V4-295)", () => {
     expect(METIERS_DE_COMMERCE.every((m) => ouvrageDUneMain(m, ville) > 0)).toBe(true);
     expect(somme([])).toBe(0);
   });
+
+  it("V4-301 : ruiné par le personnage, on sait de qui c'est la vie et à qui la faute", () => {
+    const f = forge({ price: "low" });
+    const enFace = { ...f, commerce: { ...f.commerce!, voisin: { ...f.commerce!.voisin, id: "odile", nom: "Odile" } } };
+    const fermeture = passer(enFace, equipe(6), 12, { ville: { ...ville, population: 200 } }).flatMap((v) => v.voisin).find((x) => x.quoi === "ferme");
+    expect(fermeture).toEqual({ quoi: "ferme", nom: "Odile", id: "odile", parToi: true });
+  });
 });

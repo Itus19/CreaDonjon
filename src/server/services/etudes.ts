@@ -39,6 +39,7 @@ import { resolveCharacterActionContext, type CharacterActionContext } from "@/sr
 import { enServitude } from "@/src/server/services/credit";
 import { recetteADonner } from "@/src/server/services/fabrication";
 import { ecrireHautsFaits } from "@/src/server/services/hautsFaits";
+import { lireSurUnObjet } from "@/src/server/services/inscriptionsDObjet";
 import { prisDansLOmbre } from "@/src/server/services/justice";
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
 import { lieuDUneChronique, pageConnue } from "@/src/server/services/lieuxAventure";
@@ -260,11 +261,24 @@ async function lireUnLivre(supabase: TypedClient, p: Qui & { scene: SceneState; 
  * scribe. Ce qu'elles disent n'est lu de l'histoire qu'une fois compris
  * (règle 5). Coût : la carte du monde, à la demande.
  */
-async function lireDesInscriptions(supabase: TypedClient, p: Qui & { scene: SceneState }, geste: ParoleDesInscriptions): Promise<Reponse> {
+async function lireDesInscriptions(supabase: TypedClient, p: Qui & { scene: SceneState; texte: string }, geste: ParoleDesInscriptions): Promise<Reponse> {
   const { scene, pcEntityId: pc } = p;
   const dit = (texte: string): Reponse => ({ scene, faits: [note(texte)] });
   const e = scene.etudes?.[pc] ?? nouvellesEtudes(scene.time.day);
   const copies = e.copies ?? [];
+  // V4-407 : celle d'un objet du sac, si la phrase le nomme ou s'il n'y a rien d'autre à lire en ville.
+  if (geste !== "copier") {
+    const surObjet = await lireSurUnObjet(supabase, {
+      worldId: p.worldId, campaignId: p.campaignId, entityId: pc, userId: p.callerId, rulesetId: p.fiche.rulesetId, texte: p.texte, seul: copies.length === 0 && villeDeLaScene(scene) !== null, lit: litIci(scene, pc, p.fiche), scribe: geste === "scribe",
+      payer: async (langue) => {
+        const ici = savoirsIci(scene);
+        if (!ici || !lisibleIci(ici, langue)) return null;
+        const prix = prixDeLaCopie(scene);
+        return (await lireLaBourse(supabase, p)) >= prix && (await bouger(supabase, p, -prix)) ? prix : false;
+      },
+    });
+    if (surObjet) return dit(surObjet);
+  }
   const carte = await lireLaCarte(supabase, p.worldId);
   const lieux = carte && lesLanguesComptent(carte.map.world) ? lieuxDuResume(carte.map.history) : [];
   // Là où tout le monde se comprend, le récit les lit comme avant.

@@ -153,7 +153,7 @@ export const FACTEURS_DE_MARCHANDAGE = {
   vente: { reussite: 1.05, belle: 1.1, vexe: 0.9 },
 } as const;
 
-const MARCHANDER = /\b((?:je|on|tu) (?:le |la |les |lui |leur )?marchandes?|marchandons|marchander|negocie(?:r|s)? (?:le|les|un|son|ses|leurs?|mes?) (?:prix|tarifs?|meilleurs? prix)|negocions (?:le|les) prix|(?:baisse[rz]?|baissez) (?:le|les|ton|tes|votre|vos|son|ses) prix|un rabais|une ristourne|un meilleur prix|un prix d'ami|c'est trop cher)\b/;
+const MARCHANDER = /\b((?:je|on|tu) (?:le |la |les |lui |leur )?marchandes?|marchandons|marchander|negocie(?:r|s)? (?:le|les|un|son|ses|leurs?|mes?) (?:prix|tarifs?|meilleurs? prix)|negocions (?:le|les) prix|(?<!\bje )(?:baisse[rz]?|baissez) (?:le|les|ton|tes|votre|vos|son|ses) prix|un rabais|une ristourne|un meilleur prix|un prix d'ami|c'est trop cher)\b/;
 const VENDRE = /\b(vend(?:s|re|ons)?|revend(?:s|re|ons)?|rachet\w*|reprise|(?:de|pour) (?:mon|ma|mes)|ce que j'apporte)\b/;
 const MENACE = /\b(sinon|ou je te|ou je vous|tu le regretteras|vous le regretterez|je te previens|je vous previens)\b/;
 

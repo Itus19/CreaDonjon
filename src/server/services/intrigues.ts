@@ -52,7 +52,7 @@ import { offrirQuete } from "@/src/server/services/soloQuests";
 import { zQuestBlockData } from "@/src/core/schemas/blocks/quest";
 import { deleteBlock, getBlockById } from "@/src/server/repos/blocks";
 import { getAttitude, listAttitudesTowardTarget, upsertAttitude } from "@/src/server/repos/psyche";
-import { NATURE_DU_TORT, palierDeLaVictime, pisteDuTort, prixDeLaReparation, tortAuquelIlRepond, tortDuHautFait, type RumeurDuTort } from "@/src/core/intrigues/personnage";
+import { NATURE_DU_TORT, palierDeLaVictime, pisteDuTort, prixDeLaReparation, tortAuquelIlRepond, tortDeRuine, tortDuHautFait, type RumeurDuTort } from "@/src/core/intrigues/personnage";
 import { accepteLaReparation, approcheDeLEtape, faitDeLaFace, porteurDeLaFace, visePersonnage } from "@/src/core/intrigues/approche";
 import type { JoueurDuRattrapage } from "@/src/core/intrigues/catchUp";
 import type { WorldviewPoleKey } from "@/src/core/psyche/keys";
@@ -333,9 +333,9 @@ export async function faireVivreLesIntrigues(
   const vivierNu = avecLaFamille(withNotables(wikiPool, notables, materialized), famille.gens, famille.liens.relations);
   // V4-221 : et ce que le manque pèse sur chacun (condition `in_need`) ; V4-39 : et l'institution dont il est. Sans lecture de plus.
   const vivier: CastPool = { ...vivierNu, people: avecLesInstitutions(avecLeManque(avecLesMaisons([...vivierNu.people, ...gensDAilleurs], famille.liens), settlement, vivierNu.siteId, manqueDesIntrigues(stored.map((s) => s.state))), settlement, vivierNu.siteId, materialized) };
-  // V4-51 : un artefact renommé, porté au vu de tous là où quelqu'un le réclame, devient un tort de cette semaine.
+  // V4-51, V4-410 : un artefact renommé ou un objet qui a son histoire, porté au vu de tous là où quelqu'un le réclame, devient un tort de cette semaine.
   const convoitise =
-    player && torts && !caughtUp && settlement.siteId && rancunes.resume?.artefacts?.length
+    player && torts && !caughtUp && settlement.siteId
       ? await convoitiseDuPersonnage(supabase, { player, carte: rancunes.carte, siteId: settlement.siteId, cityId: city.cityId, week: toWeek, gens: vivier.people, bloc: torts })
       : [];
   const mortsDatees = await mortsDesMaisons(supabase, { liens: famille.liens, calendar, toWeek });
@@ -2027,6 +2027,31 @@ export async function consignerLesTortsDuPersonnage(
   if (bloc === avant) return 0;
   const releve = evenement ? releveDuTour(supabase, { campaignId: p.campaignId, sessionId: evenement.session_id, callerId: p.callerId }) : undefined;
   await ecrireTorts(supabase, { callerId: p.callerId, city, bloc, week: semaine, pages: new Map(), intrigues: intrigues.map((i) => i.state), releve });
+  return bloc.live.length - avant.live.length;
+}
+
+/**
+ * V4-301 — Le commerce du personnage a fait fermer celui de quelqu'un : un tort
+ * de ruine, dont cette personne connaît l'auteur. Sa réponse (se venger, se
+ * plaindre, réclamer, faire chanter, ou rien) se choisit comme pour tout tort,
+ * au passage de la ville. Relevé : « Annuler ce tour » le défait.
+ *
+ * Coût, seulement quand un commerce ferme par sa faute (très rare) : l'arbre des
+ * lieux, les blocs de la ville, l'événement du tour ; une écriture et un relevé.
+ */
+export async function consignerLesRuines(
+  supabase: TypedClient,
+  p: { scene: SceneState; worldId: string; campaignId: string; callerId: string; sessionEventId: string | null; pcEntityId: string; victimes: readonly string[] }
+): Promise<number> {
+  if (p.victimes.length === 0) return 0;
+  const [edges, evenement] = await Promise.all([listPartOfRelationsForWorld(supabase, p.worldId), p.sessionEventId ? getSessionEventById(supabase, p.sessionEventId) : null]);
+  const city = await findCity(supabase, p.scene.locationId, edges);
+  const avant = city ? lireLesTorts(city.wrongs) : null;
+  if (!city || !avant) return 0;
+  const semaine = weekOfDay(p.scene.time.day);
+  const bloc = p.victimes.reduce((b, v) => ajouterAuBloc(b, tortDeRuine(v, { semaine, siteId: city.cityId, pcId: p.pcEntityId }), semaine), avant);
+  const releve = evenement ? releveDuTour(supabase, { campaignId: p.campaignId, sessionId: evenement.session_id, callerId: p.callerId }) : undefined;
+  await ecrireTorts(supabase, { callerId: p.callerId, city, bloc, week: semaine, pages: new Map(), intrigues: [], releve });
   return bloc.live.length - avant.live.length;
 }
 

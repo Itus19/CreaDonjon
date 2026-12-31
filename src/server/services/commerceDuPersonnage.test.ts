@@ -5,6 +5,7 @@ import { emptyScene, type SceneState } from "@/src/core/rules/scene";
 import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { MORES_AXES } from "@/src/core/worldgen/moeurs";
 import { NOUVELLES_VALEURS } from "@/src/core/worldgen/valeurs";
+import type { VieSuivie } from "@/src/core/worldgen/filDeVieEtat";
 import type { Database } from "@/src/types/database";
 
 /** V4-295 — tenir un commerce en jeu, base simulée : la bourse, la scène, le calendrier (360 jours, l'an 1200). */
@@ -93,5 +94,24 @@ describe("tenir un commerce, en jeu (V4-295)", () => {
     const r = await minuit(sans, 185);
     expect(r.faits.join()).toContain("n'a plus les murs");
     expect(r.scene.fonctions?.pj ?? []).toEqual([]);
+  });
+
+  it("en face, c'est quelqu'un qu'il connaît : ses prix, puis sa ruine, lui arrivent à elle (V4-301)", async () => {
+    const odile = {
+      id: "odile", nom: "Odile", ville: "cite", seed: 7, chef: true, depuis: 4_800,
+      depart: { bourse: 2, dette: 0, toit: "own", travail: "steady", metier: "artisan", sante: "well", faim: false, cran: 0, epuisees: [], repit: false, choc: false, absente: null, unie: false, enfants: 0 },
+      ordinaire: { bourse: 2, toit: "own", travail: "steady" }, gestes: [], faits: [], gestion: { genre: "keeper", objet: "workshop", decisions: {} },
+    } as unknown as VieSuivie;
+    const avec = { vies: { gens: [odile], maux: {} } };
+    const ouvert = (await dire(enVille(avec), "J'ouvre une forge dans mon échoppe.")).scene;
+    expect(tenu(ouvert)!.commerce!.voisin).toMatchObject({ id: "odile", nom: "Odile", prix: "usual" });
+    const poser = (s: SceneState, voisin: object, mains = 0): SceneState => ({ ...s, fonctions: { pj: s.fonctions!.pj!.map((t) => (t.commerce ? { ...t, commerce: { ...t.commerce, outillage: mains || t.commerce.outillage, voisin: { ...t.commerce.voisin, ...voisin } } } : t)) } });
+    // Elle suit ses prix, et sa vie le retient.
+    const monte = await minuit(poser(ouvert, { prix: "high" }), 185);
+    const elle = monte.scene.vies!.gens[0]!;
+    expect(elle.gestion!.decisions.price ?? "usual").toBe(tenu(monte.scene)!.commerce!.voisin.prix);
+    // Morte ou partie, quelqu'un d'autre reprend.
+    const partie = { ...ouvert, vies: { ...ouvert.vies!, gens: [{ ...odile, gestion: undefined }] } };
+    expect(tenu((await minuit(partie, 185)).scene)!.commerce!.voisin.id).toBeUndefined();
   });
 });

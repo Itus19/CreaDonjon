@@ -49,6 +49,12 @@ describe("ce que le combat laisse sur place (V4-390)", () => {
     const corps = await corpsDesLignes({} as never, [ligne("a"), ligne("b", { form: { rule_key: "wolf", label: "Loup" } }), ligne("c", { entity_id: null, label: "Aigle" })]);
     expect([corps["participant:a"]!.forme, corps["participant:b"]!.forme, corps["participant:c"]!.forme]).toEqual(["humain", "quadrupede", "oiseau"]);
   });
+  it("rend l'arme qui a abattu chacun, si c'est le personnage qui a porté le dernier coup (V4-410)", async () => {
+    expect(await laisserLesCorps({} as never, p())).toEqual([{ ligneId: "Bran", arme: "Hache" }]);
+    const allie = { ...coup("Bran"), acteur: ref("participant:x", "Ysolde") };
+    expect(await laisserLesCorps({} as never, p({ faits: [coup("Bran"), allie] }))).toEqual([]);
+    expect(await laisserLesCorps({} as never, p({ pv: new Map([["pj", 4], ["Bran", 3]]) }))).toEqual([]);
+  });
   it("un lieu qui n'a pas de mort n'écrit rien", async () => {
     await poserUnCorps({} as never, { campaignId: "c", callerId: "u" }, () => null);
     expect(ecrits).toEqual([]);

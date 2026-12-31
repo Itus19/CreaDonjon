@@ -7,7 +7,7 @@ import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import { WORLD_TIMELINE_KIND } from "@/src/core/timeline/worldTimeline";
 import { royaumesNommesParLesRuines, sitesToReveal } from "@/src/core/worldgen/reveal";
 import { blocHistoire, entreesQuiCitent, histoireDe, TITRE_HISTOIRE, type SujetHistoire } from "@/src/core/worldgen/history/histoire";
-import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
+import { zTimelineBlockData, type TimelineEntry } from "@/src/core/schemas/blocks/timeline";
 import { siteDeLaVille } from "@/src/core/worldgen/contree/siteDeLaVille";
 import { contreeDeLaCarte } from "@/src/server/services/contree";
 import { leSite, villeAuPresent } from "@/src/core/worldgen/toWorldExport";
@@ -158,10 +158,12 @@ export async function creerLesPagesDesVilles(
   // V3.2-194 : chaque page naît avec sa section « Histoire » (réservée au MJ), tirée du résumé et de la frise du monde.
   type Bloc = Parameters<typeof insertImportedBlocks>[1][number];
   const blocsHistoire: Bloc[] = [];
+  let entreesDeLaFrise: readonly TimelineEntry[] = [];
   if (resume) {
     const [frise] = await listBlocksByTypeForEntities(supabase, [params.carte.timelineId], "timeline");
     const parsed = frise ? zTimelineBlockData.safeParse(frise.data) : null;
     const entries = parsed?.success ? parsed.data.entries : [];
+    entreesDeLaFrise = entries;
     const histoire = (entityId: string, sujet: SujetHistoire): Bloc[] => {
       const lignes = histoireDe(sujet, resume, entries, map.world);
       return lignes.length === 0
@@ -305,10 +307,18 @@ export async function creerLesPagesDesVilles(
     },
   });
   if (saved.ok) {
-    await donnerLeursFichesAuxVivantes(supabase, { worldId: params.worldId, userId: params.userId, seed: map.world.seed, map, figures, pages: figures.map((_, k) => pageDeFigure(k).id) });
+    await donnerLeursFichesAuxVivantes(supabase, { worldId: params.worldId, userId: params.userId, seed: map.world.seed, map, figures, pages: figures.map((_, k) => pageDeFigure(k).id), frise: entreesDeLaFrise });
     return { ok: true, created: created.map((e) => ({ id: e.id, slug: e.slug, name: e.name })) };
   }
   return { ok: false, reason: saved.reason === "not_found" ? "no_map" : saved.reason };
+}
+
+/** V4-410 — ce que son objet garde d'elle : l'événement qui l'a fait connaître, tel que sa page le raconte. */
+function passeDeLaFigure(f: ReturnType<typeof figuresANaitre>[number], frise: readonly TimelineEntry[]) {
+  const id = f.events[0];
+  // La première ligne de son histoire est sa naissance.
+  const ligne = id === undefined ? undefined : histoireDeFigure(f, frise)[1];
+  return { nom: f.name, annee: ligne?.year ?? f.birthYear, evenement: id && ligne ? { id, annee: ligne.year, texte: ligne.text } : null };
 }
 
 /**
@@ -319,7 +329,7 @@ export async function creerLesPagesDesVilles(
  */
 async function donnerLeursFichesAuxVivantes(
   supabase: TypedClient,
-  p: { worldId: string; userId: string; seed: number; map: GeneratedWorldBlockData; figures: ReturnType<typeof figuresANaitre>; pages: string[] }
+  p: { worldId: string; userId: string; seed: number; map: GeneratedWorldBlockData; figures: ReturnType<typeof figuresANaitre>; pages: string[]; frise: readonly TimelineEntry[] }
 ): Promise<void> {
   const villes = new Map(p.map.world.sites.map((s) => [s.id, s.settlement]));
   for (const [k, f] of p.figures.entries()) {
@@ -329,7 +339,7 @@ async function donnerLeursFichesAuxVivantes(
     const seed = deriveSeed(p.seed, "figure-pnj", f.id);
     const fiche = await giveNpcSheet(supabase, { worldId: p.worldId, entityId, archetype, seed, callerId: p.userId });
     if (!fiche.ok) console.error("Figure de l'histoire : la fiche allégée n'a pas pu naître", p.worldId, f.id, fiche.reason);
-    const gear = await giveNpcGear(supabase, { worldId: p.worldId, entityId, archetype, seed, ville: f.siteId ? villes.get(f.siteId) : null, callerId: p.userId, butin: p.map.world.butin ?? "manual" });
+    const gear = await giveNpcGear(supabase, { worldId: p.worldId, entityId, archetype, seed, ville: f.siteId ? villes.get(f.siteId) : null, callerId: p.userId, butin: p.map.world.butin ?? "manual", eveils: p.map.world.eveils, figure: passeDeLaFigure(f, p.frise) });
     if (!gear.ok) console.error("Figure de l'histoire : l'équipement n'a pas pu naître", p.worldId, f.id);
   }
 }

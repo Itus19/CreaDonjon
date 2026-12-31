@@ -112,6 +112,22 @@ export function tortDuHautFait(fait: HautFaitDuTort, ctx: ContexteDuTort): Wrong
   };
 }
 
+/** V4-301 — Le commerce du personnage a fait fermer celui de cette personne : une ruine, sans autre témoin qu'elle, et elle sait à qui elle la doit. */
+export const tortDeRuine = (victime: string, ctx: { semaine: number; siteId: string; pcId: string }): Wrong => ({
+  id: wrongId(ctx.semaine, victime, "ruin"),
+  kind: "ruin",
+  gravity: "notable",
+  week: ctx.semaine,
+  siteId: ctx.siteId,
+  victimId: victime,
+  authorId: ctx.pcId,
+  knownBy: [victime],
+  cause: { kind: "city_event", id: `shop_closes:${victime}` },
+  rank: 0,
+  status: "live",
+  answers: [],
+});
+
 /**
  * Le tort auquel répond la personne que le personnage vient de frapper : elle
  * menait contre lui une intrigue de suite (le vengeur, le maître chanteur, le

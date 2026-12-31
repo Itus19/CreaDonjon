@@ -10,7 +10,8 @@ import { portionEnLivres } from "../nature/portions";
 import { quantiteAvant } from "./quantite";
 import { normalizeForMatching } from "../linker/normalize";
 import type { NiveauDAbondance } from "../economie/familles";
-import type { ComptoirVue } from "../economie/comptoir";
+import type { ObjetFait } from "../butin/recette";
+import type { ComptoirVue, EtalVue } from "../economie/comptoir";
 import type { ObjetsRaresVue } from "../economie/connaisseurs";
 import type { PriceListGroup, PriceListOffer } from "../schemas/blocks/priceList";
 
@@ -66,6 +67,8 @@ export interface TradeOfferEntry {
   connaisseur?: string;
   /** V4-88 : vendu sous le manteau, dans le dos de la loi : l'échange se risque. */
   noir?: true;
+  /** V4-409 : une pièce d'étal, assemblée et unique : sa recette passe dans le sac, et `rang` quitte l'étal du mois. */
+  piece?: { made: ObjetFait; rang: number };
 }
 
 /** Un objet du sac de la personne qui joue. */
@@ -149,6 +152,8 @@ export interface TradeCatalog {
   spellServices?: TradeSpellServiceEntry[];
   /** V4-86 : le comptoir des denrées en gros, quand quelqu'un ici en fait commerce. */
   comptoir?: ComptoirVue;
+  /** V4-409 : les pièces d'artisans à vendre ici. */
+  etal?: EtalVue;
   /** V4-102 : les objets magiques du sac et les connaisseurs présents. */
   objetsRares?: ObjetsRaresVue;
 }
@@ -312,7 +317,7 @@ function coinLines(cp: number): { kind: "coins"; coin: string; amount: number }[
 /** Acheter une offre : son prix contre un objet de règle, un lot de denrée (V4-86), une portion de la nature (V4-80), ou un service. */
 export function tradeForOffer(offer: TradeOfferEntry, qty = 1, /** V4-78 : le dernier jour où une viande ou un poisson se mange. */ frais?: number): Trade {
   const receive: TradeReceiveLine = offer.ruleKey
-    ? { kind: "item", item: { ref: { kind: "rule", key: offer.ruleKey } }, qty }
+    ? { kind: "item", item: { ref: { kind: "rule", key: offer.ruleKey }, ...(offer.piece ? { made: offer.piece.made } : {}) }, qty }
     : offer.lot
       ? { kind: "item", item: { label: offer.label, weight: { value: offer.lot.poidsLb, unit: "lb" }, trade_good: offer.lot.cle }, qty }
       : offer.wild

@@ -1,4 +1,5 @@
 import "server-only";
+import { marcheDeLaScene } from "@/src/server/services/commerceDuPersonnage";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { CalendarConfig } from "@/src/core/calendar/types";
@@ -128,9 +129,11 @@ export async function rattraperLaVilleDeLaScene(
   if (g.world.vies !== "vivantes") {
     if (scene.vies) scene = sansVies(scene);
   } else if (scene.life) {
-    const suite = avancerLesVies(scene, { ville: cityId, settlement: scene.life.settlement, quand });
+    // V4-301 : qui tient quelque chose décide aussi d'après ce qui manque ici (la version de la carte, lue une fois par saison).
+    const marche = scene.vies?.gens.some((v) => v.gestion && v.ville === cityId) ? await marcheDeLaScene(supabase, p.worldId, scene) : null;
+    const suite = avancerLesVies(scene, { ville: cityId, settlement: scene.life.settlement, quand, marche });
     desGens = suite.nouvelles;
-    scene = presenceApresLesVies({ ...scene, vies: suite.vies });
+    scene = presenceApresLesVies({ ...scene, vies: suite.vies, ...(suite.fonctions ? { fonctions: suite.fonctions } : {}) });
     if (scene.life && desGens.length > 0) scene = { ...scene, life: { ...scene.life, news: [...scene.life.news, ...desGens.map((n) => ({ id: n.id.slice(0, 200), name: n.phrase.slice(0, 300), change: "event" as const, told: false }))].slice(-NEWS_KEPT) } };
   }
 
