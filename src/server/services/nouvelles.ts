@@ -148,7 +148,7 @@ export async function annoncerLaNouvelle(
 const CONFIANCE_QUI_SE_TAIT = 10;
 
 /** V4-347 — quelqu'un l'a-t-il répété à la garde ? `null` : non, ou le sujet n'est pas interdit. Coût : une lecture des attitudes, quand il y a un risque. */
-async function etreDenonce(
+export async function etreDenonce(
   supabase: TypedClient,
   p: { scene: SceneState; campaignId: string; pcEntityId: string; sessionEventId: string | null; parole: ParoleDIci | null; sujet: SujetInterdit | null; presents: readonly string[]; figurants: number }
 ): Promise<{ scene: SceneState; fait: string } | null> {

@@ -21,6 +21,7 @@ import { prendreCeQuOnATrouve, repondreSurLesLieux } from "@/src/server/services
 import { repondreSurLesCultes } from "@/src/server/services/lieuxDeCulte";
 import { repondreSurLeVice } from "@/src/server/services/lieuxDuVice";
 import { milieuCherche } from "@/src/server/services/milieux";
+import { paroleAuDe } from "@/src/server/services/bruits";
 import { connaisseursApresTour, type EstimationSansDe } from "@/src/server/services/connaisseurs";
 import { marcheNoirApresTour, type IssueDeLaRecherche } from "@/src/server/services/marcheNoir";
 import { piegesApresTour } from "@/src/server/services/piegesSolo";
@@ -95,6 +96,8 @@ export interface ParamsApresTour {
   marcheNoir?: IssueDeLaRecherche;
   /** V4-339 : la recherche d'un milieu de l'ombre sans dé (réussite automatique, ou déjà tentée aujourd'hui). */
   milieu?: { ban: string; issue: "reussie" | "deja" } | null;
+  /** V4-348 : un bruit que le pire jet lançait, démentait ou étouffait déjà. */
+  bruit?: boolean;
   /** V3.2-126 : indices d'intrigue remarqués sans chercher. */
   indicesRemarques: { seed: number; text: string }[];
   /** V4-303 — ce que le monde a fait du tour, qu'aucun événement ne garde encore (`ServerTurnOutcome.duMonde`). */
@@ -284,7 +287,16 @@ async function jouerLesSuites(supabase: TypedClient, p: ParamsApresTour): Promis
     }
     // V4-88 — le marché noir : trouvé sans dé, ou le personnage retourne voir quelqu'un.
     // Cherché au dé, tout s'est joué en résolvant le jet (`turnIntent.ts`) : il ne reste qu'à relire la scène.
-    if (result.record.detail.marche_noir === true || result.record.detail.milieu === true) return { ...sortie, sceneARelire: true };
+    if (result.record.detail.marche_noir === true || result.record.detail.milieu === true || result.record.detail.bruit === true) return { ...sortie, sceneARelire: true };
+    if (p.bruit) {
+      try {
+        const dits = await paroleAuDe(supabase, { worldId: world.id, campaignId, callerId, pcEntityId: entityId, sessionEventId: p.eventId, texte: p.text, reussi: true });
+        return { facts: [...sortie.facts, ...dits], sceneARelire: true };
+      } catch (erreur) {
+        console.error("Bruit impossible à jouer", erreur);
+        return sortie;
+      }
+    }
     if (p.milieu) {
       try {
         const trouve = await milieuCherche(supabase, { worldId: world.id, campaignId, callerId, entityId, ...p.milieu });
@@ -307,7 +319,7 @@ async function jouerLesSuites(supabase: TypedClient, p: ParamsApresTour): Promis
   // V4-45 — « connais-tu une vieille légende ? » : d'abord ce qu'un présent a une raison de raconter. Une seule chaîne : les deux écrivent la carte du monde.
   const chaineLieux = async (): Promise<SortieChaine> => {
     // V4-339 : un milieu cherché au dé a déjà sa réponse ; en redemander le chemin la contredirait.
-    if (p.milieu || result.record.detail.milieu === true) return { facts: [], sceneARelire: false };
+    if (p.milieu || p.bruit || result.record.detail.milieu === true || result.record.detail.bruit === true) return { facts: [], sceneARelire: false };
     try {
       const histoire = await raconterUneHistoire(supabase, { worldId: world.id, campaignId, callerId, entityId, text: p.text });
       if (histoire.facts.length > 0) return histoire;

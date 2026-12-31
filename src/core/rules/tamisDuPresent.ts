@@ -116,6 +116,8 @@ const POIDS_D_UN_EVENEMENT: Record<string, { gravite: number; trace?: true }> = 
   // V4-347 : une ville passée à un autre État ; la fête que paie un pouvoir.
   defaite: { gravite: 0.9 },
   fete: { gravite: 0.25 },
+  // V4-348 : ce qu'une personne fait dire.
+  bruit: { gravite: 0.45 },
   // Le présent de l'histoire, venu d'ailleurs (`rumeursDeLHistoire`).
   famine: { gravite: 0.9 },
   guerre: { gravite: 1 },

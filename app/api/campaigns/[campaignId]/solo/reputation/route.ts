@@ -10,6 +10,7 @@ import { lireTaGuilde } from "@/src/server/services/guildeDuPersonnage";
 import { lireTonLogis } from "@/src/server/services/logement";
 import { lireTaMaison } from "@/src/server/services/maisonDuPersonnage";
 import { lireTonSavoir } from "@/src/server/services/etudes";
+import { lireTesBruits } from "@/src/server/services/bruits";
 import { lireTonTravail } from "@/src/server/services/metier";
 import { lireTesMilieux } from "@/src/server/services/milieux";
 import { lireTaReputation } from "@/src/server/services/reputation";
@@ -41,7 +42,8 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   // V4-271 : comment il se montre ici, là où les coutumes vivent.
   // V4-334 : son travail, ou ce qui s'offre ici à qui en cherche.
   // V4-355 : sa place dans la guilde ; `null` dans un monde sans guilde, et l'onglet n'existe pas.
+  // V4-348 : ce qu'il fait dire, ce qui se dit de lui ici, et les voix de la ville.
   const locale = (await getLocale()) as Locale;
-  const [tenue, credit, devoirs, travail, maison, logis, milieux, guilde, savoir] = await Promise.all([lireTaTenue(supabase, qui), lireCeQueTuDois(supabase, qui), lireTesDevoirs(supabase, qui), lireTonTravail(supabase, { ...qui, locale }), lireTaMaison(supabase, qui), lireTonLogis(supabase, qui), lireTesMilieux(supabase, qui), lireTaGuilde(supabase, qui), lireTonSavoir(supabase, { ...qui, locale })]);
-  return NextResponse.json({ ...lu, tenue, credit, devoirs, travail, maison, logis, milieux, guilde, savoir }, { status: 200 });
+  const [tenue, credit, devoirs, travail, maison, logis, milieux, guilde, savoir, bruits] = await Promise.all([lireTaTenue(supabase, qui), lireCeQueTuDois(supabase, qui), lireTesDevoirs(supabase, qui), lireTonTravail(supabase, { ...qui, locale }), lireTaMaison(supabase, qui), lireTonLogis(supabase, qui), lireTesMilieux(supabase, qui), lireTaGuilde(supabase, qui), lireTonSavoir(supabase, { ...qui, locale }), lireTesBruits(supabase, qui)]);
+  return NextResponse.json({ ...lu, tenue, credit, devoirs, travail, maison, logis, milieux, guilde, savoir, bruits }, { status: 200 });
 }

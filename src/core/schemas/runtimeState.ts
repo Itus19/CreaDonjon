@@ -133,6 +133,8 @@ const zPendingRequestBase = z.object({
   marche_noir: z.literal(true).optional(),
   /** V4-339 : ce jet cherche un milieu de l'ombre de la ville (la clé de l'interdit). */
   milieu: z.string().min(1).max(200).optional(),
+  /** V4-348 : ce jet lance, dément ou étouffe un bruit ; la phrase dit lequel. */
+  bruit: z.literal(true).optional(),
   /** V4-102 : ce jet cherche la valeur d'un objet du sac ; il n'aura pas d'autre essai. */
   estimation: z.object({ objet: z.string().min(1).max(80) }).optional(),
 });

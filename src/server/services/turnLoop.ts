@@ -162,6 +162,7 @@ import { repondreAuTravail, vivreDeSonTravail } from "@/src/server/services/meti
 import { repondrePourLaMaison, vivreEnMaison } from "@/src/server/services/maisonDuPersonnage";
 import { repondrePourLeLogis } from "@/src/server/services/logement";
 import { suivreLesMilieux } from "@/src/server/services/milieux";
+import { reglerLesBruits, repondreSurLaParole } from "@/src/server/services/bruits";
 import { jugerLesActes, prisALaPorte, risqueDuTrafic, suivreLaJustice, type ActeVu } from "@/src/server/services/justice";
 import { repondreAuRacket } from "@/src/server/services/racket";
 import { repondreALaConfrontation } from "@/src/server/services/confrontation";
@@ -1976,7 +1977,13 @@ async function appliquerLeTour(
     // V4-49 — les usages du lieu que le personnage demande, et sa demande en mariage : le moteur répond, le récit le dit.
     if (params.choiceKind !== null) {
       try {
-        const qui = { campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, pcName: ctx.entityName, callerId: params.callerId, sessionEventId: record.eventId ?? null, texte: params.text };
+        const lui = { campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, pcName: ctx.entityName, callerId: params.callerId, sessionEventId: record.eventId ?? null };
+        // V4-348 — ce qu'il fait dire, dément ou fait taire. La phrase a sa réponse : elle n'est ni une demande, ni un paiement.
+        const compte = await reglerLesBruits(supabase, { ...lui, scene });
+        const parole = await repondreSurLaParole(supabase, { ...lui, scene: compte.scene, texte: params.text });
+        scene = parole.scene;
+        faitsDeLaJustice.push(...compte.faits, ...parole.faits);
+        const qui = { ...lui, texte: parole.faits.length > 0 ? "" : params.text };
         // V4-331 — et ce qu'il répond à sa maison : une proposition, une dette, sa part de travail.
         const maison = await repondrePourLaMaison(supabase, { ...qui, scene });
         // V4-351 — son logis : le prendre, le quitter, régler ce qu'il doit.

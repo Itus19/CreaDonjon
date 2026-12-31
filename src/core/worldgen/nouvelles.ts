@@ -216,6 +216,9 @@ const MOTS: Record<string, RegExp> = {
   defaite: /\b(defaites?|prise|pris|tombee?|conquise?|perdue?)\b/,
 };
 
+/** V4-348 — la phrase parle-t-elle d'un fait de cette sorte ? */
+export const parleDuFait = (texte: string, key: string): boolean => MOTS[key]?.test(norme(texte)) ?? false;
+
 /** La phrase nomme-t-elle cette ville ? */
 export function nommeLaVille(texte: string, ville: string): boolean {
   const v = norme(ville);

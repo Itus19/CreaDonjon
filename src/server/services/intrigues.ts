@@ -83,6 +83,7 @@ import { eventPhrase, eventTypeOf, villeDEvenements, type CityEvent } from "@/sr
 import { ajouterLesFaits, faitVuIci, graviteDe, retirerLeFait, type FaitProche } from "@/src/core/rules/tamisDuPresent";
 import { fetesDuJour } from "@/src/core/worldgen/coutumesEnVille";
 import { faitsDesDefaites, voixDeLaVille } from "@/src/core/rules/voixDuLieu";
+import { semaineDesBruits } from "@/src/server/services/bruitsDeLaSemaine";
 import { paroleDeLaScene } from "@/src/core/rules/sceneLife";
 import { phraseDeLaNouvelle, type NouvelleQuIlPorterait } from "@/src/core/worldgen/nouvelles";
 import type { PartOfEdge } from "@/src/core/entity-tree/build-tree";
@@ -468,8 +469,13 @@ export async function faireVivreLesIntrigues(
   const enCours = [...stored.map((x, index) => resolved.changed.find((c) => c.index === index)?.state ?? x.state), ...resolved.changed.filter((c) => c.index === null).map((c) => c.state)];
   // V4-216 : la bande dont on parle cette semaine, si l'histoire en connaît une par ici.
   const bande = rumeurDeLaSemaine(settlement.history_present?.bands ?? [], { villeId: city.cityId, semaine: toWeek, faits: scene.faitsQuiPesent ?? [] });
+  // V4-348 : les bruits de la partie vivent leur semaine : fuites, démentis, enquêtes, et ce qu'ils pèsent.
+  const bruits = semaineDesBruits({ scene: sceneDuTour, toWeek, calendrier: calendar });
+  sceneDuTour = bruits.scene;
+  params.faits?.push(...bruits.faits);
   const locaux: FaitProche[] = [
     ...(bande ? [bande] : []),
+    ...bruits.locaux,
     ...semaines.events.filter((e) => e.day >= (toWeek - 1) * 7).flatMap((e) => {
       const fait = faitVuIci(e, city.cityId);
       const nouvelle = nouvelleDIci(e, city);
