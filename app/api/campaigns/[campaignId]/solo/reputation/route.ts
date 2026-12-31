@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import type { Locale } from "@/src/i18n/request";
+import { lireCeQueTuDois } from "@/src/server/services/credit";
 import { lireTesDevoirs } from "@/src/server/services/devoirs";
 import { lireTonLogis } from "@/src/server/services/logement";
 import { lireTaMaison } from "@/src/server/services/maisonDuPersonnage";
@@ -33,7 +34,8 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const qui = { campaignId: adresse.data.campaignId, userId: user.id };
   // V4-342 : ce que le pouvoir lui demande, et ce qu'il a promis.
   // V4-351 : son toit et ce qui se loue ici, là où les prix suivent la ville.
+  // V4-335 : ce qu'il doit et ce qu'on lui doit, ardoises comprises.
   // V4-334 : son travail, ou ce qui s'offre ici à qui en cherche.
-  const [devoirs, travail, maison, logis, milieux] = await Promise.all([lireTesDevoirs(supabase, qui), lireTonTravail(supabase, { ...qui, locale: (await getLocale()) as Locale }), lireTaMaison(supabase, qui), lireTonLogis(supabase, qui), lireTesMilieux(supabase, qui)]);
-  return NextResponse.json({ ...lu, devoirs, travail, maison, logis, milieux }, { status: 200 });
+  const [credit, devoirs, travail, maison, logis, milieux] = await Promise.all([lireCeQueTuDois(supabase, qui), lireTesDevoirs(supabase, qui), lireTonTravail(supabase, { ...qui, locale: (await getLocale()) as Locale }), lireTaMaison(supabase, qui), lireTonLogis(supabase, qui), lireTesMilieux(supabase, qui)]);
+  return NextResponse.json({ ...lu, credit, devoirs, travail, maison, logis, milieux }, { status: 200 });
 }

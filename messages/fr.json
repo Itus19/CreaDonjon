@@ -2656,6 +2656,10 @@
       "titre": "Tes devoirs",
       "gestes": { "payer": "Payer", "travailler": "Faire les journées", "servir": "Te présenter", "remplacant": "Payer quelqu'un à ta place", "quitter": "Partir", "engager": "T'engager" }
     },
+    "credit": {
+      "titre": "Ce que tu dois",
+      "gestes": { "rendre": "Rembourser", "demander": "Demander qui prête" }
+    },
     "metier": {
       "titre": "Ton travail",
       "gestes": { "embaucher": "T'embaucher", "exercer": "Exercer ton métier", "piece": "Prendre un ouvrage", "commune": "Donner tes journées", "entrer": "Demander l'entrée", "quitter": "Quitter", "secours": "Demander du secours" }
@@ -6405,6 +6409,13 @@
         "simpleAide": "Chaque État touche la même recette, paie la même armée et met le reste de côté.",
         "alive": "Vivants",
         "aliveAide": "Qui paie l'impôt, qui le perçoit et qui porte les armes dépendent de chaque État. Le pouvoir dépense pour les gens qu'il écoute ; quand ses coffres sont vides, il coupe, et une armée sans solde se mutine."
+      },
+      "parole": {
+        "titre": "La parole",
+        "simple": "Simple",
+        "simpleAide": "Les nouvelles voyagent par les routes et se déforment avec la distance, sans que personne ne les dise ni ne les taise.",
+        "alive": "Vivante",
+        "aliveAide": "Chaque ville a ses voix (le crieur, le prêche, le marché, les colporteurs, les lettres, les murs, les tréteaux) ; le pouvoir tait certains sujets, fait dire sa version, surveille, et punit la sédition."
       },
       "savoirs": {
         "titre": "Les savoirs",

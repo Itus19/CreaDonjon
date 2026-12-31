@@ -362,7 +362,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-332](backlog-v4/14-la-simulation-eprouvee/332-le-regime-de-travail-deduit.md) | ☑ | Opus | sans | Le régime de travail déduit : qui possède, sur quel lien, les portes du secours (lignes directrices : Fable) |
 | [V4-333](backlog-v4/14-la-simulation-eprouvee/333-le-travail-dans-l-histoire.md) | ☑ | Opus | sans | Le travail dans l'histoire : bras qui manquent, enclosure, guildes, morts au travail (lignes directrices : Fable) |
 | [V4-334](backlog-v4/14-la-simulation-eprouvee/334-le-travail-en-jeu.md) | ☑ | Opus | sans | Le travail en jeu : gagner sa vie selon la ville, être reçu par une guilde, recevoir un secours (lignes directrices : Fable) |
-| [V4-335](backlog-v4/14-la-simulation-eprouvee/335-le-credit-entre-les-gens.md) | ☐ | Opus | sans | Le crédit entre les gens : prêter, emprunter, le gage, et qui ne rend pas (lignes directrices : Fable) |
+| [V4-335](backlog-v4/14-la-simulation-eprouvee/335-le-credit-entre-les-gens.md) | ☑ | Opus | sans | Le crédit entre les gens : prêter, emprunter, le gage, et qui ne rend pas (lignes directrices : Fable) |
 | [V4-336](backlog-v4/14-la-simulation-eprouvee/336-la-regle-de-l-envers.md) | ☑ | Opus | sans | La règle de l'envers : ce qui reste d'un interdit, et à quel degré de l'ombre (lignes directrices : Fable) |
 | [V4-337](backlog-v4/14-la-simulation-eprouvee/337-les-morceaux-lisent-l-envers.md) | ☑ | Opus | sans | Le marché noir, les lieux du vice et les façades lisent la règle de l'envers (lignes directrices : Fable) |
 | [V4-338](backlog-v4/14-la-simulation-eprouvee/338-l-envers-dans-l-histoire.md) | ☑ | Opus | sans | L'envers dans l'histoire : rafles, fugitifs, sortie au jour, cascade (lignes directrices : Fable) |
@@ -373,7 +373,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-343](backlog-v4/14-la-simulation-eprouvee/343-seize-savoirs-et-qui-les-tient.md) | ☑ | Opus | sans | Seize savoirs : ce qu'ils exigent, qui les tient, qui lit (lignes directrices : Fable) |
 | [V4-344](backlog-v4/14-la-simulation-eprouvee/344-les-savoirs-voyagent-et-se-perdent.md) | ☐ | Opus | sans | Les savoirs voyagent et se perdent : porteurs, ruines, magie courante (lignes directrices : Fable) |
 | [V4-345](backlog-v4/14-la-simulation-eprouvee/345-le-savoir-en-jeu.md) | ☐ | Opus | sans | Le savoir en jeu : apprendre, lire, fabriquer ici, porter un savoir (lignes directrices : Fable) |
-| [V4-346](backlog-v4/14-la-simulation-eprouvee/346-les-voix-et-les-versions.md) | ☐ | Opus | sans | Les voix d'une ville, le régime de la parole et les versions d'un fait (lignes directrices : Fable) |
+| [V4-346](backlog-v4/14-la-simulation-eprouvee/346-les-voix-et-les-versions.md) | ☑ | Opus | sans | Les voix d'une ville, le régime de la parole et les versions d'un fait (lignes directrices : Fable) |
 | [V4-347](backlog-v4/14-la-simulation-eprouvee/347-la-parole-au-present.md) | ☐ | Opus | sans | La parole au présent : ce qui arrive au personnage, par quelle voix, et ce qu'il risque à dire (lignes directrices : Fable) |
 | [V4-348](backlog-v4/14-la-simulation-eprouvee/348-lancer-un-bruit.md) | ☐ | Opus | sans | Lancer un bruit, payer une voix, placarder, démentir, faire taire (lignes directrices : Fable) |
 | [V4-349](backlog-v4/14-la-simulation-eprouvee/349-le-facteur-des-services-et-le-gage-du-jour.md) | ☑ | Opus | sans | Le facteur des services, le gage du jour et le rapport de vie (lignes directrices : Fable) |

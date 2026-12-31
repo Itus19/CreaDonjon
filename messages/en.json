@@ -2655,6 +2655,10 @@
       "titre": "Your duties",
       "gestes": { "payer": "Pay", "travailler": "Do the days", "servir": "Report for duty", "remplacant": "Pay someone in your place", "quitter": "Leave", "engager": "Enlist" }
     },
+    "credit": {
+      "titre": "What you owe",
+      "gestes": { "rendre": "Pay back", "demander": "Ask who lends" }
+    },
     "metier": {
       "titre": "Your work",
       "gestes": { "embaucher": "Hire on", "exercer": "Practise your trade", "piece": "Take a piece of work", "commune": "Give your days", "entrer": "Ask to be admitted", "quitter": "Leave", "secours": "Ask for relief" }
@@ -2798,7 +2802,7 @@
       "plaque": { "titre": "Your badge", "vers": "{points} / {seuil} towards {suivant}", "progression": "Progress towards rank {suivant}", "ouvre": "What this rank opens" },
       "quetes": "Your taken quests",
       "compagnie": { "aria": "Your company, {nom}", "tuMenes": "You lead it." },
-      "gestes": { "inscrire": "Sign up", "tableau": "Read the board", "fonder": "Found a company", "annonce": "Post a notice", "voir": "See who answers", "laisser": "Leave in town", "reprendre": "Take along again", "quitter": "Leave the company" },
+      "gestes": { "inscrire": "Sign up", "tableau": "Read the board", "fonder": "Found a company", "annonce": "Post a notice", "voir": "See the companies here", "laisser": "Leave in town", "reprendre": "Take along again", "quitter": "Leave the company" },
       "tableau": { "vide": "No notice on the board for now.", "decrocher": "Take down", "decrocherAria": "Take down: {titre}" },
       "rangs": {
         "letters": { "rank_1": "E", "rank_2": "D", "rank_3": "C", "rank_4": "B", "rank_5": "A", "rank_6": "S", "rank_7": "SS" },
@@ -6404,6 +6408,13 @@
         "simpleAide": "Every state earns the same income, pays the same army and saves the rest.",
         "alive": "Alive",
         "aliveAide": "Who pays taxes, who collects them and who bears arms depend on each state. Power spends for the people it listens to; when its coffers are empty it cuts, and an unpaid army mutinies."
+      },
+      "parole": {
+        "titre": "Speech",
+        "simple": "Simple",
+        "simpleAide": "News travel by road and get distorted with distance, with nobody telling or silencing them.",
+        "alive": "Alive",
+        "aliveAide": "Each town has its voices (crier, sermon, market, pedlars, letters, walls, stage); power silences some topics, spreads its version, watches, and punishes sedition."
       },
       "savoirs": {
         "titre": "Knowledge",

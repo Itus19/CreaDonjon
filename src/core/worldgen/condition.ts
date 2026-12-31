@@ -12,6 +12,7 @@ import type { BandeDeVille } from "./bandes";
 import { deriveSeed } from "./seed";
 import { ADMISE, statutDeForme } from "./servitude";
 import { institutionDeLaPersonne, type PersonneDeSociete } from "./societeEnVille";
+import { dettesDeCorpsAdmises, quiNeRendPas, type Creancier, type EtapeDuDefaut, type Surete } from "./credit";
 import { secoursDe, type Bond, type PorteDuSecours, type Secteur } from "./travail";
 import { travailDeLaPage } from "./travailEnVille";
 import { statutDeLaPersonne, type StatutDUnePersonne } from "./servitudeEnVille";
@@ -31,12 +32,11 @@ import { statutDeLaPersonne, type StatutDUnePersonne } from "./servitudeEnVille"
 
 export const AISANCES = ["destitute", "poor", "enough", "comfortable", "wealthy"] as const;
 export type Aisance = (typeof AISANCES)[number];
-export const CREANCIERS = ["person", "guild", "temple", "state"] as const;
-export type Creancier = (typeof CREANCIERS)[number];
 
 export interface Condition {
   aisance: Aisance;
-  dette: { poids: "light" | "heavy"; envers: Creancier } | null;
+  /** V4-335 : `surete` et `defaut` là où l'on sait comment la ville travaille ; `defaut` : le terme est passé, et voilà ce qui lui arrive. */
+  dette: { poids: "light" | "heavy"; envers: Creancier; surete?: Surete; defaut?: Exclude<EtapeDuDefaut["quoi"], "seized"> } | null;
   faim: boolean;
   travail: "steady" | "precarious" | "none";
   /** V4-334 — la porte du secours qui la tient quand elle n'a pas de revenu ; absent : elle en a un, ou aucune porte ne s'ouvre. */
@@ -137,7 +137,7 @@ export function conditionDe(p: PersonneDeCondition, ville: SettlementBlockData):
   const rng = new SeededRng(deriveSeed(p.seed, "condition"));
   // Tous les tirages d'abord, dans un ordre fixe : aucun ne dépend de la ville.
   const de = () => rng.nextInt(10_000) / 10_000;
-  const [uAisance, uVille, uFamine, uDette, uPoids, uEnvers, uTravail, uParente] = [de(), de(), de(), de(), de(), de(), de(), de()];
+  const [uAisance, uVille, uFamine, uDette, uPoids, uEnvers, uTravail, uParente, uSurete] = [de(), de(), de(), de(), de(), de(), de(), de(), de()];
 
   const adulte = estAdulte(p);
   const statut = statutDeCondition(p, ville);
@@ -187,11 +187,16 @@ export function conditionDe(p: PersonneDeCondition, ville: SettlementBlockData):
     ici && (travail === "none" || p.ruinee || p.demunie)
       ? secoursDe({ desNotres: p.archetype !== "marchand_ambulant", citoyen: p.archetype !== "marchand_ambulant", membreDeGuilde: ["craft_guilds", "merchant_guild"].includes(institutionDeLaPersonne(personneDeSociete(p, ville), ville)?.key ?? ""), parente: uParente < A_DES_SIENS }, ici.ville)
       : null;
+  // V4-335 (§5.8) : qui doit beaucoup et n'a plus rien ne rend pas ; l'ordre est celui du personnage. Il ne reste rien à saisir.
+  const poids = p.ruinee || uPoids < 0.4 ? "heavy" : "light";
+  const surete: Surete = uSurete < 0.4 ? "pledge" : uSurete < 0.6 ? "surety" : "word";
+  const neRendPas = endettee && poids === "heavy" && (aisance === "destitute" || (travail === "none" && secours === null));
+  const defaut = ici && neRendPas ? quiNeRendPas({ surete, duCp: 1, cache: false, saisissableCp: 0, servitude: dettesDeCorpsAdmises(ville) })[0]!.quoi : null;
   const toit = toitDansLaVille({ seed: p.seed, archetype: p.archetype, adulte, rang: cran(aisance), institution: ville.history_present?.services !== undefined && institutionDeLaPersonne(personneDeSociete(p, ville), ville) !== null, tenue: statut === "enslaved", ruinee: p.ruinee === true }, ville);
   return {
     aisance,
     ...(toit ? { toit } : {}),
-    dette: endettee ? { poids: p.ruinee || uPoids < 0.4 ? "heavy" : "light", envers } : null,
+    dette: endettee ? { poids, envers, ...(ici ? { surete } : {}), ...(defaut && defaut !== "seized" ? { defaut } : {}) } : null,
     faim: famine && cran(aisance) < cran("enough"),
     travail,
     ...(secours ? { secours } : {}),
@@ -296,10 +301,15 @@ export function seuilDe(pente: Pente, psyche: PsycheDeCondition): number {
   return Math.max(5, SEUIL[pente] + pese(CONVICTIONS[pente], psyche.valeurs) + pese(TEMPERAMENT[pente], psyche.poles));
 }
 
+/** Ce qu'une dette impayée ajoute à la pente qu'elle ouvre (choix maison). */
+const DE_L_IMPAYE = 15;
+
 /** Cède-t-elle ? Quelqu'un que l'on tient, ou un enfant, ne peut que demander de l'aide (`enfant` : l'appelant le sait). */
 export function pente(c: Condition, psyche: PsycheDeCondition, genre: Pente, enfant = false): boolean {
   if ((enfant || c.statut === "enslaved") && genre !== "ask_help") return false;
-  return pression(c) >= seuilDe(genre, psyche);
+  // V4-335 : qui se cache d'un créancier part plus vite ; qui va être pris pour sa dette se vend plus vite.
+  const pousse = (genre === "leave" && c.dette?.defaut === "flight") || (genre === "sell_self" && c.dette?.defaut === "bonded") ? DE_L_IMPAYE : 0;
+  return pression(c) + pousse >= seuilDe(genre, psyche);
 }
 
 /** Se vendre n'existe que là où la loi reconnaît une telle vente. */
@@ -376,6 +386,13 @@ const DE_LA_PENTE: Record<Pente, string> = {
   sell_self: "se vendre pour manger",
   ask_help: "demander de l'aide",
 };
+const SUR: Record<Surete, string> = { pledge: "contre un gage", surety: "avec une caution", word: "sur sa seule parole" };
+const DU_DEFAUT: Record<Exclude<EtapeDuDefaut["quoi"], "seized">, string> = {
+  pledge_lost: "Le terme est passé : le gage est perdu.",
+  surety_pays: "Le terme est passé : la caution a payé, et lui en veut.",
+  bonded: "Le terme est passé : son créancier peut l'asservir jusqu'à ce que la dette soit rendue.",
+  flight: "Le terme est passé : on cherche cette personne pour sa dette, et elle évite son créancier.",
+};
 const PORTE_QUI_TIENT: Record<PorteDuSecours, string> = {
   common_share: "Vit de la part que la commune donne à chacun",
   dole: "Vit du grain que le pouvoir distribue",
@@ -398,7 +415,7 @@ export function conditionVisible(c: Condition): string {
  */
 export function phraseDeLaCondition(c: Condition, pentes: readonly Pente[], apparence: Aisance, bande: BandeDeVille | null = null): string {
   const vu = `${conditionVisible(c)} : cela se voit.`;
-  const cache = c.dette ? `Cache une ${c.dette.poids === "heavy" ? "lourde dette" : "dette"} ${DU_CREANCIER[c.dette.envers]}.` : "";
+  const cache = c.dette ? `Cache une ${c.dette.poids === "heavy" ? "lourde dette" : "dette"} ${DU_CREANCIER[c.dette.envers]}${c.dette.surete ? `, ${SUR[c.dette.surete]}` : ""}.${c.dette.defaut ? ` ${DU_DEFAUT[c.dette.defaut]}` : ""}` : "";
   const secours = c.secours ? `${PORTE_QUI_TIENT[c.secours]}.` : "";
   const gestes = pentes.filter((g) => g !== "ask_help");
   const dose = c.dependance?.enManque ? "Une dose lui manque, et tout ce qui peut la payer est bon à prendre ; cela se voit à son corps, le mot ne se dit pas." : "";
