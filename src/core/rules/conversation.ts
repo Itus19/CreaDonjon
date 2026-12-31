@@ -121,6 +121,8 @@ export interface Etape {
   aProteger?: true;
   /** Une légende se raconte en dix minutes ; le reste en une. */
   longue?: true;
+  /** V4-379 : le genre d'événement d'une nouvelle, pour qui la traduirait à son avantage. */
+  genre?: string;
   /** Un proche calculé dont on parle : il reçoit sa page comme au témoignage (V4-238). */
   proche?: { id: string; label: string };
   /** V4-325 : la page qui reçoit ce qui est dit, quand ce n'est ni celle du sujet ni celle du lieu (l'État d'une nouvelle du trône). */

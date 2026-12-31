@@ -26,7 +26,7 @@ import { sensesFromStatBlock } from "./perception";
  * Module PUR.
  */
 
-export const TACHES_A_GAGES = ["porter", "garder", "guider", "fabriquer"] as const;
+export const TACHES_A_GAGES = ["porter", "garder", "guider", "fabriquer", "traduire"] as const;
 export type TacheAGages = (typeof TACHES_A_GAGES)[number];
 
 export const TACHE_LIBELLE_FR: Record<TacheAGages, string> = {
@@ -34,9 +34,10 @@ export const TACHE_LIBELLE_FR: Record<TacheAGages, string> = {
   garder: "monter la garde",
   guider: "guider",
   fabriquer: "aider à fabriquer",
+  traduire: "traduire",
 };
 
-const QUALIFIEE: Record<TacheAGages, boolean> = { porter: false, garder: true, guider: true, fabriquer: true };
+const QUALIFIEE: Record<TacheAGages, boolean> = { porter: false, garder: true, guider: true, fabriquer: true, traduire: true };
 
 /** Archétype de vie → la tâche qu'on peut lui confier. Les autres métiers (noble, enfant, marchand…) ne se louent pas. */
 const TACHE_PAR_ARCHETYPE: Readonly<Record<string, TacheAGages>> = {
@@ -49,6 +50,9 @@ const TACHE_PAR_ARCHETYPE: Readonly<Record<string, TacheAGages>> = {
   figure_guide: "guider",
   artisan: "fabriquer",
 };
+
+/** V4-379 — l'interprète n'est pas un métier : c'est une personne qui parle les deux langues. Qualifiée, comme le SRD paie un service qui demande un savoir. */
+export const engagementDInterprete = (p: { entityId: string; nom: string; jour: number; ville: VilleDesServices | null }): Engagement => ({ entityId: p.entityId, nom: p.nom, tache: "traduire", parJourCp: gageDuJour(p.ville, QUALIFIEE.traduire), depuis: p.jour, payeJusqua: p.jour });
 
 /** En dessous, on refuse de servir, ou on s'en va. */
 export const SEUIL_D_HOSTILITE = -SEUIL_D_AMITIE;

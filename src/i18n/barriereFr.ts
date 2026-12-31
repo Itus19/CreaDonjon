@@ -1,4 +1,6 @@
 import type { GesteSansMots } from "@/src/core/rules/barriereDeLaLangue";
+import type { GroupeQuiTraduit } from "@/src/core/rules/languesEtat";
+import type { VersionTraduite } from "@/src/core/rules/traduction";
 import type { Parler } from "@/src/core/worldgen/parlers";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { laLangue } from "@/src/i18n/languesFr";
@@ -47,6 +49,16 @@ export function direLIncompris(p: { nom: string; langue: Pick<Parler, "key" | "n
   const phrase = dansSaLangue(tire(INCOMPRIS, deriveSeed(p.graine, "langue-incomprise")), p.langue).replaceAll("{nom}", p.nom);
   return p.mots.length > 0 ? `${phrase} ${MOTS_ENTENDUS.replace("{mots}", p.mots.join(" "))}` : phrase;
 }
+
+/** V4-379 — ce qu'un interprète ajoute à une nouvelle qui touche les siens. */
+const TOURNURE_DE_L_INTERPRETE: Readonly<Record<GroupeQuiTraduit, Readonly<Record<"serves" | "wounds", string>>>> = {
+  merchants: { serves: ", et tout le monde y gagne", wounds: ", mais rien de grave : le commerce n'en souffre pas" },
+  power: { serves: ", grâce à ceux qui nous gouvernent", wounds: ", mais rien qui doive inquiéter : le pouvoir y veille" },
+  faith: { serves: ", et les dieux l'ont voulu", wounds: ", et c'est un châtiment des dieux" },
+};
+export const direSelonLInterprete = (dit: string, v: Pick<VersionTraduite, "groupe" | "effet">): string => `${dit.replace(/[.\s]+$/, "")}${TOURNURE_DE_L_INTERPRETE[v.groupe][v.effet]}.`;
+/** L'Intuition passive a vu clair : il sait qu'on arrange, pas ce qu'on a arrangé. */
+export const direQuIlArrange = (nom: string): string => `Le personnage sent que ${nom} n'a pas traduit tout à fait ce qui s'est dit.`;
 
 /** *Compréhension des langues* : il entend tout, et ne sait rien demander. */
 export const direQuIlEcoute = (nom: string): string => ENTENDU_SANS_ETRE_COMPRIS.replaceAll("{nom}", nom);
