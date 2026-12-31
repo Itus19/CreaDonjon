@@ -2799,6 +2799,7 @@
       "du": "Tu dois encore {montant}.",
       "coffre": "Le coffre contient {montant}.",
       "decisions": "Tes décisions",
+      "peser": "Peser les décisions",
       "confier": "Qui s'en occupe",
       "consigne": {
         "hold": "de tenir",
@@ -2854,6 +2855,57 @@
         "grazing": "Pacage",
         "fodder": "Fourrage",
         "managed": "Part de qui s'en occupe"
+      }
+    },
+    "tableau": {
+      "nom": "Le tableau des décisions",
+      "titre": "{nom}, {ville}",
+      "fermer": "Fermer",
+      "chargement": "On pèse les décisions…",
+      "erreur": "Le tableau n'a pas pu être lu. Ferme-le et rouvre-le pour réessayer.",
+      "rien": "Rien à décider d'ici.",
+      "mj": "Le pouvoir d'ici",
+      "mjOuvrir": "Voir qui règne et ce qu'on en pense",
+      "tresor": {
+        "purse": "Ta bourse : {signe} {montant} la saison",
+        "coffer": "Le coffre commun : {signe} {montant} la saison",
+        "treasury": "Le trésor : {signe} {montant} la saison"
+      },
+      "decide": {
+        "alone": "Ici, une seule personne fait la loi : décréter suffit, et le prix se paie en colère.",
+        "vote": "Une loi se vote : il faut {n} voix sur cent."
+      },
+      "dejaPrise": "Une loi a déjà été portée cette saison : la suivante attendra.",
+      "crises": "Ce qui presse",
+      "decision": "Décision",
+      "risque": "Risque",
+      "solde": "Par saison",
+      "agir": "Agir",
+      "enVigueur": "En vigueur",
+      "rienEnVigueur": "Aucune règle particulière.",
+      "aPrendre": "On peut prendre",
+      "rienAPrendre": "Rien d'autre à décider ici.",
+      "tout": "Tout montrer ({n})",
+      "moins": "Montrer moins",
+      "choisir": "Choisir",
+      "legende": "+ y gagne, − y perd, · n'en est pas touché. Pour le risque, + veut dire une saison plus sûre. L'effet annoncé est celui que le jeu applique.",
+      "demandee": "On la demande",
+      "passe": "{pour} voix sur cent : elle passe",
+      "tombe": "{pour} voix sur cent, il en faut {ilFaut}",
+      "bloquent": "bloquent : {qui}",
+      "colere": "colère attendue : {degre}",
+      "sens": {
+        "-2": "y perd beaucoup",
+        "-1": "y perd",
+        "0": "n'en est pas touché",
+        "1": "y gagne",
+        "2": "y gagne beaucoup"
+      },
+      "pourquoi": {
+        "purse": "la bourse",
+        "safety": "la protection",
+        "rank": "l'honneur",
+        "liberty": "la liberté"
       }
     },
     "gouverne": {
