@@ -1,4 +1,4 @@
-import type { RuntimeState } from "../schemas/runtimeState";
+import type { PratiqueGardee } from "../schemas/runtimeState";
 
 /**
  * V5-20 (`specs/regles-sans-classes.md` §2.2 et §3.1, ADR 0221) — la pratique :
@@ -7,7 +7,7 @@ import type { RuntimeState } from "../schemas/runtimeState";
  */
 
 /** Ce qu'une entité garde de sa pratique : ses heures, et celles déjà comptées dans la journée en cours. */
-export type PratiqueGardee = NonNullable<RuntimeState["practice"]>;
+export type { PratiqueGardee };
 
 export const HEURES_PAR_JOUR = 8;
 /** La part des heures créditées qui va à la compétence de fond. */

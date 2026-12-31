@@ -60,7 +60,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-25](backlog-v5/04-les-regles-sans-classes/25-naitre-dons-tares-origine-foyer.md) | ☑ | Opus | sans | Naître : dons, tares, origine et foyer, dans le noyau | V4-437 |
 | [V5-26](backlog-v5/04-les-regles-sans-classes/26-l-ecran-de-creation.md) | ☐ | Fable, puis Sonnet | sans | L'écran de création d'un personnage sans classe | V4-438 |
 | [V5-27](backlog-v5/04-les-regles-sans-classes/27-la-fiche-a-l-ecran.md) | ☐ | Fable, puis Sonnet | sans | La fiche de personnage sans classe, à l'écran | V4-439 |
-| [V5-28](backlog-v5/04-les-regles-sans-classes/28-les-ages-de-la-vie.md) | ☐ | Opus | sans | Les âges de la vie et le jet de vieillesse | V4-440 |
+| [V5-28](backlog-v5/04-les-regles-sans-classes/28-les-ages-de-la-vie.md) | ☑ | Opus | sans | Les âges de la vie et le jet de vieillesse | V4-440 |
 | [V5-29](backlog-v5/04-les-regles-sans-classes/29-s-entrainer.md) | ☐ | Opus | sans | S'entraîner : un geste long, un maître, un livre | V4-441 |
 | [V5-30](backlog-v5/04-les-regles-sans-classes/30-les-points-de-magie.md) | ☐ | Opus | sans | Les points de magie : la Canalisation et sa réserve | V4-442 |
 | [V5-31](backlog-v5/04-les-regles-sans-classes/31-composer-un-sort.md) | ☐ | Opus | sans | Composer un sort : intention, élément, réglages | V4-443 |

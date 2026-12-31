@@ -57,6 +57,7 @@ import { PRICE_LIST_GROUPS, type PriceListGroup } from "@/src/core/schemas/block
 import { ecrireSurvie, jetDeConstitution, reglagesDeVie, repasDuTour, repasEcrit } from "@/src/server/services/survival";
 import { milieuApresLeTemps, milieuAvantLeTour, ventFortAuVol } from "@/src/server/services/milieuSolo";
 import { comptesDeLaVie } from "@/src/server/services/trainDeVie";
+import { vieillirAuFilDesJours } from "@/src/server/services/vieillir";
 import { tourDeFabrication, type TourDeFabrication } from "@/src/server/services/fabrication";
 import { lireFabrication } from "@/src/core/rules/fabrication";
 import { FABRICATION_SRD } from "@/src/core/rules/fabricationSrd";
@@ -1602,6 +1603,15 @@ async function appliquerLeTour(
           faitsDeLaTraque.push(...(await jeterLesViandes(supabase, { inventaire: ctx.inventoryData, entityId: params.entityId, userId: params.callerId, jour: scene.time.day })));
         } catch (e) {
           console.error("Viande gâtée non jetée", e);
+        }
+      }
+      // V5-28 : sans classe, une année de plus pèse sur le corps (rien n'est lu avec un ruleset à classes).
+      if (ctx.competences && scene.time.day !== heureAvant.day) {
+        try {
+          faitsDeLaTraque.push(...(await vieillirAuFilDesJours(supabase, ctx, scene.time.day)));
+        } catch (e) {
+          // Le tour passe d'abord : l'année sera comptée au prochain jour.
+          console.error("Année de vie non comptée", e);
         }
       }
       // V3.2-39 — pendant ces heures, une main a pu frôler la bourse ; un manque ancien peut se découvrir.

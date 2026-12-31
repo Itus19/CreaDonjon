@@ -13,6 +13,9 @@ import { zParler } from "./parlers";
  */
 export const VIE_DE_REFERENCE = 90;
 
+/** V4-419 — « sans âge » : le plus long que l'histoire sache porter sans s'arrêter (mesuré, `specs/histoire-du-monde.md` §22). */
+export const SANS_AGE = 10_000;
+
 /** V4-387 — la façon d'une espèce de mettre au monde, que le MJ écrit sur sa fiche : des jumeaux fréquents, une saison des naissances, des portées. Vide par défaut. */
 export const FACONS_DE_NAITRE = ["twins", "season", "litter"] as const;
 export type FaconDeNaitre = (typeof FACONS_DE_NAITRE)[number];

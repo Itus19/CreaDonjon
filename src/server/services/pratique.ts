@@ -13,6 +13,7 @@ import { armeDuPersonnage, getOrInitializeRuntimeState, resolveCharacterActionCo
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { applyRuntimeStateChange } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
+import { anneesAccordees, facteurDuTemps } from "@/src/server/services/vieillir";
 import { getCalendar } from "@/src/server/services/worlds";
 
 type TypedClient = SupabaseClient<Database>;
@@ -45,7 +46,10 @@ export async function apprendre(supabase: TypedClient, qui: CharacterActionConte
   const [etat, jour] = await Promise.all([getOrInitializeRuntimeState(supabase, qui, { persist: true }), jourDePratique(supabase, qui)]);
   const { catalogue, dons } = qui.competences;
   const c = catalogue.find((x) => x.key === geste.key);
-  const practice = pratiquer(catalogue, etat.state.practice, { ...geste, jour, ...(c ? { dons: pratiqueSousDons(dons, c) } : {}) });
+  const sousDons = c ? pratiqueSousDons(dons, c) : {};
+  // V5-28 : l'enfance et la vieillesse n'apprennent pas le corps au même pas.
+  const facteur = (sousDons.facteur ?? 1) * (c ? await facteurDuTemps(supabase, qui, etat.state.practice, c) : 1);
+  const practice = pratiquer(catalogue, etat.state.practice, { ...geste, jour, dons: { ...sousDons, ...(facteur !== 1 ? { facteur } : {}) } });
   if (!practice) return false;
   // Le jet est déjà au journal : aucun événement de plus.
   await applyRuntimeStateChange(supabase, { entityId: qui.entityId, campaignId: qui.campaignId, patch: { practice }, note: "", actor: "system" });
@@ -97,13 +101,13 @@ export async function apprendreDuTour(supabase: TypedClient, ctx: CharacterActio
   if (jet) await apprendreDuJet(supabase, ctx, jet);
 }
 
-export type RefusDOctroi = "forbidden" | "not_found" | "avec_classes" | "competence_inconnue";
+export type RefusDOctroi = "forbidden" | "not_found" | "avec_classes" | "competence_inconnue" | "age_inconnu";
 
 /** Le MJ accorde (ou retire) des heures, ou pose un niveau, pour chaque compétence nommée. */
 export async function accorderDesHeures(
   supabase: TypedClient,
-  p: { entityId: string; campaignId: string | null; callerId: string; locale: Locale; octrois: readonly Octroi[] },
-): Promise<{ ok: true; competences: { key: string; hours: number; level: number }[] } | { ok: false; reason: RefusDOctroi }> {
+  p: { entityId: string; campaignId: string | null; callerId: string; locale: Locale; octrois: readonly Octroi[]; /** V5-28 : des années qui passent ensuite, et leurs jets de vieillesse. */ annees?: number },
+): Promise<{ ok: true; competences: { key: string; hours: number; level: number }[]; annees?: string } | { ok: false; reason: RefusDOctroi }> {
   const entity = await getEntityById(supabase, p.entityId);
   if (!entity) return { ok: false, reason: "not_found" };
   if (!(await isWorldAdmin(supabase, { worldId: entity.world_id, userId: p.callerId }))) return { ok: false, reason: "forbidden" };
@@ -114,16 +118,20 @@ export async function accorderDesHeures(
   if (p.octrois.some((o) => !catalogue.some((c) => c.key === o.key))) return { ok: false, reason: "competence_inconnue" };
 
   const { state } = await getOrInitializeRuntimeState(supabase, ctx, { persist: true });
-  const practice = p.octrois.reduce(accorder, state.practice ?? { hours: {} });
+  const accordee = p.octrois.reduce(accorder, state.practice ?? { hours: {} });
+  const annees = p.annees ? await anneesAccordees(supabase, ctx, { ...state, practice: accordee }, p.annees) : null;
+  if (p.annees && !annees) return { ok: false, reason: "age_inconnu" };
+  const patch = annees?.patch ?? { practice: accordee };
   const noms = p.octrois.map((o) => `${catalogue.find((c) => c.key === o.key)!.name} ${"level" in o ? `niveau ${o.level}` : `${o.hours > 0 ? "+" : ""}${o.hours} h`}`);
   await applyRuntimeStateChange(supabase, {
     entityId: p.entityId,
     campaignId: p.campaignId,
-    patch: { practice },
-    note: `Pratique accordée par le MJ : ${noms.join(", ")}`,
+    patch,
+    note: [...(noms.length > 0 ? [`Pratique accordée par le MJ : ${noms.join(", ")}`] : []), ...(p.annees ? [`Années passées : ${p.annees}. ${annees?.dit ?? ""}`.trim()] : [])].join(" · "),
     sessionId: p.campaignId ? await getOrOpenSessionForCampaign(supabase, p.campaignId) : null,
     actor: "gm",
     actorUserId: p.callerId,
   });
-  return { ok: true, competences: [...new Set(p.octrois.map((o) => o.key))].map((key) => ({ key, hours: practice.hours[key] ?? 0, level: niveauDe(practice.hours[key] ?? 0) })) };
+  const { hours } = patch.practice;
+  return { ok: true, competences: [...new Set(p.octrois.map((o) => o.key))].map((key) => ({ key, hours: hours[key] ?? 0, level: niveauDe(hours[key] ?? 0) })), ...(annees ? { annees: annees.dit } : {}) };
 }

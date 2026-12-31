@@ -118,6 +118,15 @@ Les âges sont des **parts de la longévité de l'espèce** (réglée au début 
 
 **Espèce « sans âge »** (demande de l'auteur, monde à la Frieren) : aucun jet, aucune mort naturelle. La courbe suffit à la borner : mille ans de pratique à plein temps donnent le niveau 28, dix mille ans le niveau 34.
 
+**Dans le code** (V5-28, `src/core/rules/vieillir.ts`) :
+
+- Le corps, c'est Vigueur, Réflexes, Puissance, et toute compétence qu'un livre n'enseigne pas loin (`book_max` sur sa fiche).
+- Les tranches franchies ajoutent 1 (maturité), 2 (vieillesse) ou 3 (grand âge) au DD ; un échec ramène la compétence au niveau d'en dessous.
+- Le jour de la première journée jouée fixe l'âge ; ensuite l'horloge de la scène compte les années pleines (`practice.aged`). Une entité pétrifiée ne s'use pas.
+- À la table, le MJ fait passer les années (`years`, sur la même route que les heures) ; le calendrier du monde n'use personne, et la mort reste sa décision.
+- Belle vieillesse, Vieillesse précoce (une tranche plus tôt, sans avancer la mort) et Mémoire courte sont le champ `aging` d'un don.
+- Pendant les années d'absence avant une relève, un PNJ qui a des heures vieillit ainsi ; les autres gardent le risque de leur âge (V5-47 leur donnera des compétences).
+
 ## 5. Naître : dons, tares, origine, foyer
 
 ### 5.1 Dons et tares
