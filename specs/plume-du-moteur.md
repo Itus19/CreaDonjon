@@ -396,7 +396,7 @@ Avec une marge de 1, la tournure tirée aurait été de la famille `de_peu` : «
 **Texte.** « La hache de Bran passe ta garde de justesse et mord profond. « RENDS-TOI ! » »
 Dessous : « Attaque : 17 contre CA 15, 8 dégâts tranchants (11/30 PV). »
 
-« De justesse » vient de la marge, « mord profond » du cran `serieux`, les majuscules de la voix de Bran. Aucune partie du corps n'est nommée : rien ne la déduit.
+« De justesse » vient de la marge, « mord profond » du cran `serieux`, les majuscules de la voix de Bran. Au cran sobre, aucune partie du corps n'est nommée (§13 quinquies).
 
 ### 13 bis. Le geste du personnage (V4-319)
 
@@ -415,6 +415,16 @@ Fait (30 décembre 2026) : `src/core/plume/premiereVue.ts`. La rareté d'un trai
 Là où l'on parle et où il y a du monde, un sujet que le moteur porte déjà (nouvelle, rumeur, prix, loi) s'entend de temps en temps, au plus un par texte. Ce qui est entendu est su, avec sa source, par le même chemin que ce qu'un présent dit.
 
 **Fait.** Les sources sont une liste fermée et publique (`src/core/plume/vieDuLieu.ts`) : événement visible des deux derniers jours, loi, édit, cours du marché d'ici. Une intrigue, une quête ou un événement étouffé n'y entrent pas. Une source nouvelle s'ajoute là, avec sa façon d'être apprise dans `src/server/services/vieDuLieu.ts`.
+
+### 13 quinquies. La violence (V4-390)
+
+Trois crans, lus par `cranDeViolence` : `modest` dit l'issue, `romantic` nomme la blessure (« une entaille à la gorge »), `raw` la montre (« la gorge tranchée »). Le réglage `violence_crue` éteint vaut `modest` : jamais de sang ni d'organe.
+
+- Une tournure n'écrit aucune partie du corps. Elle reçoit `{atteinte}` (ce que fait le coup : « tranche la gorge ») ou `{plaie}` (ce qu'on en voit), que `anatomie.ts` compose d'après la forme de la créature, l'arme et la gravité. Les mots sont dans `src/i18n/plume/violenceFr.ts`.
+- La zone n'est pas une règle et ne se stocke pas : elle se recalcule du coup. La lame et la masse n'ont aucune zone mortelle en commun, sur aucune forme (test).
+- Une créature sans fiche lisible n'a pas de zone : on ne la devine pas.
+- Une plaie connue se dit toujours : une tournure qui l'oublierait est écartée.
+- La scène garde les corps et les blessures graves (`scene.blessures`). Un corps se décrit une fois (facette `seen:body_…` sur le lieu), d'après sa cause et son âge.
 
 ## 14. Écrire une tournure (V4-314)
 

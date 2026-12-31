@@ -365,7 +365,8 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
         dejaDites,
         rng: new SeededRng(deriveSeed(s.graine, "scene", s.tour, p.symbole, vue.id)),
         // Deux traits à dire : une tournure qui n'en porte qu'un perdrait l'autre.
-        garder: (t) => t.si.includes("deux_traits") === (p.situation.deux_traits === true),
+        // V4-390 : une plaie à dire se dit.
+        garder: (t) => t.si.includes("deux_traits") === (p.situation.deux_traits === true) && (p.cases.plaie === undefined || t.texte.includes("{plaie}")),
         convient: (texte) => sEnchaine(avant, texte, tousLesNoms),
       });
       if (!dite) continue;

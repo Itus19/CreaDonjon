@@ -4,7 +4,8 @@ import { SeededRng } from "../dice/rng";
 import { isFacetKey } from "../rules/facets";
 import { direLaScene, type SceneADire } from "../rules/texteDeScene";
 import { encadreDesTraits, lireLesTraits, repartitionDuPeuple, tirerLesTraits, VALEURS_DES_TRAITS, type TraitsPhysiques } from "../worldgen/traits";
-import { creatureVue, sansCouleur, traitsMarquants, vueDuLieu, vuesADire, type LieuVu, type VuDansLaPiece } from "./premiereVue";
+import type { BlessureLaissee } from "./anatomie";
+import { creatureVue, sansCouleur, traitsMarquants, vueDuLieu, vuesADire, vuesDesCorps, type LieuVu, type VuDansLaPiece } from "./premiereVue";
 
 const lus = (traits: TraitsPhysiques) => lireLesTraits(encadreDesTraits(traits).entries);
 const quelquUn = (id: string, plus: Partial<VuDansLaPiece> = {}): VuDansLaPiece => ({
@@ -125,5 +126,38 @@ describe("un lieu", () => {
     const salle = vueDuLieu({ ...auberge, piece: "L'arrière-salle, à l'étage", saison: "summer" });
     const v = quelquUn("a", { blesse: true, portes: ["pnj-1", "épée longue"] });
     for (const f of [...salle.facettes, ...vuesADire({ graine: 1, vus: [v], entre: true, adresseId: null })[0]!.facettes]) expect(isFacetKey(f), f).toBe(true);
+  });
+});
+
+describe("un corps que l'on trouve (V4-390)", () => {
+  const ici = { locationId: "lieu", room: null, jour: 4, enVille: false };
+  const corps = (plus: Partial<BlessureLaissee> = {}): BlessureLaissee => ({ id: "e1", nom: "Bran", mort: true, type: "slashing", saigne: true, zone: "gorge", locationId: "lieu", room: null, jour: 4, ...plus });
+  const trouver = (b: BlessureLaissee, cran: "modest" | "romantic" | "raw", connues: ReadonlySet<string> = new Set(), jour = 4) => {
+    const vues = vuesDesCorps({ blessures: [b], ici: { ...ici, jour }, connues, cran });
+    return { vues, textes: Array.from({ length: 40 }, (_, i) => direLaScene({ ...calme, tour: `t${i}`, entre: true, vues })?.texte ?? "") };
+  };
+  it("se décrit par ce qui l'a tué, à chaque cran", () => {
+    for (const t of trouver(corps(), "raw").textes) expect(t).toMatch(/gorge tranchée/);
+    for (const t of trouver(corps({ type: "bludgeoning", zone: "crane" }), "raw").textes) expect(t).toMatch(/crâne fracassé/);
+    for (const t of trouver(corps(), "romantic").textes) expect(t).toMatch(/entaille à la gorge/);
+    for (const t of trouver(corps(), "modest").textes) {
+      expect(t).toMatch(/Bran/);
+      expect(t).not.toMatch(/gorge|sang|entaille/);
+    }
+    // Un inconnu n'a pas de nom à dire, et son texte n'en laisse pas de trou.
+    for (const t of trouver(corps({ nom: undefined }), "raw", new Set(), 12).textes) expect(t).not.toMatch(/Bran|[{}#]|undefined/);
+  });
+  it("une deuxième visite ne le raconte plus, et aucune facette n'est refusée", () => {
+    const { vues } = trouver(corps(), "raw");
+    const connues = new Set(vues.flatMap((v) => v.facettes));
+    for (const f of connues) expect(isFacetKey(f)).toBe(true);
+    expect(trouver(corps(), "raw", connues).vues).toEqual([]);
+  });
+  it("un blessé que l'on revoit porte la marque de ce qui l'a blessé", () => {
+    const v = quelquUn("e2", { plaie: "l'épaule fendue jusqu'à l'os" });
+    const premiere = voir([v], {}, true);
+    const connu = apres(v, premiere);
+    const vus = [premiere?.texte ?? "", ...Array.from({ length: 5 }, (_, i) => voir([{ ...connu, blesse: true }], { tour: `u${i}` }, true)?.texte ?? "")];
+    expect(vus.join(" ")).toMatch(/l'épaule fendue jusqu'à l'os/);
   });
 });

@@ -7,6 +7,9 @@ import { deriveSeed } from "../worldgen/seed";
 import { partDuTrait, type TraitsLus } from "../worldgen/traits";
 import type { SettlementWealth } from "../schemas/blocks/settlement";
 import { ARTICLES_DES_TRAITS, COULEURS_DITES } from "@/src/i18n/plume/premiereVueFr";
+import type { CranDeViolence } from "../campaigns/recit";
+import { corpsIci, depuisQuand, plaieDite, type BlessureLaissee } from "./anatomie";
+import { deQui } from "./combat";
 import { CONDITIONS, type Axes, type GenreDeCreature, type Situation } from "./conditions";
 import type { Symbole } from "./symboles";
 
@@ -42,6 +45,8 @@ export interface VuDansLaPiece {
   portes: readonly string[];
   /** La moitié de ses points de vie perdue, au moins. */
   blesse: boolean;
+  /** V4-390 : ce qu'on voit de sa blessure, au cran de violence réglé : « l'épaule fendue ». */
+  plaie?: string | null;
   /** Une créature se décrit par sa sorte ; `null` : une personne. */
   creature: { genre: GenreDeCreature; gabarit: Taille | null; distinctions: readonly Distinction[] } | null;
 }
@@ -106,6 +111,7 @@ function premiere(v: VuDansLaPiece, rng: Rng, gris: boolean): PhraseDeVue[] {
   if (v.creature) {
     const { genre, gabarit, distinctions } = v.creature;
     const distinction = distinctions[rng.nextInt(Math.max(1, distinctions.length))];
+    if (v.blesse && v.plaie) return [{ symbole: "vue.creature", situation: { genre }, cases: { nom } }, laBlessure(v)];
     return [
       { symbole: "vue.creature", situation: { genre }, cases: { nom } },
       ...(gabarit ? [{ symbole: "vue.gabarit", situation: { gabarit }, cases: { nom } } as const] : []),
@@ -119,6 +125,7 @@ function premiere(v: VuDansLaPiece, rng: Rng, gris: boolean): PhraseDeVue[] {
       ? { symbole: "vue.personne", situation: { deux_traits: true }, cases: { nom, trait: un.texte, autre: deux.texte }, detail: `${un.cle}+${deux.cle}` }
       : { symbole: "vue.personne", situation: {}, cases: { nom, trait: un.texte }, detail: un.cle },
   ];
+  if (v.blesse && v.plaie) return [...phrases, laBlessure(v)];
   const allure = v.traits.mots.bearing;
   // L'un ou l'autre : trois phrases sur la même personne feraient une fiche.
   if (v.portes.length > 0 && (!allure || rng.nextInt(2) === 0)) phrases.push({ symbole: "vue.porte", situation: {}, cases: { nom }, objets: v.portes.slice(0, OBJETS_DITS) });
@@ -126,8 +133,10 @@ function premiere(v: VuDansLaPiece, rng: Rng, gris: boolean): PhraseDeVue[] {
   return phrases;
 }
 
+const laBlessure = (v: VuDansLaPiece): PhraseDeVue => ({ symbole: "revoir.blesse", situation: { crue: Boolean(v.plaie) }, cases: { nom: v.nom, ...(v.plaie ? { plaie: v.plaie } : {}) } });
+
 function changements(v: VuDansLaPiece): VueADire | null {
-  if (v.blesse && !v.connues.has(BLESSE)) return { id: v.id, phrases: [{ symbole: "revoir.blesse", situation: {}, cases: { nom: v.nom } }], facettes: [BLESSE] };
+  if (v.blesse && !v.connues.has(BLESSE)) return { id: v.id, phrases: [laBlessure(v)], facettes: [BLESSE] };
   const nouveaux = v.portes.slice(0, OBJETS_RETENUS).filter((id) => !v.connues.has(facetteDObjet(id)));
   if (v.creature || nouveaux.length === 0) return null;
   return { id: v.id, phrases: [{ symbole: "revoir.porte", situation: {}, cases: { nom: v.nom }, objets: nouveaux.slice(0, OBJETS_DITS) }], facettes: facettesDesObjets(nouveaux) };
@@ -147,6 +156,29 @@ export function vuesADire(p: { graine: number; vus: readonly VuDansLaPiece[]; en
       return phrases.length === 0 ? [] : [{ id: v.id, phrases, facettes: [FACETTE_VU, ...(v.blesse ? [BLESSE] : []), ...(v.creature ? [] : facettesDesObjets(v.portes))] }];
     })
     .slice(0, p.entre ? 2 : 1);
+}
+
+// --- un corps ---------------------------------------------------------------------
+
+const CORPS_DITS = 2;
+/** V4-390 : en entrant, les corps que l'on trouve là, une fois chacun. `connues` : les facettes du lieu. */
+export function vuesDesCorps(p: { blessures: readonly BlessureLaissee[]; ici: Parameters<typeof corpsIci>[1]; connues: ReadonlySet<string>; cran: CranDeViolence }): VueADire[] {
+  const facette = (b: BlessureLaissee) => `${FACETTE_VU}:${`body_${b.id.replace(/[^A-Za-z0-9_-]/g, "_")}`.slice(0, 64)}`;
+  return corpsIci(p.blessures, p.ici)
+    .filter((b) => !p.connues.has(facette(b)))
+    .slice(0, CORPS_DITS)
+    .map((b) => {
+      const plaie = plaieDite(b.type, b.zone, p.cran);
+      return {
+        id: p.ici.locationId,
+        phrases: [{
+          symbole: "vue.corps",
+          situation: { depuis: depuisQuand(p.ici.jour - b.jour), crue: plaie !== null, brut: p.cran === "raw", sanglant: b.saigne === true && (b.type === "slashing" || b.type === "piercing"), sans_nom: b.nom === undefined },
+          cases: { ...(b.nom === undefined ? {} : { de_qui: deQui(b.nom) }), ...(plaie ? { plaie } : {}) },
+        }],
+        facettes: [facette(b)],
+      };
+    });
 }
 
 // --- un lieu ---------------------------------------------------------------------

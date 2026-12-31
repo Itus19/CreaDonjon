@@ -140,3 +140,5 @@ L'auteur a relevé « L'attaque du loup atteint son but et entame un peu » : en
 **Relecture de l'auteur** : à faire sur la page de lecture, lots 1 à 6.
 
 **À enrichir après V4-386.** Les lots `blesse-<slashing|piercing|bludgeoning>-<gravité>` ont six textes chacun (trois dans les registres) : en viser douze. Chacun écrit sa cible, `{lui:cible}` ou `{cod:cible}`, et reste dans les mots de son type (test `combat.test.ts`).
+
+**À enrichir après V4-390.** Les lots à `{plaie}` et `{atteinte}` (`blesse-ou…`, `abat-plaie…`, `allie-tombe-plaie…`, `pc-tombe-plaie…`, `mort-plaie…`, `vue-corps…`, `vue-mort-sans-nom…`) ont deux à six textes : en viser douze. Les mots des plaies sont dans `violenceFr.ts`, un par zone et par arme : une deuxième façon de dire chacune éviterait la redite. Une tournure n'y écrit jamais la zone elle-même.

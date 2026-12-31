@@ -1,11 +1,11 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import type { GameTime, SceneState } from "@/src/core/rules/scene";
+import { villeDeLaScene, type GameTime, type SceneState } from "@/src/core/rules/scene";
 import { nouvellesNonDites } from "@/src/core/rules/sceneLife";
 import { pieceCourante } from "@/src/core/rules/scenePresence";
 import { npcAddressedBy } from "@/src/core/ai/npcAddressed";
-import { EN_GRIS, sansCouleur, vueDuLieu, vuesADire, type VueADire } from "@/src/core/plume/premiereVue";
+import { EN_GRIS, sansCouleur, vueDuLieu, vuesADire, vuesDesCorps, type VueADire } from "@/src/core/plume/premiereVue";
 import { sourcesPortees } from "@/src/core/rules/lumieres";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { planDeLaPiece } from "@/src/server/services/scenePlan";
@@ -27,7 +27,8 @@ import { ceQuiSeSent } from "@/src/server/services/ceQuiSeSent";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { loadWeatherContext } from "@/src/server/services/sceneWeather";
 import { direLEvenement } from "@/src/core/worldgen/events";
-import type { RecitSettings } from "@/src/core/campaigns/recit";
+import { cranDeViolence, type RecitSettings } from "@/src/core/campaigns/recit";
+import { corpsIci, plaieDite } from "@/src/core/plume/anatomie";
 import { nommerLesNouvelles } from "@/src/server/services/turnContext";
 
 type TypedClient = SupabaseClient<Database>;
@@ -97,19 +98,29 @@ export async function direLaSceneDuTour(
   // Le voyage dit lui-même où il mène : « tu marches jusqu'à la ville » ferait double emploi.
   const gestes = t.gestes(p.entre && !scene.voyage && tempsLong.length === 0 ? (pieceCourante(scene) ?? lieu) : null);
   const { recit } = t;
-  const crue = recit.violence_crue;
+  const cran = cranDeViolence(recit);
+  const crue = cran !== "modest";
+  // V4-390 : ce que les combats ont laissé. Un mort se décrit comme un corps, pas comme quelqu'un ; un vivant montre sa plaie.
+  const blessures = scene.blessures ?? [];
+  const vus = t.piece.vus.flatMap((v) => {
+    const b = blessures.find((x) => x.id === v.id);
+    return b?.mort ? [] : [b ? { ...v, plaie: plaieDite(b.type, b.zone, cran) } : v];
+  });
+  const iciEtMaintenant = { locationId: scene.locationId, room: pieceCourante(scene), jour: scene.time.day, enVille: villeDeLaScene(scene) !== null };
+  const desCorps = entre && corpsIci(blessures, iciEtMaintenant).length > 0;
   const nom = recit.personne === "il" && gestes.length > 0 ? ((await listEntitiesByIds(supabase, [p.playerEntityId]))[0]?.name ?? null) : null;
   const meteo = contexte ? weatherForScene(contexte, scene.time, pieceCourante(scene)) : null;
   const sensible = contexte && meteo ? await ceQuiSeSent(supabase, p, { scene, contexte, meteo, presences: t.presences, plan: t.plan?.plan ?? null }) : null;
   const cleMeteo = meteo ? cleDuTemps(meteo) : (avant?.meteo ?? null);
 
   // V4-320 : ce qui se voit pour la première fois, ou qui a changé. Dans le noir, rien ne se voit : ce sera pour la première lumière.
-  const choisies = (gris: boolean) => vuesADire({ graine: t.graine, vus: t.piece.vus, entre, adresseId: p.echange?.npcId ?? npcAddressedBy(p.text, [...t.presents]), gris });
+  const choisies = (gris: boolean) => vuesADire({ graine: t.graine, vus, entre, adresseId: p.echange?.npcId ?? npcAddressedBy(p.text, [...t.presents]), gris });
   const regard: Regard = scene.lighting !== "dark" || sensible?.flamme === true ? "clair" : entre || choisies(false).length > 0 ? await regardDansLeNoir(supabase, p, scene, sensible !== null) : "rien";
   const voit = regard !== "rien";
   const gris = regard === "gris";
   const vues = !voit ? [] : await avecLesNoms(supabase, p, t.piece.objets, choisies(gris), gris);
   const ici = scene.life?.locationId === scene.locationId ? scene.life : null;
+  const corps = desCorps && voit ? vuesDesCorps({ blessures, ici: iciEtMaintenant, cran, connues: (await listFacetDiscoveries(supabase, { campaignId: p.campaignId, entityIds: [scene.locationId], userId: null })).get(scene.locationId) ?? new Set() }) : [];
   const lieuVu =
     entre && lieu !== null && voit
       ? vueDuLieu({
@@ -166,7 +177,7 @@ export async function direLaSceneDuTour(
     // Sans son nom, un récit à la troisième personne n'aurait pas de sujet.
     ...(recit.personne !== "il" || nom !== null ? { geste: { gestes, personne: recit.personne, nom: nom ?? "" } } : {}),
     tempsLong,
-    vues: t.surpris ? [...vues, t.surpris] : vues,
+    vues: [...corps, ...vues, ...(t.surpris ? [t.surpris] : [])],
     ...(lieuVu ? { lieuVu } : {}),
     rappels,
     dejaDites: t.memoire.dejaDites,
