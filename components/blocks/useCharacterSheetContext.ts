@@ -138,7 +138,9 @@ export function useCharacterSheetContext(
   inventory: InventoryBlockData | undefined,
   spellcasting: SpellcastingBlockData | undefined,
   /** V3.1-131 : les effets qui durent portés par le personnage (fiche du serveur), pour la couche 7 — sinon la CA affichée ignorerait « +1 CA ». */
-  activeEffects: readonly ActiveEffect[] = []
+  activeEffects: readonly ActiveEffect[] = [],
+  /** V5-51 : la partie se joue sans liens à nouer (fiche du serveur) : porter un objet suffit à en avoir les effets. */
+  sansLien = false
 ): CharacterSheetContext {
   // V3.1-62 (ADR 0056) : la meme fonction construit cette selection cote
   // serveur, pour la reponse partie avec la page — memes cles des deux cotes.
@@ -189,7 +191,7 @@ export function useCharacterSheetContext(
         const ref = itemRef(item);
         // AG-19 : un artéfact agit par son bloc « Objet équipable », comme côté serveur.
         const artefact = ref?.kind === "entity" ? artefacts[ref.id] : undefined;
-        if (artefact) return effetsDeLObjet({ id: item.id, label: artefact.name, equipped: item.equipped ?? false, attuned: item.attuned ?? false }, artefact.data);
+        if (artefact) return effetsDeLObjet({ id: item.id, label: artefact.name, equipped: item.equipped ?? false, attuned: sansLien || (item.attuned ?? false) }, artefact.data);
         const armorBrute = ref?.kind === "rule" ? equipment[ref.key] : null;
         const armor = armorBrute ? armureDeLaLigne(armorBrute, item) : null;
         // V4-59 (ADR 0157) : la fiche magique posée sur la base, sinon celle de l'objet — comme côté serveur.
@@ -209,7 +211,7 @@ export function useCharacterSheetContext(
           // V3.1-155 : la CA sans armure (Barbare, Moine) dépend de ce que le personnage porte.
           ...(armor ? { armorCategory: armor.category } : {}),
           ...(assemble?.equipement ?? {}),
-          ...(magie?.requiresAttunement || assemble?.equipement.requiresAttunement ? { requiresAttunement: true, attuned: item.attuned ?? false } : {}),
+          ...(magie?.requiresAttunement || assemble?.equipement.requiresAttunement ? { requiresAttunement: true, attuned: sansLien || (item.attuned ?? false) } : {}),
           // V4-197 (Carte stellaire) : un objet fabriqué tenu en main garde les sorts qu'il accorde.
           ...fabriqueTenu(item),
         };
@@ -217,7 +219,7 @@ export function useCharacterSheetContext(
       // V4-411 : l'effet d'ensemble des panoplies, d'après les pièces portées, comme côté serveur.
       ...objetsDesPanoplies(inventory?.items ?? []),
     ],
-    [inventory, equipment, weaponByKey, dexMod, artefacts, objetsMagiques]
+    [inventory, equipment, weaponByKey, dexMod, artefacts, objetsMagiques, sansLien]
   );
 
   // V3.1-116 : les choix accordés, résolus ici avec les réponses du

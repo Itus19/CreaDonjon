@@ -184,6 +184,7 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
                 solo_intrigue_density: reglagesPartie.solo_intrigue_density,
                 solo_destiny: reglagesPartie.solo_destiny,
                 solo_road_danger: reglagesPartie.solo_road_danger,
+                harmonisation: reglagesPartie.harmonisation,
               },
               lecture: { graine: reglagesPartie.world_seed, copie: reglagesPartie.source_world_id !== null, histoire: histoireDuMonde },
             }}

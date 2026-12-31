@@ -202,6 +202,7 @@ const REASON_STATUS = {
   wild_shape_no_spell: 409,
   wild_shape_costly_material: 409,
   armor_untrained: 409,
+  item_not_mastered: 409,
   // V4-134 : une Métamagie nommée par la phrase et refusée.
   metamagic_refused: 400,
   // V4-59 : un sort lancé depuis un objet.
@@ -253,6 +254,7 @@ const REASON_MESSAGE = {
   mouth_not_free: "Il te faut parler pour lancer ce sort, et ta bouche n'est pas libre.",
   costly_component_missing: "Ce sort demande une composante coûteuse que tu n'as pas dans ton sac (réglage « Composantes coûteuses » allumé).",
   wild_shape_no_spell: "Sous Forme sauvage, tu ne peux pas lancer de sort : reprends d'abord ta forme.",
+  item_not_mastered: "L'objet n'a pas répondu : ton jet d'activation est raté, et l'usage est dépensé. Pratique les Arcanes ou son élément.",
   armor_untrained: "Tu portes une armure sans y être formé : impossible de lancer un sort tant que tu ne l'as pas retirée.",
   wild_shape_costly_material: "Même avec Sorts de bête, un sort à composante coûteuse ou consumée ne se lance pas sous forme de Bête.",
   metamagic_refused: "Cette Métamagie ne joue pas ici : option que tu n'as pas choisie, sort qui ne s'y prête pas, une option de trop, ou plus assez de points de sorcellerie.",

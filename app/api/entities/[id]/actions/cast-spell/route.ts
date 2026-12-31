@@ -15,6 +15,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   not_a_weapon: "Erreur inattendue.",
   not_a_spellcaster: "Erreur inattendue.",
   no_slot_available: "Aucun emplacement disponible à ce niveau.",
+  item_not_mastered: "L'objet ne répond pas : ton jet est raté.",
 };
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {

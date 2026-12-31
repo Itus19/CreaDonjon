@@ -69,6 +69,8 @@ export function reglagesParDefaut(): CampaignTableSettingsPatch {
     player_can_edit: { ...DEFAULT_TABLE_SETTINGS.player_can_edit },
     // V4-170 : finir son tour depuis son écran revient à « permis ».
     player_can_end_turn: DEFAULT_TABLE_SETTINGS.player_can_end_turn,
+    // V5-51 : l'harmonisation revient à ce que disent les règles.
+    harmonisation: DEFAULT_TABLE_SETTINGS.harmonisation,
   };
 }
 

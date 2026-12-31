@@ -35,6 +35,9 @@ export function liensDe(made: Recette, tables: TablesDuButin = TABLES_DU_BUTIN):
   return Math.max(1, ...(made.flaws ?? []).map((d) => tables.defauts.get(d.key)?.effects.attunement_cost ?? 1));
 }
 
+/** V4-402 : combien de liens prend une ligne liée du sac : un, ou deux si l'objet assemblé est lourd à l'âme. */
+export const poidsDuLien = (ligne: { made?: ObjetFait | undefined }): number => (ligne.made ? Math.max(1, liensDe(ligne.made)) : 1);
+
 const elementsDeLaGemme = (g: NonNullable<ObjetFait["gem"]>, tables: TablesDuButin): Element[] => [tables.gemmes.get(g.kind)?.element ?? []].flat();
 
 /**
