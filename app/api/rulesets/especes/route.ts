@@ -1,15 +1,20 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
-import { especesDeLaBase } from "@/src/server/services/longevites";
+import { especesDuRuleset } from "@/src/server/services/longevites";
+
+const zDemande = z.object({ ruleset: z.guid().optional() });
 
 /**
- * V4-41 — les espèces qu'un peuple d'une carte peut avoir, et ce qu'elles
- * vivent (fiches de la base officielle). Demandée une fois, quand une carte
- * vient d'être lue ; aucune entrée à valider.
+ * V4-41, V4-419 — les espèces qu'un peuple peut avoir et ce qu'elles vivent,
+ * lues dans le jeu de règles demandé (le SRD 5.2 sans choix). Demandée une
+ * fois par ruleset, par l'écran qui prépare un monde.
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const demande = zDemande.safeParse({ ruleset: request.nextUrl.searchParams.get("ruleset") ?? undefined });
+  if (!demande.success) return NextResponse.json({ error: "Jeu de règles invalide." }, { status: 400 });
   const supabase = await createClient();
   const user = await getAuthUser(supabase);
   if (!user) return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
-  return NextResponse.json({ especes: await especesDeLaBase(supabase) });
+  return NextResponse.json({ especes: await especesDuRuleset(supabase, demande.data.ruleset) });
 }

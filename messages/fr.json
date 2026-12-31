@@ -6203,6 +6203,36 @@
     "ecran": "Chargement de l'écran"
   },
   "partie": {
+    "especes": {
+      "titre": "Les espèces",
+      "aide": "Les espèces du système de règles choisi. Fixé à la création du monde.",
+      "lecture": "Lecture des espèces…",
+      "illisibles": "Aucune espèce ne se lit dans ce système de règles : les peuples vivront une vie ordinaire.",
+      "mode": {
+        "titre": "Qui peuple ce monde",
+        "carte": "D'après la carte",
+        "parts": "Selon des parts",
+        "carteAide": "Chaque peuple a l'espèce que dit sa langue ; les autres sont humains.",
+        "partsAide": "Chaque peuple de la carte tire son espèce selon la présence que tu donnes à chacune, toujours la même pour une même graine."
+      },
+      "toutAuHasard": "Tout au hasard",
+      "humainsSeulement": "Humains seulement",
+      "presenceDe": "Présence dans le monde : {espece}",
+      "presence": {
+        "absent": "Absente",
+        "rare": "Rare",
+        "random": "Au hasard",
+        "common": "Courante",
+        "dominant": "Dominante"
+      },
+      "vieDe": "Longévité, en années : {espece}",
+      "ans": "ans",
+      "sansAge": "Sans âge",
+      "sansAgeDe": "Sans âge : {espece}",
+      "vieAide": "La longévité change les naissances, les règnes, les rancunes et les souvenirs d'un peuple. Vide : celle de la fiche. {min} ans au moins.",
+      "personne": "Toutes les espèces sont absentes : garde au moins une espèce.",
+      "tropCourte": "Une vie dure au moins {min} ans."
+    },
     "ouverture": {
       "titre": "Où commence l'histoire",
       "intro": "Le moteur fixe le lieu, l'heure et l'accroche de la première scène, puis l'IA la raconte. Laisse « au hasard » pour te laisser surprendre, ou choisis.",
@@ -6295,8 +6325,6 @@
       "peuples": {
         "titre": "Les peuples de la carte",
         "aide": "L'espèce de chaque peuple dit combien de temps on y vit : ses naissances, ses règnes, ses rancunes et ses souvenirs en dépendent.",
-        "tirer": "Tirer au sort",
-        "tousHumains": "Tous humains",
         "option": "{espece}, {ans} ans",
         "choisir": "Espèce du peuple {peuple}",
         "villes": "{n, plural, =0 {aucune ville} one {# ville} other {# villes}}"

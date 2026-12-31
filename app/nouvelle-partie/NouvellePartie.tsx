@@ -13,9 +13,9 @@ import { mergeRecit } from "@/src/core/campaigns/recit";
 import { drawGameSeed, isGameSeed } from "@/src/core/worldgen/gameSeed";
 import { lancerPartieSoloAction } from "./actions";
 import PeuplesDeLaCarte from "@/components/solo/nouvellePartie/PeuplesDeLaCarte";
-import { chargerLesEspeces } from "@/lib/histoire/especes";
-import type { PeupleDeCarte } from "@/src/core/worldgen/azgaar/peuples";
-import type { EspeceDePeuple } from "@/src/core/worldgen/longevite";
+import EspecesDuMonde, { ESPECES_D_OFFICE, especesValables, type EspecesVoulues } from "@/components/solo/nouvellePartie/EspecesDuMonde";
+import { useEspeces } from "@/lib/histoire/useEspeces";
+import { avecLesVies, choixDOffice, especesChoisies, tirerLesEspeces, type PeupleDeCarte } from "@/src/core/worldgen/azgaar/especesDesPeuples";
 import Lancement, { type Erreur } from "@/components/solo/nouvellePartie/Lancement";
 import MondeNeuf from "@/components/solo/nouvellePartie/MondeNeuf";
 import Choix from "@/components/solo/reglages/Choix";
@@ -74,9 +74,11 @@ export default function NouvellePartie({
   const [rulesetId, setRulesetId] = useState(rulesetParDefaut ?? "");
   const [mondeId, setMondeId] = useState(mondeInitial ?? mondes[0]?.id ?? "");
   // V3.2-184 : le fichier lu est gardé, et converti au lancement avec l'âge du monde choisi.
-  const [carte, setCarte] = useState<{ json: unknown; resume: string; presentYear: number; minYears: number; peuples: PeupleDeCarte[]; especes: EspeceDePeuple[] } | null>(null);
-  // V4-41 : l'espèce de chaque peuple de la carte, par clé de fiche.
-  const [especesDesPeuples, setEspecesDesPeuples] = useState<Record<string, string>>({});
+  const [carte, setCarte] = useState<{ json: unknown; resume: string; presentYear: number; minYears: number; peuples: PeupleDeCarte[] } | null>(null);
+  // V4-419 : la présence et la longévité de chaque espèce, et les peuples d'une carte importée repris à la main (V4-41).
+  const [especesVoulues, setEspecesVoulues] = useState<EspecesVoulues>(ESPECES_D_OFFICE);
+  const [peuplesRepris, setPeuplesRepris] = useState<Record<string, string>>({});
+  const especes = useEspeces(rulesetId, source === "neuf" || source === "carte");
   const [temps, setTemps] = useState<TempsDeLaPartie>({ calendrier: "gregorian", depart: { mode: "random" }, annee: 1 });
   const [ageMonde, setAgeMonde] = useState(WORLD_AGE_MIN);
   const [lectureCarte, setLectureCarte] = useState(false);
@@ -115,7 +117,12 @@ export default function NouvellePartie({
   /** La carte dont naîtra le monde : le fichier importé, ou la carte tirée de la graine et des réglages affichés. */
   const carteDuMonde =
     source === "carte" ? carte : source === "neuf" && neuve.phase === "prete" && neuveAJour ? { json: neuve.json, presentYear: neuve.apercu.anneePresente, minYears: neuve.apercu.dureeMinimum } : null;
-  const pret = nom.trim() !== "" && graineValable && (source === "monde" ? mondeId !== "" : rulesetId !== "" && (source === "vierge" || carteDuMonde !== null));
+  /** L'espèce de chaque peuple : celle de sa langue ou le tirage selon les parts, à la graine de la partie, puis ce qui est repris à la main. */
+  const especesDes = (peuples: readonly PeupleDeCarte[]): Record<string, string> => ({
+    ...(especesVoulues.mode === "carte" || !especes ? choixDOffice(peuples) : tirerLesEspeces(peuples, especes.map((e) => e.key), graineValable ? graineNombre : 1, especesVoulues.presences)),
+    ...(source === "carte" ? peuplesRepris : {}),
+  });
+  const pret = nom.trim() !== "" && graineValable && (source === "monde" ? mondeId !== "" : rulesetId !== "" && (source === "vierge" || (carteDuMonde !== null && especes !== null && especesValables(especesVoulues, especes))));
 
   /** Le nom de la carte devient celui de la partie, sauf si la personne en a écrit un. */
   function proposerUnNom(propose: string) {
@@ -151,15 +158,14 @@ export default function NouvellePartie({
         return;
       }
       // Chargé à la demande : le convertisseur n'alourdit pas l'écran, et le fichier ne transite pas par une fonction Vercel.
-      const [{ azgaarFileToWorldExport }, { peuplesDeLaCarte, choixDOffice }, especes] = await Promise.all([
+      const [{ azgaarFileToWorldExport }, { peuplesDeLaCarte }] = await Promise.all([
         import("@/src/core/worldgen/azgaar/toWorldExport"),
         import("@/src/core/worldgen/azgaar/peuples"),
-        chargerLesEspeces(),
       ]);
       const { summary } = azgaarFileToWorldExport(json);
       const peuples = peuplesDeLaCarte(json);
-      setCarte({ json, resume: `« ${summary.name} », ${summary.notables} villes notables, ${summary.sites} lieux en tout`, presentYear: summary.presentYear, minYears: summary.minYears, peuples, especes });
-      setEspecesDesPeuples(choixDOffice(peuples));
+      setCarte({ json, resume: `« ${summary.name} », ${summary.notables} villes notables, ${summary.sites} lieux en tout`, presentYear: summary.presentYear, minYears: summary.minYears, peuples });
+      setPeuplesRepris({});
       proposerUnNom(summary.name);
     } catch (e) {
       console.error("Carte Azgaar illisible", e);
@@ -169,24 +175,16 @@ export default function NouvellePartie({
     }
   }
 
-  /** Un tirage neuf à chaque clic ; le choix gardé est celui que l'écran montre. */
-  async function tirerLesPeuples() {
-    if (!carte) return;
-    const { tirerLesEspeces } = await import("@/src/core/worldgen/azgaar/peuples");
-    setEspecesDesPeuples(tirerLesEspeces(carte.peuples, carte.especes.map((e) => e.key), drawGameSeed()));
-  }
-
   async function lancer() {
     if (!pret || occupe || cree) return;
     setOccupe(true);
     setErreur(null);
     try {
       if (carteDuMonde) {
-        const { choixDOffice, especesChoisies, peuplesDeLaCarte } = await import("@/src/core/worldgen/azgaar/peuples");
-        // V4-41 : les peuples d'une carte importée suivent le choix de l'écran ; ceux d'un monde neuf, leur nom, comme un import qu'on ne retouche pas.
-        const importee = source === "carte" ? carte : null;
-        const especes = especesChoisies(importee ? especesDesPeuples : choixDOffice(peuplesDeLaCarte(carteDuMonde.json)), importee ? importee.especes : await chargerLesEspeces());
-        const demande = { json: carteDuMonde.json, years: ageMonde, ...(especes ? { especes } : {}), reglages: reglagesDuMonde, ...(source === "neuf" && presentDuMonde === "histoire" ? { presentLibre: true } : {}) };
+        const { peuplesDeLaCarte } = await import("@/src/core/worldgen/azgaar/peuples");
+        // V4-41, V4-419 : sans rien toucher, chaque peuple a l'espèce que dit sa langue, comme un import qu'on ne retouche pas.
+        const choisies = especesChoisies(especesDes(source === "carte" && carte ? carte.peuples : peuplesDeLaCarte(carteDuMonde.json)), especes ?? [], especesVoulues.vies);
+        const demande = { json: carteDuMonde.json, years: ageMonde, ...(choisies ? { especes: choisies } : {}), reglages: reglagesDuMonde, ...(source === "neuf" && presentDuMonde === "histoire" ? { presentLibre: true } : {}) };
         // V4-421 : après un échec de l'écriture, la même demande ne refait pas des siècles d'histoire.
         const cle = JSON.stringify({ ...demande, json: null });
         const garde = dernierCalcul.current;
@@ -255,7 +253,13 @@ export default function NouvellePartie({
           <span className="text-xs text-ink-muted">{t("monde.regles")}</span>
           <Dropdown
             value={rulesetId}
-            onChange={setRulesetId}
+            onChange={(id) => {
+              // V4-419 : ces réglages parlaient des espèces d'un autre jeu de règles.
+              histoire.annuler();
+              setRulesetId(id);
+              setEspecesVoulues(ESPECES_D_OFFICE);
+              setPeuplesRepris({});
+            }}
             options={rulesets.map((r) => ({ value: r.id, label: r.name, groupe: r.is_official_base ? "Bases officielles" : "Mes rulesets" }))}
             aria-label={t("monde.regles")}
             size="md"
@@ -294,16 +298,6 @@ export default function NouvellePartie({
             <input type="file" accept="application/json,.json" onChange={(e) => void lireCarte(e.target.files?.[0])} className="text-sm text-ink" />
             {lectureCarte && <span className="text-xs text-ink-muted">{t("monde.carteLecture")}</span>}
             {carte && <span className="text-xs text-ink-muted">{t("monde.carteLue", { resume: carte.resume })}</span>}
-            {carte && (
-              <PeuplesDeLaCarte
-                peuples={carte.peuples}
-                especes={carte.especes}
-                choix={especesDesPeuples}
-                onChoix={(peuple, espece) => setEspecesDesPeuples((avant) => ({ ...avant, [peuple]: espece }))}
-                onTirer={() => void tirerLesPeuples()}
-                onTousHumains={() => setEspecesDesPeuples(Object.fromEntries(carte.peuples.map((p) => [p.id, "human"])))}
-              />
-            )}
           </div>
         )}
       </div>
@@ -357,6 +351,21 @@ export default function NouvellePartie({
               ageMinimum={carteDuMonde?.minYears ?? null}
               ageBornes={{ min: WORLD_AGE_MIN, max: WORLD_AGE_MAX }}
             />
+            {(source === "neuf" || source === "carte") && (
+              <EspecesDuMonde
+                especes={especes}
+                voulues={especesVoulues}
+                occupe={occupe}
+                onChange={(v) => {
+                  histoire.annuler();
+                  setEspecesVoulues(v);
+                }}
+              >
+                {source === "carte" && carte && especes && (
+                  <PeuplesDeLaCarte peuples={carte.peuples} especes={avecLesVies(especes, especesVoulues.vies)} choix={especesDes(carte.peuples)} onChoix={(peuple, espece) => setPeuplesRepris((avant) => ({ ...avant, [peuple]: espece }))} />
+                )}
+              </EspecesDuMonde>
+            )}
             {(source === "neuf" || source === "carte") && (
               <Section titre={t("histoire.titre")} aide={t("histoire.aideDepart")}>
                 {source === "neuf" && (

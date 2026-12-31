@@ -1,10 +1,13 @@
 import "server-only";
+import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { zSpeciesTraitsBlockData, type SpeciesTraitsBlockData } from "@/src/core/schemas/rule-blocks/blocks";
-import { ageAdulte, anneesDeVie, facteurDeVie, type EspeceDePeuple } from "@/src/core/worldgen/longevite";
-import { getOfficialBaseRulesetId, listEntryBlocksOfType, listEntryTranslationsWithBlocks, listRulesetEntriesByKeys } from "@/src/server/repos/rules";
-import { listRuleEntryBlocksByKeys } from "./rules";
+import { zAddEntryPayload } from "@/src/core/schemas/rule-blocks/homebrew";
+import { ageAdulte, anneesDeVie, facteurDeVie, VIE_DE_REFERENCE, zEspeceDePeuple, type EspeceDePeuple } from "@/src/core/worldgen/longevite";
+import { getCulturesForWorld } from "@/src/server/repos/blocks";
+import { getOfficialBaseRulesetId, listEntryLevelOverridesForRuleset, listEntryTranslationsWithBlocks } from "@/src/server/repos/rules";
+import { entryNameFrom, listChainEntries, listRuleEntryBlocksByKeys, resolveEntryBlocksInRulesetBatch, speciesParentKey, walkRulesetChain } from "./rules";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -14,7 +17,7 @@ type TypedClient = SupabaseClient<Database>;
  * version française des fiches, donnée par l'auteur.
  */
 
-/** Une carte importée joue avec cette base (`worldToExport`). */
+/** La base des longévités : la seule dont les fiches officielles les disent. */
 const BASE_DES_CARTES = "dnd_srd_52";
 
 function traitsDe(data: unknown): SpeciesTraitsBlockData | null {
@@ -22,31 +25,67 @@ function traitsDe(data: unknown): SpeciesTraitsBlockData | null {
   return lu.success ? lu.data : null;
 }
 
-/** Les espèces de la base officielle dont la fiche dit la longévité, par nom. Quatre lectures, à la demande de l'écran qui lit une carte (docs/QUOTAS.md). */
-export async function especesDeLaBase(supabase: TypedClient): Promise<EspeceDePeuple[]> {
-  const rulesetId = await getOfficialBaseRulesetId(supabase, BASE_DES_CARTES);
+/**
+ * V4-419 — toutes les espèces d'un ruleset, et ce qu'elles vivent : ses fiches
+ * à lui (espèces ajoutées, versions maison, fiches retirées), puis celles dont
+ * il hérite. Sans ruleset, le SRD 5.2. Un lignage n'est pas un peuple de plus.
+ * La vie vient de la fiche ; une fiche muette (les règles de 2014, une espèce
+ * maison) prend celle de même clé du SRD 5.2, sinon une vie de référence.
+ *
+ * Coût (docs/QUOTAS.md) : une dizaine de lectures, une fois par ruleset
+ * regardé à l'écran « Nouvelle partie ». Un ruleset que l'appelant ne peut pas
+ * lire donne une liste vide (RLS).
+ */
+export async function especesDuRuleset(supabase: TypedClient, ruleset?: string): Promise<EspeceDePeuple[]> {
+  const base = await getOfficialBaseRulesetId(supabase, BASE_DES_CARTES);
+  const rulesetId = ruleset ?? base;
   if (!rulesetId) return [];
-  const blocs = await listEntryBlocksOfType(supabase, rulesetId, "species_traits");
-  const especes = new Map(blocs.flatMap((b) => {
-    const traits = traitsDe(b.data);
-    // Un lignage n'est pas un peuple de plus : son espèce suffit.
-    return traits && traits.lineage_of === undefined ? [[b.entry_key, traits] as const] : [];
-  }));
-  const fiches = await listRulesetEntriesByKeys(supabase, rulesetId, [...especes.keys()]);
-  const traductions = new Map((await listEntryTranslationsWithBlocks(supabase, fiches.map((f) => f.id), "fr")).map((t) => [t.entry_id, t]));
-  return fiches
-    .flatMap((f) => {
-      const t = traductions.get(f.id);
-      const traits = traitsDe((t?.blocks as Record<string, unknown> | undefined)?.species_traits) ?? especes.get(f.entry_key);
-      const vie = anneesDeVie(traits?.lifespan);
-      return vie === null ? [] : [{ key: f.entry_key, name: t?.name ?? f.entry_key, lifespan: vie, adult: ageAdulte(vie, traits?.adult_age), ...(traits?.births ? { births: traits.births } : {}) }];
+  const chaine = await walkRulesetChain(supabase, rulesetId);
+  const [fiches, parNiveau] = await Promise.all([listChainEntries(supabase, rulesetId, ["species"]), Promise.all(chaine.map((l) => listEntryLevelOverridesForRuleset(supabase, l.rulesetId)))]);
+  const surcharges = parNiveau.flat();
+  const retirees = new Set(surcharges.filter((o) => o.action === "disable_entry").map((o) => o.entry_key));
+  const ajoutees = surcharges.filter((o) => o.action === "add_entry" && zAddEntryPayload.safeParse(o.payload).data?.entry_type === "species").map((o) => o.entry_key);
+  const parCle = new Map(fiches.map((f) => [f.entry_key, f]));
+  const cles = [...new Set([...parCle.keys(), ...ajoutees])].filter((k) => !retirees.has(k) && speciesParentKey(parCle.get(k)?.source_raw) === undefined);
+  const [resolues, traductions] = await Promise.all([
+    resolveEntryBlocksInRulesetBatch(supabase, rulesetId, cles),
+    listEntryTranslationsWithBlocks(supabase, cles.flatMap((k) => parCle.get(k)?.id ?? []), "fr"),
+  ]);
+  const traductionDe = new Map(traductions.map((t) => [t.entry_id, t]));
+  const lues = cles.flatMap((key) => {
+    const fiche = parCle.get(key);
+    const t = fiche ? traductionDe.get(fiche.id) : undefined;
+    const resolue = resolues.get(key);
+    const traits = traitsDe(resolue?.blocksByType.get("species_traits"));
+    if (traits?.lineage_of) return [];
+    // Le SRD dit la vie dans sa version française ; une version maison la dit dans ses propres blocs, et l'emporte.
+    const traduits = traitsDe((t?.blocks as Record<string, unknown> | undefined)?.species_traits);
+    const dits = anneesDeVie(traits?.lifespan) !== null ? traits : (traduits ?? traits);
+    const propre = resolue?.name ?? null;
+    const name = (fiche && (propre === null || propre === entryNameFrom(fiche)) ? t?.name : propre) ?? propre ?? key;
+    return [{ key, name, vie: anneesDeVie(dits?.lifespan), adulte: dits?.adult_age, births: dits?.births }];
+  });
+  // Les fiches muettes : relues au SRD 5.2, sauf quand c'est lui que l'on vient de lire.
+  const ailleurs = rulesetId !== base && lues.some((e) => e.vie === null) ? new Map((await especesDuRuleset(supabase)).map((e) => [e.key, e])) : new Map<string, EspeceDePeuple>();
+  return lues
+    .map(({ key, name, vie, adulte, births }) => {
+      const repli = vie === null ? ailleurs.get(key) : undefined;
+      const lifespan = vie ?? repli?.lifespan ?? VIE_DE_REFERENCE;
+      return { key, name, lifespan, adult: repli ? repli.adult : ageAdulte(lifespan, adulte), ...(births ? { births } : {}) };
     })
-    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+    .sort((x, y) => x.name.localeCompare(y.name, "fr"));
+}
+
+/** V4-419 — la longévité réglée au départ de ce monde, par clé d'espèce : ce que portent ses peuples. Une lecture légère. */
+async function viesDuMonde(supabase: TypedClient, worldId: string): Promise<Map<string, number>> {
+  const lu = z.array(z.object({ species: zEspeceDePeuple.optional() })).safeParse(await getCulturesForWorld(supabase, worldId));
+  return new Map(lu.success ? lu.data.flatMap((c) => (c.species ? [[c.species.key, facteurDeVie(c.species)] as const] : [])) : []);
 }
 
 /**
  * Combien de fois plus longtemps qu'une vie de référence vit chaque espèce,
- * d'après les règles du monde : sa fiche, sinon celle de l'espèce dont elle
+ * d'après ce que ses peuples vivent dans ce monde (V4-419), puis d'après les
+ * règles du monde : sa fiche, sinon celle de l'espèce dont elle
  * est un lignage, sinon la fiche de même clé de la base officielle (un monde
  * en règles de 2014, dont les fiches n'en disent rien). Une espèce introuvable
  * ou muette n'est pas dans la réponse.
@@ -66,14 +105,20 @@ export async function viesDesEspeces(supabase: TypedClient, worldId: string, cle
   }));
   const parents = [...new Set(parentDe.values())].filter((k) => !traits.has(k));
   const tous = parents.length > 0 ? new Map([...traits, ...(await lire(parents))]) : traits;
+  const reglees = await viesDuMonde(supabase, worldId);
   const manquantes: string[] = [];
   for (const k of voulues) {
+    const reglee = reglees.get(k) ?? reglees.get(tous.get(k)?.lineage_of?.key ?? k);
+    if (reglee !== undefined) {
+      out.set(k, reglee);
+      continue;
+    }
     const vie = anneesDeVie(tous.get(parentDe.get(k) ?? k)?.lifespan);
     if (vie === null) manquantes.push(k);
     else out.set(k, facteurDeVie({ lifespan: vie }));
   }
   if (manquantes.length > 0) {
-    const base = new Map((await especesDeLaBase(supabase)).map((e) => [e.key, e]));
+    const base = new Map((await especesDuRuleset(supabase)).map((e) => [e.key, e]));
     for (const k of manquantes) {
       const e = base.get(parentDe.get(k) ?? k);
       if (e) out.set(k, facteurDeVie(e));

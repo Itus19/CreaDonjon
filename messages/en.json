@@ -6202,6 +6202,36 @@
     "ecran": "Loading screen"
   },
   "partie": {
+    "especes": {
+      "titre": "Species",
+      "aide": "The species of the chosen ruleset. Set when the world is created.",
+      "lecture": "Reading the species…",
+      "illisibles": "No species can be read in this ruleset: peoples will live an ordinary life.",
+      "mode": {
+        "titre": "Who peoples this world",
+        "carte": "From the map",
+        "parts": "By shares",
+        "carteAide": "Each people has the species its language suggests; the others are human.",
+        "partsAide": "Each people of the map draws its species from the presence you give each one, always the same for the same seed."
+      },
+      "toutAuHasard": "All at random",
+      "humainsSeulement": "Humans only",
+      "presenceDe": "Presence in the world: {espece}",
+      "presence": {
+        "absent": "Absent",
+        "rare": "Rare",
+        "random": "At random",
+        "common": "Common",
+        "dominant": "Dominant"
+      },
+      "vieDe": "Lifespan, in years: {espece}",
+      "ans": "years",
+      "sansAge": "Ageless",
+      "sansAgeDe": "Ageless: {espece}",
+      "vieAide": "Lifespan changes a people's births, reigns, grudges and memories. Empty: the one on its sheet. At least {min} years.",
+      "personne": "Every species is absent: keep at least one.",
+      "tropCourte": "A life lasts at least {min} years."
+    },
     "ouverture": {
       "titre": "Where the story begins",
       "intro": "The engine sets the place, time and hook of the first scene, then the AI narrates it. Leave it on random to be surprised, or choose.",
@@ -6294,8 +6324,6 @@
       "peuples": {
         "titre": "The peoples of the map",
         "aide": "Each people's species sets how long they live: births, reigns, grudges and memories all depend on it.",
-        "tirer": "Draw at random",
-        "tousHumains": "All human",
         "option": "{espece}, {ans} years",
         "choisir": "Species of the {peuple} people",
         "villes": "{n, plural, =0 {no town} one {# town} other {# towns}}"

@@ -61,7 +61,7 @@ Une partie créée avant V4-416 n'a pas de sources gardées : elle se lit avec c
 
 - Les sources : `campaigns.table_settings.sources`, un objet `{ domaine: source }`. La colonne est du JSON : aucune migration. Les domaines fixés à la création sont absents du schéma d'écriture, comme la graine.
 - Chaque réglage garde son stockage d'aujourd'hui (réglages de table, carte du monde, calendrier). Le registre (V4-417) dit lequel.
-- Une longévité réglée est gardée sur le peuple du monde ; la fiche de l'espèce n'est jamais touchée (règle 18), et rien de dérivé n'est gardé (règle 16).
+- Une longévité réglée est gardée sur le peuple du monde ; la fiche de l'espèce n'est jamais touchée (règle 18), et rien de dérivé n'est gardé (règle 16). Bornes et cran « sans âge » : `specs/histoire-du-monde.md` §22.6.
 
 ## 5. Les étapes
 
@@ -110,6 +110,5 @@ Le volet « Réglages » en cours de partie lit le même registre : il montre ce
 
 ## 8. Ce que la spec ne tranche pas
 
-- Les valeurs du cran « sans âge » et les bornes de longévité par espèce : V4-419.
 - La présence de la magie, les dieux, le budget de dons et de défauts : tickets des règles sans classes ; ils s'inscrivent au registre.
 - Le nom définitif des règles de l'auteur ; la spec dit « Règles CreaDonjon ».
