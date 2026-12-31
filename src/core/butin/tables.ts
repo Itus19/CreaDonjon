@@ -5,6 +5,8 @@ import { FAMILLES_DE_DENREES } from "../economie/familles";
 import { familleDeLObjet } from "../economie/objets";
 import { zModifier } from "../schemas/rule-blocks/primitives";
 import { objetDeMetal } from "../rules/metal";
+import { ELEMENTS } from "./elements";
+import { DEFAUTS, PROPRIETES, type Defaut, type Propriete } from "./proprietes";
 
 /** V4-401 (specs/butin-procedural.md §3 et §4.2) — les matières et les traits de facture, validés au chargement. */
 
@@ -12,15 +14,13 @@ import { objetDeMetal } from "../rules/metal";
 export const FAMILLES_DE_BASE = ["blade", "metal_armor", "wood", "leather", "cloth", "jewel", "ware"] as const;
 export type FamilleDeBase = (typeof FAMILLES_DE_BASE)[number];
 
-/** Les dix éléments des règles sans classes ; des étiquettes, tant que la grammaire des sorts n'est pas codée. */
-export const ELEMENTS = ["fire", "water", "air", "earth", "light", "shadow", "life", "mind", "space", "time"] as const;
-export type Element = (typeof ELEMENTS)[number];
-
 const zFamilles = z.array(z.enum(FAMILLES_DE_BASE)).min(1);
 
 const zMatiere = z.strictObject({
   key: z.string(),
   name: z.string().min(1),
+  /** V4-403 : son poids au tirage, à l'ordinaire du marché. */
+  frequency: z.number().positive(),
   families: zFamilles,
   /** Seulement ces bases (le cristal : bâtons, bijoux, focaliseurs). */
   only: z.array(z.string()).min(1).optional(),
@@ -75,9 +75,12 @@ export const TRAITS_DE_FACTURE: readonly TraitDeFacture[] = z.array(zTrait).pars
 export interface TablesDuButin {
   matieres: ReadonlyMap<string, Matiere>;
   traits: ReadonlyMap<string, TraitDeFacture>;
+  /** V4-402 : le fonds de propriétés et de défauts. */
+  proprietes: ReadonlyMap<string, Propriete>;
+  defauts: ReadonlyMap<string, Defaut>;
 }
 const parCle = <T extends { key: string }>(l: readonly T[]): ReadonlyMap<string, T> => new Map(l.map((x) => [x.key, x]));
-export const TABLES_DU_BUTIN: TablesDuButin = { matieres: parCle(MATIERES), traits: parCle(TRAITS_DE_FACTURE) };
+export const TABLES_DU_BUTIN: TablesDuButin = { matieres: parCle(MATIERES), traits: parCle(TRAITS_DE_FACTURE), proprietes: parCle(PROPRIETES), defauts: parCle(DEFAUTS) };
 
 /** Les étoffes parmi les objets de la denrée « étoffes et cuir » ; le reste est de cuir. */
 const D_ETOFFE: ReadonlySet<string> = new Set(["padded-armor", "bedroll", "blanket", "clothes-travelers", "clothes-fine", "robe", "costume", "net", "sack", "rope", "string", "tent"]);

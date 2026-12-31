@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { zObjetFait } from "../../butin/recette";
 import { zBlockReference } from "./reference";
 
 /**
@@ -67,7 +68,13 @@ export type QuestNote = z.infer<typeof zQuestNote>;
 export const zQuestGrant = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("coins"), coin: z.string().min(1).max(20), amount: z.number().int().positive().max(1_000_000) }),
   z.object({ kind: z.literal("xp"), amount: z.number().int().positive().max(1_000_000) }),
-  z.object({ kind: z.literal("item"), name: z.string().trim().min(1).max(80) }),
+  z.object({
+    kind: z.literal("item"),
+    name: z.string().trim().min(1).max(80),
+    /** V4-404 : un objet assemblé promis par une affiche, sa base et sa recette ; qui le promet en dit tout. */
+    rule: z.string().min(1).max(120).optional(),
+    made: zObjetFait.optional(),
+  }),
 ]);
 export type QuestGrant = z.infer<typeof zQuestGrant>;
 

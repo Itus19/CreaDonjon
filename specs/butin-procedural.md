@@ -85,6 +85,8 @@ Un fonds fermé, `data/butin/proprietes.json`, validé par Zod. Par propriété 
 
 Poids du premier jet : +1/+2/+3 à l'attaque et aux dégâts ou à la CA : 3/6/10 ; +1d4/+1d6/+2d6 d'un élément par coup : 2/3/6 ; résistance : 6 ; +1/+2 à une compétence : 1/3 ; avantage sur une compétence : 3 ; voir dans le noir / l'invisible : 2/6 ; +3 m / marcher sur l'eau / voler : 2/3/8 ; état sur un coup, léger/lourd : 3/7 ; technique de compétence (ou aptitude) prêtée ou changée : 6. Usage unique : la moitié du coût du sort ; à charges : le coût du sort +1 (jusqu'à 3 charges) ou +2 (jusqu'à 7).
 
+Codé par V4-402 (`data/butin/proprietes.json`), poids réglés par le banc : l'armure +1/+2/+3 pèse 6/10/15 (le SRD la dit rare, très rare, légendaire), la Résistance de 5 à 7 selon le type, un sort enclos 2/3/5/6/7 du niveau 1 au niveau 5, plus 1 (jusqu'à trois charges), 2 (sept) ou 3 (à volonté). Les défauts « vouée », « liée à une terre » et « capricieuse » attendent une brique ; d'autres, jouables, les remplacent.
+
 Les **défauts** (`flaws`) sont au même fonds, avec un poids négatif : voyante, bruyante, vouée, assoiffée (1) ; liée à une terre, capricieuse, vorace, jalouse (la malédiction de V4-95), lourde à l'âme (2).
 
 Le même fonds sert aux traits d'élite des monstres du générateur de créatures (hors de ce thème) : on ne l'écrit qu'une fois.
@@ -109,6 +111,8 @@ Le même fonds sert aux traits d'élite des monstres du générateur de créatur
 - les éléments favoris (domaines des dieux de la foi locale, V4-384 ; empreinte magique de la contrée, V4-98) ;
 - la langue des inscriptions et la façon de nommer (V4-37, V4-375 et suivants).
 
+Codé par V4-403 (`src/core/butin/provenance.ts`), d'après la seule page de la ville : `faitsDeLaVille` puis `provenanceDe(faits, année)`. La graine n'entre que dans les tirages.
+
 Un objet ordinaire n'a pas de provenance gardée : il est du lieu où on le trouve.
 
 ## 8. Les sources et le tirage
@@ -128,6 +132,8 @@ Le tirage `tirerUnObjet(source, graine)` : base → matière → facture (un niv
 
 Un **réglage du monde** `butin` : `manual` (les fiches du ruleset, comme aujourd'hui) ou `assembled`. Il rejoint les réglages existants (`REGLAGES_DU_MONDE` dans `src/server/repos/blocks.ts`, V4-277 : guilde, langues, coutumes…) et leur écran ; aucun autre thème n'avait de réglage pour les objets (vérifié le 31 décembre). Modifiable en cours de partie ; les objets déjà tirés ne changent pas.
 
+Codé par V4-404 (`src/core/butin/tirage.ts`, `sources.ts`). Le niveau de qui possède l'objet relève celui de l'artisan (on ne porte pas l'ouvrage d'un apprenti au niveau 12) et la part d'objets enchantés ; sa fortune, de −2 à 3, l'artisan qu'il s'offre. Un objet enchanté prend la plus belle facture de trois ; un sur sept a un défaut. La récompense d'une affiche est prise sur la prime, la moitié au plus.
+
 ## 9. Reconnaître
 
 Trois gestes, qui étendent V4-95 :
@@ -141,7 +147,8 @@ Tant qu'une propriété n'est pas connue, le navigateur ne reçoit que « une pr
 ## 10. Fabriquer, commander, enchanter
 
 - **Fabriquer** étend V4-89 (`rules/fabrication.ts`) : le plan d'ouvrage gagne la matière et les traits choisis ; le dernier jour lance `factureDuJet`. Les jours et le coût se multiplient par la valeur de la matière.
-- **Commander** : un atelier du monde fait l'objet au niveau de ses artisans, dans un délai ; c'est la commande de V4-102 ouverte aux objets ordinaires et aux bases.
+- **Commander** (codé par V4-408, en solo) : un atelier du monde fait l'objet au niveau de ses artisans, dans un délai, payé d'avance ; c'est la commande de V4-102 ouverte aux objets ordinaires et aux bases. Chaque métier d'une ville a son atelier, de niveau fixe ; il promet la facture d'un 10 au dé.
+- Ces deux gestes ne jouent que dans un monde au réglage « assemblés ». Un ouvrage raté se reprend du début, la moitié de la matière rachetée. Une matière qui ne s'achète pas (dépouille, matière altérée) vient du sac.
 - **Enchanter, sertir, défaire, étudier** (V4-412) attendent la grammaire des sorts : enchanter, c'est lancer le sort avec la durée permanente (poids + 6 points, sous le plafond de la plus faible compétence engagée ; au-delà, un rituel). Sous D&D 2024, la fabrication d'objets magiques de V4-89 reste la règle.
 
 ## 11. L'objet gagne une histoire

@@ -8,6 +8,7 @@ import { CRANS_DES_RITES } from "@/src/core/worldgen/parente";
 import { CRANS_DE_PERSONNES } from "@/src/core/worldgen/sieges";
 import { CRANS_DES_VIES } from "@/src/core/worldgen/filDeVieEtat";
 import { corpsPermis, CRANS_DE_GUILDE } from "@/src/core/worldgen/guilde";
+import { CRANS_DU_BUTIN } from "@/src/core/worldgen/world";
 import { JEUX_DE_RANGS } from "@/src/core/rules/rangs";
 import { reglagesMasques, valeurPermise } from "@/src/core/campaigns/registreDesReglages";
 import type { ContenuDuRuleset } from "@/src/core/rules/profil";
@@ -44,6 +45,7 @@ export default function ReglagesDuMonde({ valeurs, contenu, onChange, occupe }: 
       <Choix libelle={t("vies.titre")} options={CRANS_DES_VIES.map((x) => ({ valeur: x, texte: t(`vies.${x}`) }))} actuelle={v.vies} aide={t(`vies.${v.vies}Aide`)} occupe={occupe} onChange={(vies) => onChange({ vies })} />
       <Choix libelle={t("services.titre")} options={POLITIQUES.filter(permise("services")).map((x) => ({ valeur: x, texte: t(`services.${x}`) }))} actuelle={v.services} aide={t(`services.${v.services}Aide`)} occupe={occupe} onChange={(services) => onChange({ services })} />
       {!masques.has("denrees") && <Choix libelle={t("denrees.titre")} options={CRANS_DES_DENREES.map((x) => ({ valeur: x, texte: t(`denrees.${x}`) }))} actuelle={v.denrees} aide={t(`denrees.${v.denrees}Aide`)} occupe={occupe} onChange={(denrees) => onChange({ denrees })} />}
+      <Choix libelle={t("butin.titre")} options={CRANS_DU_BUTIN.filter(permise("butin")).map((x) => ({ valeur: x, texte: t(`butin.${x}`) }))} actuelle={v.butin} aide={t(`butin.${v.butin}Aide`)} occupe={occupe} onChange={(butin) => onChange({ butin })} />
       <Choix libelle={t("guilde.titre")} options={CRANS_DE_GUILDE.map((x) => ({ valeur: x, texte: t(`guilde.${x}`) }))} actuelle={v.guilde} aide={t(corpsPermis(v.guilde) && v.diplomatie === "simple" ? "guilde.sansAlliances" : `guilde.${v.guilde}Aide`)} occupe={occupe} onChange={(g) => onChange({ guilde: g })} />
       {v.guilde !== "none" && v.guilde !== "mercenary" && (
         <Choix libelle={t("rangs.titre")} options={JEUX_DE_RANGS.map((x) => ({ valeur: x, texte: t(`rangs.${x}`) }))} actuelle={v.rangs} aide={t(`rangs.${v.rangs}Aide`)} occupe={occupe} onChange={(rangs) => onChange({ rangs })} />

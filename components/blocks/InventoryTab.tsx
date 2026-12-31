@@ -32,6 +32,7 @@ export default function InventoryTab({
   harmonisables,
   objetsMagiques,
   mjDe,
+  force,
 }: {
   worldSlug: string;
   inventory: InventoryBlockData | undefined;
@@ -56,6 +57,8 @@ export default function InventoryTab({
   objetsMagiques?: Readonly<Record<string, { receives?: ItemReceives }>>;
   /** V4-95 : le MJ du monde voit la case « inconnu de <nom> » sur chaque ligne. */
   mjDe?: string;
+  /** V4-406 : la Force de la personne, pour la carte de butin. */
+  force?: number;
 }) {
   return (
     <div className="pt-3">
@@ -79,6 +82,7 @@ export default function InventoryTab({
         harmonisables={harmonisables}
         objetsMagiques={objetsMagiques}
         mjDe={mjDe}
+        force={force}
       />
     </div>
   );

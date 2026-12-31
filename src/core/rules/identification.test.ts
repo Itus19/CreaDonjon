@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { InventoryBlockData, InventoryItem } from "../schemas/blocks/inventory";
 import {
+  aReconnaitre,
+  recetteConnue,
   gesteDIdentificationDansLaPhrase,
   ligneNommeeDansLaPhrase,
   apparence,
@@ -188,5 +190,37 @@ describe("une joueuse ne se lie pas à un objet inconnu par l'écriture du sac",
     const vue = ligneVueParLeJoueur(epee, natures);
     const apres = gardeLesInconnus(sac([vue]), sac([{ ...vue, qty: 2, equipped: true, attuned: true }]));
     expect(apres.items[0]).toEqual({ ...vue, qty: 2 });
+  });
+});
+
+describe("un objet assemblé inconnu (V4-404)", () => {
+  const made = { material: "steel", craft: "fine" as const, props: [{ key: "strike_fire", set: { tier: 2 } }, { key: "precision", set: { tier: 1 }, known: true as const }], flaws: [{ key: "noisy" }], origin: "town:7@800", seed: 42, name: "Marn" };
+  const ligne: InventoryItem = { id: "a", qty: 1, ref: { kind: "rule", key: "longsword" }, made, identified: false };
+
+  it("ne dit que sa matière, sa facture et ce qu'on y a reconnu", () => {
+    const vue = ligneVueParLeJoueur(ligne, new Map());
+    expect(vue.made).toEqual({ material: "steel", craft: "fine", props: [{ key: "precision", set: { tier: 1 }, known: true }], seed: 0 });
+    expect(JSON.stringify(vue)).not.toMatch(/fire|noisy|Marn|town|42/);
+  });
+
+  it("range sa recette à part, et la retrouve reconnue une fois révélé", () => {
+    const { ligne: vue, secret } = separerLeSecret(ligne, new Map());
+    expect(aReconnaitre(vue.made)).toBe(false);
+    expect(lireSecret(JSON.parse(JSON.stringify(secret)))).toEqual(secret);
+    expect(secret!.made!.props!.every((p) => p.known)).toBe(true);
+    expect(separerLeSecret(vue, new Map()).secret).toBeNull();
+    // Le navigateur renvoie la ligne qu'il a vue : la vraie recette revient.
+    const sac = (i: InventoryItem) => ({ __v: 1 as const, items: [i], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } });
+    expect(remettreLesSecrets(sac(ligne), sac({ ...vue, equipped: true })).items[0]).toEqual({ ...ligne, equipped: true });
+  });
+
+  it("s'étudie, ne se goûte pas, et entre inconnu dans un sac", () => {
+    const r = identifier(ligne, "short_rest", new Map());
+    expect(r.ok && r.item.identified === undefined && !aReconnaitre(r.item.made)).toBe(true);
+    expect(identifier(ligne, "taste", new Map())).toEqual({ ok: false, raison: "pas_une_potion" });
+    const { identified, ...neuve } = ligne;
+    void identified;
+    expect(recuInconnu(neuve as InventoryItem, new Map()).identified).toBe(false);
+    expect(recuInconnu({ ...neuve, made: recetteConnue(made) } as InventoryItem, new Map()).identified).toBeUndefined();
   });
 });

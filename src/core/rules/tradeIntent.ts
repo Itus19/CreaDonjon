@@ -1,9 +1,8 @@
+import { lireCommandeDAtelier } from "../butin/commande";
 import { normaliser } from "../nature/lexique";
 import { EMPLOI_QUI_DURE } from "./emploiQuiDure";
 import { firstMatch, type IntentTarget } from "./intent";
 import { splitCp } from "./currency";
-
-export { splitCp };
 import type { Trade, TradeReceiveLine } from "./trade";
 import { priceCp } from "./priceList";
 import { marchandageDansLaPhrase, prixDeVente, type Reprise } from "../economie/negoce";
@@ -14,6 +13,8 @@ import type { NiveauDAbondance } from "../economie/familles";
 import type { ComptoirVue } from "../economie/comptoir";
 import type { ObjetsRaresVue } from "../economie/connaisseurs";
 import type { PriceListGroup, PriceListOffer } from "../schemas/blocks/priceList";
+
+export { splitCp };
 
 /**
  * V3.2-10 (ADR 0110) — lire un achat, une vente ou un don dans « Que fais-tu ? ».
@@ -249,6 +250,9 @@ export function interpretTrade(rawText: string, catalog: TradeCatalog, targets: 
     }
     if (direction === "settle") return null;
   }
+
+  // V4-408 : « je commande une épée longue en acier à la forge » n'est pas un achat à l'étal.
+  if (direction === "buy" && lireCommandeDAtelier(text)) return null;
 
   const objectHit = direction === "buy" ? firstMatch(text, catalog.offers) : firstMatch(text, catalog.items);
   if (!objectHit) {
