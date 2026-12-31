@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { zVueDuTableau } from "@/src/i18n/guildeFr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { accueillir, fonder } from "@/src/core/rules/compagnie";
@@ -27,6 +28,7 @@ const cochees: { ids: string[]; actor: string }[] = [];
 const offres: Record<string, unknown>[] = [];
 const dejouees: string[] = [];
 let maison: unknown = null;
+let sansMaison: unknown = null;
 let affiches: unknown[] = [];
 let bourse = 0;
 const ecrits: unknown[] = [];
@@ -68,7 +70,7 @@ vi.mock("@/src/server/repos/sessions", () => ({ listJournalDesQuetes: async () =
 vi.mock("@/src/server/services/absents", () => ({ absentsDontParler: async () => [{ id: GARIN, label: "Garin" }] }));
 vi.mock("@/src/server/services/inventoryActions", () => ({ readInventorySnapshot: async () => (lectures.push("sac"), { __v: 1, items: [], containers: [], currency: {} }) }));
 vi.mock("@/src/server/services/maisonDuPersonnage", () => ({ lireLaBourse: async () => bourse, bouger: async (_s: unknown, _p: unknown, cp: number) => (depenses.push(cp), true) }));
-vi.mock("@/src/server/services/tableauDeGuilde", () => ({ laMaisonIci: async () => maison, lireLeTableau: async () => affiches, pageDeLaVille: (s: SceneState) => (s.voyage ? null : s.locationId) }));
+vi.mock("@/src/server/services/tableauDeGuilde", () => ({ laMaisonIci: async () => maison, panneauSansMaison: async () => sansMaison, lireLeTableau: async () => affiches, pageDeLaVille: (s: SceneState) => (s.voyage ? null : s.locationId) }));
 vi.mock("@/src/server/services/intrigues", () => ({
   lierLIntrigue: async () => {},
   contrecarrerIntrigueDeQuete: async (_s: unknown, p: { questBlockId: string }) => (dejouees.push(p.questBlockId), true),
@@ -89,7 +91,7 @@ const jouer = (text: string, plus: Partial<Parameters<typeof quetesDuTour>[1]> =
 const don = (label: string, status = "settled") => ({ trade: { direction: "give", status, label }, intent: { target_id: `entity:${MIRA}` } });
 
 beforeEach(() => {
-  maison = null;
+  maison = sansMaison = null;
   affiches = [];
   bourse = 0;
   for (const l of [ecrits, affichees, lies, depenses]) l.length = 0;
@@ -311,6 +313,11 @@ describe("V4-353 — le tableau de la guilde", () => {
     evenements = [inscrit];
     affiches = [affiche("La source", 2), affiche("Le loup", 0)];
     await lire("counter");
+    // V4-355 : la liste s'affiche, et rien ne se pose tant qu'on n'a pas choisi.
+    expect(offres).toEqual([]);
+    const { affiches: lues, lieu, note } = zVueDuTableau.parse((ecrits[0] as { guild_board: unknown }).guild_board);
+    expect([lieu, note, lues.map((a) => [a.rang, a.titre, a.phrase !== null, a.refus !== null])]).toEqual(["Au comptoir de la guilde, à Brumeval", null, [["E", "Le loup", true, false], ["C", "La source", false, true]]]);
+    await lire("counter", lues[0]!.phrase!);
     expect(offres.map((o) => (o.quete as { title: string }).title)).toEqual(["Le loup"]);
     expect((await lire("counter", "Je décroche l'affiche « La source »")).faits).toEqual([expect.stringContaining("trop au-dessus de son rang")]);
     expect(offres).toHaveLength(1);
@@ -319,7 +326,7 @@ describe("V4-353 — le tableau de la guilde", () => {
   it("un appel à tous les rangs se prend sans attendre d'en avoir un", async () => {
     evenements = [inscrit];
     affiches = [affiche("Appel aux armes", 3, { pourTous: true, affaire: { genre: "menace", seed: 7 } })];
-    await lire("counter");
+    await lire("counter", "Je décroche l'affiche « Appel aux armes »");
     expect(affichees).toEqual([expect.objectContaining({ primePo: 10, guilde: { rank: 3, deposit_cp: 100, house: VILLE, until: 20 } })]);
     // La menace retient la quête qui en est née.
     expect(lies).toEqual([expect.objectContaining({ seed: 7, questBlockId: BLOC })]);
@@ -352,8 +359,49 @@ describe("V4-353 — le tableau de la guilde", () => {
 
   it("à un panneau, ni plaque, ni caution, ni registre", async () => {
     affiches = [affiche("Le loup", 1)];
-    await lire("board");
+    await lire("board", "Je décroche l'affiche « Le loup »");
     expect(affichees).toEqual([expect.objectContaining({ guilde: { rank: 1, deposit_cp: 0, house: VILLE, until: 20, unregistered: true } })]);
+  });
+
+  it("V4-355 — les rangs prennent les mots du monde", async () => {
+    affiches = [affiche("Le loup", 0)];
+    evenements = [inscrit];
+    scene = enVille();
+    maison = { maison: { cityId: VILLE, nom: "Brumeval", forme: "counter" }, ville: {}, rangs: "metals" };
+    await jouer("Je lis le tableau de la guilde");
+    expect(ecrits[0]).toMatchObject({ guild_board: { affiches: [{ rang: "Fer" }] } });
+  });
+
+  it("V4-355 — là où l'on se loue à qui paie, un panneau sans rang ni registre", async () => {
+    affiches = [affiche("Le loup", 2)];
+    scene = enVille();
+    sansMaison = { genre: "louage", maison: { cityId: VILLE, nom: "Brumeval", forme: "board" }, ville: {} };
+    await jouer("Je lis le panneau d'affichage");
+    expect(ecrits[0]).toMatchObject({ guild_board: { lieu: "Au panneau, à Brumeval", affiches: [{ rang: null, phrase: expect.any(String) }] } });
+    await jouer("Je décroche l'affiche « Le loup »");
+    expect(affichees).toEqual([expect.objectContaining({ guilde: expect.objectContaining({ unregistered: true }), surLaCarte: expect.not.stringContaining("rang") })]);
+  });
+
+  it("V4-355 — une guilde interdite n'affiche que sous le manteau, là où l'on boit, à qui en est", async () => {
+    affiches = [affiche("Le loup", 0)];
+    sansMaison = { genre: "cache", maison: { cityId: VILLE, nom: "Brumeval", forme: "board" }, ville: {} };
+    const demander = "Je cherche les annonces qui passent sous le manteau";
+    const ou = (placeType: string) => ({ ...enVille(), life: { locationId: VILLE, cityId: VILLE, placeType } }) as unknown as SceneState;
+    scene = ou("tavern");
+    expect((await jouer(demander)).faits).toEqual([expect.stringContaining("ne veut rien dire")]);
+    // Le panneau ordinaire ne trahit rien à qui n'en est pas.
+    expect((await jouer("Je lis le panneau d'affichage")).faits.join()).not.toContain("interdite");
+    evenements = [inscrit];
+    scene = ou("market");
+    expect((await jouer(demander)).faits).toEqual([expect.stringContaining("là où l'on boit")]);
+    scene = ou("tavern");
+    ecrits.length = 0;
+    await jouer(demander);
+    const { affiches: lues, lieu } = zVueDuTableau.parse((ecrits[0] as { guild_board: unknown }).guild_board);
+    expect(lieu).toBe("Sous le manteau, à Brumeval");
+    affichees.length = 0;
+    await jouer(lues[0]!.phrase!);
+    expect(affichees).toHaveLength(1);
   });
 
   it("un tableau vide le dit, et laisse lire les annonces de tout le monde", async () => {

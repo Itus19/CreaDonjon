@@ -1,4 +1,6 @@
 import "server-only";
+import { GUILDE_FR } from "@/src/i18n/tableauFr";
+import { droitsDuPersonnage } from "@/src/server/services/droitsDeGuilde";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { SceneState } from "@/src/core/rules/scene";
@@ -423,7 +425,7 @@ export async function preparerLaRoute(
     const dernier = pas.voyage.troncons[pas.voyage.troncons.length - 1];
     const porte = lieu
       ? await passerLaPorte(supabase, {
-          lieu, siteId: pas.voyage.destinationSiteId, venuDe: dernier?.from ?? null, history: carte.map.history, avecDesBetes: p.charge?.aDesBetes === true, entityId: p.pcEntityId, campaignId: p.campaignId, userId: p.userId,
+          lieu, siteId: pas.voyage.destinationSiteId, venuDe: dernier?.from ?? null, history: carte.map.history, avecDesBetes: p.charge?.aDesBetes === true, entityId: p.pcEntityId, worldId: p.worldId, campaignId: p.campaignId, userId: p.userId,
           parLaMer: dernier?.kind === "sea", enDouce: pas.voyage.enDouce === true, jetDeRuse: (avantage) => p.jetDeCompetence(p.ruse ?? "deception", avantage),
         })
       : null;
@@ -454,7 +456,7 @@ export async function preparerLaRoute(
 async function passerLaPorte(
   supabase: TypedClient,
   p: {
-    lieu: string; siteId: string; /** La dernière ville traversée. */ venuDe: string | null; history: GeneratedWorldBlockData["history"]; avecDesBetes: boolean; entityId: string; campaignId: string; userId: string;
+    lieu: string; siteId: string; /** La dernière ville traversée. */ venuDe: string | null; history: GeneratedWorldBlockData["history"]; avecDesBetes: boolean; entityId: string; worldId: string; campaignId: string; userId: string;
     parLaMer: boolean; enDouce: boolean; jetDeRuse: (avantage: "normal" | "disadvantage") => number;
   }
 ): Promise<{ faits: string[]; contrebande?: { loi: LoiDeLaVille; lots: number } }> {
@@ -466,9 +468,12 @@ async function passerLaPorte(
   const peage = p.parLaMer ? 0 : peageDeLaPorte(politiques, p.avecDesBetes);
   // V4-279 : qui vient d'un pays aux péages communs les a déjà payés.
   const etat = peage > 0 && present?.diplomatie && p.venuDe ? capitaleDuMaitre(p.history, p.venuDe)?.stateId : undefined;
-  const franchise = etat === undefined ? null : exempteDePeage(present!.diplomatie!, etat);
-  const prix = franchise === null ? peage : 0;
-  const libre = franchise === null ? [] : [`À la porte de la ville, la garde ne demande rien au personnage : on ne paie qu'une fois pour traverser ces terres (${franchise}).`];
+  const commune = etat === undefined ? null : exempteDePeage(present!.diplomatie!, etat);
+  // V4-355 : là où la guilde est reconnue, une plaque de rang D passe sans payer. Lu seulement quand il y a un péage.
+  const plaque = peage > 0 && commune === null && (await droitsDuPersonnage(supabase, { campaignId: p.campaignId, worldId: p.worldId, pcEntityId: p.entityId, cityId: p.lieu, ville: ville?.success ? ville.data : null })).includes("gate_toll_free");
+  const franchise = commune !== null || plaque;
+  const prix = franchise ? 0 : peage;
+  const libre = plaque ? [GUILDE_FR.porteOuverte] : commune === null ? [] : [`À la porte de la ville, la garde ne demande rien au personnage : on ne paie qu'une fois pour traverser ces terres (${commune}).`];
   const caches = ville?.success && politiques.some((x) => x.policy === "ban") ? lotsInterdits((await readInventorySnapshot(supabase, p.entityId))?.items ?? [], politiques) : [];
   if (prix === 0 && caches.length === 0) return { faits: libre };
 

@@ -67,6 +67,9 @@ export function statutDansLEtat(state: WorldSimState, monde: MondeSim, e: number
   });
 }
 
+/** Reste-t-il ici un panneau sous le manteau ? Oui là où l'interdit a fermé une maison, et tient encore. */
+export const panneauCache = (state: WorldSimState, i: number, statut: StatutDeGuilde | undefined): boolean => statut === "banned" && !maisonDe(state, i) && (state.societe?.sousLeManteau?.includes(i) ?? false);
+
 export interface GuildeEnCours extends GuildeDeLAnnee {
   statut(etat: number): StatutDeGuilde;
 }
@@ -124,6 +127,7 @@ export function stepGuilde(state: WorldSimState, year: number, monde: MondeSim, 
     const e = maitre[i]!;
     if (g.interdite(i)) {
       s.villes[i]!.splice(s.villes[i]!.indexOf(x), 1);
+      if (!s.sousLeManteau?.includes(i)) s.sousLeManteau = [...(s.sousLeManteau ?? []), i];
       const quand = s.chassees?.find((c) => c[0] === e)?.[1];
       const brisee = quand === undefined ? undefined : journal.findLast((y) => y.kind === "contest" && y.year === quand && y.group === LE_GROUPE && y.stateId === state.states[e]!.id);
       emit({ kind: "institution_ended", year, siteId: monde.siteIds[i]!, institution: "adventurers_hall", since: x[2], reason: "banned", law: null }, { kind: "institution", facteur: "banned", because: brisee ? [idOf(brisee)] : [] });

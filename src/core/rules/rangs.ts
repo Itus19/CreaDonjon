@@ -109,6 +109,10 @@ export const estUnRefus = (a: AvisDuComptoir): a is "refus_rang" | "refus_epreuv
 
 // ——— Ce qu'un rang ouvre ———
 
+/** Les libellés d'un rang, au choix du monde (§11.5) ; la clé, elle, ne change pas. */
+export const JEUX_DE_RANGS = ["letters", "metals", "names"] as const;
+export type JeuDeRangs = (typeof JEUX_DE_RANGS)[number];
+
 export const DROITS = [
   "notice_board", "common_room", "sell_spoils", "identify", "gate_toll_free", "chest_credit", "adventure_archives", "town_arms", "hall_lodging", "train_someone",
   "guild_trial", "examine", "open_counter", "ruler_audience", "no_dues", "renown_ahead", "state_call", "seat_voice", "weighs",
@@ -131,6 +135,16 @@ export function droitsDuRang(rang: Rang, statut: StatutDeGuilde): Droit[] {
   if (statut === "banned") return [];
   const reconnue = statut === "chartered" || statut === "state_run";
   return OUVERTS.slice(0, rang + 1).flatMap(([partout, plus]) => (reconnue ? [...partout, ...plus] : partout));
+}
+
+/**
+ * V4-355 — ce que la plaque de cette personne ouvre dans une ville : rien sans
+ * plaque, rien où la guilde n'a pas de maison ; dans un monde où chaque maison
+ * est seule, le rang ne vaut que dans la sienne (§11.3).
+ */
+export function droitsDansLaVille(p: { rang: Rang; /** La ville de la maison d'inscription ; `null` : pas de plaque. */ inscrit: string | null; cityId: string; /** `null` : pas de maison ici. */ statut: StatutDeGuilde | null; chacuneSeule: boolean }): Droit[] {
+  if (p.inscrit === null || p.statut === null || (p.chacuneSeule && p.inscrit !== p.cityId)) return [];
+  return droitsDuRang(p.rang, p.statut);
 }
 
 /** Ce que la guilde garde de la prime : un dixième, un vingtième au rang S. */

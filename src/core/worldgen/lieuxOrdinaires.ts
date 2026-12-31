@@ -5,6 +5,7 @@ import { direLaFoi, type FoiDeVille } from "./courants";
 import { lireLaFoi } from "./lieuxDeCulte";
 import { lieuxDesCoutumes, type LieuDeCoutume } from "./lieuxDesCoutumes";
 import { lieuxDesPactes } from "./diplomatieEnVille";
+import { formeDeLaMaison } from "./guilde";
 import type { OccupantPlaceType } from "./occupants";
 import { deriveSeed } from "./seed";
 
@@ -110,7 +111,14 @@ export function lieuxOrdinaires(ville: SettlementBlockData): LieuOrdinaire[] {
     });
     return type === "temple" && lieux.length > 0 ? [...lieux, ...lesChapelles(ville.seed, chapelles, tous, m.length, premier)] : lieux;
   });
-  return [...deTous, ...lieuxDesPactes(ville.history_present?.diplomacy), ...lieuxDesCoutumes(ville)];
+  const desPactes = lieuxDesPactes(ville.history_present?.diplomacy);
+  return [...deTous, ...desPactes, ...laMaisonDAventure(ville).filter((m) => !desPactes.some((l) => l.name === m.name)), ...lieuxDesCoutumes(ville)];
+}
+
+/** V4-355 — la maison de la guilde d'aventure : le même lieu, qu'un corps la tienne ou qu'elle soit seule. Un panneau n'est pas un lieu : il est cloué chez d'autres. */
+function laMaisonDAventure(ville: SettlementBlockData): LieuOrdinaire[] {
+  const maison = ville.history_present?.society?.institutions.find((i) => i.key === "adventurers_hall");
+  return maison && formeDeLaMaison(ville, maison.force) !== "board" ? [{ type: "inn", name: "Maison de la Guilde d'aventure", mot: "Maison" }] : [];
 }
 
 /** Une chapelle par foi admise à côté de la première. Son nom suit la foi et non son rang : il ne change pas quand une autre foi naît ou s'éteint. */

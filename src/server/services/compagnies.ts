@@ -77,7 +77,7 @@ export interface ParamsCompagnies {
 }
 
 const enPhrase = (texte: string) => dire({ sorte: "guilde", texte });
-const rangEnMots = (r: Rang) => nomDuRang(RANGS[r]!.cle);
+const rangEnMots = (r: Rang, ici: MaisonIci) => nomDuRang(RANGS[r]!.cle, ici.rangs);
 const sommeOuRien = (cp: number) => (cp > 0 ? formatCpFr(cp) : null);
 const JOURNEE_MODESTE_CP = SERVICES_SRD.trainDeVieCp.modeste;
 const heureDuMonde = (scene: SceneState) => scene.time.day * 24 + scene.time.hour;
@@ -151,7 +151,7 @@ class Tour {
   }
   graine = () => this.uneFois("graine", () => readGameSeed(this.supabase, this.p.campaignId));
   calendrier = () => this.uneFois("calendrier", () => getCalendar(this.supabase, this.p.worldId));
-  maison = () => this.uneFois("maison", () => laMaisonIci(this.supabase, this.scene));
+  maison = () => this.uneFois("maison", () => laMaisonIci(this.supabase, this.scene, this.p.worldId));
   events = () => this.uneFois("events", async () => journal(await listJournalDesQuetes(this.supabase, this.p.sessionId)));
   rang = async (): Promise<Rang> => auRegistre(await this.events(), this.p.playerEntityId).rang;
   /** De 0 à 1 : la chance qu'on ait entendu parler du personnage ici. */
@@ -348,7 +348,7 @@ async function voirLesCompagnies(t: Tour): Promise<void> {
   const ici = await t.maison();
   if (!ici) return t.dit(COMPAGNIES_FR.sansMaison);
   const la = (await compagniesDIci(t, ici)).filter((x) => estIci(x, t.scene.rivales));
-  t.dit(la.length === 0 ? COMPAGNIES_FR.aucuneIci : COMPAGNIES_FR.dIci(la.map((x) => ({ nom: x.nom, meneur: x.gens[0]!.nom, rang: rangEnMots(x.rang), maniere: x.maniere, recrute: x.recrute }))));
+  t.dit(la.length === 0 ? COMPAGNIES_FR.aucuneIci : COMPAGNIES_FR.dIci(la.map((x) => ({ nom: x.nom, meneur: x.gens[0]!.nom, rang: rangEnMots(x.rang, ici), maniere: x.maniere, recrute: x.recrute }))));
   const parties = (t.scene.rivales?.parties ?? []).filter((x) => x.cityId === ici.maison.cityId);
   if (parties.length > 0) t.dit(COMPAGNIES_FR.parties(parties));
 }
@@ -462,10 +462,11 @@ async function vivreEnsemble(t: Tour): Promise<void> {
 
 /** La cotisation du mois, pour une personne inscrite au moins ; de la caisse, sinon de la bourse. */
 async function cotiser(t: Tour, c: Compagnie): Promise<Compagnie> {
-  const du = cotisationDue(c, t.jour, JOURNEE_MODESTE_CP);
-  if (du === 0) return c;
   const suite = apresLaCotisation(c, t.jour);
-  if (auRegistre(await t.events(), t.p.playerEntityId).maison === null) return suite;
+  if (suite === c) return c;
+  const registre = auRegistre(await t.events(), t.p.playerEntityId);
+  const du = cotisationDue(c, t.jour, JOURNEE_MODESTE_CP, registre.rang);
+  if (registre.maison === null || du === 0) return suite;
   if (c.caisseCp >= du) {
     t.dit(COMPAGNIES_FR.cotisation(formatCpFr(du), "caisse"));
     return { ...suite, caisseCp: c.caisseCp - du };
@@ -484,7 +485,7 @@ async function lireLesCandidats(t: Tour, c: Compagnie): Promise<Compagnie> {
   const ici = await t.maison();
   if (!ici) return c;
   const gens = candidatsPour({ cityId: ici.maison.cityId, graine: await t.graine(), jour: c.annonce.jour, forme: ici.maison.forme, rangDuPj: await t.rang(), renom: await t.renom(), langue: langueDuLieu(t.scene) });
-  t.dit(COMPAGNIES_FR.candidats(gens.map((g) => ({ nom: g.nom, rang: rangEnMots(g.rang) }))));
+  t.dit(COMPAGNIES_FR.candidats(gens.map((g) => ({ nom: g.nom, rang: rangEnMots(g.rang, ici) }))));
   const { annonce, ...reste } = c;
   return { ...reste, candidats: { cityId: annonce.cityId, gens } };
 }

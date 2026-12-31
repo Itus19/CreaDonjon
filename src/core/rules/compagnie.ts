@@ -5,7 +5,7 @@ import type { WorldviewPoleKey } from "../psyche/keys";
 import type { QuestCheck } from "../schemas/blocks/quest";
 import { DANS_LE_BESOIN } from "../worldgen/condition";
 import { SEUIL_LIEN_FORT } from "./combatCamps";
-import { rangDeLaCompagnie, type Rang } from "./rangs";
+import { droitsDuRang, rangDeLaCompagnie, type Rang } from "./rangs";
 
 /**
  * V4-354 (`specs/societes.md` §11.7) — la compagnie du personnage, gardée avec
@@ -293,8 +293,12 @@ export function vivreEnCompagnie(c: Compagnie, p: { jours: number; enVille: bool
   return { compagnie: suite, departs };
 }
 
-/** La cotisation du mois : une journée de vie modeste par personne inscrite, le personnage compris. */
-export const cotisationDue = (c: Compagnie, jour: number, journeeModesteCp: number): number => (jour < c.cotisation ? 0 : (Math.floor((jour - c.cotisation) / MOIS) + 1) * (c.membres.length + 1) * journeeModesteCp);
+/** La cotisation du mois : une journée de vie modeste par personne inscrite, sauf au rang S et au-dessus (`no_dues`), le personnage compris. */
+export function cotisationDue(c: Compagnie, jour: number, journeeModesteCp: number, rangDuPj: Rang = 0): number {
+  if (jour < c.cotisation) return 0;
+  const doivent = [rangDuPj, ...c.membres.map((m) => m.rang)].filter((r) => !droitsDuRang(r, "tolerated").includes("no_dues")).length;
+  return (Math.floor((jour - c.cotisation) / MOIS) + 1) * doivent * journeeModesteCp;
+}
 export const apresLaCotisation = (c: Compagnie, jour: number): Compagnie => (jour < c.cotisation ? c : { ...c, cotisation: c.cotisation + (Math.floor((jour - c.cotisation) / MOIS) + 1) * MOIS });
 
 // ——— La mort ———

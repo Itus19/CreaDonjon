@@ -35,6 +35,16 @@ describe("lieuxOrdinaires", () => {
     expect(bourg({}, 900)).toEqual({ inn: 1, tavern: 1, market: 1, temple: 1, workshop: 1 });
   });
 
+  it("V4-355 — la maison de la guilde y est, une seule fois, et l'on y lit comme dans une auberge ; un panneau n'est pas un lieu", () => {
+    const avec = (force: number, plus = {}) => ville({ history_present: { society: { classes: [10, 70, 10, 5, 5], institutions: [{ key: "adventurers_hall", force, since: 900, origin: "bounty" }] }, ...plus } as unknown as SettlementBlockData["history_present"] });
+    const siennes = (v: SettlementBlockData) => lieuxOrdinaires(v).filter((l) => l.name.includes("Guilde"));
+    const [maison] = siennes(avec(5));
+    expect(placeTypeOf(maison!.name, infoboxDuLieuOrdinaire(maison!, "Brumeval").entries)).toBe("inn");
+    expect(siennes(avec(5, { diplomacy: { capital: false, state: null, year: 1200, pacts: [], bodies: [{ body: "adventurers_guild", role: "house", since: 1000, seat: { id: "x", name: "Orsène" } }] } }))).toHaveLength(1);
+    expect(siennes(avec(2))).toEqual([]);
+    expect(lieuxQuiManquent(avec(5), [{ type: "inn", name: maison!.name }]).filter((l) => l.name === maison!.name)).toEqual([]);
+  });
+
   it("une capitale en a plusieurs, tous de noms différents", () => {
     for (const seed of GRAINES) {
       const lieux = lieuxOrdinaires(ville({ seed, zone: "capitale", population: 60_000 }));

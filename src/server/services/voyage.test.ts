@@ -37,7 +37,9 @@ const base = {
   imprevuA: null as null | { hour: number; key: string; genre: string; jet?: { competence: string; dd: number }; retardHeures?: number },
 };
 
+let droits: string[] = [];
 vi.mock("server-only", () => ({}));
+vi.mock("@/src/server/services/droitsDeGuilde", () => ({ droitsDuPersonnage: async () => droits }));
 vi.mock("@/src/server/repos/entities", () => ({
   listEntitiesByKinds: async () => (base.carte ? [{ id: "frise" }] : []),
   getEntityById: async () => null,
@@ -312,6 +314,15 @@ describe("V4-87 — le péage à la porte", () => {
     base.ville = taxee("monopoly");
     expect((await arriver()).join(" ")).not.toContain("péage");
     expect(base.paye).toEqual([2]);
+  });
+
+  it("V4-355 : une plaque de la guilde passe sans payer, là où elle en donne le droit", async () => {
+    base.bourse = 10;
+    base.ville = taxee("tax");
+    droits = ["gate_toll_free"];
+    expect((await arriver()).join(" ")).toContain("montre sa plaque");
+    expect(base.paye).toEqual([]);
+    droits = [];
   });
 
   it("V4-279 : qui vient d'un pays aux péages communs ne paie pas, et l'on dit pourquoi", async () => {

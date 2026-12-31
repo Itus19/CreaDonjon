@@ -1,4 +1,5 @@
 import "server-only";
+import { droitsDuPersonnage } from "@/src/server/services/droitsDeGuilde";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { npcNomme } from "@/src/core/ai/npcAddressed";
 import { itemCostPrice, priceCp } from "@/src/core/rules/priceList";
@@ -215,6 +216,7 @@ export async function repondreAuCredit(supabase: TypedClient, p: QuiJoue & { sce
   const { usure, offres } = offresDePret(ville, {
     parente: scene.maisons?.[pc]?.toits.some((t) => t.cityId === cityId) ?? false,
     deGuilde: metier?.recu.some((r) => r.cityId === cityId && travailDeLaPage(ville)!.regimes.some((x) => x.secteur === r.secteur && x.regime.owner === "guild")) ?? false,
+    coffre: (await droitsDuPersonnage(supabase, { campaignId: p.campaignId, worldId: p.worldId, pcEntityId: pc, cityId, ville })).includes("chest_credit"),
     marque,
   });
   if (parole === "demande") return seulement(phraseDesOffres(usure, offres, { cache, marque }));

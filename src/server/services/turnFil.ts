@@ -1,4 +1,5 @@
 import "server-only";
+import { zVueDuTableau } from "@/src/i18n/guildeFr";
 import { texteDuCombat } from "@/src/core/plume/combatAuJournal";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -172,6 +173,12 @@ function mapQuestOffer(base: { id: string; seq: number; createdAt: string }, pay
     rewardText: negociees.has(o.block_id) ? (negociees.get(o.block_id) ?? null) : typeof o.reward_text === "string" && o.reward_text !== "" ? o.reward_text : null,
     etat,
   };
+}
+
+/** V4-355 — la carte du tableau de la guilde ; `null` si le payload n'en porte pas. Relu tel que le moteur l'a écrit, déjà en mots. */
+export function mapGuildBoard(base: { id: string; seq: number; createdAt: string }, payload: Record<string, unknown>): FilItem | null {
+  const lu = zVueDuTableau.safeParse(payload.guild_board);
+  return lu.success ? { ...base, kind: "guild_board", ...lu.data } : null;
 }
 
 /** V3.2-68 — la carte « Ordre d'initiative » d'un jet d'initiative ; `null` si le payload n'en porte pas. */
@@ -433,7 +440,8 @@ export function withTurnSummaries(events: readonly SessionEventRow[], maintenant
     // Une carte d'offre reste dans le fil, même dans un tour : on y répond.
     const ouverture = e.kind === "rule_application" ? mapOpening(base, (e.payload as Record<string, unknown> | null) ?? {}, racontes.has(e.id)) : null;
     if (e.kind === "roll" || e.kind === "player_action") poserLesCartes();
-    if (offre) cartes.push(offre);
+    const tableau = e.kind === "world_update" ? mapGuildBoard(base, (e.payload as Record<string, unknown> | null) ?? {}) : null;
+    if (offre ?? tableau) cartes.push((offre ?? tableau)!);
     // L'ouverture précède toute action : jamais repliée dans un tour.
     else if (ouverture) items.push(ouverture);
     else if (notesDeCombat && e.kind === "combat") {

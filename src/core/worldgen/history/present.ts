@@ -149,7 +149,7 @@ export function servitudeDuResume(resume: HistorySummary | undefined, siteId: st
 /** V4-39 — la société d'une ville relue du résumé. */
 export function societeDuResume(resume: HistorySummary | undefined, siteId: string): SocietePresente | null {
   const ici = resume?.present?.societies?.find((s) => s[0] === siteId);
-  return ici ? { classes: ici[1], institutions: ici[2].map(([rang, since, force, origine, statut]) => ({ key: CLES_D_INSTITUTIONS[rang]!, since, force, origin: ORIGINES_D_INSTITUTION[origine]!, ...(statut !== undefined ? { status: STATUTS_DE_GUILDE[statut]! } : {}) })) } : null;
+  return ici ? { classes: ici[1], institutions: ici[2].map(([rang, since, force, origine, statut]) => ({ key: CLES_D_INSTITUTIONS[rang]!, since, force, origin: ORIGINES_D_INSTITUTION[origine]!, ...(statut !== undefined ? { status: STATUTS_DE_GUILDE[statut]! } : {}) })), ...(ici[3] ? { guild_hidden: true as const } : {}) } : null;
 }
 
 /** V4-52 — ce que pratique une ville, relu du résumé. */

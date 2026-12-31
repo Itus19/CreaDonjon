@@ -1,4 +1,5 @@
 import type { JaugeFaim, JaugeSoif } from "@/src/core/rules/survival";
+import type { VueDuTableau } from "@/src/i18n/guildeFr";
 import type { IntentCatalog } from "@/src/core/rules/intent";
 import type { TradeCatalog } from "@/src/core/rules/tradeIntent";
 import type { PerceptionPercue } from "@/src/core/psyche/perception";
@@ -462,6 +463,8 @@ export type FilItem =
       rewardText: string | null;
       etat: "en_attente" | "acceptee" | "refusee";
     }
+  /** V4-355 — ce qui est affiché au tableau de la guilde, lu sur place : une ligne par affiche. Un bouton écrit sa phrase, il ne prend rien. */
+  | ({ id: string; seq: number; createdAt: string; kind: "guild_board" } & VueDuTableau)
   /**
    * V3.2-68 (ADR 0120 §3) — la carte « Ordre d'initiative », posée sous le jet
    * d'initiative du personnage : tout l'ordre, chaque rang, les camps vus

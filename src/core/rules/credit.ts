@@ -40,6 +40,8 @@ export interface QuiEmprunte {
   parente: boolean;
   /** Une guilde l'a reçu ici. */
   deGuilde: boolean;
+  /** V4-355 — le coffre de la guilde d'aventure lui est ouvert : un mois de vie modeste, au plus. */
+  coffre?: boolean;
   /** On sait ici qu'il ne rend pas. */
   marque: boolean;
 }
@@ -54,7 +56,7 @@ export function offresDePret(ville: SettlementBlockData, qui: QuiEmprunte): { us
   const offres: OffreDePret[] = [];
   if (qui.parente) offres.push({ creancier: "person", proche: true, tauxAn: 0, suretes: ["word"], plafondCp: PLAFOND_CP.light });
   if (qui.marque) return { usure, offres };
-  if (qui.deGuilde) offres.push({ creancier: "guild", tauxAn: tauxDuPret("guild", statut), suretes: ["word"], plafondCp: PLAFOND_CP.heavy });
+  if (qui.deGuilde || qui.coffre) offres.push({ creancier: "guild", tauxAn: tauxDuPret("guild", statut), suretes: ["word"], plafondCp: qui.deGuilde ? PLAFOND_CP.heavy : PLAFOND_CP.light });
   if (aUnTemple) offres.push({ creancier: "temple", tauxAn: tauxDuPret("temple", statut), suretes: ["pledge", "surety"], plafondCp: PLAFOND_CP.light });
   if (statut === "forbidden") offres.push({ creancier: "person", cache: true, tauxAn: tauxDuPret("person", statut, { cache: true }), suretes: ["word"], plafondCp: PLAFOND_CP.heavy });
   else offres.push({ creancier: "person", tauxAn: tauxDuPret("person", statut), suretes: ["pledge", "surety", ...(surParole ? (["word"] as const) : [])], plafondCp: PLAFOND_CP.heavy });

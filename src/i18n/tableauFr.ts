@@ -40,7 +40,9 @@ function majuscule(t: string): string {
 export const DENREE_DU_CONVOI_FR = { grain: "du grain", salt: "du sel", iron: "du fer", timber: "du bois" } as const;
 export const RENDRE_COMPTE_FR = (ville: string) => `Revenir à ${ville} en rendre compte`;
 export const FETES_FR = { foire: "la foire", pelerinage: "le pèlerinage" } as const;
-const LE_LIEU_FR: Readonly<Record<FormeDeMaison, string>> = { board: "au panneau", counter: "au comptoir de la guilde", hall: "à la salle de la guilde" };
+/** `cache` : une guilde interdite. */
+export type LieuDuTableau = FormeDeMaison | "cache";
+const LE_LIEU_FR: Readonly<Record<LieuDuTableau, string>> = { cache: "sous le manteau", board: "au panneau", counter: "au comptoir de la guilde", hall: "à la salle de la guilde" };
 
 const AVIS_FR: Readonly<Record<AvisDuComptoir, string>> = {
   ok: "",
@@ -52,8 +54,20 @@ const AVIS_FR: Readonly<Record<AvisDuComptoir, string>> = {
 export const avisEnMots = (a: AvisDuComptoir): string => AVIS_FR[a];
 
 export const GUILDE_FR = {
-  tableau: (forme: FormeDeMaison, affiches: readonly string[]) => (affiches.length === 0 ? `Il n'y a rien d'affiché ${LE_LIEU_FR[forme]}.` : `Le personnage lit ce qui est affiché ${LE_LIEU_FR[forme]} : ${affiches.join(" ; ")}.`),
-  ligne: (a: { rang: string; titre: string; prime: string; reste: number | null }) => `« ${a.titre} », rang ${a.rang}, ${a.prime}${a.reste === null ? "" : a.reste <= 1 ? ", à finir avant demain" : `, à finir en ${a.reste} jours`}`,
+  tableau: (lieu: LieuDuTableau, affiches: readonly string[]) =>
+    lieu === "cache"
+      ? affiches.length === 0 ? "Rien ne passe sous le manteau en ce moment." : `On fait passer au personnage, sous le manteau, ce que la guilde interdite affiche encore : ${affiches.join(" ; ")}.`
+      : affiches.length === 0 ? `Il n'y a rien d'affiché ${LE_LIEU_FR[lieu]}.` : `Le personnage lit ce qui est affiché ${LE_LIEU_FR[lieu]} : ${affiches.join(" ; ")}.`,
+  /** Le titre de la carte. */
+  surPlace: (lieu: LieuDuTableau, ville: string) => `${majuscule(LE_LIEU_FR[lieu])}, à ${ville}`,
+  reste: (n: number) => (n <= 1 ? "à finir avant demain" : `à finir en ${n} jours`),
+  /** Ce que le bouton « Décrocher » écrit : `litUnPanneau` et `afficheNommee` la relisent. */
+  decrocher: (titre: string) => `Je décroche l'affiche « ${titre} ».`,
+  decrocherEnCachette: (titre: string) => `Je décroche l'affiche « ${titre} », sous le manteau.`,
+  porteOuverte: "À la porte de la ville, le personnage montre sa plaque de la guilde : on ne lui demande pas de péage.",
+  interdite: "La guilde est interdite ici. À qui porte sa plaque, des affiches passent encore sous le manteau, là où l'on boit.",
+  sansContact: "Personne ici ne sait rien, ou ne veut rien dire, de ce qui passerait sous le manteau.",
+  ligne: (a: { rang: string | null; titre: string; prime: string; reste: number | null }) => `« ${a.titre} »${a.rang === null ? "" : `, rang ${a.rang}`}, ${a.prime}${a.reste === null ? "" : a.reste <= 1 ? ", à finir avant demain" : `, à finir en ${a.reste} jours`}`,
   sansPrime: "payée d'un service",
   sansPlaque: (cout: string) => `Sans plaque, le comptoir n'en confie aucune au personnage. S'inscrire coûte ${cout}.`,
   inscription: (ville: string, rang: string, cout: string) => `Le personnage donne son nom au registre de la guilde à ${ville}, paie ${cout} et reçoit sa plaque, de rang ${rang}.`,
@@ -67,6 +81,6 @@ export const GUILDE_FR = {
   monte: (rang: string) => `La guilde donne au personnage une plaque de rang ${rang}.`,
   epreuve: (rang: string) => `Le personnage a fait assez pour le rang ${rang} ; il lui reste à en passer l'épreuve.`,
   aLEpreuve: "Après deux échecs, la guilde ne confiera au personnage que des quêtes plus simples, jusqu'à la prochaine réussite.",
-  surLaCarte: (a: { prime: string; rang: string; caution: string | null; reste: number }) => [a.prime, `rang ${a.rang}`, ...(a.caution ? [`caution de ${a.caution}`] : []), a.reste <= 1 ? "à finir avant demain" : `à finir en ${a.reste} jours`].join(" · "),
+  surLaCarte: (a: { prime: string; rang: string | null; caution: string | null; reste: number }) => [a.prime, ...(a.rang === null ? [] : [`rang ${a.rang}`]), ...(a.caution ? [`caution de ${a.caution}`] : []), a.reste <= 1 ? "à finir avant demain" : `à finir en ${a.reste} jours`].join(" · "),
   pli: (nom: string) => `On remet au personnage l'objet à porter : ${premiere(nom)}.`,
 } as const;

@@ -2618,6 +2618,8 @@ Compagnie « les Trois Lanternes »    parts égales
 
 **Le tableau n'est dans aucun menu** : c'est un objet du lieu. On le lit en y allant, ce qui est un geste du tour ; la liste s'affiche alors comme une demande (la première des sept formes de `specs/grammaire-des-mecaniques.md`), une ligne par affiche : rang, titre, somme, échéance, commanditaire. La loyauté d'un membre n'est jamais montrée en chiffre : une phrase.
 
+*Fait (V4-355).* L'esquisse A, la carte du tableau et la maison comme lieu. Des droits du §11.5 s'appliquent la porte sans péage, le coffre, le lit à la salle et la fin de la cotisation ; les autres attendent leur mécanique.
+
 **Ce que le personnage peut faire**, et tout PNJ de même : s'inscrire, prendre et rendre une affiche, afficher lui-même une quête et la payer, passer une épreuve, fonder, rejoindre et quitter une compagnie, racheter et vendre au change, emprunter au coffre, tenir un comptoir et siéger (V4-292), tricher sur son rang, prendre ce qui s'affiche sous le manteau.
 
 **Le canal de chaque fait** (§31.5 de l'histoire) : la naissance et la chute d'une maison ou de la guilde, un événement de ville et une nouvelle ; l'issue d'une quête prise par d'autres, un événement de ville ; le rang et la compagnie, l'écran ; le désaccord d'un membre, un fait de la plume ; les légendes, le récit des conteurs.
