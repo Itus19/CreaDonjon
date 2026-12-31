@@ -7,6 +7,8 @@ import { passer } from "../src/core/worldgen/history/sim/coherence";
 import { petiteCarte } from "../src/core/worldgen/azgaar/petiteCarte";
 import { sceneCalendarDate } from "../src/core/rules/scene";
 import { sceneDateLabel } from "../src/core/calendar/sceneDateLabel";
+import { METIERS_DE_COMMERCE, type MetierDeCommerce } from "../src/core/fonctions/fonction";
+import { bouger } from "../src/server/services/maisonDuPersonnage";
 import { getCalendar } from "../src/server/services/worlds";
 import { SeededRng } from "../src/core/dice/rng";
 import { clientDuBanc, connecter, croissanceDuMonde, releverLesRequetes, type Requete } from "./partie/base";
@@ -29,6 +31,9 @@ const AIDE = `Joue une partie solo entière, sans IA, contre la base LOCALE, et 
     --annees 2000          années d'histoire simulées avant la partie
     --classe fighter       la classe du personnage
     --reglages vies=vivantes   les réglages du monde à changer, séparés par des virgules
+    --debut 12-28          mois et jour où la partie commence (sinon 11-8)
+    --ville Hornver        la ville où commencer (sinon la première par ordre alphabétique)
+    --commerce grocery     remplit la bourse, achète une échoppe, y ouvre ce commerce le premier jour et reste en ville (avec --reglages services=alive)
     --passages 2           2 : rejoue tout et compare les faits montrés ; 1 : un seul passage
     --sortie page.html     où écrire la page lisible et son relevé .json (sinon node_modules/.cache/)
     --avec ancien.json     un relevé d'avant, montré à côté de celui-ci
@@ -55,15 +60,22 @@ interface Passage {
   jours: number;
   suivre: boolean;
   reglages: Record<string, string>;
+  debut: { mois: number; jour: number };
+  commerce: MetierDeCommerce | null;
+  ville: string | undefined;
 }
 
 async function jouerLaPartie(p: Passage): Promise<RelevePartie> {
   semer(p.graine);
   oublierLeFil();
   const { admin, userId } = await connecter(p.graine);
-  let partie = await creerLaPartie({ carte: p.carteJson, graine: p.graine, annees: p.annees, classe: p.classe, mois: 11, jour: 8, especes: [], reglages: p.reglages }, userId);
+  let partie = await creerLaPartie({ carte: p.carteJson, graine: p.graine, annees: p.annees, classe: p.classe, ...p.debut, ...(p.ville ? { ville: p.ville } : {}), especes: [], reglages: p.reglages }, userId);
   const calendrier = await getCalendar(clientDuBanc(), partie.world.id);
   suivreLesPhrases(p.suivre);
+  if (p.commerce) {
+    // De quoi acheter les murs et installer l'atelier : le reste passe par les phrases du jeu.
+    if (!(await bouger(clientDuBanc(), { pcEntityId: partie.entityId, campaignId: partie.campaignId, callerId: userId }, 20_000_000))) throw new Error("La bourse du banc n'a pas pu être remplie.");
+  }
   const ecran = await relire(partie);
   const ville = await lireLaVilleDuBanc(partie, { id: ecran.scene.locationId, nom: ecran.scene.locationName });
 
@@ -115,7 +127,7 @@ async function jouerLaPartie(p: Passage): Promise<RelevePartie> {
     avant = t.apres.scene;
   };
 
-  const joueur: Joueur = { partie, ecran, ville, rng: new SeededRng(p.graine), noter, destination: null };
+  const joueur: Joueur = { partie, ecran, ville, rng: new SeededRng(p.graine), noter, destination: null, ...(p.commerce ? { commerce: p.commerce } : {}) };
   const debut = performance.now();
   for (let n = 1; n <= p.jours; n++) {
     const { scene } = joueur.ecran;
@@ -145,6 +157,11 @@ async function main(): Promise<void> {
     return;
   }
   const fichier = option("carte");
+  const debut = /^(\d{1,2})-(\d{1,2})$/.exec(option("debut") ?? "11-8");
+  if (!debut) throw new Error("--debut attend un mois et un jour, comme 12-28.");
+  const voulu = option("commerce");
+  const commerce = METIERS_DE_COMMERCE.find((m) => m === voulu) ?? null;
+  if (voulu && !commerce) throw new Error(`--commerce attend l'un de : ${METIERS_DE_COMMERCE.join(", ")}.`);
   const passage: Passage = {
     carteJson: fichier ? JSON.parse(readFileSync(fichier, "utf8")) : petiteCarte(),
     carte: fichier ? basename(fichier, ".json") : "petite carte",
@@ -153,6 +170,9 @@ async function main(): Promise<void> {
     classe: option("classe") ?? "fighter",
     jours: entier("jours", 100, 1, 400),
     suivre: true,
+    debut: { mois: Number(debut[1]), jour: Number(debut[2]) },
+    commerce,
+    ville: option("ville"),
     reglages: Object.fromEntries((option("reglages") ?? "").split(",").filter(Boolean).map((r) => r.split("=") as [string, string])),
   };
   const passages = entier("passages", 2, 1, 2);

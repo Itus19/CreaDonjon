@@ -4,6 +4,7 @@ import type { Database } from "@/src/types/database";
 import { appliquerLeMarche, commerceDuMonde, marcheSousPolitiquesSeules, familleDeLOffre, type CarteAuMarche, type CommerceDuMonde, type Marche } from "@/src/core/economie/prix";
 import { commerceDeLaScene } from "@/src/core/economie/passages";
 import { altereesALaCarte } from "@/src/core/economie/denreesAlterees";
+import { facteurDeQuiTient } from "@/src/core/rules/viesDesGens";
 import { facteurDeLaScene, marcheOuvertA, politiquesPoseesIci } from "@/src/core/economie/comptoir";
 import { villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
 import { carteDuPays, paysDeLaSemaine, type CarteDuLieu, type PaysDeLaSemaine } from "@/src/core/nature/carteDuPays";
@@ -203,7 +204,8 @@ export async function carteAuMarche(
 /** V4-86 : la carte du lieu de la scène, au prix de sa ville et du marchandage du jour. V4-80 : la nuit, un marché n'a plus d'étal. */
 export async function carteDeLaScene(supabase: TypedClient, p: { worldId: string; campaignId: string | null; carte: CarteDuLieu; scene: SceneState }): Promise<CarteAuMarche> {
   const carte = await carteAuMarche(supabase, { worldId: p.worldId, locationId: p.scene.locationId, campaignId: p.campaignId, carte: p.carte, scene: p.scene });
-  const facteur = facteurDeLaScene(p.scene, "achat");
+  // V4-301 : qui tient le lieu a peut-être changé ses prix.
+  const facteur = facteurDeLaScene(p.scene, "achat") * facteurDeQuiTient(p.scene);
   const ferme = p.carte.shop === "market" && !marcheOuvertA(p.scene.time.hour);
   const ville = p.scene.life?.locationId === p.scene.locationId ? p.scene.life.settlement : null;
   const fete = feteDansLaScene(p.scene);
