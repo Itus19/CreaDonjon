@@ -7,7 +7,9 @@ import { estNonIdentifie, potionInconnueVue } from "@/src/core/rules/identificat
 import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { contenancesDuSac, lbToKg, type EncumbranceResult } from "@/src/core/rules/encumbrance";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
-import { itemLabel, itemRef } from "@/components/blocks/inventoryItem";
+import NomDeButin from "@/components/blocks/CarteDeButin";
+import { carteDeLaLigne, type DonneesDuSac } from "@/lib/ui/carteDeButin";
+import { itemLabel, itemRef, nomDeLigne, nomsDeLaCarte } from "@/components/blocks/inventoryItem";
 import { refIdentity, useReferenceChips, type ResolvedChipView } from "@/components/blocks/useReferenceChips";
 import { ChampChoixRecu, PuceChoixRecu } from "@/components/blocks/ChoixRecu";
 import { ligneAvecLeRecu, recuDeLaLigne } from "@/lib/blocks/objetRecu";
@@ -98,11 +100,7 @@ function PastilleDeFlamme({ lumiere, allumee, manque, occupe, onGeste }: { lumie
 
 function displayName(item: InventoryItem, itemChips: Map<string, ResolvedChipView>): string {
   const ref = itemRef(item);
-  if (ref) {
-    const chip = itemChips.get(refIdentity(ref));
-    if (chip?.found) return chip.name;
-  }
-  return itemLabel(item) || "Objet";
+  return nomDeLigne(item, ref ? itemChips.get(refIdentity(ref)) : undefined) || itemLabel(item) || "Objet";
 }
 
 export default function FicheJouableSac({
@@ -117,6 +115,8 @@ export default function FicheJouableSac({
   identification,
   rangement,
   onPhrase,
+  donnees,
+  force,
 }: {
   worldSlug: string;
   /** V4-59 (esquisse B) : ce que reçoit chaque fiche magique du sac, pour la puce « Choisir le sort » ; V4-196 : ses modificateurs (contenance). */
@@ -135,6 +135,9 @@ export default function FicheJouableSac({
   rangement?: RangementDuSac;
   /** V4-77 : écrit une phrase dans le champ du tour (goûter, étudier une plante) ; absent, aucun bouton. */
   onPhrase?: (phrase: string) => void;
+  /** V4-406 : ce que la fiche a chargé du ruleset, pour la carte de butin d'un objet assemblé ; la Force, pour ses prérequis. */
+  donnees: DonneesDuSac;
+  force: number;
 }) {
   const items = useMemo(() => inventory?.items ?? [], [inventory]);
   const tm = useTranslations("fiche.monnaie");
@@ -249,6 +252,7 @@ export default function FicheJouableSac({
         const sacs = Object.keys(contenances).filter((id) => id !== item.id);
         const ref = itemRef(item);
         const precision = precisionDe(item);
+        const butin = carteDeLaLigne(item, items, donnees, (i) => nomsDeLaCarte(i, itemChips));
         return (
           <div key={item.id} className="flex flex-col gap-1.5 rounded-md border border-edge p-2">
             <div className="flex items-start justify-between gap-2">
@@ -263,6 +267,8 @@ export default function FicheJouableSac({
                     <span aria-hidden="true" className="text-ink-muted">{deplie ? "▾" : "▸"}</span>
                     <span className="truncate font-semibold">{displayName(item, itemChips)}</span>
                   </button>
+                ) : butin && ref?.kind === "rule" ? (
+                  <NomDeButin worldSlug={worldSlug} carte={butin.carte} portee={butin.portee} cleDeBase={ref.key} libelle={displayName(item, itemChips)} force={force} />
                 ) : (
                   <span className="truncate text-sm text-ink">{displayName(item, itemChips)}</span>
                 )}

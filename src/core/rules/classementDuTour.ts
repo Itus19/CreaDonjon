@@ -2,6 +2,7 @@ import type { CheckTier } from "./checkDifficulty";
 import { lectureSure, type IntentCatalog } from "./intent";
 import { questionAuMonde, type LexiqueDesTests } from "./testsProbables";
 import { sommeilDemande } from "./sleepRest";
+import { lireCommandeDAtelier } from "../butin/commande";
 import { lireFabrication } from "./fabrication";
 import type { OracleLikelihood } from "./oracle";
 
@@ -36,7 +37,7 @@ export type DecisionClassement =
   | { kind: "sans_jet" };
 
 export function decideClassement(p: { text: string; choice: ChoixAClasser; catalog: IntentCatalog }): DecisionClassement {
-  if (p.choice.kind === "free") return sommeilDemande(p.text) ? { kind: "sommeil" } : lireFabrication(p.text) ? { kind: "fabrication" } : { kind: "modele" };
+  if (p.choice.kind === "free") return sommeilDemande(p.text) ? { kind: "sommeil" } : lireFabrication(p.text) || lireCommandeDAtelier(p.text) ? { kind: "fabrication" } : { kind: "modele" };
   const lue = lectureSure(p.text, p.catalog);
   // Le test envoyé doit être celui de la phrase : un choix venu d'ailleurs (barre changée sans être marquée corrigée) repasse par le modèle.
   if (lue && lue.kind === p.choice.kind && lue.id === p.choice.actionId) return { kind: "test", tier: PALIER_SANS_MODELE };
@@ -52,6 +53,6 @@ export function decideClassement(p: { text: string; choice: ChoixAClasser; catal
 export function decideSansModele(p: { text: string; choice: ChoixAClasser; lexique: LexiqueDesTests }): Exclude<DecisionClassement, { kind: "modele" }> {
   if (p.choice.kind !== "free") return { kind: "test", tier: PALIER_SANS_MODELE };
   if (sommeilDemande(p.text)) return { kind: "sommeil" };
-  if (lireFabrication(p.text)) return { kind: "fabrication" };
+  if (lireFabrication(p.text) || lireCommandeDAtelier(p.text)) return { kind: "fabrication" };
   return questionAuMonde(p.text, p.lexique) ? { kind: "oracle", likelihood: "incertain" } : { kind: "sans_jet" };
 }

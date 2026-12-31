@@ -1,7 +1,7 @@
 import type { Charge, Gouvernement } from "@/src/core/fonctions/gouvernement";
 import type { AvisDUnGroupe, DemandeDIci, VilleGouvernee, Voie, Vote } from "@/src/core/fonctions/gouverner";
 import { cleDuGroupe, decideSeul, demandesDIci, effetDeLaLoi, FONT_LA_LOI } from "@/src/core/fonctions/gouverner";
-import { cranDe, type FonctionTenue } from "@/src/core/fonctions/fonction";
+import { cranDe, type Fonction, type FonctionTenue } from "@/src/core/fonctions/fonction";
 import { direLeGroupeDIci, nomDeLaLoi, REGLAGES } from "@/src/core/fonctions/paroleDePouvoir";
 import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { direLaLoi, NOM_DU_DEGRE } from "@/src/core/worldgen/direLaContestation";
@@ -77,7 +77,7 @@ export const GOUVERNEMENT_FR = {
   achete: (page: SettlementBlockData, qui: readonly string[], cp: number) => `Pour ${formatCpFr(cp)}, les meneurs se taisent parmi ${direLes(page, qui)}. La loi reste.`,
   meneursTropChers: (cp: number) => `Faire taire les meneurs coûte ${formatCpFr(cp)} : la bourse n'y suffit pas.`,
   ecrase: (page: SettlementBlockData, qui: readonly string[], tient: boolean) => (tient ? `La garde écrase la colère parmi ${direLes(page, qui)}. La loi reste, et l'on croit un peu moins au pouvoir du personnage.` : `La garde frappe parmi ${direLes(page, qui)}, trop peu nombreuse pour les faire taire : la colère monte.`),
-  regle: (genre: keyof typeof REGLAGES, levier: string, cran: string) => `Le personnage a fixé ${dire(genre, levier).replace(/ (?:de )?(?:ma|mon) .*/, "")} : ${REGLAGES[genre]![levier]!.crans[cran]}.`,
+  regle: (genre: keyof typeof REGLAGES, levier: string, cran: string) => `Le personnage a fixé ${dire(genre, levier).replace(/ (?:de )?(?:ma|mon|mes) .*/, "")} : ${REGLAGES[genre]![levier]!.crans[cran]}.`,
   usurpe: (reussi: boolean) => (reussi ? "Dans la ville soulevée, le personnage prend le trône. Reste à y faire croire." : "Le personnage tente de prendre le trône, et personne ne le suit : le pouvoir appelle cela une sédition."),
   pasDeTrouble: "La ville ne se soulève pas : personne ne suivrait le personnage jusqu'au trône.",
   perdue: (nom: string, c: Chute) => `${nom} : ${CHUTE[c]}.`,
@@ -110,6 +110,8 @@ export function phraseDesAvis(v: VilleGouvernee, avis: readonly AvisDUnGroupe[])
 // ——— La carte ——————————————————————————————————————————————————————————————————————
 
 export interface LigneDeGouvernement {
+  /** V4-299 : la fonction dont parle la ligne, si c'en est une ; elle va alors dans « Mes charges ». */
+  id?: string;
   ville?: string;
   texte: string;
   gestes: { cle: string; phrase: string }[];
@@ -151,14 +153,19 @@ export function lignesDeCampagne(v: VilleGouvernee, g: Gouvernement): LigneDeGou
   ];
 }
 
+/** Les réglages d'une fonction, une ligne chacun : où il en est, et les autres crans. */
+export function lignesDesReglages(f: Fonction): LigneDeGouvernement[] {
+  return Object.entries(REGLAGES[f.genre] ?? {}).map(([levier, { crans }]): LigneDeGouvernement => {
+    const la = cranDe(f, levier);
+    return { texte: `${maj(dire(f.genre, levier).replace(/ (?:de )?(?:ma|mon|mes) .*/, ""))} : ${crans[la] ?? la}.`, gestes: Object.keys(crans).filter((c) => c !== la).map((c) => ({ cle: `${levier}_${c}`, phrase: P.regler(f.genre, levier, c) })) };
+  });
+}
+
 /** Une charge tenue ici : comment on y décide, ses réglages, ses lois, ce qu'on lui demande, ce qu'on lui conteste. */
 export function lignesDeLaCharge(v: VilleGouvernee, g: Gouvernement, t: FonctionTenue, charge: Charge, annonce: (loi: Loi, posee: boolean) => Vote | null): LigneDeGouvernement[] {
   const f = t.fonction;
   const seul = decideSeul(charge, v.regime);
-  const reglages = Object.entries(REGLAGES[f.genre] ?? {}).map(([levier, { crans }]): LigneDeGouvernement => {
-    const la = cranDe(f, levier);
-    return { texte: `${maj(dire(f.genre, levier).replace(/ (?:de )?(?:ma|mon) .*/, ""))} : ${crans[la] ?? la}.`, gestes: Object.keys(crans).filter((c) => c !== la).map((c) => ({ cle: `${levier}_${c}`, phrase: P.regler(f.genre, levier, c) })) };
-  });
+  const reglages = lignesDesReglages(f);
   const tete: LigneDeGouvernement = { texte: `${f.nom}, depuis l'an ${Math.floor(t.depuis / 4)}.${FONT_LA_LOI.has(charge) ? (seul ? " Tu y fais la loi sans demander." : " Tu y proposes des lois, qui se votent.") : ""}`, gestes: [{ cle: "quitter", phrase: P.quitter }] };
   if (!FONT_LA_LOI.has(charge)) return [tete, ...reglages];
   const siennes = g.decrets.filter((d) => d.posee).flatMap((d): LigneDeGouvernement[] => {

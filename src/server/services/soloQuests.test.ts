@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { remiseDesRecompenses } from "@/src/core/rules/soloQuests";
+import type { QuestGrant } from "@/src/core/schemas/blocks/quest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 
@@ -350,6 +352,17 @@ describe("V4-353 — une affiche du tableau", () => {
     expect(res).toMatchObject({ ok: true });
     expect(ecritures[0]!.data).toMatchObject({ giver: null, rewards: expect.arrayContaining([expect.objectContaining({ grant: { kind: "coins", coin: "gp", amount: 40 } })]) });
     expect(evenements[0]).toMatchObject({ quest_offer: { reward_text: "40 po · rang E", guild } });
+  });
+
+  it("V4-404 — au réglage des objets assemblés, promet un objet avec la somme, et le remet avec sa recette", async () => {
+    const objet = { name: "Hachette d'acier", rule: "handaxe", made: { material: "steel", craft: "careful" as const, seed: 3 } };
+    await offrirQuete(supabase, { ...base, offre: { kind: "annonce", quete: { title: "Un pli pour Mira", objectives: [{ text: "Remettre le pli" }], stakes: "modeste" } }, affiche: { guilde: { ...guild, rank: 0 }, primePo: 20, objet, surLaCarte: "20 po et hachette d'acier" } });
+    const { rewards } = ecritures[0]!.data as { rewards: { text: string; grant?: QuestGrant }[] };
+    expect(rewards.at(-1)).toMatchObject({ text: "Hachette d'acier", grant: { kind: "item", ...objet } });
+    expect(remiseDesRecompenses(rewards.flatMap((r) => (r.grant ? [r.grant] : []))).receive).toEqual([
+      { kind: "coins", coin: "gp", amount: 20 },
+      { kind: "item", item: { ref: { kind: "rule", key: "handaxe" }, made: objet.made }, qty: 1 },
+    ]);
   });
 
   it("acceptée, prend la caution, remet l'objet confié, et pose le délai", async () => {

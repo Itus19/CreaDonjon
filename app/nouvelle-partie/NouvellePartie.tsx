@@ -198,8 +198,8 @@ export default function NouvellePartie({
         dernierCalcul.current = { json: demande.json, cle, calcule };
         const { data, summary } = calcule;
         // V4-416 : le serveur vérifie ces sources contre le jeu de règles, et garde celles qui n'ont pas leur propre réglage.
-        const { langues, prix } = sourcesDeLaPartie(null, reglagesDuMonde);
-        const sources: SourcesChoisies = { ...(regles?.contenu ? { langues, prix } : {}), ...(Object.keys(especesVoulues.vies).length > 0 ? { longevite: "monde" } : {}) };
+        const { langues, prix, objets } = sourcesDeLaPartie(null, reglagesDuMonde);
+        const sources: SourcesChoisies = { ...(regles?.contenu ? { langues, prix, objets } : {}), ...(Object.keys(especesVoulues.vies).length > 0 ? { longevite: "monde" } : {}) };
         // La carte passe par la route d'import (trop lourde pour une action serveur), avec ses règles, son calendrier et ses réglages : une seule écriture (V4-421).
         const res = await fetch("/api/worlds/import", {
           method: "POST",

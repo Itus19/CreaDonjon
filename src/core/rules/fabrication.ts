@@ -9,7 +9,8 @@ import { composanteCouteuse, trouverComposante, type ComposanteCouteuse } from "
 import { FABRICATION_SRD, type CategorieHorsListe, type CategorieMagique, type Rarete, type TablesDeFabrication } from "./fabricationSrd";
 import { seedFromId } from "./priceList";
 import type { TailleDeLieu } from "./servicesSrd";
-import type { EssaiDeMatieres, Ouvrage } from "./fabricationOuvrage";
+import type { ObjetFait } from "../butin/recette";
+import type { Assemblage, EssaiDeMatieres, Ouvrage } from "./fabricationOuvrage";
 
 /**
  * V4-89 — Fabriquer des objets (SRD 5.2.1) : objets ordinaires, potions de
@@ -93,6 +94,8 @@ export interface PlanDOuvrage {
   base: { cle: string; nom: string; prixCp: number } | null;
   /** Les matières d'un objet magique se trouvent ou non (75 % en ville, 25 % ailleurs). */
   matieresATrouver: boolean;
+  /** V4-408 : l'objet assemblé que l'ouvrage donne, et le niveau de métier que sa matière demande. */
+  assemblage?: Assemblage & { matiere: string; niveauRequis: number };
 }
 
 export type IssueDuPlan = { ok: true; plan: PlanDOuvrage } | { ok: false; raison: string };
@@ -274,6 +277,8 @@ export interface PersoArtisan extends Artisan {
   sortPrepare: (cle: string) => boolean;
   /** Ce que porte son sac, pour la composante d'un sort. */
   objets: readonly { id: string; nom: string; qty: number; valeurPo: number | null }[];
+  /** V4-408 : son niveau de métier avec cet outil (caractéristique et maîtrise) : ce qu'il ajoute au dé de la facture. */
+  niveauDeMetier?: (outil: string) => number;
   /** Les noms des sorts, pour les phrases. */
   nomDuSort?: (cle: string) => string;
 }
@@ -311,6 +316,11 @@ export function conditionsDuJour(p: { plan: PlanDOuvrage; perso: PersoArtisan; a
     outil = sousLaMain.find((o) => perso.outilsMaitrises.includes(o)) ?? null;
     if (sousLaMain.length === 0) raisons.push(`il te faut ${candidats.map(nomDOutil).join(" ou ")}, sous la main`);
     else if (!outil) raisons.push(`il te manque la maîtrise ${sousLaMain.map(nomDOutil).join(" ou ")}`);
+  }
+  if (plan.assemblage && outil && perso.niveauDeMetier) {
+    const niveau = perso.niveauDeMetier(outil);
+    const requis = plan.assemblage.niveauRequis;
+    if (niveau < requis) raisons.push(`cette matière (${plan.assemblage.matiere}) demande un métier de ${requis}, et le tien est de ${niveau}`);
   }
   const manque = maitriseQuiManque(plan, perso, null);
   if (manque) raisons.push(`il te manque ${manque}`);
@@ -369,6 +379,7 @@ export function nouvelOuvrage(p: { id: string; plan: PlanDOuvrage; jour: number;
     kind: p.plan.genre,
     key: p.plan.cle,
     label: p.plan.nom,
+    ...(p.plan.assemblage ? { make: { material: p.plan.assemblage.material, ...(p.plan.assemblage.material_from ? { material_from: p.plan.assemblage.material_from } : {}), ...(p.plan.assemblage.traits ? { traits: p.plan.assemblage.traits } : {}) } } : {}),
     ...(p.plan.sort ? { spell: p.plan.sort.cle } : {}),
     ...(p.plan.base ? { base: { key: p.plan.base.cle, ...(p.baseItemId ? { item_id: p.baseItemId } : {}) } } : {}),
     progress: 0,
@@ -422,7 +433,7 @@ export const quantiteLivree = (plan: Pick<PlanDOuvrage, "quantite">, ouvrage: Pi
  * base achetée entre avec lui. Un parchemin porte son sort et les valeurs de
  * qui l'a écrit ; la composante consumée par le sort part à ce moment-là.
  */
-export function livrerLOuvrage(p: { inventaire: InventoryBlockData; ouvrage: Ouvrage; plan: PlanDOuvrage; nouvelId: () => string; parchemin?: ValeursDuParchemin; composanteId?: string | null }): InventoryBlockData {
+export function livrerLOuvrage(p: { inventaire: InventoryBlockData; ouvrage: Ouvrage; plan: PlanDOuvrage; nouvelId: () => string; /** V4-408 : la recette de l'objet assemblé, facture jetée. */ made?: ObjetFait; parchemin?: ValeursDuParchemin; composanteId?: string | null }): InventoryBlockData {
   let items: InventoryItem[] = [...p.inventaire.items];
   const { ouvrage, plan } = p;
   if (plan.genre === "magique" && ouvrage.base) {
@@ -440,6 +451,8 @@ export function livrerLOuvrage(p: { inventaire: InventoryBlockData; ouvrage: Ouv
     const valeurs = p.parchemin ?? {};
     const scroll = Object.keys(valeurs).length > 0 ? { scroll: valeurs } : {};
     items.push({ id: p.nouvelId(), ref: { kind: "rule", key: ouvrage.key }, qty: 1, spell: { kind: "rule", key: ouvrage.spell }, ...scroll });
+  } else if (p.made) {
+    items.push({ id: p.nouvelId(), ref: { kind: "rule", key: ouvrage.key }, qty: quantiteLivree(plan, ouvrage), made: p.made });
   } else {
     const quantite = quantiteLivree(plan, ouvrage);
     const pile = items.find((i) => "ref" in i && i.ref.kind === "rule" && i.ref.key === ouvrage.key && !i.magic && !i.made && !i.spell && !i.crafted && i.identified !== false);

@@ -132,6 +132,13 @@ export async function repondreDeSonPouvoir(supabase: TypedClient, p: PourRepondr
   const parole = scene.activeCombatId ? null : paroleDePouvoir(p.texte);
   const ici = parole && pageDIci(scene);
   if (!parole || !ici) return rien;
+  // V4-299 : une compagnie, un temple, une école se règlent aussi là où le pouvoir est resté simple.
+  if (parole.geste === "regler" && (parole.genre === "company" || parole.genre === "master")) {
+    const tenues = scene.fonctions?.[pc] ?? [];
+    const la = tenues.find((t) => t.fonction.genre === parole.genre && t.fonction.cityId === ici.cityId && !t.usurpee);
+    const suite = la && decider(tenues, la.fonction.id, parole.levier, parole.cran);
+    return suite ? { scene: poserLesTenues(scene, pc, suite), faits: [note(FR.regle(parole.genre, parole.levier, parole.cran))] } : rien;
+  }
   const g = scene.gouvernements?.[ici.cityId] ?? gouvernementVide();
   const v = villeAGouverner(ici.ville, g);
   const tient = lesCharges(scene.fonctions?.[pc] ?? [], ici.cityId).length > 0;
@@ -418,7 +425,7 @@ export async function lireCeQueTuGouvernes(supabase: TypedClient, p: { campaignI
   const tenues = scene.fonctions?.[qui.entityId] ?? [];
   const loin = tenues.filter((t) => t.fonction.cityId !== ici?.cityId && chargeDe(t) !== null && !t.usurpee);
   const noms = loin.length > 0 ? await listEntitiesByIds(supabase, [...new Set(loin.map((t) => t.fonction.cityId))]) : [];
-  const dAilleurs = loin.map((t): LigneDeGouvernement => ({ ville: noms.find((n) => n.id === t.fonction.cityId)?.name ?? "Quelque part", texte: `${t.fonction.nom}.`, gestes: [] }));
+  const dAilleurs = loin.map((t): LigneDeGouvernement => ({ id: t.fonction.id, ville: noms.find((n) => n.id === t.fonction.cityId)?.name ?? "Quelque part", texte: `${t.fonction.nom}.`, gestes: [] }));
   const g = (ici && scene.gouvernements?.[ici.cityId]) ?? gouvernementVide();
   const v = ici && villeAGouverner(ici.ville, g);
   if (!ici || !v) return dAilleurs;
@@ -426,7 +433,7 @@ export async function lireCeQueTuGouvernes(supabase: TypedClient, p: { campaignI
   const campagne = g.campagne ? lignesDeCampagne(v, g) : [];
   if (charges.length > 0) {
     const renom = charges.some((x) => FONT_LA_LOI.has(x.charge) && !decideSeul(x.charge, v.regime)) ? await sonRenom(supabase, { campaignId: p.campaignId, worldId: qui.worldId, pcEntityId: qui.entityId }, scene) : 0;
-    const lignes = charges.flatMap(({ t, charge }) => lignesDeLaCharge(v, g, t, charge, (loi, posee) => (decideSeul(charge, v.regime) ? null : voterLaLoi(v, loi, posee, { renom, appuis: g.appuis }))));
+    const lignes = charges.flatMap(({ t, charge }) => lignesDeLaCharge(v, g, t, charge, (loi, posee) => (decideSeul(charge, v.regime) ? null : voterLaLoi(v, loi, posee, { renom, appuis: g.appuis }))).map((l) => ({ ...l, id: t.fonction.id })));
     return [...lignes, ...campagne, ...dAilleurs];
   }
   if (campagne.length > 0) return [...campagne, ...dAilleurs];

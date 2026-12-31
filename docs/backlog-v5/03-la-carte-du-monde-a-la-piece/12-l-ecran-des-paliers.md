@@ -1,4 +1,4 @@
-# ☐ V5-12 — L'écran des paliers : du monde à la pièce dans l'onglet Carte · `M` · sans modèle IA · Modèle conseillé : Sonnet
+# ☑ V5-12 — L'écran des paliers : du monde à la pièce dans l'onglet Carte · `M` · sans modèle IA · Modèle conseillé : Sonnet
 
 Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
@@ -19,11 +19,18 @@ Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V
 - Dire ce que chaque changement de palier coûte en requêtes (`docs/QUOTAS.md`) : cible, une lecture à l'ouverture du palier, puis rien.
 
 **Critères d'acceptation**
-- [ ] On descend du monde à la pièce où se trouve le personnage, et on remonte.
-- [ ] Un palier inconnu du personnage ne s'ouvre pas, et rien de caché n'est envoyé.
-- [ ] La planche du catalogue est à jour.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] On descend du monde à la pièce où se trouve le personnage, et on remonte.
+- [x] Un palier inconnu du personnage ne s'ouvre pas, et rien de caché n'est envoyé.
+- [x] La planche du catalogue est à jour.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V5-10, V5-11.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (31 décembre 2026).
+
+- **Le fil d'Ariane** (`FilDesPaliers.tsx`) nomme les lieux, du monde à la pièce. L'onglet Carte s'ouvre là où se tient le personnage ; l'onglet Plan et le bouton « Ville | Monde » ont disparu.
+- **Descendre et remonter** : au toucher, au clavier et à la molette, un palier à la fois. Le monde ouvre le pays d'une ville connue, le pays ouvre ses villes et ses villages découverts, la ville ses lieux connus.
+- **La contrée** (`Contree.tsx`, `lib/carte/dessinContree.ts`) se dessine en SVG, une couleur par sol, les noms sans chevauchement.
+- **Le serveur** (`src/server/services/paliers.ts`) rend le fil et la contrée en une lecture (`/paliers`), les pièces connues d'un lieu par une autre (`/lieu`). Le connu vient des trajets : une route a sa page, la marche garde ses pas, et la route en cours ne se voit que jusqu'où l'on en est (`contree/connu.ts`).
+- **Vérifié** dans un navigateur, avec les vraies données d'Anteau et des réponses simulées : la descente, la remontée, « Où je suis », le repli du fil sur un volet étroit. Pas encore essayé dans une vraie partie.
+- **Ce qui reste ailleurs** : le choix de l'étage attend les étages (V5-13) ; les camps de bandes et les sources de magie ne se découvrent encore nulle part, donc ne se montrent pas ; une route où l'on a fait demi-tour se voit entière.

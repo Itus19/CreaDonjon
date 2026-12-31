@@ -1,7 +1,11 @@
 import type { ArmorData, WeaponData } from "../rules/srdMapping";
-import type { Modifier } from "../rules/sheet";
+import { FABRICATION_SRD } from "../rules/fabricationSrd";
+import { resolveDeclaredModifiers } from "../rules/modificateursDeclares";
+import type { EquippedItem, FeatureSpell, Modifier } from "../rules/sheet";
 import type { InventoryBlockData, InventoryItem } from "../schemas/blocks/inventory";
-import { FACTURES, type Facture, type ObjetFait } from "./recette";
+import { lireDefaut, lirePropriete, type EffetsLus } from "./proprietes";
+import { liensDe, rareteDe } from "./rarete";
+import { FACTURES, MECANIQUE_SURE, type Facture, type ObjetFait } from "./recette";
 import { famillesDeBase, matiereCourante, TABLES_DU_BUTIN, type Matiere, type TablesDuButin, type TraitDeFacture } from "./tables";
 
 /**
@@ -64,9 +68,28 @@ export function facteurDeValeur(item: InventoryItem, tables: TablesDuButin = TAB
   return (matiereDe(item.made, base, tables).value_mult / courante.value_mult) * EFFETS[item.made.craft].valeur * traits;
 }
 
-/** La valeur neuve d'une ligne, en pièces de cuivre, d'après le prix de sa base. */
+/**
+ * La valeur neuve d'une ligne, en pièces de cuivre, d'après le prix de sa base. Un objet magique vaut en plus ce que le
+ * SRD donne à sa rareté.
+ */
 export function valeurDe(item: InventoryItem, prixDeBaseCp: number, tables: TablesDuButin = TABLES_DU_BUTIN): number {
-  return item.made ? Math.max(1, Math.round(prixDeBaseCp * facteurDeValeur(item, tables))) : prixDeBaseCp;
+  if (!item.made) return prixDeBaseCp;
+  const rarete = rareteDe(item.made, tables);
+  return Math.max(1, Math.round(prixDeBaseCp * facteurDeValeur(item, tables))) + (rarete ? FABRICATION_SRD.magique.parRarete[rarete].valeurCp : 0);
+}
+
+/** V4-402 : ce que font les propriétés et les défauts d'une recette ; une clé que le fonds ne connaît plus est muette. */
+export function effetsDuFonds(made: ObjetFait, tables: TablesDuButin = TABLES_DU_BUTIN): EffetsLus[] {
+  return [
+    ...(made.props ?? []).flatMap((p) => {
+      const lue = tables.proprietes.get(p.key);
+      return lue ? [lirePropriete(lue, p.set).effets] : [];
+    }),
+    ...(made.flaws ?? []).flatMap((d) => {
+      const lu = tables.defauts.get(d.key);
+      return lu ? [lireDefaut(lu, d.set).effets] : [];
+    }),
+  ];
 }
 
 /** Ce que pèse la ligne face à sa base (« de voyage » : moitié moins). */
@@ -99,10 +122,7 @@ export function facteurDEnfilage(item: Pick<InventoryItem, "made">, tables: Tabl
   return item.made ? traitsDe(item.made, tables).reduce((n, t) => n * (t.don_mult ?? 1), 1) : 1;
 }
 
-/** Une arme à mécanique sûre : elle ignore Chargement une fois par tour (lue par `attaquesSelonChargement`). */
-export const MECANIQUE_SURE = "sure-lock";
-
-/** Les données d'arme d'une ligne : celles de sa base, changées par ses traits (Lancer, Lourde, Chargement). */
+/** Les données d'arme d'une ligne : celles de sa base, changées par ses traits (Lancer, Lourde, Chargement) et par sa magie (la botte ; muette sans le lien que l'objet demande). */
 export function armeDeLaLigne(arme: WeaponData, item: InventoryItem, tables: TablesDuButin = TABLES_DU_BUTIN): WeaponData {
   const base = baseDe(item);
   if (!item.made || base === null) return arme;
@@ -113,7 +133,10 @@ export function armeDeLaLigne(arme: WeaponData, item: InventoryItem, tables: Tab
     if (t.extra_shot) lue = { ...lue, properties: [...lue.properties, MECANIQUE_SURE] };
     if (t.throwable && !lue.properties.includes("thrown")) lue = { ...lue, properties: [...lue.properties, "thrown"], range: { normalFt: t.throwable.normal, longFt: t.throwable.long } };
   }
-  return lue;
+  // V4-402 : une propriété donne sa botte à l'arme ; elle se joue sans l'avoir apprise.
+  const muette = liensDe(item.made, tables) > 0 && item.attuned !== true;
+  const botte = muette ? undefined : effetsDuFonds(item.made, tables).find((e) => e.mastery)?.mastery;
+  return botte ? { ...lue, masteryKey: botte, masteryFree: true } : lue;
 }
 
 /** L'arme d'une ligne du sac, traits compris ; `null` : ce n'est pas une arme du ruleset. Le seul chemin pour la lire. */
@@ -121,6 +144,14 @@ export function armeDuSac(weaponByKey: Readonly<Record<string, WeaponData | null
   const base = item ? baseDe(item) : null;
   const arme = base !== null ? weaponByKey?.[base] : null;
   return arme && item ? armeDeLaLigne(arme, item) : null;
+}
+
+/** V4-189 — les armes du sac que le personnage tient en main (équipées, dont la fiche résout). */
+export function armesEnMain(p: { inventoryData?: InventoryBlockData | null; weaponByKey?: Readonly<Record<string, WeaponData | null>> }): WeaponData[] {
+  return (p.inventoryData?.items ?? []).flatMap((i) => {
+    const w = i.equipped ? armeDuSac(p.weaponByKey, i) : null;
+    return w ? [w] : [];
+  });
 }
 
 /** L'armure d'une ligne : la Force minimale et le désavantage en Discrétion changés par la matière, la facture et les traits. */
@@ -144,11 +175,14 @@ export interface ObjetAssemble {
   capacite: number;
   /** Combien de gemmes il reçoit (V4-430). */
   chatons: number;
+  /** V4-402 : ce que ses propriétés donnent de plus à l'objet équipé (le lien, les sorts enclos, les déclencheurs). */
+  equipement: Pick<EquippedItem, "requiresAttunement" | "spells" | "triggers">;
 }
 
 /**
  * Les modificateurs d'une ligne assemblée, dans le vocabulaire commun. Ceux d'une arme ne valent que pour un jet fait
- * avec elle (`this_item`) ; tous portent `craft` : le bonus de la magie du même objet ne s'y ajoute pas.
+ * avec elle (`this_item`) ; ceux de la matière et de la facture portent `craft` : le bonus de la magie du même objet ne
+ * s'y ajoute pas. Ceux des propriétés et des défauts sont de la magie.
  */
 export function objetAssemble(
   item: InventoryItem,
@@ -171,14 +205,24 @@ export function objetAssemble(
   ];
   const famille = famillesDeBase(base).find((f) => matiere.modifiers?.[f]);
   const declares = [...(famille ? matiere.modifiers![famille]! : []), ...traits.flatMap((t) => t.modifiers ?? [])];
+  const fonds = effetsDuFonds(item.made, tables);
+  const sorts: FeatureSpell[] = fonds.flatMap((e) =>
+    e.spells.map((s) => ({ key: s.key, atLevel: 0, alwaysPrepared: true, mentalAbility: true as const, freeCast: { uses: s.uses, refresh: "long_rest" as const } })),
+  );
+  const declencheurs = fonds.flatMap((e) => e.triggers.map((t) => ({ ...t, id: `${lu.source}:${t.id}` })));
   return {
     matiere,
     facture: item.made.craft,
     traits,
-    // Les tables n'écrivent que des nombres (test) : aucune formule à résoudre ici.
-    modifiers: [...chiffres, ...declares.map((m) => pose({ target: m.target, op: m.op, ...(typeof m.value === "number" ? { value: m.value } : {}), ...(m.when ? { when: m.when } : {}) }))],
+    // La matière et les traits n'écrivent que des nombres (test) : aucune formule à résoudre ici.
+    modifiers: [...resolveDeclaredModifiers(fonds.flatMap((e) => e.modifiers), lu.source, lu.label, 6), ...chiffres, ...declares.map((m) => pose({ target: m.target, op: m.op, ...(typeof m.value === "number" ? { value: m.value } : {}), ...(m.when ? { when: m.when } : {}) }))],
     capacite: capaciteDe(item.made, base, tables),
     chatons: traits.reduce((n, t) => n + (t.sockets ?? 0), 0),
+    equipement: {
+      ...(liensDe(item.made, tables) > 0 ? { requiresAttunement: true } : {}),
+      ...(sorts.length > 0 ? { spells: sorts } : {}),
+      ...(declencheurs.length > 0 ? { triggers: declencheurs } : {}),
+    },
   };
 }
 

@@ -143,7 +143,7 @@ export function saisonDeCommerce(p: { f: Fonction; metier: MetierDeCommerce; mai
   const main = ouvrageDUneMain(p.metier, p.v);
   const panne = panneDeMatiere(p.metier, p.marche);
   const risques = risquesDeLaSaison(p.f, p.v, p.graine);
-  const caprice = 1 - CAPRICE + (2 * CAPRICE * (deriveSeed(p.graine, "clientele") % 10_000)) / 10_000;
+  const caprice = p.v.calme ? 1 : 1 - CAPRICE + (2 * CAPRICE * (deriveSeed(p.graine, "clientele") % 10_000)) / 10_000;
   const espere = p.clientele * main;
   const produitCp = panne ? 0 : Math.round(Math.min(p.mains * main, Math.max(0, espere * (VISE[cranDe(p.f, "stock")] ?? 1) - p.reserveCp)));
   const venduCp = Math.round(Math.min(p.reserveCp + produitCp, espere * caprice * Math.max(0, 1 - risques.perdu)));

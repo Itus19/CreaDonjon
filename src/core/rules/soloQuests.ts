@@ -333,7 +333,7 @@ export function remiseDesRecompenses(grants: readonly QuestGrant[]): { xp: numbe
   for (const g of grants) {
     if (g.kind === "xp") xp += g.amount;
     else if (g.kind === "coins") receive.push({ kind: "coins", coin: g.coin, amount: g.amount });
-    else receive.push({ kind: "item", item: { label: g.name }, qty: 1 });
+    else receive.push({ kind: "item", item: g.rule ? { ref: { kind: "rule", key: g.rule }, ...(g.made ? { made: g.made } : {}) } : { label: g.name }, qty: 1 });
   }
   return { xp, receive };
 }

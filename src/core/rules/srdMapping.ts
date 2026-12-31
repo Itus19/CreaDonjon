@@ -410,6 +410,8 @@ export interface WeaponData {
   isRanged: boolean;
   /** Cle `index` de la botte d'arme (SRD 2024 uniquement — `WEAPON_MASTERY_LABELS_FR`), `null` sous 2014 ou une arme sans botte renseignee. */
   masteryKey: string | null;
+  /** V4-402 : sa botte vient de la magie de l'arme ; elle se joue sans maîtrise choisie. */
+  masteryFree?: true;
   /** V4-172 : arme courante ou de guerre (les armes de Moine en dépendent) ; absent : inconnu (une attaque de bête, une ancienne donnée). */
   category?: "simple" | "martial";
   /** V4-93 : la portée d'une arme à distance ou de lancer, en pieds (normale, longue) ; absente : une arme de corps à corps sans Lancer. */

@@ -169,6 +169,8 @@ export const CRANS_DE_REPEUPLEMENT = ["jamais", "lent", "vif"] as const;
 export const CRANS_DES_ENIGMES = ["aucune", "quelques", "nombreuses"] as const;
 /** V4-360 (§32.9) — aucun lieu à dizaines de niveaux, un au plus dans le monde, ou un par grande terre et trois au plus. */
 export const CRANS_DU_GRAND_DONJON = ["aucun", "un", "plusieurs"] as const;
+/** V4-404 — les armes et les armures qu'on trouve : `manual`, celles des fiches de règles ; `assembled`, tirées pièce par pièce (`core/butin/`). */
+export const CRANS_DU_BUTIN = ["manual", "assembled"] as const;
 
 /** V4-349 — le réglage de monde des services (ADR 0208). */
 export const CRANS_DES_SERVICES = ["simple", "alive"] as const;
@@ -227,6 +229,8 @@ export const zAbstractWorld = z
     enigmes: z.enum(CRANS_DES_ENIGMES).optional(),
     /** V4-360 — les grands donjons, que creuse une puissance en place ; absent : aucun, et l'histoire est celle d'avant. */
     grandDonjon: z.enum(CRANS_DU_GRAND_DONJON).optional(),
+    /** V4-404 — d'où sortent les objets ; absent : des fiches. L'histoire ne le lit pas ; un objet déjà tiré ne change plus. */
+    butin: z.enum(CRANS_DU_BUTIN).optional(),
     /** V4-375 — chaque peuple a sa langue, et l'on ne se comprend pas partout ; absent : tout le monde se comprend. V4-380 : l'histoire ne le lit que pour sa couche des langues. */
     langues: z.enum(CRANS_DE_LANGUES).optional(),
     /** V4-274 — les personnes rencontrées : `figees` (absent), des photographies ; `vivantes`, leur vie avance à chaque saison. L'histoire ne le lit pas. */

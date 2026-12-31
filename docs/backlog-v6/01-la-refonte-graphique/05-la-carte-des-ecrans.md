@@ -9,6 +9,7 @@ Thème : [01-la-refonte-graphique](00-contexte.md) · Index : [BACKLOG_V6.md](..
 - Aligner les trois rails sur un gabarit : ce qui est commun garde sa place et son mot.
 - Fondre « Personnage » et « Édition » en une entrée avec « Modifier ».
 - Donner sa place à la palette de commandes dans le rail.
+- Placer l'onglet Carte du solo tel que V5-12 le laisse : un seul écran, du monde à la pièce, par un fil d'Ariane (l'onglet Plan n'existe plus).
 - Mettre à jour `docs/FLUX.md`.
 
 **Critères d'acceptation**

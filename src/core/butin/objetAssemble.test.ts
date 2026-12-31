@@ -78,7 +78,7 @@ describe("V4-401 — la facture et la matière", () => {
     expect(attaque(lue(l)!.modifiers, "item:autre").value).toBe(0);
     expect(degats(lue(l)!.modifiers).value).toBe(0);
     expect(valeurDe(l, 1500)).toBe(7.5 * valeurDe(ligne("longsword", {}), 1500));
-    expect(nomAssemble("Épée longue", l)).toBe("Épée longue (acier, facture fine)");
+    expect(nomAssemble("Épée longue", l)).toBe("Épée longue d'acier (facture fine)");
   });
 
   it("la capacité est celle de la matière et de la facture ; un reste de bête suit son danger", () => {

@@ -1231,6 +1231,14 @@ export function villeDeLaScene(scene: SceneState): string | null {
   return scene.life && scene.life.locationId === scene.locationId ? (scene.life.settlement.siteId ?? null) : null;
 }
 
+/** La ville où l'on est : celle de la carte, sinon celle de la vie du lieu (monde sans carte). */
+export function villeDIci(scene: SceneState): string | null {
+  const siteId = villeDeLaScene(scene);
+  if (siteId) return siteId;
+  const vie = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
+  return vie ? `ville-${vie.settlement.seed}` : null;
+}
+
 /** V4-196 (G3) — l'horloge compte le temps passé en ville, au même endroit que l'heure (`compterLeTempsEnVille`). */
 function compterLaVille(scene: SceneState, minutes: number): SceneState {
   const apres = villeDeLaScene(scene);

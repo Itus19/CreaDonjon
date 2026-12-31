@@ -56,6 +56,8 @@ export interface MaisonIci {
   ville: SettlementBlockData;
   /** V4-355 — comment ce monde nomme les rangs. */
   rangs?: JeuDeRangs;
+  /** V4-404 — `assembled` : une part de la prime est un objet assemblé. */
+  butin?: "manual" | "assembled";
 }
 
 /** La page de la ville où l'on est ; `null` en route. */
@@ -73,7 +75,7 @@ export async function laMaisonIci(supabase: TypedClient, scene: SceneState, worl
   if (!cityId || !ville || !guilde) return null;
   const [[page], monde] = await Promise.all([listEntitiesByIds(supabase, [cityId]), guildeDuMonde(supabase, worldId)]);
   if (!page || (monde.cran !== null && !maisonPermise(monde.cran))) return null;
-  return { maison: enMaison(cityId, page.name, ville, guilde.force), ville, rangs: monde.rangs };
+  return { maison: enMaison(cityId, page.name, ville, guilde.force), ville, rangs: monde.rangs, butin: monde.butin };
 }
 
 async function villeDIci(supabase: TypedClient, scene: SceneState): Promise<{ cityId: string | null; ville: SettlementBlockData | null }> {
@@ -101,7 +103,7 @@ export async function panneauSansMaison(supabase: TypedClient, scene: SceneState
   if (!cityId || !ville) return null;
   const genre = monde.cran === "mercenary" ? "louage" : monde.cran !== null && maisonPermise(monde.cran) && ville.history_present?.society?.guild_hidden ? "cache" : null;
   const [page] = genre ? await listEntitiesByIds(supabase, [cityId]) : [];
-  return genre && page ? { genre, maison: enMaison(cityId, page.name, ville, FORCE_D_UN_PANNEAU), ville, rangs: monde.rangs } : null;
+  return genre && page ? { genre, maison: enMaison(cityId, page.name, ville, FORCE_D_UN_PANNEAU), ville, rangs: monde.rangs, butin: monde.butin } : null;
 }
 
 export interface QuiLitLeTableau {

@@ -2716,6 +2716,7 @@
       "voletAria": "Volet de consultation",
       "combat": "Combat",
       "combatEnCours": "Combat en cours",
+      "charges": "Mes charges",
       "reputation": "Ta réputation"
     },
     "rappel": {
@@ -2768,19 +2769,99 @@
       "gestes": { "undress": "Te dévêtir", "lighten": "T'alléger", "dress": "Te rhabiller", "cover_head": "Couvrir ta tête", "veil": "Te voiler", "bare_head": "Découvrir ta tête", "sheathe": "Ranger tes armes", "arm": "Reprendre tes armes", "ask": "Demander les coutumes", "accept_rite": "Accepter", "decline_rite": "Décliner" }
     },
     "biens": {
-      "titre": "Ce que tu possèdes",
+      "titre": "À vendre ici",
       "gestes": { "acheter": "Acheter", "vendre": "Vendre", "louer": "Mettre en location", "reprendre": "Reprendre", "monter": "Monter le loyer", "baisser": "Baisser le loyer", "usuel": "Loyer d'usage", "soigner": "Mieux entretenir", "negliger": "Ne plus entretenir", "forgive": "Remettre la dette", "seize": "Saisir les meubles", "evict": "Mettre dehors", "agrandir": "Agrandir", "mesure": "Suivre la pâture", "petits": "Garder les petits", "ceder": "Vendre les petits", "berger": "Payer un berger" }
     },
     "confies": {
-      "titre": "Ce que tu confies",
       "gestes": { "confier": "Confier", "retirer": "Reprendre", "verifier": "Vérifier les livres", "expertiser": "Payer un second regard", "reclamer": "Réclamer ce qui manque", "plaider": "Aller en justice", "tenir": "Consigne : tenir", "etendre": "Consigne : étendre", "epargner": "Consigne : épargner" }
     },
+    "charges": {
+      "titre": "Mes charges",
+      "chargement": "Lecture des comptes…",
+      "erreur": "Tes charges n'ont pas pu être lues. Rouvre le volet pour réessayer.",
+      "vide": "Tu ne tiens plus rien.",
+      "ouvrir": "Ouvrir : {nom}, {ville}",
+      "retour": "Mes charges",
+      "confieA": "Confié à {nom}, avec la consigne {consigne}",
+      "parToi": "Tu t'en occupes",
+      "parPersonne": "Personne ne s'en occupe",
+      "signe": "à voir",
+      "solde": "{perte, select, true {−} other {+}} {montant} la saison",
+      "membres": "{n, plural, one {# membre} other {# membres}}",
+      "compte": "Cette saison, si rien n'arrive",
+      "entre": "Ce qui entre",
+      "sort": "Ce qui sort",
+      "total": "Il reste",
+      "rienNEntre": "Rien n'entre",
+      "rienNeSort": "Rien ne sort",
+      "loin": "Tu n'es pas à {ville} : ses comptes se lisent et ses décisions se prennent sur place.",
+      "sansCompte": "Ses comptes ne se lisent pas pour l'instant.",
+      "du": "Tu dois encore {montant}.",
+      "coffre": "Le coffre contient {montant}.",
+      "decisions": "Tes décisions",
+      "confier": "Qui s'en occupe",
+      "consigne": {
+        "hold": "de tenir",
+        "grow": "d'étendre",
+        "save": "d'épargner"
+      },
+      "caisse": {
+        "purse": "Cela va dans ta bourse.",
+        "coffer": "Cela va au coffre commun, pas dans ta bourse.",
+        "treasury": "Cela va au trésor, pas dans ta bourse."
+      },
+      "genre": {
+        "property": "propriété",
+        "trade": "commerce",
+        "people": "personnes",
+        "company": "compagnie",
+        "body": "corps",
+        "office": "charge publique",
+        "house": "maisonnée"
+      },
+      "aVoir": {
+        "taken": "On se l'est approprié.",
+        "missing": "Il manque de l'argent dans les livres.",
+        "due": "Des frais restent à payer.",
+        "rent_due": "Le loyer n'est pas rentré.",
+        "squatters": "Des gens s'y sont installés.",
+        "claims": "On te réclame quelque chose.",
+        "anger": "La colère monte contre une de tes décisions."
+      },
+      "lignes": {
+        "rent": "Loyers",
+        "yield": "Rapport",
+        "sales": "Ventes",
+        "work": "Ouvrage vendu",
+        "dues": "Cotisations",
+        "wage": "Tes gages",
+        "tax_taken": "Impôt levé",
+        "upkeep": "Entretien",
+        "supplies": "Matière et outils",
+        "wages_paid": "Gages versés",
+        "shares_paid": "Parts versées",
+        "relief": "Secours aux membres",
+        "due_above": "Dû plus haut",
+        "guard": "Garde",
+        "spending": "Dépenses publiques",
+        "gifts": "Présents",
+        "tax": "Impôt",
+        "loss": "Pertes",
+        "beasts": "Bêtes vendues",
+        "milk": "Lait",
+        "wool": "Laine",
+        "eggs": "Œufs",
+        "grazing": "Pacage",
+        "fodder": "Fourrage",
+        "managed": "Part de qui s'en occupe"
+      }
+    },
     "gouverne": {
-      "titre": "Ce que tu gouvernes",
-      "gestes": { "briguer_council": "Le conseil", "briguer_judge": "Juger", "briguer_guard": "La garde", "briguer_collector": "L'impôt", "briguer_fief": "Un fief", "briguer_state": "Le trône", "usurper": "Prendre le trône", "parler": "Parler à la foule", "offrir": "Offrir à boire", "promettre": "Le promettre", "appui": "Demander leur appui", "prendre": "Prendre cette loi", "lever": "Lever cette loi", "ceder": "Céder", "acheter": "Acheter les meneurs", "reprimer": "Envoyer la garde", "quitter": "Rendre la charge", "hand_fair": "Juste", "hand_lenient": "Douce", "hand_harsh": "Dure", "favours_refused": "Refuser", "favours_taken": "Accepter", "local_tax_usual": "À l'usage", "local_tax_low": "Bas", "local_tax_high": "Lourd", "labour_due_usual": "À l'usage", "labour_due_none": "Aucune", "labour_due_heavy": "Lourdes", "guard_usual": "À l'usage", "guard_few": "Petite", "guard_many": "Nombreuse", "tax_usual": "À l'usage", "tax_low": "Bas", "tax_high": "Lourd", "spending_usual": "À l'usage", "spending_spare": "Serrées", "spending_generous": "Larges" }
+      "titre": "Les charges d'ici",
+      "gestes": { "briguer_council": "Le conseil", "briguer_judge": "Juger", "briguer_guard": "La garde", "briguer_collector": "L'impôt", "briguer_fief": "Un fief", "briguer_state": "Le trône", "usurper": "Prendre le trône", "parler": "Parler à la foule", "offrir": "Offrir à boire", "promettre": "Le promettre", "appui": "Demander leur appui", "prendre": "Prendre cette loi", "lever": "Lever cette loi", "ceder": "Céder", "acheter": "Acheter les meneurs", "reprimer": "Envoyer la garde", "quitter": "Rendre la charge", "hand_fair": "Juste", "hand_lenient": "Douce", "hand_harsh": "Dure", "favours_refused": "Refuser", "favours_taken": "Accepter", "local_tax_usual": "À l'usage", "local_tax_low": "Bas", "local_tax_high": "Lourd", "labour_due_usual": "À l'usage", "labour_due_none": "Aucune", "labour_due_heavy": "Lourdes", "guard_usual": "À l'usage", "guard_few": "Petite", "guard_many": "Nombreuse", "tax_usual": "À l'usage", "tax_low": "Bas", "tax_high": "Lourd", "spending_usual": "À l'usage", "spending_spare": "Serrées", "spending_generous": "Larges", "contracts_usual": "À l'usage", "contracts_safe": "Sûrs", "contracts_bold": "Risqués", "split_equal": "Parts égales", "split_leader_double": "Double part pour toi", "split_wages": "À gages", "split_common_chest": "Au coffre commun", "admission_usual": "À l'usage", "admission_open": "Ouverte", "admission_closed": "Fermée", "dues_usual": "À l'usage", "dues_low": "Basses", "dues_high": "Hautes" }
     },
     "gens": {
-      "titre": "Tes gens",
+      "titre": "Embaucher",
       "gestes": { "embaucher": "Embaucher", "renvoyer": "Renvoyer", "accorder": "Accorder", "augmenter": "Mieux payer", "baisser": "Moins payer", "menager": "Ménager", "presser": "Presser" }
     },
     "credit": {
@@ -2995,14 +3076,58 @@
       "rienDeConnu": "Rien de connu sur la carte",
       "rienDeConnuDetail": "La carte se dévoile au fil des villes découvertes.",
       "legende": "Ce que ton personnage connaît du monde : les villes découvertes et le pays alentour.",
-      "selecteur": "Choisir la vue",
-      "ville": "Ville",
-      "monde": "Monde",
       "planTitre": "Plan de {nom}",
       "ici": "ici",
       "echelle": "100 m",
       "aucunLieu": "Tu ne connais encore aucun lieu de cette ville.",
-      "legendeVille": "Ce que ton personnage connaît de la ville : la muraille, la place, les lieux découverts, les rues devant eux et celles déjà parcourues. La rue où tu te tiens est surlignée."
+      "legendeVille": "Ce que ton personnage connaît de la ville : la muraille, la place, les lieux découverts, les rues devant eux et celles déjà parcourues. La rue où tu te tiens est surlignée.",
+      "fil": "Où regarde la carte",
+      "ouJeSuis": "Où je suis",
+      "alentours": "Les alentours",
+      "sansCarteDetail": "Le monde de cette partie n'a pas de carte, et ton personnage n'est pas encore dans un lieu.",
+      "paliersVide": "Rien à montrer ici",
+      "piece": {
+        "piece": "La pièce",
+        "principale": "Espace principal",
+        "rue": "Dans la rue",
+        "route": "Sur la route"
+      },
+      "lieu": {
+        "pieces": "Pièces connues : {nom}",
+        "aucunePiece": "Tu ne connais encore aucune pièce de ce lieu.",
+        "phrase": "Je vais ici : {nom}.",
+        "legende": "Les pièces que ton personnage connaît. Touche celle où tu veux aller : la phrase s'écrit, à toi de la jouer.",
+        "legendeAilleurs": "Les pièces que ton personnage connaît de ce lieu."
+      },
+      "contree": {
+        "titre": "Contrée : {nom}",
+        "ouvrir": "Ouvrir {nom}",
+        "ici": "Ton personnage est ici",
+        "echelle": "10 km",
+        "rienDeConnu": "Ton personnage n'a encore rien parcouru de ce pays.",
+        "legende": "Ce que ton personnage connaît du pays, à 3 km des chemins parcourus. Une case fait un kilomètre ; approche un point pour lire son nom. Touche une ville ou un village découvert pour l'ouvrir.",
+        "habitat": {
+          "village": "{nom}, village ({metier})",
+          "hameau": "{nom}, hameau ({metier})"
+        },
+        "metier": {
+          "labour": "labour",
+          "elevage": "élevage",
+          "peche": "pêche",
+          "mine": "mine",
+          "bois": "bois",
+          "carriere": "carrière"
+        },
+        "lieu": "{nom} ({genre})",
+        "genre": {
+          "relais": "relais",
+          "aventure": "lieu d'aventure",
+          "camp": "camp",
+          "source": "source de magie",
+          "terre_perdue": "terre perdue",
+          "lieu": "lieu"
+        }
+      }
     },
     "plan": {
       "titre": "Plan de la pièce",
@@ -3035,7 +3160,6 @@
       "regles": "Règles",
       "changements": "Changements",
       "carte": "Carte",
-      "plan": "Plan",
       "notes": "Notes",
       "combat": "Combat",
       "reputation": "Ta réputation"
@@ -6783,6 +6907,13 @@
         "scarcity": "Selon la rareté",
         "scarcityAide": "Chaque ville paie cher ce qui y manque et peu ce qui y abonde ; une guerre ou une route coupée se voit sur les étals."
       },
+      "butin": {
+        "titre": "Les armes et les armures",
+        "manual": "Celles des règles",
+        "manualAide": "Une épée longue est la même partout ; les objets magiques sont ceux des fiches.",
+        "assembled": "Assemblées",
+        "assembledAide": "Chaque arme et chaque armure a sa matière, sa facture et parfois sa magie, selon qui la porte et la ville où elle est née. Les objets déjà trouvés ne changent pas."
+      },
       "guilde": {
         "titre": "La guilde d'aventure",
         "none": "Aucune",
@@ -7106,6 +7237,105 @@
     "aAcheter": "À acheter avec les matières",
     "uneAutreArme": "Une autre arme…",
     "uneAutreArmure": "Une autre armure…",
-    "choisisLaBase": "choisis l'arme ou l'armure sur laquelle la poser"
+    "choisisLaBase": "choisis l'arme ou l'armure sur laquelle la poser",
+    "matiere": "Matière",
+    "traits": "Traits voulus",
+    "traitsMax": "{max, plural, one {# trait au plus} other {# traits au plus}}, dans l'ordre où tu y tiens : la facture dit combien l'objet en porte.",
+    "risque": "Métier {metier} : l'ouvrage rate si le dé fait {de} ou moins le dernier jour.",
+    "sansRisque": "Métier {metier} : l'ouvrage ne peut pas rater.",
+    "commandes": "Commander à un atelier",
+    "commandePrete": "Prête, à venir chercher",
+    "commandeAilleurs": "Prête à {ville}",
+    "commandeAilleursSansNom": "Prête, dans une autre ville",
+    "commandeAttente": "{jours, plural, one {Prête dans # jour} other {Prête dans # jours}}",
+    "retirer": "Aller chercher",
+    "commanderQuoi": "Quel objet ?",
+    "devisEnCours": "Demande du devis…",
+    "aucunAtelier": "Aucun atelier ici.",
+    "factureDeLAtelier": "L'atelier d'ici promet : {facture}. Payé d'avance.",
+    "colMatiere": "Matière",
+    "colPrix": "Prix",
+    "colDelai": "Délai",
+    "delai": "{jours, plural, one {# jour} other {# jours}}",
+    "commander": "Commander",
+    "traitsDeLAtelier": "{max, plural, =0 {Cet atelier ne pose aucun trait de facture.} one {Cet atelier pose # trait au plus.} other {Cet atelier pose # traits au plus.}}"
+  },
+  "butin": {
+    "rarete": {
+      "ordinary": "ordinaire",
+      "common": "commun",
+      "uncommon": "peu commun",
+      "rare": "rare",
+      "very_rare": "très rare",
+      "legendary": "légendaire"
+    },
+    "auMoins": "au moins {rarete}",
+    "aReconnaitre": "à reconnaître",
+    "liens": "{n, plural, one {Harmonisation} other {Harmonisation : # liens}}",
+    "harmonise": "harmonisé",
+    "eveille": "éveillé",
+    "peutEtre": "Quelque chose reste à reconnaître",
+    "portee": "Porté",
+    "ouvrir": "Voir la carte de {nom}",
+    "fiche": "D'où vient chaque chiffre",
+    "carte": "Revenir à la carte",
+    "regle": "Voir la fiche de règle : {nom}",
+    "fermer": "Fermer",
+    "force": "Force {n}",
+    "tuAs": "(tu as {n})",
+    "discretion": "désavantage en Discrétion",
+    "provenance": "{ville}, an {annee}",
+    "provenanceSansAnnee": "{ville}",
+    "provenanceSansVille": "an {annee}",
+    "strate": {
+      "base": "Base",
+      "matiere": "Matière",
+      "facture": "Facture",
+      "proprietes": "Propriétés",
+      "prerequis": "Prérequis",
+      "capacite": "Capacité",
+      "provenance": "Provenance",
+      "valeur": "Valeur"
+    },
+    "employee": "{n} sur {total}",
+    "employeeAuMoins": "au moins {n} sur {total}",
+    "plusEveils": "{n, plural, one {plus un éveil} other {plus # éveils}}",
+    "eveil": "Éveil",
+    "accord": "s'accorde avec {elements}",
+    "rien": "Aucune",
+    "faits": {
+      "fragile": "se brise sur un 1",
+      "unbreakable": "ne se brise pas",
+      "light": "ni Force minimale ni gêne en Discrétion",
+      "rusts": "rouille"
+    },
+    "element": {
+      "fire": "le Feu",
+      "water": "l'Eau",
+      "air": "l'Air",
+      "earth": "la Terre",
+      "light": "la Lumière",
+      "shadow": "l'Ombre",
+      "life": "la Vie",
+      "mind": "l'Esprit",
+      "space": "l'Espace",
+      "time": "le Temps"
+    },
+    "intention": {
+      "harm": "Blesser",
+      "heal": "Soigner",
+      "protect": "Protéger",
+      "hinder": "Entraver",
+      "move": "Déplacer",
+      "perceive": "Percevoir",
+      "deceive": "Tromper",
+      "compel": "Contraindre",
+      "transform": "Transformer",
+      "create": "Créer",
+      "undo": "Défaire",
+      "strengthen": "Renforcer"
+    },
+    "points": "{n, plural, one {# point} other {# points}}",
+    "rend": "{n, plural, one {rend # point} other {rend # points}}"
   }
 }

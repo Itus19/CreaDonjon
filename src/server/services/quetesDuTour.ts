@@ -14,6 +14,10 @@ import { aQuiParle, aUnPanneau, chercheSousLeManteau, confierait, demandeDuTrava
 import { ecouteDe, peutLuiParler, saisitSesParoles, type Ecoute } from "@/src/core/rules/barriereDeLaLangue";
 import { pageDesLangues } from "@/src/core/rules/langues";
 import type { SceneState } from "@/src/core/rules/scene";
+import type { ObjetFait } from "@/src/core/butin/recette";
+import { provenanceDeLaVille } from "@/src/core/butin/provenance";
+import { recompenseEnObjet } from "@/src/core/butin/sources";
+import { nomAssemble } from "@/src/i18n/butinFr";
 import { COIN_VALUE_CP } from "@/src/core/rules/currency";
 import { auRegistre, type ChangementDePlaque } from "@/src/core/rules/registreDeGuilde";
 import { avisDuComptoir, estUnRefus, PART_DE_LA_CAUTION, RANGS, type AvisDuComptoir, type JeuDeRangs, type Rang } from "@/src/core/rules/rangs";
@@ -515,7 +519,15 @@ async function lireUneAnnonce(supabase: TypedClient, p: ParamsQuetesDuTour, t: T
 const INSCRIPTION_CP = 7 * SERVICES_SRD.trainDeVieCp.modeste;
 const guilde = (texte: string) => dire({ sorte: "guilde", texte });
 const rangEnMots = (rang: Rang, rangs?: JeuDeRangs) => nomDuRang(RANGS[rang]!.cle, rangs);
-const primeEnMots = (a: Affiche) => (a.primeCp > 0 ? formatCpFr(a.primeCp) : GUILDE_FR.sansPrime);
+/** V4-404 : ce qu'une affiche promet, en pièces et, au réglage `assembled` du monde, un objet pris sur la prime. Aucune lecture. */
+function promesseDe(a: Affiche, ici: MaisonIci): { primePo: number; objet?: { name: string; rule: string; made: ObjetFait }; enMots: string } {
+  const primePo = Math.floor(a.primeCp / COIN_VALUE_CP.gp);
+  const r = ici.butin === "assembled" ? recompenseEnObjet({ rang: a.rang, primePo, provenance: provenanceDeLaVille(ici.ville), graine: deriveSeed(ici.ville.seed, "affiche", a.source) }) : null;
+  if (!r) return { primePo, enMots: a.primeCp > 0 ? formatCpFr(a.primeCp) : GUILDE_FR.sansPrime };
+  const { base, made } = r.objet;
+  const name = nomAssemble(base.nom, { made }).slice(0, 80);
+  return { primePo: r.restePo, objet: { name, rule: base.key, made }, enMots: `${formatCpFr(r.restePo * COIN_VALUE_CP.gp)} et ${name[0]!.toLocaleLowerCase("fr")}${name.slice(1)}` };
+}
 
 /** Coût : la ville, le journal des quêtes et le sac ; un événement. */
 async function sInscrire(supabase: TypedClient, p: ParamsQuetesDuTour, scene: SceneState): Promise<Dit> {
@@ -562,7 +574,7 @@ async function lireLeTableauDeLaGuilde(supabase: TypedClient, p: ParamsQuetesDuT
   const visee = nommee === null ? null : affiches[nommee]!;
   const prenables = affiches.filter((a) => !estUnRefus(avisDe(a)));
   const lues = [...prenables, ...affiches.filter((a) => !prenables.includes(a))].slice(0, AFFICHES_LUES);
-  const liste = guilde(GUILDE_FR.tableau(lieu, lues.map((a) => GUILDE_FR.ligne({ rang: rangDe(a.rang), titre: a.quete.title, prime: primeEnMots(a), reste: a.echeance - jour }))));
+  const liste = guilde(GUILDE_FR.tableau(lieu, lues.map((a) => GUILDE_FR.ligne({ rang: rangDe(a.rang), titre: a.quete.title, prime: promesseDe(a, ici).enMots, reste: a.echeance - jour }))));
   // Qui nomme une affiche a déjà lu les autres.
   const avant = visee ? [] : [liste];
   const rien = (fait: string) => ({ fait, posee: false, repond: visee !== null, ...(avant.length > 0 && fait !== liste ? { avant } : {}) });
@@ -575,7 +587,7 @@ async function lireLeTableauDeLaGuilde(supabase: TypedClient, p: ParamsQuetesDuT
       affiches: lues.map((a) => {
         const avis = avisDe(a);
         const prenable = inscrit && !estUnRefus(avis);
-        return { rang: rangDe(a.rang), titre: a.quete.title, prime: primeEnMots(a), reste: GUILDE_FR.reste(a.echeance - jour), fait: a.fait, phrase: prenable ? GUILDE_FR[lieu === "cache" ? "decrocherEnCachette" : "decrocher"](a.quete.title) : null, refus: inscrit && !prenable ? avisEnMots(avis) : null };
+        return { rang: rangDe(a.rang), titre: a.quete.title, prime: promesseDe(a, ici).enMots, reste: GUILDE_FR.reste(a.echeance - jour), fait: a.fait, phrase: prenable ? GUILDE_FR[lieu === "cache" ? "decrocherEnCachette" : "decrocher"](a.quete.title) : null, refus: inscrit && !prenable ? avisEnMots(avis) : null };
       }),
       note: sansPlaque,
     };
@@ -599,10 +611,12 @@ async function lireLeTableauDeLaGuilde(supabase: TypedClient, p: ParamsQuetesDuT
   const epreuve = tientUnRegistre && registre.epreuveOuverte !== null && RANGS[registre.epreuveOuverte]!.epreuve === "observed" && choisie.rang >= registre.epreuveOuverte;
   const observe = epreuve ? givenName(new SeededRng(deriveSeed(maison.population, "observe", maison.cityId, title)), langueDuLieu(t.scene)) : null;
   if (observe) avant.push(guilde(COMPAGNIES_FR.observe(observe)));
+  const promesse = promesseDe(choisie, ici);
   const offre: OffreAffichee = {
     guilde: { ...(observe ? { observer: observe } : {}), rank: choisie.rang, deposit_cp: caution, house: maison.cityId, until: choisie.echeance, ...(choisie.confie ? { entrusts: choisie.confie } : {}), ...(tientUnRegistre ? {} : { unregistered: true as const }) },
-    primePo: Math.floor(choisie.primeCp / COIN_VALUE_CP.gp),
-    surLaCarte: GUILDE_FR.surLaCarte({ prime: primeEnMots(choisie), rang: rangDe(choisie.rang), caution: caution > 0 ? formatCpFr(caution) : null, reste: choisie.echeance - jour }),
+    primePo: promesse.primePo,
+    ...(promesse.objet ? { objet: promesse.objet } : {}),
+    surLaCarte: GUILDE_FR.surLaCarte({ prime: promesse.enMots, rang: rangDe(choisie.rang), caution: caution > 0 ? formatCpFr(caution) : null, reste: choisie.echeance - jour }),
   };
   const lue = t.quetes.find((q) => q.titre === title);
   const res = await poser(supabase, p, lue ? { kind: "existante", blockId: lue.bloc.id, affichee: true } : { kind: "annonce", quete: choisie.quete }, undefined, offre);

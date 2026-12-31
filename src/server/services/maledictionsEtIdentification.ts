@@ -4,7 +4,8 @@ import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { zInventoryBlockData, type InventoryBlockData, type InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { zItemPropertiesBlockData } from "@/src/core/schemas/rule-blocks/blocks";
-import { cleMagique, estNonIdentifie, identifier, inventaireVuParLeJoueur, gardeLesInconnus, lireSecret, maledictionReveleePar, potionInconnueVue, remettreLesSecrets, reunirLeSecret, separerLeSecret, type MoyenDIdentifier, type NatureDeLObjet } from "@/src/core/rules/identification";
+import { nomAssemble } from "@/src/i18n/butinFr";
+import { aReconnaitre, cleMagique, estNonIdentifie, identifier, inventaireVuParLeJoueur, gardeLesInconnus, lireSecret, maledictionReveleePar, potionInconnueVue, remettreLesSecrets, reunirLeSecret, separerLeSecret, type MoyenDIdentifier, type NatureDeLObjet } from "@/src/core/rules/identification";
 import { deleteItemSecrets, listItemSecrets, revealInventoryItem, upsertItemSecret } from "@/src/server/repos/inventoryItemSecrets";
 import { zInventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { apresUnReposLong, declencherLaMalediction, faitDeMalediction, liensALiberer, maledictionDeLaLigne, poserUneMalediction, refusDOter, refusDeRompreLeLien, refusDeSeSeparer, type MaledictionPosee } from "@/src/core/rules/maledictions";
@@ -175,9 +176,11 @@ export async function faitDeLaRevelation(supabase: TypedClient, p: { worldId: st
   const cle = cleMagique(p.item);
   const rulesetId = cle ? await getWorldDefaultRulesetId(supabase, p.worldId) : null;
   const nature = cle && rulesetId ? (await naturesDesObjets(supabase, rulesetId, [cle], p.locale ?? "fr")).get(cle) : undefined;
+  // V4-404 : un objet assemblé se dit par sa base et sa recette, la même clé que sa fiche ordinaire.
+  const assemble = !nature && cle && rulesetId && p.item.made ? nomAssemble((await resolveRuleNames(supabase, rulesetId, p.locale ?? "fr", [cle])).get(cle) ?? cle, p.item) : undefined;
   const malediction = cle ? maledictionReveleePar(cle, p.moyen) : false;
   const comment = p.moyen === "short_rest" ? "Après une heure passée à l'étudier" : p.moyen === "identify" ? "Le sort Identification le révèle" : p.moyen === "taste" ? "Une gorgée suffit" : "En s'en servant, on le reconnaît";
-  return { fait: `${comment} : c'est ${nature?.nom ?? (p.item.artefact ? "un objet ordinaire, sans aucune magie" : "un objet magique")}.${malediction ? " Une malédiction y est attachée." : ""}`, malediction };
+  return { fait: `${comment} : c'est ${nature?.nom ?? assemble ?? (p.item.artefact ? "un objet ordinaire, sans aucune magie" : "un objet magique")}.${malediction ? " Une malédiction y est attachée." : ""}`, malediction };
 }
 
 /** Les malédictions d'objet que porte la fiche, toutes campagnes. */
@@ -259,9 +262,10 @@ export async function identifierLaLigne(
   if (!estNonIdentifie(ligne)) return { ok: false, error: "deja_connu" };
   const natures = await naturesDuSac(supabase, p.worldId, p.data, p.locale ?? "fr");
   const cle = cleMagique(ligne);
-  if (cle && natures.has(cle)) {
+  if ((cle && natures.has(cle)) || aReconnaitre(ligne.made)) {
     const r = identifier(ligne, p.moyen, natures);
     if (!r.ok) return { ok: false, error: r.raison };
+    if (ligne.made) r.fait = (await faitDeLaRevelation(supabase, { worldId: p.worldId, item: r.item, moyen: p.moyen, ...(p.locale ? { locale: p.locale } : {}) })).fait;
     return { ok: true, kind: "a_ecrire", data: { ...p.data, items: p.data.items.map((i) => (i.id === p.itemId ? r.item : i)) }, fait: r.fait, malediction: r.malediction };
   }
   // Rangée à part : on ne voit que l'apparence ; seule une fiole se goûte.

@@ -485,7 +485,7 @@ export default function ActionsTab({
         // personnage ; `ItemCard` ne sait qu'afficher la pastille et son
         // explication, au meme titre que les proprietes de l'arme.
         const masteryKey =
-          ref?.kind === "rule" && weapon?.masteryKey && masteredWeaponKeys.has(ref.key) ? weapon.masteryKey : null;
+          ref?.kind === "rule" && weapon?.masteryKey && (weapon.masteryFree || masteredWeaponKeys.has(ref.key)) ? weapon.masteryKey : null;
         // V3.1-106 : l'outil de dés s'ouvre pré-rempli avec cette arme (nom, touche, formule de dégâts).
         const chip = ref ? itemChips.get(refIdentity(ref)) : undefined;
         // V4-137 : l'arme liée par le pacte porte la propriété `pact` et son type, comme le serveur la lit (même fonction).
