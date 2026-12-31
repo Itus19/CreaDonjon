@@ -112,6 +112,8 @@ export interface PresentDeVille {
   ombre: { graft?: number; raided?: string[] } | null;
   /** V4-344 — le réglage `savoirs` vit dans ce monde. */
   savoirsVivants: boolean;
+  /** V4-346 — le réglage `parole` vit dans ce monde. */
+  paroleVivante: boolean;
   /** V4-217 — les parts de ceux qui consomment et des commerces du vice (0 à 0,4), et le statut légal de chaque commerce de l'ombre (`COMMERCES_DE_L_OMBRE`) ; `null` pour une histoire plus ancienne. */
   vice: { consommateurs: number; poids: number; statuts: readonly number[] } | null;
 }
@@ -302,6 +304,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     travail: travailDuResume(present.labour, siteId),
     ombre: present.shadow === 1 ? ombreDuResume(present.shadows ?? [], siteId, maitre) : null,
     savoirsVivants: present.knowledge === 1,
+    paroleVivante: present.speech === 1,
     vice: present.vice ? viceDe(present.vice, siteId, maitre) : null,
   };
 }
@@ -443,6 +446,7 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.travail ? { labour: present.travail } : {}),
     ...(present.ombre ? { shadow: present.ombre } : {}),
     ...(present.savoirsVivants ? { knowledge: 1 as const } : {}),
+    ...(present.paroleVivante ? { speech: 1 as const } : {}),
     ...(present.vice ? { vice: { users: present.vice.consommateurs, weight: present.vice.poids, laws: [...present.vice.statuts] } } : {}),
   };
 }

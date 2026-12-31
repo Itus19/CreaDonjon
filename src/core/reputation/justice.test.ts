@@ -3,8 +3,8 @@ import type { LoiDeLaVille } from "../worldgen/loi";
 import { affaireDeContrebande, avancerLAffaire, chanceDeLaGarde, demandeLaLoi, fugitifReconnu, joursDeCachot, phraseDeLAffaire, phraseDeLExigence, quitterLaVille, repondreALaGarde, reponseALaGarde, retenirLAffaire, saisitLaContrebande, sansLAffaire, suiteDeLaLoi, zAffaire, type Affaire } from "./justice";
 
 const LOI: LoiDeLaVille = {
-  peines: { murder: "death", assault: "fine", theft: "jail", fraud: "fine", smuggling: "fine", sacrilege: "banishment", public_magic: "tolerated", jailbreak: "jail", forbidden_union: "tolerated", indecency: "tolerated", perjury: "tolerated", forbidden_fare: "tolerated", outrage_to_dead: "tolerated", breach_of_hospitality: "tolerated", desertion: "tolerated" },
-  amendesCp: { murder: 20_000, assault: 500, theft: 1_000, fraud: 1_000, smuggling: 1_500, sacrilege: 1_500, public_magic: 500, jailbreak: 2_500, forbidden_union: 1_000, indecency: 500, perjury: 2_000, forbidden_fare: 300, outrage_to_dead: 1_500, breach_of_hospitality: 2_500, desertion: 3_000 },
+  peines: { murder: "death", assault: "fine", theft: "jail", fraud: "fine", smuggling: "fine", sacrilege: "banishment", public_magic: "tolerated", jailbreak: "jail", forbidden_union: "tolerated", indecency: "tolerated", perjury: "tolerated", forbidden_fare: "tolerated", outrage_to_dead: "tolerated", breach_of_hospitality: "tolerated", desertion: "tolerated", sedition: "tolerated" },
+  amendesCp: { murder: 20_000, assault: 500, theft: 1_000, fraud: 1_000, smuggling: 1_500, sacrilege: 1_500, public_magic: 500, jailbreak: 2_500, forbidden_union: 1_000, indecency: 500, perjury: 2_000, forbidden_fare: 300, outrage_to_dead: 1_500, breach_of_hospitality: 2_500, desertion: 3_000, sedition: 2_000 },
   zele: 0.6,
   corruption: 0.3,
   privilege: "none",
