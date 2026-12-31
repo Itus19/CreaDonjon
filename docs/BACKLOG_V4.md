@@ -399,7 +399,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-379](backlog-v4/14-la-simulation-eprouvee/379-l-interprete-est-une-personne.md) | ☑ | Opus | sans | L'interprète est une personne, et un compagnon traduit (lignes directrices : Fable) |
 | [V4-380](backlog-v4/14-la-simulation-eprouvee/380-la-couche-langues-de-l-histoire.md) | ☑ | Opus | sans | La couche « langues » de l'histoire : locuteurs, force d'une langue, bascule d'une ville (lignes directrices : Fable) |
 | [V4-381](backlog-v4/14-la-simulation-eprouvee/381-naissance-et-mort-des-langues.md) | ☑ | Opus | sans | Naissance et mort des langues : langues filles, parlers de port, langues mortes (lignes directrices : Fable) |
-| [V4-382](backlog-v4/14-la-simulation-eprouvee/382-les-langues-au-wiki.md) | ☐ | Sonnet | sans | Les langues au wiki : une page par langue, sa force, sa parenté, son histoire (lignes directrices : Fable) |
+| [V4-382](backlog-v4/14-la-simulation-eprouvee/382-les-langues-au-wiki.md) | ☑ | Sonnet | sans | Les langues au wiki : une page par langue, sa force, sa parenté, son histoire (lignes directrices : Fable) |
 | [V4-383](backlog-v4/14-la-simulation-eprouvee/383-lire-inscriptions-langues-mortes-et-secretes.md) | ☑ | Opus | sans | Lire : les inscriptions, les langues mortes et les langues secrètes (lignes directrices : Fable) |
 | [V4-384](backlog-v4/14-la-simulation-eprouvee/384-les-dogmes-et-les-dieux-des-fois.md) | ☑ | Opus | sans | Les dogmes, les rites et les dieux des fois, déduits de l'histoire et montrés dès la création |
 | [V4-385](backlog-v4/14-la-simulation-eprouvee/385-le-troupeau-vit.md) | ☐ | Opus | sans | Le troupeau vit : naissances par saison, fourrage, hiver, pertes (lignes directrices : Fable) | V4-294 |

@@ -27,6 +27,8 @@ import { origineDeLaTrace, TRACES } from "@/src/core/worldgen/reponses";
 import { formesMarquees, marqueEnMots, motDeLaViolence, nomCourtDeLaForme, violenceDeLaVille } from "@/src/core/worldgen/violenceEnVille";
 import { classesEnMots, nomDeLInstitution, origineDeLInstitution } from "@/src/core/worldgen/societeEnVille";
 import { direLeCorpsPresent, direLePactePresent } from "@/src/core/worldgen/diplomatieEnVille";
+import { languesDeLaVille } from "@/src/core/worldgen/history/pageDUneLangue";
+import { langueIciFr, titreDeLaLangue } from "@/src/i18n/languesFr";
 import { servitudeEnMots } from "@/src/core/worldgen/servitudeEnVille";
 import { loiDeLaVille, nomDuDelit, peineEnMots, peinesGroupees, phraseDeLaGarde } from "@/src/core/worldgen/loi";
 import { phraseDeLEdit } from "@/src/core/economie/politiques";
@@ -101,14 +103,16 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
   const vivantes = coutumesVivantes(data);
   const valeurs = vivantes ? traitsDesValeurs(data.history_present?.values ?? []) : [];
   const portraits = vivantes ? portraitsDe(data) : [];
-  const vecu = vivantes
+  // V4-382 : ce qu'on y parle, là où les langues comptent ; tout, puisque ce bloc est au MJ.
+  const parlers = data.history_present?.languages ? languesDeLaVille(data.history_present.languages).map(({ langue, ici }) => `${titreDeLaLangue(langue)} : ${langueIciFr(ici)}`) : [];
+  const vecu = [...(parlers.length > 0 ? [{ libelle: t("langues"), textes: parlers }] : []), ...(vivantes
     ? [
         { libelle: t("portrait"), textes: portraits.length > 0 ? [`Une ville ${portraits.map((p) => PORTRAIT_FR[p]).join(", ")}.`] : [] },
         { libelle: t("tenue"), textes: [phraseDeLaTenueDIci(tenueDeLaVille(data), true)] },
         { libelle: t("fetes"), textes: phrasesDesFetesUneAUne(fetesDeLAnnee(data)) },
         { libelle: t("singularite"), textes: phrasesDeLaSingularite(singulariteDeLaVille(data)) },
       ].filter((x) => x.textes.length > 0)
-    : [];
+    : [])];
   const violence = violenceDeLaVille(data, null, loi);
   const commerce = politiquesDeLaVille(data);
   const fois = data.history_present?.faiths ?? [];

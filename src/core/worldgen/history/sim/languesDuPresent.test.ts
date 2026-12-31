@@ -34,6 +34,12 @@ describe("les langues au présent", () => {
       expect(languages!.strength).toHaveLength(world.cultures.length);
       const villes = languages!.towns!.flatMap(([, ids]) => ids);
       expect(new Set(villes).size).toBe(villes.length);
+      // V4-382 : la part de chaque langue, ville par ville, et la première est la plus parlée.
+      for (const p of pages) {
+        expect(p.shares).toHaveLength(1 + (p.others?.length ?? 0));
+        expect(p.shares![0]).toBe(Math.max(...p.shares!));
+        expect(Math.abs(p.shares!.reduce((x, y) => x + y, 0) - 10)).toBeLessThanOrEqual(2);
+      }
       for (const [langues, ids] of languages!.towns!) for (const id of ids.slice(0, 2)) expect(presentDe(id, avec, "")!.parlers!.people.key).toBe(languages!.peoples[langues[0]!]![0]);
     }
   });

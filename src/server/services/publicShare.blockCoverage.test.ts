@@ -140,6 +140,8 @@ const SELF_CONTAINED: readonly BlockType[] = [
   // un lien de partage nommerait un lieu que la visibilité de sa propre page cache.
   "species",
   "place_finds",
+  // language (V4-382) : les villes où le personnage a entendu une langue, par identifiant. Écarté de même.
+  "language",
   // known_prices (V4-86) : denrées, niveaux, prix et dates que le personnage a
   // appris. Aucun identifiant d'entité ni secret du monde : la visibilité du bloc suffit.
   "known_prices",

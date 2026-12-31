@@ -32,13 +32,15 @@ export function parlersDeLaVilleSelonLesRegles(v: VilleDesRegles): ParlersDeVill
   // À égalité, le commun : c'est la langue de tout le monde.
   const [premier, ...autres] = [...parts.values()].sort((a, b) => b.part - a.part || Number(b.parler.key === LE_COMMUN.key) - Number(a.parler.key === LE_COMMUN.key) || (a.parler.key < b.parler.key ? -1 : 1));
   const people = premier?.parler ?? LE_COMMUN;
-  const others = autres.filter((x) => x.parler.key !== LE_COMMUN.key && (100 * x.part) / total >= PART_VISIBLE).map((x) => x.parler);
+  const others = autres.filter((x) => x.parler.key !== LE_COMMUN.key && (100 * x.part) / total >= PART_VISIBLE).slice(0, 6);
+  const dixiemes = (part: number) => Math.round((10 * part) / total);
   return {
     rules: 1,
     people,
+    ...(premier && total > 0 ? { shares: [premier, ...others].map((x) => dixiemes(x.part)) } : {}),
     trade: LE_COMMUN,
     court: LE_COMMUN,
-    ...(others.length > 0 ? { others: others.slice(0, 6) } : {}),
+    ...(others.length > 0 ? { others: others.map((x) => x.parler) } : {}),
     ...(people.key !== LE_COMMUN.key && v.population < AMES_D_UN_HAMEAU && !v.route ? { isolated: 1 as const } : {}),
   };
 }

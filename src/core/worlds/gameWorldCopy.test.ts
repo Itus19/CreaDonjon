@@ -50,12 +50,12 @@ describe("la copie du monde d'une partie (V3.2-89, ADR 0126)", () => {
     expect(gameWorldCopy(avec, { name: "Ma partie", leaveOut: [] }).blocks.map((b) => b.ref)).toEqual(["b-pj", "b-pnj", "b-ville"]);
   });
 
-  it("laisse les trouvailles et les pages d'espèces du personnage de la partie source (V4-76)", () => {
+  it("laisse les trouvailles et les pages d'espèces et de langues du personnage de la partie source (V4-76, V4-382)", () => {
     const bloc = (ref: string, entityRef: string, blockType: string) => ({ ...monde.blocks[2], ref, entityRef, blockType }) as WorldExport["blocks"][number];
     const avec: WorldExport = {
       ...monde,
-      entities: [...monde.entities, { ref: "myrtille", entityKind: "item", name: "Myrtille", aliases: [], currentRevisionNumber: null }],
-      blocks: [...monde.blocks, bloc("b-espece", "myrtille", "species"), bloc("b-trouvailles", "ville", "place_finds")],
+      entities: [...monde.entities, { ref: "myrtille", entityKind: "item", name: "Myrtille", aliases: [], currentRevisionNumber: null }, { ref: "vrien", entityKind: "other", name: "Langue des Vriens", aliases: [], currentRevisionNumber: null }],
+      blocks: [...monde.blocks, bloc("b-espece", "myrtille", "species"), bloc("b-trouvailles", "ville", "place_finds"), bloc("b-langue", "vrien", "language")],
     };
     const copie = gameWorldCopy(avec, { name: "Ma partie", leaveOut: [] });
     expect(copie.entities.map((e) => e.ref)).toEqual(["pj", "pnj", "ville"]);

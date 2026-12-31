@@ -1,4 +1,4 @@
-import { estUneLangueNee, type Comprehension, type Parler } from "@/src/core/worldgen/parlers";
+import { estUneLangueNee, type Comprehension, type ForceDeLangue, type Parler } from "@/src/core/worldgen/parlers";
 import type { DangerMarque } from "@/src/core/rules/languesSecretes";
 import { estUneLangueDesRegles, langueDesRegles } from "@/src/core/rules/languesDesRegles";
 import { deNom } from "@/src/core/worldgen/history/lieuxAventure";
@@ -67,6 +67,49 @@ export const phraseDeLaNaissance = (e: { language: Pick<Parler, "key" | "name">;
 /** V4-381 — une langue meurt : personne ne la parle plus à la maison. */
 export const phraseDeLaMort = (e: { language: Pick<Parler, "key" | "name">; to: Pick<Parler, "key" | "name"> | null }, ville: string): string =>
   `Plus aucune ville ne parle ${laLangue(e.language)}. ${e.to ? `Elle vivait encore à ${ville}, où l'on parle désormais surtout ${laLangue(e.to)}.` : `Elle s'est éteinte avec ${ville}.`} Il en reste ce que les livres en gardent.`;
+
+/** L'inverse : la frise garde la phrase, pas les clés. `null` : ce n'est pas elle, ou l'une des langues n'est plus au monde. */
+export function lireLeChangementDeLangue(phrase: string, langues: readonly Parler[]): { from: Parler; to: Parler; reason: RaisonDeLangue } | null {
+  const m = /^On y parlait surtout (.+) ; on y parle désormais surtout (.+?)\. (.+)$/.exec(phrase);
+  if (!m) return null;
+  const from = langues.find((l) => laLangue(l) === m[1]);
+  const to = langues.find((l) => laLangue(l) === m[2]);
+  const reason = (Object.keys(RAISON_FR) as RaisonDeLangue[]).find((r) => RAISON_FR[r] === m[3]);
+  return from && to && reason ? { from, to, reason } : null;
+}
+
+// ——— Au wiki (V4-382) ————————————————————————————————————————————————————————
+
+/** Le titre de sa page : « Langue des Vriens », « Nain (langue) ». */
+export const titreDeLaLangue = (l: Pick<Parler, "key" | "name">): string => (estUneLangueDesRegles(l.key) ? (/langue|argot/i.test(l.name) ? l.name : `${l.name} (langue)`) : estUneLangueNee(l.key) ? `Langue ${l.name}` : `Langue du peuple ${deNom(l.name)}`);
+
+export const FORCE_FR: Readonly<Record<ForceDeLangue, string>> = {
+  dominant: "Elle gagne du terrain",
+  established: "Elle tient sa place",
+  receding: "Elle recule",
+  dead: "Langue morte : plus aucune ville ne la parle",
+};
+const NOMBRES = ["", "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf"];
+/** Une part en dixièmes, en mots ; `null` : on ne sait pas. */
+export const partFr = (part: number | null): string | null => (part === null ? null : part >= 10 ? "presque tout le monde" : part <= 0 ? "quelques familles" : `${NOMBRES[part]} personne${part > 1 ? "s" : ""} sur dix`);
+const ROLE_FR = { trade: "langue du commerce", court: "langue du trône", cult: "langue du culte" } as const;
+/** « première langue, sept personnes sur dix, langue du commerce ». */
+export function langueIciFr(ici: { part: number | null; premiere: boolean; roles: readonly (keyof typeof ROLE_FR)[] } | null): string {
+  if (!ici) return "on ne l'y entend plus";
+  return [ici.premiere ? "première langue" : null, partFr(ici.part), ...ici.roles.map((r) => ROLE_FR[r])].filter((x) => x !== null).join(", ") || "parlée chez elle par quelques familles";
+}
+const ESPECE_FR: Readonly<Record<string, string>> = { dwarf: "des nains", elf: "des elfes", goliath: "des goliaths", gnome: "des gnomes", goblin: "des gobelins", halfling: "des halfelins", orc: "des orques", dragonborn: "des drakéides", tiefling: "des tieffelins" };
+/** D'où vient une langue des règles ; `null` : d'aucune espèce en particulier. */
+export const origineFr = (espece: string | null): string | null => (espece === null ? null : `Langue ${ESPECE_FR[espece] ?? "d'une espèce"}`);
+/** Une ligne de son histoire. */
+export type LigneDeVie = { annee: number } & ({ genre: "nait" } | { genre: "meurt" } | { genre: "gagne" | "perd"; ville: string; autre: Parler | null; raison: RaisonDeLangue });
+export function ligneDeVieFr(v: LigneDeVie): string {
+  if (v.genre === "nait") return "On lui donne un nom : elle est née.";
+  if (v.genre === "meurt") return "Plus aucune ville ne la parle.";
+  const autre = v.autre ? laLangue(v.autre) : "une autre langue";
+  return `${v.genre === "gagne" ? `On se met à la parler à ${v.ville}, à la place ${de(autre)}` : `On la quitte à ${v.ville}, pour ${autre}`}. ${RAISON_FR[v.raison]}`;
+}
+const de = (x: string): string => (x.startsWith("le ") ? `du ${x.slice(3)}` : `${/^[aeiouyéèêh]/i.test(x) ? "d'" : "de "}${x}`);
 
 // ——— La carte « Tes langues » ——————————————————————————————————————————————————
 
