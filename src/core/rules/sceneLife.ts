@@ -19,7 +19,7 @@ import { z } from "zod";
 import type { SceneState } from "./scene";
 import { zSettlementBlockData, type SettlementBlockData, type SettlementHistoryPresent } from "../schemas/blocks/settlement";
 import { attachedPeople, materializeOccupants, OCCUPANT_PLACE_TYPES, type Occupant, type OccupantPlaceType, type PresentOccupant, type WikiWorker } from "../worldgen/occupants";
-import { occupantId, occupantLabel, occupantRoom, occupantTrait, presenceDiff } from "../worldgen/placePresence";
+import { metierDeLOccupant, occupantId, occupantLabel, occupantRoom, occupantTrait, presenceDiff } from "../worldgen/placePresence";
 import { agendaDesVies, travailleursApres, vientDuFil } from "../worldgen/viesDansLeLieu";
 import { conditionDuFil, filDe } from "../worldgen/filDeVie";
 import type { ViesSuivies } from "../worldgen/filDeVieEtat";
@@ -961,6 +961,15 @@ export function roleCalcule(scene: SceneState, seed: number): Occupant["role"] |
 /** V3.2-47 — l'archétype de vie de la personne calculée de cette graine dans le lieu, `null` si elle n'en est pas. */
 export function archetypeCalcule(scene: SceneState, seed: number): string | null {
   return gensDuLieu(scene).find((o) => o.seed === seed)?.archetype ?? null;
+}
+
+/** V5-47 — ce que le lieu sait de la vie de cette personne calculée : son métier en clair, son peuple, son âge et ce que vit son espèce ; `null` si elle n'est pas d'ici. */
+export function vecuDeLaPersonne(scene: SceneState, seed: number): { metier: string; peuple: string | null; age: number; adulte?: number; vie?: number } | null {
+  const o = gensDuLieu(scene).find((x) => x.seed === seed);
+  if (!o) return null;
+  const especes = scene.life?.settlement.history_present?.species;
+  const espece = especeDe(o, especes);
+  return { metier: metierDeLOccupant(o), peuple: o.people, age: ageDeLOccupant(o, especes), ...(espece ? { adulte: espece.adult, vie: espece.lifespan } : {}) };
 }
 
 /** V4-274 — une personne calculée que l'on retrouvera à sa place (qui tient le lieu, qui y travaille, qui y a ses habitudes), et sa condition ; `null` : de passage, ou pas d'ici. */

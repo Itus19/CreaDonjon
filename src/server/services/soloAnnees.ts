@@ -41,6 +41,7 @@ import { listRuntimeStatesForCampaign } from "@/src/server/repos/runtimeState";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import { ecrireSurLaPage } from "@/src/server/services/pageDuDefunt";
 import { poserLesTraitsDeFamille } from "@/src/server/services/traitsDeFamille";
+import { vivreLeursAnnees } from "@/src/server/services/viesDesPnj";
 import { applyRuntimeStateChange } from "@/src/server/services/runtimeState";
 import { readGameSeed } from "@/src/server/services/tableSettings";
 import { getCalendar } from "@/src/server/services/worlds";
@@ -125,6 +126,10 @@ export async function laisserPasserLesAnnees(
       })
     : [];
   const vieillis = new Map(vecus.map((v) => [v.id, v]));
+  // V5-47 : un PNJ à la fiche allégée garde ses heures dans cette fiche ; il travaille et vieillit pendant l'absence.
+  const auMetier = jeu
+    ? await vivreLeursAnnees(supabase, { worldId: p.worldId, callerId: p.userId, graine, depuis: p.scene.time.day, jour: p.scene.time.day + jours, petrifies, fiches: await listBlocksByTypeForEntities(supabase, candidats.filter((id) => !ficheDe.has(id) && !dejaMorts.has(id)), "statblock") })
+    : new Map<string, { age: number; mort: number | null }>();
   const personnes: PersonneDuMonde[] = candidats
     .filter((id) => !dejaMorts.has(id) && !lifeDatesFromCharacter(ficheDe.get(id)?.data).death)
     .map((id) => {
@@ -132,12 +137,12 @@ export async function laisserPasserLesAnnees(
       // V4-167 : l'Archidruide (druide de niveau 20) ne vieillit que d'un an par décennie.
       const classes = (data as { classes?: unknown } | null)?.classes;
       const lent = Array.isArray(classes) && archidruide(classes.filter(estUneClasse));
-      return { id, age: data ? ageFromCharacter(data, aujourdhui) : null, vie: vies.get(cleDe(id) ?? "") ?? 1, ...(petrifies.has(id) ? { petrifie: true } : {}), ...(lent ? { vieillitLentement: true } : {}), ...(vieillis.has(id) ? { sansMortDeLAge: true } : {}) };
+      return { id, age: data ? ageFromCharacter(data, aujourdhui) : (auMetier.get(id)?.age ?? null), vie: vies.get(cleDe(id) ?? "") ?? 1, ...(petrifies.has(id) ? { petrifie: true } : {}), ...(lent ? { vieillitLentement: true } : {}), ...(vieillis.has(id) || auMetier.has(id) ? { sansMortDeLAge: true } : {}) };
     });
 
   // 1. Les morts.
   const tires = tirerLesMorts({ personnes, mois: p.mois, graine, depuisJour: p.scene.time.day });
-  const deVieillesse = vecus.flatMap(({ id, age, r }) => (r?.mort != null ? [{ id, moisDeLaMort: Math.min(p.mois, Math.max(1, (r.mort - age) * 12)) }] : []));
+  const deVieillesse = [...vecus.map(({ id, age, r }) => ({ id, age, mort: r?.mort ?? null })), ...[...auMetier].map(([id, v]) => ({ id, ...v }))].flatMap(({ id, age, mort }) => (mort !== null ? [{ id, moisDeLaMort: Math.min(p.mois, Math.max(1, (mort - age) * 12)) }] : []));
   // Qui meurt deux fois meurt à la première.
   const morts = [...new Map([...tires, ...deVieillesse].sort((a, b) => b.moisDeLaMort - a.moisDeLaMort).map((m) => [m.id, m])).values()].slice(0, MORTS_MAX);
   const partis = new Set(morts.map((m) => m.id));

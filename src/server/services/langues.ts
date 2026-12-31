@@ -31,6 +31,7 @@ import { getSceneState } from "@/src/server/repos/sceneStates";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import { languesDeLaCampagne } from "@/src/server/services/languesDuRuleset";
 import type { QuiJoue } from "@/src/server/services/maisonDuPersonnage";
+import { vecuDeLaScene } from "@/src/server/services/viesDesPnj";
 import { giveNpcGear, giveNpcSheet } from "@/src/server/services/npcSheet";
 import { noterLesLangues } from "@/src/server/services/pagesDesLangues";
 import { promoteToEntity } from "@/src/server/services/promotion";
@@ -217,7 +218,7 @@ async function faireVenir(supabase: TypedClient, p: QuiJoue & { scene: SceneStat
     return null;
   }
   const commun = { entityId: page.entity.id, archetype, seed, callerId: p.callerId };
-  const fiche = await giveNpcSheet(supabase, { worldId: p.worldId, ...commun });
+  const fiche = await giveNpcSheet(supabase, { worldId: p.worldId, ...commun, ...(calculee !== null ? vecuDeLaScene(scene, calculee) : {}) });
   if (!fiche.ok) console.warn(`Pas de fiche allégée pour un interprète (${fiche.reason})`);
   const affaires = await giveNpcGear(supabase, { worldId: p.worldId, ...commun, ville: scene.life?.settlement });
   if (!affaires.ok) console.warn("Pas d'équipement pour un interprète");

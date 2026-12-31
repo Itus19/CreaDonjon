@@ -39,11 +39,23 @@ export interface VueDeVille {
   /** V5-13 : les ponts, d'une rive à l'autre, et les quais. */
   readonly bridges: TownPlan["bridges"];
   readonly quays: TownPlan["quays"];
+  /** V5-14 : les murs ajoutés par le MJ ; on les voit comme la muraille. */
+  readonly walls?: TownPlan["walls"];
   /** `here` : le tronçon où se tient le personnage (V3.2-163). */
   readonly streets: readonly { readonly id: string; readonly line: readonly PlanPoint[]; readonly here: boolean }[];
   /** V3.2-163 — le personnage se tient sur la place. */
   readonly plazaHere: boolean;
   readonly buildings: readonly BatimentConnu[];
+  /** V5-14 : pour le MJ seul, les bâtiments sans lieu, qu'il peut raser ou donner à un lieu. */
+  readonly others?: readonly (readonly PlanPoint[])[];
+}
+
+/** V5-14 — le plan entier, pour le MJ qui le retouche : tous les lieux, toutes les rues, tous les bâtiments. */
+export function vueDeVilleEntiere(p: { plan: TownPlan; lieux: readonly LieuDeVille[]; batiments: ReadonlyMap<string, BatimentDuPlan> }): VueDeVille {
+  const rues = espacesDesRues(p.plan).filter((e) => e.template === "rue");
+  const vue = vueDeVilleConnue({ ...p, decouverts: new Set(p.lieux.map((l) => l.id)), ici: null, parcourus: rues.map((e) => e.id), rueIci: null });
+  const pris = new Set([...p.batiments.values()].map((b) => `${b.ward}:${b.building}`));
+  return { ...vue, others: p.plan.wards.flatMap((w, ward) => w.buildings.filter((forme, building) => forme.length > 2 && !pris.has(`${ward}:${building}`))) };
 }
 
 export function vueDeVilleConnue(params: {
@@ -83,6 +95,7 @@ export function vueDeVilleConnue(params: {
     water: plan.water,
     bridges: plan.bridges,
     quays: plan.quays,
+    ...(plan.walls ? { walls: plan.walls } : {}),
     streets: [...rues].map(([id, line]) => ({ id, line, here: id === params.rueIci })),
     plazaHere: params.rueIci === "place" && plan.plaza !== null,
     buildings,

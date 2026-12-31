@@ -15,6 +15,8 @@ import { isWorldAdmin } from "@/src/server/services/permissions";
 import { applyRuntimeStateChange } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { anneesAccordees, facteurDuTemps } from "@/src/server/services/vieillir";
+import { readGameSeed } from "@/src/server/services/tableSettings";
+import { accorderAUnPnj } from "@/src/server/services/viesDesPnj";
 import { getCalendar } from "@/src/server/services/worlds";
 
 type TypedClient = SupabaseClient<Database>;
@@ -130,7 +132,11 @@ export async function accorderDesHeures(
   if (!entity) return { ok: false, reason: "not_found" };
   if (!(await isWorldAdmin(supabase, { worldId: entity.world_id, userId: p.callerId }))) return { ok: false, reason: "forbidden" };
   const ctx = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, p.locale);
-  if (!ctx) return { ok: false, reason: "not_found" };
+  if (!ctx) {
+    // V5-47 : un PNJ n'a pas de fiche de personnage ; ses heures sont dans la sienne.
+    const pnj = await accorderAUnPnj(supabase, { worldId: entity.world_id, entityId: p.entityId, callerId: p.callerId, graine: p.campaignId ? await readGameSeed(supabase, p.campaignId) : 0, octrois: p.octrois, ...(p.annees ? { annees: p.annees } : {}) });
+    return pnj ?? { ok: false, reason: "not_found" };
+  }
   if (!ctx.competences) return { ok: false, reason: "avec_classes" };
   const { catalogue } = ctx.competences;
   if (p.octrois.some((o) => langueDeLaCle(o.key) === null && !catalogue.some((c) => c.key === o.key))) return { ok: false, reason: "competence_inconnue" };

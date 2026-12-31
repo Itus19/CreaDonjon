@@ -1,5 +1,6 @@
 "use client";
 
+import CalqueDuPinceau, { type PinceauSurLaCarte } from "@/components/carte/CalqueDuPinceau";
 import { useMolettePalier } from "@/components/carte/useMolettePalier";
 import type { VueDeVille } from "@/src/core/worldgen/ville/vueDeVille";
 import type { PlanPoint } from "@/src/core/worldgen/ville/planDeVille";
@@ -28,7 +29,7 @@ const centre = (l: readonly PlanPoint[]): PlanPoint => ({
   y: l.reduce((s, p) => s + p.y, 0) / l.length,
 });
 
-export default function PlanDeVille({ nom, view, libelles, onOuvrir, onIci, onRemonter }: { nom: string; view: VueDeVille; libelles: LibellesPlanDeVille; onOuvrir: (placeId: string, nom: string) => void; onIci: () => void; onRemonter: () => void }) {
+export default function PlanDeVille({ nom, view, libelles, onOuvrir, onIci, onRemonter, pinceau }: { nom: string; view: VueDeVille; libelles: LibellesPlanDeVille; onOuvrir: (placeId: string, nom: string) => void; onIci: () => void; onRemonter: () => void; /** V5-14 : le MJ retouche, en mètres depuis le centre. */ pinceau?: PinceauSurLaCarte }) {
   const demi = view.radius * 1.15;
   const u = view.radius / 100; // unité de dessin : l'épaisseur des traits suit la taille de la ville
   const police = Math.max(u * 3.2, 4);
@@ -38,7 +39,7 @@ export default function PlanDeVille({ nom, view, libelles, onOuvrir, onIci, onRe
     if (id === "ici" || b?.here) onIci();
     else if (b) onOuvrir(id, b.name);
   };
-  const boite = useMolettePalier<SVGSVGElement>({ onDescendre: ouvrir, onRemonter });
+  const boite = useMolettePalier<SVGSVGElement>({ onDescendre: ouvrir, onRemonter: pinceau ? () => {} : onRemonter });
   const touche = (id: string, libelle: string) => ({
     "data-ouvre": id,
     role: "button",
@@ -53,15 +54,14 @@ export default function PlanDeVille({ nom, view, libelles, onOuvrir, onIci, onRe
   });
   const OUVRABLE = "cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent";
 
+  const porte = (p: PlanPoint, i: number) => <rect key={`g${i}`} x={p.x - u * 2.2} y={p.y - u * 2.2} width={u * 4.4} height={u * 4.4} className="fill-panel stroke-ink-soft" strokeWidth={u * 0.8} />;
   const enceinte = (w: NonNullable<VueDeVille["wall"]>, cle: string) => (
     <g key={cle}>
       <polygon points={pts(w.shape)} className="fill-none stroke-ink-soft" strokeWidth={u * 1.6} strokeLinejoin="round" />
       {w.towers.map((p, i) => (
         <circle key={`t${i}`} cx={p.x} cy={p.y} r={u * 2.2} className="fill-ink-soft" />
       ))}
-      {w.gates.map((p, i) => (
-        <rect key={`g${i}`} x={p.x - u * 2.2} y={p.y - u * 2.2} width={u * 4.4} height={u * 4.4} className="fill-panel stroke-ink-soft" strokeWidth={u * 0.8} />
-      ))}
+      {w.gates.map((p, i) => porte(p, i))}
     </g>
   );
 
@@ -104,6 +104,16 @@ export default function PlanDeVille({ nom, view, libelles, onOuvrir, onIci, onRe
         {view.bridges.map(([a, b], i) => (
           <line key={`p${i}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="stroke-edge-strong" strokeWidth={u * 3.6} />
         ))}
+        {/* V5-14 : les bâtiments sans lieu, que seul le MJ reçoit ; puis les murs qu'il a ajoutés. */}
+        {view.others?.map((forme, i) => (
+          <polygon key={`o${i}`} points={pts(forme)} className="fill-ink-muted/20 stroke-ink-muted/60" strokeWidth={u * 0.3} />
+        ))}
+        {view.walls?.map((m, i) => (
+          <g key={`m${i}`}>
+            <polyline points={pts(m.line)} className="fill-none stroke-ink-soft" strokeWidth={u * 1.6} strokeLinejoin="round" />
+            {m.gates.map((p, k) => porte(p, k))}
+          </g>
+        ))}
         {view.wall && enceinte(view.wall, "muraille")}
         {view.citadel && enceinte(view.citadel, "citadelle")}
         {view.buildings.map((b) => (
@@ -133,6 +143,7 @@ export default function PlanDeVille({ nom, view, libelles, onOuvrir, onIci, onRe
         <text x={0} y={-demi + police * 1.8} fontSize={police * 1.8} textAnchor="middle" className="fill-ink font-display">
           {nom}
         </text>
+        {pinceau && <CalqueDuPinceau x={-demi} y={-demi} w={demi * 2} h={demi * 2} pas={5} rayon={u * 1.4} pinceau={pinceau} />}
       </svg>
       {view.buildings.length === 0 && <p className="text-sm text-ink-soft">{libelles.aucunLieu}</p>}
       <figcaption className="text-xs text-ink-muted">{libelles.legende}</figcaption>

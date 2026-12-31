@@ -158,6 +158,23 @@ describe("faireVivreLAnneeDeJeu (V3.2-196)", () => {
     expect(ecritures).toEqual([]);
   });
 
+  it("V5-14 : une ville retirée par le MJ est une ruine pour l'histoire dès le passage d'année, et une ville ajoutée ne la dérange pas", async () => {
+    const commun = { palier: "monde", jour: 3, annee: 354 };
+    const neuve = { ...MONDE_ESSAI.sites[3]!, id: "aj-neuve", name: "Valneuve" };
+    const edits = [
+      { ...commun, id: "neuve", op: "ville-ajouter", cible: { x: 1, y: 1 }, valeur: { site: neuve } },
+      { ...commun, id: "retire", op: "ville-retirer", cible: { siteId: "v-berton" }, valeur: {} },
+    ];
+    base.set("retouches", { ...base.get("pages")!, id: "retouches", block_type: "map_edits", data: { __v: 1, tirage: 1, edits } });
+    expect((await tick(AN, AN + 1)).passees).toBe(1);
+    const { present } = base.get("saison")!.data as { present: object };
+    const { world } = base.get("gen")!.data as { world: { sites: { id: string; settlement: { population: number } }[] } };
+    // Le tirage garde sa ville : c'est l'histoire qui la dit morte, et personne ne vient la repeupler.
+    expect(world.sites.find((x) => x.id === "v-berton")!.settlement.population).toBe(0);
+    expect(JSON.stringify(base.get("bloc-frise")!.data)).toContain("history:ruin:354:v-berton");
+    expect(JSON.stringify([present, world])).not.toContain("aj-neuve");
+  });
+
   it("la page d'une ville déjà née prend sa population nouvelle, et la section « Histoire » d'une page citée s'allonge", async () => {
     let vu = false;
     for (let k = 1; k <= 30 && !vu; k++) {

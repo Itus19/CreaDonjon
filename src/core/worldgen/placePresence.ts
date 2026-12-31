@@ -167,6 +167,11 @@ const TRADE_LABELS: Record<string, string> = {
 /** V4-40 — qui travaille de ses mains fait un métier du lieu : on dit « mineur·euse » plutôt que « journalier·ère » dans une ville de mines. */
 const METIER_LIBRE: ReadonlySet<string> = new Set(["artisan", "journalier"]);
 
+/** V5-47 — son métier en clair, tel que des règles sans classes le cherchent : celui du lieu, ou celui de la ville pour qui travaille de ses mains. */
+export const metierDeLOccupant = (o: Pick<Occupant, "trade" | "archetype">): string =>
+  // Le « garde des morts » n'est pas de la garde.
+  (o.trade === "gravekeeper" ? "fossoyeur" : TRADE_LABELS[o.trade ?? ""]) ?? (METIER_LIBRE.has(o.archetype) && o.trade ? o.trade : (archetypeParCle(o.archetype)?.label.toLowerCase() ?? o.archetype));
+
 const AGE_LABELS: Record<Occupant["ageBand"], string> = { young: "jeune", adult: "d'âge mûr", elder: "âgé·e" };
 
 /**

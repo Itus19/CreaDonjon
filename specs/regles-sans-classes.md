@@ -141,7 +141,7 @@ Les âges sont des **parts de la longévité de l'espèce** (réglée au début 
 - Le jour de la première journée jouée fixe l'âge ; ensuite l'horloge de la scène compte les années pleines (`practice.aged`). Une entité pétrifiée ne s'use pas.
 - À la table, le MJ fait passer les années (`years`, sur la même route que les heures) ; le calendrier du monde n'use personne, et la mort reste sa décision.
 - Belle vieillesse, Vieillesse précoce (une tranche plus tôt, sans avancer la mort) et Mémoire courte sont le champ `aging` d'un don.
-- Pendant les années d'absence avant une relève, un PNJ qui a des heures vieillit ainsi ; les autres gardent le risque de leur âge (V5-47 leur donnera des compétences).
+- Pendant les années d'absence avant une relève, tous les PNJ qui ont une fiche travaillent et vieillissent ainsi (§5.4) ; les autres gardent le risque de leur âge.
 
 ## 5. Naître : dons, tares, origine, foyer
 
@@ -180,6 +180,19 @@ Posés par V5-25 (`src/core/rules/naitre.ts`, `src/core/rules/dons.ts`, `src/cor
 - **Deux dons qui accélèrent la même compétence** ne se cumulent pas : le meilleur don et la pire tare comptent, une fois chacun.
 - **Un don de lignée** passe une fois sur deux d'un parent à l'enfant, hors budget ; il ne s'achète pas quand on connaît les deux parents et qu'aucun ne le porte.
 - **Une école de magie se prouve** (l'histoire l'a fondée, ou une école vit là où la magie a ses praticiens) ; sur le reste, une page de ville muette laisse la table décider.
+
+### 5.4 Les PNJ *(à régler)*
+
+Posé par V5-47 (`src/core/rules/pnjSansClasse.ts`, `src/server/services/viesDesPnj.ts`, ADR 0226).
+
+- **Une seule fiche** : la fiche allégée garde la vie (âge, heures, dons, métier) et tous ses chiffres en sont recalculés, par les règles du §6. Aucun niveau n'existe sans heures.
+- **Une année de PNJ** : 65 % au métier, 10 % au corps, le reste dans trois autres compétences ordinaires. Une fiche de compétence dit les métiers qui en vivent (`trades`) ; à défaut, l'origine du même nom.
+- **Origine** : deux PNJ sur trois ont grandi dans leur métier. Une école de magie ne se tire jamais au hasard. Un PNJ sur deux n'a aucun don acheté.
+- **Les plafonds de la routine** : hors du métier, une vie ordinaire ne mène pas au-delà de 5 ; le fond s'arrête à 3, à 6 pour qui vit des armes ; les armes et armures d'une garde, à 9. Sans eux, une boutiquière de 50 ans aurait 80 points de vie. Les gens aguerris (vétérans, chevaliers, mages, prêtres…) n'ont pas de plafond.
+- **Ce que cela donne** : civils de 22 à 58 points de vie et attaque de 0 à 3 ; garde vers 50 points de vie, CA 19, attaque +9 ; forgeronne de 50 ans Forge 16, apprenti de 16 ans Forge 9.
+- **Le temps** : les années passées depuis la dernière visite se rattrapent quand on revoit la personne ; pendant l'absence d'une relève, l'âge peut aussi l'emporter.
+- **Enseigner** : un PNJ enseigne jusqu'au niveau que disent les heures de sa fiche.
+- **Les sorts** : la fiche garde ceux de son gabarit, avec un DD et une attaque lus sur le métier, jusqu'à V5-32.
 
 ## 6. Le combat
 

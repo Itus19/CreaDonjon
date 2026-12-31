@@ -753,6 +753,8 @@ export const zSkillBlockData = z.object({
   /** Le niveau au-delà duquel un livre n'apprend plus rien (les armes, le corps : 3). */
   book_max: z.number().int().min(0).max(100).optional(),
   techniques: z.array(zTechnique).max(40).optional(),
+  /** V5-47 : les débuts des métiers qui en vivent (« forger »), comme sur une origine. */
+  trades: z.array(z.string().min(2).max(40)).max(40).optional(),
   /** V5-31 : ce qu'elle apporte à la magie composée : un élément, une intention, ou le puits. */
   magic: zMagieDeCompetence.optional(),
 });

@@ -20,8 +20,8 @@ export const FAMILLE_DES_LANGUES = "langues";
 
 export const HEURES_PAR_JOUR = 8;
 /** La part des heures créditées qui va à la compétence de fond. */
-const PART_DU_FOND = 0.25;
-const NIVEAU_MAX_EN_SOLITAIRE = 5;
+export const PART_DU_FOND = 0.25;
+export const NIVEAU_MAX_EN_SOLITAIRE = 5;
 /** À cet écart du DD, un jet apprend double. */
 const ECART_SERRE = 2;
 

@@ -45,7 +45,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-11](backlog-v5/03-la-carte-du-monde-a-la-piece/11-la-contree-a-la-demande.md) | ☑ | Opus | sans | La contrée à la demande : le pays autour d'une ville, tiré par une suite de bâtisseurs | — |
 | [V5-12](backlog-v5/03-la-carte-du-monde-a-la-piece/12-l-ecran-des-paliers.md) | ☑ | Sonnet | sans | L'écran des paliers : du monde à la pièce dans l'onglet Carte | — |
 | [V5-13](backlog-v5/03-la-carte-du-monde-a-la-piece/13-le-plan-de-ville-lit-son-site-et-sa-societe.md) | ☑ | Opus | sans | Le plan d'une ville lit son site et sa société | — |
-| [V5-14](backlog-v5/03-la-carte-du-monde-a-la-piece/14-les-retouches-du-mj.md) | ☐ | Opus | sans | Le MJ retouche la carte : le monde, la contrée et la ville | — |
+| [V5-14](backlog-v5/03-la-carte-du-monde-a-la-piece/14-les-retouches-du-mj.md) | ☑ | Opus | sans | Le MJ retouche la carte : le monde, la contrée et la ville | — |
 | [V5-15](backlog-v5/03-la-carte-du-monde-a-la-piece/15-la-meteo-se-deplace.md) | ☑ | Opus | sans | La météo se déplace, et la saison ferme des passages | — |
 | [V5-16](backlog-v5/03-la-carte-du-monde-a-la-piece/16-concevoir-les-routes-qui-naissent.md) | ☐ | Fable | sans | Concevoir les routes qui naissent et la capacité d'accueil d'une terre | — |
 | [V5-17](backlog-v5/03-la-carte-du-monde-a-la-piece/17-une-terre-qui-dit-ce-qu-elle-nourrit.md) | ☐ | Opus | sans | Une terre qui dit ce qu'elle nourrit : la capacité d'accueil par cellule | — |
@@ -79,7 +79,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-44](backlog-v5/04-les-regles-sans-classes/44-gabarits-et-traits-d-elite.md) | ☑ | Opus | sans | Fabriquer des créatures : gabarits, traits d'élite, assembleur | V4-456 |
 | [V5-45](backlog-v5/04-les-regles-sans-classes/45-les-creatures-uniques.md) | ☐ | Opus | sans | Les créatures uniques : une grammaire de corps | V4-457 |
 | [V5-46](backlog-v5/04-les-regles-sans-classes/46-les-creatures-vivent-dans-le-monde.md) | ☑ | Opus | sans | Les créatures apprennent, naissent quelque part et se découvrent | V4-458 |
-| [V5-47](backlog-v5/04-les-regles-sans-classes/47-les-pnj-sans-classe.md) | ☐ | Opus | sans | Les PNJ dans les règles sans classes | V4-459 |
+| [V5-47](backlog-v5/04-les-regles-sans-classes/47-les-pnj-sans-classe.md) | ☑ | Opus | sans | Les PNJ dans les règles sans classes | V4-459 |
 | [V5-48](backlog-v5/04-les-regles-sans-classes/48-les-langues-en-competences.md) | ☑ | Opus | sans | Les langues comme compétences | V4-460 |
 | [V5-49](backlog-v5/04-les-regles-sans-classes/49-l-entretien-des-esquisses-de-fiches.md) | ☐ | Fable | sans | Montrer les fiches du ruleset à l'auteur, famille par famille | V4-461 |
 | [V5-50](backlog-v5/04-les-regles-sans-classes/50-le-solo-joue-les-regles-sans-classes.md) | ☐ | Opus | sans | Une partie solo entière avec les règles sans classes | V4-462 |

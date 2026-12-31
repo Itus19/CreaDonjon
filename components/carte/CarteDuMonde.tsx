@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { COORD_SCALE } from "@/src/core/schemas/blocks/mapGeometry";
 import type { MapView } from "@/src/core/worldgen/mapView";
-import { cameraAjustee, dessinerCarte, preparerCarte, type Camera } from "@/lib/carte/dessinCarte";
+import { cameraAjustee, COULEURS_CARTE, dessinerCarte, preparerCarte, type Camera } from "@/lib/carte/dessinCarte";
 import { dessinerCalques, dessinerGroupe, type Calques } from "@/lib/carte/calques";
 
 /**
@@ -32,6 +32,8 @@ export default function CarteDuMonde({
   etiquette,
   fixe = false,
   onVille,
+  pinceau,
+  garderLaVue = false,
   className = "",
 }: {
   view: MapView;
@@ -42,6 +44,10 @@ export default function CarteDuMonde({
   fixe?: boolean;
   /** V5-12 : ouvrir le pays d'une ville, touchée ou approchée à la molette au-delà du plus fort grossissement. */
   onVille?: (siteId: string, nom: string) => void;
+  /** V5-14 : le MJ retouche. Un toucher dit son point (en dixièmes d'unité) et la ville dessous ; `glisse` peint au lieu de déplacer la carte (deux doigts la déplacent encore). */
+  pinceau?: { marques: readonly { x: number; y: number }[]; glisse: boolean; onToucher: (p: { x: number; y: number }, ville: { id: string; nom: string } | null) => void };
+  /** V5-14 : une carte changée se redessine là où l'on regardait. */
+  garderLaVue?: boolean;
   className?: string;
 }) {
   const boite = useRef<HTMLDivElement>(null);
@@ -51,11 +57,14 @@ export default function CarteDuMonde({
   const pointeurs = useRef(new Map<number, { x: number; y: number }>());
   const appuye = useRef<{ x: number; y: number } | null>(null);
   const ouvrirVille = useRef(onVille);
+  const garder = useRef(garderLaVue);
   useEffect(() => {
+    garder.current = garderLaVue;
     ouvrirVille.current = onVille;
   });
   const carte = useMemo(() => preparerCarte(view), [view]);
   const calquesCourants = useRef(calques);
+  const marques = useRef(pinceau?.marques);
 
   const dessiner = useCallback(() => {
     image.current = null;
@@ -69,6 +78,17 @@ export default function CarteDuMonde({
     const c = calquesCourants.current;
     dessinerCarte(ctx, carte, cam, w, h, dpr, c ? () => dessinerCalques(ctx, carte, cam, w, h, dpr, c) : undefined);
     if (c) dessinerGroupe(ctx, carte, cam, w, h, dpr, c);
+    if (!marques.current?.length) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = COULEURS_CARTE.encre;
+    ctx.strokeStyle = COULEURS_CARTE.halo;
+    ctx.lineWidth = 2;
+    for (const m of marques.current) {
+      ctx.beginPath();
+      ctx.arc((m.x / COORD_SCALE - cam.x) * cam.scale + w / 2, (m.y / COORD_SCALE - cam.y) * cam.scale + h / 2, 6, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.stroke();
+    }
   }, [carte]);
 
   const demander = useCallback(() => {
@@ -105,15 +125,21 @@ export default function CarteDuMonde({
   }, [carte, demander]);
 
   useEffect(() => {
+    // V5-14 : une retouche redessine la carte sans bouger ce que le MJ regardait.
+    if (garder.current && camera.current) return demander();
     camera.current = null;
     recentrer();
-  }, [recentrer]);
+  }, [recentrer, demander]);
 
   // Une autre heure, une autre météo, un autre lieu : on redessine, sans rien relire.
   useEffect(() => {
     calquesCourants.current = calques;
     demander();
   }, [calques, demander]);
+  useEffect(() => {
+    marques.current = pinceau?.marques;
+    demander();
+  }, [pinceau?.marques, demander]);
 
   /** Zoome d'un facteur en gardant fixe le point d'écran (sx, sy). */
   const zoomer = useCallback(
@@ -160,6 +186,20 @@ export default function CarteDuMonde({
     return () => canvas.removeEventListener("wheel", molette);
   }, [view, zoomer, villeSous]);
 
+  /** Le point de la carte sous le pointeur, donné au pinceau du MJ. */
+  const peindre = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const cam = camera.current;
+    const conteneur = boite.current;
+    if (!pinceau || !cam || !conteneur) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const [sx, sy] = [e.clientX - r.left, e.clientY - r.top];
+    const ville = villeSous(sx, sy, 18);
+    pinceau.onToucher(
+      { x: Math.round(((sx - conteneur.clientWidth / 2) / cam.scale + cam.x) * COORD_SCALE), y: Math.round(((sy - conteneur.clientHeight / 2) / cam.scale + cam.y) * COORD_SCALE) },
+      ville && { id: ville.id, nom: ville.name }
+    );
+  };
+
   const appui = (e: React.PointerEvent<HTMLCanvasElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     pointeurs.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -171,6 +211,11 @@ export default function CarteDuMonde({
     const cam = camera.current;
     if (!avant || !cam) return;
     const tous = [...pointeurs.current.entries()];
+    if (tous.length === 1 && pinceau?.glisse) {
+      pointeurs.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      peindre(e);
+      return;
+    }
     if (tous.length === 1) {
       camera.current = { ...cam, x: cam.x - (e.clientX - avant.x) / cam.scale, y: cam.y - (e.clientY - avant.y) / cam.scale };
       pointeurs.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -193,7 +238,8 @@ export default function CarteDuMonde({
     const depart = appuye.current;
     appuye.current = null;
     // Un toucher sans glisser, sur une ville : son pays s'ouvre.
-    if (!depart || !onVille || e.type === "pointercancel" || Math.hypot(e.clientX - depart.x, e.clientY - depart.y) > 6) return;
+    if (depart && pinceau && e.type !== "pointercancel" && Math.hypot(e.clientX - depart.x, e.clientY - depart.y) <= 6) return peindre(e);
+    if (!depart || !onVille || pinceau || e.type === "pointercancel" || Math.hypot(e.clientX - depart.x, e.clientY - depart.y) > 6) return;
     const r = e.currentTarget.getBoundingClientRect();
     const ville = villeSous(e.clientX - r.left, e.clientY - r.top, 18);
     if (ville) onVille(ville.id, ville.name);
@@ -208,7 +254,7 @@ export default function CarteDuMonde({
     <div ref={boite} className={`relative h-full min-h-64 w-full overflow-hidden rounded-lg ${className}`}>
       <canvas
         ref={toile}
-        className={`absolute inset-0 h-full w-full ${fixe ? "pointer-events-none" : "cursor-grab touch-none active:cursor-grabbing"}`}
+        className={`absolute inset-0 h-full w-full ${fixe ? "pointer-events-none" : `touch-none ${pinceau ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"}`}`}
         role="img"
         aria-label={etiquette ?? `Carte du monde : ${view.sites.length} ville${view.sites.length > 1 ? "s" : ""} connue${view.sites.length > 1 ? "s" : ""}`}
         onPointerDown={appui}
