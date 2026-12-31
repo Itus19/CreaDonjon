@@ -12,6 +12,7 @@ import { morceleDe } from "./foyers";
 import { eventId, idOf, type Cause, type SimEvent } from "./journal";
 import { misere } from "./garde";
 import type { MondeSim } from "./monde";
+import { grandsDonjonsDe, vitDUnGrandDonjon } from "./grandsDonjons";
 import { evenementDeBande, pille } from "./territoires";
 
 /** Copié ici, comme dans `servitude.ts` : lu des centaines de milliers de fois par histoire. */
@@ -253,10 +254,12 @@ function stepMaisons(state: WorldSimState, s: SocieteSim, year: number, graine: 
     const i = b.origine;
     if (state.sites[i].founded && !s.villes[i].some((x) => x[0] === MAISON)) naitre(i, idOf(evenementDeBande(b, monde, null, null)));
   }
+  // V4-360 : un grand donjon est une prime qui ne finit pas.
+  for (const g of grandsDonjonsDe(state, monde)) if (year - g.depuis >= BANDE_QUI_DURE && !s.villes[g.ville].some((x) => x[0] === MAISON)) naitre(g.ville, g.source);
 }
 
-/** Une bande vit encore sur les routes de la ville `i` : sa maison a de quoi faire. */
-export const menacee = (state: WorldSimState, i: number): boolean => (state.bandes ?? []).some((b) => pille(b) && (b.origine === i || b.liens.includes(i)));
+/** Une bande vit encore sur les routes de la ville `i`, ou un grand donjon s'ouvre à sa porte (V4-360) : sa maison a de quoi faire. */
+export const menacee = (state: WorldSimState, i: number): boolean => vitDUnGrandDonjon(state, i) || (state.bandes ?? []).some((b) => pille(b) && (b.origine === i || b.liens.includes(i)));
 
 export function stepSociete(state: WorldSimState, year: number, graine: number, monde: MondeSim, t: TravailSociete, journal: readonly SimEvent[], emit: Emit, guilde?: GuildeDeLAnnee): void {
   const s = state.societe;

@@ -12,6 +12,7 @@ import type { AbstractWorld } from "../../world";
 import { givenName } from "../noms";
 import type { HistoryEvent } from "../simulate";
 import { tirage } from "./couches";
+import { creuserLesGrands, villeQuiEnVit } from "./grandsDonjons";
 import { retenirFleau, type WorldSimState } from "./etat";
 import { eventId, idOf, type Cause, type SimEvent } from "./journal";
 import type { MondeSim } from "./monde";
@@ -48,6 +49,8 @@ export interface PuissanceSim {
   debut: number;
   source: string;
   nom: string;
+  /** V4-360 — elle creuse un grand donjon ; absent : non. */
+  grand?: true;
 }
 
 /** Une terre marquée : ville, 1 sacrée ou 0 maudite, année, force (0 à 1), le fait d'où elle vient. */
@@ -69,6 +72,8 @@ export interface PuissancesSim {
   commerce: number[];
   morts: number[];
   plafond: number[];
+  /** V4-360 — les villes qui vivent d'un grand donjon ; absent : aucune. */
+  vivent?: number[];
 }
 
 /** Une puissance au plus pour tant de villes, une au moins. */
@@ -80,6 +85,8 @@ const DUREE_MIN = 10;
 /** La chance de chaque fin, par an : une puissance hostile finit plus tôt, et le plus souvent abattue. */
 const FIN_HOSTILE: readonly number[] = [0.009, 0.003, 0.003];
 const FIN_PAISIBLE: readonly number[] = [0.002, 0.003, 0.004];
+/** V4-360 — une puissance qui creuse un grand donjon finit cinq fois plus lentement : une ville a le temps d'en vivre (choix maison). */
+const DUREE_D_UN_GRAND = 5;
 /** Une ville entière sous sa main ; le reste de la région en reçoit cette part. */
 const PART_DE_LA_REGION = 0.7;
 
@@ -153,6 +160,8 @@ export interface TravailPuissances {
   source: Float64Array;
   /** Les langues du monde, lues au premier nom à donner. */
   langues: Map<string, Langue> | null;
+  /** V4-360 — par ville, le rang de sa terre (les villes que des routes relient), de la plus peuplée de villes à la moindre ; lu au premier besoin. */
+  terreDe?: Int32Array;
 }
 
 export function travailPuissances(world: AbstractWorld, monde: MondeSim): TravailPuissances {
@@ -277,7 +286,10 @@ function relireLEmprise(state: WorldSimState, monde: MondeSim, t: TravailPuissan
   p.plafond.fill(1);
   for (const x of p.enPlace) {
     const e = EMPRISE[CONDUITES[x.conduite]];
+    const vit = x.grand ? villeQuiEnVit(state, monde, x.siege) : -1;
     for (const i of tenues(monde, x.siege)) {
+      // V4-360 : à la ville qui vit de son donjon, on vend et on achète ce qui en sort.
+      if (i === vit) continue;
       const part = i === x.siege ? 1 : PART_DE_LA_REGION;
       p.commerce[i] = Math.min(p.commerce[i], 1 - part * (1 - e.commerce));
       p.morts[i] = Math.min(p.morts[i], 1 - part * (1 - e.morts));
@@ -297,7 +309,8 @@ function peser(state: WorldSimState, year: number, monde: MondeSim, t: TravailPu
   const s = state.puissances!;
   for (const x of s.enPlace) {
     const e = EMPRISE[CONDUITES[x.conduite]];
-    if (e.gens === 0 || !pese(state, t, year, x.debut)) continue;
+    // V4-360 : à qui creuse, les gens viennent d'eux-mêmes ; elle ne vide plus le pays.
+    if (x.grand || e.gens === 0 || !pese(state, t, year, x.debut)) continue;
     for (const i of tenues(monde, x.siege)) {
       if (!state.sites[i].founded) continue;
       const part = i === x.siege ? 1 : PART_DE_LA_REGION;
@@ -384,14 +397,40 @@ function attirer(state: WorldSimState, year: number, graine: number, monde: Mond
 }
 
 /** La fin d'une puissance cette année, ou `null`. */
-export function finDeLAnnee(p: { hostile: boolean; force: number; magie: number; desert: boolean }, u: number): FinDePuissance | null {
+export function finDeLAnnee(p: { hostile: boolean; force: number; magie: number; desert: boolean; /** V4-360 : elle creuse un grand donjon. */ grand?: boolean }, u: number): FinDePuissance | null {
   if (p.desert) return "gone";
   const chances = p.hostile ? FIN_HOSTILE : FIN_PAISIBLE;
   // On abat une puissance hostile quand on aime les armes et qu'on a des mages.
   const abattre = p.hostile ? (1 + 0.6 * p.force) * (1 + p.magie) : 1;
-  let reste = u;
+  let reste = p.grand ? u * DUREE_D_UN_GRAND : u;
   for (let q = 0; q < chances.length; q++) if ((reste -= chances[q] * (q === 0 ? abattre : 1)) < 0) return FINS_DE_PUISSANCE[q];
   return null;
+}
+
+/** Elle finit : sa région souffle, sa terre s'en souvient, et la frise le dit. L'appelant l'ôte de `enPlace`. */
+function achever(state: WorldSimState, year: number, monde: MondeSim, x: PuissanceSim, fin: FinDePuissance, parQui: string | null, because: readonly string[], emit: Emit): void {
+  const s = state.puissances!;
+  const i = x.siege;
+  const genre = GENRES_DE_PUISSANCE[x.genre];
+  const siteId = monde.siteIds[i];
+  const evenement: Extract<HistoryEvent, { kind: "power_end" }> = { kind: "power_end", year, sinceYear: x.debut, siteId, power: genre, name: x.nom, conduct: CONDUITES[x.conduite], how: fin, stateId: parQui };
+  s.repos[monde.region[i]] = year + REPOS;
+  const force = GENRES_DE_PRODIGE.indexOf("power");
+  for (const p of s.prodiges) if (p[0] === i && p[1] === force && p[2] === x.debut && p[3] === null) p[3] = year;
+  const terre = PUISSANCES[genre].terre;
+  // Plus elle est restée, plus la terre s'en souvient.
+  if (terre) marquerLaTerre(state, i, terre === "sacred" ? 1 : 0, year, Math.min(1, 0.5 + (year - x.debut) / 200), idOf(evenement), terre === "sacred" ? "life" : "death");
+  emit(evenement, { kind: "puissance", because: [x.source, ...because] });
+}
+
+/** V4-360 — le personnage l'a vaincue au fond de son donjon (`faits.ts`) : elle finit cette année-là. `false` : elle n'était plus là. */
+export function vaincreLaPuissance(state: WorldSimState, year: number, monde: MondeSim, source: string, fait: string, emit: Emit): boolean {
+  const s = state.puissances;
+  const x = s?.enPlace.find((p) => p.source === source);
+  if (!s || !x) return false;
+  s.enPlace = s.enPlace.filter((p) => p !== x);
+  achever(state, year, monde, x, "slain", null, [fait], emit);
+  return true;
 }
 
 function finir(state: WorldSimState, year: number, graine: number, monde: MondeSim, t: TravailPuissances, emit: Emit): void {
@@ -404,20 +443,11 @@ function finir(state: WorldSimState, year: number, graine: number, monde: MondeS
     const cap = e < 0 ? i : capitaleDe(state, t, e);
     const ici = tenues(monde, i);
     const fin = finDeLAnnee(
-      { hostile: hostile(conduite), force: cap < 0 ? 0 : (state.moeurs?.villes[cap * NB_AXES + 5] ?? 0), magie: Math.max(...ici.map((j) => s.magie[j])), desert: !ici.some((j) => state.sites[j].founded) },
+      { hostile: hostile(conduite), force: cap < 0 ? 0 : (state.moeurs?.villes[cap * NB_AXES + 5] ?? 0), magie: Math.max(...ici.map((j) => s.magie[j])), desert: !ici.some((j) => state.sites[j].founded), ...(x.grand ? { grand: true } : {}) },
       tirage(graine, i, 3),
     );
     if (fin === null) return true;
-    const genre = GENRES_DE_PUISSANCE[x.genre];
-    const siteId = monde.siteIds[i];
-    const evenement: Extract<HistoryEvent, { kind: "power_end" }> = { kind: "power_end", year, sinceYear: x.debut, siteId, power: genre, name: x.nom, conduct: conduite, how: fin, stateId: fin === "slain" && e >= 0 ? state.states[e].id : null };
-    s.repos[monde.region[i]] = year + REPOS;
-    const force = GENRES_DE_PRODIGE.indexOf("power");
-    for (const p of s.prodiges) if (p[0] === i && p[1] === force && p[2] === x.debut && p[3] === null) p[3] = year;
-    const terre = PUISSANCES[genre].terre;
-    // Plus elle est restée, plus la terre s'en souvient.
-    if (terre) marquerLaTerre(state, i, terre === "sacred" ? 1 : 0, year, Math.min(1, 0.5 + (year - x.debut) / 200), idOf(evenement), terre === "sacred" ? "life" : "death");
-    emit(evenement, { kind: "puissance", because: [x.source] });
+    achever(state, year, monde, x, fin, fin === "slain" && e >= 0 ? state.states[e].id : null, [], emit);
     return false;
   });
 }
@@ -542,6 +572,7 @@ export function stepPuissances(state: WorldSimState, year: number, graine: numbe
   }
   for (const e of schismesDeLAnDernier(state, year, monde)) lireLeFait(state, year, graine, monde, t, { ...e, importance: 0 }, emit);
   violencesDeLAnDernier(state, year, graine, monde, t, emit);
+  creuserLesGrands(state, monde, t);
   peser(state, year, monde, t);
   if ((year - state.startYear) % PAS === 0) {
     vieillirLesTerres(state, year);
@@ -551,6 +582,10 @@ export function stepPuissances(state: WorldSimState, year: number, graine: numbe
 }
 
 /** Les puissances en place, avec les villes qu'elles tiennent, pour le résumé du présent. */
-export function puissancesAuPresent(state: WorldSimState, monde: MondeSim): [string, number, number, number, string, string[]][] {
-  return (state.puissances?.enPlace ?? []).map((p) => [monde.siteIds[p.siege], p.genre, p.conduite, p.debut, p.nom, tenues(monde, p.siege).filter((i) => state.sites[i].founded).slice(0, 200).map((i) => monde.siteIds[i])]);
+export function puissancesAuPresent(state: WorldSimState, monde: MondeSim): [string, number, number, number, string, string[], string?][] {
+  return (state.puissances?.enPlace ?? []).map((p) => {
+    const vit = p.grand ? villeQuiEnVit(state, monde, p.siege) : -1;
+    const villes = tenues(monde, p.siege).filter((i) => state.sites[i].founded).slice(0, 200).map((i) => monde.siteIds[i]);
+    return vit < 0 ? [monde.siteIds[p.siege], p.genre, p.conduite, p.debut, p.nom, villes] : [monde.siteIds[p.siege], p.genre, p.conduite, p.debut, p.nom, villes, monde.siteIds[vit]];
+  });
 }

@@ -3,6 +3,7 @@ import { GENRES_DE_PUISSANCE, type GenreDePuissance } from "../../puissances";
 import { COMMERCE_MINIMUM } from "../../savoirs";
 import { deriveSeed } from "../../seed";
 import type { AbstractWorld } from "../../world";
+import { NIVEAUX_DU_GRAND_DONJON, puissanceDuLieu } from "../grandDonjon";
 import type { LieuDAventure } from "../lieuxAventure";
 
 /**
@@ -66,6 +67,9 @@ export function niveauxDeLHistoire(lieu: LieuDAventure, resume: HistorySummary):
 export function profondeurDe(lieu: LieuDAventure, world: Pick<AbstractWorld, "seed" | "profondeur" | "lieuxProfonds">, resume: HistorySummary): number {
   // V4-359 : ce que le MJ a écrit l'emporte, même quand les lieux du monde sont plats.
   if (lieu.main?.depth) return lieu.main.depth;
+  // V4-360 : qui creuse un grand donjon ne regarde pas les autres réglages.
+  const puissance = puissanceDuLieu(lieu);
+  if (puissance) return NIVEAUX_DU_GRAND_DONJON[puissance];
   const plafond = PLAFOND[world.profondeur ?? "plats"];
   if (plafond === 1 || deriveSeed(world.seed, "donjon:profond", lieu.id) % UN_SUR[world.lieuxProfonds ?? "ordinaires"] !== 0) return 1;
   return Math.min(plafond, niveauxDeLHistoire(lieu, resume));
