@@ -7,11 +7,12 @@ import { cranDe, type FonctionTenue } from "@/src/core/fonctions/fonction";
 import { placesPourTravailler, reprendre } from "@/src/core/fonctions/posseder";
 import { prendre, rangDeSaison, rendre } from "@/src/core/fonctions/registre";
 import {
-  commerceDIci, corpsQuiTient, coutDInstallation, coutDOutillage, fonctionDeCommerce, METIERS, metiersPossibles, ouvrir, panneDeMatiere, paroleDeCommerce, reglerLeCommerce, vivreUnCommerce, voisinDe,
+  commerceDIci, corpsQuiTient, coutDInstallation, coutDOutillage, fonctionDeCommerce, METIERS, metiersPossibles, ouvrir, panneDeMatiere, paroleDeCommerce, reglerLeCommerce, vivreUnCommerce, voisinDe, type FaitDuVoisin,
 } from "@/src/core/fonctions/tenir";
 import { villeDesFonctions, type VilleDesFonctions } from "@/src/core/fonctions/ville";
 import { saisonDeLaSimulation, villeDeLaScene as siteDeLaScene, type SceneState } from "@/src/core/rules/scene";
 import { villeDeLaScene } from "@/src/core/rules/sceneLife";
+import { voisinConnu } from "@/src/core/rules/viesDesGens";
 import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import type { ViesSuivies } from "@/src/core/worldgen/filDeVieEtat";
 import { deriveSeed } from "@/src/core/worldgen/seed";
@@ -67,7 +68,7 @@ export function saisonsDUnCommerce(
   t: FonctionTenue,
   equipe: FonctionTenue | null,
   p: { saison: number; bourseCp: number; ville: SettlementBlockData; v: VilleDesFonctions; places: number; marche: Marche | null; vies: ViesSuivies | undefined; amities: ReadonlyMap<string, number>; gere?: Talent },
-): { tenue: FonctionTenue | null; equipe: FonctionTenue | null; bourseCp: number; faits: string[]; comptes: CompteDeSaison[] } {
+): { tenue: FonctionTenue | null; equipe: FonctionTenue | null; bourseCp: number; faits: string[]; comptes: CompteDeSaison[]; voisin?: FaitDuVoisin[] } {
   const metier = t.commerce!.metier;
   const r = vivreUnCommerce(t, equipe, { saison: p.saison, bourseCp: p.bourseCp, ville: p.v, page: p.ville, marche: p.marche, graine: p.ville.seed, places: p.places, vies: new Map((p.vies?.gens ?? []).map((v) => [v.id, v])), amities: p.amities, nom: (g) => nomDIci(p.ville, g), ...(p.gere ? { gere: p.gere } : {}) });
   if (r.tenue === null && !r.seul) return { tenue: null, equipe, bourseCp: 0, faits: [COMMERCE_FR.fermeSansMurs(metier)], comptes: [] };
@@ -78,6 +79,7 @@ export function saisonsDUnCommerce(
     equipe: r.equipe,
     bourseCp: r.bourseCp,
     comptes: r.saisons.map((s) => s.compte),
+    voisin: r.voisin,
     faits: [
       ...phrasesDuCommerce(metier, r, p.marche?.[METIERS[metier].matiere]),
       ...phrasesDesDeparts(r.gens.partis),
@@ -143,7 +145,9 @@ export async function repondreDeSonCommerce(supabase: TypedClient, p: QuiJoue & 
   const prises = prendre(tenues, f, saison);
   if (typeof prises === "string") return rien;
   if (!(await bouger(supabase, p, -cp))) return rien;
-  const commerce = ouvrir(metier, p.outils, voisinDe(deriveSeed(ici.ville.seed, "voisin", f.id, metier), (g) => nomDIci(ici.ville, g)));
+  // V4-301 : en face, c'est quelqu'un qu'il connaît, quand cette personne tient la même affaire ici.
+  const enFace = deriveSeed(ici.ville.seed, "voisin", f.id, metier);
+  const commerce = ouvrir(metier, p.outils, voisinConnu(scene, ici.cityId, METIERS[metier].objet, enFace) ?? voisinDe(enFace, (g) => nomDIci(ici.ville, g)));
   const suite = prises.map((t) => (t.fonction.id === f.id ? { ...t, commerce } : t === murs ? reprendre(t, "live") : t));
   return { scene: poserLesTenues(scene, pc, suite), faits: [note(COMMERCE_FR.ouvre(commerce, cp))] };
 }

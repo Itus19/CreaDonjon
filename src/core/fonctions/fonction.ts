@@ -145,6 +145,8 @@ export type PrixDeCommerce = (typeof PRIX_DE_COMMERCE)[number];
 export const OUTILLAGE_MAX = 2;
 /** Le commerce d'en face : ce qu'il a décidé ne se déduit pas, il répond au personnage. */
 export const zVoisin = z.object({
+  /** V4-301 — sa vie, si la partie la suit : ce qui arrive à son commerce lui arrive. */
+  id: z.string().min(1).max(160).optional(),
   nom: z.string().min(1).max(120),
   seed: z.number().int().min(0).max(0xffffffff),
   prix: z.enum(PRIX_DE_COMMERCE),
@@ -164,6 +166,20 @@ export const zCommerce = z.object({
   voisin: zVoisin,
 });
 export type Commerce = z.infer<typeof zCommerce>;
+
+/**
+ * V4-301 (§12.9) — ce que tient une personne que la partie suit, et ce qu'elle
+ * y a décidé. Quoi, cela se déduit de sa vie ; ses décisions se gardent avec
+ * elle : la prochaine se compare à la dernière.
+ */
+export const zGestion = z.object({
+  genre: z.enum(FONCTIONS),
+  objet: z.string().min(1).max(20),
+  decisions: zDecisions,
+  /** Les murs qu'elle a rachetés pour les louer. */
+  murs: z.number().int().min(1).max(20).optional(),
+});
+export type Gestion = z.infer<typeof zGestion>;
 
 /** V4-297 (§12.8) — la consigne, en un mot : tenir, étendre, épargner. */
 export const CONSIGNES = ["hold", "grow", "save"] as const;
@@ -220,6 +236,8 @@ export const zFonctionTenue = z.object({
   troupeau: zTroupeau.optional(),
   /** V4-297 — à qui il l'a confiée. */
   delegue: zDelegue.optional(),
+  /** V4-301 — quelqu'un d'ici veut l'acheter, à ce prix, jusqu'à cette saison comprise. */
+  offre: z.object({ nom: z.string().min(1).max(160), cp: z.number().int().min(1), jusqua: z.number().int() }).optional(),
   /** V4-297 — cette personne se l'est appropriée : il ne tient plus qu'une réclamation. */
   usurpee: z.object({ nom: z.string().min(1).max(120), depuis: z.number().int() }).optional(),
 });

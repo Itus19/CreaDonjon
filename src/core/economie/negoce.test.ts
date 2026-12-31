@@ -111,6 +111,9 @@ describe("marchander", () => {
     expect(marchandageDansLaPhrase("Baisse ton prix, sinon tu le regretteras")).toEqual({ competence: "intimidation", sens: "achat" });
     expect(marchandageDansLaPhrase("Je marchande pour vendre mes sacs de sel")).toEqual({ competence: "persuasion", sens: "vente" });
     expect(marchandageDansLaPhrase("Je négocie le prix")).not.toBeNull();
+    // V4-301 : ses propres prix, dans son commerce, ne se marchandent pas.
+    expect(marchandageDansLaPhrase("Je baisse les prix de mon commerce.")).toBeNull();
+    expect(marchandageDansLaPhrase("Baissez vos prix")).not.toBeNull();
     expect(marchandageDansLaPhrase("Je parle au marchand")).toBeNull();
     expect(marchandageDansLaPhrase("La marchande me sourit")).toBeNull();
     expect(marchandageDansLaPhrase("J'achète le sel")).toBeNull();

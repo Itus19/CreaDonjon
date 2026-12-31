@@ -121,4 +121,14 @@ describe("posséder, en jeu (V4-294)", () => {
     await transmettreLesPossessions(client, { ...p, lien: "enfant" });
     expect(base.scene.fonctions!.fille!.find((t) => t.commerce)!.commerce).toMatchObject({ reserveCp: 500, outillage: 1, talent: "low" });
   });
+
+  it("une offre d'ici : la carte la dit, vendre la prend, et passé son terme on vend au prix ordinaire (V4-301)", async () => {
+    const { scene } = await dire(enVille(10), (await carte(enVille(10))).find((l) => l.texte.includes("une maison"))!.gestes[0]!.phrase);
+    const offrir = (jusqua: number): SceneState => ({ ...scene, fonctions: { pj: tenues(scene).map((t) => ({ ...t, offre: { nom: "Odile", cp: 9_999_999, jusqua } })) } });
+    expect((await carte(offrir(99_999))).some((l) => l.texte.includes("l'offre vient de Odile"))).toBe(true);
+    const avant = base.bourse;
+    expect((await dire(offrir(99_999), "Je vends ma maison.")).faits[0]).toContain("à Odile");
+    expect(base.bourse - avant).toBeGreaterThan(9_000_000);
+    expect((await dire(offrir(1), "Je vends ma maison.")).faits[0]).not.toContain("Odile");
+  });
 });

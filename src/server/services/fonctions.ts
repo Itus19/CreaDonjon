@@ -13,6 +13,9 @@ import { villeDesFonctions } from "@/src/core/fonctions/ville";
 import { QUARTIERS } from "@/src/core/economie/logement";
 import { saisonDeLaSimulation, type SceneState } from "@/src/core/rules/scene";
 import { villeDeLaScene } from "@/src/core/rules/sceneLife";
+import { apresLeVoisin, voisinParti } from "@/src/core/rules/viesDesGens";
+import { voisinDe, type FaitDuVoisin } from "@/src/core/fonctions/tenir";
+import { deriveSeed } from "@/src/core/worldgen/seed";
 import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { cumuler, faitsEnAttente } from "@/src/core/worldgen/history/sim/faits";
 import { DELEGATION_FR } from "@/src/i18n/delegationFr";
@@ -21,7 +24,7 @@ import { isCampaignGm, listCampaignCharacters } from "@/src/server/repos/campaig
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { getCampaign } from "@/src/server/services/campaigns";
-import { saisonsDUnBien } from "@/src/server/services/biens";
+import { nomDIci, saisonsDUnBien } from "@/src/server/services/biens";
 import { marcheDeLaScene, saisonsDUnCommerce } from "@/src/server/services/commerceDuPersonnage";
 import { parSonDelegue, type SaisonsVecues } from "@/src/server/services/delegation";
 import { amitiesDesGens, saisonsDUneEquipe } from "@/src/server/services/emploi";
@@ -58,10 +61,10 @@ interface Qui {
   callerId: string;
 }
 
-/** Les saisons à compter dans la ville où il est. */
-export async function vivreDeSesFonctions(supabase: TypedClient, p: Qui & { scene: SceneState }): Promise<{ scene: SceneState; faits: string[] }> {
+/** Les saisons à compter dans la ville où il est. `ruines` (V4-301) : les personnes dont son commerce a fait fermer le leur. */
+export async function vivreDeSesFonctions(supabase: TypedClient, p: Qui & { scene: SceneState }): Promise<{ scene: SceneState; faits: string[]; ruines: string[] }> {
   const { scene, pcEntityId: pc } = p;
-  const rien = { scene, faits: [] };
+  const rien = { scene, faits: [], ruines: [] };
   const ici = pageDIci(scene);
   const logis = scene.logis?.[pc];
   // V4-294 : la maison où il loge, ou celle qui l'attend, est un bien comme un autre.
@@ -74,7 +77,7 @@ export async function vivreDeSesFonctions(supabase: TypedClient, p: Qui & { scen
   const tenues = tenuesAccordees(scene, pc, saison);
   if (!tenues.some((t) => t.fonction.cityId === ici.cityId && t.aCompter < saison)) {
     const change = JSON.stringify(tenues) !== JSON.stringify(scene.fonctions?.[pc] ?? []);
-    return change ? { scene: poserLesTenues(scene, pc, tenues), faits: [] } : rien;
+    return change ? { ...rien, scene: poserLesTenues(scene, pc, tenues) } : rien;
   }
 
   const depart = await lireLaBourse(supabase, p);
@@ -86,7 +89,10 @@ export async function vivreDeSesFonctions(supabase: TypedClient, p: Qui & { scen
   const amities = await amitiesDesGens(supabase, p, tenues.filter((t) => t.fonction.cityId === ici.cityId));
   const places = placesPourTravailler(tenues, ici.cityId);
   // V4-295 : un commerce et l'équipe qui y travaille se comptent ensemble ; ce qu'elle fait se vend là.
-  const commerce = tenues.find((t) => t.commerce && !t.usurpee && t.fonction.cityId === ici.cityId);
+  const trouve = tenues.find((t) => t.commerce && !t.usurpee && t.fonction.cityId === ici.cityId);
+  // V4-301 : qui tenait celui d'en face n'est plus là, quelqu'un d'autre l'a repris.
+  const repris = trouve?.commerce && voisinParti(scene, trouve.commerce.voisin) ? voisinDe(deriveSeed(trouve.commerce.voisin.seed, "reprise"), (g) => nomDIci(ici.ville, g)) : null;
+  const commerce = trouve && repris ? { ...trouve, commerce: { ...trouve.commerce!, voisin: repris } } : trouve;
   const sesGens = commerce && places > 0 ? tenues.find((t) => t.employes && !t.usurpee && t.fonction.cityId === ici.cityId) : undefined;
   const marche = commerce && places > 0 && commerce.aCompter < saison ? await marcheDeLaScene(supabase, p.worldId, scene) : null;
   // V4-385 : ses bêtes, et le pays où elles paissent.
@@ -101,17 +107,19 @@ export async function vivreDeSesFonctions(supabase: TypedClient, p: Qui & { scen
     return r.tenue ? [r.tenue] : [];
   };
   let gensDuCommerce: FonctionTenue | null = null;
+  const enFace: FaitDuVoisin[] = [];
   const tenu = commerce
     ? compter(commerce, (jusqua, gere) => {
         const r = saisonsDUnCommerce(commerce, sesGens ?? null, { ...pourTous, saison: jusqua, bourseCp: bourse, v: ville, places, marche, ...(gere ? { gere } : {}) });
         gensDuCommerce = r.equipe;
+        enFace.push(...(r.voisin ?? []));
         return r;
       })
     : [];
   const suite = tenues.flatMap((t): FonctionTenue[] => {
     if (t.fonction.cityId !== ici.cityId) return [t];
     if (t.usurpee) return [{ ...t, aCompter: Math.max(t.aCompter, saison) }];
-    if (t === commerce) return tenu;
+    if (t === trouve) return tenu;
     if (t === sesGens) return gensDuCommerce ? [gensDuCommerce] : [];
     if (pays && betes.includes(t)) {
       const reste = compter(t, (jusqua, gere) => saisonsDUnTroupeau(t, { saison: jusqua, bourseCp: bourse, ville: ici.ville, v: ville, desNotres, tenues, pays, ...(gere ? { gere } : {}) }));
@@ -137,7 +145,18 @@ export async function vivreDeSesFonctions(supabase: TypedClient, p: Qui & { scen
   });
   // La bourse n'a pas pu bouger : rien n'est compté, le prochain minuit rattrapera.
   if (!(await bouger(supabase, p, bourse - depart))) return rien;
-  return { scene: poserLesTenues(scene, pc, suite, partis), faits: dits.map((texte) => dire({ sorte: "note", texte })) };
+  const apres = poserLesTenues(scene, pc, suite, partis);
+  // V4-301 : ce qui arrive au commerce d'en face arrive à la personne qui le tient.
+  const fermes = enFace.filter((f) => f.id && f.quoi === "ferme");
+  const id = commerce?.commerce?.voisin.id;
+  const prix = tenu[0]?.commerce?.voisin;
+  const ferme = fermes.length > 0 ? (fermes[0]!.parToi ? ("you" as const) : ("hard_times" as const)) : null;
+  const vies = id && scene.vies && (ferme || prix?.id === id) ? apresLeVoisin(scene.vies, id, { saison, prix: prix?.prix ?? "usual", ferme }) : null;
+  return {
+    scene: vies ? { ...apres, vies } : apres,
+    faits: dits.map((texte) => dire({ sorte: "note", texte })),
+    ruines: fermes.flatMap((f) => (f.parToi && f.id ? [f.id] : [])),
+  };
 }
 
 // ——— Le MJ humain ———————————————————————————————————————————————————————————————

@@ -150,7 +150,7 @@ import { estUnPas } from "@/src/core/worldgen/history/donjons/marche";
 import { EN_JEU_FR } from "@/src/i18n/donjonsFr";
 import { arriverDansUnLieu, toucheLeNiveau, tourDansLeDonjon, quiDescend, type TourDeDonjon } from "@/src/server/services/donjon";
 import { defendreLaSource, faireSurgirLaMenace } from "@/src/server/services/rencontresDeMenace";
-import { faireVivreLesIntrigues, weekOfDay } from "@/src/server/services/intrigues";
+import { consignerLesRuines, faireVivreLesIntrigues, weekOfDay } from "@/src/server/services/intrigues";
 import { faireVivreLAnneeDeJeu } from "@/src/server/services/mondeApresLePresent";
 import { annoncerLaNouvelle, connaitreLesDelais } from "@/src/server/services/nouvelles";
 import { rattraperLaVilleDeLaScene } from "@/src/server/services/rattrapageDeLaVille";
@@ -1715,6 +1715,8 @@ async function appliquerLeTour(
         const fonctions = await vivreDeSesFonctions(supabase, { scene, campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, callerId: params.callerId });
         scene = fonctions.scene;
         faitsDeLaVie = [...faitsDeLaVie, ...fonctions.faits];
+        // V4-301 — son commerce en a ruiné un autre : la ville s'en souvient, et une histoire peut en naître.
+        await consignerLesRuines(supabase, { scene, worldId: ctx.worldId, campaignId: params.campaignId, callerId: params.callerId, sessionEventId: record.eventId ?? null, pcEntityId: params.entityId, victimes: fonctions.ruines });
         // V4-298 — le vote attendu, et l'année de qui gouverne ici.
         const regne = await vivreDeSonPouvoir(supabase, { scene, campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, pcName: ctx.entityName, callerId: params.callerId });
         scene = regne.scene;
