@@ -8,8 +8,9 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 1. Les lieux (panneau, comptoir, salle) dans le plan de la ville ; la page de faction.
 2. Le tableau : un objet du lieu, lu par un geste, affiché comme une carte de choix.
 3. L'onglet « Guilde » du volet « Réputation » (esquisse A de la spec) : rang, progression, quêtes, compagnie. La loyauté se dit en une phrase, jamais en chiffre.
-4. Le réglage `guilde` dans « Nouvelle partie » et dans les réglages en cours de partie.
+4. Le réglage `guilde` : l'écran est fait (V4-277, V4-352) ; reste ce que `mercenary` change en jeu (spec §11.3).
 5. Les trois jeux de libellés de rang.
+6. Là où le pouvoir interdit la guilde (`statutDansLEtat`, V4-352), l'histoire a fermé la maison : ce qu'il en reste se lit ici, un panneau sous le manteau (spec §11.2).
 
 Esquisses d'abord (trois propositions), puis l'esquisse recommandée est codée sans attendre. Catalogue de l'interface mis à jour. Jamais d'émoji.
 

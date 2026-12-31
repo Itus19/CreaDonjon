@@ -3,7 +3,7 @@ import { partDesRefugies, posteEteint } from "./coffres";
 import { MORES_AXES, NB_AXES as NOMBRE_D_AXES } from "../../moeurs";
 import { CLES_DE_TRACES, type CleDeTrace } from "../../reponses";
 import { maisonPermise, primesPourUneMaison } from "../../guilde";
-import { CLASSES, classesDe, CLES_D_INSTITUTIONS, enCentiemes, INSTITUTIONS, INSTITUTIONS_MAX, ORIGINES_D_INSTITUTION, tensionDesClasses, type CleDInstitution, type FinDInstitution, type SocietePresente } from "../../societe";
+import { CLASSES, classesDe, CLES_D_INSTITUTIONS, enCentiemes, INSTITUTIONS, INSTITUTIONS_MAX, ORIGINES_D_INSTITUTION, tensionDesClasses, type CleDInstitution, type FinDInstitution, type SocietePresente, type StatutDeGuilde } from "../../societe";
 import type { HistoryEvent } from "../simulate";
 import { tirage } from "./couches";
 import type { WorldSimState } from "./etat";
@@ -33,6 +33,8 @@ export interface SocieteSim {
   villes: InstitutionSim[][];
   /** V4-352 — par ville, l'année de la dernière bande chassée de ses routes (`null` : jamais) ; absent là où le monde n'a pas de maison d'aventure. */
   primes?: (number | null)[];
+  /** V4-352 — les États qui ont chassé la guilde, et quand : `[État, année]`. */
+  chassees?: [number, number][];
 }
 
 /** Tout ce qui est lent passe tous les cinq ans, d'un coup. */
@@ -103,6 +105,12 @@ const PAR_PRIME = 0.1;
 const S_USE_EN_PAIX = 0.005;
 
 type Emit = (event: HistoryEvent, cause?: Cause) => void;
+
+/** V4-352 — ce que la guilde et les pouvoirs font aux maisons (`guilde.ts`) : l'État d'ici l'interdit ; une guilde qui a de l'ouvrage ailleurs la fait vivre. */
+export interface GuildeDeLAnnee {
+  interdite(ville: number): boolean;
+  tenue(ville: number): boolean;
+}
 
 export interface TravailSociete {
   indiceDe: Map<string, number>;
@@ -209,9 +217,10 @@ function porte(state: WorldSimState, monde: MondeSim, i: number, r: number, marg
  * payée : la seconde en vingt ans laisse un panneau, les suivantes le
  * renforcent. Une bande installée depuis dix ans le fait naître aussi.
  */
-function stepMaisons(state: WorldSimState, s: SocieteSim, year: number, graine: number, monde: MondeSim, t: TravailSociete, journal: readonly SimEvent[], emit: Emit): void {
+function stepMaisons(state: WorldSimState, s: SocieteSim, year: number, graine: number, monde: MondeSim, t: TravailSociete, journal: readonly SimEvent[], emit: Emit, guilde?: GuildeDeLAnnee): void {
   const primes = (s.primes ??= monde.siteIds.map(() => null));
   const naitre = (i: number, because: string) => {
+    if (guilde?.interdite(i)) return;
     const chance = LE_PANNEAU_RESTE * (forceDe(state, i, "military_order") >= ORDRE_FORT ? 0.5 : 1);
     if (tirage(graine, i, 60) < chance) fonder(state, s, i, MAISON, year, DES_PRIMES, monde.siteIds[i], { kind: "institution", facteur: "bounty", because: [because] }, emit);
   };
@@ -239,9 +248,9 @@ function stepMaisons(state: WorldSimState, s: SocieteSim, year: number, graine: 
 }
 
 /** Une bande vit encore sur les routes de la ville `i` : sa maison a de quoi faire. */
-const menacee = (state: WorldSimState, i: number): boolean => (state.bandes ?? []).some((b) => pille(b) && (b.origine === i || b.liens.includes(i)));
+export const menacee = (state: WorldSimState, i: number): boolean => (state.bandes ?? []).some((b) => pille(b) && (b.origine === i || b.liens.includes(i)));
 
-export function stepSociete(state: WorldSimState, year: number, graine: number, monde: MondeSim, t: TravailSociete, journal: readonly SimEvent[], emit: Emit): void {
+export function stepSociete(state: WorldSimState, year: number, graine: number, monde: MondeSim, t: TravailSociete, journal: readonly SimEvent[], emit: Emit, guilde?: GuildeDeLAnnee): void {
   const s = state.societe;
   if (s === undefined) return;
   const n = monde.siteIds.length;
@@ -282,7 +291,7 @@ export function stepSociete(state: WorldSimState, year: number, graine: number, 
   }
 
   const maisons = maisonPermise(monde.guilde);
-  if (maisons) stepMaisons(state, s, year, graine, monde, t, journal, emit);
+  if (maisons) stepMaisons(state, s, year, graine, monde, t, journal, emit, guilde);
 
   // 3. Tous les cinq ans : elles grandissent, s'usent, finissent, et d'autres naissent d'un terreau.
   if ((year - state.startYear) % PAS_LENT !== 0) return;
@@ -297,7 +306,10 @@ export function stepSociete(state: WorldSimState, year: number, graine: number, 
       if (r === MAISON) {
         // V4-352 : baissé, le réglage ne supprime rien ; la maison attend, et personne ne la voit.
         if (!maisons) continue;
-        if (miserable || !menacee(state, i)) x[1] -= PAS_LENT * (miserable ? 3 * S_USE : S_USE_EN_PAIX);
+        // Tant qu'une bande rôde, l'ouvrage la porte ; une guilde qui travaille ailleurs la tient ouverte.
+        if (miserable) x[1] -= PAS_LENT * 3 * S_USE;
+        else if (menacee(state, i)) x[1] = Math.min(1, x[1] + PAS_LENT * CROIT);
+        else if (!guilde?.tenue(i)) x[1] -= PAS_LENT * S_USE_EN_PAIX;
         if (x[1] < OUBLI) finir(i, x, miserable ? "misery" : "neglect", []);
         continue;
       }
@@ -336,13 +348,13 @@ export function stepSociete(state: WorldSimState, year: number, graine: number, 
 }
 
 /** La société de la ville `i` au présent ; la plus forte institution d'abord. */
-export function societeDeLaVille(state: WorldSimState, monde: MondeSim, i: number, enGuerre: boolean): SocietePresente {
+export function societeDeLaVille(state: WorldSimState, monde: MondeSim, i: number, enGuerre: boolean, statut?: StatutDeGuilde): SocietePresente {
   return {
     classes: enCentiemes(classesDeLaVille(state, monde, i, enGuerre)),
     institutions: (state.societe?.villes[i] ?? [])
       .filter((x) => x[0] !== MAISON || maisonPermise(monde.guilde))
       .sort((a, b) => b[1] - a[1] || a[0] - b[0])
-      .map(([r, force, since, origine]) => ({ key: CLES_D_INSTITUTIONS[r], since, force: Math.max(1, Math.round(10 * force)), origin: ORIGINES_D_INSTITUTION[origine] })),
+      .map(([r, force, since, origine]) => ({ key: CLES_D_INSTITUTIONS[r], since, force: Math.max(1, Math.round(10 * force)), origin: ORIGINES_D_INSTITUTION[origine], ...(r === MAISON && statut ? { status: statut } : {}) })),
   };
 }
 

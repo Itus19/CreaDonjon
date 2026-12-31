@@ -2,7 +2,7 @@ import { FAMILLES_NEGOCIEES } from "../../worldgen/approvisionnement";
 import { CORPS_MAX, GENRES_DE_CORPS, MAISONS_MAX } from "../../worldgen/corps";
 import { FINS_DE_PACTE, GENRES_DE_PACTE, MEMBRES_MAX } from "../../worldgen/pactes";
 import { MARCHES_AUX_CAPTIFS, PART_ASSERVIE_MAX, zLoiDeServitude } from "../../worldgen/servitude";
-import { CLASSES, CLES_D_INSTITUTIONS, INSTITUTIONS_MAX, ORIGINES_D_INSTITUTION } from "../../worldgen/societe";
+import { CLASSES, CLES_D_INSTITUTIONS, INSTITUTIONS_MAX, ORIGINES_D_INSTITUTION, STATUTS_DE_GUILDE } from "../../worldgen/societe";
 import { DEGRES } from "../../worldgen/contestation";
 import { zVestige } from "../../worldgen/politiqueEnVille";
 import { VESTIGES_MAX, zRegimeGarde } from "../../worldgen/regimeAxes";
@@ -276,14 +276,14 @@ export const zHistoryPresent = z.object({
     .optional(),
   /**
    * V4-39 (spec §27) — la société de chaque ville qui vit : `[ville, parts de ses cinq classes (centièmes),
-   * institutions]`, une institution étant `[rang au catalogue, année, poids de 1 à 10, rang de l'origine]`. Absent d'un résumé plus ancien.
+   * institutions]`, une institution étant `[rang au catalogue, année, poids de 1 à 10, rang de l'origine]`, et d'une maison d'aventure le rang de son statut (V4-352). Absent d'un résumé plus ancien.
    */
   societies: z
     .array(
       z.tuple([
         zId,
         z.array(z.number().int().min(0).max(100)).length(CLASSES.length),
-        z.array(z.tuple([z.number().int().min(0).max(CLES_D_INSTITUTIONS.length - 1), zAnnee, z.number().int().min(1).max(10), z.number().int().min(0).max(ORIGINES_D_INSTITUTION.length - 1)])).max(INSTITUTIONS_MAX),
+        z.array(z.tuple([z.number().int().min(0).max(CLES_D_INSTITUTIONS.length - 1), zAnnee, z.number().int().min(1).max(10), z.number().int().min(0).max(ORIGINES_D_INSTITUTION.length - 1), z.number().int().min(0).max(STATUTS_DE_GUILDE.length - 1).optional()])).max(INSTITUTIONS_MAX),
       ])
     )
     .max(5_000)

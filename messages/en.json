@@ -6379,10 +6379,15 @@
         "titre": "The adventurers' guild",
         "none": "None",
         "noneAide": "Towns pay bounties, with no hall to run them.",
+        "mercenary": "Mercenaries",
+        "mercenaryAide": "Blades go to whoever pays: bounties are taken by bands and passers-by, with no hall and no ranks.",
         "small": "A few halls",
         "smallAide": "A town that often pays bounties ends up opening an adventurers' hall.",
+        "regional": "Regional",
+        "regionalAide": "Halls of several towns share a seat, in the countries that recognise the guild; elsewhere it is unknown, or banned.",
         "everywhere": "Everywhere",
-        "everywhereAide": "A single bounty is enough to found a hall."
+        "everywhereAide": "A single bounty is enough to found a hall, and the guild opens branches in almost every country.",
+        "sansAlliances": "Each hall stays alone in its town: a guild of several towns needs living alliances."
       }
     }
   },

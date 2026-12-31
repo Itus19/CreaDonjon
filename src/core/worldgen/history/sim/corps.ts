@@ -1,4 +1,5 @@
 import { CATALOGUE_DES_CORPS, CORPS_MAX, GENRES_DE_CORPS, LIGUES, MAISONS_MAX, type FinDeCorps, type GenreDeCorps } from "../../corps";
+import { corpsPermis } from "../../guilde";
 import type { HistorySummary } from "../../../schemas/blocks/historySummary";
 import { MAGIE_CONNUE } from "../../puissances";
 import { CLES_DE_TRACES, type CleDeTrace } from "../../reponses";
@@ -45,6 +46,8 @@ export interface CorpsSim {
   pacte?: string;
   /** La caisse commune d'une ligue de défense, en années de recette. */
   caisse?: number;
+  /** V4-352 — d'une guilde d'aventure : les primes que ses commanditaires ne lui ont pas payées. */
+  impayees?: number;
   /** D'une union : le règne sous lequel elle s'est faite. */
   regne?: number;
   /** D'une ligue marchande ou d'un sanctuaire neutre : à qui il ferme ses routes. */
@@ -85,7 +88,7 @@ const aLaTrace = (state: WorldSimState, i: number, cle: CleDeTrace) => state.rep
 const VOISINAGES = new WeakMap<MondeSim, { habitees: Uint8Array; vues: Map<number, Map<number, number>> }>();
 
 /** Les villes à `max` étapes au plus de `i`, avec leur distance ; `i` compris. */
-function autour(state: WorldSimState, monde: MondeSim, i: number, max: number): Map<number, number> {
+export function autour(state: WorldSimState, monde: MondeSim, i: number, max: number): Map<number, number> {
   const connus = VOISINAGES.get(monde)!.vues;
   const cle = i * 8 + max;
   let vues = connus.get(cle);
@@ -94,7 +97,7 @@ function autour(state: WorldSimState, monde: MondeSim, i: number, max: number): 
 }
 
 /** En tête du pas : les villes habitées ont-elles changé ? */
-function relireLesVoisinages(state: WorldSimState, monde: MondeSim): void {
+export function relireLesVoisinages(state: WorldSimState, monde: MondeSim): void {
   const n = monde.siteIds.length;
   let v = VOISINAGES.get(monde);
   if (!v) VOISINAGES.set(monde, (v = { habitees: new Uint8Array(n), vues: new Map() }));
@@ -143,7 +146,8 @@ export function stepCorps(state: WorldSimState, year: number, graine: number, mo
 
   // 1. Ceux d'hier : leurs maisons, puis ce qui les finit.
   for (const c of [...d.corps]) {
-    if (LIGUES.has(c.genre) || c.ecrit) continue;
+    // La guilde d'aventure a son pas (`guilde.ts`), avec les maisons dont elle est faite.
+    if (LIGUES.has(c.genre) || c.ecrit || c.genre === "adventurers_guild") continue;
     if (c.genre === "council_of_faiths") {
       // Un siège peut passer d'une ville à l'autre : il suffit que chaque Église tienne encore la ville où elle s'était assise, et que la paix dure chez l'une.
       const eglises = new Set(c.maisons.map((i) => d.corps.find((x) => x.genre === "church" && x.maisons.includes(i))));
@@ -301,6 +305,6 @@ export function stepCorps(state: WorldSimState, year: number, graine: number, mo
 }
 
 /** Les corps du présent : `[genre, siège, maisons, depuis, foi, États, le nom du siège]`. */
-export function corpsDuPresent(state: WorldSimState, monde: Pick<MondeSim, "siteIds">, nomDe: (siteId: string) => string): NonNullable<NonNullable<HistorySummary["present"]>["bodies"]> {
-  return (state.diplomatie?.corps ?? []).map((c) => [c.genre, monde.siteIds[c.siege]!, c.maisons.map((i) => monde.siteIds[i]!), c.depuis, c.foi >= 0 ? (state.religions?.ids[c.foi] ?? null) : null, (c.membres ?? (c.etat >= 0 ? [c.etat] : [])).map((e) => state.states[e]!.id), nomDe(monde.siteIds[c.siege]!)]);
+export function corpsDuPresent(state: WorldSimState, monde: Pick<MondeSim, "siteIds" | "guilde">, nomDe: (siteId: string) => string): NonNullable<NonNullable<HistorySummary["present"]>["bodies"]> {
+  return (state.diplomatie?.corps ?? []).filter((c) => c.genre !== "adventurers_guild" || corpsPermis(monde.guilde)).map((c) => [c.genre, monde.siteIds[c.siege]!, c.maisons.map((i) => monde.siteIds[i]!), c.depuis, c.foi >= 0 ? (state.religions?.ids[c.foi] ?? null) : null, (c.membres ?? (c.etat >= 0 ? [c.etat] : [])).map((e) => state.states[e]!.id), nomDe(monde.siteIds[c.siege]!)]);
 }

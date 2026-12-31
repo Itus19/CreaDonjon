@@ -2,11 +2,10 @@
 
 import { useTranslations } from "next-intl";
 import Choix from "./Choix";
+import { corpsPermis, CRANS_DE_GUILDE } from "@/src/core/worldgen/guilde";
 import { REGLAGES_PAR_DEFAUT, type ReglagesDuMonde as Reglages } from "@/src/core/worldgen/reglagesDuMonde";
 
 const POLITIQUES = ["simple", "alive"] as const;
-/** Les crans qui changent quelque chose aujourd'hui ; les autres attendent les corps de plusieurs villes (V4-279). */
-const GUILDES = ["none", "small", "everywhere"] as const;
 
 /**
  * V4-277 — Ce que l'histoire d'un monde simule : au départ (« Nouvelle partie »,
@@ -16,7 +15,6 @@ const GUILDES = ["none", "small", "everywhere"] as const;
 export default function ReglagesDuMonde({ valeurs, onChange, occupe }: { valeurs: Reglages; onChange: (patch: Reglages) => void; occupe: boolean }) {
   const t = useTranslations("partie.histoire");
   const v = { ...REGLAGES_PAR_DEFAUT, ...valeurs };
-  const guilde = v.guilde === "mercenary" ? "none" : v.guilde === "regional" ? "small" : v.guilde;
   return (
     <>
       <Choix libelle={t("politique.titre")} options={POLITIQUES.map((x) => ({ valeur: x, texte: t(`politique.${x}`) }))} actuelle={v.politique} aide={t(`politique.${v.politique}Aide`)} occupe={occupe} onChange={(politique) => onChange({ politique })} />
@@ -26,7 +24,7 @@ export default function ReglagesDuMonde({ valeurs, onChange, occupe }: { valeurs
       <Choix libelle={t("travail.titre")} options={POLITIQUES.map((x) => ({ valeur: x, texte: t(`travail.${x}`) }))} actuelle={v.travail} aide={t(`travail.${v.travail}Aide`)} occupe={occupe} onChange={(travail) => onChange({ travail })} />
       <Choix libelle={t("finances.titre")} options={POLITIQUES.map((x) => ({ valeur: x, texte: t(`finances.${x}`) }))} actuelle={v.finances} aide={t(`finances.${v.finances}Aide`)} occupe={occupe} onChange={(finances) => onChange({ finances })} />
       <Choix libelle={t("savoirs.titre")} options={POLITIQUES.map((x) => ({ valeur: x, texte: t(`savoirs.${x}`) }))} actuelle={v.savoirs} aide={t(`savoirs.${v.savoirs}Aide`)} occupe={occupe} onChange={(savoirs) => onChange({ savoirs })} />
-      <Choix libelle={t("guilde.titre")} options={GUILDES.map((x) => ({ valeur: x, texte: t(`guilde.${x}`) }))} actuelle={guilde} aide={t(`guilde.${guilde}Aide`)} occupe={occupe} onChange={(g) => onChange({ guilde: g })} />
+      <Choix libelle={t("guilde.titre")} options={CRANS_DE_GUILDE.map((x) => ({ valeur: x, texte: t(`guilde.${x}`) }))} actuelle={v.guilde} aide={t(corpsPermis(v.guilde) && v.diplomatie === "simple" ? "guilde.sansAlliances" : `guilde.${v.guilde}Aide`)} occupe={occupe} onChange={(g) => onChange({ guilde: g })} />
     </>
   );
 }

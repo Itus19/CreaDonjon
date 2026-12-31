@@ -185,7 +185,7 @@ export const CLES_D_INSTITUTIONS = Object.keys(INSTITUTIONS) as CleDInstitution[
 export const INSTITUTIONS_MAX = 4;
 
 /** Ce qui met fin à une institution, dans l'ordre des données : le prince la dissout, la misère ou le conquérant la ruine, on l'oublie, ou la ville meurt. */
-export const FINS_D_INSTITUTION = ["power", "misery", "conquest", "neglect", "ruin", "unpaid"] as const;
+export const FINS_D_INSTITUTION = ["power", "misery", "conquest", "neglect", "ruin", "banned", "unpaid"] as const;
 export type FinDInstitution = (typeof FINS_D_INSTITUTION)[number];
 export const PHRASE_DE_FIN: Record<FinDInstitution, string> = {
   power: "Le prince l'a fait dissoudre.",
@@ -193,14 +193,19 @@ export const PHRASE_DE_FIN: Record<FinDInstitution, string> = {
   conquest: "Les vainqueurs n'en ont pas voulu.",
   neglect: "Plus personne ne venait aux réunions.",
   ruin: "La ville est morte, et tout avec elle.",
+  banned: "Le pouvoir ne veut plus d'armes que les siennes.",
   unpaid: "Le pouvoir n'avait plus de quoi la payer.",
 };
 
 /** Ce qui l'a fait naître sans crise. */
-export const ORIGINES_D_INSTITUTION = ["crisis", "wealth", "custom", "bounty"] as const;
+export const ORIGINES_D_INSTITUTION = ["crisis", "wealth", "custom", "bounty", "branch"] as const;
 export type OrigineDInstitution = (typeof ORIGINES_D_INSTITUTION)[number];
 
 // ——— Au présent ——————————————————————————————————————————————————————————————
+
+/** V4-352 (specs/societes.md §11.2) — la place de la guilde d'aventure dans un État : interdite ; tenue par le trône ; à charte ; tolérée. */
+export const STATUTS_DE_GUILDE = ["banned", "state_run", "chartered", "tolerated"] as const;
+export type StatutDeGuilde = (typeof STATUTS_DE_GUILDE)[number];
 
 export const zInstitutionPresente = z.object({
   key: z.enum(CLES_D_INSTITUTIONS as [CleDInstitution, ...CleDInstitution[]]),
@@ -208,6 +213,8 @@ export const zInstitutionPresente = z.object({
   /** Son poids dans la ville, de 1 à 10 ; jamais montré en nombre. */
   force: z.number().int().min(1).max(10),
   origin: z.enum(ORIGINES_D_INSTITUTION),
+  /** V4-352 — d'une maison d'aventure : sa place dans l'État d'ici. */
+  status: z.enum(STATUTS_DE_GUILDE).optional(),
 });
 export type InstitutionPresente = z.infer<typeof zInstitutionPresente>;
 

@@ -90,6 +90,7 @@ const MAISON_D_UN_CORPS: Partial<Record<GenreDeCorps, { type: LieuDUnPacte["type
   chartered_company: { type: "market", mot: "Comptoir" },
   military_order: { type: "barracks", mot: "Commanderie" },
   brotherhood: { type: "inn", mot: "Hospice" },
+  adventurers_guild: { type: "inn", mot: "Maison" },
 };
 
 /** « Comptoir de la Ligue marchande », « Commanderie de l'Ordre militaire » : sans le nom d'une ville, qu'une phrase dirait pour y partir. */
@@ -99,6 +100,7 @@ const DU_CORPS: Partial<Record<GenreDeCorps, string>> = {
   chartered_company: "de la Compagnie à charte",
   military_order: "de l'Ordre militaire",
   brotherhood: "de la Confrérie",
+  adventurers_guild: "de la Guilde d'aventure",
 };
 
 /** Les lieux qu'un pacte ou un corps tient dans cette ville, sans doublon de nom. */
