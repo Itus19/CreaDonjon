@@ -111,6 +111,8 @@ Le même fonds sert aux traits d'élite des monstres du générateur de créatur
 - les éléments favoris (domaines des dieux de la foi locale, V4-384 ; empreinte magique de la contrée, V4-98) ;
 - la langue des inscriptions et la façon de nommer (V4-37, V4-375 et suivants).
 
+Codé par V4-403 (`src/core/butin/provenance.ts`), d'après la seule page de la ville : `faitsDeLaVille` puis `provenanceDe(faits, année)`. La graine n'entre que dans les tirages.
+
 Un objet ordinaire n'a pas de provenance gardée : il est du lieu où on le trouve.
 
 ## 8. Les sources et le tirage

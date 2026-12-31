@@ -19,6 +19,8 @@ const zFamilles = z.array(z.enum(FAMILLES_DE_BASE)).min(1);
 const zMatiere = z.strictObject({
   key: z.string(),
   name: z.string().min(1),
+  /** V4-403 : son poids au tirage, à l'ordinaire du marché. */
+  frequency: z.number().positive(),
   families: zFamilles,
   /** Seulement ces bases (le cristal : bâtons, bijoux, focaliseurs). */
   only: z.array(z.string()).min(1).optional(),
