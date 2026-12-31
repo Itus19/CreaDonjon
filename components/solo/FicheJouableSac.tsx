@@ -141,6 +141,7 @@ export default function FicheJouableSac({
 }) {
   const items = useMemo(() => inventory?.items ?? [], [inventory]);
   const tm = useTranslations("fiche.monnaie");
+  const tButin = useTranslations("butin");
   const pieces = piecesAffichees(inventory?.currency ?? { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 }, currencySystem, useLocale());
 
   const [choixOuvert, setChoixOuvert] = useState<string | null>(null);
@@ -275,6 +276,11 @@ export default function FicheJouableSac({
                 {precision && <span className="truncate text-xs text-ink-muted">({precision})</span>}
                 {item.qty !== 1 && <span className="text-xs text-ink-muted">× {item.qty}</span>}
                 <PlanteDuSac item={item} onPhrase={onPhrase} />
+                {item.made?.read === false && onPhrase && (
+                  <button type="button" onClick={() => onPhrase(tButin("lirePhrase", { nom: displayName(item, itemChips) }))} className="w-fit rounded-full border border-accent/50 bg-accent/10 px-2 py-0.5 text-xs text-accent transition-colors hover:bg-accent/20">
+                    {tButin("lire")}
+                  </button>
+                )}
                 {(estNonIdentifie(item) || item.curse_known) && (
                   <PastilleObjetInconnu
                     inconnu={estNonIdentifie(item)}

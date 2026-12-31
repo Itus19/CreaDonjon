@@ -79,11 +79,12 @@ export function CarteDeButin({ worldSlug, carte, enTete, force }: { worldSlug: s
           {detail && <span className="text-xs text-ink-muted">{detail}</span>}
         </Groupe>
       )}
-      {(v.traits.length > 0 || v.magie.length > 0 || v.inconnu) && (
+      {(v.traits.length > 0 || v.magie.length > 0 || v.inconnu || v.inscription) && (
         <Groupe>
           {v.traits.length > 0 && <span className="text-ink">{v.traits.map((x) => x.nom).join(" · ")}</span>}
           {v.magie.map((l) => <span key={`${l.genre}-${l.nom}`} style={{ color: COULEUR_DE_LIGNE[l.genre] }}>{l.texte}</span>)}
           {v.inconnu && <span className="italic text-ink-muted">{t("peutEtre")}</span>}
+          {v.inscription && <span className="italic text-ink-muted">{t("inscription")}</span>}
         </Groupe>
       )}
       <Groupe>
@@ -160,7 +161,7 @@ export function FicheEnStrates({ worldSlug, carte, force }: { worldSlug: string;
             <span className="block h-full" style={{ width: `${v.capacite > 0 ? Math.min(100, Math.round((v.employee / v.capacite) * 100)) : 0}%`, background: COULEUR_DE_LIGNE.magie }} />
           </span>
         </Strate>
-        {provenance && <Strate titre={t("strate.provenance")}><span>{provenance}</span></Strate>}
+        {(provenance || v.inscription) && <Strate titre={t("strate.provenance")}><span className={provenance ? "" : "italic text-ink-muted"}>{provenance ?? t("inscription")}</span></Strate>}
         {(v.valeurCp !== null || v.poidsLb !== null) && (
           <Strate titre={t("strate.valeur")}><span>{[...(v.valeurCp !== null ? [formatCpFr(v.valeurCp)] : []), ...(v.poidsLb ? [kilos(v.poidsLb)] : [])].join(" · ")}</span></Strate>
         )}

@@ -1,4 +1,5 @@
 import { fauvesDeLAttaque } from "@/src/server/services/fauvesDuCoup";
+import { noterLesManifestations } from "@/src/server/services/savoirDesObjets";
 import { casserLArme } from "@/src/server/services/casseDArme";
 import { nomAssemble } from "@/src/i18n/butinFr";
 import { armeDuSac } from "@/src/core/butin/objetAssemble";
@@ -1356,6 +1357,9 @@ export async function executeIntent(
     // V4-401 : une arme fragile ou grossière cède sur un 1 naturel ; brisée, elle ne reste pas au sol.
     const casse = await casserLArme(supabase, { ctx, callerId: params.callerId, itemId: choice.actionId, naturel: attack.trace[0]?.value ?? 0 });
     if (casse) facts.push(casse.fait);
+    // V4-407 : la magie qui joue à chaque touche finit par se montrer.
+    const montre = hit === true ? await noterLesManifestations(supabase, { ctx, campaignId: params.campaignId ?? null, userId: params.callerId, occasion: "touche", itemId: choice.actionId }) : null;
+    if (montre) facts.push(...montre.faits);
     const lancer = !casse && tir && !("refus" in tir) && tir.lancee && params.campaignId ? await lancerLArmeAuSol(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, itemId: choice.actionId, targetId: target?.id ?? null }) : null;
     if (lancer?.fait) facts.push(lancer.fait);
     // V4-93 : « je l'assomme », au corps à corps.
@@ -1438,7 +1442,7 @@ export async function executeIntent(
     kind: "roll",
     payload,
     // Le sac et la scène d'avant le premier changement du tour (la munition, puis le lancer, puis la chose frappée).
-    ...(tire || casse || lancer ? { inventoryBefore: (tire ?? casse ?? lancer)!.inventaireAvant ?? null } : {}),
+    ...(tire || casse || lancer || montre?.inventaireAvant ? { inventoryBefore: (tire ?? casse ?? lancer ?? montre)!.inventaireAvant ?? null } : {}),
     ...(tire || lancer || surLaChose ? { sceneBefore: (tire ?? lancer ?? surLaChose)!.sceneAvant } : {}),
   });
     return { kind: "roll", facts, eventId, detail: payload, effects: [...effetsDuSort, ...effetsDeDeviation] };
@@ -2515,6 +2519,8 @@ async function finishResolution(
     // V4-401 : une arme fragile ou grossière cède sur un 1 naturel ; brisée, elle ne reste pas au sol.
     const casse = ctx ? await casserLArme(supabase, { ctx, callerId: params.callerId, itemId: pending.action_id, naturel: natural }) : null;
     if (casse) facts.push(casse.fait);
+    const montre = ctx && hit === true ? await noterLesManifestations(supabase, { ctx, campaignId: params.campaignId, userId: params.callerId, occasion: "touche", itemId: pending.action_id }) : null;
+    if (montre) facts.push(...montre.faits);
     const lancer = !casse && pending.thrown && ctx ? await lancerLArmeAuSol(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, itemId: pending.action_id, targetId: pending.target_id ?? null }) : null;
     if (lancer?.fait) facts.push(lancer.fait);
     const avantLeTir = tire ?? lancer;
@@ -2525,7 +2531,7 @@ async function finishResolution(
       kind: "roll",
       payload,
       ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}),
-      ...(avantLeTir ? { inventoryBefore: avantLeTir.inventaireAvant ?? null, sceneBefore: avantLeTir.sceneAvant } : casse ? { inventoryBefore: casse.inventaireAvant ?? null } : {}),
+      ...(avantLeTir ? { inventoryBefore: avantLeTir.inventaireAvant ?? null, sceneBefore: avantLeTir.sceneAvant } : casse || montre?.inventaireAvant ? { inventoryBefore: (casse ?? montre)!.inventaireAvant ?? null } : {}),
     });
 
     let chained: PendingRequest | null = null;

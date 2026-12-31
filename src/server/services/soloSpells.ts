@@ -1539,7 +1539,7 @@ export async function castSoloSpell(
     // V4-95 : Identification apprend les propriétés de l'objet touché (le nommé, sinon le premier inconnu du sac), sans sa malédiction.
     if (spell.key === SORT_D_IDENTIFICATION) {
       const { identificationParLeSortSolo } = await import("@/src/server/services/identifierUnObjet");
-      facts.push(await identificationParLeSortSolo(supabase, { worldId: params.worldId, entityId: ctx.entityId, callerId: params.callerId, texte: params.text ?? "", ruleNameByKey: ctx.ruleNameByKey }));
+      facts.push(await identificationParLeSortSolo(supabase, { worldId: params.worldId, campaignId: params.campaignId ?? null, entityId: ctx.entityId, callerId: params.callerId, texte: params.text ?? "", ruleNameByKey: ctx.ruleNameByKey }));
     } else if (premierEffet?.summary.described) facts.push(`Ce que ${spell.label} permet (aucun effet de règle, à raconter selon la phrase du joueur, sans rien y ajouter) : ${premierEffet.summary.described}`);
     detail.described_effect = true;
   } else {

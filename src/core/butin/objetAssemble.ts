@@ -205,7 +205,10 @@ export function objetAssemble(
   ];
   const famille = famillesDeBase(base).find((f) => matiere.modifiers?.[f]);
   const declares = [...(famille ? matiere.modifiers![famille]! : []), ...traits.flatMap((t) => t.modifiers ?? [])];
-  const fonds = effetsDuFonds(item.made, tables);
+  // V4-407 : le sort qu'un objet enferme ne se lance pas (et ne se voit pas) tant qu'on ne l'a pas reconnu ; le reste joue.
+  const muets = (cle: string) => tables.proprietes.get(cle)?.bind === "charges";
+  const sue = item.identified === false && item.made.props ? { ...item.made, props: item.made.props.filter((p) => p.known || !muets(p.key)) } : item.made;
+  const fonds = effetsDuFonds(sue, tables);
   const sorts: FeatureSpell[] = fonds.flatMap((e) =>
     e.spells.map((s) => ({ key: s.key, atLevel: 0, alwaysPrepared: true, mentalAbility: true as const, freeCast: { uses: s.uses, refresh: "long_rest" as const } })),
   );

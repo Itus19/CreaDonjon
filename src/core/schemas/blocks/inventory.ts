@@ -145,5 +145,7 @@ export const zInventoryBlockData = z.object({
   currency: zCurrency,
   /** V4-89 : les ouvrages en cours (fabrication) et les essais ratés de trouver des matières. Absent : aucun. */
   crafting: zFabrication.optional(),
+  /** V4-407 : les propriétés d'objets assemblés que ce personnage a reconnues un jour (`src/core/butin/savoir.ts`). */
+  lore: z.array(z.string().regex(/^[a-z][a-z0-9_]{0,59}$/)).max(200).optional(),
 });
 export type InventoryBlockData = z.infer<typeof zInventoryBlockData>;

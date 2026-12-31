@@ -130,7 +130,7 @@ export function tirerUnObjet(source: SourceDeButin, graine: number, tables: Tabl
   const brut: ObjetFait = { material: matiere.key, craft, ...(traits.length > 0 ? { traits } : {}), seed: graine >>> 0 };
   const fait = enchanteur === null ? brut : enchanter(brut, base, source, enchanteur, de("enchantements"), tables);
   const nom = nomPropre(fait, p.langue, tables);
-  const made: ObjetFait = { ...fait, ...(source.origine && fait.props ? { origin: source.origine } : {}), ...(nom ? { name: nom } : {}) };
+  const made: ObjetFait = { ...fait, ...(source.origine && fait.props ? { origin: source.origine } : {}), ...(nom ? { name: nom } : {}), ...(source.connu && fait.props ? { read: true } : {}) };
   return { base, made, valeurCp: valeurDe({ id: "tirage", qty: 1, ref: { kind: "rule", key: base.key }, made }, base.prixCp, tables) };
 }
 

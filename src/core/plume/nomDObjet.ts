@@ -46,8 +46,8 @@ export function nomCourant(base: string, made: Pick<ObjetFait, "material" | "pro
   return [base, adjectif, matiere].filter(Boolean).join(" ");
 }
 
-/** Son nom propre se dit-il ? Il trahirait un objet rare : il attend qu'on ait reconnu une de ses propriétés. */
-export const nomPropreConnu = (made: Pick<ObjetFait, "name" | "props">): string | null => (made.name && (!made.props?.length || made.props.some((p) => p.known)) ? made.name : null);
+/** Son nom propre se dit-il ? Il est écrit sur l'objet : il attend qu'on ait lu l'inscription (V4-407). */
+export const nomPropreConnu = (made: Pick<ObjetFait, "name" | "read">): string | null => (made.name && made.read === true ? made.name : null);
 
 const A_UN_NOM: ReadonlySet<string> = new Set(["rare", "very_rare", "legendary"]);
 

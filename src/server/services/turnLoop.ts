@@ -134,6 +134,7 @@ import { premiereTournure } from "@/src/core/rules/actionsCommunes";
 import { AFFLICTIONS_FR } from "@/src/i18n/fr";
 import { avancerLesAfflictionsEnBase } from "@/src/server/services/afflictionsEnBase";
 import { afflictionsAuReposLong, convalescenceEnBase, MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
+import { gesteDeSavoirSolo, noterLesManifestations } from "@/src/server/services/savoirDesObjets";
 import { identificationDuTourSolo, sauvegardeDuPj } from "@/src/server/services/identifierUnObjet";
 import { maledictionsAuReposLong } from "@/src/server/services/maledictionsEtIdentification";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
@@ -2472,14 +2473,28 @@ async function appliquerLeTour(
     // V4-99 — un pied altéré d'abord : l'employer, l'étudier, le montrer.
     const pied = scene && !substancePrise && !recolte?.heure && dangersDuTour?.contexte ? await gesteSurUnPiedSolo(supabase, { ...quiAgit, scene, calendrier: dangersDuTour.contexte.calendar }) : null;
     const plante = pied ?? (scene && !substancePrise && !recolte?.heure ? await gesteDePlanteSolo(supabase, { ...quiAgit, scene }) : null);
-    faitDIdentification = plante?.join(" ") ?? await identificationDuTourSolo(supabase, {
+    const reposCourtFait = pause?.repos === "applique" || (!!sommeil && !!nuit && valeurReposCourt(nuit.minutesDormies));
+    const jour = scene?.time.day ?? 0;
+    const jetDuTour = totalDuTest(record.detail, "arcana");
+    // V4-407 — un objet assemblé se jauge, ou s'étudie, d'une phrase qui le nomme ; après une heure de repos, à fond.
+    const appris = plante ? null : await gesteDeSavoirSolo(supabase, { ctx, texte: params.text, campaignId: params.campaignId, userId: params.callerId, jour, jet: jetDuTour, posement: reposCourtFait });
+    faitDIdentification = plante?.join(" ") ?? appris ?? await identificationDuTourSolo(supabase, {
       worldId: ctx.worldId,
+      campaignId: params.campaignId,
+      arcanes: ctx.sheet.skills.arcana.mod,
+      jour,
+      jetDuTour,
       entityId: params.entityId,
       callerId: params.callerId,
       texte: params.text,
-      reposCourtFait: pause?.repos === "applique" || (!!sommeil && !!nuit && valeurReposCourt(nuit.minutesDormies)),
+      reposCourtFait,
       ruleNameByKey: ctx.ruleNameByKey,
     });
+    // V4-407 — ce qu'on porte se montre à chaque repos ; à la troisième fois, on le reconnaît.
+    if (reposCourtFait || (reposApplique && sommeil?.repos === "applique" && !hantise?.tourmente)) {
+      const montre = await noterLesManifestations(supabase, { ctx, campaignId: params.campaignId, userId: params.callerId, occasion: "repos" });
+      if (montre.faits.length > 0) faitDIdentification = [faitDIdentification, ...montre.faits].filter(Boolean).join(" ");
+    }
   } catch (e) {
     console.error("[V4-95] Identification du tour impossible", e);
   }

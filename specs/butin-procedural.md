@@ -138,9 +138,9 @@ Codé par V4-404 (`src/core/butin/tirage.ts`, `sources.ts`). Le niveau de qui po
 
 Trois gestes, qui étendent V4-95 :
 
-- **Jauger** (le métier de la base ; l'outil sous D&D 2024) : matière, facture, traits de facture.
-- **Reconnaître** (Arcanes, DD 10 + le poids) : une propriété à la fois ; `known` passe à vrai sur la ligne. Une propriété reconnue une fois l'est sur tout objet futur : le savoir est gardé avec le personnage (une page « propriété » du wiki de la partie, découverte). Une propriété qui s'est manifestée trois fois est reconnue sans jet.
-- **Lire** (la langue de l'inscription) : le nom et la provenance.
+- **Jauger** (le métier de la base ; l'outil sous D&D 2024, DD 10) : matière, facture, traits de facture, et combien de choses restent à reconnaître. La matière et la facture se voient sans jauger : les chiffres du sac les disent.
+- **Reconnaître** (Arcanes, DD 10 + le poids) : une propriété à la fois ; `known` passe à vrai sur la ligne. Une propriété reconnue une fois l'est sur tout objet futur : le savoir est gardé avec le personnage (`lore`, dans son sac), et la propriété a sa page dans le wiki de la partie, découverte. Une propriété qui s'est manifestée trois fois est reconnue sans jet : à une touche, ou à un repos pour ce qui joue sans cesse. En passant, une propriété par jour ; une heure de repos les tente toutes. À la table, l'étude garde la règle du SRD.
+- **Lire** (la langue du peuple de la ville d'origine, ou un scribe d'ici contre paiement) : le nom et la provenance (`read`).
 
 Tant qu'une propriété n'est pas connue, le navigateur ne reçoit que « une propriété inconnue » ; ses effets constants jouent.
 

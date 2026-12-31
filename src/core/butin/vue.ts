@@ -48,6 +48,8 @@ export interface VueDObjet {
   magie: LigneDeMagie[];
   /** Il reste quelque chose à reconnaître : la rareté et la capacité employée sont un minimum. */
   inconnu: boolean;
+  /** V4-407 : il porte une inscription qu'on n'a pas lue ; son nom et sa provenance sont dedans. */
+  inscription: boolean;
   /** `null` : ordinaire. */
   rarete: Rarete | null;
   liens: number;
@@ -56,7 +58,7 @@ export interface VueDObjet {
   employee: number;
   valeurCp: number | null;
   poidsLb: number | null;
-  /** D'où il vient ; absent tant qu'on ne l'a pas reconnu. */
+  /** D'où il vient ; absent tant qu'on n'a pas lu son inscription. */
   origine: { ville: string | null; annee: number | null } | null;
 }
 
@@ -127,6 +129,7 @@ export function vueDeLObjet(item: InventoryItem, base: DonneesDeLaBase, tables: 
     ],
     // Le MJ reçoit la recette entière : rien ne lui reste à reconnaître.
     inconnu: item.identified === false && !aReconnaitre(made),
+    inscription: made.read === false,
     rarete: rareteDe(made, tables),
     liens: liensDe(made, tables),
     lie: item.attuned === true,
