@@ -1267,7 +1267,7 @@ Quatre axes de plus, déduits de la même façon, dans la même fonction. Les â
 - **`care = nobody`** est ce qui remplit la part « à l'écart » de la ville : c'est une cause, lue par la condition matérielle des personnes (V4-273), pas un effet chiffré de plus.
 - **`old_age = set_aside`** est un fait et un jugement, jamais une mise à mort : la pratique d'abandonner ses vieilles gens n'entre pas au catalogue.
 
-### 4.6 bis Les naissances (demande de l'auteur, 31 décembre ; code : V4-386)
+### 4.6 bis Les naissances (demande de l'auteur, 31 décembre ; code : V4-387)
 
 **Ce qui existe** (vérifié le 31 décembre). Une ville croît vers ce que sa terre nourrit (`sim/population.ts`). Le rythme dépend de l'espèce : une espèce qui vit longtemps a peu d'enfants (V4-41, `worldgen/longevite.ts`). Il dépend des usages : unions arrangées et plaisir (`facteurDesNaissances`, V4-49), âge de l'union et unions à plusieurs maris (`naissancesDe`, V4-330). Deux lois existent : la loi sur les naissances (`birth_law`, croissance × 0,75) et la prime aux naissances (`birth_reward`, × 1,25). Un foyer calculé a 3,2 enfants sous mille habitants, 2,8 sous dix mille, 2,3 au-delà. L'adoption existe (§4.4), et l'enfant de deux espèces aussi (V4-34).
 
