@@ -1,6 +1,6 @@
 # ADR 0219 — Le jeu de règles dit ce qu'il apporte, le monde simule le reste ; le début de partie suit cet ordre
 
-**État** : proposée (31 décembre 2026, en attente du oui de l'auteur). **Audit** : `docs/audit/2026-12-31-debut-de-partie.md`.
+**État** : acceptée (l'auteur a validé le principe « tel quel » le 31 décembre 2026). **Spec** : `specs/debut-de-partie.md`. **Audit** : `docs/audit/2026-12-31-debut-de-partie.md`.
 
 **Contexte.** Le SRD, les règles de D&D 2024 de l'auteur et bientôt ses règles sans classes croisent une simulation qui grandit (langues, prix, butin, longévité, fois, magie). Aucun réglage ne sait s'il prolonge les règles ou s'il les contredit ; les règles ne se choisissent que pour un monde vierge ; chaque fil ajoute « un réglage de début de partie » au même écran long.
 
