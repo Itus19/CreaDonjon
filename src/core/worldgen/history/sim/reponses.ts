@@ -14,6 +14,7 @@ import { effetDesInstitutions, forceDe } from "./societe";
 import { compterLeScandale, jugementsDuPeuple } from "./scandales";
 import { ANS_SANS_USAGE, estUnNouveauSavoir, estUnSavoir, issueDuPassage, peutTenir, portePar, type Keeper, type Porteur, type Savoir } from "../../savoirs";
 import { ADMISE, FORMES_DE_SERVITUDE } from "../../servitude";
+import type { CleDInstitution } from "../../societe";
 import { villeDuSavoirDe } from "./savoirs";
 
 /** Copié ici : lu des millions de fois par histoire, une constante du module évite un détour par l'export. */
@@ -356,8 +357,8 @@ export function epreuveDe(e: HistoryEvent): Epreuve | null {
   }
 }
 
-/** `part` des gens de `i` (tous, ou les seules minorités) partent chez la voisine la plus accueillante, qui est rendue (−1 : personne ne part). */
-export function partir(state: WorldSimState, monde: MondeSim, i: number, part: number, minoritesSeules: boolean, cible?: number): number {
+/** La voisine la plus accueillante de `i` pour qui doit partir, −1 : aucune. */
+function voisineAccueillante(state: WorldSimState, monde: MondeSim, i: number): number {
   let vers = -1;
   let mieux = 0;
   const voisins = monde.voisins[i];
@@ -367,6 +368,12 @@ export function partir(state: WorldSimState, monde: MondeSim, i: number, part: n
     const attrait = (effetDe(state, j, "accueil") * (1 + 0.5 * (state.moeurs?.villes[j * NB_AXES + 2] ?? 0))) / (1 + monde.voisinsKm[i][v] / 50);
     if (attrait > mieux) [vers, mieux] = [j, attrait];
   }
+  return vers;
+}
+
+/** `part` des gens de `i` (tous, ou les seules minorités) partent chez la voisine la plus accueillante, qui est rendue (−1 : personne ne part). */
+export function partir(state: WorldSimState, monde: MondeSim, i: number, part: number, minoritesSeules: boolean, cible?: number): number {
+  const vers = voisineAccueillante(state, monde, i);
   if (vers < 0) return -1;
   const p = state.population;
   const K = p.nbParts;
@@ -426,12 +433,7 @@ function surLInstant(state: WorldSimState, monde: MondeSim, t: TravailReponses, 
     // V4-344 : le savoir que tenait le peuple chassé part avec lui ; on le lit avant qu'il ne parte.
     const siens = t.detenteur ? state.reponses!.traces[i].filter((x) => SAVOIR[x[0]] && detenteurDe(state, t, i, x[0]) === "people") : [];
     const vers = partir(state, monde, i, PART_CHASSEE, true, minoriteVisee(state, monde, i));
-    for (const x of siens) {
-      const savoir = CLES_DE_TRACES[x[0]] as Savoir;
-      if (vers >= 0) passer(state, monde, i, vers, x, year, "exile", emit, because);
-      oter(state, i, savoir);
-      emit({ kind: "knowledge_lost", year, knowledge: savoir, siteId: monde.siteIds[i], reason: "holders_left" }, { kind: "savoir", because: [...because] });
-    }
+    emporter(state, monde, i, vers, siens, year, emit, because);
   } else if (cle === "conqueror_ways") {
     const c = capitaleDe(state, t, state.politique.maitre[i] ?? -1);
     if (c >= 0 && c !== i && state.sites[c].founded) {
@@ -480,6 +482,34 @@ function passer(state: WorldSimState, monde: MondeSim, i: number, j: number, x: 
   if (!r.traces[j].some((y) => y[0] === x[0])) return false;
   emit({ kind: "knowledge_passed", year, knowledge: savoir, fromSiteId: monde.siteIds[i], siteId: monde.siteIds[j], carrier: porteur }, { kind: "savoir", because: [...because] });
   return true;
+}
+
+/** Ceux qui tenaient les savoirs `siens` de `i` s'en vont : `vers` les reçoit s'il le peut (−1 : personne), et `i` les perd. */
+function emporter(state: WorldSimState, monde: MondeSim, i: number, vers: number, siens: readonly TraceSim[], year: number, emit: Emit, because: readonly string[]): void {
+  for (const x of siens) {
+    const savoir = CLES_DE_TRACES[x[0]] as Savoir;
+    if (vers >= 0) passer(state, monde, i, vers, x, year, "exile", emit, because);
+    oter(state, i, savoir);
+    emit({ kind: "knowledge_lost", year, knowledge: savoir, siteId: monde.siteIds[i], reason: "holders_left" }, { kind: "savoir", because: [...because] });
+  }
+}
+
+/** Ce que tient en propre une institution qu'on peut chasser : une guilde son secret, un clergé ce qu'il garde. */
+const TENU_PAR: Partial<Record<CleDInstitution, Keeper>> = { craft_guilds: "guild_secret", temple_order: "clergy" };
+
+/**
+ * V4-344 (§8.5) — une guilde ou un ordre de temple qu'un pouvoir ou un vainqueur
+ * chasse emporte ses savoirs chez la voisine la plus accueillante. Se lit tant
+ * que l'institution est encore là ; rend ce qui se passe à son départ, ou
+ * `null` si elle ne tenait rien. Une institution qui s'éteint d'elle-même (la
+ * misère, l'oubli) laisse son savoir à la ville.
+ */
+export function savoirsQuiPartent(state: WorldSimState, monde: MondeSim, t: TravailReponses, i: number, institution: CleDInstitution): ((year: number, emit: Emit, because: readonly string[]) => void) | null {
+  const keeper = TENU_PAR[institution];
+  if (keeper === undefined || !t.detenteur || !state.reponses) return null;
+  const siens = state.reponses.traces[i].filter((x) => SAVOIR[x[0]] && detenteurDe(state, t, i, x[0]) === keeper);
+  if (siens.length === 0) return null;
+  return (year, emit, because) => emporter(state, monde, i, voisineAccueillante(state, monde, i), siens, year, emit, because);
 }
 
 /** Le savoir le plus vif de `i` que ce porteur peut porter à `j`, qui ne l'a pas ; et s'il passe (`u` sous la chance). */

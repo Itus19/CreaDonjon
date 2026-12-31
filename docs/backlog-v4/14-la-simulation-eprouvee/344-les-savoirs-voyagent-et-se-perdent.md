@@ -39,4 +39,10 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 *Le coût, repris avec V4-233* (31 décembre, même machine, meilleur de cinq passages) : le pas de `reponses` sans les savoirs vivants 212 → 162 ms, avec eux 306 → 227 ms, histoires identiques. Avec les savoirs, il coûte donc aujourd'hui 7 % de plus que le pas d'avant l'allègement sans eux, mais encore 40 % (65 ms sur mille ans) de plus que le pas d'aujourd'hui sans eux : ce qui reste est le travail lui-même, des villes qui savent davantage et des écoles qui envoient au loin.
 
+*Troisième lot* (31 décembre), toujours au réglage `savoirs` vivant ; l'histoire au réglage simple reste identique à l'octet :
+- **Le message au loin** : deux capitales dont les mages sont connus et que la loi n'a pas bannis se parlent dans la journée (huit heures, `HEURES_DU_MESSAGE`), sans route ni saison ; le reste du pays l'apprend par ses routes, depuis sa capitale (`heuresDesNouvelles`). Aucune lecture de plus : les pages des villes étaient déjà lues.
+- **Une guilde ou un ordre de temple qu'on chasse** (le prince le dissout, le vainqueur n'en veut pas) emporte ses savoirs chez la voisine la plus accueillante, si elle peut les tenir ; la ville les perd (`knowledge_lost` « ceux qui le tenaient sont partis », sa cause au journal). Une institution qui s'éteint de misère ou d'oubli laisse son savoir sur place. Mesuré sur quatre graines d'Anteau, mille ans : 6 à 13 savoirs partis ainsi par histoire, contre 0 ou 1 avant ; savoirs par ville au présent, 0,39 · 0,61 · 0,49 · 0,90 avant, 0,37 · 0,59 · 0,48 · 0,86 après.
+- *Écarté* : l'héritage qui attend sept jours. Ce que possède un personnage se compte en jeu par saison (V4-294) : une semaine n'y change aucun compte.
+- *Le livre* reste un porteur du jeu seul (V4-345).
+
 *Reste pour cocher le ticket* : le troisième critère (le coût du pas de `reponses`, 65 ms de plus sur mille ans au réglage vivant) : à Gab de l'accepter ou de demander qu'on le réduise.
