@@ -8,6 +8,9 @@ import { BIOMES } from "@/src/core/worldgen/biomes";
 import { NOM_DE_RESSOURCE, RESSOURCES } from "@/src/core/worldgen/milieu";
 import { FAMILLES_DE_DENREES, nomDeLaFamille } from "@/src/core/economie/familles";
 import { effetDeLaPolitique, NOM_DE_POLITIQUE, phraseDeLEdit, POLITIQUES, type PolitiqueDuLieu } from "@/src/core/economie/politiques";
+import { BONDS, OWNERS, type Secteur } from "@/src/core/worldgen/travail";
+import { travailDeLaPage } from "@/src/core/worldgen/travailEnVille";
+import { NOM_DE_SECTEUR, NOM_DU_LIEN, OWNER_FR } from "@/src/i18n/travailFr";
 import { politiquesDeLaVille, SETTLEMENT_WEALTH, SETTLEMENT_ZONES, type SettlementBlockData, type SettlementShare } from "@/src/core/schemas/blocks/settlement";
 
 const CHAMP = "w-full rounded-md border border-edge bg-transparent px-2 py-1.5 text-sm text-ink outline-none";
@@ -22,7 +25,8 @@ function tirerUneGraine(): number {
  * métiers sont des lignes « nom + poids » ; la graine fixe le tirage des
  * habitants, elle se tire d'un geste mais ne se saisit pas. V4-40 : les
  * ressources de la terre se cochent. V4-87 : le commerce suit l'État, ou ce que
- * le MJ règle ici, une politique par denrée.
+ * le MJ règle ici, une politique par denrée. V4-334 : à qui est chaque secteur
+ * et comment on y travaille, laissé à l'histoire ou réglé ici.
  */
 export default function SettlementBlockEditor({ data, onChange }: { data: SettlementBlockData; onChange: (d: SettlementBlockData) => void }) {
   const t = useTranslations("fiche.ville");
@@ -106,6 +110,43 @@ export default function SettlementBlockEditor({ data, onChange }: { data: Settle
     );
   }
 
+  /** V4-334 — le travail, là où l'histoire le dit : un propriétaire et un lien par secteur, « selon l'histoire » par défaut. */
+  function travailEditable() {
+    const lu = travailDeLaPage(data);
+    if (!lu) return null;
+    const maj = (secteur: Secteur, champ: "owner" | "bond", valeur: string) => {
+      const ecrits = { ...data.labour?.[secteur] } as Record<string, string | undefined>;
+      if (valeur === "") delete ecrits[champ];
+      else ecrits[champ] = valeur;
+      const labour = { ...data.labour, [secteur]: ecrits } as NonNullable<SettlementBlockData["labour"]>;
+      if (Object.keys(ecrits).length === 0) delete labour[secteur];
+      const suite = { ...data, labour };
+      if (Object.keys(labour).length === 0) delete (suite as SettlementBlockData).labour;
+      onChange(suite);
+    };
+    return (
+      <div role="group" aria-label={t("travail")} className="flex flex-col gap-2">
+        <span className="text-xs text-ink-soft">{t("travail")}</span>
+        {lu.regimes.map(({ secteur, regime }) => (
+          <div key={secteur} className="grid grid-cols-2 gap-2">
+            <ChampListe
+              libelle={t("travailAQui", { secteur: NOM_DE_SECTEUR[secteur] })}
+              valeur={data.labour?.[secteur]?.owner ?? ""}
+              options={[{ value: "", label: t("selonLHistoire", { valeur: OWNER_FR[regime.owner] }) }, ...OWNERS.map((o) => ({ value: o, label: OWNER_FR[o] }))]}
+              onChange={(v) => maj(secteur, "owner", v)}
+            />
+            <ChampListe
+              libelle={t("travailComment")}
+              valeur={data.labour?.[secteur]?.bond ?? ""}
+              options={[{ value: "", label: t("selonLHistoire", { valeur: NOM_DU_LIEN[regime.bond] }) }, ...BONDS.map((b) => ({ value: b, label: NOM_DU_LIEN[b] }))]}
+              onChange={(v) => maj(secteur, "bond", v)}
+            />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   function suivreLEtat() {
     const suite = { ...data };
     delete suite.policies;
@@ -142,6 +183,7 @@ export default function SettlementBlockEditor({ data, onChange }: { data: Settle
       </div>
       {listeEditable("peoples", t("peuples"), t("ajouterPeuple"))}
       {listeEditable("trades", t("metiers"), t("ajouterMetier"))}
+      {travailEditable()}
       {commerceEditable()}
       <div className="flex items-center gap-3 text-xs text-ink-soft">
         <span>

@@ -12,6 +12,8 @@ import type { BandeDeVille } from "./bandes";
 import { deriveSeed } from "./seed";
 import { ADMISE, statutDeForme } from "./servitude";
 import { institutionDeLaPersonne, type PersonneDeSociete } from "./societeEnVille";
+import { secoursDe, type Bond, type PorteDuSecours, type Secteur } from "./travail";
+import { travailDeLaPage } from "./travailEnVille";
 import { statutDeLaPersonne, type StatutDUnePersonne } from "./servitudeEnVille";
 
 /**
@@ -37,6 +39,8 @@ export interface Condition {
   dette: { poids: "light" | "heavy"; envers: Creancier } | null;
   faim: boolean;
   travail: "steady" | "precarious" | "none";
+  /** V4-334 — la porte du secours qui la tient quand elle n'a pas de revenu ; absent : elle en a un, ou aucune porte ne s'ouvre. */
+  secours?: PorteDuSecours;
   /** La substance qui lui manque (V4-218) ; `null` : aucune, ou aucune qui se fasse sentir. */
   dependance: { enManque: boolean } | null;
   /** V4-350 — où elle dort ; absent dans un monde où les services sont restés simples. */
@@ -80,6 +84,19 @@ const VIT_DE_SES_BRAS: ReadonlySet<string> = new Set(["journalier", "personnel_d
 const A_LA_JOURNEE: ReadonlySet<string> = new Set(["journalier", "pilier_de_bar", "joueur", "malfrat"]);
 const SANS_TRAVAIL: Record<Aisance, number> = { destitute: 0.6, poor: 0.3, enough: 0.1, comfortable: 0, wealthy: 0 };
 
+/**
+ * V4-334 (§5.10) — le secteur dont vit chaque métier, là où l'on sait comment
+ * la ville travaille ; `null` : celui qui pèse le plus ici. Les autres métiers
+ * (la garde, le temple, la table d'auberge) gardent une place stable.
+ */
+const SECTEUR_DU_METIER: Readonly<Record<string, Secteur | null>> = { journalier: null, pilier_de_bar: null, artisan: "workshops", marchand_etabli: "trade", marchand_ambulant: "trade" };
+const SANS_PLACE_STABLE: ReadonlySet<Bond> = new Set(["wage", "putting_out"]);
+/** Là où la main asservie fait l'ouvrage, qui est libre et pauvre n'en trouve presque pas (§5.12). */
+const SANS_OUVRAGE_LIBRE = 2;
+
+/** Sur dix personnes, sept ont des parents dans leur ville (choix maison). */
+const A_DES_SIENS = 0.7;
+
 const cran = (a: Aisance): number => AISANCES.indexOf(a);
 /** Un bon gage fait vivre modestement et mettre de côté, jamais mieux. */
 const MODESTE = AISANCES.indexOf("enough");
@@ -120,7 +137,7 @@ export function conditionDe(p: PersonneDeCondition, ville: SettlementBlockData):
   const rng = new SeededRng(deriveSeed(p.seed, "condition"));
   // Tous les tirages d'abord, dans un ordre fixe : aucun ne dépend de la ville.
   const de = () => rng.nextInt(10_000) / 10_000;
-  const [uAisance, uVille, uFamine, uDette, uPoids, uEnvers, uTravail] = [de(), de(), de(), de(), de(), de(), de()];
+  const [uAisance, uVille, uFamine, uDette, uPoids, uEnvers, uTravail, uParente] = [de(), de(), de(), de(), de(), de(), de(), de()];
 
   const adulte = estAdulte(p);
   const statut = statutDeCondition(p, ville);
@@ -150,7 +167,26 @@ export function conditionDe(p: PersonneDeCondition, ville: SettlementBlockData):
   // V4-39 : dans une ville dont on connaît la société, on ne doit à une guilde que s'il y en a une.
   const guilde = ville.history_present?.society?.institutions.some((x) => x.key === "merchant_guild" || x.key === "craft_guilds") ?? true;
   const envers: Creancier = uEnvers < 0.5 || (uEnvers < 0.75 && !guilde) ? "person" : uEnvers < 0.75 ? "guild" : uEnvers < 0.9 ? "temple" : "state";
-  const travail = tenue || p.chef || !p.archetype || !A_LA_JOURNEE.has(p.archetype) ? "steady" : uTravail < SANS_TRAVAIL[aisance] ? "none" : "precarious";
+  const ici = tenue || p.chef || !p.archetype ? null : travailDeLaPage(ville);
+  const vise = ici && p.archetype! in SECTEUR_DU_METIER ? SECTEUR_DU_METIER[p.archetype!]! : undefined;
+  const lien = ici && vise !== undefined ? (ici.regimes.find((r) => vise === null || r.secteur === vise)?.regime.bond ?? null) : null;
+  const travail =
+    lien !== null
+      ? lien === "bonded" || SANS_PLACE_STABLE.has(lien)
+        ? uTravail < SANS_TRAVAIL[aisance] * (lien === "bonded" ? SANS_OUVRAGE_LIBRE : 1)
+          ? "none"
+          : "precarious"
+        : "steady"
+      : tenue || p.chef || !p.archetype || !A_LA_JOURNEE.has(p.archetype)
+        ? "steady"
+        : uTravail < SANS_TRAVAIL[aisance]
+          ? "none"
+          : "precarious";
+  // V4-334 (§5.5) : qui n'a plus de revenu passe par les portes de sa ville avant les pentes, par la même fonction que le personnage.
+  const secours =
+    ici && (travail === "none" || p.ruinee || p.demunie)
+      ? secoursDe({ desNotres: p.archetype !== "marchand_ambulant", citoyen: p.archetype !== "marchand_ambulant", membreDeGuilde: ["craft_guilds", "merchant_guild"].includes(institutionDeLaPersonne(personneDeSociete(p, ville), ville)?.key ?? ""), parente: uParente < A_DES_SIENS }, ici.ville)
+      : null;
   const toit = toitDansLaVille({ seed: p.seed, archetype: p.archetype, adulte, rang: cran(aisance), institution: ville.history_present?.services !== undefined && institutionDeLaPersonne(personneDeSociete(p, ville), ville) !== null, tenue: statut === "enslaved", ruinee: p.ruinee === true }, ville);
   return {
     aisance,
@@ -158,6 +194,7 @@ export function conditionDe(p: PersonneDeCondition, ville: SettlementBlockData):
     dette: endettee ? { poids: p.ruinee || uPoids < 0.4 ? "heavy" : "light", envers } : null,
     faim: famine && cran(aisance) < cran("enough"),
     travail,
+    ...(secours ? { secours } : {}),
     dependance: p.enManque ? { enManque: true } : null,
     statut,
   };
@@ -167,10 +204,13 @@ export function conditionDe(p: PersonneDeCondition, ville: SettlementBlockData):
 
 const PRESSION_D_AISANCE: Record<Aisance, number> = { destitute: 60, poor: 30, enough: 10, comfortable: 0, wealthy: 0 };
 
+/** V4-334 — ce que chaque porte retarde du manque : la part de chacun tient presque lieu de revenu, l'aumône presque de rien (choix maison). */
+const RETIENT: Readonly<Record<PorteDuSecours, number>> = { common_share: 40, dole: 30, guild_chest: 30, temple_share: 20, kin: 20, alms: 10 };
+
 /** Le manque en un nombre, de 0 à 100, jamais montré. */
 export function pression(c: Condition): number {
   const dette = c.dette === null ? 0 : c.dette.poids === "heavy" ? 20 : 10;
-  return Math.min(100, PRESSION_D_AISANCE[c.aisance] + dette + (c.faim ? 15 : 0) + (c.travail === "none" ? 15 : 0) + (c.toit === "street" ? 15 : 0) + (c.dependance?.enManque ? 25 : 0));
+  return Math.max(0, Math.min(100, PRESSION_D_AISANCE[c.aisance] + dette + (c.faim ? 15 : 0) + (c.travail === "none" ? 15 : 0) + (c.toit === "street" ? 15 : 0) + (c.dependance?.enManque ? 25 : 0) - (c.secours ? RETIENT[c.secours] : 0)));
 }
 
 /** À partir de là, une personne est « dans le besoin » : la condition `in_need` des intrigues, et ce que le récit remarque. */
@@ -336,6 +376,14 @@ const DE_LA_PENTE: Record<Pente, string> = {
   sell_self: "se vendre pour manger",
   ask_help: "demander de l'aide",
 };
+const PORTE_QUI_TIENT: Record<PorteDuSecours, string> = {
+  common_share: "Vit de la part que la commune donne à chacun",
+  dole: "Vit du grain que le pouvoir distribue",
+  guild_chest: "Vit de la caisse de sa guilde",
+  temple_share: "Vit de ce que donne le temple",
+  kin: "Vit chez les siens",
+  alms: "Vit d'aumônes",
+};
 const liste = (mots: readonly string[], lien: string): string => (mots.length < 2 ? (mots[0] ?? "") : `${mots.slice(0, -1).join(", ")} ${lien} ${mots[mots.length - 1]}`);
 
 /** Ce qui se voit de quelqu'un : à ses habits, à ses joues, à ses mains vides. */
@@ -351,11 +399,12 @@ export function conditionVisible(c: Condition): string {
 export function phraseDeLaCondition(c: Condition, pentes: readonly Pente[], apparence: Aisance, bande: BandeDeVille | null = null): string {
   const vu = `${conditionVisible(c)} : cela se voit.`;
   const cache = c.dette ? `Cache une ${c.dette.poids === "heavy" ? "lourde dette" : "dette"} ${DU_CREANCIER[c.dette.envers]}.` : "";
+  const secours = c.secours ? `${PORTE_QUI_TIENT[c.secours]}.` : "";
   const gestes = pentes.filter((g) => g !== "ask_help");
   const dose = c.dependance?.enManque ? "Une dose lui manque, et tout ce qui peut la payer est bon à prendre ; cela se voit à son corps, le mot ne se dit pas." : "";
   const pousse = gestes.length > 0 ? `Le manque pourrait lui faire ${liste(gestes.map((g) => (g === "join_gang" && bande ? `rejoindre ${nomDeLaBande(bande.genre, bande.chefs[0]!)}` : DE_LA_PENTE[g])), "ou")}, si l'occasion se présente ; rien n'arrive sans un fait du tour.` : "";
   const aide = pentes.includes("ask_help") && cran(apparence) > cran(c.aisance) ? "Le personnage a l'air mieux loti : cette personne peut oser lui demander de l'aide." : "";
-  return [vu.charAt(0).toUpperCase() + vu.slice(1), cache, dose, pousse, aide].filter((x) => x !== "").join(" ");
+  return [vu.charAt(0).toUpperCase() + vu.slice(1), secours, cache, dose, pousse, aide].filter((x) => x !== "").join(" ");
 }
 
 // ——— L'offre d'argent ————————————————————————————————————————————————————

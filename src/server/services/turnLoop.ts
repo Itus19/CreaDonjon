@@ -155,6 +155,7 @@ import { laMimiqueSeRevele } from "@/src/server/services/mimiqueSolo";
 import { lAppatSeReferme } from "@/src/server/services/appatSolo";
 import { suivreLIntime } from "@/src/server/services/intime";
 import { repondreAuPouvoir, vivreSesDevoirs } from "@/src/server/services/devoirs";
+import { repondreAuTravail, vivreDeSonTravail } from "@/src/server/services/metier";
 import { repondrePourLaMaison, vivreEnMaison } from "@/src/server/services/maisonDuPersonnage";
 import { repondrePourLeLogis } from "@/src/server/services/logement";
 import { suivreLesMilieux } from "@/src/server/services/milieux";
@@ -1654,6 +1655,10 @@ async function appliquerLeTour(
         const devoirs = await vivreSesDevoirs(supabase, { scene, campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, callerId: params.callerId, sessionEventId: record.eventId ?? null, fiche: ctx });
         scene = devoirs.scene;
         faitsDeLaVie = [...faitsDeLaVie, ...devoirs.faits];
+        // V4-334 — la journée de travail se paie, si le pouvoir ne l'a pas prise.
+        const travail = await vivreDeSonTravail(supabase, { scene, campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, callerId: params.callerId, sessionEventId: record.eventId ?? null });
+        scene = travail.scene;
+        faitsDeLaVie = [...faitsDeLaVie, ...travail.faits];
       } catch (e) {
         // Le tour passe d'abord : le prochain minuit rattrapera les comptes.
         console.error("Train de vie et gages non comptés", e);
@@ -1964,6 +1969,12 @@ async function appliquerLeTour(
         const pouvoir = await repondreAuPouvoir(supabase, { ...qui, scene, fiche: ctx });
         scene = pouvoir.scene;
         faitsDeLaJustice.push(...pouvoir.faits);
+        // V4-334 — son travail et le secours, si personne n'a déjà répondu à la même phrase.
+        if (maison.faits.length + logis.faits.length + pouvoir.faits.length === 0) {
+          const travail = await repondreAuTravail(supabase, { ...qui, scene, fiche: ctx });
+          scene = travail.scene;
+          faitsDeLaJustice.push(...travail.faits);
+        }
       } catch (e) {
         // Le tour passe d'abord : la demande restera sans réponse du moteur, le récit la verra comme une parole.
         console.error("Intime du lieu non suivi", e);
