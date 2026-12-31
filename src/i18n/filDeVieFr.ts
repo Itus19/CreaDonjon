@@ -34,6 +34,7 @@ const DECIDE: Readonly<Record<string, string>> = {
   "dues:low": "demande moins aux fidèles", "dues:usual": "demande aux fidèles ce qui se fait", "dues:high": "demande davantage aux fidèles",
   "admission:open": "ouvre son temple à qui veut", "admission:usual": "reçoit au temple comme avant", "admission:closed": "choisit de plus près qui entre au temple",
   "hand:fair": "fait garder la ville comme avant", "hand:lenient": "a dit à la garde d'être plus douce", "hand:harsh": "a dit à la garde d'être plus dure",
+  "young:sell": "vend toutes les jeunes bêtes de son troupeau", herd_lost: "a perdu une bonne part de son troupeau", herd_gone: "n'a plus de troupeau",
   buys_house: "a acheté une maison de plus en ville", offers: "voudrait acheter des murs à toi",
 };
 const avec = (phrase: string, cause: CauseDeVie): string => `${phrase}${PARCE_QUE[cause] ? `, ${PARCE_QUE[cause]}` : ""}.`;

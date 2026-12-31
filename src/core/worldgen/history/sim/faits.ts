@@ -5,6 +5,7 @@ import type { Cause } from "./journal";
 import { EMEUTE } from "../../contestation";
 import type { ContestationSim } from "./contestations";
 import type { MondeSim } from "./monde";
+import { vaincreLaPuissance } from "./puissances";
 import { apresLesPertes, EFFECTIF_MIN, evenementDeBande } from "./territoires";
 
 /**
@@ -23,7 +24,7 @@ import { apresLesPertes, EFFECTIF_MIN, evenementDeBande } from "./territoires";
  * Module PUR et déterministe : les faits passent triés par identifiant.
  */
 
-export const GENRES_DE_FAIT = ["mort_de_notable", "reserves_detruites", "richesse_deplacee", "bande_touchee", "captifs_liberes", "choc_de_regime", "fleau_porte", "haut_fait", "contest_helped", "contest_broken", "fonction_prise", "fonction_perdue", "decision_publique", "fondation", "vie_de_cour"] as const;
+export const GENRES_DE_FAIT = ["mort_de_notable", "reserves_detruites", "richesse_deplacee", "bande_touchee", "captifs_liberes", "choc_de_regime", "fleau_porte", "haut_fait", "contest_helped", "contest_broken", "fonction_prise", "fonction_perdue", "decision_publique", "fondation", "vie_de_cour", "puissance_vaincue"] as const;
 export type GenreDeFait = (typeof GENRES_DE_FAIT)[number];
 
 export const RANGS_DE_NOTABLE = ["souverain", "heritier", "poste"] as const;
@@ -44,6 +45,8 @@ export const zFaitQuiPese = z.object({
   ville: z.string().min(1).max(120).optional(),
   etat: z.string().min(1).max(120).optional(),
   bande: z.string().min(1).max(120).optional(),
+  /** V4-360 — `puissance_vaincue` : la venue de la puissance (`power_rise:…`) ; `ville` est celle qui vivait de son donjon. */
+  puissance: z.string().min(1).max(200).optional(),
   /**
    * Selon le genre : la stabilité perdue (0 à 1), la part des réserves
    * détruite (0 à 1), des pièces d'or (positif : elles entrent en ville), des
@@ -95,7 +98,7 @@ const part = (x: number) => Math.min(1, Math.max(0, x));
 /** Deux forces du même fait : des parts d'un même grenier se composent, le pire d'une mort ou d'un fléau reste, le reste s'ajoute. */
 function reunir(genre: GenreDeFait, a: number, b: number): number {
   if (genre === "reserves_detruites") return 1 - (1 - part(a)) * (1 - part(b));
-  if (genre === "mort_de_notable" || genre === "fleau_porte" || genre === "haut_fait" || DE_FONCTION.has(genre)) return Math.max(a, b);
+  if (genre === "mort_de_notable" || genre === "fleau_porte" || genre === "haut_fait" || genre === "puissance_vaincue" || DE_FONCTION.has(genre)) return Math.max(a, b);
   if (genre === "contest_helped" || genre === "contest_broken") return Math.min(DEGRES_PAR_AN, a + b);
   return a + b;
 }
@@ -126,6 +129,8 @@ function poids(f: FaitQuiPese): number {
       return Math.min(0.7, 0.2 + f.force / 6);
     case "decision_publique":
       return 0.6;
+    case "puissance_vaincue":
+      return 1;
     case "vie_de_cour":
       return 0.1;
   }
@@ -267,6 +272,9 @@ export function appliquerLesFaits(state: WorldSimState, year: number, faits: rea
           state.servitude!.asservis[i] = Math.max(0, tenus - force / pop);
           break;
         }
+        case "puissance_vaincue":
+          if (f.puissance === undefined || !vaincreLaPuissance(state, year, monde, f.puissance, f.id, emit)) continue;
+          break;
         // V4-216 : ses morts, puis la moitié du reste qui la quitte quand son chef tombe ; un autre prend la suite, ou il n'y a plus de bande.
         case "bande_touchee": {
           const bande = state.bandes?.find((b) => b.id === f.bande);

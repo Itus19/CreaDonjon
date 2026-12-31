@@ -231,6 +231,7 @@ export const EN_JEU_FR = {
   bruit: "Le bruit fait venir quelqu'un.",
   descenteGardee: "La descente est gardée.",
   trouve: { passage: "En fouillant, le personnage trouve un passage caché ; il est ouvert, maintenant.", stair: "En fouillant, le personnage trouve une descente cachée.", cache: (quoi: string) => `En fouillant, le personnage trouve ${quoi}.` },
+  puissanceVaincue: (nom: string) => `C'en est fini de ${nom}. Plus rien ne creuse ce lieu ni ne repeuple ce qu'on y vide ; en ville, on finira par le savoir.`,
   tresor: (quoi: string) => `Dans cette salle, sans personne pour les garder : ${quoi}.`,
   prend: (quoi: string, dont: readonly string[]) => `Le personnage prend ${quoi} : ${dont.join(", ")}.`,
   prendLesCles: (noms: readonly string[]) => `Le personnage prend : ${noms.join(", ")}.`,

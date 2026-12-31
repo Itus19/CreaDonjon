@@ -7,17 +7,17 @@ import { REGLAGES_PAR_DEFAUT } from "./reglagesDuMonde";
  * du monde, et `sur_mesure` dit seulement qu'aucun des trois ne leur
  * correspond. Module PUR.
  */
-export const REGLAGES_DES_DONJONS = ["profondeur", "lieuxProfonds", "letalite", "enigmes", "repeuplement"] as const;
+export const REGLAGES_DES_DONJONS = ["profondeur", "lieuxProfonds", "letalite", "enigmes", "repeuplement", "grandDonjon"] as const;
 type DesDonjons = Required<Pick<ReglagesDuMonde, (typeof REGLAGES_DES_DONJONS)[number]>>;
 
 export const PREREGLAGES_DES_DONJONS = ["aujourdhui", "classiques", "sans_pitie"] as const;
 export type PrereglageDesDonjons = (typeof PREREGLAGES_DES_DONJONS)[number];
 
-const { profondeur, lieuxProfonds, letalite, enigmes, repeuplement } = REGLAGES_PAR_DEFAUT;
+const { profondeur, lieuxProfonds, letalite, enigmes, repeuplement, grandDonjon } = REGLAGES_PAR_DEFAUT;
 export const REGLAGES_DU_PREREGLAGE: Readonly<Record<PrereglageDesDonjons, DesDonjons>> = {
-  aujourdhui: { profondeur, lieuxProfonds, letalite, enigmes, repeuplement },
-  classiques: { profondeur: "ordinaires", lieuxProfonds: "ordinaires", letalite: "mesuree", enigmes: "quelques", repeuplement: "lent" },
-  sans_pitie: { profondeur: "profonds", lieuxProfonds: "nombreux", letalite: "monde", enigmes: "nombreuses", repeuplement: "vif" },
+  aujourdhui: { profondeur, lieuxProfonds, letalite, enigmes, repeuplement, grandDonjon },
+  classiques: { profondeur: "ordinaires", lieuxProfonds: "ordinaires", letalite: "mesuree", enigmes: "quelques", repeuplement: "lent", grandDonjon: "aucun" },
+  sans_pitie: { profondeur: "profonds", lieuxProfonds: "nombreux", letalite: "monde", enigmes: "nombreuses", repeuplement: "vif", grandDonjon: "un" },
 };
 
 /** Le préréglage que disent ces réglages ; un réglage absent vaut son défaut. */

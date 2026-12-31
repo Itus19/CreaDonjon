@@ -4,7 +4,10 @@ import { deriveSeed } from "../worldgen/seed";
 import { SeededRng } from "../dice/rng";
 import type { PsycheDeCondition } from "../worldgen/condition";
 import type { EtatDeVie, VieSuivie } from "../worldgen/filDeVieEtat";
-import { attenduDe } from "./comptes";
+import type { SettlementBlockData } from "../schemas/blocks/settlement";
+import { especesDuPays, LOT, saisonDeTroupeau, tetesDe } from "../economie/troupeau";
+import { attenduDe, graineDeSaison } from "./comptes";
+import { paysDuTroupeau, soinsDe } from "./elever";
 import { cranDe, leviersDe, type Fonction, type GenreDeFonction, type Gestion, type MetierDeCommerce, type Objet, type PrixDeCommerce } from "./fonction";
 import { attenduDesPrix, corpsQuiTient, type Vendeur } from "./tenir";
 import type { VilleDesFonctions } from "./ville";
@@ -35,6 +38,11 @@ const DU_CHEF: Readonly<Record<string, { genre: GenreDeFonction; objet: Objet }>
 /** Qui a les moyens de vivre de ses murs, sans tenir un lieu. */
 const RENTIERS: ReadonlySet<string> = new Set(["noble", "marchand_etabli", "vieillard"]);
 const AISEE = 3;
+/** Qui vit de ses bras, ou n'en vit plus, et n'est pas dans le besoin : au village, cette personne a quelques bêtes. */
+const ELEVE: ReadonlySet<string> = new Set(["journalier", "vieillard"]);
+const MODESTE = 2;
+/** Au-delà, l'herbe est trop loin : personne ne mène paître depuis le milieu d'une ville. */
+const VILLAGE = 5_000;
 
 /** Ce que tient cette personne, lu sur sa vie ; `null` : rien qui se gère. */
 export function ceQuElleTient(v: Pick<VieSuivie, "chef" | "figee" | "depart">): { genre: GenreDeFonction; objet: Objet } | null {
@@ -42,6 +50,9 @@ export function ceQuElleTient(v: Pick<VieSuivie, "chef" | "figee" | "depart">): 
   if (v.figee || absente !== null || sante === "dead" || metier === null) return null;
   return (v.chef && DU_CHEF[metier]) || (RENTIERS.has(metier) && bourse >= AISEE ? { genre: "owner", objet: "house" } : null);
 }
+/** V4-364 — cette personne a-t-elle des bêtes, ici ? */
+const elleEleve = (v: Pick<VieSuivie, "chef" | "figee" | "depart">, population: number): boolean =>
+  !v.figee && v.depart.absente === null && v.depart.sante !== "dead" && population < VILLAGE && v.depart.metier !== null && ELEVE.has(v.depart.metier) && v.depart.bourse >= MODESTE;
 
 /** Ce que vend une affaire, quand le lieu ne le dit pas. */
 export const METIER_DE: Partial<Record<string, MetierDeCommerce>> = { inn: "tavern", store: "grocery", workshop: "forge" };
@@ -180,7 +191,7 @@ export const PRIME_D_UNE_OFFRE = 1.2;
 
 export interface FaitDeGestion {
   saison: number;
-  /** « price:low », ou « buys_house », « offers ». */
+  /** « price:low », ou « buys_house », « offers », « herd_lost », « herd_gone ». */
   quoi: string;
   cause: RaisonDeGestion;
 }
@@ -189,6 +200,8 @@ export interface GestionVecue {
   faits: FaitDeGestion[];
   /** Le bien du personnage qu'elle veut, s'il y en a un. */
   veut: string | null;
+  /** V4-364 : elle n'a plus de bêtes, et cela lui coûte un cran d'aisance. */
+  ruinee?: true;
 }
 
 export const fonctionDe = (v: Pick<VieSuivie, "id" | "nom" | "ville">, g: Gestion): Fonction => ({ id: `${g.genre}:${v.id}`.slice(0, 160), genre: g.genre, objet: g.objet, nom: v.nom.slice(0, 120), cityId: v.ville, quartier: "market", gens: 1, decisions: g.decisions });
@@ -198,8 +211,9 @@ export const fonctionDe = (v: Pick<VieSuivie, "id" | "nom" | "ville">, g: Gestio
  * `jusqua`. La première fois, ses décisions d'avant la rencontre se posent
  * sans se raconter : on la trouve telle qu'elle est.
  */
-export function gererJusqua(v: VieSuivie, p: { depuis: number; jusqua: number; psyche: PsycheDeCondition; ville: VilleDesFonctions; marche: Marche | null; commerce: { metier: MetierDeCommerce; vendeur: Vendeur } | null; convoites: readonly string[] }): GestionVecue {
+export function gererJusqua(v: VieSuivie, p: { depuis: number; jusqua: number; psyche: PsycheDeCondition; ville: VilleDesFonctions; marche: Marche | null; commerce: { metier: MetierDeCommerce; vendeur: Vendeur } | null; convoites: readonly string[]; page?: SettlementBlockData }): GestionVecue {
   const tient = ceQuElleTient(v);
+  if (!tient && p.page && (v.gestion?.troupeau || elleEleve(v, p.ville.population))) return elever(v, { ...p, page: p.page });
   // Là où les maisons sont à la commune, aux lignées ou au trône, personne n'en tire de loyer.
   const sansMurs = tient?.genre === "owner" && p.ville.landlord !== null && !seVend(p.ville.landlord);
   if (!tient || sansMurs) return { gestion: null, faits: [], veut: null };
@@ -232,6 +246,42 @@ export function gererJusqua(v: VieSuivie, p: { depuis: number; jusqua: number; p
   }
   return { gestion, faits, veut };
 }
+
+// ——— Quelques bêtes au village (V4-364) ————————————————————————————————————————————
+
+/** Des prédateurs comme partout : la réserve de la contrée ne se lit que pour le troupeau du personnage. */
+const PREDATEURS = 2;
+/** La part du troupeau perdue d'une fois dont on parle au village. */
+const SE_REMARQUE = 1 / 3;
+
+/**
+ * Le troupeau d'un PNJ vit par la règle de celui du personnage
+ * (`saisonDeTroupeau`). Dans le besoin, on vend les petits ; à l'aise, on les
+ * garde ; sinon, on garde ce que la pâture nourrit.
+ */
+function elever(v: VieSuivie, p: { depuis: number; jusqua: number; psyche: PsycheDeCondition; ville: VilleDesFonctions; page: SettlementBlockData }): GestionVecue {
+  const especes = especesDuPays(p.page.biome);
+  const espece = especes[new SeededRng(deriveSeed(v.seed, "troupeau")).nextInt(especes.length)] ?? "goat";
+  let gestion: Gestion = v.gestion?.troupeau ? v.gestion : { genre: "owner", objet: "herd", decisions: {}, troupeau: { espece, adultes: LOT[espece], jeunes: [] } };
+  const gene = genee(v.depart, v.ordinaire);
+  const petits = gene ? "sell" : caractereDe(p.psyche).gain >= AIME_L_ARGENT && v.depart.bourse > MODESTE ? "keep" : "usual";
+  const faits: FaitDeGestion[] = [];
+  if (p.jusqua > p.depuis && petits === "sell" && gestion.decisions.young !== "sell") faits.push({ saison: p.depuis, quoi: "young:sell", cause: "need" });
+  gestion = { ...gestion, decisions: { ...gestion.decisions, young: petits } };
+  for (let saison = Math.max(p.depuis, p.jusqua - SAISONS_PESEES); saison < p.jusqua; saison++) {
+    const avant = gestion.troupeau!;
+    const f = fonctionDe(v, gestion);
+    const pays = paysDuTroupeau({ fonction: f, depuis: saison, aCompter: saison, duCp: 0, coffreCp: 0, troupeau: avant }, [], { page: p.page, v: p.ville, predateurs: PREDATEURS });
+    const r = saisonDeTroupeau(avant, pays, soinsDe(f), saison, deriveSeed(graineDeSaison(p.page.seed, f, saison), "troupeau"));
+    if (tetesDe(r.troupeau) < MINIMUM_DE_BETES) return { gestion: null, faits: [...faits, { saison, quoi: "herd_gone", cause: "hard_times" }], veut: null, ruinee: true };
+    const perdues = Object.entries(r.pertes).reduce((n, [cause, x]) => n + (cause === "age" ? 0 : (x ?? 0)), 0);
+    if (perdues >= SE_REMARQUE * tetesDe(avant)) faits.push({ saison, quoi: "herd_lost", cause: "hard_times" });
+    gestion = { ...gestion, troupeau: r.troupeau };
+  }
+  return { gestion, faits, veut: null };
+}
+/** Une bête seule n'est plus un troupeau. */
+const MINIMUM_DE_BETES = 2;
 
 // ——— Le commerce d'en face est à quelqu'un ————————————————————————————————————————
 

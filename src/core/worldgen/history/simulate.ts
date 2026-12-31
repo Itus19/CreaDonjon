@@ -20,6 +20,7 @@ import { simulateLineages, type Lineages } from "./lineages";
 import { figureEnResume, figuresOf, mondeDesFigures, type Figure } from "./figures";
 import { legendeEnResume, legendesOf, type Legende } from "./legendes";
 import { artefactEnResume, artefactsOf, magesDeLHistoire, type Artefact } from "./artefacts";
+import { avecLesGrandsDonjons, venuesDesGrandsDonjons } from "./grandDonjon";
 import { lieuEnResume, lieuxDAventureOf } from "./lieuxAventure";
 import { effacementsOf, faitsDesDeuxCamps } from "./memoire";
 import { idOf, toHistoryEvent } from "./sim/journal";
@@ -27,6 +28,7 @@ import { mondeDuTamis, notesDeCause, PLAFOND_PAR_DEFAUT, sift } from "./sim/tami
 import type { GenreDeFait, RangDeNotable } from "./sim/faits";
 import { aLaFin, runSimulationParSiecles, type AvancementDuCalcul, type Simulation } from "./sim/pas";
 import { richessesDuPresent } from "./sim/economie";
+import { puissancesAuPresent } from "./sim/puissances";
 import { resumeDeLHistoire } from "./sim/resume";
 import { mondeDuPresent } from "./mondeDuPresent";
 import type { GenreDeBande } from "../bandes";
@@ -496,6 +498,9 @@ export function chroniqueDe(carte: AbstractWorld, { sim: histoire, releve }: His
   const climate = presentClimate(sim.state.climat.series);
   // Le tamis (V3.2-193), puis l'ordre chronologique.
   const gardes = sift(sim.journal, mondeDuTamis(world, sim.startYear), options.plafond ?? PLAFOND_PAR_DEFAUT);
+  // V4-360 : la cause d'un grand donjon se lit toujours dans la frise.
+  const venues = venuesDesGrandsDonjons(sim.state.puissances && puissancesAuPresent(sim.state, sim.monde));
+  if (venues.size > 0) sim.journal.forEach((e, k) => void (e.kind === "power_rise" && venues.has(idOf(e)) && !gardes.includes(k) && gardes.push(k)));
   const kept = gardes
     .map((index) => ({ event: sim.journal[index], index }))
     .sort((x, y) => x.event.year - y.event.year || KIND_ORDER[x.event.kind] - KIND_ORDER[y.event.kind] || x.index - y.index)
@@ -545,7 +550,8 @@ export function chroniqueDe(carte: AbstractWorld, { sim: histoire, releve }: His
   const artefacts = artefactsOf(figures, pastStates, { annees: presentYear - sim.startYear, villes: world.sites.length }, new Set(mages));
   const resume = avecLesVivres(world, resumeDeLHistoire(sim, world, climate));
   // V4-43 — les lieux d'aventure, après coup, sur les seuls faits gardés : la cause de chacun se lit dans la frise.
-  const places = lieuxDAventureOf(world, { events: kept, ruins: resume.ruins, pastStates });
+  // V4-360 : et les grands donjons, que creusent les puissances en place.
+  const places = avecLesGrandsDonjons(lieuxDAventureOf(world, { events: kept, ruins: resume.ruins, pastStates }), { world, powers: resume.present?.powers, ruins: resume.ruins });
   // V4-45 — les faits que deux camps se racontent autrement (ceux de la frise, et ceux dont une légende est née), et les noms effacés.
   const enLegende = new Set(legends.map((l) => l.factId));
   const accounts = faitsDesDeuxCamps([...new Map([...kept, ...sim.journal.filter((e) => enLegende.has(idOf(e))).map(toHistoryEvent)].map((e) => [idOf(e), e])).values()], enLegende);

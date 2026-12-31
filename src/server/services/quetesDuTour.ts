@@ -29,6 +29,7 @@ import { deriveSeed } from "@/src/core/worldgen/seed";
 import { givenName } from "@/src/core/worldgen/history/lineages";
 import { COMPAGNIES_FR } from "@/src/i18n/compagniesFr";
 import { SERVICES_SRD } from "@/src/core/rules/servicesSrd";
+import { niveauIci } from "@/src/core/rules/donjonsEtat";
 import type { Affiche } from "@/src/core/rules/tableauDeQuetes";
 import { formatCpFr } from "@/src/i18n/fr";
 import type { VueDuTableau } from "@/src/i18n/guildeFr";
@@ -231,6 +232,7 @@ async function faitsDuTour(
   ]);
   const suivies = affaires.intrigues.filter((i) => de("intrigue_foiled").some((c) => c.seed === i.seed));
   const disparus = await morts(supabase, p.campaignId, [...de("npc_dead").map((c) => c.entity_id), ...suivies.flatMap(meneursDe)]);
+  const sousTerre = niveauIci(t.scene);
   return {
     objets,
     morts: disparus,
@@ -238,6 +240,7 @@ async function faitsDuTour(
     lieux: [t.scene.locationId],
     // Un convoi mené, une foire gardée se constatent à l'échelle de la ville.
     ville: pageDeLaVille(t.scene),
+    ...(sousTerre ? { niveau: sousTerre } : {}),
     jour: t.scene.time.day,
     pertesDesBandes: t.scene.faitsQuiPesent ?? [],
     parleA: new Set([interlocuteur, aQui].filter((x): x is string => x !== null)),
