@@ -167,4 +167,16 @@ describe("les lois contestées dans l'histoire (V4-277)", () => {
     ecrireLePouvoir(s, e, { axes: {}, laws: [{ law: "charter", posed: false }] });
     expect(charte()).toBe(false);
   });
+
+  it("V4-298 : l'édit du personnage qui règne est en vigueur dans l'histoire, comme celui d'un PNJ ; le poser deux fois ne change rien", () => {
+    const s = runSimulation(mondes[0]!, { years: 120 }).state;
+    const e = s.states.findIndex((x, q) => x.founded && x.mort === null && (s.edits!.enVigueur[q]?.length ?? 9) < 3);
+    const la = () => s.edits!.enVigueur[e]!.filter((x) => x.politique === "ban" && x.famille === "spices").length;
+    const pose = { politique: "ban", famille: "spices", pose: true } as const;
+    ecrireLePouvoir(s, e, { axes: {}, laws: [] }, [pose]);
+    ecrireLePouvoir(s, e, { axes: {}, laws: [] }, [pose]);
+    expect(la()).toBe(1);
+    ecrireLePouvoir(s, e, { axes: {}, laws: [] }, [{ ...pose, pose: false }]);
+    expect(la()).toBe(0);
+  });
 });
