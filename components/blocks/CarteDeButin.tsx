@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { refIdentity, useReferenceChips } from "./useReferenceChips";
 import { useOpenRuleLink } from "@/components/shell/useOpenRuleLink";
 import { useModalKeyboard } from "@/components/shared/useModalKeyboard";
+import type { PanopliePortee } from "@/src/core/butin/panoplies";
 import type { LigneDeMagie, VueDObjet } from "@/src/core/butin/vue";
 import { chiffresDeLArme, chiffresDeLArmure, COULEUR_DE_RARETE, detailDeLArme, direLeBonus, kilos, type CarteDuSac } from "@/lib/ui/carteDeButin";
 import { FACTURE_LABELS_FR, HAUTS_FAITS_FR } from "@/src/i18n/butinFr";
@@ -27,7 +28,23 @@ function motDeRarete(v: VueDObjet, t: T): string {
   return v.rarete ? t("auMoins", { rarete: mot }) : t("aReconnaitre");
 }
 
-const couleurDuNom = (v: VueDObjet): string => COULEUR_DE_RARETE[v.rarete ?? "ordinary"];
+const couleurDuNom = (v: VueDObjet): string => COULEUR_DE_RARETE[v.artefact ? "artifact" : (v.rarete ?? "ordinary")];
+
+/** V4-411 : un artefact se dit artefact, puis sa force. */
+const motsDeRarete = (v: VueDObjet, t: T): string => (v.artefact ? `${t("artefact")} · ${motDeRarete(v, t)}` : motDeRarete(v, t));
+
+/** « Legs d'Ostral : 2 pièces sur 3 », et ce que donne chaque pièce de plus : gagné, ou à gagner. */
+function Panoplie({ p, t }: { p: PanopliePortee; t: T }) {
+  return (
+    <>
+      <span>{t("panoplie", { nom: p.nom, n: p.portees, total: p.taille })}</span>
+      {p.paliers.map((x) => {
+        const acquis = x.pieces === Math.min(p.portees, p.taille);
+        return <span key={x.pieces} className={acquis ? "" : "text-ink-muted"} style={acquis ? { color: "var(--rarity-artifact)" } : undefined}>{t("palier", { n: x.pieces, texte: x.texte })}</span>;
+      })}
+    </>
+  );
+}
 
 /** « Orsenne, an 412 » ; `null` quand l'objet ne le dit pas. Une ville qu'on ne connaît pas se tait. */
 function useProvenance(worldSlug: string, v: VueDObjet, t: T): string | null {
@@ -89,8 +106,9 @@ export function CarteDeButin({ worldSlug, carte, enTete, force }: { worldSlug: s
       )}
       <Groupe>
         <Prerequis v={v} force={force} t={t} />
-        <span className="text-xs text-ink-muted">{[...(v.liens > 0 ? [t("liens", { n: v.liens })] : []), motDeRarete(v, t)].join(" · ")}</span>
+        <span className="text-xs text-ink-muted">{[...(v.liens > 0 ? [t("liens", { n: v.liens })] : []), motsDeRarete(v, t)].join(" · ")}</span>
         {bas && <span className="text-xs text-ink-muted">{bas}</span>}
+        {carte.panoplie && <span className="text-xs" style={{ color: "var(--rarity-artifact)" }}>{t("panoplie", { nom: carte.panoplie.nom, n: carte.panoplie.portees, total: carte.panoplie.taille })}</span>}
         {provenance && <span className="text-xs italic text-ink-muted">{provenance}</span>}
       </Groupe>
     </article>
@@ -142,7 +160,7 @@ export function FicheEnStrates({ worldSlug, carte, force }: { worldSlug: string;
     <article className="w-full max-w-xl rounded-lg border border-edge-strong bg-panel-sunken p-4">
       <h3 className="text-lg font-bold leading-tight" style={{ color: couleurDuNom(v) }}>{carte.nom}</h3>
       <div className="mb-3 mt-1 flex flex-wrap items-center gap-1.5">
-        <span className={puce} style={{ color: couleurDuNom(v), borderColor: "currentColor" }}>{motDeRarete(v, t)}</span>
+        <span className={puce} style={{ color: couleurDuNom(v), borderColor: "currentColor" }}>{motsDeRarete(v, t)}</span>
         {eveils > 0 && <span className={puce} style={{ color: COULEUR_DE_LIGNE.eveil, borderColor: "currentColor" }}>{t("eveille")}</span>}
         {v.lie && <span className={`${puce} border-edge text-ink-soft`}>{t("harmonise")}</span>}
       </div>
@@ -176,12 +194,19 @@ export function FicheEnStrates({ worldSlug, carte, force }: { worldSlug: string;
             {v.liens > 0 && <span>{t("liens", { n: v.liens })}</span>}
           </Strate>
         )}
-        <Strate titre={t("strate.capacite")}>
-          <span>{[t(v.inconnu ? "employeeAuMoins" : "employee", { n: v.employee, total: v.capacite }), ...(eveils > 0 ? [t("plusEveils", { n: eveils })] : [])].join(", ")}</span>
-          <span className="mt-1 h-1.5 w-full max-w-60 overflow-hidden rounded-full bg-edge/50" aria-hidden="true">
-            <span className="block h-full" style={{ width: `${v.capacite > 0 ? Math.min(100, Math.round((v.employee / v.capacite) * 100)) : 0}%`, background: COULEUR_DE_LIGNE.magie }} />
-          </span>
-        </Strate>
+        {carte.panoplie && <Strate titre={t("strate.panoplie")}><Panoplie p={carte.panoplie} t={t} /></Strate>}
+        {v.artefact ? (
+          <Strate titre={t("strate.puissance")}>
+            <span>{t(v.inconnu ? "pointsAuMoins" : "points", { n: v.magie.reduce((n, l) => n + Math.max(0, l.poids), 0) })}<span className="text-ink-muted"> · {t("horsCapacite")}</span></span>
+          </Strate>
+        ) : (
+          <Strate titre={t("strate.capacite")}>
+            <span>{[t(v.inconnu ? "employeeAuMoins" : "employee", { n: v.employee, total: v.capacite }), ...(eveils > 0 ? [t("plusEveils", { n: eveils })] : [])].join(", ")}</span>
+            <span className="mt-1 h-1.5 w-full max-w-60 overflow-hidden rounded-full bg-edge/50" aria-hidden="true">
+              <span className="block h-full" style={{ width: `${v.capacite > 0 ? Math.min(100, Math.round((v.employee / v.capacite) * 100)) : 0}%`, background: COULEUR_DE_LIGNE.magie }} />
+            </span>
+          </Strate>
+        )}
         {(provenance || v.inscription) && <Strate titre={t("strate.provenance")}><span className={provenance ? "" : "italic text-ink-muted"}>{provenance ?? t("inscription")}</span></Strate>}
         {v.histoire.length > 0 && (
           <Strate titre={t("strate.histoire")}>
@@ -201,12 +226,12 @@ export function FicheEnStrates({ worldSlug, carte, force }: { worldSlug: string;
  * Le nom d'un objet assemblé dans une liste du sac : à la couleur de sa rareté, il ouvre sa carte, à côté de celle de
  * l'objet porté qui sert à la même chose ; de là, la fiche en strates et la fiche de règle de sa base.
  */
-export default function NomDeButin({ worldSlug, carte, portee, cleDeBase, libelle, force }: { worldSlug: string; carte: CarteDuSac; portee: CarteDuSac | null; cleDeBase: string; /** Le nom de la ligne, facture comprise. */ libelle: string; force?: number }) {
+export default function NomDeButin({ worldSlug, carte, portee, cleDeBase, libelle, force }: { worldSlug: string; carte: CarteDuSac; portee: CarteDuSac | null; /** Sa fiche de règle ; `null` : une couronne, un sceau n'en ont pas. */ cleDeBase: string | null; /** Le nom de la ligne, facture comprise. */ libelle: string; force?: number }) {
   const t = useTranslations("butin");
   const [ouvert, setOuvert] = useState(false);
   const [strates, setStrates] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
-  const lien = useOpenRuleLink(worldSlug, cleDeBase);
+  const lien = useOpenRuleLink(worldSlug, cleDeBase ?? "");
   const fermer = () => { setOuvert(false); setStrates(false); };
   useModalKeyboard({ open: ouvert, onClose: fermer, panelRef });
   const bouton = "rounded-full border border-edge px-3 py-1 text-xs text-ink transition-colors hover:border-accent hover:text-accent";
@@ -228,9 +253,11 @@ export default function NomDeButin({ worldSlug, carte, portee, cleDeBase, libell
                 </div>
               )}
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Link href={lien.href} onClick={(e) => { lien.onClick(e); fermer(); }} className="text-xs underline-offset-2 hover:underline" style={{ color: "var(--link-rule)" }}>
-                  {t("regle", { nom: carte.base })}
-                </Link>
+                {cleDeBase === null ? <span /> : (
+                  <Link href={lien.href} onClick={(e) => { lien.onClick(e); fermer(); }} className="text-xs underline-offset-2 hover:underline" style={{ color: "var(--link-rule)" }}>
+                    {t("regle", { nom: carte.base })}
+                  </Link>
+                )}
                 <span className="flex gap-2">
                   <button type="button" onClick={() => setStrates((s) => !s)} className={bouton}>{strates ? t("carte") : t("fiche")}</button>
                   <button type="button" onClick={fermer} className={bouton}>{t("fermer")}</button>

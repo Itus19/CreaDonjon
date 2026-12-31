@@ -12,6 +12,20 @@ const zReglages = z.record(zCle, z.union([z.number(), z.string().max(120)]));
 /** V4-407 : combien de fois une propriété inconnue s'est montrée ; à la troisième, elle est reconnue. Ne part jamais au navigateur. */
 const zVu = z.number().int().min(1).max(2).optional();
 
+/** V4-411 : de deux à cinq pièces (un artefact de chaque genre). */
+export const PANOPLIE_MIN = 2;
+export const PANOPLIE_MAX = 5;
+const zPieceDePanoplie = z.strictObject({
+  id: z.string().min(1).max(160),
+  name: z.string().min(1).max(200),
+  /** Combien de pièces en tout, et laquelle est celle-ci. */
+  size: z.number().int().min(PANOPLIE_MIN).max(PANOPLIE_MAX),
+  piece: z.string().min(1).max(60),
+  /** Ce pour quoi elle a été faite : dit le bonus d'ensemble (`data/butin/panoplies.json`). */
+  purpose: zCle,
+});
+export type PieceDePanoplie = z.infer<typeof zPieceDePanoplie>;
+
 export const zObjetFait = z.strictObject({
   /** La matière (`data/butin/matieres.json`) ; une clé inconnue se lit comme la matière courante de la base. */
   material: zCle,
@@ -40,6 +54,10 @@ export const zObjetFait = z.strictObject({
   page: z.string().uuid().optional(),
   /** L'année depuis laquelle la même personne le porte. */
   since: z.number().int().optional(),
+  /** V4-411 : sa base, quand aucune fiche de règle ne la porte (une couronne, un sceau) : la ligne n'a alors qu'un nom. */
+  base: zCle.optional(),
+  /** V4-411 : la panoplie dont il est une pièce ; se sait en lisant son inscription. */
+  set: zPieceDePanoplie.optional(),
 });
 export type ObjetFait = z.infer<typeof zObjetFait>;
 

@@ -117,9 +117,9 @@ const zRuleOrEntityItem = zItemCommon.extend({ ref: zBlockReference });
 const zInlineItem = zItemCommon.extend({ label: z.string().min(1) });
 export const zInventoryItem = z
   .union([zRuleOrEntityItem, zInlineItem])
-  // V4-401 : un objet du Manuel reste une fiche, un objet assemblé porte sa recette ; et sa recette se lit sur une base du ruleset.
+  // V4-401 : un objet du Manuel reste une fiche, un objet assemblé porte sa recette ; et sa recette se lit sur une base du ruleset (V4-411 : ou dit la sienne, `made.base`, quand la ligne n'a qu'un nom).
   .refine((i) => !(i.made && i.magic), { message: "Un objet assemblé (`made`) ne porte pas aussi une fiche magique (`magic`)." })
-  .refine((i) => !i.made || ("ref" in i && i.ref.kind === "rule"), { message: "Un objet assemblé (`made`) se pose sur une base du ruleset." });
+  .refine((i) => !i.made || ("ref" in i ? i.ref.kind === "rule" && !i.made.base : i.made.base !== undefined), { message: "Un objet assemblé (`made`) se pose sur une base du ruleset." });
 export type InventoryItem = z.infer<typeof zInventoryItem>;
 
 const zContainer = z.object({

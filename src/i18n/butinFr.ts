@@ -44,10 +44,10 @@ export const SAVOIR_FR = {
       ? "Rien de magique ne s'y cache."
       : `Il y sent encore ${[...(proprietes > 0 ? [compter(proprietes, "une propriété", "propriétés")] : []), ...(defauts > 0 ? [compter(defauts, "un défaut", "défauts")] : [])].join(" et ")} qu'il ne reconnaît pas.`,
   mainPeuSure: "Il n'a pas la main assez sûre pour en dire plus.",
-  inscription: (p: { objet: string; nom: string | null; ville: string | null; annee: number | null }): string =>
+  inscription: (p: { objet: string; nom: string | null; ville: string | null; annee: number | null; /** V4-411 : ses faits gravés, et la panoplie dont il est. */ faits?: readonly string[]; panoplie?: string | null }): string =>
     `L'inscription sur ${p.objet} ${p.nom ? `dit son nom : ${p.nom}` : "ne lui donne pas de nom"}.${
       p.ville || p.annee !== null ? ` Fait${p.ville ? ` à ${p.ville}` : ""}${p.annee !== null ? `, en l'an ${p.annee}` : ""}.` : ""
-    }`,
+    }${(p.faits ?? []).map((f) => ` ${f}.`).join("")}${p.panoplie ? ` C'est une pièce d'une panoplie : ${p.panoplie}.` : ""}`,
   inscriptionIllisible: (objet: string, langue: string): string => `L'inscription sur ${objet} est ${langue}, que le personnage ne lit pas. Un scribe d'une ville où cette langue s'écrit saurait la rendre.`,
   bourseVide: "La bourse du personnage ne suffit pas à payer le scribe.",
   scribe: (prixCp: string): string => `Un scribe rend l'inscription, pour ${prixCp}.`,

@@ -85,10 +85,14 @@ export const TABLES_DU_BUTIN: TablesDuButin = { matieres: parCle(MATIERES), trai
 /** Les étoffes parmi les objets de la denrée « étoffes et cuir » ; le reste est de cuir. */
 const D_ETOFFE: ReadonlySet<string> = new Set(["padded-armor", "bedroll", "blanket", "clothes-travelers", "clothes-fine", "robe", "costume", "net", "sack", "rope", "string", "tent"]);
 
+/** V4-411 : les bases sans fiche de règle (`made.base`) : ce qui se porte sur la tête ou au doigt. */
+const BASES_SANS_FICHE: ReadonlySet<string> = new Set(["crown", "signet"]);
+
 /** Les familles d'une base : un bouclier se fait de métal ou de bois. */
 export function famillesDeBase(cle: string): FamilleDeBase[] {
   if (cle === "shield") return ["metal_armor", "wood"];
   if (cle === "hand-crossbow") return ["wood"];
+  if (BASES_SANS_FICHE.has(cle)) return ["jewel"];
   const denree = familleDeLObjet(cle);
   if (denree === "timber") return ["wood"];
   if (denree === "cloth" || denree === "luxury") return [D_ETOFFE.has(cle) ? "cloth" : "leather"];

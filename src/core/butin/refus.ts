@@ -7,8 +7,8 @@ import { famillesDeBase, TABLES_DU_BUTIN, type TablesDuButin } from "./tables";
 
 /** V4-402 (specs/butin-procedural.md §5 et §6) — ce que la recette d'un objet n'a pas le droit d'être. Fonctions PURES. */
 
-/** Les focaliseurs du SRD : ce qui se tient pour lancer. */
-const FOCALISEURS: ReadonlySet<string> = new Set(["crystal", "orb", "rod", "staff", "wand", "yew-wand", "wooden-staff", "quarterstaff", "sprig-of-mistletoe", "emblem", "reliquary"]);
+/** Les focaliseurs du SRD : ce qui se tient pour lancer ; V4-411 : et le livre ou le cor d'une figure. */
+const FOCALISEURS: ReadonlySet<string> = new Set(["crystal", "orb", "rod", "staff", "wand", "yew-wand", "wooden-staff", "quarterstaff", "sprig-of-mistletoe", "emblem", "reliquary", "book", "horn"]);
 
 /** Où l'on peut poser une propriété sur cette base. */
 export function posesDeBase(base: string, arme: Pick<WeaponData, "isRanged"> | null, armure: boolean): Pose[] {

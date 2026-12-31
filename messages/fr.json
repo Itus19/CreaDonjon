@@ -7333,6 +7333,11 @@
       "very_rare": "très rare",
       "legendary": "légendaire"
     },
+    "artefact": "artefact",
+    "panoplie": "{nom} : {n, plural, one {# pièce portée} other {# pièces portées}} sur {total}",
+    "palier": "à {n} pièces : {texte}",
+    "horsCapacite": "un artefact ne connaît pas de limite",
+    "pointsAuMoins": "au moins {n, plural, one {# point} other {# points}}",
     "auMoins": "au moins {rarete}",
     "aReconnaitre": "à reconnaître",
     "liens": "{n, plural, one {Harmonisation} other {Harmonisation : # liens}}",
@@ -7361,6 +7366,8 @@
       "proprietes": "Propriétés",
       "prerequis": "Prérequis",
       "capacite": "Capacité",
+      "panoplie": "Panoplie",
+      "puissance": "Puissance",
       "provenance": "Provenance",
       "histoire": "Histoire",
       "valeur": "Valeur"

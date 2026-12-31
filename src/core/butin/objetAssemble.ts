@@ -34,8 +34,8 @@ export function factureDuJet(total: number): Facture | null {
 /** Combien de traits de facture porte un ouvrage de ce cran. */
 export const traitsDeLaFacture = (f: Facture): number => EFFETS[f].traits;
 
-/** La clé de règle de la base d'une ligne ; `null` : une entité ou un objet libre. */
-const baseDe = (item: InventoryItem): string | null => ("ref" in item && item.ref.kind === "rule" ? item.ref.key : null);
+/** La clé de la base d'une ligne : sa fiche de règle, sinon celle que dit sa recette (une couronne) ; `null` : une entité ou un objet libre. */
+export const baseDe = (item: InventoryItem): string | null => ("ref" in item ? (item.ref.kind === "rule" ? item.ref.key : null) : (item.made?.base ?? null));
 
 const matiereDe = (made: ObjetFait, base: string, tables: TablesDuButin): Matiere =>
   tables.matieres.get(made.material) ?? tables.matieres.get(matiereCourante(base))!;

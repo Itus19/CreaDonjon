@@ -7336,6 +7336,11 @@
       "very_rare": "very rare",
       "legendary": "legendary"
     },
+    "artefact": "artifact",
+    "panoplie": "{nom}: {n, plural, one {# piece worn} other {# pieces worn}} of {total}",
+    "palier": "at {n} pieces: {texte}",
+    "horsCapacite": "an artifact knows no limit",
+    "pointsAuMoins": "at least {n, plural, one {# point} other {# points}}",
     "auMoins": "at least {rarete}",
     "aReconnaitre": "to be recognised",
     "liens": "{n, plural, one {Attunement} other {Attunement: # bonds}}",
@@ -7364,6 +7369,8 @@
       "proprietes": "Properties",
       "prerequis": "Requirements",
       "capacite": "Capacity",
+      "panoplie": "Set",
+      "puissance": "Power",
       "provenance": "Origin",
       "histoire": "History",
       "valeur": "Value"

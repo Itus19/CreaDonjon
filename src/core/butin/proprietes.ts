@@ -35,7 +35,7 @@ const zEffets = z.strictObject({
   attunement_cost: z.number().int().min(2).optional(),
 });
 
-const zPropriete = z.strictObject({
+export const zPropriete = z.strictObject({
   key: z.string(),
   name: z.string().min(1),
   /** Un objet ne porte jamais deux propriétés de la même famille. */

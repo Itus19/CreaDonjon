@@ -175,6 +175,12 @@ Codé par V4-410 (`src/core/butin/hautsFaits.ts` pour les règles, `src/server/s
 
 Avec le réglage `assembled`, `natureDesArtefacts.ts` (V4-51) compose les pouvoirs d'un artefact dans le fonds, d'après qui l'a fait et pourquoi, au lieu de choisir des fiches par rareté ; les deux valeurs séparées (ce qu'il est, ce qu'on en dit) ne changent pas. Une **panoplie** réunit les objets d'une même figure ou d'un même ordre. Son effet d'ensemble **grandit avec le nombre de pièces portées** (demande de l'auteur) : un premier bonus à deux pièces, plus fort à chaque pièce de plus, entier quand elle est complète ; il s'écrit comme une propriété du fonds dont le réglage lit le nombre de pièces.
 
+Codé par V4-411 :
+
+- **Composer** (`history/artefactsAssembles.ts`) : la puissance de V4-51 donne un compte de points (3 à 5, 6 à 9, 10 à 14, 15 à 20), le but fait venir plus souvent les intentions qui le servent, une figure qui pratiquait la magie y enferme volontiers un sort. La matière et la facture se tirent sans regarder la puissance : elles se voient, et ne doivent rien dire de la magie. Une couronne et un sceau n'ont pas de fiche de règle : leur recette porte la base (`made.base`).
+- **Reconnaître** : comme tout objet assemblé (§9). Son nom est connu ; sa figure, sa ville et sa panoplie se lisent dans l'inscription. Un artefact sans magie garde son secret à part (V4-51), pour que rien ne le distingue des autres.
+- **La panoplie** (`butin/panoplies.ts`, `data/butin/panoplies.json`) réunit les artefacts qu'un même État a laissés, un par genre, cinq au plus : dans l'histoire, une figure n'en laisse qu'un et une maison presque jamais deux. Le but que ses pièces partagent le plus choisit le bonus. Rien ne s'ajoute au résumé du monde : tout se redéduit à graine fixe.
+
 ## 13. Les deux rulesets
 
 | | D&D 2024 | Règles sans classes |

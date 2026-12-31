@@ -22,6 +22,8 @@ vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypeForEntities: async
 vi.mock("@/src/core/schemas/blocks/settlement", () => ({ zSettlementBlockData: { safeParse: () => ({ success: true, data: { history_present: etat.langue ? { languages: { people: etat.langue } } : {} } }) } }));
 vi.mock("@/src/server/services/referenceChips", () => ({ resolveRuleNames: async () => new Map([["longsword", "Épée longue"], ["dagger", "Dague"]]) }));
 
+const apprise = vi.hoisted(() => ({ pages: [] as string[] }));
+vi.mock("@/src/server/services/artefactsJouables", () => ({ apprendreLaNature: async (_s: unknown, p: { item: { artefact: { name: string } } }) => void apprise.pages.push(p.item.artefact.name) }));
 vi.mock("@/src/server/services/hautsFaitsDObjet", () => ({ tenirLaPage: async () => null }));
 import { lireSurUnObjet } from "./inscriptionsDObjet";
 import { gesteDeSavoirSolo, noterLesManifestations, reconnaitreParLeSort } from "./savoirDesObjets";
@@ -48,6 +50,13 @@ describe("V4-407 — étudier et jauger, en solo", () => {
     expect(sac().items.map((i) => i.identified)).toEqual([undefined, false]);
     expect(etat.pages).toEqual(["Propriété d'objet : braise"]);
     expect(etat.decouvertes).toHaveLength(1);
+  });
+  it("un artefact dont on reconnaît la dernière propriété le dit sur sa page (V4-411)", async () => {
+    apprise.pages.length = 0;
+    etat.sac = { ...sac(), items: sac().items.map((i) => ({ ...i, artefact: { id: `artefact:${i.id}`, name: `Lame ${i.id}` } })) };
+    expect(await dire("J'examine l'épée longue.")).toContain("braise");
+    // La dague a encore quelque chose à dire : sa page attend.
+    expect(apprise.pages).toEqual(["Lame a"]);
   });
   it("un jet trop bas n'apprend rien, n'écrit rien, et ne dit pas ce qui se cache", async () => {
     const dit = await dire("J'examine l'épée longue.", 5);

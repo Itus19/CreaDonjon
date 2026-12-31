@@ -4,7 +4,7 @@ import { aReconnaitre } from "../rules/identification";
 import type { ArmorData, WeaponData } from "../rules/srdMapping";
 import type { InventoryItem } from "../schemas/blocks/inventory";
 import type { Element, Intention } from "./elements";
-import { armeDeLaLigne, armureDeLaLigne, facteurDePoids, objetAssemble, valeurDe } from "./objetAssemble";
+import { armeDeLaLigne, armureDeLaLigne, baseDe, facteurDePoids, objetAssemble, valeurDe } from "./objetAssemble";
 import { lireDefaut, lirePropriete } from "./proprietes";
 import { capaciteEmployee, liensDe, rareteDe } from "./rarete";
 import type { Facture } from "./recette";
@@ -64,6 +64,8 @@ export interface VueDObjet {
   histoire: { annee: number; genre: string; de: string | null }[];
   /** Sa page dans le wiki. */
   page: string | null;
+  /** V4-411 : un artefact de l'histoire, unique : il a sa couleur, et sa magie passe outre la capacité. */
+  artefact: boolean;
 }
 
 export interface DonneesDeLaBase {
@@ -84,8 +86,8 @@ export function vueDeLObjet(item: InventoryItem, base: DonneesDeLaBase, tables: 
   const { made } = item;
   const corps = base.armure !== null && base.armure.category !== "Shield";
   const lu = objetAssemble(item, { source: "", label: "", arme: base.arme, armure: corps }, tables);
-  if (!made || !lu || !("ref" in item) || item.ref.kind !== "rule") return null;
-  const cle = item.ref.key;
+  const cle = baseDe(item);
+  if (!made || !lu || cle === null) return null;
   const m = lu.matiere;
 
   // Seulement ce qui vaut toujours : une condition (« contre les dragons », « de nuit ») se lit sur la ligne de sa propriété.
@@ -144,6 +146,7 @@ export function vueDeLObjet(item: InventoryItem, base: DonneesDeLaBase, tables: 
     origine: lireLOrigine(made.origin),
     histoire: (made.deeds ?? []).map((d) => ({ annee: d.year, genre: d.kind, de: d.ref ?? null })),
     page: made.page ?? null,
+    artefact: item.artefact !== undefined,
   };
 }
 
