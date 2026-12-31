@@ -23,6 +23,7 @@ Thème : [01-la-refonte-graphique](00-contexte.md) · Index : [BACKLOG_V6.md](..
 - **Rail du MJ** : marge basse et fondu sous la liste (`app/globals.css`), le dernier outil défile au-dessus du dé.
 - **« Calendrier ingame »** devient « Calendrier du monde », avec le titre des autres outils.
 - **Rencontres** : une créature « Celestial, Fey, or Fiend » se range sous Céleste, Fée et Fiélon, sans puce à part (`typesDeBase`).
-- **Description à la CA en JSON** : 623 fiches de monstre des règles officielles (334 en 2024, 289 en 2014). L'import est corrigé, et `scripts/reparer-fiches-v6-19.ts` répare la base sans le rejouer.
-- **« Caracteristiques »** : l'import est corrigé ; le même script remet l'accent sur les 668 blocs déjà en base.
+- **Description à la CA en JSON** : 623 fiches de monstre des règles officielles (334 en 2024, 289 en 2014). L'import est corrigé.
+- **« Caracteristiques »** : l'import est corrigé, sur 668 blocs.
+- **En base** : réparé par `npx tsx scripts/ingest-srd.ts --only=Monsters` (seul chemin autorisé à écrire les fiches officielles) ; la comparaison avant et après ne montre que ces deux changements.
 - En passant : les traits d'une fiche de créature emboîtaient un paragraphe dans un autre, ce qui cassait l'hydratation de la page.
