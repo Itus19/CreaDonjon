@@ -1,11 +1,13 @@
 import "server-only";
+import { pageDesLangues } from "@/src/core/rules/langues";
+import { connaitLaSecrete } from "@/src/core/rules/languesSecretes";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { quelquUnIci } from "@/src/core/economie/comptoir";
 import { normalizeForMatching } from "@/src/core/linker/normalize";
 import { sansLAffaire } from "@/src/core/reputation/justice";
 import { laVilleDit } from "@/src/core/reputation/rue";
 import {
-  avecLeMilieu, banNomme, chercheUnMilieu, ddDuMilieu, degreIci, delitDuBan, entrer, epreuveDe, estMarque, genreDuBan, gesteDuMilieu, JOURS_DE_LA_GARDE_PAYEE, milieuDe, milieuxDeLaVille, milieuxVides, murir, perdreUnCran,
+  avecLeMilieu, banNomme, chercheUnMilieu, ddDuMilieu, degreIci, delitDuBan, entrer, epreuveDe, estMarque, estUneAffaire, genreDuBan, gesteDuMilieu, JOURS_DE_LA_GARDE_PAYEE, milieuDe, milieuxDeLaVille, milieuxVides, murir, perdreUnCran,
   prixDeLaTrahison, reussirLEpreuve, RISQUE_DE_CACHER, risqueDeLaVisite, seTrouve, trahir, yMene, type Milieu, type Milieux,
 } from "@/src/core/rules/milieux";
 import { SEUIL_D_AMITIE } from "@/src/core/rules/releve";
@@ -142,8 +144,11 @@ export async function ddPourUnMilieu(supabase: TypedClient, p: { campaignId: str
   const duMilieu = gensDevantLui(scene).some((o) => estDuMilieu(ici, ban, o));
   if (duMilieu && aSaPage(ban, degre)) return null;
   const deja = m?.cherche?.ban === ban && m.cherche.cityId === ici.cityId && m.cherche.jour === scene.time.day;
-  return { ban, issue: deja ? "deja" : "jet", competence: competence === "persuasion" && quelquUnIci(scene, p.entityId) ? "persuasion" : "investigation", dc: ddDuMilieu({ degre, population: ici.settlement.population, quelquUnIci: duMilieu }) };
+  return { ban, issue: deja ? "deja" : "jet", competence: competence === "persuasion" && quelquUnIci(scene, p.entityId) ? "persuasion" : "investigation", dc: ddDuMilieu({ degre, population: ici.settlement.population, quelquUnIci: duMilieu || parleArgot(scene, p.entityId, ban) }) };
 }
+/** V4-383 — l'argot des voleurs : il lit les marques qui mènent à leur porte, et l'on y reconnaît quelqu'un du métier. Au réglage simple des langues, rien. */
+const parleArgot = (scene: SceneState, pc: string, ban: string): boolean => estUneAffaire(ban) && pageDesLangues(scene) !== null && connaitLaSecrete(scene.langues?.[pc], "thieves-cant");
+
 /** Une maison ou une cave : ce lieu a sa page au wiki, et s'indique (V4-217, V4-326). */
 const aSaPage = (ban: string, degre: DegreDeLOmbre): boolean => aUnLieu(degre) && (rangDuCommerce(ban) >= 0 || ban.startsWith("faith:") || ban.startsWith("current:"));
 
@@ -165,9 +170,10 @@ export async function milieuCherche(supabase: TypedClient, p: { worldId: string;
   let phrase = RECHERCHE_VAINE;
   if (trouve) {
     const nom = ici.bans.find((b) => b.ban === p.ban)?.nom ?? null;
+    const argot = parleArgot(scene, p.entityId, p.ban);
     const lieu = aSaPage(p.ban, degre) ? await ouvrirSaPage(supabase, p, scene) : null;
-    m = entrer(m, { cityId: ici.cityId, ban: p.ban, nom, jour, confiance: "outsider", contact: null });
-    phrase = MILIEU_FR.trouve(p.ban, nom, degre, lieu);
+    m = entrer(m, { cityId: ici.cityId, ban: p.ban, nom, jour, confiance: argot ? "introduced" : "outsider", contact: null });
+    phrase = argot ? MILIEU_FR.trouveParLesMarques(p.ban, nom, degre, lieu) : MILIEU_FR.trouve(p.ban, nom, degre, lieu);
   }
   await putSceneState(supabase, { campaignId: p.campaignId, state: poser(scene, p.entityId, m), updatedBy: p.callerId });
   return [note(phrase)];

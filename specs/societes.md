@@ -442,12 +442,12 @@ Avant, une langue était son peuple, et rien ne bougeait en deux mille ans. On s
 - **Le journal** reçoit trois faits, chacun avec sa cause (le terme d'attrait le plus fort) : `language_shift` (la première langue d'une ville change), `language_born`, `language_died`.
 
 **Naître** (V4-381). Deux portes, et pas d'autre :
-- *une langue fille* : des villes dont la première langue n'a plus de chemin de route ouvert vers son foyer (la ville qui la parle le plus) depuis trois siècles parlent une langue nouvelle, fille de la première (`from`). Ses sons sont ceux de `langueFille` (`langue.ts`).
+- *une langue fille* : des villes dont la première langue n'a plus de chemin de route ouvert vers son foyer (la ville qui la parle le plus) depuis trois siècles parlent une langue nouvelle, fille de la première (`from`). Ses sons sont ceux de `langueFille` (`langue.ts`). Seule la terre relie : un sentier effacé, une guerre ou un blocus coupent, la mer ne compte pas ; une route rouverte efface les années de séparation.
 - *un parler de port* : dans une ville de marché où deux langues tiennent chacune plus d'un tiers des gens depuis deux siècles, une langue naît des deux (`from` et `mix`) ; ses deux mères la comprennent à demi. Elle peut devenir la langue de commerce de sa région.
 
-**Mourir.** Une langue que plus aucune ville ne parle est morte (`dead`, avec son année). Elle reste : dans les livres des ruines des villes qui la parlaient à leur chute (`livresAnciens.ts`), dans le rite d'une foi née dans cette langue, et comme langue savante. Une langue de règles liée à une espèce s'attache à la langue **racine** du peuple le plus ancien de cette espèce, vivante ou morte.
+**Mourir.** Une langue que plus aucune ville ne parle est morte (`dead`, avec son année). Un scribe ne la rend plus que là où la foi d'ici s'y récite, ou dans une école. Elle reste : dans les livres des ruines des villes qui la parlaient à leur chute (`livresAnciens.ts`), dans le rite d'une foi née dans cette langue, et comme langue savante. Une langue de règles liée à une espèce s'attache à la langue **racine** du peuple le plus ancien de cette espèce, vivante ou morte.
 
-**Bornes.** Au plus deux fois le nombre de peuples de la carte, et soixante-quatre langues. Les noms de villes et de personnes ne changent pas : la langue de nommage d'un peuple (V4-37) reste la sienne. Un réglage mis en cours de partie vaut à partir de l'année suivante : chaque peuple part alors de sa langue.
+**Bornes.** Au plus deux fois le nombre de peuples de la carte, et soixante-quatre langues. Les noms de villes et de personnes ne changent pas : la langue de nommage d'un peuple (V4-37) reste la sienne. Quand les places manquent, les marchés passent d'abord (deux siècles à parts égales sont si rares qu'un pays coupé leur prendrait toujours la place), puis le pays le plus peuplé. Un réglage mis en cours de partie vaut à partir de l'année suivante : chaque peuple part alors de sa langue.
 
 **Ce que le banc doit dire** (invariants, sur dix graines d'Anteau, mille ans) : toute ville fondée a une première langue ; entre la moitié et le double de langues vivantes par rapport aux peuples ; au plus deux naissances par siècle ; au moins une langue `dominant` et une `receding` au présent. Coût visé : moins de 3 % du temps de l'histoire, moins de 10 ko au résumé.
 
@@ -474,6 +474,21 @@ Sources : le poids de la cour, du négoce, du rite et de l'école dans le recul 
 - **En jeu depuis V4-379** : `traducteurDe` (`src/core/rules/langues.ts`) et `src/core/rules/traduction.ts`. Là où l'on n'entend aucune langue que le personnage parle, personne ne peut lui servir d'interprète.
 - **À mi-chemin** de l'étude d'une langue, on la comprend à demi. Deux langues sœurs se comprennent à demi, comme mère et fille.
 
+
+#### 1.10 quinquies Lire, et les langues qu'on ne parle pas à tout le monde (V4-383)
+
+- **Une inscription a une langue.** Qui ne la lit pas n'en apprend que la langue : le reste ne quitte pas le serveur. On la recopie, et un scribe rend la copie. Une énigme garde toujours un autre chemin que la lecture.
+- **L'argot des voleurs** fait lire les marques qui mènent à une porte, et vaut un cran de confiance auprès de qui vit d'un trafic ou d'un vice (§6). **Le druidique** fait lire les marques des chemins : un danger qu'on évite, une source. **La langue des signes** dit sans bruit à qui la connaît : personne d'autre n'entend, personne ne dénonce (§9).
+- Aucun sort ne donne une langue secrète. Au réglage simple, rien de tout cela n'existe.
+- **En jeu depuis V4-383** : `src/core/rules/inscriptions.ts`, `src/core/rules/languesSecretes.ts`.
+
+#### 1.10 sexies Les langues au wiki (V4-382)
+
+- **Une langue entendue a sa page**, née à la première venue dans une ville où on la parle ; une langue jamais entendue n'en a pas, et aucune page ne la nomme (« une autre langue »).
+- **Ce que la page garde** : la langue, et le jour où on l'a entendue dans chaque ville. **Ce qu'elle relit dans le monde** à chaque ouverture : ce que la langue devient, sa mère et ses filles si on les a entendues, ce qu'elle est dans chacune de ces villes, et les années où ces villes l'ont prise ou quittée.
+- Au réglage des règles, la page dit l'espèce d'où vient la langue, et n'a pas d'histoire. Au réglage simple, aucune page.
+- **La page d'une ville** dit les langues qu'on y a entendues, avec la part de chacune en dixièmes, dite en mots.
+- **En jeu depuis V4-382** : `src/core/worldgen/history/pageDUneLangue.ts`, `src/server/services/pagesDesLangues.ts`.
 
 Qui contrôle la parole, ce qu'on a le droit de dire et l'écrit appartiennent à V4-287 et V4-284 : cette section ne pose que la compréhension.
 

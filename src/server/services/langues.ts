@@ -30,6 +30,7 @@ import { getSceneState } from "@/src/server/repos/sceneStates";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import type { QuiJoue } from "@/src/server/services/maisonDuPersonnage";
 import { giveNpcGear, giveNpcSheet } from "@/src/server/services/npcSheet";
+import { noterLesLangues } from "@/src/server/services/pagesDesLangues";
 import { promoteToEntity } from "@/src/server/services/promotion";
 import { dire } from "@/src/server/services/recueilDesFaits";
 import { personnageDuJoueur } from "@/src/server/services/soloFin";
@@ -38,6 +39,7 @@ import type { Database } from "@/src/types/database";
 
 type TypedClient = SupabaseClient<Database>;
 type Fiche = Pick<CharacterActionContext, "sheet" | "spellcastingData" | "languages" | "speciesKey">;
+const VILLES_NOTEES = 80;
 type Suite = { scene: SceneState; faits: string[]; repondu: boolean };
 
 /**
@@ -45,7 +47,8 @@ type Suite = { scene: SceneState; faits: string[]; repondu: boolean };
  * règles vivent dans `rules/langues.ts`, l'état dans la scène : « Annuler ce
  * tour » le remet. Rien n'arrive dans un monde où tout le monde se comprend.
  *
- * Coût (docs/QUOTAS.md) : aucune lecture ; en engageant un interprète, trois
+ * Coût (docs/QUOTAS.md) : aucune lecture, sauf à la première venue dans une
+ * ville (`pagesDesLangues.ts`) ; en engageant un interprète, trois
  * (les présents, leurs fiches, leur attitude), et les écritures de sa page s'il
  * faut le tirer ; une lecture par personne qui le suit, une seule fois.
  */
@@ -87,6 +90,15 @@ export async function vivreSesLangues(supabase: TypedClient, p: QuiJoue & { scen
     const entreSoi = compris === "fluent" ? langueEntreSoi(avec(l), pc) : null;
     if (entreSoi) faits.push(note(entreSoi.parlee ? LANGUES_FR.entreSoiParlee(entreSoi.langue) : LANGUES_FR.entreSoi(entreSoi.langue)));
     l = villeDite(l, cityId);
+  }
+  // V4-382 : ce qu'il entend ici a sa page au wiki. Une page manquée se rattrape au tour suivant : elle n'arrête pas la partie.
+  if (!l.notees?.includes(cityId)) {
+    try {
+      await noterLesLangues(supabase, { worldId: p.worldId, campaignId: p.campaignId, userId: p.callerId, cityId, langues: parlersDIci(page), day: scene.time.day });
+      l = { ...l, notees: [...(l.notees ?? []), cityId].slice(-VILLES_NOTEES) };
+    } catch (erreur) {
+      console.error("Pages des langues non écrites", cityId, erreur);
+    }
   }
 
   const parole = paroleDesLangues(p.texte);

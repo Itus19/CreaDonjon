@@ -39,6 +39,8 @@ export const zDemandeDeCalcul = z.object({
   especes: z.record(z.string().min(1).max(64), zEspeceDePeuple).optional(),
   /** V4-277 : ce que l'histoire simule (politique, parenté, guilde). */
   reglages: zReglagesDuMonde.optional(),
+  /** V4-266 : une carte générée par l'app, dont le présent sort de l'histoire. */
+  presentLibre: z.boolean().optional(),
 });
 export type DemandeDeCalcul = z.infer<typeof zDemandeDeCalcul>;
 
@@ -51,6 +53,7 @@ const zResume = z.object({
   presentYear: z.number().int(),
   startYear: z.number().int(),
   minYears: z.number().int(),
+  present: z.object({ source: z.enum(["histoire", "carte"]), essais: zCompte }).optional(),
 });
 
 export const zMessageDuCalcul = z.discriminatedUnion("type", [
@@ -60,6 +63,8 @@ export const zMessageDuCalcul = z.discriminatedUnion("type", [
     sur: z.number().int().min(1),
     annee: z.number().int(),
     compteParFamille: z.object({ fondations: zCompte, guerres: zCompte, chutes: zCompte, fleaux: zCompte }),
+    /** V4-266 : l'histoire recommence, son présent sortait des bornes. */
+    essai: z.number().int().min(2).optional(),
   }),
   z.object({ type: z.literal("fini"), data: z.unknown(), summary: zResume }),
   z.object({ type: z.literal("erreur"), message: z.string().max(500) }),
@@ -76,6 +81,7 @@ export function messageDAvancement(a: AvancementDuCalcul): MessageDAvancement {
     sur: Math.max(1, Math.ceil((a.fin - a.debut) / ANNEES_PAR_TRANCHE)),
     annee: a.annee,
     compteParFamille,
+    ...(a.essai === undefined ? {} : { essai: a.essai }),
   };
 }
 
@@ -91,7 +97,7 @@ export async function menerLeCalcul(demande: unknown, p: { envoyer: (m: MessageD
     return;
   }
   try {
-    const calcul = azgaarFileToWorldExportParSiecles(lue.data.json, { ...(lue.data.years !== undefined ? { years: lue.data.years } : {}), ...(lue.data.especes ? { especes: lue.data.especes } : {}), ...(lue.data.reglages ? { reglages: lue.data.reglages } : {}), instantane: true });
+    const calcul = azgaarFileToWorldExportParSiecles(lue.data.json, { ...(lue.data.years !== undefined ? { years: lue.data.years } : {}), ...(lue.data.especes ? { especes: lue.data.especes } : {}), ...(lue.data.reglages ? { reglages: lue.data.reglages } : {}), ...(lue.data.presentLibre ? { presentLibre: true } : {}), instantane: true });
     for (;;) {
       const pas = calcul.next();
       if (pas.done) {

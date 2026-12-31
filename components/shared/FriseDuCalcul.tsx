@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import type { FamilleDuCalcul, MessageDAvancement } from "@/src/core/worldgen/history/calculEnFond";
+import { ESSAIS_DU_PRESENT } from "@/src/core/worldgen/azgaar/bornes";
 import { casesDeLaFrise } from "@/lib/histoire/friseDuCalcul";
 
 /**
@@ -54,6 +55,11 @@ export default function FriseDuCalcul({ avancements, onAnnuler, compact = false 
           </button>
         )}
       </div>
+      {dernier?.essai !== undefined && (
+        <p aria-live="polite" className="text-xs text-ink-muted">
+          {dernier.essai > ESSAIS_DU_PRESENT ? t("presentDeLaCarte") : t("recommence", { essai: dernier.essai, sur: ESSAIS_DU_PRESENT })}
+        </p>
+      )}
       {!compact && (
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-muted">
           {ORDRE.map((f) => (

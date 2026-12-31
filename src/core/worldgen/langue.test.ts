@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SeededRng } from "../dice/rng";
-import { langueFille, languesDuMonde, nommer, nomLibre, syllabes, VILLES_POUR_APPRENDRE, zLangue, type GenreDeNom, type Langue } from "./langue";
+import { langueFille, langueMelee, languesDuMonde, nommer, nomLibre, syllabes, VILLES_POUR_APPRENDRE, zLangue, type GenreDeNom, type Langue } from "./langue";
 import type { AbstractWorld } from "./world";
 
 type Monde = Pick<AbstractWorld, "seed" | "cultures" | "sites">;
@@ -87,6 +87,16 @@ describe("la langue de nommage d'un peuple (V4-37)", () => {
     }
   });
 
+  it("une langue mêlée tient de ses deux mères, et ses noms se disent (V4-381)", () => {
+    const [a, b] = [...languesDuMonde(vide(7, 2)).values()] as [Langue, Langue];
+    const m = zLangue.parse(langueMelee(a, b, new SeededRng(5)));
+    expect(m).toEqual(langueMelee(a, b, new SeededRng(5)));
+    expect(m.nuclei).toEqual(a.nuclei);
+    expect(m.codas).toEqual(b.codas);
+    for (const mere of [a, b]) expect(m.onsets.some((o) => mere.onsets.includes(o))).toBe(true);
+    const rng = new SeededRng(9);
+    for (let k = 0; k < 50; k++) expect(syllabes(nommer(m, "people", rng)).length).toBeGreaterThanOrEqual(1);
+  });
   it("nomLibre ne donne jamais deux fois le même nom", () => {
     const l = languesDuMonde(vide(1)).get("c-0")!;
     const pris = new Set<string>();

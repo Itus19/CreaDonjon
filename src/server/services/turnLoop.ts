@@ -158,7 +158,7 @@ import { repondreAuPouvoir, vivreSesDevoirs } from "@/src/server/services/devoir
 import { vivreLesCoutumes } from "@/src/server/services/coutumes";
 import { repondreAuCredit, vivreSesPrets } from "@/src/server/services/credit";
 import { vivreDeSesFonctions } from "@/src/server/services/fonctions";
-import { repondreSurLeSavoir, vivreDeSesEtudes } from "@/src/server/services/etudes";
+import { litIci, repondreSurLeSavoir, vivreDeSesEtudes } from "@/src/server/services/etudes";
 import { repondreAuTravail, vivreDeSonTravail } from "@/src/server/services/metier";
 import { repondrePourLaMaison, vivreEnMaison } from "@/src/server/services/maisonDuPersonnage";
 import { repondrePourLeLogis } from "@/src/server/services/logement";
@@ -2181,6 +2181,7 @@ async function appliquerLeTour(
           pcLevel: Math.max(1, ctx.characterData.classes.reduce((n, c) => n + c.level, 0)),
           perceptionPassive: ctx.sheet.passives.perception.value,
           locationId: scene.locationId,
+          saitLire: litIci(scene, params.entityId, ctx),
         });
         faitsDuPlan = [...faitsDuPlan, ...surgie.faits];
         if (surgie.creatures.length > 0) embuscade = surgie.combat;

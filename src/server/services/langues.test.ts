@@ -10,6 +10,7 @@ import { MONDE_ESSAI } from "@/src/core/worldgen/history/mondeEssai";
 const PJ = "pj";
 let attitude = 0;
 let nees: string[] = [];
+const notees: object[] = [];
 let enBase: SceneState | null = null;
 
 vi.mock("server-only", () => ({}));
@@ -20,6 +21,7 @@ vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypesForEntities: asyn
 vi.mock("@/src/server/repos/psyche", () => ({ listAttitudesTowardTarget: async () => [{ source_entity_id: "mabelle", axes: { friendship_hostility: attitude } }] }));
 vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => 42 }));
 vi.mock("@/src/server/services/promotion", () => ({ promoteToEntity: async (_s: unknown, p: { name: string }) => (nees.push(p.name), { ok: true, entity: { id: `pnj-${nees.length}` } }) }));
+vi.mock("@/src/server/services/pagesDesLangues", () => ({ noterLesLangues: async (_s: unknown, p: object) => void notees.push(p) }));
 vi.mock("@/src/server/services/npcSheet", () => ({ giveNpcSheet: async () => ({ ok: true }), giveNpcGear: async () => ({ ok: true }) }));
 
 const { lireTesLangues, vivreSesLangues } = await import("./langues");
@@ -61,7 +63,11 @@ describe("les langues en jeu", () => {
     expect(depart.faits).toHaveLength(1);
     const ailleurs = await jouer(scene({ people: vrien }, { langues: ETRANGER }));
     expect(ailleurs.faits.join()).toContain("ne comprend pas");
+    // V4-382 : ce qu'il entend ici a sa page, une fois par ville.
+    expect(notees.at(-1)).toMatchObject({ cityId: "v", langues: [vrien] });
+    const avant = notees.length;
     const encore = await jouer(ailleurs.scene);
+    expect(notees).toHaveLength(avant);
     expect(encore.faits).toEqual([]);
     expect(encore.scene).toBe(ailleurs.scene);
   });

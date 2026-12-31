@@ -22,6 +22,7 @@ import { zLangue } from "../../worldgen/langue";
 import { zParlersDeVille } from "../../worldgen/parlers";
 import { NATURES_DE_RUINE, zRessources } from "../../worldgen/milieu";
 import { TRACES_MAX, zTracePresente } from "../../worldgen/reponses";
+import { zIdDeFait } from "./historySummary";
 import { BIOMES } from "../../worldgen/biomes";
 import { zSettlementClimate } from "../../weather/climate";
 
@@ -80,7 +81,7 @@ export type SettlementTownFeatures = z.infer<typeof zSettlementTownFeatures>;
  * l'événement de l'histoire (`source`), pour les rumeurs. Absent d'une ville
  * sans histoire : le régime, les événements et les rumeurs sont ceux d'avant.
  */
-const zSource = z.string().min(1).max(400);
+const zSource = zIdDeFait;
 export const zSettlementHistoryPresent = z.object({
   stability: z.number().min(0).max(1).nullable(),
   famine: z.object({ since: z.number().int(), end: z.number().int().nullable(), force: z.number().min(0).max(1), source: zSource }).nullable(),

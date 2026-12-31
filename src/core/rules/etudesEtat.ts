@@ -11,8 +11,8 @@ import { SAVOIRS } from "../worldgen/savoirs";
 const zId = z.string().min(1).max(200);
 const zJour = z.number().int().min(0);
 const zSavoir = z.enum(SAVOIRS);
-/** `from` : le peuple dont est né celui qui la parle (V4-375). */
-export const zLangueEcrite = z.object({ key: zId, name: z.string().min(1).max(200), from: zId.optional() });
+/** `from` : le peuple dont est né celui qui la parle (V4-375). `mix`, `dead` (V4-381) : sa seconde mère, et l'année où plus aucune ville ne la parlait. */
+export const zLangueEcrite = z.object({ key: zId, name: z.string().min(1).max(200), from: zId.optional(), mix: zId.optional(), dead: z.number().int().optional() });
 export type LangueEcrite = z.infer<typeof zLangueEcrite>;
 
 /** Qui enseigne (§8.8). `neighbours` : ce que tout le monde sait ici. */
@@ -36,6 +36,8 @@ export const zEtudes = z.object({
   /** Les savoirs qu'il tient ; `garde` : là où il l'a appris, on le garde, et le livrer se paie. `cityId` absent : lu dans un livre. */
   savoirs: z.array(z.object({ savoir: zSavoir, jour: zJour, cityId: zId.optional(), garde: z.boolean() })).max(40),
   langues: z.array(zLangueEcrite).max(40),
+  /** V4-383 : les inscriptions recopiées sans savoir les lire : de quel lieu, dans quelle langue. Ce qu'elles disent reste au serveur. */
+  copies: z.array(z.object({ from: z.string().min(1).max(240), nom: z.string().min(1).max(200), language: zLangueEcrite })).max(12).optional(),
   /** Les clés d'outils du SRD dont on lui a appris la maîtrise. */
   outils: z.array(z.string().min(1).max(80)).max(40),
   /** Les savoirs qu'il a fait naître, et où. `an` : l'année du monde. */

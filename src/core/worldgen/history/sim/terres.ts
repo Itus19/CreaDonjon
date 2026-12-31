@@ -108,7 +108,8 @@ export function planDesTerres(world: AbstractWorld, monde: MondeSim, years: numb
     const i = carte[k];
     passe[i] = Math.min(monde.capaciteCarte[i] * borne, Math.max(monde.capaciteCarte[i] / borne, tailles[rang]));
   });
-  return { debut, fin: convergence, passe };
+  // V4-266 : au présent libre, la terre ne revient jamais aux tailles de la carte ; chaque ville garde ce que vaut son site.
+  return world.presentLibre ? { debut: Infinity, fin: Infinity, passe } : { debut, fin: convergence, passe };
 }
 
 /** La part de la carte dans la capacité de l'année : 0 dans le passé, 1 dès la fenêtre de convergence et après le présent. */
