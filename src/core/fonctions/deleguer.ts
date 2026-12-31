@@ -142,8 +142,10 @@ export function saisonsConfiees(d: Delegue, comptes: readonly CompteDeSaison[], 
 
 /** L'intendant d'un seigneur PNJ, à une saison donnée : rien n'est gardé, ses trois dernières années se rejouent, le seigneur au loin ou non. */
 const SAISONS_REJOUEES = 12;
+/** Six ans, puis quelqu'un d'autre. */
+export const SAISONS_D_UN_INTENDANT = 2 * SAISONS_REJOUEES;
 export function intendantDUnPnj(f: Fonction, p: { saison: number; page: SettlementBlockData; graine: number; loin: boolean; nom: (graine: number) => string; compte: (saison: number) => CompteDeSaison }): SuiteDUneDelegation {
-  const seed = deriveSeed(p.graine, "intendant", f.id, Math.floor(p.saison / (2 * SAISONS_REJOUEES)));
+  const seed = deriveSeed(p.graine, "intendant", f.id, Math.floor(p.saison / SAISONS_D_UN_INTENDANT));
   const premiere = p.saison - SAISONS_REJOUEES;
   const comptes = Array.from({ length: SAISONS_REJOUEES }, (_, k) => p.compte(premiere + k));
   const d = delegueDe({ nom: p.nom(seed), seed, talent: candidat(seed, "usual").talent, consigne: "hold", saison: premiere, amitie: null });
