@@ -141,8 +141,14 @@ export function planDepuisBlocs(
   if (edits && !edits.success) console.warn(`Bloc « Plans des pièces » illisible sur ${scene.locationId}, retouches ignorées`);
   // V5-13 : les pièces tiennent dans le bâtiment, sauf si ce lieu a été retouché du temps de l'ancien tirage.
   const emboitement = edits?.success && retoucheAvantLeBatiment(edits.data) ? null : emboitementDeLaScene(scene, rooms, mainExposure);
-  const place = emboitement?.places.get(spaceKey);
-  const exits = emboitement?.sortiesDe(spaceKey) ?? (name ? [{ to: MAIN_SPACE_KEY }] : [{ to: "dehors" }, ...rooms.slice(0, 8).map((r) => ({ to: r.id }))]);
+  // V5-63 : les dimensions et les portes que dit la page l'emportent sur le tirage et sur le bâtiment. Une porte vers une
+  // salle retirée depuis ne mène nulle part ; l'espace principal ne montre, des salles à portes, que celles qui donnent sur lui.
+  const place = room?.size ?? emboitement?.places.get(spaceKey);
+  const vers = (cle: string) => cle === MAIN_SPACE_KEY || rooms.some((r) => r.id === cle);
+  const dites = room?.doors?.filter((d) => vers(d.to)) ?? [];
+  const tirees = emboitement?.sortiesDe(spaceKey) ?? (name ? [{ to: MAIN_SPACE_KEY }] : [{ to: "dehors" }, ...rooms.filter((r) => !r.size).slice(0, 8).map((r) => ({ to: r.id }))]);
+  const entrees = name ? [] : rooms.filter((r) => r.size && r.doors?.some((d) => d.to === MAIN_SPACE_KEY)).slice(0, 8);
+  const exits = dites.length > 0 ? dites : [...tirees, ...entrees.map((r) => ({ to: r.id }))];
   const drawn = drawSpacePlan({
     template,
     roomId: spaceKey,
