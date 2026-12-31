@@ -25,6 +25,8 @@
 //
 // V4-268 : et une quatrième, au réglage « décident », jugée aux mêmes fourchettes.
 //
+// V4-364 : le présent décidé a son propre banc, court : `npm run apercu:present`.
+//
 // V4-262 : écrit en plus le relevé (.json) et sa page lisible (.html, à ouvrir
 // d'un double-clic) dans node_modules/.cache/, ou là où dit --sortie page.html ;
 // --avec ancien.json met un relevé d'avant à côté de celui-ci.

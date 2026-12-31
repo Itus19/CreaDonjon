@@ -8,12 +8,11 @@ import type { Langue } from "../worldgen/langue";
 import { deriveSeed } from "../worldgen/seed";
 import type { CRANS_DES_EVEILS } from "../worldgen/world";
 import { BASES } from "./bases";
-import { poidsDe } from "./proprietes";
+import { reglagesPossibles, poidsDe } from "./proprietes";
 import { liensDe } from "./rarete";
 import type { ObjetFait } from "./recette";
 import { refusDeLaRecette } from "./refus";
 import { TABLES_DU_BUTIN, type TablesDuButin } from "./tables";
-import { reglagesPossibles } from "./tirage";
 
 /**
  * V4-410 (specs/butin-procedural.md §11, ADR 0218) — un objet garde ses hauts faits, en reçoit un nom, et s'éveille
@@ -155,7 +154,7 @@ export function anneesDePort(items: readonly InventoryItem[], annee: number): { 
 
 /** Les objets qu'on porte au vu de tous et dont l'histoire se raconte : ils ont un nom et ont survécu à quelqu'un, ou une figure les a portés. */
 export const objetsConvoites = (items: readonly InventoryItem[]): { id: string; nom: string; faits: number }[] =>
-  items.flatMap((i) => (i.made?.name && i.equipped && i.concealed !== true && i.qty > 0 && i.made.deeds?.some((d) => d.kind === "outlived" || d.kind === "borne") ? [{ id: `made:${i.made.seed}`, nom: i.made.name, faits: i.made.deeds.length }] : []));
+  items.flatMap((i) => (i.made?.name && !i.artefact && i.equipped && i.concealed !== true && i.qty > 0 && i.made.deeds?.some((d) => d.kind === "outlived" || d.kind === "borne") ? [{ id: `made:${i.made.seed}`, nom: i.made.name, faits: i.made.deeds.length }] : []));
 
 /** Un objet sur deux d'une figure de l'histoire est entré dans la légende avec elle. */
 const GRAVEE: ReadonlySet<string> = new Set(["fine", "master", "masterpiece"]);

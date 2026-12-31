@@ -268,8 +268,8 @@ export default function FicheJouableSac({
                     <span aria-hidden="true" className="text-ink-muted">{deplie ? "▾" : "▸"}</span>
                     <span className="truncate font-semibold">{displayName(item, itemChips)}</span>
                   </button>
-                ) : butin && ref?.kind === "rule" ? (
-                  <NomDeButin worldSlug={worldSlug} carte={butin.carte} portee={butin.portee} cleDeBase={ref.key} libelle={displayName(item, itemChips)} force={force} />
+                ) : butin ? (
+                  <NomDeButin worldSlug={worldSlug} carte={butin.carte} portee={butin.portee} cleDeBase={ref?.kind === "rule" ? ref.key : null} libelle={displayName(item, itemChips)} force={force} />
                 ) : (
                   <span className="truncate text-sm text-ink">{displayName(item, itemChips)}</span>
                 )}

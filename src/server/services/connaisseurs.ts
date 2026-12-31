@@ -8,7 +8,7 @@ import {
 import { BASES, estDeCombat } from "@/src/core/butin/bases";
 import { valeurDeLOuvrage } from "@/src/core/butin/objetAssemble";
 import { rareteDe } from "@/src/core/butin/rarete";
-import { facteurDeLaScene, quelquUnIci } from "@/src/core/economie/comptoir";
+import { connaisseursPresents, facteurDeLaScene, quelquUnIci } from "@/src/core/economie/comptoir";
 import { CONNAISSEURS_CONNUS_MAX, ESTIMATIONS_SUIVIES_MAX, type ConnaisseurConnu, type MetierDeConnaisseur, type PieceRare } from "@/src/core/economie/memoire";
 import { valeurDesRestes } from "@/src/core/nature/betesAlterees";
 import { SeededRng } from "@/src/core/dice/rng";
@@ -19,7 +19,6 @@ import { FABRICATION_SRD } from "@/src/core/rules/fabricationSrd";
 import { estNonIdentifie } from "@/src/core/rules/identification";
 import { itemCostPrice, priceCp } from "@/src/core/rules/priceList";
 import { enterScene, leaveScene, villeDeLaScene, villeDIci, type SceneState } from "@/src/core/rules/scene";
-import { presentsIci } from "@/src/core/rules/scenePresence";
 import type { TradeItemEntry, TradeOfferEntry } from "@/src/core/rules/tradeIntent";
 import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks";
@@ -87,10 +86,10 @@ function restesDuSac(items: readonly InventoryItem[]): ObjetRare[] {
   });
 }
 
-/** V4-409 : les objets assemblés dont on connaît la magie ; la rareté se calcule, l'ouvrage s'ajoute comme le prix d'une base. */
+/** V4-409 : les objets assemblés dont on connaît la magie ; la rareté se calcule, l'ouvrage s'ajoute comme le prix d'une base ; la gemme sertie n'est pas comptée (V4-430). */
 function assemblesDuSac(items: readonly InventoryItem[], costByKey: Couts): ObjetRare[] {
   return items.flatMap((item): ObjetRare[] => {
-    const rarete = item.qty > 0 && item.made && !item.artefact && !estNonIdentifie(item) ? rareteDe(item.made) : null;
+    const rarete = item.qty > 0 && item.made && !item.artefact && !estNonIdentifie(item) ? rareteDe({ props: item.made.props }) : null;
     const cle = cleDeRegle(item);
     const prix = coutCp(costByKey, cle);
     if (!rarete || !cle || prix === null) return [];
@@ -139,12 +138,6 @@ const raresDuPersonnage = (supabase: TypedClient, ctx: CharacterActionContext) =
   objetsRaresDuSac(supabase, { rulesetId: ctx.rulesetId, items: ctx.inventoryData?.items ?? [], raresParCle: ctx.raresParCle ?? {}, costByKey: ctx.costByKey });
 
 // ——— Qui est là ———
-
-function connaisseursPresents(scene: SceneState | null): ConnaisseurConnu[] {
-  if (!scene || scene.activeCombatId || !scene.connaisseurs?.length) return [];
-  const ici = new Set(presentsIci(scene).map((p) => p.entityId));
-  return scene.connaisseurs.filter((c) => ici.has(c.entityId));
-}
 
 // ——— La barre ———
 

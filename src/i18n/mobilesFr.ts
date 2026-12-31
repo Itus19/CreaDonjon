@@ -19,6 +19,9 @@ const RAISON_FR: Record<Raison, Record<Version, string>> = {
   faith: { true: "pour porter sa foi plus loin", power: "parce que le ciel le voulait", rival: "sous prétexte de foi", tale: "parce qu'un songe le lui avait commandé" },
 };
 
+/** La raison telle que seul le MJ la lit. */
+export const raisonVraie = (r: Raison): string => RAISON_FR[r].true;
+
 /** La décision, quand la frise n'a pas gardé le fait. */
 export const DECISION_FR: Record<Decision, string> = { war: "une guerre gagnée", conquest: "une ville prise", founding: "une fondation", secession: "une sécession", preaching: "un prêche", banding: "une bande prend la route" };
 

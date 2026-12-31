@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import ProgressionTable from "@/components/rules/layouts/ProgressionTable";
 import { ErreurLancer } from "@/lib/ui/outilDes";
 import CommandesDeLAtelier from "@/components/blocks/CommandesDeLAtelier";
+import GemmesDeLAtelier from "@/components/blocks/GemmesDeLAtelier";
 import TraitsVoulus from "@/components/blocks/TraitsVoulus";
 import { phraseDeFabrication, phraseDeTravail } from "@/lib/ui/atelierPhrases";
 import { jouerLaFabrication, lireAides, lireAtelier, lireAutresBases, lireMagiques } from "@/lib/ui/atelierApi";
@@ -194,6 +195,8 @@ export default function AtelierTab({
       {(atelier.commandes.enCours.length > 0 || atelier.commandes.bases.length > 0) && envoyerAuJeu && (
         <CommandesDeLAtelier entityId={entityId} campaignId={campaignId} commandes={atelier.commandes} occupe={occupe} envoyer={envoyer} />
       )}
+
+      {atelier.gemmes && <GemmesDeLAtelier gemmes={atelier.gemmes} occupe={occupe} onGeste={(geste, phrase) => (envoyerAuJeu ? envoyer(phrase) : void jouer(geste))} />}
 
       <section aria-label={t("fabriquer")} className="flex flex-col gap-3">
         <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t("fabriquer")}</h3>

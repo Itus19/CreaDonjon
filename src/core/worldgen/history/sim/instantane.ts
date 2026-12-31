@@ -1,3 +1,4 @@
+import { zVivant } from "./vivants";
 import { z } from "zod";
 import { CAUSES_DE_BANDE, GENRES_DE_BANDE } from "../../bandes";
 import { alignerLesReponses } from "./reponses";
@@ -98,7 +99,7 @@ export const zSimSnapshot = z.object({
       /** V4-279 — absents d'un instantané écrit avant, et d'un monde au réglage simple : aucun pacte ne tient encore. */
       diplomatie: z.record(z.string(), z.unknown()).optional(),
       /** V4-268 : les rancunes des trônes ; absentes quand les personnes ne décident pas. */
-      personnes: z.object({ rancunes: z.array(z.tuple([z.number().int(), z.number().int(), z.number().int(), z.number().int(), z.string()])) }).optional(),
+      personnes: z.object({ rancunes: z.array(z.tuple([z.number().int(), z.number().int(), z.number().int(), z.number().int(), z.string()])), /** V4-364 : le cercle ; absent quand le présent n'est pas décidé. */ vivants: z.array(zVivant).optional() }).optional(),
       /** V4-338 — absents d'un instantané écrit avant, et d'un monde au réglage simple : les interdits se relisent dans les dix ans. */
       envers: z.record(z.string(), z.unknown()).optional(),
       /** V4-341 — absentes d'un instantané écrit avant, et d'un monde au réglage simple : chaque État refait son budget à l'année suivante. */

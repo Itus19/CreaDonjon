@@ -12,6 +12,7 @@ import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { TITRE_HISTOIRE, blocHistoire } from "@/src/core/worldgen/history/histoire";
 import { artefactDuResume, histoireDArtefact, infoboxDArtefact, type Artefact } from "@/src/core/worldgen/history/artefacts";
+import { artefactAssemble, pouvoirsDe } from "@/src/core/worldgen/history/artefactsAssembles";
 import { blocDeCeQuOnDit, clesDuGenre, entreesDeLaNature, formeDeJeu, natureDe, paragrapheDeLaNature, pretendantsDe, type RaretesDuRuleset } from "@/src/core/worldgen/history/natureDesArtefacts";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
@@ -65,22 +66,24 @@ export async function blocsDesArtefacts(supabase: TypedClient, p: { worldId: str
   const resume = p.map.history;
   if (!resume || p.nes.length === 0) return [];
   const { world } = p.map;
-  const raretes = await raretesDuRuleset(supabase, p.worldId, p.nes.map((n) => n.artefact));
+  const assemble = world.butin === "assembled";
+  const raretes = assemble ? new Map<string, string | null>() : await raretesDuRuleset(supabase, p.worldId, p.nes.map((n) => n.artefact));
   const formes = p.nes.map(({ artefact, entityId }) => {
     const nature = natureDe(artefact, world.seed, resume);
-    return { artefact, entityId, nature, cle: formeDeJeu(artefact, nature, world.seed, raretes).propriete };
+    const pouvoirs = assemble ? pouvoirsDe(artefactAssemble(artefact, nature, world.seed).made) : null;
+    return { artefact, entityId, nature, pouvoirs, cle: assemble ? null : formeDeJeu(artefact, nature, world.seed, raretes).propriete };
   });
   const noms = await nomsDesFiches(supabase, p.worldId, formes.flatMap((f) => f.cle ?? []));
   const lieux = new Map([...world.sites, ...(world.freeSites ?? [])].map((s) => [s.id, s.name]));
   const figures = new Map((resume.figures ?? []).map((f) => [`figure:${f[9][0]}`, f[0]]));
-  return formes.flatMap(({ artefact: a, entityId, nature, cle }) => {
+  return formes.flatMap(({ artefact: a, entityId, nature, pouvoirs, cle }) => {
     const lieu = lieux.get(a.siteId) ?? a.siteId;
     const infobox = infoboxDArtefact(a, lieu);
     const bloc = (blockType: "infobox" | "text", label: string, data: unknown, displayOrder: number, visibilityLevel: "gm" | "public"): Bloc => ({
       entityId, blockType, display: defaultBlockDisplay(blockType, label) as unknown as Json, data: data as Json, displayOrder, visibilityLevel, createdBy: p.userId,
     });
     return [
-      bloc("infobox", "Artefact", { ...infobox, entries: [...infobox.entries, ...entreesDeLaNature(nature, pretendantsDe(a, nature, world, resume), cle ? (noms.get(cle) ?? cle) : null)] }, 0, "gm"),
+      bloc("infobox", "Artefact", { ...infobox, entries: [...infobox.entries, ...entreesDeLaNature(nature, pretendantsDe(a, nature, world, resume), pouvoirs ? pouvoirs.textes.join(" ; ") : cle ? (noms.get(cle) ?? cle) : null)] }, 0, "gm"),
       bloc("text", TITRE_DU_ON_DIT, blocDeCeQuOnDit(a, nature), 1, "public"),
       bloc("text", TITRE_HISTOIRE, blocHistoire(histoireDArtefact(a, lieu, a.figureId ? (figures.get(a.figureId) ?? null) : null)), 5, "gm"),
     ];
@@ -114,8 +117,10 @@ export async function apprendreLaNature(supabase: TypedClient, p: { worldId: str
     console.error("[V4-51] Page d'artefact sans bloc lisible", artefact.page);
     return;
   }
-  const cle = cleMagique(p.item);
-  const paragraphe = paragrapheDeLaNature(artefact.name, cle ? ((await nomsDesFiches(supabase, p.worldId, [cle], p.locale)).get(cle) ?? null) : null);
+  const { made } = p.item;
+  const cle = made ? null : cleMagique(p.item);
+  // V4-411 : un artefact composé se dit par ce qu'il fait.
+  const paragraphe = paragrapheDeLaNature(artefact.name, made ? (pouvoirsDe(made)?.textes.join(" ; ") ?? null) : cle ? ((await nomsDesFiches(supabase, p.worldId, [cle], p.locale)).get(cle) ?? null) : null);
   if (lu.data.segments.some((s) => s.id === paragraphe.id)) return;
   const ecrit = await updateBlockContent(supabase, {
     id: bloc.id, expectedVersion: bloc.version, display: bloc.display, data: { ...lu.data, segments: [...lu.data.segments, paragraphe] },

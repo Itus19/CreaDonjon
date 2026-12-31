@@ -1,4 +1,4 @@
-import { quiFonde, type QuiDecide } from "./decideurs";
+import { duCercle, quiFonde, type QuiDecide } from "./decideurs";
 import { ANS_SANS_LE_POSTE } from "../../depense";
 import { partDesRefugies, posteEteint } from "./coffres";
 import { MORES_AXES, NB_AXES as NOMBRE_D_AXES } from "../../moeurs";
@@ -230,7 +230,7 @@ function stepMaisons(state: WorldSimState, s: SocieteSim, year: number, graine: 
     if (guilde?.interdite(i)) return;
     const chance = LE_PANNEAU_RESTE * (forceDe(state, i, "military_order") >= ORDRE_FORT ? 0.5 : 1);
     const qui = quiFonde(state, monde, i, CLES_D_INSTITUTIONS[MAISON], year);
-    if (tirage(graine, i, 60) < chance * qui.facteur) fonder(state, s, i, MAISON, year, DES_PRIMES, monde.siteIds[i], { kind: "institution", facteur: "bounty", because: [because] }, emit, qui);
+    if (qui.veut(chance, tirage(graine, i, 60))) fonder(state, s, i, MAISON, year, DES_PRIMES, monde.siteIds[i], { kind: "institution", facteur: "bounty", because: [because] }, emit, qui);
   };
   const fin = journal.length;
   for (let q = t.debutDuJournal; q < fin; q++) {
@@ -290,10 +290,10 @@ export function stepSociete(state: WorldSimState, year: number, graine: number, 
         for (let r = 0; r < DEFS.length; r++) {
           if (!PORTEUSES[r].includes(trace)) continue;
           const u = tirage(graine, i, r);
-          if (u >= PAR_LA_CRISE * (monde.personnes ? 2 : 1)) continue;
+          if (!duCercle(monde, state.politique.maitre[i]) && u >= PAR_LA_CRISE * (monde.personnes ? 2 : 1)) continue;
           // V4-268 : qui gouverne la ville la fonde plus ou moins volontiers.
           const qui = quiFonde(state, monde, i, CLES_D_INSTITUTIONS[r], year);
-          if (u < PAR_LA_CRISE * qui.facteur) fonder(state, s, i, r, year, DE_CRISE, id, { kind: "crise", because: [idOf(e)] }, emit, qui);
+          if (qui.veut(PAR_LA_CRISE, u)) fonder(state, s, i, r, year, DE_CRISE, id, { kind: "crise", because: [idOf(e)] }, emit, qui);
         }
       }
     } else if (e.kind === "town_taken") {

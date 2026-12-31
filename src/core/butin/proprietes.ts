@@ -35,7 +35,7 @@ const zEffets = z.strictObject({
   attunement_cost: z.number().int().min(2).optional(),
 });
 
-const zPropriete = z.strictObject({
+export const zPropriete = z.strictObject({
   key: z.string(),
   name: z.string().min(1),
   /** Un objet ne porte jamais deux propriétés de la même famille. */
@@ -154,4 +154,9 @@ export function lireDefaut(d: Defaut, set?: Reglages): { effets: EffetsLus; text
 /** Les réglages donnés sont-ils tous connus de la propriété ? */
 export function reglagesConnus(settings: Record<string, readonly { value: number | string }[]> | undefined, set: Reglages | undefined): boolean {
   return Object.entries(set ?? {}).every(([nom, v]) => settings?.[nom]?.some((o) => o.value === v) === true);
+}
+
+/** Toutes les façons de régler une propriété ou un défaut. */
+export function reglagesPossibles(settings: Propriete["settings"]): Reglages[] {
+  return Object.entries(settings ?? {}).reduce<Reglages[]>((faits, [nom, options]) => faits.flatMap((f) => options.map((o) => ({ ...f, [nom]: o.value }))), [{}]);
 }
