@@ -6,7 +6,8 @@ import type { SceneState } from "@/src/core/rules/scene";
 import type { PalierDeVie } from "@/src/core/rules/servicesSrd";
 import { finirLesJoursDeVie, logementPaye, trainDeVieDuJour } from "@/src/core/rules/trainDeVie";
 import { gitePaye, payerLeLogis, porteOuverte } from "@/src/core/economie/logement";
-import { villeDesServices } from "@/src/core/economie/services";
+import { servicesDeLaScene } from "@/src/core/economie/servicesDeLaScene";
+import { tablesDIci } from "@/src/core/economie/services";
 import { payerLesGages } from "@/src/core/rules/gages";
 import { nourriSousCeToit, toitDIci } from "@/src/core/rules/maisonDuPersonnage";
 import { villeDeLaScene } from "@/src/core/rules/sceneLife";
@@ -84,7 +85,11 @@ export async function comptesDeLaVie(
   const cityId = villeDeLaScene(scene);
   const settlement = scene.life?.settlement;
   const loyer = logis ? payerLeLogis(logis, { jour, cityId, bourseCp: bourseCp - gages.payeCp, porte: settlement !== undefined && porteOuverte(settlement) }) : null;
-  const vie = etat && params.palier ? finirLesJoursDeVie({ etat, jour, palier: params.palier, bourseCp: bourseCp - gages.payeCp - (loyer?.payeCp ?? 0), giteCp: gitePaye(logis, { cityId, ville: settlement ? villeDesServices(settlement) : null }), nourriCp: nourriSousCeToit(toitDIci(scene.maisons?.[params.entityId], cityId)) }) : null;
+  // V4-351 : la journée de vie se paie au prix de la ville, et du quartier où il a son toit.
+  const services = servicesDeLaScene(scene);
+  const chezLui = logis && logis.cityId === cityId && logis.toit !== "street" && logis.toit !== "inn" ? logis.quartier : null;
+  const tables = tablesDIci(services, chezLui);
+  const vie = etat && params.palier ? finirLesJoursDeVie({ etat, jour, palier: params.palier, bourseCp: bourseCp - gages.payeCp - (loyer?.payeCp ?? 0), giteCp: gitePaye(logis, { cityId, ville: services }), nourriCp: nourriSousCeToit(toitDIci(scene.maisons?.[params.entityId], cityId), tables), tables }) : null;
   const totalCp = gages.payeCp + (loyer?.payeCp ?? 0) + (vie?.payeCp ?? 0);
 
   if (totalCp > 0) {

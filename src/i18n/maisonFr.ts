@@ -110,9 +110,12 @@ export function phraseDeLaSuite(s: SuiteDeMaison): string {
     case "dette_reclamee":
       return `La maison ${deNom(s.dette.nom)} réclame les ${formatCpFr(s.dette.resteCp)} que le personnage lui doit depuis un an.`;
     case "dette_rendue":
-      return `La maison ${deNom(s.dette.nom)} verse ${formatCpFr(s.recuCp)} au personnage${s.finie ? " : elle ne lui doit plus rien." : ", une part de ce qu'elle lui doit."}`;
+      return `${s.dette.cause === "reward" ? s.dette.nom : `La maison ${deNom(s.dette.nom)}`} verse ${formatCpFr(s.recuCp)} au personnage${s.finie ? " : plus rien ne lui est dû." : ", une part de ce qui lui est dû."}`;
   }
 }
+
+/** V4-351 — une récompense promise au-delà de ce qu'on pouvait payer. */
+export const phraseDeLaPromesse = (nom: string, duCp: number): string => `${nom} n'a pas toute la somme et doit encore ${formatCpFr(duCp)} au personnage`;
 
 export const phraseDeLaDettePayee = (d: Dette, payeCp: number, finie: boolean): string =>
   payeCp === 0
@@ -205,7 +208,7 @@ export function lignesDeLaMaison(m: MaisonDuPersonnage, p: { cityId: string | nu
     }
     out.push({ sorte: "toit", texte: `Tu as ta place dans ${chez(t)}, au train de vie ${PALIER_LIBELLE_FR[t.palier]}. ${QUI_COMMANDE[t.authority]}.`, gestes: [] });
   }
-  for (const d of m.dettes) out.push({ sorte: "dette", texte: d.due ? `Tu dois ${formatCpFr(d.resteCp)} à la maison ${deNom(d.nom)}.` : `La maison ${deNom(d.nom)} te doit ${formatCpFr(d.resteCp)}.`, gestes: d.due ? [{ cle: "rembourser", phrase: `Je paie ma dette à la maison ${deNom(d.nom)}.` }] : [] });
+  for (const d of m.dettes) out.push({ sorte: "dette", texte: d.due ? `Tu dois ${formatCpFr(d.resteCp)} à la maison ${deNom(d.nom)}.` : `${d.cause === "reward" ? d.nom : `La maison ${deNom(d.nom)}`} te doit ${formatCpFr(d.resteCp)}${d.cause === "reward" ? ", sur une récompense promise" : ""}.`, gestes: d.due ? [{ cle: "rembourser", phrase: `Je paie ma dette à la maison ${deNom(d.nom)}.` }] : [] });
   for (const u of p.unions) {
     const nom = nomDe(u.avec);
     if (nom && !(promise && u.avec === m.annonce?.avec)) out.push({ sorte: "conjoint", texte: u.mariage ? `Mariage avec ${nom}.` : `Vie commune avec ${nom}.`, gestes: [] });

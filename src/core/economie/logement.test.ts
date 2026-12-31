@@ -44,7 +44,7 @@ describe("à qui sont les murs", () => {
 
 describe("le loyer", () => {
   it("au marché, environ 14 po à Brumeval et 8 po à Port-Cendre (§10.7) : le prix du pain n'y compte pas", () => {
-    expect(loyerDe({ ville: BRUMEVAL, quartier: "market" })).toBe(1_430);
+    expect(loyerDe({ ville: BRUMEVAL, quartier: "market" })).toBe(1_400);
     expect(loyerDe({ ville: PORT_CENDRE, quartier: "market" })).toBe(800);
     expect(loyerDe({ ville: { ...PORT_CENDRE, vivres: 1 }, quartier: "market" })).toBe(800);
     expect(loyerDe({ ville: PORT_CENDRE, quartier: "market", toit: "lodger" })).toBe(600);
@@ -55,13 +55,13 @@ describe("le loyer", () => {
       for (const quartier of QUARTIERS) {
         const regles = (SERVICES_SRD.trainDeVieCp[PALIER_DU_QUARTIER[quartier]] * 30) / 3;
         const l = loyerDe({ ville, quartier });
-        expect(l, quartier).toBeGreaterThanOrEqual(Math.floor(regles * BORNES_DU_SERVICE[0]));
-        expect(l, quartier).toBeLessThanOrEqual(Math.ceil(regles * BORNES_DU_SERVICE[1]));
+        expect(l, quartier).toBeGreaterThanOrEqual(regles * BORNES_DU_SERVICE[0] - 50);
+        expect(l, quartier).toBeLessThanOrEqual(regles * BORNES_DU_SERVICE[1] + 50);
       }
   });
 
   it("une maison vaut quinze ans de loyer, et rien ne se vend là où les murs ne sont à personne en particulier", () => {
-    expect(prixDUneMaison({ ville: BRUMEVAL, landlord: "houses", quartier: "market" })).toBe(1_430 * 180);
+    expect(prixDUneMaison({ ville: BRUMEVAL, landlord: "houses", quartier: "market" })).toBe(1_400 * 180);
     expect(LANDLORDS.filter((landlord) => prixDUneMaison({ ville: BRUMEVAL, landlord, quartier: "market" }) === null)).toEqual(["kin", "commons", "crown", "temple"]);
   });
 });

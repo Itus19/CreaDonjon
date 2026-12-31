@@ -2339,6 +2339,8 @@ Tout vaut pour un PNJ.
 
 Les canaux (§31.5 de l'histoire) : décision du moteur (tous les prix, le plafond, l'expulsion), écran (les cartes de prix, le logis), fait pour la plume (la phrase de la ville).
 
+*Fait (V4-351) :* `economie/carteDesServices.ts`, `seLoger.ts`, `recompense.ts` ; l'écran est la carte « Te loger ». Un loyer se dit en compte rond. Une dette de récompense prend le chemin des dettes de la parenté (cause `reward`) : elle se rend d'un tiers du train de vie de qui doit, par mois. Le trésor d'une ville ne borne pas encore ses annonces.
+
 ### 10.7 Deux villes, les mêmes services
 
 Les prix des règles, pour l'exemple : une nuitée modeste 5 pa, un repas modeste 3 pa, une journée de manœuvre 2 pa, une journée de vie pauvre 2 pa.

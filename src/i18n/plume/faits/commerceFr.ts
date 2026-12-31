@@ -30,6 +30,8 @@ export const COMMERCE = {
   gages_finis: saLigne,
   /** Un mois de loyer échu ; `moyen.cle` : le toit ; `issue` : payé (`reussite`), dû (`partielle`), mis dehors (`echec`) ; `mesures.pc`. */
   logis: saLigne,
+  /** Il prend un logis, le quitte ou règle ce qu'il doit (V4-351). */
+  logis_choisi: saLigne,
 
   /** Une nouvelle entendue, avec sa date : la plume la cite sans y toucher. */
   nouvelle_apprise: saLigne,

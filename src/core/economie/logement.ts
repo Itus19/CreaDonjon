@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { formatCpFr } from "../../i18n/fr";
 import type { FaitADire } from "../plume/fait";
+import { COIN_VALUE_CP } from "../rules/currency";
 import { SERVICES_SRD, type PalierDeVie, type TablesDeServices } from "../rules/servicesSrd";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import { formeDeSociete, villeDuPresent, type FormeDeSociete } from "../worldgen/groupes";
@@ -91,7 +92,10 @@ const ANS_D_UNE_MAISON = 15;
 /** Un mois de ce toit, dans ce quartier, en cuivre ; 0 pour un toit qui ne se loue pas. */
 export function loyerDe(p: { ville: VilleDesServices | null; quartier: WardKind; toit?: GenreDeToit; tables?: TablesDeServices }): number {
   const part = PART_DU_TOIT[p.toit ?? "rent"] ?? 0;
-  return Math.round((p.tables ?? SERVICES_SRD).trainDeVieCp[PALIER_DU_QUARTIER[p.quartier]] * JOURS_DU_LOYER * part * facteurDesServices(p.ville, "rent", p.quartier));
+  const exact = Math.round((p.tables ?? SERVICES_SRD).trainDeVieCp[PALIER_DU_QUARTIER[p.quartier]] * JOURS_DU_LOYER * part * facteurDesServices(p.ville, "rent", p.quartier));
+  // Un loyer se dit en compte rond : à la pièce d'or dès dix, à la pièce d'argent en dessous.
+  const pas = exact >= 10 * COIN_VALUE_CP.gp ? COIN_VALUE_CP.gp : COIN_VALUE_CP.sp;
+  return Math.round(exact / pas) * pas;
 }
 
 /** Là où les murs sont aux siens, à la commune, au trône ou au temple, personne n'a rien à vendre. */
@@ -177,7 +181,7 @@ export function toitDansLaVille(p: PersonneALoger, s: SettlementBlockData): Genr
 // ——— Le toit du personnage ———————————————————————————————————————————————————————
 
 const zCp = z.number().int().min(0);
-const QUARTIERS = Object.keys(PALIER_DU_QUARTIER) as [WardKind, ...WardKind[]];
+export const QUARTIERS = Object.keys(PALIER_DU_QUARTIER) as [WardKind, ...WardKind[]];
 /** Là où il loge et ce qu'il doit ; gardé dans la scène, pour qu'« Annuler ce tour » le défasse avec le reste. */
 export const zLogis = z.object({
   cityId: z.string().min(1).max(160),
@@ -190,6 +194,8 @@ export const zLogis = z.object({
   impayes: z.number().int().min(0).max(MOIS_AVANT_D_ETRE_DEHORS),
   /** Ce qu'il doit encore à qui le logeait avant : une dette envers une personne. */
   arriereCp: zCp,
+  /** V4-351 : les maisons achetées où il ne loge pas en ce moment. */
+  biens: z.array(z.object({ cityId: z.string().min(1).max(160), quartier: z.enum(QUARTIERS) })).max(4).optional(),
 });
 export type Logis = z.infer<typeof zLogis>;
 
@@ -203,7 +209,9 @@ export function sInstaller(p: { cityId: string; toit: GenreDeToit; quartier: War
  * temple en épargnent autant qu'un loyer du même quartier.
  */
 export function gitePaye(l: Logis | undefined, p: { cityId: string | null; ville: VilleDesServices | null }): number {
-  if (!l || l.cityId !== p.cityId || l.toit === "street" || l.toit === "inn") return 0;
+  if (!l || p.cityId === null) return 0;
+  const bien = l.biens?.find((b) => b.cityId === p.cityId);
+  if (l.cityId !== p.cityId || l.toit === "street" || l.toit === "inn") return bien ? Math.round(loyerDe({ ville: p.ville, quartier: bien.quartier }) / JOURS_DU_LOYER) : 0;
   return Math.round((l.parMoisCp > 0 ? l.parMoisCp : loyerDe({ ville: p.ville, quartier: l.quartier })) / JOURS_DU_LOYER);
 }
 
