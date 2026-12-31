@@ -4421,6 +4421,7 @@
       "puissanceIci": "its lair is here",
       "magie": "Magic",
       "marqueDeLaTerre": "Marked land",
+      "doctrine": "What it implies",
       "foiStatuts": { "first": "most followed", "tolerated": "accepted", "hidden": "practised in secret" },
       "peines": "Penalties",
       "travail": "Work",
@@ -5606,6 +5607,15 @@
       "fermer": "Close the eras panel",
       "erreur": "Could not save the eras."
     }
+  },
+  "doctrine": {
+    "nature": "Nature",
+    "signe": "Its sign is {signe}.",
+    "dogmes": "Dogmas",
+    "valeurs": "Values",
+    "rites": "Rites",
+    "condamne": "It condemns",
+    "admet": "It allows"
   },
   "creation": {
     "foi": {

@@ -11,6 +11,7 @@ import { z } from "zod";
 import { zFaitsDeParente, zParenteEcrite } from "../../worldgen/parente";
 import { zBandeDeVille } from "../../worldgen/bandes";
 import { FOIS_MAX, zFoiDeVille } from "../../worldgen/courants";
+import { zFaitsDeFoi } from "../../worldgen/doctrineFaits";
 import { MARQUES_MAX, zMarqueDeViolence } from "../../worldgen/violence";
 import { zIntimates } from "../../worldgen/intime";
 import { PLACES_DE_LA_MAGIE, zPuissancePresente, zTerreMarquee } from "../../worldgen/puissances";
@@ -125,7 +126,7 @@ export const zSettlementHistoryPresent = z.object({
   /** V4-39 : les parts de ses classes, et ses institutions, la plus forte d'abord. */
   society: zSocietePresente.optional(),
   /** V4-52 : les courants qu'on y suit, le premier d'abord ; ceux que l'État persécute y sont cachés. */
-  faiths: z.array(zFoiDeVille).max(FOIS_MAX).optional(),
+  faiths: z.array(zFoiDeVille.extend({ doctrine: zFaitsDeFoi.optional() })).max(FOIS_MAX).optional(),
   /** V4-42 : la puissance qui la tient, la place qu'y a la magie, et sa terre maudite ou sacrée. */
   power: zPuissancePresente.optional(),
   magic: z.enum(PLACES_DE_LA_MAGIE).optional(),

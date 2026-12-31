@@ -1,3 +1,4 @@
+import { doctrineEnBref } from "@/src/i18n/doctrineFr";
 import { SeededRng } from "../dice/rng";
 import { normalizeForMatching } from "../linker/normalize";
 import { infoboxValueText, type InfoboxBlockData, type InfoboxEntry } from "../schemas/blocks/infobox";
@@ -172,6 +173,8 @@ export function phraseDesFois(fois: readonly FoiDeVille[]): string | null {
   const usages = direLesEcarts(premiere.ways);
   return [
     `La foi la plus suivie ici : ${direLaFoi(premiere)}${usages ? ` ; ${usages}` : ""}.`,
+    // V4-384 : qui l'on y prie, et ce qu'on y tient pour bien et pour mal.
+    doctrineEnBref(premiere),
     admises.length > 0 ? `On y admet aussi : ${admises.join(", ")}.` : null,
     fois.some((f) => f.status === "hidden") ? "Toutes les fois n'y sont pas admises : on baisse la voix sur les autres." : null,
   ].filter((x) => x !== null).join(" ");

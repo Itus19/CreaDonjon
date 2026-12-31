@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { SeededRng } from "../dice/rng";
 import { deriveSeed } from "./seed";
+import type { FaitsDeFoi } from "./doctrineFaits";
 import type { MoresAxis } from "./moeurs";
 
 /**
@@ -113,7 +114,8 @@ export const zFoiDeVille = z.object({
   status: z.enum(STATUTS_DE_FOI),
   ways: z.array(z.string().min(1).max(40)).max(ECARTS_MAX),
 });
-export type FoiDeVille = z.infer<typeof zFoiDeVille>;
+/** `doctrine` (V4-384) : de quoi déduire ses dieux, ses dogmes et ses rites (`doctrine.ts`) ; absente d'une ville écrite avant. Son schéma est joint dans `blocks/settlement.ts`. */
+export type FoiDeVille = z.infer<typeof zFoiDeVille> & { doctrine?: FaitsDeFoi };
 /** Au plus tant de courants dits par ville. */
 export const FOIS_MAX = 4;
 
