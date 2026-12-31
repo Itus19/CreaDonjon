@@ -7029,6 +7029,190 @@
     "fleaux": "fléaux",
     "caseSiecle": "Siècle {siecle} : {fondations} fondations, {guerres} guerres, {chutes} chutes, {fleaux} fléaux"
   },
+  "retouches": {
+    "outil": "Carte",
+    "mode": "Mode retouche. Rien n'est envoyé aux personnes qui jouent tant qu'elles ne connaissent pas l'endroit.",
+    "pinceaux": "Les pinceaux",
+    "pied": "Le tirage d'origine n'est jamais modifié : retirer une retouche le rend.",
+    "echec": "La carte n'a pas répondu. Réessaie.",
+    "lecture": "Lecture de la carte…",
+    "aucune": "Rien n'a été retouché ici.",
+    "inconnu": "un endroit qui n'est plus là",
+    "place": "Endroit choisi",
+    "orpheline": "L'endroit n'est plus là : cette retouche ne se voit pas.",
+    "jour": "jour {jour}",
+    "retirer": "Retirer",
+    "retirerCela": "Retirer : {quoi}",
+    "reposer": "Reposer",
+    "sansPage": "{nom} n'a pas encore de page. Son plan se dessine quand elle en a une ; elle naît masquée, comme les autres.",
+    "creerLaPage": "Créer sa page",
+    "sansLieu": "Aucune page de lieu à épingler : crée d'abord sa page dans le wiki.",
+    "sansLieuEnVille": "Aucun lieu rattaché à cette ville dans le wiki.",
+    "fil": {
+      "titre": "Où l'on retouche",
+      "monde": "Monde",
+      "contree": "Pays : {nom}"
+    },
+    "liste": {
+      "monde": "Retouches du monde",
+      "contree": "Retouches du pays",
+      "ville": "Retouches de la ville"
+    },
+    "sens": {
+      "titre": "Poser ou retirer",
+      "poser": "Poser",
+      "retirer": "Retirer"
+    },
+    "pinceau": {
+      "ville": "Ville",
+      "lien": "Chemin entre villes",
+      "lieu": "Lieu d'aventure",
+      "biome": "Biome",
+      "hauteur": "Hauteur",
+      "renommer": "Renommer",
+      "deplacer": "Déplacer",
+      "retirer": "Retirer",
+      "habitat": "Village ou hameau",
+      "sol": "Terrain",
+      "chemin": "Chemin",
+      "pont": "Pont ou gué",
+      "epingler": "Épingler un lieu",
+      "batiment": "Bâtiment",
+      "mur": "Mur",
+      "porte": "Porte",
+      "raser": "Raser"
+    },
+    "consigne": {
+      "monde": {
+        "ville": "Touche la terre où fonder la ville, puis donne-lui un nom.",
+        "lien": "Touche les deux villes que ce chemin relie.",
+        "lieu": "Touche la terre où se trouve ce lieu, puis donne-lui un nom.",
+        "biome": "Glisse sur les terres à repeindre. Deux doigts déplacent la carte.",
+        "hauteur": "Glisse sur les terres à élever ou à abaisser : 20 au bord de l'eau, 100 au sommet.",
+        "renommer": "Touche une ville, puis écris son nouveau nom.",
+        "deplacer": "Touche une ville, puis l'endroit où la mettre.",
+        "retirer": "Touche la ville à retirer. Il en restera des ruines."
+      },
+      "contree": {
+        "habitat": "Touche la case où poser ce village ou ce hameau.",
+        "sol": "Glisse sur les cases à repeindre.",
+        "chemin": "Glisse le long du chemin.",
+        "pont": "Touche une case de rivière.",
+        "epingler": "Choisis une page de lieu, puis touche sa case.",
+        "renommer": "Touche un lieu d'aventure, puis écris son nouveau nom.",
+        "deplacer": "Touche un lieu d'aventure, puis sa nouvelle case.",
+        "retirer": "Touche ce que tu veux retirer."
+      },
+      "ville": {
+        "epingler": "Choisis un lieu, puis touche le bâtiment où il se tient.",
+        "batiment": "Touche l'endroit où poser ce bâtiment.",
+        "mur": "Touche les points du mur, l'un après l'autre.",
+        "porte": "Touche un mur, là où la porte s'ouvre.",
+        "raser": "Touche le bâtiment à raser."
+      }
+    },
+    "aRetirer": {
+      "rien": "Il n'y a rien à retirer ici.",
+      "lieu": "{nom}",
+      "epingle": "{nom}, épinglé ici",
+      "habitat": "Le village ou le hameau de cette case",
+      "passage": "Le pont ou le gué de cette case",
+      "chemin": "Le chemin de cette case"
+    },
+    "reglage": {
+      "nom": "Nom",
+      "population": "Habitants",
+      "lien": "Chemin",
+      "genre": "Genre",
+      "biome": "Biome",
+      "hauteur": "Hauteur",
+      "metier": "On y vit de",
+      "sol": "Terrain",
+      "page": "Lieu",
+      "choisir": "Choisir…",
+      "largeur": "Largeur (m)",
+      "profondeur": "Profondeur (m)",
+      "angle": "Angle (°)"
+    },
+    "lien": {
+      "road": "Route",
+      "trail": "Sentier",
+      "sea": "Route de mer"
+    },
+    "lieu": {
+      "ville_morte": "Ville morte",
+      "tombeau": "Tombeau",
+      "forteresse": "Forteresse",
+      "lazaret": "Lazaret",
+      "mine": "Mine",
+      "temple": "Temple",
+      "village": "Village abandonné",
+      "camp": "Camp",
+      "antre": "Antre"
+    },
+    "habitat": {
+      "village": "Village",
+      "hameau": "Hameau"
+    },
+    "sol": {
+      "champ": "Champ",
+      "pature": "Pâture",
+      "verger": "Verger",
+      "bois": "Bois",
+      "lande": "Lande",
+      "marais": "Marais",
+      "roche": "Roche",
+      "sable": "Sable",
+      "neige": "Neige"
+    },
+    "passage": {
+      "pont": "Pont",
+      "gue": "Gué"
+    },
+    "op": {
+      "ville-ajouter": "Ville ajoutée",
+      "ville-retirer": "Ville retirée",
+      "ville-deplacer": "Ville déplacée",
+      "ville-renommer": "Ville renommée",
+      "lien-ajouter": "Chemin tracé",
+      "lien-retirer": "Chemin effacé",
+      "lieu-ajouter": "Lieu d'aventure ajouté",
+      "lieu-retirer": "Lieu d'aventure retiré",
+      "lieu-deplacer": "Lieu d'aventure déplacé",
+      "lieu-renommer": "Lieu d'aventure renommé",
+      "biome-peindre": "Biome repeint",
+      "hauteur-peindre": "Hauteur repeinte",
+      "habitat-ajouter": "Habitat ajouté",
+      "habitat-retirer": "Habitat retiré",
+      "sol-peindre": "Terrain repeint",
+      "chemin-ajouter": "Chemin tracé",
+      "chemin-retirer": "Chemin effacé",
+      "passage-ajouter": "Passage posé",
+      "passage-retirer": "Passage retiré",
+      "lieu-epingler": "Lieu épinglé",
+      "batiment-ajouter": "Bâtiment ajouté",
+      "batiment-raser": "Bâtiment rasé",
+      "mur-ajouter": "Mur ajouté",
+      "mur-retirer": "Mur abattu",
+      "porte-ajouter": "Porte percée",
+      "porte-retirer": "Porte murée"
+    },
+    "detail": {
+      "ajoutee": "{nom}, {population, number} habitants",
+      "renommee": "{avant} devient {nom}",
+      "lien": "De {a} à {b}, {km} km",
+      "entre": "Entre {a} et {b}",
+      "cellules": "{n, plural, one {# terre} other {# terres}}",
+      "cases": "{n, plural, one {# case} other {# cases}}",
+      "sol": "{sol}, {n, plural, one {# case} other {# cases}}"
+    },
+    "legende": {
+      "contree": "Tout le pays, tel qu'il est : tu vois aussi ce que les personnes qui jouent ignorent. Une case fait un kilomètre ; touche une ville pour ouvrir son plan.",
+      "ville": "Le plan entier : les bâtiments clairs ont un lieu, les autres n'en ont pas encore.",
+      "plan": "Plan de {nom}",
+      "echelle": "100 m"
+    }
+  },
   "carteADate": {
     "curseur": "Année de la carte",
     "an": "an {annee}",

@@ -126,6 +126,7 @@ import type { IntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import type { SpacePlanBlockData } from "@/src/core/schemas/blocks/spacePlan";
 import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import { mondeBrutDesBlocs } from "@/src/core/worldgen/rangementDuMonde";
+import { retouchesDuMonde, type MapEditsBlockData } from "@/src/core/schemas/blocks/mapEdits";
 import type { MapGeometryBlockData } from "@/src/core/schemas/blocks/mapGeometry";
 import type { LanguageBlockData } from "@/src/core/schemas/blocks/language";
 import type { KnownPricesBlockData } from "@/src/core/schemas/blocks/knownPrices";
@@ -421,7 +422,7 @@ export function BlockDataEditor({
       const monde = mondeBrutDesBlocs(siblings.map((b) => ({ block_type: b.blockType, data: b.data }))) as GeneratedWorldBlockData | undefined;
       return (
         <div className="flex flex-col gap-2">
-          {monde && <CarteDuMondeMj geometry={geo} generated={monde} />}
+          {monde && <CarteDuMondeMj geometry={geo} generated={monde} edits={retouchesDuMonde(siblings.find((b) => b.blockType === "map_edits")?.data as MapEditsBlockData | undefined)} worldSlug={worldSlug} />}
           <p className="text-sm text-ink-soft">
             {geo.cells.vertices.length} cellules, {geo.rivers.length} rivières, {geo.routes.length} routes. Les joueurs n&apos;en voient que ce que leur personnage connaît.
           </p>

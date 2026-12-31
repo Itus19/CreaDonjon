@@ -8,6 +8,10 @@ import { mapViewOf } from "@/src/core/worldgen/mapView";
 import { etatDuMondeEn } from "@/src/core/worldgen/history/carteADate";
 import { mapViewALaDate } from "@/src/core/worldgen/history/mapViewALaDate";
 import { couleurDEtat } from "@/lib/carte/dessinCarte";
+import type { RetoucheDuMonde } from "@/src/core/schemas/blocks/mapEdits";
+import { retoucherLaGeometrie, retoucherLeMonde } from "@/src/core/worldgen/retouches/monde";
+import AtelierDeLaCarte from "@/components/carte/AtelierDeLaCarte";
+import { pastille } from "@/components/carte/ReglagesDuPinceau";
 import CarteDuMonde from "@/components/carte/CarteDuMonde";
 
 /**
@@ -20,6 +24,9 @@ import CarteDuMonde from "@/components/carte/CarteDuMonde";
  * revient à aujourd'hui. Les terres prennent le maître de l'époque de leur
  * ville la plus proche (approximation voulue : la carte ne connaît que les
  * frontières du présent), lu dans le résumé de l'histoire déjà chargé.
+ *
+ * V5-14 (esquisse R1) — « Carte » ouvre l'atelier du MJ (`AtelierDeLaCarte`) :
+ * retoucher le monde, une contrée, une ville.
  */
 
 /** Les années entre deux images de « Lire », et le temps entre deux images. */
@@ -28,8 +35,15 @@ const IMAGE_MS = 160;
 /** Les royaumes tombés nommés sous la carte, les plus récents d'abord. */
 const TOMBES_MONTRES = 10;
 
-export default function CarteDuMondeMj({ geometry, generated }: { geometry: MapGeometryBlockData; generated: GeneratedWorldBlockData }) {
+/** `edits` : les retouches rangées avec la carte ; `worldSlug` absent, la carte se regarde sans se retoucher. */
+export default function CarteDuMondeMj({ geometry: tiree, generated: tire, edits: rangees = [], worldSlug }: { geometry: MapGeometryBlockData; generated: GeneratedWorldBlockData; edits?: RetoucheDuMonde[]; worldSlug?: string }) {
+  // V5-14 : la carte se redessine ici, par les mêmes fonctions que le serveur, sans la redemander.
+  const [edits, setEdits] = useState(rangees);
+  const [outil, setOutil] = useState(false);
+  const { carte: generated, orphelines, retirees } = useMemo(() => retoucherLeMonde(tire, edits), [tire, edits]);
+  const { geometrie: geometry } = useMemo(() => retoucherLaGeometrie(tiree, tire.world, edits), [tiree, tire, edits]);
   const t = useTranslations("carteADate");
+  const tr = useTranslations("retouches");
   const histoire = generated.history;
   const present = histoire?.presentYear ?? 0;
   const debut = histoire?.startYear ?? present;
@@ -38,7 +52,7 @@ export default function CarteDuMondeMj({ geometry, generated }: { geometry: MapG
   // Le dessin suit le curseur sans le freiner : le recalcul de la vue passe après la saisie.
   const anneeDessinee = useDeferredValue(annee);
 
-  const base = useMemo(() => mapViewOf(geometry, generated.world, { kind: "all" }, new Map(generated.places.map((p) => [p.siteId, p.entity.id]))), [geometry, generated]);
+  const base = useMemo(() => mapViewOf(geometry, generated.world, { kind: "all" }, new Map(generated.places.map((p) => [p.siteId, p.entity.id])), retirees), [geometry, generated, retirees]);
   // V4-266 : au présent libre, une année passée se dessine sur la carte d'origine, où toutes les villes ont leur place.
   const fond = useMemo(() => (generated.world.presentLibre ? mapViewOf(geometry, { ...generated.world, presentLibre: undefined }, { kind: "all" }, new Map(generated.places.map((p) => [p.siteId, p.entity.id]))) : base), [base, geometry, generated]);
   const monde = useMemo(() => (histoire ? etatDuMondeEn(histoire, anneeDessinee) : null), [histoire, anneeDessinee]);
@@ -69,8 +83,24 @@ export default function CarteDuMondeMj({ geometry, generated }: { geometry: MapG
   const tombes = monde ? [...monde.tombes].sort((a, b) => b.endYear - a.endYear).slice(0, TOMBES_MONTRES) : [];
   const BOUTON = "min-h-8 rounded-full border border-edge px-3 py-1 text-xs font-medium text-ink-soft transition-colors hover:bg-panel-raised";
 
+  const bascule = worldSlug && (
+    <button type="button" aria-pressed={outil} onClick={() => setOutil(!outil)} className={`self-start ${pastille(outil)}`}>
+      {tr("outil")}
+      {edits.length > 0 && ` · ${edits.length}`}
+    </button>
+  );
+  if (worldSlug && outil) {
+    return (
+      <div className="flex flex-col gap-2">
+        {bascule}
+        <AtelierDeLaCarte worldSlug={worldSlug} geometry={geometry} view={base} tire={tire} edits={edits} orphelines={orphelines} onEdits={setEdits} />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-2">
+      {bascule}
       <div className="h-[28rem]">
         <CarteDuMonde view={view} />
       </div>
