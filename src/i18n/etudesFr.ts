@@ -4,7 +4,7 @@ import type { Exigence, Keeper, Savoir } from "@/src/core/worldgen/savoirs";
 import type { SavoirsDeLaPage } from "@/src/core/worldgen/savoirsEnVille";
 import { pluriel } from "@/src/i18n/devoirsFr";
 import { formatCpFr } from "@/src/i18n/fr";
-import { deNom } from "@/src/core/worldgen/history/lieuxAventure";
+import { demanderLaLangue, laLangue } from "@/src/i18n/languesFr";
 import { KEEPER_FR, LANGUE_DE_L_ECRIT_FR, LETTRES_FR } from "@/src/i18n/savoirsFr";
 
 /**
@@ -62,7 +62,7 @@ export function phraseDeCeQuiSApprend(s: SavoirIci, jours: number): string {
 }
 export const phraseDesLettres = (l: Pick<SavoirsDeLaPage, "lettres" | "langue">): string => `${LETTRES_FR[l.lettres]}${l.langue && l.lettres !== "none" ? ` ${LANGUE_DE_L_ECRIT_FR[l.langue]}` : ""}`;
 
-const ceQuOnApprend = (q: Lecon["quoi"]): string => (q.genre === "langue" ? `la langue du peuple ${deNom(q.langue.name)}` : SAVOIR_FR[q.savoir]);
+const ceQuOnApprend = (q: Lecon["quoi"]): string => (q.genre === "langue" ? laLangue(q.langue) : SAVOIR_FR[q.savoir]);
 
 /** Ce qui manque à une ville pour tenir un savoir. */
 const MANQUE: Readonly<Record<Exclude<keyof Exigence, "ouTemple">, string>> = {
@@ -95,7 +95,7 @@ export const ETUDES_FR = {
   commence: (l: Omit<Lecon, "faits">) => `Le personnage commence à apprendre ${ceQuOnApprend(l.quoi)}, ${CHEZ[l.par]} : ${dixSemaines(l.jours, l.prixCp)}, chaque journée passée dans cette ville.`,
   abandonne: (l: Lecon) => `Le personnage laisse là ses leçons : ${ceQuOnApprend(l.quoi)} attendra.`,
   pasDeLivre: "Le personnage n'a pas de livre ancien à lire.",
-  illisible: (l: LangueEcrite, traduit: boolean) => `Le livre est écrit dans la langue du peuple ${deNom(l.name)}, que le personnage ne lit pas. ${traduit ? "Un scribe d'ici saurait le rendre, contre paiement ; on peut aussi y apprendre la langue." : "Personne ici ne lit : il faudrait une ville où l'on trouve un scribe, ou quelqu'un pour acheter le livre."}`,
+  illisible: (l: LangueEcrite, traduit: boolean) => `Le livre est écrit dans ${laLangue(l)}, que le personnage ne lit pas. ${traduit ? "Un scribe d'ici saurait le rendre, contre paiement ; on peut aussi y apprendre la langue." : "Personne ici ne lit : il faudrait une ville où l'on trouve un scribe, ou quelqu'un pour acheter le livre."}`,
   livreMuet: "Le temps a mangé les pages : on n'y lit plus rien de suivi.",
   dejaLu: "Le personnage a déjà lu ce livre.",
   acheteurInconnu: "Personne ici ne lit : le livre n'y vaut rien.",
@@ -153,7 +153,7 @@ export function lignesDuSavoir(p: { etudes: Etudes | undefined; ici: { nom: stri
   const lignes: LigneDuSavoir[] = [];
   const l = e?.lecon;
   if (l) lignes.push({ ville: p.villeDe(l.cityId), texte: `Tu apprends ${ceQuOnApprend(l.quoi)}, ${CHEZ[l.par]} : ${pluriel(l.faits, "journée")} sur ${l.jours}${l.prixCp > 0 ? `, ${formatCpFr(l.prixCp)} chacune` : ""}.`, gestes: [{ cle: "arreter", phrase: "J'abandonne mes leçons." }] });
-  const su = [...(e?.savoirs ?? []).map((s) => SAVOIR_FR[s.savoir]), ...(e?.langues ?? []).map((x) => `la langue du peuple ${deNom(x.name)}`)];
+  const su = [...(e?.savoirs ?? []).map((s) => SAVOIR_FR[s.savoir]), ...(e?.langues ?? []).map((x) => laLangue(x))];
   if (su.length > 0) {
     const iciAussi = new Set(ici?.savoirs.map((s) => s.savoir));
     const aPorter = ici ? (e?.savoirs ?? []).filter((s) => !iciAussi.has(s.savoir))[0] : undefined;
@@ -181,6 +181,6 @@ export function lignesDuSavoir(p: { etudes: Etudes | undefined; ici: { nom: stri
     });
   });
   if (ici.savoirs.length > 0 || livres.length > 0) lignes.push({ ...(ici.savoirs.length === 0 ? { ville: ici.nom } : {}), texte: phraseDesLettres(ici.lettres), gestes: [] });
-  if (libre) for (const x of ici.langues) lignes.push({ texte: `On t'apprendrait ici la langue du peuple ${deNom(x.name)} : ${dixSemaines(ici.jours, ici.prixLangueCp)}.`, gestes: [{ cle: "langue", phrase: `Je prends des leçons : je veux apprendre la langue du peuple ${deNom(x.name)}.` }] });
+  if (libre) for (const x of ici.langues) lignes.push({ texte: `On t'apprendrait ici ${laLangue(x)} : ${dixSemaines(ici.jours, ici.prixLangueCp)}.`, gestes: [{ cle: "langue", phrase: demanderLaLangue(x) }] });
   return lignes;
 }

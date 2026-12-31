@@ -113,7 +113,7 @@ describe("dans un monde simulé", () => {
     expect(lignes.reduce((n, l) => n + l[1], 0) / lignes.length).toBeCloseTo(100, -1);
     expect(lignes.some((l) => l[2] !== 100)).toBe(true);
     const site = w.sites.find((s) => s.id === lignes[0]![0])!;
-    expect(villeAuPresent(site, resume, w.cultures).history_present?.services).toBeDefined();
+    expect(villeAuPresent(site, resume, w).history_present?.services).toBeDefined();
     expect(simulateHistory(nu, { years: 300 }).summary!.present).not.toHaveProperty("services");
   });
 });

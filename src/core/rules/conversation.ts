@@ -176,6 +176,8 @@ export interface ContexteDeLaDecision {
   /** Elle porte une façade envers le personnage, ou dissimule par tempérament. */
   dissimule: boolean;
   influence?: ResultatInfluence | null;
+  /** V4-376 : le personnage parle la langue des siens ; une confidence demande un cran de confiance de moins. */
+  langueDesSiens?: boolean;
 }
 
 export interface Decision {
@@ -196,11 +198,14 @@ const TABLE: Readonly<Record<Couche, Readonly<Record<Disposition, "dit" | "refus
   gardee: { fermee: "refuse", reservee: "refuse", neutre: "hesite", ouverte: "hesite", acquise: "dit" },
 };
 
+/** Qui en veut au personnage ne lui dit rien de plus, dans aucune langue. */
+const CRAN_DE_PLUS: Readonly<Record<Disposition, Disposition>> = { fermee: "fermee", reservee: "neutre", neutre: "ouverte", ouverte: "acquise", acquise: "acquise" };
+
 /** L'issue d'une étape que la personne connaît (§B4.4). */
-export function issueDeLEtape(e: Pick<Etape, "couche" | "trahit" | "aProteger">, c: Pick<ContexteDeLaDecision, "disposition" | "dissimule" | "influence">): Exclude<IssueDeConversation, "ignore"> {
+export function issueDeLEtape(e: Pick<Etape, "couche" | "trahit" | "aProteger">, c: Pick<ContexteDeLaDecision, "disposition" | "dissimule" | "influence" | "langueDesSiens">): Exclude<IssueDeConversation, "ignore"> {
   const fermee = e.trahit === true || (e.aProteger === true && c.disposition !== "acquise");
   if (fermee) return e.aProteger && c.dissimule ? "ment" : "refuse";
-  const issue = TABLE[e.couche][c.disposition];
+  const issue = TABLE[e.couche][c.langueDesSiens && e.couche !== "ouverte" ? CRAN_DE_PLUS[c.disposition] : c.disposition];
   if (issue !== "hesite") return issue;
   return c.influence === "reussie" ? "dit" : c.influence === "ratee" ? "refuse" : "hesite";
 }

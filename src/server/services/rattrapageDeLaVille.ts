@@ -112,9 +112,10 @@ export async function rattraperLaVilleDeLaScene(
   }
 
   // V4-286 : la page de la ville prend son présent quand il a changé, ici ou déjà quand elle était voisine.
-  const present = histoire ? presentDe(siteId, histoire, g.world.sites.find((s) => s.id === siteId)?.regionId) : null;
-  if (present && histoire && scene.life) {
-    const page = presentDeLaPage(siteId, present, histoire, g.world.cultures);
+  const site = g.world.sites.find((s) => s.id === siteId);
+  const present = histoire && site ? presentDe(siteId, histoire, site.regionId) : null;
+  if (site && present && histoire && scene.life) {
+    const page = presentDeLaPage(site, present, histoire, g.world);
     const tenu = scene.life.settlement.history_present;
     if (!tenu || JSON.stringify([tenu.famine, tenu.epidemic]) !== JSON.stringify([page.famine, page.epidemic])) scene = await accorderLaVille(supabase, { userId: p.userId, cityId, scene, present: page });
   }

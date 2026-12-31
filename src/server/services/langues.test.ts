@@ -95,4 +95,21 @@ describe("les langues en jeu", () => {
     const connait = lignes.flatMap((l) => l.gestes).find((g) => g.cle === "connait")!;
     expect((await jouer(enBase, connait.phrase)).scene.langues![PJ]!.choisies).toEqual([vrien]);
   });
+
+  it("au cran des règles (V4-376) : il parle sa fiche, le commun suffit, et la carte propose la langue des gens d'ici", async () => {
+    const commun = { key: "common", name: "Commun" };
+    const naine: ParlersDeVille = { rules: 1, people: { key: "dwarvish", name: "Nain" }, trade: commun, court: commun };
+    // Il jouait au cran des peuples : ses langues repartent de sa fiche.
+    const r = await jouer(scene(naine, { langues: ETRANGER }), "", ["common", "elvish"]);
+    expect(r.scene.langues![PJ]).toMatchObject({ origine: commun, regles: ["elvish"], choisies: [] });
+    expect(r.faits.join()).toContain("le commun et l'elfique");
+    expect(r.faits.join()).toContain("les gens parlent le nain, que le personnage ne comprend pas");
+    expect((await jouer(r.scene, "", ["common", "elvish"])).faits).toEqual([]);
+    enBase = r.scene;
+    const lignes = await lireTesLangues(supabase, { campaignId: "c", userId: "u" });
+    expect(lignes.map((l) => l.texte).join(" ")).toContain("Il s'apprend en 50 journées");
+    expect(lignes.flatMap((l) => l.gestes)).toEqual([{ cle: "apprendre", phrase: "Je prends des leçons de langue : je veux apprendre le nain." }]);
+    const nain = await jouer(scene(naine, { langues: ETRANGER }), "", ["common", "dwarvish"]);
+    expect(nain.faits.join()).toContain("on se confie à lui");
+  });
 });

@@ -61,6 +61,16 @@ describe("la table des issues (§B4.4)", () => {
   });
 });
 
+describe("la langue des siens (V4-376)", () => {
+  it("une confidence demande un cran de confiance de moins ; le public et l'hostilité n'y changent rien", () => {
+    const issue = (couche: "ouverte" | "reservee" | "gardee", disposition: "fermee" | "reservee" | "neutre" | "ouverte", langueDesSiens: boolean) => issueDeLEtape({ couche }, { disposition, dissimule: false, langueDesSiens });
+    expect([issue("reservee", "neutre", false), issue("reservee", "neutre", true)]).toEqual(["hesite", "dit"]);
+    expect([issue("gardee", "ouverte", false), issue("gardee", "ouverte", true)]).toEqual(["hesite", "dit"]);
+    expect([issue("reservee", "reservee", false), issue("reservee", "reservee", true)]).toEqual(["refuse", "hesite"]);
+    expect([issue("ouverte", "fermee", true), issue("reservee", "fermee", true)]).toEqual(["refuse", "refuse"]);
+  });
+});
+
 describe("insister", () => {
   const s = savoir(etape(0), etape(1), etape(2));
   it("demande l'étape suivante, puis elle se répète", () => {

@@ -35,7 +35,7 @@ import { sousEtapesNouvelles } from "@/lib/ui/progressionClasse";
 import { cheminMontee, progressionsPersonnage } from "@/lib/ui/progressionsPersonnage";
 import { checkMulticlassEntry, exceedsLevelCap } from "@/src/core/rules/characterRules";
 import { parseAsiChoice } from "@/src/core/rules/abilityScoreImprovement";
-import { SRD_LANGUAGES, type LanguageKey } from "@/src/core/rules/srdMapping";
+import { SRD_LANGUAGES, type LanguageKey } from "@/src/core/rules/languesDesRegles";
 import { DAMAGE_TYPE_LABELS_FR, LANGUAGE_LABELS_FR, SKILL_LABELS_FR, TOOL_PROFICIENCY_LABELS_FR } from "@/src/i18n/fr";
 import { ABILITIES, ABILITY_LABELS as ABILITY_NAMES, type Ability, type HpGainChoice, type Skill } from "@/src/core/rules/sheet";
 
@@ -420,7 +420,7 @@ export default function CharacterCreatorWizard({
         case "skill":
           return SKILL_LABELS_FR[cle as Skill] ?? cle;
         case "language":
-          return LANGUAGE_LABELS_FR[cle as LanguageKey] ?? (t.has(`langues.${cle}`) ? t(`langues.${cle}`) : cle);
+          return LANGUAGE_LABELS_FR[cle as LanguageKey] ?? cle;
         case "ability":
           return ABILITY_NAMES[cle as keyof typeof ABILITY_NAMES] ?? cle;
         case "damage_type":
@@ -477,7 +477,7 @@ export default function CharacterCreatorWizard({
   const traitsAffiches = [
     ...new Set(sheet.features.filter((f) => !f.source.startsWith("class:") && f.source !== "choice" && f.key !== f.source).map((f) => f.label)),
   ];
-  const languesAffichees = allLanguages.map((l) => LANGUAGE_LABELS_FR[l.key as LanguageKey] ?? (t.has(`langues.${l.key}`) ? t(`langues.${l.key}`) : l.name));
+  const languesAffichees = allLanguages.map((l) => LANGUAGE_LABELS_FR[l.key as LanguageKey] ?? l.name);
 
   // V3.2-104 : la description exigée compte dans « à faire », mais n'est pas un choix de règles à rappeler sur la fiche.
   const choixRestants = chemin.aFaire - (descriptionManquante ? 1 : 0);

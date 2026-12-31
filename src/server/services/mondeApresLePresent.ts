@@ -314,7 +314,7 @@ async function mettreAJourLesVilles(
     const bloc = p.absence.blocsDesVilles.find((b) => b.entity_id === pageDe.get(site.id));
     const lu = zSettlementBlockData.safeParse(bloc?.data);
     if (!bloc || !lu.success) continue;
-    const data = villeApresLesAnnees(lu.data, site, p.absence.resume, p.absence.world.cultures);
+    const data = villeApresLesAnnees(lu.data, site, p.absence.resume, p.absence.world);
     if (JSON.stringify(data) === JSON.stringify(lu.data)) continue;
     const r = await updateBlockContent(supabase, { id: bloc.id, expectedVersion: bloc.version, display: bloc.display, data, visibilityLevel: bloc.visibility_level, visibilityScopeId: bloc.visibility_scope_id, changedBy: p.userId });
     if (!r.ok) {

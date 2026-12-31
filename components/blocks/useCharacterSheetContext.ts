@@ -25,7 +25,7 @@ import { effetsDeLObjet } from "@/src/core/rules/objetEquipable";
 import { rulesetSelectionFromBlocks } from "@/lib/resolvedRuleset/selection";
 import type { ResolvedRuleset } from "@/src/core/rules/sheet";
 import { LANGUAGE_LABELS_FR } from "@/src/i18n/fr";
-import type { LanguageKey } from "@/src/core/rules/srdMapping";
+import type { LanguageKey } from "@/src/core/rules/languesDesRegles";
 
 export interface CharacterSheetContext {
   ruleset: ResolvedRuleset;

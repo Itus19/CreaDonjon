@@ -78,7 +78,7 @@ describe("la règle de l'envers sur la page d'une ville (V4-337)", () => {
     expect(JSON.stringify(simple)).toBe(JSON.stringify(absente));
     const monde = { ...base, ombre: "alive" as const };
     const vive = simulateHistory(monde, { years: 100 });
-    const page = (r: typeof vive) => zSettlementBlockData.parse(villeAuPresent(base.sites[0]!, r.summary, base.cultures));
+    const page = (r: typeof vive) => zSettlementBlockData.parse(villeAuPresent(base.sites[0]!, r.summary, base));
     expect(page(vive).history_present?.shadow).toEqual({});
     expect(page(absente).history_present?.shadow).toBeUndefined();
   });
@@ -86,7 +86,7 @@ describe("la règle de l'envers sur la page d'une ville (V4-337)", () => {
 
 describe("la parenté sur la page d'une ville (V4-328)", () => {
   const { summary } = simulateHistory(vivant, { years: 400 });
-  const pages = vivant.sites.map((s) => ({ site: s, page: zSettlementBlockData.parse(villeAuPresent(s, summary, vivant.cultures)) }));
+  const pages = vivant.sites.map((s) => ({ site: s, page: zSettlementBlockData.parse(villeAuPresent(s, summary, vivant)) }));
 
   it("la page et l'histoire lisent les mêmes faits", () => {
     const sim = runSimulation(vivant, { years: 400 });
@@ -109,7 +109,7 @@ describe("la parenté sur la page d'une ville (V4-328)", () => {
 
   it("un monde simple n'a pas de parenté sur ses pages", () => {
     const simple = simulateHistory(base, { years: 100 });
-    const page = zSettlementBlockData.parse(villeAuPresent(base.sites[0]!, simple.summary, base.cultures));
+    const page = zSettlementBlockData.parse(villeAuPresent(base.sites[0]!, simple.summary, base));
     expect(page.history_present?.kinship).toBeUndefined();
     expect(parenteDeLaPage(page)).toBeNull();
   });
