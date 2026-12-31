@@ -73,7 +73,7 @@ export const lieuxDAventureSurLaCarte = (carte: CarteDuMonde): LieuConnu[] =>
 
 /** Les lieux de la carte que ce personnage peut connaître : relais dont la page est née, ceux de la route où il marche, lieux d'aventure entendus. */
 function lieuxAPlacer(carte: CarteDuMonde, voyage: SceneState["voyage"]): LieuConnu[] {
-  const { world, roads, placePages, history } = carte.map;
+  const { world, roads, placePages } = carte.map;
   const troncon = voyage?.troncons[voyage.index];
   const enRoute = troncon ? cleDeRoute(troncon) : null;
   const relais = (roads ?? []).filter((r) => (r.relais?.length ?? 0) > 0 && r.key !== enRoute).flatMap((r) => {
