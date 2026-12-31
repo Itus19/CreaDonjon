@@ -18,6 +18,7 @@
 // Lancement : npx tsx --env-file=.env.local scripts/write-lifestyle-expenses-2024.ts [--write]
 
 import { createClient } from "@supabase/supabase-js";
+import { idDuRulesetOfficiel } from "./lib/ruleset-officiel";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -26,7 +27,6 @@ if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {
 }
 const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 
-const RULESET_5_2_1 = "110d20e9-dd80-4752-a57e-a957601b4eae";
 const WRITE = process.argv.includes("--write");
 
 const MEALS_TABLE = {
@@ -87,6 +87,7 @@ const DESCRIPTION_TEXT = [
 ].join("\n");
 
 async function main() {
+  const RULESET_5_2_1 = await idDuRulesetOfficiel(supabase, "dnd_srd_52");
   const entries = [
     {
       entry_key: "lifestyle-expenses",

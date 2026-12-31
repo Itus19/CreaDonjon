@@ -16,6 +16,7 @@
 // Lancement : npx tsx --env-file=.env.local scripts/write-encounter-budget-2024.ts [--write]
 
 import { createClient } from "@supabase/supabase-js";
+import { idDuRulesetOfficiel } from "./lib/ruleset-officiel";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -72,20 +73,8 @@ const TABLE_DATA = {
 
 const ENTRY_NAME_FR = "Budget de rencontre par personnage";
 
-async function resolveRulesetId(): Promise<string> {
-  const { data, error } = await supabase
-    .from("rulesets")
-    .select("id")
-    .eq("is_official_base", true)
-    .eq("base_system", BASE_SYSTEM_5_2_1)
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!data) throw new Error(`Aucun ruleset officiel ${BASE_SYSTEM_5_2_1} en base. Lancer \`npm run ingest:srd\` d'abord.`);
-  return data.id;
-}
-
 async function main() {
-  const RULESET_5_2_1 = await resolveRulesetId();
+  const RULESET_5_2_1 = await idDuRulesetOfficiel(supabase, BASE_SYSTEM_5_2_1);
   const { data: existing, error: existingError } = await supabase
     .from("ruleset_entries")
     .select("id")
