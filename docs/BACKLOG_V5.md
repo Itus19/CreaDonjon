@@ -17,7 +17,7 @@ Trois backlogs, dans cet ordre :
 | Ordre | Thème | Tickets | Quand |
 |---|---|---|---|
 | 1 | [Les règles sans classes](backlog-v5/04-les-regles-sans-classes/00-contexte.md) : les règles de l'auteur, des heures de pratique au lieu d'une classe, une magie composée, des créatures assemblées | V5-19 à 52 | Tout de suite ; le socle (V5-20 à 22) d'abord |
-| 1, à côté | [La carte, du monde à la pièce](backlog-v5/03-la-carte-du-monde-a-la-piece/00-contexte.md) : Azgaar pour la terre seule, la contrée, la météo qui suit le relief, les retouches du MJ, les routes nées du commerce | V5-7 à 18 | Tout de suite ; ne touche pas le même code que les règles |
+| 1, à côté | [La carte, du monde à la pièce](backlog-v5/03-la-carte-du-monde-a-la-piece/00-contexte.md) : Azgaar pour la terre seule, la contrée, la météo qui suit le relief, les retouches du MJ, les routes nées du commerce | V5-7 à 18, V5-63 | Tout de suite ; ne touche pas le même code que les règles |
 | 2 | [Les images du monde](backlog-v5/05-les-images-du-monde/00-contexte.md) : un générateur d'images léger sur le poste | V5-53 à 61 | Après le choix de l'auteur entre les propositions A, B et C ; V5-54 (mesure sur la Surface) peut partir avant |
 | 3 | [La base sur le poste](backlog-v5/01-la-base-sur-le-poste/00-contexte.md) et [le wiki hors ligne](backlog-v5/02-le-wiki-hors-ligne/00-contexte.md) : l'étape C, jouer et préparer sans connexion | V5-1 à 6 | En dernier : on embarque la base quand son schéma a cessé de bouger, et les règles sans classes le changent encore. V5-1 (l'essai sans Docker) ne coûte rien et peut partir plus tôt |
 | Au fil des demandes | [La table et le wiki](backlog-v5/06-la-table-et-le-wiki/00-contexte.md) : ce que les joueuses lisent, ce que le MJ montre | V5-62 | Quand l'auteur le demande |
@@ -26,7 +26,7 @@ Les règles et la carte avancent en parallèle. Dans chaque thème, l'ordre des 
 
 Décisions du hors ligne : ADR 0140 (la sauvegarde la plus récente gagne), ADR 0141 (le wiki de la table hors ligne), ADR 0142 (l'app sur le poste) ; lignes directrices `specs/app-sur-le-poste.md`. De la carte : `docs/audit/2026-12-30-generation-de-carte.md`. Des règles sans classes : `specs/regles-sans-classes.md`, ADR 0221. Des images : `docs/audit/2026-12-30-generateur-d-images.md`. De la dépendance à Supabase et à Vercel : `docs/audit/2026-12-31-dependance-supabase-vercel.md`.
 
-Même format que les autres backlogs : ce fichier est l'index, chaque ticket a son fichier. Pour lire un ticket : `npm run ticket -- V5-20`. La colonne « Ancien numéro » dit d'où vient un ticket déménagé. Prochain numéro libre : **V5-63**.
+Même format que les autres backlogs : ce fichier est l'index, chaque ticket a son fichier. Pour lire un ticket : `npm run ticket -- V5-20`. La colonne « Ancien numéro » dit d'où vient un ticket déménagé. Prochain numéro libre : **V5-64**.
 
 ## Tickets
 
@@ -41,7 +41,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-7](backlog-v5/03-la-carte-du-monde-a-la-piece/07-auditer-la-generation-de-carte.md) | ☑ | Fable | sans | Auditer la génération de carte : Azgaar, les projets ouverts, le zoom du monde à la pièce, le relief et la météo, les routes, les retouches du MJ | — |
 | [V5-8](backlog-v5/03-la-carte-du-monde-a-la-piece/08-une-seule-table-du-climat-par-biome.md) | ☑ | Opus | sans | Une seule table du climat par biome | — |
 | [V5-9](backlog-v5/03-la-carte-du-monde-a-la-piece/09-garder-le-climat-et-le-vent-de-chaque-cellule.md) | ☑ | Opus | sans | Garder le climat et le vent de chaque cellule ; lire le climat d'un endroit quelconque | — |
-| [V5-10](backlog-v5/03-la-carte-du-monde-a-la-piece/10-concevoir-les-paliers-et-les-retouches.md) | ☐ | Fable | sans | Concevoir les cinq paliers et les retouches du MJ : ADR, spécification, esquisses | — |
+| [V5-10](backlog-v5/03-la-carte-du-monde-a-la-piece/10-concevoir-les-paliers-et-les-retouches.md) | ☑ | Fable | sans | Concevoir les cinq paliers et les retouches du MJ : ADR, spécification, esquisses | — |
 | [V5-11](backlog-v5/03-la-carte-du-monde-a-la-piece/11-la-contree-a-la-demande.md) | ☐ | Opus | sans | La contrée à la demande : le pays autour d'une ville, tiré par une suite de bâtisseurs | — |
 | [V5-12](backlog-v5/03-la-carte-du-monde-a-la-piece/12-l-ecran-des-paliers.md) | ☐ | Sonnet | sans | L'écran des paliers : du monde à la pièce dans l'onglet Carte | — |
 | [V5-13](backlog-v5/03-la-carte-du-monde-a-la-piece/13-le-plan-de-ville-lit-son-site-et-sa-societe.md) | ☐ | Opus | sans | Le plan d'une ville lit son site et sa société | — |
@@ -50,6 +50,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-16](backlog-v5/03-la-carte-du-monde-a-la-piece/16-concevoir-les-routes-qui-naissent.md) | ☐ | Fable | sans | Concevoir les routes qui naissent et la capacité d'accueil d'une terre | — |
 | [V5-17](backlog-v5/03-la-carte-du-monde-a-la-piece/17-une-terre-qui-dit-ce-qu-elle-nourrit.md) | ☐ | Opus | sans | Une terre qui dit ce qu'elle nourrit : la capacité d'accueil par cellule | — |
 | [V5-18](backlog-v5/03-la-carte-du-monde-a-la-piece/18-les-routes-naissent-du-commerce.md) | ☐ | Opus | sans | Les routes naissent du commerce, sur le relief | — |
+| [V5-63](backlog-v5/03-la-carte-du-monde-a-la-piece/63-importer-un-donjon-dessine-ailleurs.md) | ☐ | Sonnet | sans | Importer un donjon dessiné ailleurs comme un lieu du wiki | — |
 | [V5-19](backlog-v5/04-les-regles-sans-classes/19-concevoir-les-regles-sans-classes.md) | ☑ | Fable | sans | Concevoir les règles sans classes : la spec, l'ADR et les tickets | V4-431 |
 | [V5-20](backlog-v5/04-les-regles-sans-classes/20-le-journal-de-pratique.md) | ☐ | Opus | sans | Le journal de pratique : des heures gardées, des niveaux recalculés | V4-432 |
 | [V5-21](backlog-v5/04-les-regles-sans-classes/21-la-fiche-sans-classe.md) | ☐ | Opus | sans | La fiche sans classe : compétences, familles, fond, jets | V4-433 |
