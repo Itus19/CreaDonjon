@@ -24,6 +24,7 @@ Demande de l'auteur (30 décembre 2026, fil « Auditer la génération de carte 
 
 - **Azgaar pour la terre seule** : il donne les terres, les eaux, le relief, le climat par cellule, les biomes et les emplacements habitables ; notre histoire décide des villes, des populations, des États, des frontières et des routes (avec V4-265 et V4-266). Une carte dessinée par l'auteur garde ses villes et ses États. Écrire notre propre relief n'est pas prévu : la question se repose après V5-18, si le relief d'Azgaar se révèle la limite.
 - **Cinq paliers** (Monde, Contrée, Ville, Lieu, Pièce) avec un sélecteur, pas un zoom continu (recommandation de l'audit, prise par défaut).
+- **La conception des paliers** (V5-10, 31 décembre) : ADR 0222 et `specs/generation-du-monde.md` §12. Esquisses A (fil d'Ariane) et R1 (outil « Carte » de la barre du plan) prises par défaut ; deux points des retouches attendent l'auteur, avec un défaut écrit.
 
 ## Ordre
 
@@ -44,7 +45,7 @@ Ce thème ne dépend pas de la base embarquée (V5-1 à 5).
 | [V5-7](07-auditer-la-generation-de-carte.md) | ☑ | Fable | sans | Auditer la génération de carte : Azgaar, les projets ouverts, le zoom du monde à la pièce, le relief et la météo, les routes, les retouches du MJ |
 | [V5-8](08-une-seule-table-du-climat-par-biome.md) | ☑ | Opus | sans | Une seule table du climat par biome |
 | [V5-9](09-garder-le-climat-et-le-vent-de-chaque-cellule.md) | ☑ | Opus | sans | Garder le climat et le vent de chaque cellule ; lire le climat d'un endroit quelconque |
-| [V5-10](10-concevoir-les-paliers-et-les-retouches.md) | ☐ | Fable | sans | Concevoir les cinq paliers et les retouches du MJ : ADR, spécification, esquisses |
+| [V5-10](10-concevoir-les-paliers-et-les-retouches.md) | ☑ | Fable | sans | Concevoir les cinq paliers et les retouches du MJ : ADR, spécification, esquisses |
 | [V5-11](11-la-contree-a-la-demande.md) | ☐ | Opus | sans | La contrée à la demande : le pays autour d'une ville, tiré par une suite de bâtisseurs |
 | [V5-12](12-l-ecran-des-paliers.md) | ☐ | Sonnet | sans | L'écran des paliers : du monde à la pièce dans l'onglet Carte |
 | [V5-13](13-le-plan-de-ville-lit-son-site-et-sa-societe.md) | ☐ | Opus | sans | Le plan d'une ville lit son site et sa société |
@@ -53,3 +54,4 @@ Ce thème ne dépend pas de la base embarquée (V5-1 à 5).
 | [V5-16](16-concevoir-les-routes-qui-naissent.md) | ☐ | Fable | sans | Concevoir les routes qui naissent et la capacité d'accueil d'une terre |
 | [V5-17](17-une-terre-qui-dit-ce-qu-elle-nourrit.md) | ☐ | Opus | sans | Une terre qui dit ce qu'elle nourrit : la capacité d'accueil par cellule |
 | [V5-18](18-les-routes-naissent-du-commerce.md) | ☐ | Opus | sans | Les routes naissent du commerce, sur le relief |
+| [V5-63](63-importer-un-donjon-dessine-ailleurs.md) | ☐ | Sonnet | sans | Importer un donjon dessiné ailleurs comme un lieu du wiki |

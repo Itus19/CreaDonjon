@@ -14,7 +14,9 @@ import { drawGameSeed, isGameSeed } from "@/src/core/worldgen/gameSeed";
 import { lancerPartieSoloAction } from "./actions";
 import PeuplesDeLaCarte from "@/components/solo/nouvellePartie/PeuplesDeLaCarte";
 import EspecesDuMonde, { ESPECES_D_OFFICE, especesValables, type EspecesVoulues } from "@/components/solo/nouvellePartie/EspecesDuMonde";
-import { useEspeces } from "@/lib/histoire/useEspeces";
+import { useReglesDuDepart } from "@/lib/histoire/useReglesDuDepart";
+import { defautsDuProfil, sansLesDomaines } from "@/src/core/campaigns/registreDesReglages";
+import { sourcesDeLaPartie, sourcesParDefaut, type SourcesChoisies } from "@/src/core/rules/profil";
 import { avecLesVies, choixDOffice, especesChoisies, tirerLesEspeces, type PeupleDeCarte } from "@/src/core/worldgen/azgaar/especesDesPeuples";
 import Lancement, { type Erreur } from "@/components/solo/nouvellePartie/Lancement";
 import MondeNeuf from "@/components/solo/nouvellePartie/MondeNeuf";
@@ -78,7 +80,8 @@ export default function NouvellePartie({
   // V4-419 : la présence et la longévité de chaque espèce, et les peuples d'une carte importée repris à la main (V4-41).
   const [especesVoulues, setEspecesVoulues] = useState<EspecesVoulues>(ESPECES_D_OFFICE);
   const [peuplesRepris, setPeuplesRepris] = useState<Record<string, string>>({});
-  const especes = useEspeces(rulesetId, source === "neuf" || source === "carte");
+  const regles = useReglesDuDepart(rulesetId, source === "neuf" || source === "carte");
+  const especes = regles?.especes ?? null;
   const [temps, setTemps] = useState<TempsDeLaPartie>({ calendrier: "gregorian", depart: { mode: "random" }, annee: 1 });
   const [ageMonde, setAgeMonde] = useState(WORLD_AGE_MIN);
   const [lectureCarte, setLectureCarte] = useState(false);
@@ -92,8 +95,9 @@ export default function NouvellePartie({
   // V4-245 : la carte tirée de la graine, dans le navigateur ; elle ne vaut que pour la graine et les réglages affichés.
   const { carte: neuve, generer: genererLaCarteNeuve, annuler: annulerLaCarteNeuve } = useCarteNeuve();
   const [reglagesDeCarte, setReglagesDeCarte] = useState<ReglagesDeCarte>({});
-  // V4-277 : ce que l'histoire de la carte simule.
-  const [reglagesDuMonde, setReglagesDuMonde] = useState<Reglages>({});
+  // V4-277 : ce que l'histoire de la carte simule. V4-417 : l'écran ne garde que les choix de la personne ; le profil des règles donne les autres.
+  const [reglagesChoisis, setReglagesChoisis] = useState<Reglages>({});
+  const reglagesDuMonde: Reglages = { ...(regles?.profil && regles.contenu ? defautsDuProfil(sourcesParDefaut(regles.profil, regles.contenu)) : {}), ...reglagesChoisis };
   // V4-266 : le présent d'un monde neuf sort de l'histoire, sauf si la personne préfère celui de la carte. Fixé à la création.
   const [presentDuMonde, setPresentDuMonde] = useState<PresentVoulu>("histoire");
   /** Le monde est créé, mais son présent n'est pas celui du premier essai : on le dit avant d'y entrer. */
@@ -193,6 +197,9 @@ export default function NouvellePartie({
         if (!calcule) return;
         dernierCalcul.current = { json: demande.json, cle, calcule };
         const { data, summary } = calcule;
+        // V4-416 : le serveur vérifie ces sources contre le jeu de règles, et garde celles qui n'ont pas leur propre réglage.
+        const { langues, prix } = sourcesDeLaPartie(null, reglagesDuMonde);
+        const sources: SourcesChoisies = { ...(regles?.contenu ? { langues, prix } : {}), ...(Object.keys(especesVoulues.vies).length > 0 ? { longevite: "monde" } : {}) };
         // La carte passe par la route d'import (trop lourde pour une action serveur), avec ses règles, son calendrier et ses réglages : une seule écriture (V4-421).
         const res = await fetch("/api/worlds/import", {
           method: "POST",
@@ -205,6 +212,7 @@ export default function NouvellePartie({
             // V3.2-184 : le calendrier choisi, sa date du jour à l'année de la carte.
             calendar: calendrierDeLaPartie({ ...temps, annee: carteDuMonde.presentYear }, graineNombre),
             reglages: patch,
+            sources,
           }),
         });
         const corps = (await res.json().catch(() => null)) as { error?: string; world?: { slug: string } } | null;
@@ -259,6 +267,8 @@ export default function NouvellePartie({
               setRulesetId(id);
               setEspecesVoulues(ESPECES_D_OFFICE);
               setPeuplesRepris({});
+              // V4-417 : les langues et les prix reprennent la source du nouveau profil.
+              setReglagesChoisis(sansLesDomaines);
             }}
             options={rulesets.map((r) => ({ value: r.id, label: r.name, groupe: r.is_official_base ? "Bases officielles" : "Mes rulesets" }))}
             aria-label={t("monde.regles")}
@@ -383,11 +393,12 @@ export default function NouvellePartie({
                 )}
                 <ReglagesDuMonde
                   valeurs={reglagesDuMonde}
+                  contenu={regles?.contenu}
                   occupe={occupe}
                   onChange={(p) => {
                     // Comme l'âge du monde : un autre réglage arrête le calcul en cours.
                     histoire.annuler();
-                    setReglagesDuMonde((avant) => ({ ...avant, ...p }));
+                    setReglagesChoisis((avant) => ({ ...avant, ...p }));
                   }}
                 />
               </Section>

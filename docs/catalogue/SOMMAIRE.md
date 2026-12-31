@@ -15,7 +15,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `case` | Case à cocher | components/shared/Checkbox.tsx | 5 |
 | `interrupteur` | Interrupteur | OutilDes.tsx (pas de composant partagé) | 3 |
 
-## Ecrans.dc.html (109 Ko, 13 sections)
+## Ecrans.dc.html (110 Ko, 13 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -29,7 +29,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `chargement` | Chargement | WikiFicheSkeleton.tsx · SqueletteEcran.tsx · EntityTree.tsx | 2 |
 | `texte` | Texte d'une fiche | app/globals.css (.rich-text-content, .entity-title, .block-title, .mech) · blocks/TextBlockEditor.tsx | 4 |
 | `regle-centre` | Règle au centre (V3.1-94) | components/rules/RuleEntryView.tsx · LienRegle.tsx · ModifiedBlockBadge.tsx · RuleRefsPanel.tsx · lib/ui/regleEcran.ts | 9 |
-| `nouvelle-partie` | Nouvelle partie et réglages de la partie (V3.2-91, 105, 113) | app/nouvelle-partie/NouvellePartie.tsx · components/solo/nouvellePartie/Lancement.tsx · components/solo/nouvellePartie/MondeNeuf.tsx · components/solo/nouvellePartie/EspecesDuMonde.tsx · components/solo/nouvellePartie/PeuplesDeLaCarte.tsx · ReglerLaCarte.tsx · components/solo/reglages/ReglagesPartie.tsx · ReglagesDuMonde.tsx | 33 |
+| `nouvelle-partie` | Nouvelle partie et réglages de la partie (V3.2-91, 105, 113) | app/nouvelle-partie/NouvellePartie.tsx · components/solo/nouvellePartie/Lancement.tsx · components/solo/nouvellePartie/MondeNeuf.tsx · components/solo/nouvellePartie/EspecesDuMonde.tsx · components/solo/nouvellePartie/PeuplesDeLaCarte.tsx · ReglerLaCarte.tsx · components/solo/reglages/ReglagesPartie.tsx · ReglagesDuMonde.tsx | 34 |
 | `ouverture` | Scène d'ouverture | ChoixOuverture.tsx | 2 |
 | `depart-solo` | Départ d'une partie solo : étapes et personnages tirés | PlayerShell.tsx (CoquilleSoloHorsJeu) · ChooseCharacterScreen.tsx · ContenuCartePersonnageTire.tsx · V3.2-205, 206 | 4 |
 
@@ -136,7 +136,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `calendrier-reel` | Calendrier réel | components/shell/scheduling/ | 8 |
 | `journal` | Journal historique | components/shell/GmJournalPanel.tsx · components/shell/journal/ · DeletedEntitiesPanel.tsx | 7 |
 
-## Solo.dc.html (241 Ko, 26 sections)
+## Solo.dc.html (243 Ko, 26 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -153,7 +153,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `ronds-presents` | Ronds des présents | RondsPresents.tsx · ColonneMonde.tsx | 4 |
 | `rail-de-jeu` | Rail de jeu et volet de consultation | PlayerShell.tsx · RailJeu.tsx · SoloShell.tsx · VoletLecture.tsx · ADR 0120 · V3.2-55 à 57 | 2 |
 | `volet-combat` | Le combat dans le rail | RailJeu.tsx · VoletCombat.tsx · SoloShell.tsx · Fil.tsx · src/core/rules/combatSoloVue.ts · derouleCombat.ts · ADR 0120 §3 · V3.2-67, 68 | 5 |
-| `volet-reputation` | Ta réputation | RailJeu.tsx · VoletReputation.tsx · CarteAGestes.tsx · TonLogis.tsx · OngletGuilde.tsx · ColonneMonde.tsx · V3.2-169, V4-271, V4-331, V4-334, V4-335, V4-339, V4-342, V4-345, V4-351, V4-355 | 37 |
+| `volet-reputation` | Ta réputation | RailJeu.tsx · VoletReputation.tsx · CarteAGestes.tsx · TonLogis.tsx · OngletGuilde.tsx · ColonneMonde.tsx · V3.2-169, V4-271, V4-331, V4-334, V4-335, V4-339, V4-342, V4-345, V4-351, V4-355 | 39 |
 | `conversation` | Parler à un présent : la liste des sujets | SujetsDeConversation.tsx · SoloScreen.tsx · VoletPersonne.tsx, ColonneMonde.tsx (« Parler ») · PastilleJet.tsx (hésitation) · ADR 0183 · V4-230 (esquisse A), V4-275 | 4 |
 | `volet-personne` | Volet d'une personne | VoletPersonne.tsx · EnversToi.tsx · src/core/psyche/enversToi.ts · ADR 0120 · V3.2-60, 61 | 6 |
 | `ecran-de-fin` | Écran de fin de partie | EcranDeFin.tsx · StatsJoueur.tsx (Histogramme) · ADR 0124, 0130 · V3.2-78 | 4 |

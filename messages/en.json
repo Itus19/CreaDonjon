@@ -2763,7 +2763,11 @@
     },
     "biens": {
       "titre": "What you own",
-      "gestes": { "acheter": "Buy", "vendre": "Sell", "louer": "Rent out", "reprendre": "Take back", "monter": "Raise the rent", "baisser": "Lower the rent", "usuel": "Usual rent", "soigner": "Better upkeep", "negliger": "Stop upkeep", "forgive": "Forgive the debt", "seize": "Seize the furniture", "evict": "Evict" }
+      "gestes": { "acheter": "Buy", "vendre": "Sell", "louer": "Rent out", "reprendre": "Take back", "monter": "Raise the rent", "baisser": "Lower the rent", "usuel": "Usual rent", "soigner": "Better upkeep", "negliger": "Stop upkeep", "forgive": "Forgive the debt", "seize": "Seize the furniture", "evict": "Evict", "agrandir": "Add animals", "mesure": "Follow the pasture", "petits": "Keep the young", "ceder": "Sell the young", "berger": "Hire a shepherd" }
+    },
+    "confies": {
+      "titre": "What you entrust",
+      "gestes": { "confier": "Entrust", "retirer": "Take back", "verifier": "Check the books", "expertiser": "Pay for a second look", "reclamer": "Claim what is missing", "plaider": "Go to court", "tenir": "Order: hold", "etendre": "Order: grow", "epargner": "Order: save" }
     },
     "gens": {
       "titre": "Your people",
@@ -6752,6 +6756,13 @@
         "simpleAide": "A night, a meal and a day's wage cost the rulebook price everywhere.",
         "alive": "Living",
         "aliveAide": "Wages and services follow each town's wealth, food and hands; where a day's work no longer pays for a day's living, people live worse."
+      },
+      "denrees": {
+        "titre": "The price of goods",
+        "rules": "The rulebook price",
+        "rulesAide": "Everything costs the book price everywhere; only a law, a tax or a ban changes that.",
+        "scarcity": "By scarcity",
+        "scarcityAide": "Each town pays dearly for what it lacks and little for what it has plenty of; a war or a cut road shows on the stalls."
       },
       "guilde": {
         "titre": "The adventurers' guild",

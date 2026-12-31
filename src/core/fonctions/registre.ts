@@ -106,6 +106,8 @@ export interface PourCompter {
   /** La graine de la ville : la même pour un PNJ d'ici. */
   graine: number;
   talent: Talent;
+  /** V4-297 : quelqu'un tient la chose à sa place, saison après saison. */
+  gere?: boolean;
 }
 
 /**
@@ -113,7 +115,7 @@ export interface PourCompter {
  * départ, il l'avait préparée ; les suivantes, personne ne s'en est occupé.
  */
 export const saisonsPassees = (t: FonctionTenue, p: PourCompter): CompteDeSaison[] =>
-  Array.from({ length: Math.min(Math.max(0, p.saison - t.aCompter), SAISONS_RATTRAPEES) }, (_, k) => compteDeSaison(t.fonction, { talent: p.talent, absence: k }, p.ville, graineDeSaison(p.graine, t.fonction, t.aCompter + k)));
+  Array.from({ length: Math.min(Math.max(0, p.saison - t.aCompter), SAISONS_RATTRAPEES) }, (_, k) => compteDeSaison(t.fonction, { talent: p.talent, absence: p.gere ? 0 : k }, p.ville, graineDeSaison(p.graine, t.fonction, t.aCompter + k)));
 
 /**
  * Où va ce solde. Ce que la bourse ne couvre pas reste dû, et se paie d'abord

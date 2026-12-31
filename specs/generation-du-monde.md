@@ -243,3 +243,135 @@ Le simulateur est **pur** (`src/core/worldgen/history/`), donc il tourne n'impor
 | G-7a | La lecture d'un export Azgaar en monde abstrait, aperçu par `npm run apercu:azgaar` | Opus | fait |
 | G-7b | Créer un monde depuis une carte Azgaar : villes notables avec leur bloc `settlement`, factions des États, carte gardée, chronique figée (G-6b), révélation des lieux alentour par le MJ | Opus | fait |
 | G-7c | ~~Poser l'image SVG de la carte dans un bloc carte et une punaise par ville~~ Remplacé par V3.2-141 à 143 (ADR 0133) : la carte est dessinée depuis une géométrie gardée à l'import, pour n'envoyer au joueur que ce qu'il connaît | Opus | remplacé |
+
+## 12. Les cinq paliers, du monde à la pièce (V5-10, ADR 0222)
+
+Section écrite le 31 décembre 2026. Elle dit le contrat commun des paliers ; le §7 et le §8 gardent le détail de la pièce et du monde. Ce qui est « choix maison » le dit : un chiffre de réglage posé ici, à corriger par la mesure.
+
+### 12.1 La règle
+
+Un palier est **tiré à la demande, à graine fixe, depuis le palier du dessus et le wiki**. Rien de tiré n'est stocké (règle 16). Seules **les retouches** sont gardées. **Le wiki l'emporte** : ce qui a une page est posé d'abord, et garde sa place. Le serveur n'envoie que ce que le personnage connaît (règle 5).
+
+Trois exigences s'ajoutent quand on monte d'échelle (ADR 0222, points 3, 4, 7 et 8) : l'unité de tirage ne dépend pas de la vue ; ce qui traverse un bord se tire d'une identité partagée par les deux côtés ; une retouche s'ancre à un endroit, jamais à un rang, et chaque palier a une version de tirage.
+
+### 12.2 Le tableau des paliers
+
+| Palier | Maille | Unité de tirage | Étendue d'une vue | Reçoit du dessus | Rend au dessous | Retouches |
+|---|---|---|---|---|---|---|
+| **Monde** | la cellule, environ 40 km sur Anteau | le monde entier, à l'import | la carte | le fichier de carte (terre seule pour un monde généré) et l'histoire | par cellule : hauteur, biome, température, pluie, eau, État ; rivières, côtes, routes ; villes et liens (`map_geometry`, `world.ts`) | `map_edits` sur la fiche du monde |
+| **Contrée** | la case d'un kilomètre | une cellule du monde | une fenêtre de 48 km de côté, qu'on déplace | les champs des cellules, les tracés, la ville du pays et sa population, ses ressources, ses cultures, les lieux que la simulation connaît | par case : altitude, pente, eau, occupation du sol ; villages, hameaux, chemins, lieux ; pour une ville, son site (côté de la mer, sens du fleuve, directions des routes) | `map_edits` sur la page de la ville du pays |
+| **Ville** | 10 m (des polygones, en mètres) | la ville | le plan entier | le site rendu par la contrée, le bloc `settlement`, la société (classes, foi, peuples, quartiers détruits) | quartiers, rues, murs ; pour un lieu, l'empreinte de son bâtiment et la rue devant | `map_edits` sur la page de la ville |
+| **Lieu** | 1 m | le lieu, ou un niveau de donjon | le bâtiment et ses étages | l'empreinte, le bloc `rooms`, la richesse de la ville | pour chaque pièce : ses dimensions, ses sorties et leur mur | `rooms` (le wiki) |
+| **Pièce** | 0,5 m | la pièce | la pièce | dimensions et sorties données par le lieu, gabarit, repères demandés | meubles, lumière, positions (ADR 0132, 0133) | `space_plan` |
+
+**Un palier peut manquer.** Un relais, une ferme isolée, un lieu d'aventure pendent d'une case de la contrée sans passer par une ville. Un hameau ou un village est une petite Ville (V5-13 leur donne un plan à leur mesure). **Un niveau de donjon est un Lieu** : le niveau 2 d'une mine est un Lieu de plus sur la même page, relié au niveau 1 par un escalier comme deux lieux d'une ville le sont par une rue ; ses salles sont des Pièces (§32.2 de `specs/histoire-du-monde.md`, ADR 0210). Un lieu sans bâtiment (donjon, place, rue, clairière) n'a pas d'empreinte : ses pièces se disposent librement.
+
+**Les graines.** `deriveSeed(graineDuMonde, palier, identité, bâtisseur)`. L'identité est le numéro de la cellule pour la contrée, l'identifiant de la ville, du lieu (et le rang du niveau), de la pièce.
+
+### 12.3 La contrée
+
+**Le quadrillage.** Un pas d'un kilomètre, posé une fois sur le monde depuis son origine (`kmPerUnit` de la géométrie). La case (i, j) est la même quelle que soit la personne qui demande et la fenêtre ouverte. Une cellule d'Anteau en couvre environ 1 750.
+
+**Le pays d'une ville** est l'ensemble des cellules dont elle est la ville la plus proche. C'est déjà le sens de « contrée » pour la nature (`src/core/nature/reserve.ts`) : la carte de la contrée donne enfin un endroit à ses réserves et à ses cultures. Une cellule appartient à un seul pays.
+
+**La suite des bâtisseurs** (la méthode de Caves of Qud), appliqués dans cet ordre, chacun pur et testable seul. Chacun lit le monde et le résultat des précédents **pour sa cellule**, jamais le tirage fin d'une voisine.
+
+| Rang | Bâtisseur | Lit | Rend | Comment ses bords se raccordent |
+|---|---|---|---|---|
+| 1 | **Le terrain** | hauteur, biome, température et pluie de la cellule et de ses voisines (`climatDe`) | par case : altitude, pente, humidité | les champs sont interpolés entre les centres des cellules, puis froissés par un bruit qui ne dépend que de la graine du monde et de (i, j) : continus partout |
+| 2 | **L'eau** | rivières, côtes et lacs de la géométrie | cases d'eau, rive, gué possible (rivière étroite, pente douce) | le tracé fin d'une rivière ou d'une côte est un déplacement du milieu tiré du numéro du tracé et de son tronçon : le même des deux côtés |
+| 3 | **Les voies** | routes de la géométrie, genre simulé du lien (V4-214), `traceDuLien` | cases de route ou de sentier ; pont ou gué là où la voie croise l'eau | comme l'eau, par le numéro de la route et du tronçon |
+| 4 | **Le sol** | terrain, eau, climat, `fertiliteDe`, `culturesDuPays`, la part des ruraux qui revient à la cellule | occupation de chaque case : champ, pâture, verger ou vigne, bois, lande, marais, roche, sable, neige | la part de la cellule se calcule sur des données du palier Monde seulement ; le sol sauvage vient du terrain, déjà continu |
+| 5 | **Les villages et hameaux** | la part des ruraux, le sol, l'eau, les voies, `ressourcesDe`, `metiersDe` | villages et hameaux posés sur une case, avec leur métier (labour, pêche, mine, bois, élevage, carrière) et leur population | tirés par cellule ; rien ne traverse |
+| 6 | **Les chemins** | villages, hameaux, voies, ville | un sentier de chaque hameau au village ou à la voie la plus proche, au moindre coût (pente, bois, marais, eau) | un chemin ne sort d'une cellule que par **la porte** de l'arête commune : un point tiré de la paire de cellules, au passage le plus bas ; elle n'existe que si les deux cellules sont habitées |
+| 7 | **Les lieux connus** | relais (V4-214), lieux d'aventure (V4-43), camps de bandes (V4-216), sources magiques, terres perdues, et tout lieu du pays qui a une page | chaque lieu sur une case qui lui convient | un relais est à son kilomètre sur le tracé du lien ; les autres se tirent de leur propre identité |
+
+**L'ordre de préséance sur une case** : une retouche du MJ, puis un lieu qui a une page, puis les bâtisseurs dans l'ordre inverse (7 avant 6, etc.). Un village ne se pose jamais sur une case d'eau ni sur une ville.
+
+**La part des ruraux.** Tant que V5-17 n'a pas donné une capacité d'accueil par cellule, le pays compte **cinq ruraux pour une personne en ville** (choix maison : cinq personnes sur six vivent de la terre), plafonnés par ce que les cases cultivables peuvent nourrir. Ils se répartissent entre les cellules du pays d'après la fertilité de la cellule, sa distance à la ville et la présence d'une voie ou d'une rivière. V5-17 remplacera ce calcul sans changer les bâtisseurs.
+
+**Les cibles de réglage** (choix maison, d'après les ordres de grandeur d'une campagne médiévale ; V5-11 les mesure sur trois contrées d'Anteau).
+
+| Grandeur | Plaine fertile | Collines, forêt | Montagne, toundra | Désert, steppe sèche |
+|---|---|---|---|---|
+| Villages (150 à 250 âmes) pour mille ruraux | 3 à 5 | 2 à 4 | 1 à 2 | 0 à 2, sur l'eau seulement |
+| Hameaux et fermes isolées (20 à 60 âmes) pour mille ruraux | 4 à 8 | 6 à 12 | 10 à 16 | 2 à 6, sur l'eau seulement |
+| Cases de champ pour cent ruraux | 1,2 à 2 | 1,5 à 2,5 | 0,5 à 1,5 (fonds de vallée) | 0,3 à 1 (oasis, rive) |
+| Cases de pâture pour cent ruraux | 0,5 à 1 | 1 à 2 | 2 à 4 | 2 à 5 (parcours) |
+| Part des ruraux à moins de 5 km d'une voie ou d'une eau | 70 % et plus | 60 % et plus | 80 % et plus | 95 % et plus |
+
+Une case de champ nourrit donc de 50 à 80 personnes : un hectare et demi par tête, jachère comprise. Les champs vont d'abord aux cases fertiles près de l'eau et des villages ; les pâtures aux pentes ; le bois reste là où personne ne défriche. Une cellule sans rural garde son sol sauvage : la plupart des cases d'un monde sont vides, et c'est voulu.
+
+**Le budget.** Le tirage d'une cellule : 30 ms au plus sur le conteneur ; une fenêtre (quatre à sept cellules) : 150 ms. Une cellule tirée se garde en mémoire du serveur le temps de la session (une vingtaine au plus), jamais en base. La fenêtre envoyée pèse 20 ko au plus (deux octets par case connue, plus les lieux). Une lecture à l'ouverture du palier, celle de la géométrie comprise (environ 470 ko, lue une fois, jamais par tour) ; rien ensuite.
+
+**Ce que le personnage connaît d'une contrée.** Les cases à moins de 3 km d'un trajet fait : un lien parcouru (déjà gardé par le voyage) ou une marche hors des routes, dont la scène garde la trace en points du quadrillage (400 au plus par pays, comme `streetsWalked`). Les lieux connus par une découverte se montrent comme des points, sans le terrain autour. Rien d'autre n'est stocké : la connaissance se recalcule depuis les traces.
+
+**Quitter la route.** Aller vers un point de la contrée suit le moindre coût sur les cases ; la durée vient du terrain (`src/core/voyage/terrain.ts`), une case après l'autre.
+
+### 12.4 Du monde à la ville : le site
+
+La contrée rend à la ville ce que son plan ignore aujourd'hui : de quel côté est la mer, par où entre et sort le fleuve, dans quelles directions partent les liens. Le plan de ville le reçoit en entrée (V5-13) au lieu de tirer la côte au hasard. Les portes regardent les voies ; un bourg-pont a son pont.
+
+### 12.5 Les retouches
+
+Un seul type de bloc, `map_edits`, réservé au MJ, pour les trois paliers du haut. Sa forme :
+
+```
+{ __v: 1, tirage: <version de tirage du palier>, edits: [ <retouche>, ... ] }   // 400 au plus, 64 ko au plus
+<retouche> = { id, palier, op, cible, valeur?, jour, note? }
+```
+
+| Palier | Sur quelle page | `op` et `cible` | Ancre |
+|---|---|---|---|
+| Monde | la fiche du monde | `add`, `remove`, `move`, `rename` une ville, un lien, un lieu ; `paint` le biome ou la hauteur d'un groupe de cellules (200 au plus par retouche) | l'identifiant de la ville ou du lien ; les numéros de cellules |
+| Contrée | la page de la ville du pays | `add`, `remove` un village, un hameau, un bois, un pont, un gué, un chemin ; `paint` l'occupation de cases ; `pin` un lieu qui a une page | la case (i, j) du quadrillage |
+| Ville | la page de la ville | `pin` un lieu sur un bâtiment ; `add`, `remove` un bâtiment, un mur, une porte | un point en mètres depuis le centre ; le bâtiment est celui qui contient le point, ou le plus proche |
+
+`jour` est le jour de jeu de la retouche : c'est lui qui date une ruine ou une fondation. La liste s'applique dans l'ordre, après le tirage ; retirer une ligne rend le tirage d'origine. L'écriture passe par `canEditEntity` et un schéma Zod. La personne qui joue ne reçoit jamais le bloc : elle reçoit la carte retouchée, filtrée par ce qu'elle connaît.
+
+**La version de tirage.** Une constante par palier dans le code. Quand elle monte, une retouche qui ne trouve plus son ancre (un bâtiment à moins de 15 m du point, une case qui existe encore) est rendue comme **orpheline** : la liste des retouches la montre au MJ, qui la repose ou la retire. Elle n'est jamais effacée par le moteur.
+
+**Deux points à l'auteur** (ADR 0222, point 9), avec le défaut pris en attendant : la retouche vaut à partir d'aujourd'hui (une ville retirée devient une ruine datée) ; une carte réimportée garde le monde, ses pages et ses retouches.
+
+### 12.6 Du bâtiment aux pièces : l'emboîtement
+
+**Ce qui existe** (lu dans le code le 31 décembre). `batimentsDesLieux` donne un bâtiment du plan à chaque lieu qui a une page, d'après le genre du quartier, sans regarder sa taille (sauf le temple, qui prend le plus grand). `drawSpacePlan` tire les dimensions d'une pièce dans la fourchette de son gabarit, sans connaître le bâtiment. **Les deux ne se parlent pas.** Le bâtiment médian fait 60 m² ; la seule salle commune d'une auberge en fait de 48 à 192 : une auberge de cinq pièces ne tient pas dans sa maison. Le bloc `rooms` ne dit ni l'étage d'une pièce, ni ses voisines.
+
+**La règle.**
+
+1. **Le besoin** d'un lieu : la somme des surfaces minimales de ses pièces fermées (le bas de la fourchette de leur gabarit), plus 15 % pour les murs et les passages.
+2. **Le choix du bâtiment** : dans les quartiers voulus, d'abord ceux dont la surface, comptée sur trois étages au plus, couvre le besoin ; à défaut le plus grand libre. L'ordre de création des pages reste la règle entre deux lieux.
+3. **L'enveloppe** : le rectangle orienté qui tient dans l'empreinte. Le nombre d'étages est le besoin divisé par sa surface, de un à trois ; une cave s'y ajoute si le bloc en nomme une.
+4. **La découpe** : la pièce ouverte au public (salle commune, nef, boutique) au rez-de-chaussée, côté rue ; le reste par tranches alternées, à proportion des surfaces voulues. Chaque pièce reçoit ainsi une largeur et une profondeur, **données** à `drawSpacePlan` au lieu d'être tirées.
+5. **Les sorties** : deux pièces mitoyennes ont leur porte sur leur mur commun ; l'escalier relie deux étages ; la sortie « dehors » est sur le côté de la rue (`rueDevant`). La prose ne parle toujours pas d'une porte que le plan n'a pas.
+6. **Quand ça ne tient pas** (un lieu trop grand pour toute maison de la ville) : les dimensions retombent dans la fourchette du gabarit, et le plan du lieu se dessine en schéma, hors échelle. Le tirage n'échoue jamais.
+7. **Le wiki l'emporte** : deux champs facultatifs d'une pièce, `floor` (l'étage) et `next_to` (ses voisines), sans changer `__v`, disent ce que la découpe ne doit pas deviner.
+8. **Les pièces déjà retouchées** : un `space_plan` écrit sous l'ancien tirage garde l'ancien tirage pour ses pièces (champ `tirage`, absent : 1). Une retouche n'est jamais déplacée par un changement de règle.
+
+Une cour, un jardin, une écurie ouverte (`exposure` hors de `indoor`) sont hors de l'enveloppe, sur la parcelle.
+
+### 12.7 L'écran
+
+Esquisses : `/mnt/project-files/carte-paliers/esquisses.html`. Prises (autonomie du 27 décembre, à corriger par l'auteur) : **A** pour le parcours, **R1** pour les retouches.
+
+- **Le fil d'Ariane** en haut de l'onglet Carte nomme les lieux, pas les paliers : « Anteau › Pays de Paignter › Paignter › Le Cerf d'Or › Salle commune ». Toucher un cran remonte. Un palier qui manque n'a pas de cran ; un palier inconnu du personnage non plus.
+- **Descendre** : toucher une chose qui s'ouvre (une ville, un village, un bâtiment connu, une pièce), ou la molette vers l'avant sous le curseur. **Remonter** : le fil, ou la molette vers l'arrière. « Où je suis » ramène d'un geste au palier le plus fin où se tient le personnage.
+- Le plan de la pièce quitte son onglet à part : c'est le dernier cran du même écran. `PlanDeLaPiece` et `PlanDeVille` restent les composants ; seul le cadre change.
+- **Les retouches du MJ** sont la forme « le geste sur le plan » (`specs/grammaire-des-mecaniques.md` §2.3) : la `BarreDuPlan` gagne un outil **Carte** (MJ), dont les pinceaux dépendent du palier ; le mode de pose est le même (`BandeauDePose`, « Annuler » à gauche, « Valider » à droite) ; la liste des retouches du palier s'ouvre dans un volet, une ligne par retouche, avec « Retirer » et, pour une orpheline, « Reposer ». Aucune forme nouvelle.
+
+### 12.8 Ce qu'on prend aux générateurs de watabou
+
+Regardés le 31 décembre (watabou.github.io et sa foire aux questions). Les cartes qu'ils produisent sont libres d'emploi ; leur code est fermé, sauf l'ancienne version de City que nous avons portée. On n'embarque rien. Ce qu'on en retient :
+
+| Générateur | Notre palier | Ce qu'on retient pour qui |
+|---|---|---|
+| Realm (Perilous Shores) | Contrée | V5-11 : peu de genres de sol, lisibles d'un coup d'œil ; des noms posés sur les lieux, pas sur les cases ; les voies dessinées après le sol. Son rendu sert de référence au dessin de la contrée (V5-12) |
+| Village | Ville, petite | V5-13 : un village est une rue, ou un carrefour, bordé de maisons avec leur parcelle derrière, puis les champs en lanières ; pas de quartiers, pas de mur |
+| City (la version en ligne) | Ville | V5-13 : la rivière qui coupe la ville avec ses ponts, les quais d'un port, les faubourgs le long des routes qui sortent : ce que notre portage n'a pas |
+| Cave/Glade | Lieu sans bâtiment | un contour irrégulier autour de salles posées librement ; pour les lieux d'aventure naturels |
+| Dungeon (One Page Dungeon) | Lieu (niveau) et Pièces | des salles rectangulaires sur une trame, reliées par des portes, une note par salle : c'est la forme de nos niveaux (ADR 0210) |
+| Dwelling | Lieu avec bâtiment | la découpe d'une empreinte en pièces, étage par étage, avec un escalier : la méthode du §12.6 |
+
+**Importer leurs fichiers ?** City exporte un GeoJSON et Realm un JSON depuis peu. Pour City et Village, non : notre plan est une fonction de la fiche de la ville, et un plan importé serait une seule retouche géante, sans lien avec le site ni la société ; l'export de City est de plus incomplet (ni tours ni portes, les bâtiments en un seul objet, d'après les retours sur sa page). Pour Dungeon, oui, un petit ticket après V5-14 (V5-64) : des salles et des portes se rangent telles quelles dans un bloc `rooms`, qui est du wiki et l'emporte donc sur tout tirage. Son format est à vérifier sur un fichier réel avant de coder.
+
+**`maphub`** (voluminor, MPL-2.0, regardé le 31 décembre : 28 commits, JavaScript, Vite et Vitest, sérialisation en protobuf). Ce n'est pas une réécriture : son LISEZMOI dit partir de la version web en JavaScript publiée par watabou, donc du code compilé d'outils dont la source n'a jamais été ouverte, puis le modifier. La licence posée dessus ne peut pas couvrir ce code. On n'en reprend rien, et la question d'une dépendance ne se pose pas. Limite : le dossier `src/js` n'a pas été lu fichier par fichier.

@@ -170,6 +170,8 @@ export const CRANS_DES_ENIGMES = ["aucune", "quelques", "nombreuses"] as const;
 
 /** V4-349 — le réglage de monde des services (ADR 0208). */
 export const CRANS_DES_SERVICES = ["simple", "alive"] as const;
+/** V4-417 — le prix des denrées : celui des règles partout, ou selon la rareté de chaque ville (V4-85). */
+export const CRANS_DES_DENREES = ["rules", "scarcity"] as const;
 
 export const zAbstractWorld = z
   .object({
@@ -229,6 +231,8 @@ export const zAbstractWorld = z
     personnes: z.enum(CRANS_DE_PERSONNES).optional(),
     /** V4-349 — le prix des services et des gages sort de la ville (`economie/services.ts`) ; absent : simple, la table des règles. */
     services: z.enum(CRANS_DES_SERVICES).optional(),
+    /** V4-417 — `rules` : les denrées au prix des règles partout ; absent : selon leur rareté, comme depuis V4-85. L'histoire ne le lit pas. */
+    denrees: z.enum(CRANS_DES_DENREES).optional(),
     /** V4-340 — l'impôt, la dépense et la levée lus sur le régime de chaque État ; absent : simple, les comptes d'avant. */
     finances: z.enum(CRANS_DE_FINANCES).optional(),
     /** V4-355 — les libellés des rangs de la guilde ; absent : des lettres. */

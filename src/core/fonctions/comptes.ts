@@ -30,7 +30,7 @@ export interface Titulaire {
 export const CAISSES = { household: "purse", owner: "purse", keeper: "purse", employer: "purse", company: "purse", master: "coffer", office: "purse", lord: "purse", ruler: "treasury" } as const satisfies Record<GenreDeFonction, string>;
 export type Caisse = (typeof CAISSES)[GenreDeFonction];
 
-export const LIGNES = ["rent", "yield", "sales", "work", "dues", "wage", "tax_taken", "upkeep", "supplies", "wages_paid", "shares_paid", "relief", "due_above", "guard", "spending", "gifts", "tax", "loss"] as const;
+export const LIGNES = ["rent", "yield", "sales", "work", "dues", "wage", "tax_taken", "upkeep", "supplies", "wages_paid", "shares_paid", "relief", "due_above", "guard", "spending", "gifts", "tax", "loss", "beasts", "milk", "wool", "eggs", "grazing", "fodder"] as const;
 export type Ligne = (typeof LIGNES)[number];
 export interface LigneDeCompte {
   quoi: Ligne;

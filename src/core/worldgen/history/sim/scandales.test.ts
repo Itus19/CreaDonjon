@@ -7,7 +7,7 @@ import { MONDE_ESSAI } from "../mondeEssai";
 import { moresAuRang, intimatesAuRang, valuesAuRang } from "./moeurs";
 import { runSimulation } from "./pas";
 import { tracesDeLaVille } from "./reponses";
-import { CE_QU_ON_DIT_D_EUX, jugementsDeLAnnee, PRATIQUES_JUGEES_PAR_LA_SIMULATION, scandaleEntreVilles } from "./scandales";
+import { CE_QU_ON_DIT_D_EUX, compterLeScandale, jugementsDeLAnnee, PRATIQUES_JUGEES_PAR_LA_SIMULATION, scandaleEntreVilles } from "./scandales";
 import { minoriteVisee } from "./reponses";
 import { USURE_MAX, usureDuScandale } from "./politique";
 
@@ -53,6 +53,8 @@ describe("l'écart entre deux sociétés — V4-270 (§1.5)", () => {
       const n = scandaleEntreVilles(state, monde, i, j, state.year);
       expect(n).toBeGreaterThanOrEqual(0);
       expect(n).toBeLessThanOrEqual(PRATIQUES_JUGEES_PAR_LA_SIMULATION.length);
+      // V4-233 : le compte par masques de bits est celui de la comparaison pratique par pratique.
+      expect(n).toBe(compterLeScandale(jugementsDeLAnnee(state, monde, i, state.year), jugementsDeLAnnee(state, monde, j, state.year)));
       expect(usureDuScandale(state, monde, i, j, state.year)).toBeLessThanOrEqual(USURE_MAX);
     }
     expect(scandaleEntreVilles(state, monde, vivantes[0]!, vivantes[0]!, state.year)).toBe(0);

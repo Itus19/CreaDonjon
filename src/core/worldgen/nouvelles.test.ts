@@ -4,6 +4,7 @@ import { MONDE_ESSAI } from "./history/mondeEssai";
 import {
   apprendreLesNouvelles,
   delaisPerimes,
+  HEURES_DU_MESSAGE,
   etapesDesHeures,
   heuresDesNouvelles,
   HEURES_DE_DEPART,
@@ -46,6 +47,21 @@ describe("le délai d'une nouvelle (V4-46)", () => {
     expect(heuresDesNouvelles(monde, "a", { resume: present([["b", null, [990, 992, "epidemic:990:b"], 0]], []) }).get("b")!).toBe(calme);
     const etat = monde.sites[0]!.stateId!;
     expect(heuresDesNouvelles(monde, "a", { resume: present([], [[etat, 0.5, "war:1"]]) }).get("b")!).toBeGreaterThan(calme);
+  });
+
+  it("de mage à mage, deux capitales se parlent dans la journée, même sans route ; le pays l'apprend ensuite (V4-344)", () => {
+    const mages = new Set(["ile", "perdue"]);
+    const h = heuresDesNouvelles(monde, "ile", { mages, hiver: true });
+    expect(h.get("perdue")).toBe(HEURES_DU_MESSAGE);
+    // Une ville sans mage attend le cavalier, depuis la capitale la plus proche.
+    const sans = heuresDesNouvelles(monde, "a");
+    const avec = heuresDesNouvelles(monde, "a", { mages: new Set(["a", "ile"]) });
+    expect(avec.get("ile")).toBe(HEURES_DU_MESSAGE);
+    expect(avec.get("c")!).toBeLessThan(sans.get("c")!);
+    expect(avec.get("b")).toBe(sans.get("b"));
+    // Un mage seul n'a personne à qui parler, et rien ne change sans mage.
+    expect(heuresDesNouvelles(monde, "a", { mages: new Set(["a"]) })).toEqual(sans);
+    expect(heuresDesNouvelles(monde, "b", { mages }).get("perdue")).toBe(sans.get("ile")! - sans.get("b")! + HEURES_DE_DEPART + HEURES_DU_MESSAGE);
   });
 
   it("se compte en étapes, et se relit en changeant de ville ou de mois", () => {

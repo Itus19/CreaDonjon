@@ -37,6 +37,7 @@ export async function POST(request: NextRequest) {
       ...(parsed.data.rulesetId ? { rulesetChoisi: parsed.data.rulesetId } : {}),
       ...(parsed.data.calendar ? { calendar: parsed.data.calendar } : {}),
       ...(parsed.data.reglages ? { reglages: parsed.data.reglages } : {}),
+      ...(parsed.data.sources ? { sources: parsed.data.sources } : {}),
     });
     return NextResponse.json(result, { status: 201 });
   } catch (error) {

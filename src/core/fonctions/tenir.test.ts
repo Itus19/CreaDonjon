@@ -136,7 +136,10 @@ describe("tenir un commerce (V4-295)", () => {
 
   it("loin de là, sans personne, rien ne se fait ; sans murs, il ferme", () => {
     const r = vivreUnCommerce(forge(), null, { ...POUR, saison: 4 });
-    expect(r.saisons.map((s) => s.produitCp > 0)).toEqual([true, false, false]);
+    expect(r.saisons.map((s) => s.produitCp > 0)).toEqual([true, false]);
+    expect(r).toMatchObject({ tenue: null, seul: true });
+    // V4-297 : confié, il tourne sans lui.
+    expect(vivreUnCommerce(forge(), null, { ...POUR, saison: 4, gere: "fair" }).saisons.every((s) => s.produitCp > 0)).toBe(true);
     expect(vivreUnCommerce(forge(), null, { ...POUR, places: 0 }).tenue).toBeNull();
   });
 

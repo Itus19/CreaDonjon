@@ -63,7 +63,7 @@ Toutes les conceptions du thème emploient ces mots dans ce sens, et n'en posent
 | **rang** | L'un des sept rangs de guilde, déduit des quêtes de guilde réussies (§11.5). Jamais gardé. | à créer |
 | **compagnie** | Un groupe de gens d'aventure : qui mène, des membres, un partage, une caisse (§11.7). Gardée avec la partie. À ne pas confondre avec une bande (V4-216) ni avec une compagnie à charte (§3.5). | à créer ; les compagnons existent |
 | **fonction** | Ce qu'une personne tient : un bien, une affaire, des gens, un corps, une charge (§12.2). Neuf fonctions fermées ; le même calcul pour le personnage et pour un PNJ. | à créer |
-| **délégué** | La personne à qui l'on confie une fonction, avec une consigne (§12.8). | à créer |
+| **délégué** | La personne à qui l'on confie une fonction, avec une consigne (§12.8). | `fonctions/deleguer.ts` |
 
 Trois règles de vocabulaire :
 - **Mœurs** reste le mot de l'interface et du récit pour dire les valeurs d'une ville en une phrase (`phraseDesMoeurs`). Dans le code et les specs, on dit *valeur*.
@@ -1621,16 +1621,16 @@ La dette d'État (V4-48) et le crédit des guildes (V4-39) ne changent pas : ce 
 
 **Le troupeau qui croît** (demande de l'auteur, 31 décembre ; code : V4-385). Le troupeau possédé (§12.3) se compte **en têtes, par saison**, jamais bête par bête : c'est léger, et cela suffit pour le tenir comme un atelier.
 
-| Espèce | Petits par mère et par an | Naissances | Âge de rapport | Ce qu'elle donne |
-|---|---|---|---|---|
-| vache | 1 (neuf mois de gestation) | printemps | 2 à 3 ans | lait, viande, cuir, trait |
-| brebis | 1 à 2 (cinq mois) | fin d'hiver, printemps | 1 an | laine, lait, viande |
-| chèvre | 1 à 3 (cinq mois) | printemps | 1 an | lait, viande, peau |
-| truie | 8 à 12 par portée, deux portées (un peu moins de quatre mois) | printemps et automne | 6 à 8 mois | viande |
-| jument | 1, deux ans sur trois (onze mois) | printemps | 3 à 4 ans | monte, trait |
-| volaille | une couvée de 8 à 12, des œufs de mars à octobre | printemps, été | 5 à 6 mois | œufs, viande, plume |
+| Espèce | Petits élevés par mère et par an | Naissances | Adulte à | Petits perdus par an | Adultes perdues par an | Ce qu'elle donne |
+|---|---|---|---|---|---|---|
+| vache | 0,8 [H, F] | printemps | 3 ans (maison ; 4 ans [F]) | 22 % [F] | 7 % [F] | lait, bête sur pied |
+| brebis | 1,2 [F] | printemps | 1 an | 27 % [F] | 12 % [F] | laine, lait, bête sur pied |
+| chèvre | 1,5 [F] | printemps | 1 an | 28 % [F] | 12 % [F] | lait, bête sur pied |
+| truie | 3,5 par portée, deux portées [H], la moitié sevrée (maison) | printemps et automne | 1 an | 20 % (maison) | 10 % (maison) | bête sur pied |
+| jument | 0,65 [relevés] | printemps | 3 ans et demi (maison) | 15 % (maison) | 5 % (maison) | bête sur pied |
+| poule | 7 [H] | printemps | 6 mois | 20 % (maison) | 25 % (maison) | œufs (115 par an [H]) |
 
-Ces chiffres sont ceux de l'élevage ancien, **donnés de mémoire et à vérifier à la source** par le ticket de code ; ce qui ne se retrouve pas se marque « choix maison ». Une espèce du monde qui n'est pas dans la table (un lézard de bât, une bête altérée) prend la ligne de l'espèce la plus proche par la taille, par un tirage fixé pour le monde.
+Sources : [H] *The Anonymous Husbandry*, XIIIe siècle, trad. E. Lamond, 1890 (<https://sites.uwm.edu/carlin/the-anonymous-husbandry/>) ; [F] Otte et Chilonda, *Cattle and small ruminant production systems in sub-Saharan Africa*, FAO, 2002 ; [relevés] mises bas de 61 à 68 % des juments, études finlandaises et sud-africaines. La viande et le cuir sont dans le prix de la bête vendue. Sous les tropiques, « printemps » se lit « première saison des pluies ». La table qui fait foi est `TABLE`, dans `src/core/economie/troupeau.ts`. Une espèce du monde qui n'y est pas (un lézard géant, un chameau) prend la ligne de l'espèce la plus proche par la taille, par un tirage fixé pour le monde.
 
 À chaque saison : **les naissances** (à la saison de l'espèce, lue dans le climat du lieu comme la réserve, `nature/reserve.ts` : pas de printemps sous les tropiques, mais une saison des pluies), **les pertes** (l'hiver sans fourrage, la sécheresse, les prédateurs quand la réserve de `predators` est haute, l'épizootie de `nature`, la razzia, le vol), **ce qu'on retire** (vendre des jeunes, abattre avant l'hiver ce qu'on ne peut pas nourrir, tondre, traire). La terre borne le troupeau : au-delà de ce que la pâture porte (`land`, sa charge), il faut acheter du fourrage au prix du lieu ou perdre des têtes. Un troupeau sans berger ni chien se perd plus vite ; qui le garde est une personne employée (§12.8 pour le confier).
 
@@ -2195,7 +2195,7 @@ La magie existe déjà comme niveau par ville, comme traces et comme droit (§2.
 | le pain créé | la ville, en disette | l'existant (`conjured_bread`) | la faim |
 | la pluie appelée | la ville | l'existant (`called_rain`) | la sécheresse |
 | rappeler un mort | les riches seulement : le prix de V4-97 le dit | la mort d'un grand n'est plus sûre. Trois suites : une succession ne s'ouvre qu'à l'échec ou au refus du rappel ; un meurtre dont la victime est rappelée se juge comme une blessure là où la loi le dit (la pratique `raise_dead` se juge, §1.11) ; l'héritage attend sept jours | la succession (§23 de l'histoire), la loi (V4-47), la parenté (§4) |
-| le message au loin | les États et les grandes maisons | une nouvelle entre deux capitales qui ont un mage arrive le jour même | les nouvelles (V4-287, qui en fixe la règle) |
+| le message au loin | les États et les grandes maisons | une nouvelle entre deux capitales qui ont un mage arrive le jour même ; le reste du pays l'apprend par ses routes | les nouvelles (`heuresDesNouvelles`, V4-344) |
 | la vérité contrainte | qui juge (§2.5), là où la magie est admise | un témoignage peut être éprouvé : le privilège des riches devant le juge (`privilege` de `loiDeLaVille`) tombe d'un cran ; la pratique `torture_truth` est jugée plus durement, puisqu'on peut s'en passer | la loi (V4-47), les jugements (§1.5) |
 
 - **À la guerre**, rien de neuf ici : la levée `raised` est au §7.5, les puissances sont dans `puissances.ts`, et un cercle de mages ne change pas la force d'un État tant qu'aucune source ne dit de combien.
@@ -2960,6 +2960,8 @@ Toute fonction se confie à une personne : intendant, contremaître, lieutenant,
 - **Le compte par saison** est écrit par le moteur. Le personnage le reçoit à son retour, ou par une lettre s'il en attend une. **Ce qu'il peut vérifier** : les livres (un test d'Investigation), des témoins, un second regard payé. Un détournement laisse toujours une trace trouvable.
 - **Sans personne**, la fonction décline par une règle écrite : un bien, le §12.3 ; une affaire ferme au bout d'une saison ; des gens non payés partent (V4-97) ; une compagnie élit quelqu'un d'autre ; une charge élective est déclarée vacante après une saison, une charge achetée après un an ; un trône sans régent ouvre une crise (V4-44).
 - **Les PNJ délèguent par la même règle** : d'où les intendants véreux et les régents ambitieux, sans rien écrire pour eux.
+
+**Précisions (V4-297).** `src/core/fonctions/deleguer.ts`. La chose confiée garde sa règle ; la personne ajoute au compte sa part (un dixième, à découvert), sa main, sa consigne et ce qu'elle prend. Un talent moyen et une loyauté moyenne gèrent « correctement », ni mieux ni moins bien. Le détournement se garde avec sa somme, ses saisons et sa cause, et ne se dit jamais avant d'être trouvé. Une chose usurpée reste au registre, sans rien rapporter, jusqu'au procès. Pas encore : la lettre pendant l'absence, et le personnage cru mort.
 
 ### 12.9 Les PNJ gèrent avec les mêmes leviers
 

@@ -200,7 +200,7 @@ export function vivreUneEquipe(t: FonctionTenue, p: Omit<PourCompter, "talent"> 
   for (let k = 0; k < combien && (tenue.employes?.length ?? 0) > 0; k++) {
     const gens = tenue.employes!;
     const graine = graineDeSaison(p.graine, tenue.fonction, t.aCompter + k);
-    const plein = compteDeSaison(tenue.fonction, { talent: talentDe(gens), absence: p.auCommerce?.absence ?? k }, p.ville, graine);
+    const plein = compteDeSaison(tenue.fonction, { talent: talentDe(gens), absence: p.auCommerce?.absence ?? (p.gere ? 0 : k) }, p.ville, graine);
     const compte = p.auCommerce ? gagesSeuls(plein) : plein;
     const s = saisonDesGens(gens, { f: tenue.fonction, compte, payee: p.bourseCp + soldeCp + compte.soldeCp - t.duCp >= 0, places: p.places, ...(p.auCommerce ? { venduCp: p.auCommerce.venduCp } : {}), ville: p.ville, page: p.page, graine, vies: p.vies, amities: p.amities });
     out.comptes.push(compte);

@@ -118,7 +118,11 @@ export interface GuildeDeLAnnee {
 export interface TravailSociete {
   indiceDe: Map<string, number>;
   debutDuJournal: number;
+  /** V4-344 — les savoirs qu'une institution chassée emporte (`reponses.ts`) ; présent au seul réglage `savoirs` vivant. */
+  savoirsQuiPartent?: (state: WorldSimState, i: number, institution: CleDInstitution) => ((year: number, emit: Emit, because: readonly string[]) => void) | null;
 }
+/** Ces fins-là chassent les gens ; les autres (la misère, l'oubli) les laissent sur place. */
+const FINS_QUI_CHASSENT: ReadonlySet<FinDInstitution> = new Set(["power", "conquest"]);
 export const travailSociete = (monde: MondeSim): TravailSociete => ({ indiceDe: new Map(monde.siteIds.map((id, i) => [id, i])), debutDuJournal: 0 });
 export const societeInitiale = (monde: MondeSim): SocieteSim => ({ villes: monde.siteIds.map(() => []) });
 
@@ -259,8 +263,11 @@ export function stepSociete(state: WorldSimState, year: number, graine: number, 
   if (s === undefined) return;
   const n = monde.siteIds.length;
   const finir = (i: number, x: InstitutionSim, reason: FinDInstitution, because: string[], law: CleDeTrace | null = null) => {
+    const partent = FINS_QUI_CHASSENT.has(reason) ? t.savoirsQuiPartent?.(state, i, CLES_D_INSTITUTIONS[x[0]]) : null;
     s.villes[i].splice(s.villes[i].indexOf(x), 1);
-    emit({ kind: "institution_ended", year, siteId: monde.siteIds[i], institution: CLES_D_INSTITUTIONS[x[0]], since: x[2], reason, law }, { kind: "institution", facteur: reason, because });
+    const fin = { kind: "institution_ended" as const, year, siteId: monde.siteIds[i], institution: CLES_D_INSTITUTIONS[x[0]], since: x[2], reason, law };
+    emit(fin, { kind: "institution", facteur: reason, because });
+    partent?.(year, emit, [idOf(fin)]);
   };
 
   // 1. Une ville morte emporte les siennes.
