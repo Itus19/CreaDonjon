@@ -35,6 +35,8 @@ export interface SocieteSim {
   primes?: (number | null)[];
   /** V4-352 — les États qui ont chassé la guilde, et quand : `[État, année]`. */
   chassees?: [number, number][];
+  /** V4-355 — les villes dont la maison a fermé parce que le pouvoir l'a interdite : il en reste un panneau sous le manteau, tant qu'il l'interdit. */
+  sousLeManteau?: number[];
 }
 
 /** Tout ce qui est lent passe tous les cinq ans, d'un coup. */

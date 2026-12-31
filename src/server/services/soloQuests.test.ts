@@ -28,8 +28,9 @@ let quetesDuMonde: Record<string, unknown>[] = [];
 let amitie: number | undefined = undefined;
 const metierDeMira = "artisan";
 
+let reglagesDuMonde: unknown = null;
 vi.mock("server-only", () => ({}));
-vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignById: async () => ({ id: "c", mode: "solo", gm_user_id: "u" }) }));
+vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignById: async () => ({ id: "c", world_id: "w", mode: "solo", gm_user_id: "u" }) }));
 vi.mock("@/src/server/repos/sceneStates", () => ({
   getSceneState: async () => scene,
   putSceneState: async (_s: unknown, p: { state: unknown }) => {
@@ -58,6 +59,7 @@ vi.mock("@/src/server/repos/aiProposals", () => ({
 }));
 vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async () => [{ id: MIRA, name: "Mira" }] }));
 vi.mock("@/src/server/services/entities", () => ({ createEntity: async (_s: unknown, p: { name: string }) => ({ id: "quete-1", name: p.name }) }));
+vi.mock("@/src/server/services/reglagesDuMonde", () => ({ lireLesReglagesDuMonde: async () => reglagesDuMonde }));
 vi.mock("@/src/server/services/blocks", () => ({
   createBlock: async () => ({ ok: true, block: { id: BLOC, version: 1, display: { label: "x" } } }),
   updateBlockContent: async (_s: unknown, p: { id: string; data: unknown }) => {
@@ -377,8 +379,10 @@ describe("V4-353 — une affiche du tableau", () => {
   it("dit la plaque gagnée quand les points y sont", async () => {
     const avant = Array.from({ length: 9 }, (_, i) => [ev(10 + 2 * i, { quest_change: { block_id: `q${i}`, decision: "accepted", to: "in_progress", guild } }), ev(11 + 2 * i, { quest_change: { block_id: `q${i}`, to: "succeeded" } })]).flat();
     journal = [inscrit(), ...avant, { ...prise(), seq: 50 }];
+    // V4-355 : dans les mots de ce monde.
+    reglagesDuMonde = { rangs: "metals" };
     const res = await cocherDansLaQuete(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", actor: "system", quete: { bloc: bloc as never, data: enCours() as never }, objectiveIds: ["o1"] });
-    expect(res).toMatchObject({ suites: ["La guilde donne au personnage une plaque de rang D."] });
+    expect(res).toMatchObject({ suites: ["La guilde donne au personnage une plaque de rang Cuivre."] });
   });
 
   it("abandonnée ou hors délai, garde la caution", async () => {

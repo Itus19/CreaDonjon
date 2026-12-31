@@ -1644,6 +1644,7 @@ async function appliquerLeTour(
           logementCp: logementAchete(record.detail.trade),
           entityId: params.entityId,
           campaignId: params.campaignId,
+          worldId: ctx.worldId,
           callerId: params.callerId,
         });
         scene = comptes.scene;

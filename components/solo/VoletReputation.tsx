@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import CarteAGestes from "@/components/solo/CarteAGestes";
 import TonLogis from "@/components/solo/TonLogis";
+import OngletGuilde from "@/components/solo/OngletGuilde";
+import Tabs, { TabPanel } from "@/components/shared/Tabs";
+import type { VueDeLaGuilde } from "@/src/i18n/guildeFr";
 import type { LigneDeCredit } from "@/src/i18n/creditFr";
 import type { LigneDeDevoir } from "@/src/i18n/devoirsFr";
 import type { LigneDeMetier } from "@/src/i18n/metierFr";
@@ -27,6 +30,8 @@ type TaReputation = {
   /** V4-342 : ce que le pouvoir lui demande, et ce qu'il a promis ; vide dans un monde simple. */
   devoirs: LigneDeDevoir[];
   travail: LigneDeMetier[];
+  /** V4-355 : `null` dans un monde sans guilde : le volet reste d'un seul tenant. */
+  guilde: VueDeLaGuilde | null;
   credit: LigneDeCredit[];
 };
 
@@ -47,6 +52,8 @@ export default function VoletReputation({ campaignId }: { campaignId: string }) 
   const tDevoirs = useTranslations("solo.devoirs");
   const tCredit = useTranslations("solo.credit");
   const tMetier = useTranslations("solo.metier");
+  const tGuilde = useTranslations("solo.guilde");
+  const [onglet, setOnglet] = useState<"parle" | "guilde">("parle");
   const [etat, setEtat] = useState<Etat>({ statut: "chargement" });
 
   useEffect(() => {
@@ -68,10 +75,11 @@ export default function VoletReputation({ campaignId }: { campaignId: string }) 
 
   if (etat.statut === "chargement") return <p className="text-sm text-ink-muted">{t("chargement")}</p>;
   if (etat.statut === "erreur") return <p className="text-sm text-ink-muted">{t("erreur")}</p>;
-  const { villes, credit, devoirs, travail, maison, logis, milieux } = etat.donnees;
-  if (villes.length === 0 && credit.length === 0 && devoirs.length === 0 && travail.length === 0 && maison.length === 0 && !logis && milieux.length === 0) return <p className="text-sm text-ink-muted">{t("vide")}</p>;
-
-  return (
+  const { villes, credit, devoirs, travail, maison, logis, milieux, guilde } = etat.donnees;
+  const rien = villes.length === 0 && credit.length === 0 && devoirs.length === 0 && travail.length === 0 && maison.length === 0 && !logis && milieux.length === 0;
+  const parle = rien ? (
+    <p className="text-sm text-ink-muted">{t("vide")}</p>
+  ) : (
     <div className="flex flex-col gap-4">
       <CarteAGestes titre={tDevoirs("titre")} lignes={devoirs} geste={(c) => tDevoirs(`gestes.${c}`)} />
       <CarteAGestes titre={tMetier("titre")} lignes={travail} geste={(c) => tMetier(`gestes.${c}`)} />
@@ -95,6 +103,25 @@ export default function VoletReputation({ campaignId }: { campaignId: string }) 
           )}
         </section>
       ))}
+    </div>
+  );
+  if (!guilde) return parle;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <Tabs
+        idPrefix="volet-reputation"
+        aria-label={tGuilde("onglets.aria")}
+        value={onglet}
+        onChange={setOnglet}
+        items={[
+          { value: "parle", label: tGuilde("onglets.parle") },
+          { value: "guilde", label: tGuilde("onglets.guilde") },
+        ]}
+      />
+      <TabPanel idPrefix="volet-reputation" value={onglet}>
+        {onglet === "parle" ? parle : <OngletGuilde guilde={guilde} />}
+      </TabPanel>
     </div>
   );
 }

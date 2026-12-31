@@ -2796,6 +2796,14 @@
       "voirChangements": "See in the Changes tab"
     },
     "guilde": {
+      "onglets": { "aria": "Your reputation and the guild", "parle": "Talk about you", "guilde": "Guild" },
+      "vide": "No guild house around here.",
+      "rang": "Rank {rang}",
+      "plaque": { "titre": "Your badge", "vers": "{points} / {seuil} towards {suivant}", "progression": "Progress towards rank {suivant}", "ouvre": "What this rank opens" },
+      "quetes": "Your taken quests",
+      "compagnie": { "aria": "Your company, {nom}", "tuMenes": "You lead it." },
+      "gestes": { "inscrire": "Sign up", "tableau": "Read the board", "fonder": "Found a company", "annonce": "Post a notice", "voir": "See the companies here", "laisser": "Leave in town", "reprendre": "Take along again", "quitter": "Leave the company" },
+      "tableau": { "vide": "No notice on the board for now.", "decrocher": "Take down", "decrocherAria": "Take down: {titre}" },
       "rangs": {
         "letters": { "rank_1": "E", "rank_2": "D", "rank_3": "C", "rank_4": "B", "rank_5": "A", "rank_6": "S", "rank_7": "SS" },
         "metals": { "rank_1": "Iron", "rank_2": "Copper", "rank_3": "Bronze", "rank_4": "Silver", "rank_5": "Gold", "rank_6": "Mithral", "rank_7": "Adamantium" },
@@ -6442,6 +6450,15 @@
         "everywhere": "Everywhere",
         "everywhereAide": "A single bounty is enough to found a hall, and the guild opens branches in almost every country.",
         "sansAlliances": "Each hall stays alone in its town: a guild of several towns needs living alliances."
+      },
+      "rangs": {
+        "titre": "Guild ranks",
+        "letters": "Letters",
+        "lettersAide": "From E to SS.",
+        "metals": "Metals",
+        "metalsAide": "From iron to adamantium.",
+        "names": "Names",
+        "namesAide": "From novice to legend."
       }
     }
   },

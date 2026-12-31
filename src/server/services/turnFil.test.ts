@@ -1,3 +1,4 @@
+import type { Json } from "@/src/types/database";
 import { describe, expect, it } from "vitest";
 import { mapOpportunite, mapPret, mapSessionEventToFilItem, noteDeCombat, visibleInFil, withTurnSummaries } from "./turnFil";
 import type { SessionEventRow } from "@/src/server/repos/sessions";
@@ -214,6 +215,19 @@ describe("V3.2-27 — withTurnSummaries", () => {
   it("V4-166 : noteDeCombat écarte une note vide et nomme le combat sans participant", () => {
     expect(noteDeCombat({ target: "combat", note: "Tour suivant" })).toEqual({ note: "Tour suivant", byHand: false });
     expect(noteDeCombat({ target: "combat", note: "  " })).toBeNull();
+  });
+});
+
+describe("V4-355 — la carte du tableau de la guilde", () => {
+  const tableau = { lieu: "Au comptoir de la guilde, à Brumeval", affiches: [{ rang: "E", titre: "Le loup", prime: "10 po", reste: "à finir en 5 jours", fait: "Un loup rôde.", phrase: "Je décroche l'affiche « Le loup ».", refus: null }], note: null };
+  it("se lit dans le tour où on l'a lue ; un contenu illisible n'en fait pas une", () => {
+    const lire = (guild_board: Json) => withTurnSummaries([row({ id: "a", seq: 1, payload: { intent: { text: "je lis le tableau" } } }), row({ id: "o", seq: 2, kind: "world_update", actor: "system", payload: { guild_board } })], null);
+    const items = lire(tableau);
+    expect(items.map((i) => i.kind)).toEqual(["player_action", "guild_board", "turn_summary"]);
+    expect(items[1]).toMatchObject(tableau);
+    // La carte suffit : la ligne du tour ne la répète pas.
+    expect(items[2]).toMatchObject({ changes: [] });
+    expect(lire({ lieu: 3 }).map((i) => i.kind)).not.toContain("guild_board");
   });
 });
 

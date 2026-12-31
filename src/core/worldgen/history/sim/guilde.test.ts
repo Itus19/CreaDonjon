@@ -8,7 +8,7 @@ import { societeDuResume } from "../present";
 import { zHistorySummary } from "../../../schemas/blocks/historySummary";
 import { corpsDuPresent } from "./corps";
 import type { BandeSim } from "./etat";
-import { guildeDeLAnnee, statutDansLEtat, stepGuilde } from "./guilde";
+import { guildeDeLAnnee, panneauCache, statutDansLEtat, stepGuilde } from "./guilde";
 import { idOf, type Cause, type SimEvent } from "./journal";
 import { diplomatieInitiale } from "./pactes";
 import { avancerDesAnnees, runSimulation } from "./pas";
@@ -113,6 +113,12 @@ describe("la guilde de plusieurs villes (V4-352, §11.2 et §11.3)", () => {
     expect(fermees.map((v) => v.event)).toMatchObject([{ reason: "banned" }, { reason: "banned" }]);
     for (const v of fermees) expect((v.cause as { because: string[] }).because).toHaveLength(1);
     expect(m.maison(m.villes[2])).toBeDefined();
+    // V4-355 : il en reste un panneau sous le manteau, là où elle avait sa maison, le temps de l'interdit.
+    expect(m.villes.map((i) => panneauCache(m.state, i, "banned"))).toEqual([true, true, false]);
+    expect(panneauCache(m.state, m.villes[0], "tolerated")).toBe(false);
+    m.state.societe!.villes[m.villes[0]]!.push([MAISON, 0.4, m.state.year, 3]);
+    expect(panneauCache(m.state, m.villes[0], "banned")).toBe(false);
+    m.state.societe!.villes[m.villes[0]] = [];
     expect(m.vus.at(-1)!.event).toMatchObject({ kind: "body_ended", reason: "charter_withdrawn" });
     expect(m.corps()).toEqual([]);
     expect(statutDansLEtat(m.state, m.monde, m.a, m.state.year)).toBe("banned");

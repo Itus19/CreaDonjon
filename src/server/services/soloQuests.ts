@@ -64,6 +64,7 @@ import { applyTrade, readInventorySnapshot } from "@/src/server/services/invento
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
 import { DEFAULT_NPC_WEALTH } from "@/src/server/services/npcSheet";
+import { lireLesReglagesDuMonde } from "@/src/server/services/reglagesDuMonde";
 import { getCurrentAttitude } from "@/src/server/services/psyche";
 
 type TypedClient = SupabaseClient<Database>;
@@ -349,10 +350,14 @@ async function issueAuComptoir(
   const reussie = p.to === "succeeded";
   const rendu = caution && reussie && (await echanger(supabase, p, { give: [], receive: enMonnaie(affiche.deposit_cp) })) === "fait" ? GUILDE_FR.cautionRendue(caution) : null;
   const { avant, apres } = suiteAuRegistre(p.events, p.playerEntityId, p);
+  const epreuve = apres.epreuveOuverte !== null && apres.epreuveOuverte !== avant.epreuveOuverte ? apres.epreuveOuverte : null;
+  // Les mots des rangs ne se lisent que le jour où l'un d'eux se dit.
+  const campagne = apres.rang > avant.rang || epreuve !== null ? await getCampaignById(supabase, p.campaignId) : null;
+  const rangs = campagne ? (await lireLesReglagesDuMonde(supabase, campagne.world_id))?.rangs : undefined;
   const textes = [
     ...(caution && !reussie ? [GUILDE_FR.cautionPerdue(caution)] : []),
-    ...(apres.rang > avant.rang ? [GUILDE_FR.monte(nomDuRang(RANGS[apres.rang]!.cle))] : []),
-    ...(apres.epreuveOuverte !== null && apres.epreuveOuverte !== avant.epreuveOuverte ? [GUILDE_FR.epreuve(nomDuRang(RANGS[apres.epreuveOuverte]!.cle))] : []),
+    ...(apres.rang > avant.rang ? [GUILDE_FR.monte(nomDuRang(RANGS[apres.rang]!.cle, rangs))] : []),
+    ...(epreuve !== null ? [GUILDE_FR.epreuve(nomDuRang(RANGS[epreuve]!.cle, rangs))] : []),
     ...(apres.aLEpreuve && !avant.aLEpreuve ? [GUILDE_FR.aLEpreuve] : []),
   ];
   return { rendu, suites: textes.map((texte) => dire({ sorte: "guilde", texte })) };

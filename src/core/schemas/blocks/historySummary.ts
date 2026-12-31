@@ -314,6 +314,8 @@ export const zHistoryPresent = z.object({
         zId,
         z.array(z.number().int().min(0).max(100)).length(CLASSES.length),
         z.array(z.tuple([z.number().int().min(0).max(CLES_D_INSTITUTIONS.length - 1), zAnnee, z.number().int().min(1).max(10), z.number().int().min(0).max(ORIGINES_D_INSTITUTION.length - 1), z.number().int().min(0).max(STATUTS_DE_GUILDE.length - 1).optional()])).max(INSTITUTIONS_MAX),
+        // V4-355 : la guilde y est interdite, et des affiches passent sous le manteau. Une affaire de l'ombre : `villeSansLEnvers`.
+        z.literal(1).optional(),
       ])
     )
     .max(5_000)

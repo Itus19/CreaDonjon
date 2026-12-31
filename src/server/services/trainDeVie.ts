@@ -1,4 +1,7 @@
 import "server-only";
+import { formeDeLaMaison } from "@/src/core/worldgen/guilde";
+import { SERVICES_SRD } from "@/src/core/rules/servicesSrd";
+import { droitsDuPersonnage, maisonDeLaVille } from "@/src/server/services/droitsDeGuilde";
 import { dire } from "@/src/server/services/recueilDesFaits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -19,6 +22,9 @@ import { applyTrade, readInventorySnapshot } from "@/src/server/services/invento
 
 type TypedClient = SupabaseClient<Database>;
 
+/** La moitié d'une journée de vie modeste : le gîte, sans le couvert (choix maison). */
+const LIT_A_LA_SALLE_CP = SERVICES_SRD.trainDeVieCp.modeste / 2;
+
 /**
  * V4-97 — Les comptes de la vie quotidienne, à chaque tour solo : le train
  * de vie (quand le réglage est allumé) et les gages des personnes engagées.
@@ -31,7 +37,8 @@ type TypedClient = SupabaseClient<Database>;
  * Coût (docs/QUOTAS.md) : rien les tours où aucun minuit ne passe, sauf une
  * nuit d'auberge achetée (la scène seule). Un minuit passé : le sac et le
  * système monétaire lus, les attitudes des personnes à gages s'il y en a, et
- * une révision du sac si quelque chose est payé.
+ * une révision du sac si quelque chose est payé. Dans une ville où la guilde
+ * tient une salle : la séance, le journal des quêtes et les réglages du monde.
  */
 export async function comptesDeLaVie(
   supabase: TypedClient,
@@ -44,6 +51,7 @@ export async function comptesDeLaVie(
     logementCp: number;
     entityId: string;
     campaignId: string;
+    worldId: string;
     callerId: string;
   }
 ): Promise<{ scene: SceneState; faits: string[] }> {
@@ -89,7 +97,11 @@ export async function comptesDeLaVie(
   const services = servicesDeLaScene(scene);
   const chezLui = logis && logis.cityId === cityId && logis.toit !== "street" && logis.toit !== "inn" ? logis.quartier : null;
   const tables = tablesDIci(services, chezLui);
-  const vie = etat && params.palier ? finirLesJoursDeVie({ etat, jour, palier: params.palier, bourseCp: bourseCp - gages.payeCp - (loyer?.payeCp ?? 0), giteCp: gitePaye(logis, { cityId, ville: services }), nourriCp: nourriSousCeToit(toitDIci(scene.maisons?.[params.entityId], cityId), tables), tables }) : null;
+  // V4-355 : au rang B, la salle de la guilde donne un lit ; il vaut ce que vaut le gîte d'une vie modeste.
+  const maison = maisonDeLaVille(settlement);
+  const aLaSalle = etat !== null && cityId !== null && settlement !== undefined && maison !== null && formeDeLaMaison(settlement, maison.force) === "hall" && (await droitsDuPersonnage(supabase, { ...params, pcEntityId: params.entityId, cityId, ville: settlement })).includes("hall_lodging");
+  const giteCp = Math.max(gitePaye(logis, { cityId, ville: services }), aLaSalle ? LIT_A_LA_SALLE_CP : 0);
+  const vie = etat && params.palier ? finirLesJoursDeVie({ etat, jour, palier: params.palier, bourseCp: bourseCp - gages.payeCp - (loyer?.payeCp ?? 0), giteCp, nourriCp: nourriSousCeToit(toitDIci(scene.maisons?.[params.entityId], cityId), tables), tables }) : null;
   const totalCp = gages.payeCp + (loyer?.payeCp ?? 0) + (vie?.payeCp ?? 0);
 
   if (totalCp > 0) {
