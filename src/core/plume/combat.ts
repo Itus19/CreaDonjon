@@ -1,7 +1,8 @@
 import { deriveSeed } from "../worldgen/seed";
 import { SeededRng } from "../dice/rng";
-import type { RecitPersonne, RegistreDuRecit, RichesseDeLaPlume } from "../campaigns/recit";
-import { accordableDe, pluriel, pronom, type Accordable } from "./accord";
+import type { CranDeViolence, RecitPersonne, RegistreDuRecit, RichesseDeLaPlume } from "../campaigns/recit";
+import { accoler, accordable, accordableDe, avecDe, pluriel, pronom, type Accordable } from "./accord";
+import { atteinteDite, CORPS_HUMAIN, plaieDite, zoneDuCoup, type CorpsTouche } from "./anatomie";
 import { conditionsVraies, estUneCondition, type EtatDuCombat, type Situation, type TypeDeDegats } from "./conditions";
 import { situationDuFait, type Circonstance, type FaitNarrable, type Ref } from "./fait";
 import { grammairesParPersonne } from "./gesteDuPersonnage";
@@ -25,8 +26,10 @@ export interface CombatADire {
   /** Ce qui distingue ce texte des autres : l'événement du tour. */
   tour: string;
   personne: RecitPersonne;
-  /** `table_settings.recit.violence_crue` : le sang ne se montre qu'à ce réglage. */
-  crue: boolean;
+  /** V4-390 : `cranDeViolence` du réglage « Récit ». Le sang et la plaie ne se montrent qu'au-dessus du cran sobre. */
+  violence: CranDeViolence;
+  /** V4-390 : ce que la fiche dit du corps de chacun, par l'identifiant de la personne ; absent, aucune zone ne se nomme. */
+  corps?: Readonly<Record<string, CorpsTouche>>;
   /** V4-308 — Le ton réglé pour la partie ; absent, les tournures ordinaires. */
   registre?: RegistreDuRecit;
   /** V4-316 : `breve`, une phrase de moins. */
@@ -51,6 +54,9 @@ interface Dire {
   cible?: Ref;
   arme?: string;
   nombre?: number;
+  /** V4-390 : « ouvre le ventre », ce que fait le coup ; « le ventre ouvert », ce qu'on en voit. */
+  atteinte?: string | null;
+  plaie?: string | null;
 }
 interface Element extends ElementDuRecit {
   /** Plusieurs phrases courtes d'un même fait : le coup, puis ce qu'il fait. */
@@ -62,7 +68,13 @@ const memeQue = (a: Ref | undefined, b: Ref | undefined): boolean => a !== undef
 const porte = (f: FaitNarrable) => f.issue === "reussite" || f.issue === "critique";
 const a = (f: FaitNarrable, c: Circonstance) => f.circonstances?.includes(c) === true;
 
-function situationDuCoup(f: FaitNarrable, part: Situation["part_pv"], crue: boolean): Situation {
+/** Ce que la fiche dit de ce corps ; du personnage, un corps humain ; de qui l'on ne sait rien, rien. */
+const INCONNU: CorpsTouche = { forme: "inconnue", saigne: false };
+const corpsDe = (c: Pick<CombatADire, "corps">, r: Ref | undefined): CorpsTouche => (r && c.corps?.[r.id]) ?? (r?.estLePersonnage ? CORPS_HUMAIN : INCONNU);
+const saigneDe = (c: Pick<CombatADire, "corps">, f: FaitNarrable): boolean => (a(f, "saigne") || corpsDe(c, f.cible).saigne) && (f.moyen?.cle === "slashing" || f.moyen?.cle === "piercing");
+const montre = (c: Pick<CombatADire, "violence">) => ({ crue: c.violence !== "modest", brut: c.violence === "raw" });
+
+function situationDuCoup(f: FaitNarrable, part: Situation["part_pv"], c: CombatADire): Situation {
   const lue = situationDuFait(f);
   const part_pv = lue.part_pv ?? part ?? null;
   const type = f.moyen?.cle;
@@ -78,7 +90,7 @@ function situationDuCoup(f: FaitNarrable, part: Situation["part_pv"], crue: bool
     benin: part_pv === "egratignure" || part_pv === "leger",
     tir: a(f, "tir"), sort: a(f, "sort"), pare: a(f, "pare"), deja_blesse: a(f, "deja_blesse"),
     bouclier: arrete && a(f, "bouclier"), armure: arrete && a(f, "armure"), abri: arrete && a(f, "abri"),
-    crue, sanglant: a(f, "saigne") && (type === "slashing" || type === "piercing"),
+    ...montre(c), sanglant: saigneDe(c, f),
   };
 }
 
@@ -98,6 +110,7 @@ function lireLesFaits(c: CombatADire): Element[] {
   };
   const pvDe = (cible: Ref | undefined) => c.faits.filter((x) => x.sorte === "pv" && memeQue(x.cible, cible) && (x.mesures?.degats ?? 0) > 0);
   const estTombe = (cible: Ref | undefined) => c.faits.some((x) => (a(x, "a_zero") || a(x, "mort")) && memeQue(x.cible, cible));
+  const plaieDe = (f: FaitNarrable | undefined, mortel: boolean) => (f ? plaieDite(f.moyen?.cle ?? "", zoneDuCoup(f, corpsDe(c, f.cible).forme, mortel), c.violence) : null);
   /** Le dernier coup porté à chacun : c'est lui qui le fait tomber. */
   const coups: { fait: FaitNarrable; id: string }[] = [];
   const touches: Ref[] = [];
@@ -122,8 +135,10 @@ function lireLesFaits(c: CombatADire): Element[] {
         // Les points de vie du même tour disent la gravité, quand un seul coup les explique.
         const pertes = pvDe(cible);
         const part = c.faits.filter((x) => x.sorte === "coup" && porte(x) && memeQue(x.cible, cible)).length === 1 ? situationDuFait({ mesures: { part_pv: pertes[0]?.mesures?.part_pv } }).part_pv : null;
-        const situation = situationDuCoup(f, part, c.crue);
-        const commun = { situation, qui, cible, ...(f.moyen && !situation.tir && !situation.sort ? { arme: f.moyen.nom } : {}) };
+        const situation = situationDuCoup(f, part, c);
+        // Qui tombe : c'est la chute qui dit où le coup a porté.
+        const atteinte = situation.grave && situation.touche && !estTombe(cible) ? atteinteDite(f.moyen?.cle ?? "", zoneDuCoup(f, corpsDe(c, cible).forme, false), c.violence) : null;
+        const commun = { situation, atteinte, qui, cible, ...(f.moyen && !situation.tir && !situation.sort ? { arme: f.moyen.nom } : {}) };
         const symbole = qui.estLePersonnage ? "pc_frappe" : pj ? "pc_recoit" : "coup";
         // Qui tombe n'accuse pas le coup : la chute le dit.
         const plaie = qui.estLePersonnage && situation.touche && situation.part_pv && !estTombe(cible);
@@ -151,7 +166,8 @@ function lireLesFaits(c: CombatADire): Element[] {
           if (tombes.some((t) => memeQue(t, cible))) break;
           tombes.push(cible);
           const cause = coups.findLast((x) => memeQue(x.fait.cible, cible)) ?? null;
-          poser(chute(f, cible, cause, { part_pv, crue: c.crue, sanglant: cause !== null && a(cause.fait, "saigne") && ["slashing", "piercing"].includes(cause.fait.moyen?.cle ?? "") }));
+          // Qui se relèvera peut-être (le personnage, les siens) n'a pas la gorge tranchée : la zone d'une blessure grave.
+          poser(chute(f, cible, cause, { part_pv, ...montre(c), sanglant: cause !== null && saigneDe(c, cause.fait) }, plaieDe(cause?.fait, !pj && !a(f, "allie"))));
         } else if (!pj && !c.faits.some((x) => ["coup", "sauvegarde_au_sort"].includes(x.sorte) && memeQue(x.cible, cible))) {
           poser({ sorte: "degats", poids: grave ? 4 : 1, espece: "portent", dires: [{ symbole: "subit", situation: { part_pv, grave, benin: part_pv !== null && !grave }, cible }] });
         }
@@ -160,7 +176,8 @@ function lireLesFaits(c: CombatADire): Element[] {
       case "etat": {
         if (!cible) break;
         if (a(f, "mort")) {
-          if (!tombes.some((t) => memeQue(t, cible) && !t.estLePersonnage)) poser({ sorte: "mort", poids: INDISPENSABLE, dires: [{ symbole: a(f, "allie") ? "allie_meurt" : "mort", situation: { crue: c.crue }, cible }] });
+          const fatal = coups.findLast((x) => memeQue(x.fait.cible, cible))?.fait;
+          if (!tombes.some((t) => memeQue(t, cible) && !t.estLePersonnage)) poser({ sorte: "mort", poids: INDISPENSABLE, dires: [{ symbole: a(f, "allie") ? "allie_meurt" : "mort", situation: { ...montre(c), sanglant: fatal !== undefined && saigneDe(c, fatal) }, plaie: plaieDe(fatal, true), cible }] });
           break;
         }
         // À terre, inconscient : pour qui vient de tomber, c'est dit.
@@ -205,7 +222,7 @@ function lireLesFaits(c: CombatADire): Element[] {
   return elements;
 }
 
-function chute(f: FaitNarrable, cible: Ref, cause: { id: string } | null, situation: Situation): Omit<Element, "id" | "ordre"> {
+function chute(f: FaitNarrable, cible: Ref, cause: { id: string } | null, situation: Situation, plaie: string | null): Omit<Element, "id" | "ordre"> {
   const pj = cible.estLePersonnage;
   const allie = a(f, "allie");
   return {
@@ -213,7 +230,7 @@ function chute(f: FaitNarrable, cible: Ref, cause: { id: string } | null, situat
     poids: pj || allie ? INDISPENSABLE : 8,
     ...(pj || allie ? {} : { espece: "tombent" }),
     ...(cause ? { lien: { vers: cause.id, sorte: "cause" as const } } : {}),
-    dires: [{ symbole: pj ? "pc_tombe" : allie ? "allie_tombe" : "abat", situation, cible }],
+    dires: [{ symbole: pj ? "pc_tombe" : allie ? "allie_tombe" : "abat", situation, plaie, cible }],
   };
 }
 
@@ -244,6 +261,13 @@ function nomDeLaCreature(r: Ref, dites: ReadonlyMap<string, string>): Accordable
   const numero = nom !== r.nom;
   const lui = dites.has(r.id) && [...dites].every(([id, b]) => id === r.id || b !== nom);
   return { texte: enPetit(nom), genre: t.genre, nombre: "s", article: numero && !lui ? "indefini" : "defini" };
+}
+
+/** « du loup », « d'un bandit », « de Bran » : à qui était ce corps (V4-390). */
+export function deQui(nom: string): string {
+  const t = tete(base(nom), CREATURES_DU_COMBAT);
+  const x: Accordable = t && !t.pluriel ? { texte: enPetit(base(nom)), genre: t.genre, nombre: "s", article: base(nom) !== nom ? "indefini" : "defini" } : accordable(base(nom));
+  return avecDe(x) ?? accoler("de ", base(nom));
 }
 
 // --- le texte ------------------------------------------------------------------------
@@ -286,11 +310,12 @@ export function direLeCombat(c: CombatADire): CombatDit | null {
     const demande: Demande<SymboleDuCombat> = {
       symbole: d.symbole,
       vraies: conditionsVraies({ ...d.situation, repris, registre: c.registre ?? null }),
-      cases: { ...(sujet ? { sujet } : {}), ...(d.nombre ? { nombre: NOMBRES[d.nombre] ?? String(d.nombre) } : {}) },
+      cases: { ...(sujet ? { sujet } : {}), ...(d.nombre ? { nombre: NOMBRES[d.nombre] ?? String(d.nombre) } : {}), ...(d.atteinte ? { atteinte: d.atteinte } : {}), ...(d.plaie ? { plaie: d.plaie } : {}) },
       noms,
       dejaDites,
       rng: new SeededRng(deriveSeed(c.graine, "combat", c.tour, rang, d.symbole)),
-      ...(repris && d.symbole === "abat" ? { garder: (t) => t.si.includes("repris") } : {}),
+      // Une plaie à dire se dit toujours : c'est elle qui sépare les crans.
+      ...(d.plaie || (repris && d.symbole === "abat") ? { garder: (t) => (!d.plaie || t.texte.includes("{plaie}")) && (d.symbole !== "abat" || !repris || t.si.includes("repris")) } : {}),
       convient: (texte) => sEnchaine(avant, texte, attendues),
       gene: (texte) => redites(ecrites, texte, attendues),
     };

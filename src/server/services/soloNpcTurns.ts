@@ -220,6 +220,7 @@ import { degatsDeChute } from "@/src/core/rules/survival";
 import { deDeBonusSigne, lancerUnDeDeBonus, rollDice } from "@/src/core/dice/roll";
 import { deNom } from "@/src/core/plume/accord";
 import { rangerLesFaits, type Circonstance, type FaitNarrable, type Issue } from "@/src/core/plume/fait";
+import { laisserLesCorps } from "@/src/server/services/corpsDuCombat";
 import { ceQuiArrete, partDesPv, refDeLigne, saigne, surLesLignes } from "@/src/server/services/faitsDuCombat";
 import { dire, faitsRecueillis, recueillir } from "@/src/server/services/recueilDesFaits";
 import { conduiteDuTour, faitDeConduite, pointDErrance } from "@/src/core/rules/conduite";
@@ -8155,6 +8156,17 @@ async function jouerTourDesPnjSansSelles(
     } catch (e) {
       // Le combat est déjà clos : la réserve et la carcasse sont perdues, le tour continue.
       console.error("Bêtes tuées non comptées", e);
+    }
+  }
+  // V4-390 : les corps et les blessures graves, pour les décrire quand on les revoit. Une bête chassée laisse une carcasse,
+  // une créature convoquée ou un familier disparaît.
+  if (fini) {
+    try {
+      const sauf = new Set([...(scene.betes?.creatures ?? []).map((b) => b.entityId), ...maitreDuFamilier.keys(), ...(convoquesAvant ?? []).flatMap((c) => [c.participantId, ...lignes.flatMap((l) => (l.id === c.participantId && l.entity_id ? [l.entity_id] : []))])]);
+      await laisserLesCorps(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: pj.entity_id, lignes, pv, faits: [...(params.aRaconter ?? []), ...faitsRecueillis()], sauf, mortDit: (l) => etatsActuels(l).includes("dead") });
+    } catch (e) {
+      // Le combat est déjà clos : la scène ne gardera pas ses corps, le tour continue.
+      console.error("Corps du combat non retenus", combat.id, e);
     }
   }
   // V4-93 : le combat fini, la moitié des munitions tirées revient au sac (une minute à les ramasser).

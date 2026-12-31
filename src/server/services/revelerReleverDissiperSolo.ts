@@ -271,12 +271,12 @@ async function hpMaxDeLaFiche(supabase: TypedClient, entityId: string, campaignI
   return f?.success ? f.data.hp.value : null;
 }
 
-/** Le solo (V4-112) : les phrases seules. */
+/** Le solo (V4-112) : les phrases, et si la personne revit. */
 export async function releverSolo(
   supabase: TypedClient,
   p: { campaignId: string; spellKey: string; spellLabel: string; casterId: string; targetId: string; targetLabel: string; resolu: Extract<ResolvedEffect, { action: "raise_dead" }> }
-): Promise<string[]> {
-  return (await releverUnMort(supabase, p)).facts;
+): Promise<{ facts: string[]; ok: boolean }> {
+  return releverUnMort(supabase, p);
 }
 
 // --- C20, mettre fin à un effet qui dure ---------------------------------------

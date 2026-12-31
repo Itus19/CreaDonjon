@@ -1347,7 +1347,12 @@ export async function castSoloSpell(
     facts.push(`${who} lance ${spell.label}${visee ? ` sur ${visee.label}` : ""}.`);
     const label = visee?.label ?? who;
     for (const e of cast.jeu?.effects ?? []) {
-      if (e.action === "raise_dead") facts.push(...(await releverSolo(supabase, { campaignId: params.campaignId, spellKey: spell.key, casterId: ctx.entityId, spellLabel: spell.label, targetId: cibleId, targetLabel: label, resolu: e })));
+      if (e.action === "raise_dead") {
+        const releve = await releverSolo(supabase, { campaignId: params.campaignId, spellKey: spell.key, casterId: ctx.entityId, spellLabel: spell.label, targetId: cibleId, targetLabel: label, resolu: e });
+        facts.push(...releve.facts);
+        // V4-390 : la scène n'a plus son corps à décrire ; la boucle l'écrit avec le reste du tour.
+        if (releve.ok) detail.releve = cibleId.replace(/^(?:entity|participant):/, "");
+      }
       if (e.action === "end_effect") {
         facts.push(
           ...(await finDEffetsSolo(supabase, { campaignId: params.campaignId, rulesetId: ctx.rulesetId, callerId: params.callerId, casterEntityId: ctx.entityId, spellLabel: spell.label, targetId: visee ? cibleId : null, targetLabel: label, text: params.text ?? "", resolu: e, rng: serverRng, ...(cast.spellRecall?.gratuit ? {} : emplacementGardePour(ctx, spell.key, slotLevel)) })),

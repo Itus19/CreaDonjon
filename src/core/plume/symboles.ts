@@ -55,9 +55,11 @@ const SCENE = {
   "vue.distinction": ["nom"],
   "vue.lieu": [],
   "vue.grandeur": [],
-  "revoir.blesse": ["nom"],
+  "revoir.blesse": ["nom", "plaie"],
   "revoir.porte": ["nom", "porte"],
   "revoir.saison": [],
+  // Un corps que l'on trouve (V4-390) : « de_qui », déjà accordé, « du loup ».
+  "vue.corps": ["de_qui", "plaie"],
   // Ce que dit la table voisine (V4-321), entre guillemets.
   entendu: ["nom", "dit"],
   // Le récit se souvient, et les premières fois (V4-311).
@@ -98,23 +100,24 @@ export type Symbole = keyof typeof SYMBOLES;
  * « @qui » frappe, « @cible » reçoit ; « @arme » manque quand le lexique ne connaît pas l'arme.
  */
 /** « @cible » y est le personnage, à la personne du récit : « te laisse », « lui laisse » (V4-386). */
-const COUP_RECU = ["sujet", "@qui", "@cible", "@arme"];
+const COUP_RECU = ["sujet", "@qui", "@cible", "@arme", "atteinte"];
 export const SYMBOLES_DU_COMBAT = {
   pc_frappe: ["sujet", "@cible", "@arme"],
-  pc_plaie: ["@cible", "@arme"],
+  pc_plaie: ["@cible", "@arme", "atteinte"],
   pc_recoit: COUP_RECU,
   pc_garde: COUP_RECU,
-  coup: ["@qui", "@cible", "@arme"],
+  coup: ["@qui", "@cible", "@arme", "atteinte"],
   coup_garde: ["@qui", "@cible", "@arme"],
   /** Ce que fait le coup, sans son sujet, mais complet : « lui laisse une blessure profonde ». */
-  blesse: ["@cible"],
+  // `atteinte` (V4-390) : ce que fait le coup là où il porte, « ouvre le ventre » ; `plaie` : ce qu'on en voit, « le ventre ouvert ».
+  blesse: ["@cible", "atteinte"],
   /** Ce que fait celui qui le prend, sans son sujet : « accuse le coup ». */
   encaisse: ["@cible"],
-  abat: ["@cible"],
-  allie_tombe: ["@cible"],
-  pc_tombe: ["sujet"],
-  mort: ["@cible"],
-  allie_meurt: ["@cible"],
+  abat: ["@cible", "plaie"],
+  allie_tombe: ["@cible", "plaie"],
+  pc_tombe: ["sujet", "plaie"],
+  mort: ["@cible", "plaie"],
+  allie_meurt: ["@cible", "plaie"],
   fuite: ["@qui"],
   fuite_retenue: ["@qui"],
   reddition: ["@qui"],
@@ -124,8 +127,8 @@ export const SYMBOLES_DU_COMBAT = {
   pc_approche: ["sujet", "@qui"],
   etat: ["@cible"],
   pc_etat: ["sujet"],
-  resiste: ["@cible"],
-  pc_resiste: ["sujet", "@cible"],
+  resiste: ["@cible", "atteinte"],
+  pc_resiste: ["sujet", "@cible", "atteinte"],
   subit: ["@cible"],
   soin: ["@qui", "@cible"],
   pc_soin: ["sujet", "@qui"],

@@ -124,6 +124,7 @@ import { ANIMATION_DES_MORTS, animerDesMortsSolo, echeancesDesMortsAnimes } from
 import { compagnonDuTour } from "@/src/server/services/soloCompagnon";
 import { withoutRefresh } from "@/src/core/rules/choiceRefresh";
 import { chargeEnRoute } from "@/src/server/services/comptoir";
+import { sansLeCorpsDe } from "@/src/core/plume/anatomie";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { convalescenceFaite, minuteDeJeu, MINUTES_PAR_JOUR } from "@/src/core/rules/afflictions";
 import { prendreUneSubstanceSolo, soignerSesSevrages } from "@/src/server/services/substances";
@@ -2052,6 +2053,7 @@ async function appliquerLeTour(
       // Le tour passe d'abord : la rencontre se notera au suivant.
       console.error("Vies des gens non suivies", e);
     }
+    if (record.detail.releve) scene = { ...scene, blessures: sansLeCorpsDe(scene.blessures, record.detail.releve) };
     await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });
     // V4-196 — une mimique touchée se révèle : elle prend corps, ouvre le combat et tient le personnage Agrippé.
     if (mimiqueTouchee) {

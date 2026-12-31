@@ -6,7 +6,7 @@ Thème : [17-le-butin-assemble](00-contexte.md) · Index : [BACKLOG_V4.md](../..
 
 **À faire.**
 - Enchanter : composer le sort, durée permanente (poids + 6 points), sous le plafond de la plus faible compétence engagée ; au-delà, un rituel de plusieurs jours. Un échec pose un défaut (le contrecoup).
-- Sertir (Joaillerie) : une gemme porte une propriété et se pose dans un chaton. Défaire : retirer une propriété ou un défaut. Étudier : apprendre la recette du sort que l'objet porte.
+- Enchanter une gemme (les gemmes elles-mêmes, leur taille, leur commerce et le sertissage sont dans V4-430). Défaire : retirer une propriété ou un défaut. Étudier : apprendre la recette du sort que l'objet porte.
 - Les PNJ enchantent par la même règle : c'est ce qui borne le niveau de magie tiré par la provenance.
 - Lire d'abord `specs/butin-procedural.md` (les sections citées) et l'ADR 0218.
 

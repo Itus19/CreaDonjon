@@ -55,6 +55,7 @@ import {
   type ConnaisseurConnu, type EstimationTentee, type Marchandage, type VentesRecentes,
   CONTACTS_CONNUS_MAX, zContactDuMilieu, zRechercheDuMarcheNoir, type ContactDuMilieu, type RechercheDuMarcheNoir,
 } from "../economie/memoire";
+import { BLESSURES_MAX, zBlessureLaissee, type BlessureLaissee } from "../plume/anatomie";
 import { CARCASSES_MAX, FOSSILES_SUIVIS_MAX, PIEDS_SUIVIS_MAX, PRELEVEMENTS_SUIVIS_MAX, zBetesDeLaScene, zCarcasse, zFossilesConnus, zPiedPris, type BetesDeLaScene, type Carcasse, type FossilesConnus, type PiedPris, zPrelevementGarde, type PrelevementGarde } from "../nature/memoire";
 import { zVisiteDeVille, VISITES_GARDEES, type VisiteDeVille } from "../worldgen/history/visiteDeVille";
 import { CERCLES_CONNUS_MAX, compterLeTempsEnVille, VILLES_SUIVIES, type CercleConnu, type TempsEnVille } from "./voyageLointain";
@@ -277,6 +278,8 @@ export interface SceneState {
   marcheNoirCherche?: RechercheDuMarcheNoir;
   /** V4-78 : les bêtes de la rencontre en cours (route, nuit, traque) ; à la fin du combat, les mortes pèsent sur la réserve et laissent une carcasse. */
   betes?: BetesDeLaScene;
+  /** V4-390 : les corps et les blessures graves que les combats ont laissés, pour les décrire quand on les revoit. */
+  blessures?: BlessureLaissee[];
   /** V4-78 : les carcasses à dépecer, là où elles sont tombées, tant que la viande est fraîche. */
   carcasses?: Carcasse[];
   /** V4-77 : le pays où chaque personnage a commencé ; il en reconnaît les plantes communes. Facultatif, sans changer `__v`. */
@@ -827,6 +830,7 @@ export const zSceneState = z.object({
   contactsDuMilieu: z.array(zContactDuMilieu).max(CONTACTS_CONNUS_MAX).optional(),
   marcheNoirCherche: zRechercheDuMarcheNoir.optional(),
   betes: zBetesDeLaScene.optional(),
+  blessures: z.array(zBlessureLaissee).max(BLESSURES_MAX).optional(),
   carcasses: z.array(zCarcasse).max(CARCASSES_MAX).optional(),
   terroir: z.record(z.string().min(1), z.enum(BIOMES)).optional(),
   room: z

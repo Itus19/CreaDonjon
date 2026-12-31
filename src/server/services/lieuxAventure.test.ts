@@ -51,7 +51,7 @@ vi.mock("@/src/server/repos/worldExport", () => ({
     for (const i of items) base.blocs.push({ id: `b-${base.blocs.length}`, entity_id: i.entityId, block_type: i.blockType, version: 1, display: {}, visibility_level: i.visibilityLevel, visibility_scope_id: null, display_order: i.displayOrder, data: i.data });
   },
 }));
-vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => base.scene }));
+vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => base.scene, putSceneState: async (_s: unknown, p: { state: SceneState }) => void (base.scene = p.state) }));
 vi.mock("@/src/server/repos/entityFacetDiscoveries", () => ({ listFacetDiscoveries: async (_s: unknown, p: { entityIds: string[] }) => new Map([[p.entityIds[0]!, base.facettes]]) }));
 vi.mock("@/src/server/services/blocks", () => ({
   updateBlockContent: async (_s: unknown, p: { id: string; data: GeneratedWorldBlockData; expectedVersion: number }) => {
@@ -204,6 +204,10 @@ describe("y entrer et y prendre (V4-43)", () => {
       expect((await entrer(`lieu-${k}`)).creatures).toEqual([]);
     }
     expect(base.surgies).toHaveLength(combats);
+    // V4-390 : quelques lieux tenus gardent un mort, chacun le sien.
+    const morts = base.scene!.blessures ?? [];
+    expect(morts.length).toBeGreaterThan(0);
+    expect(morts.every((b) => b.mort && b.nom === undefined)).toBe(true);
   });
 
   it("une page ordinaire ne lit pas la carte et ne change pas", async () => {

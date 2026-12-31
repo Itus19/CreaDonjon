@@ -163,6 +163,14 @@ export async function listCombatParticipants(supabase: TypedClient, combatId: st
   return data;
 }
 
+/** V4-390 — Ces lignes-là, sans savoir de quel combat : la plume les connaît par leurs faits. */
+export async function listCombatParticipantsByIds(supabase: TypedClient, ids: readonly string[]): Promise<CombatParticipantRow[]> {
+  if (ids.length === 0) return [];
+  const { data, error } = await supabase.from("combat_participants").select(PARTICIPANT_COLUMNS).in("id", [...ids]);
+  if (error) throw new Error(error.message);
+  return data;
+}
+
 /**
  * V3.2-60 — La dernière ligne de combat de chaque entité dans une partie
  * (PV et conditions), pour l'état visible d'un présent. Une requête,

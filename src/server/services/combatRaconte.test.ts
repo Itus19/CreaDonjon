@@ -4,8 +4,9 @@ import { ref, rangerLesFaits, fait, type FaitNarrable } from "@/src/core/plume/f
 vi.mock("server-only", () => ({}));
 let journal: { id: string; seq: number; kind: string; actor: string; payload: unknown }[] = [];
 let panne = false;
+let violence: Record<string, unknown> = {};
 vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: async () => "sess" }));
-vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignTableSettingsRaw: async () => ({ world_seed: 7, recit: { personne: "vous", registre_plume: "sobre" } }) }));
+vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignTableSettingsRaw: async () => ({ world_seed: 7, recit: { personne: "vous", registre_plume: "sobre", ...violence } }) }));
 vi.mock("@/src/server/repos/sessions", () => ({
   nextEventSeq: async () => journal.length + 1,
   listRecentEventsByKinds: async () => {
@@ -14,6 +15,10 @@ vi.mock("@/src/server/repos/sessions", () => ({
   },
   insertSessionEvent: async (_s: unknown, e: { seq: number; kind: string; actor: string; payload: unknown }) => void journal.push({ id: `e${e.seq}`, ...e }),
 }));
+const lignesLues = vi.fn(async () => [{ id: "l", entity_id: null, rule_key: "wolf", label: "Loup", form: null }]);
+vi.mock("@/src/server/repos/combats", () => ({ listCombatParticipantsByIds: () => lignesLues() }));
+vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypesForEntities: async () => [] }));
+vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => null, putSceneState: async () => {} }));
 import { raconterLeCombat } from "./combatRaconte";
 
 const AUBE = ref("participant:pj", "Aube", { estLePersonnage: true });
@@ -29,6 +34,8 @@ const raconter = () => raconterLeCombat({} as never, { campaignId: "c" });
 beforeEach(() => {
   journal = [];
   panne = false;
+  violence = {};
+  lignesLues.mockClear();
 });
 
 describe("raconterLeCombat (V4-313)", () => {
@@ -40,6 +47,27 @@ describe("raconterLeCombat (V4-313)", () => {
     expect(dits()[0]!.combat_de).toBe("e1");
     expect(dits()[0]!.texte).toMatch(/vous|votre/i);
     expect(dits()[0]!.texte).not.toMatch(/\d|[{}[\]]/);
+  });
+
+  it("au cran cru, un coup qui abat se dit là où il porte ; les fiches ne se lisent que là (V4-390)", async () => {
+    const abat = { issue: "reussite" as const, mesures: { total: 19, dd: 13, degats: 12, part_pv: 0.9 } };
+    const jouer = async (plus: Partial<FaitNarrable>) => {
+      journal = [];
+      const types: FaitNarrable[] = [];
+      const ligne = fait(types, { sorte: "coup", acteur: AUBE, cible: LOUP, moyen: { cle: "slashing", nom: "Hache" }, texte: "Aube touche.", issue: "echec", ...plus });
+      const chute = "Loup : 0 PV.";
+      if (plus.issue) fait(types, { sorte: "pv", cible: LOUP, mesures: { degats: 12, part_pv: 0.9 }, circonstances: ["a_zero"], texte: chute });
+      journal.push({ id: "e1", seq: 1, kind: "roll", actor: "player", payload: { facts: [ligne, chute], types: rangerLesFaits(types, [ligne, chute]) } });
+      await raconter();
+      return dits()[0]!.texte;
+    };
+    expect(await jouer(abat)).not.toMatch(/gorge|ventre/);
+    expect(lignesLues).not.toHaveBeenCalled();
+    violence = { violence_crue: true, ton_violence: "raw" };
+    expect(await jouer(abat)).toMatch(/gorge|ventre/);
+    expect(lignesLues).toHaveBeenCalledTimes(1);
+    await jouer({});
+    expect(lignesLues).toHaveBeenCalledTimes(1);
   });
 
   it("un tour repris ne redit rien : seule la suite se raconte, sous le même geste", async () => {
