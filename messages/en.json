@@ -2716,6 +2716,7 @@
       "voletAria": "Consultation panel",
       "combat": "Combat",
       "combatEnCours": "Combat under way",
+      "charges": "My holdings",
       "reputation": "Your reputation"
     },
     "rappel": {
@@ -2768,19 +2769,99 @@
       "gestes": { "undress": "Undress", "lighten": "Dress lightly", "dress": "Get dressed", "cover_head": "Cover your head", "veil": "Veil yourself", "bare_head": "Bare your head", "sheathe": "Put weapons away", "arm": "Take weapons back", "ask": "Ask about customs", "accept_rite": "Accept", "decline_rite": "Decline" }
     },
     "biens": {
-      "titre": "What you own",
+      "titre": "For sale here",
       "gestes": { "acheter": "Buy", "vendre": "Sell", "louer": "Rent out", "reprendre": "Take back", "monter": "Raise the rent", "baisser": "Lower the rent", "usuel": "Usual rent", "soigner": "Better upkeep", "negliger": "Stop upkeep", "forgive": "Forgive the debt", "seize": "Seize the furniture", "evict": "Evict", "agrandir": "Add animals", "mesure": "Follow the pasture", "petits": "Keep the young", "ceder": "Sell the young", "berger": "Hire a shepherd" }
     },
     "confies": {
-      "titre": "What you entrust",
       "gestes": { "confier": "Entrust", "retirer": "Take back", "verifier": "Check the books", "expertiser": "Pay for a second look", "reclamer": "Claim what is missing", "plaider": "Go to court", "tenir": "Order: hold", "etendre": "Order: grow", "epargner": "Order: save" }
     },
+    "charges": {
+      "titre": "My holdings",
+      "chargement": "Reading the books…",
+      "erreur": "Your holdings could not be read. Reopen the panel to try again.",
+      "vide": "You no longer hold anything.",
+      "ouvrir": "Open: {nom}, {ville}",
+      "retour": "My holdings",
+      "confieA": "Entrusted to {nom}, with orders {consigne}",
+      "parToi": "You look after it",
+      "parPersonne": "No one looks after it",
+      "signe": "needs you",
+      "solde": "{perte, select, true {−} other {+}} {montant} a season",
+      "membres": "{n, plural, one {# member} other {# members}}",
+      "compte": "This season, if nothing happens",
+      "entre": "Coming in",
+      "sort": "Going out",
+      "total": "Left over",
+      "rienNEntre": "Nothing comes in",
+      "rienNeSort": "Nothing goes out",
+      "loin": "You are not in {ville}: its books are read and its decisions made on the spot.",
+      "sansCompte": "Its books cannot be read for now.",
+      "du": "You still owe {montant}.",
+      "coffre": "The chest holds {montant}.",
+      "decisions": "Your decisions",
+      "confier": "Who looks after it",
+      "consigne": {
+        "hold": "to hold steady",
+        "grow": "to grow",
+        "save": "to save"
+      },
+      "caisse": {
+        "purse": "It goes to your purse.",
+        "coffer": "It goes to the common chest, not your purse.",
+        "treasury": "It goes to the treasury, not your purse."
+      },
+      "genre": {
+        "property": "property",
+        "trade": "trade",
+        "people": "people",
+        "company": "company",
+        "body": "guild or order",
+        "office": "public office",
+        "house": "household"
+      },
+      "aVoir": {
+        "taken": "Someone has taken it over.",
+        "missing": "Money is missing from the books.",
+        "due": "Costs are still to be paid.",
+        "rent_due": "The rent has not come in.",
+        "squatters": "People have moved in.",
+        "claims": "Someone is asking you for something.",
+        "anger": "Anger is rising against one of your decisions."
+      },
+      "lignes": {
+        "rent": "Rents",
+        "yield": "Yield",
+        "sales": "Sales",
+        "work": "Work sold",
+        "dues": "Dues",
+        "wage": "Your wages",
+        "tax_taken": "Tax raised",
+        "upkeep": "Upkeep",
+        "supplies": "Materials and tools",
+        "wages_paid": "Wages paid",
+        "shares_paid": "Shares paid",
+        "relief": "Relief to members",
+        "due_above": "Owed above",
+        "guard": "Guard",
+        "spending": "Public spending",
+        "gifts": "Gifts",
+        "tax": "Tax",
+        "loss": "Losses",
+        "beasts": "Beasts sold",
+        "milk": "Milk",
+        "wool": "Wool",
+        "eggs": "Eggs",
+        "grazing": "Grazing",
+        "fodder": "Fodder",
+        "managed": "Share of whoever runs it"
+      }
+    },
     "gouverne": {
-      "titre": "What you govern",
-      "gestes": { "briguer_council": "The council", "briguer_judge": "Judge", "briguer_guard": "The guard", "briguer_collector": "Taxes", "briguer_fief": "A fief", "briguer_state": "The throne", "usurper": "Seize the throne", "parler": "Speak to the crowd", "offrir": "Buy a round", "promettre": "Promise it", "appui": "Ask for their support", "prendre": "Pass this law", "lever": "Lift this law", "ceder": "Give in", "acheter": "Buy off the leaders", "reprimer": "Send the guard", "quitter": "Leave office", "hand_fair": "Fair", "hand_lenient": "Lenient", "hand_harsh": "Harsh", "favours_refused": "Refuse", "favours_taken": "Accept", "local_tax_usual": "Usual", "local_tax_low": "Low", "local_tax_high": "Heavy", "labour_due_usual": "Usual", "labour_due_none": "None", "labour_due_heavy": "Heavy", "guard_usual": "Usual", "guard_few": "Few", "guard_many": "Many", "tax_usual": "Usual", "tax_low": "Low", "tax_high": "Heavy", "spending_usual": "Usual", "spending_spare": "Tight", "spending_generous": "Generous" }
+      "titre": "Offices here",
+      "gestes": { "briguer_council": "The council", "briguer_judge": "Judge", "briguer_guard": "The guard", "briguer_collector": "Taxes", "briguer_fief": "A fief", "briguer_state": "The throne", "usurper": "Seize the throne", "parler": "Speak to the crowd", "offrir": "Buy a round", "promettre": "Promise it", "appui": "Ask for their support", "prendre": "Pass this law", "lever": "Lift this law", "ceder": "Give in", "acheter": "Buy off the leaders", "reprimer": "Send the guard", "quitter": "Leave office", "hand_fair": "Fair", "hand_lenient": "Lenient", "hand_harsh": "Harsh", "favours_refused": "Refuse", "favours_taken": "Accept", "local_tax_usual": "Usual", "local_tax_low": "Low", "local_tax_high": "Heavy", "labour_due_usual": "Usual", "labour_due_none": "None", "labour_due_heavy": "Heavy", "guard_usual": "Usual", "guard_few": "Few", "guard_many": "Many", "tax_usual": "Usual", "tax_low": "Low", "tax_high": "Heavy", "spending_usual": "Usual", "spending_spare": "Tight", "spending_generous": "Generous", "contracts_usual": "As usual", "contracts_safe": "Safe", "contracts_bold": "Risky", "split_equal": "Equal shares", "split_leader_double": "Double share for you", "split_wages": "Wages", "split_common_chest": "Common chest", "admission_usual": "As usual", "admission_open": "Open", "admission_closed": "Closed", "dues_usual": "As usual", "dues_low": "Low", "dues_high": "High" }
     },
     "gens": {
-      "titre": "Your people",
+      "titre": "Hiring",
       "gestes": { "embaucher": "Hire", "renvoyer": "Dismiss", "accorder": "Grant", "augmenter": "Pay more", "baisser": "Pay less", "menager": "Go easy", "presser": "Push harder" }
     },
     "credit": {
@@ -2995,14 +3076,58 @@
       "rienDeConnu": "Nothing known on the map yet",
       "rienDeConnuDetail": "The map unfolds as towns are discovered.",
       "legende": "What your character knows of the world: discovered towns and the land around them.",
-      "selecteur": "Choose the view",
-      "ville": "Town",
-      "monde": "World",
       "planTitre": "Plan of {nom}",
       "ici": "here",
       "echelle": "100 m",
       "aucunLieu": "You don't know any place in this town yet.",
-      "legendeVille": "What your character knows of the town: the wall, the square, the places discovered, the streets in front of them and the streets walked. Your current street is highlighted."
+      "legendeVille": "What your character knows of the town: the wall, the square, the places discovered, the streets in front of them and the streets walked. Your current street is highlighted.",
+      "fil": "Where the map is looking",
+      "ouJeSuis": "Where I am",
+      "alentours": "Surroundings",
+      "sansCarteDetail": "This game's world has no map, and your character is not in a place yet.",
+      "paliersVide": "Nothing to show here",
+      "piece": {
+        "piece": "The room",
+        "principale": "Main space",
+        "rue": "In the street",
+        "route": "On the road"
+      },
+      "lieu": {
+        "pieces": "Known rooms: {nom}",
+        "aucunePiece": "You don't know any room of this place yet.",
+        "phrase": "I go here: {nom}.",
+        "legende": "The rooms your character knows. Touch the one you want to go to: the sentence is written, it is yours to play.",
+        "legendeAilleurs": "The rooms your character knows in this place."
+      },
+      "contree": {
+        "titre": "Countryside: {nom}",
+        "ouvrir": "Open {nom}",
+        "ici": "Your character is here",
+        "echelle": "10 km",
+        "rienDeConnu": "Your character has not walked any of this land yet.",
+        "legende": "What your character knows of the land, within 3 km of the paths walked. One square is one kilometre; hover a dot to read its name. Touch a discovered town or village to open it.",
+        "habitat": {
+          "village": "{nom}, village ({metier})",
+          "hameau": "{nom}, hamlet ({metier})"
+        },
+        "metier": {
+          "labour": "farming",
+          "elevage": "herding",
+          "peche": "fishing",
+          "mine": "mining",
+          "bois": "logging",
+          "carriere": "quarrying"
+        },
+        "lieu": "{nom} ({genre})",
+        "genre": {
+          "relais": "coaching inn",
+          "aventure": "adventure site",
+          "camp": "camp",
+          "source": "source of magic",
+          "terre_perdue": "lost land",
+          "lieu": "place"
+        }
+      }
     },
     "plan": {
       "titre": "Room plan",
@@ -3035,7 +3160,6 @@
       "regles": "Rules",
       "changements": "Changes",
       "carte": "Map",
-      "plan": "Room plan",
       "notes": "Notes",
       "combat": "Combat",
       "reputation": "Your reputation"

@@ -32,7 +32,7 @@ export function useEmplacementRailJeu(): HTMLElement | null {
   return useContext(EmplacementRailJeu);
 }
 
-const ENTREES: OngletMonde[] = ["quetes", "changements", "wiki", "plan", "carte", "regles"];
+const ENTREES: OngletMonde[] = ["quetes", "changements", "wiki", "carte", "regles"];
 
 function IconeTrait({ children }: { children: ReactNode }) {
   return (
@@ -49,11 +49,13 @@ function IconeTrait({ children }: { children: ReactNode }) {
 function ContenuRailJeu({
   present,
   sketches,
+  charges,
   voletOuvert,
   basculerVolet,
 }: {
   present: SceneView["present"];
   sketches: SceneView["sketches"];
+  charges: boolean;
   voletOuvert: boolean;
   basculerVolet: (onglet: OngletMonde) => void;
 }) {
@@ -106,6 +108,15 @@ function ContenuRailJeu({
           actif={voletOuvert && ongletMonde === "reputation"}
           onClick={() => basculerVolet("reputation")}
         />
+        {/* V4-299 : rien tant qu'il ne tient rien. */}
+        {charges && (
+          <RailRow
+            icone={<IconeTrait>{ICONES_MONDE.charges}</IconeTrait>}
+            libelle={t("railJeu.charges")}
+            actif={voletOuvert && ongletMonde === "charges"}
+            onClick={() => basculerVolet("charges")}
+          />
+        )}
       </div>
 
       {visibles.length > 0 && (
@@ -162,6 +173,7 @@ export default function RailJeu(props: {
   emplacement: HTMLElement;
   present: SceneView["present"];
   sketches: SceneView["sketches"];
+  charges: boolean;
   voletOuvert: boolean;
   basculerVolet: (onglet: OngletMonde) => void;
 }) {

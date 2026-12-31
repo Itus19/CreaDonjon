@@ -30,6 +30,8 @@ export interface VilleDesFonctions {
   guerre: boolean;
   famine: boolean;
   epidemie: boolean;
+  /** V4-299 — une saison où rien n'arrive : le compte attendu, jamais une ville vraie. */
+  calme?: true;
 }
 
 const LUES = new WeakMap<object, VilleDesFonctions>();

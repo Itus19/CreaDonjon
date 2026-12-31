@@ -1,9 +1,14 @@
+"use client";
+
+import { useMolettePalier } from "@/components/carte/useMolettePalier";
 import type { VueDeVille } from "@/src/core/worldgen/ville/vueDeVille";
 import type { PlanPoint } from "@/src/core/worldgen/ville/planDeVille";
 
 /**
  * V3.2-132 — le plan de la ville, dessiné en SVG selon l'ADR 0133.
  * V3.2-163 : le tronçon (ou la place) où se tient le personnage est à l'accent.
+ * V5-12 : le lieu où l'on est et la rue où l'on se tient s'ouvrent (au toucher, à la
+ * molette), comme chaque lieu connu ; la molette arrière remonte à la contrée.
  * Composant pur : il reçoit une `VueDeVille` déjà filtrée par le serveur
  * (brouillard de guerre, ADR 0117) et ne dessine que ce qu'on lui envoie.
  * Coordonnées en mètres, centrées sur la ville ; couleurs = jetons de la charte.
@@ -23,10 +28,30 @@ const centre = (l: readonly PlanPoint[]): PlanPoint => ({
   y: l.reduce((s, p) => s + p.y, 0) / l.length,
 });
 
-export default function PlanDeVille({ nom, view, libelles }: { nom: string; view: VueDeVille; libelles: LibellesPlanDeVille }) {
+export default function PlanDeVille({ nom, view, libelles, onOuvrir, onIci, onRemonter }: { nom: string; view: VueDeVille; libelles: LibellesPlanDeVille; onOuvrir: (placeId: string, nom: string) => void; onIci: () => void; onRemonter: () => void }) {
   const demi = view.radius * 1.15;
   const u = view.radius / 100; // unité de dessin : l'épaisseur des traits suit la taille de la ville
   const police = Math.max(u * 3.2, 4);
+
+  const ouvrir = (id: string) => {
+    const b = view.buildings.find((x) => x.placeId === id);
+    if (id === "ici" || b?.here) onIci();
+    else if (b) onOuvrir(id, b.name);
+  };
+  const boite = useMolettePalier<SVGSVGElement>({ onDescendre: ouvrir, onRemonter });
+  const touche = (id: string, libelle: string) => ({
+    "data-ouvre": id,
+    role: "button",
+    tabIndex: 0,
+    "aria-label": libelle,
+    onClick: () => ouvrir(id),
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      ouvrir(id);
+    },
+  });
+  const OUVRABLE = "cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent";
 
   const enceinte = (w: NonNullable<VueDeVille["wall"]>, cle: string) => (
     <g key={cle}>
@@ -46,7 +71,7 @@ export default function PlanDeVille({ nom, view, libelles }: { nom: string; view
 
   return (
     <figure className="flex flex-col gap-2">
-      <svg viewBox={`${-demi} ${-demi} ${demi * 2} ${demi * 2}`} width="100%" role="img" aria-label={libelles.titre} className="rounded-lg border border-edge bg-panel-sunken">
+      <svg ref={boite} viewBox={`${-demi} ${-demi} ${demi * 2} ${demi * 2}`} width="100%" role="group" aria-label={libelles.titre} className="rounded-lg border border-edge bg-panel-sunken">
         {view.water.map((w, i) => (
           <polygon key={`e${i}`} points={pts(w)} className="fill-ink-muted/25 stroke-ink-muted/40" strokeWidth={u * 0.6} />
         ))}
@@ -54,7 +79,8 @@ export default function PlanDeVille({ nom, view, libelles }: { nom: string; view
           <polygon
             points={pts(view.plaza)}
             data-here={view.plazaHere ? "true" : undefined}
-            className={view.plazaHere ? "fill-accent/30 stroke-accent" : "fill-panel-raised stroke-edge"}
+            {...(view.plazaHere ? touche("ici", libelles.ici) : {})}
+            className={view.plazaHere ? `fill-accent/30 stroke-accent ${OUVRABLE}` : "fill-panel-raised stroke-edge"}
             strokeWidth={view.plazaHere ? u * 1.2 : u * 0.6}
           />
         )}
@@ -64,7 +90,8 @@ export default function PlanDeVille({ nom, view, libelles }: { nom: string; view
             key={s.id}
             points={pts(s.line)}
             data-here={s.here ? "true" : undefined}
-            className={s.here ? "fill-none stroke-accent" : "fill-none stroke-edge-strong"}
+            {...(s.here ? touche("ici", libelles.ici) : {})}
+            className={s.here ? `fill-none stroke-accent ${OUVRABLE}` : "fill-none stroke-edge-strong"}
             strokeWidth={u * 2.4}
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -77,7 +104,8 @@ export default function PlanDeVille({ nom, view, libelles }: { nom: string; view
             key={b.placeId}
             points={pts(b.shape)}
             data-here={b.here ? "true" : undefined}
-            className={b.here ? "fill-accent/40 stroke-accent" : "fill-panel-raised stroke-ink-muted"}
+            {...touche(b.placeId, b.name)}
+            className={`${b.here ? "fill-accent/40 stroke-accent" : "fill-panel-raised stroke-ink-muted"} ${OUVRABLE}`}
             strokeWidth={b.here ? u * 1.2 : u * 0.6}
             strokeLinejoin="round"
           />
@@ -85,7 +113,7 @@ export default function PlanDeVille({ nom, view, libelles }: { nom: string; view
         {view.buildings.map((b) => {
           const c = centre(b.shape);
           return (
-            <text key={`n${b.placeId}`} x={c.x} y={c.y} fontSize={police} textAnchor="middle" dominantBaseline="middle" className="fill-ink stroke-panel" paintOrder="stroke" strokeWidth={u * 0.9}>
+            <text key={`n${b.placeId}`} x={c.x} y={c.y} fontSize={police} textAnchor="middle" dominantBaseline="middle" className="pointer-events-none fill-ink stroke-panel" paintOrder="stroke" strokeWidth={u * 0.9}>
               {b.name}
               {b.here ? ` (${libelles.ici})` : ""}
             </text>

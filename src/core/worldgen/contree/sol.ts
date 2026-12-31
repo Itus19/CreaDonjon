@@ -1,3 +1,4 @@
+import { SOL } from "./codes";
 import { culturesDuPays, pousseEnVerger } from "../../nature/carteDuPays";
 import type { ReliefDeNature } from "../../nature/reserve";
 import { reliefDe } from "../../economie/familles";
@@ -18,7 +19,7 @@ import type { Voies } from "./voies";
  * aux cases fertiles près de l'eau et des voies, les pâtures aux pentes, et
  * le bois reste là où personne ne défriche.
  */
-export const SOL = { hors: 0, eau: 1, champ: 2, pature: 3, verger: 4, bois: 5, lande: 6, marais: 7, roche: 8, sable: 9, neige: 10 } as const;
+export { SOL };
 export const SOLS = Object.keys(SOL) as (keyof typeof SOL)[];
 
 export interface Sols {

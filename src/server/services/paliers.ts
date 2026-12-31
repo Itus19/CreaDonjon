@@ -1,0 +1,208 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import { placeChain } from "@/src/core/entity-tree/placeChain";
+import { deNom } from "@/src/core/plume/accord";
+import { niveauIci } from "@/src/core/rules/donjonsEtat";
+import { pieceCourante, type SceneState } from "@/src/core/rules/scene";
+import { zRoomsBlockData } from "@/src/core/schemas/blocks/rooms";
+import { KM_ENTRE_RELAIS } from "@/src/core/voyage/relais";
+import { canSee } from "@/src/core/visibility/canSee";
+import type { Viewer, VisibilityLevel } from "@/src/core/visibility/types";
+import { assembler, avecLesHabitatsNotes, type Contree } from "@/src/core/worldgen/contree/assemblage";
+import { dansLeCadre, rangDe } from "@/src/core/worldgen/contree/cadre";
+import { ouEstLePersonnage, trajetsConnus } from "@/src/core/worldgen/contree/connu";
+import { cellulesDeLaFenetre, fenetreAutour } from "@/src/core/worldgen/contree/fenetre";
+import { placerLesLieux, type LieuConnu } from "@/src/core/worldgen/contree/lieux";
+import { lieuxDAventureDuMonde, relaisDuTrace } from "@/src/core/worldgen/contree/lieuxDuMonde";
+import type { PointKm } from "@/src/core/worldgen/contree/trace";
+import { vueDeContreeConnue, type VueDeContree } from "@/src/core/worldgen/contree/vueDeContree";
+import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
+import { getCampaignById } from "@/src/server/repos/campaigns";
+import { listEntitiesByIds } from "@/src/server/repos/entities";
+import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
+import { getSceneState } from "@/src/server/repos/sceneStates";
+import { getWorldById } from "@/src/server/repos/worlds";
+import type { CarteDuMonde } from "@/src/server/services/carteDuMonde";
+import { contreeDeLaCarte, habitatsDesPages, type ContreeGardee } from "@/src/server/services/contree";
+import { listDiscoveredEntityIds } from "@/src/server/services/discoveries";
+import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
+import { cleDeRoute, relaisDuTroncon } from "@/src/server/services/voyage";
+
+type TypedClient = SupabaseClient<Database>;
+
+/**
+ * V5-12 (ADR 0222, specs/generation-du-monde.md §12.7) — ce que l'onglet Carte
+ * lit à son ouverture : le fil d'Ariane du personnage, du monde à la pièce, et
+ * la contrée où il se tient.
+ *
+ * Règle absolue 5 : le fil ne porte que des lieux que le personnage connaît, et
+ * un palier qui lui manque n'y est pas. La contrée est filtrée par
+ * `vueDeContreeConnue` ; la géométrie et le monde restent ici.
+ *
+ * Coût (docs/QUOTAS.md) : huit lectures à l'ouverture de l'onglet et à chaque
+ * changement de lieu, plus la géométrie à froid (gardée en mémoire, V5-11).
+ */
+
+/** Un cran du fil d'Ariane. `nom` nul : le client dit le genre (« Dans la rue »). */
+export type CranDuFil =
+  | { palier: "monde"; nom: string }
+  | { palier: "contree"; id: string; nom: string | null }
+  | { palier: "ville"; id: string; nom: string }
+  | { palier: "lieu"; id: string; nom: string; donjon: boolean }
+  | { palier: "piece"; genre: "piece" | "principale" | "rue" | "route"; nom: string | null };
+
+export interface ContreeOuverte {
+  view: VueDeContree;
+  /** La page de chaque ville et de chaque village connus : ce qui s'ouvre. */
+  pages: Record<string, string>;
+  /** La case du personnage, si elle est dans la fenêtre. */
+  ici: { i: number; j: number } | null;
+}
+
+export type PaliersResult = { ok: true; fil: CranDuFil[]; contree: ContreeOuverte | null } | { ok: false; reason: "not_found" | "no_scene" | "inconnu" };
+
+/** Les lieux de la carte que ce personnage peut connaître : relais dont la page est née, ceux de la route où il marche, lieux d'aventure entendus. */
+function lieuxAPlacer(carte: CarteDuMonde, voyage: SceneState["voyage"]): LieuConnu[] {
+  const { world, roads, placePages, history } = carte.map;
+  const troncon = voyage?.troncons[voyage.index];
+  const enRoute = troncon ? cleDeRoute(troncon) : null;
+  const relais = (roads ?? []).filter((r) => (r.relais?.length ?? 0) > 0 && r.key !== enRoute).flatMap((r) => {
+    const [a, b, kind] = r.key.split("|") as [string, string, string];
+    const lien = (world.travelLinks ?? world.links).find((l) => cleDeRoute({ from: l.a, to: l.b, kind: l.kind }) === r.key);
+    return lien && kind !== "sea" ? relaisDuTrace({ a, b, km: lien.distanceKm, relais: r.relais!.map((x) => ({ rang: x.rang, km: x.rang * KM_ENTRE_RELAIS, nom: x.nom })) }) : [];
+  });
+  const ici = troncon && voyage ? relaisDuTrace({ a: troncon.from, b: troncon.to, km: troncon.km, relais: relaisDuTroncon(carte.map, voyage.graine ?? world.seed, troncon) }) : [];
+  const entendus = new Set((placePages ?? []).map((x) => x.placeId));
+  return [...relais, ...ici, ...lieuxDAventureDuMonde(history).filter((l) => entendus.has(l.id))];
+}
+
+function contreeOuverte(garde: ContreeGardee, carte: CarteDuMonde, p: { centre: PointKm; ici: PointKm | null; scene: SceneState; decouverts: ReadonlySet<string> }): { ouverte: ContreeOuverte; pays: string | null } {
+  const { monde } = garde;
+  const cadre = fenetreAutour(p.centre);
+  const tiree = avecLesHabitatsNotes(assembler(cadre, cellulesDeLaFenetre(monde, cadre).map(garde.tirer)), habitatsDesPages(carte));
+  const contree: Contree = { ...tiree, lieux: placerLesLieux(monde, lieuxAPlacer(carte, p.scene.voyage)).filter((l) => dansLeCadre(cadre, l)) };
+  const paysDe = (c: { i: number; j: number }) => {
+    const n = contree.cellule[rangDe(cadre, c.i, c.j)] ?? -1;
+    return n < 0 ? null : monde.cellules[n]!.pays;
+  };
+  const connues = [
+    ...carte.map.places.map((x) => ({ id: x.siteId, page: x.entity.id })),
+    ...(carte.map.placePages ?? []).map((x) => ({ id: x.placeId, page: x.entity.id })),
+  ].filter((x) => p.decouverts.has(x.page));
+  const relaisSus = (carte.map.roads ?? []).flatMap((r) => (r.relais ?? []).filter((x) => p.decouverts.has(x.entity.id)).map((x) => `relais:${r.key.split("|").slice(0, 2).join("|")}|${x.rang}`));
+  const view = vueDeContreeConnue({
+    contree,
+    villes: [...monde.villes.values()],
+    nommer: (h) => garde.nommer(h, paysDe(h)),
+    connu: {
+      traces: trajetsConnus(monde, { routes: (carte.map.roads ?? []).map((r) => r.key), pas: p.scene.contreeWalked, voyage: p.scene.voyage, ici: p.ici }),
+      decouverts: new Set([...connues.map((x) => x.id), ...relaisSus]),
+    },
+  });
+  // Un lieu d'aventure n'a pas de plan de ville : seuls s'ouvrent les villes, les villages et les hameaux.
+  const ouvrables = new Set([...view.villes.map((v) => v.id), ...view.habitats.map(([g, , u, v]) => `${g === 0 ? "village" : "hameau"}:${cadre.i0 + u}:${cadre.j0 + v}`)]);
+  const ici = p.ici && { i: Math.floor(p.ici.x), j: Math.floor(p.ici.y) };
+  const ouverte = { view, pages: Object.fromEntries(connues.filter((x) => ouvrables.has(x.id)).map((x) => [x.id, x.page])), ici: ici && dansLeCadre(cadre, ici) ? ici : null };
+  return { ouverte, pays: paysDe({ i: Math.floor(p.centre.x), j: Math.floor(p.centre.y) }) };
+}
+
+/** `autour` : la contrée d'une autre ville que celle du personnage, qu'il doit avoir découverte. */
+export async function loadPaliers(supabase: TypedClient, params: { campaignId: string; userId: string; autour?: string | undefined }): Promise<PaliersResult> {
+  const [campaign, scene] = await Promise.all([getCampaignById(supabase, params.campaignId), getSceneState(supabase, params.campaignId)]);
+  if (!campaign) return { ok: false, reason: "not_found" };
+  if (!scene) return { ok: false, reason: "no_scene" };
+  const [edges, decouverts, monde, carte] = await Promise.all([
+    listPartOfRelationsForWorld(supabase, campaign.world_id),
+    listDiscoveredEntityIds(supabase, params.campaignId, params.userId),
+    getWorldById(supabase, campaign.world_id),
+    lireLaCarte(supabase, campaign.world_id),
+  ]);
+  const chaine = placeChain(scene.locationId, edges);
+  const [blocs, entites, garde] = await Promise.all([
+    listBlocksByTypesForEntities(supabase, chaine, ["settlement"]),
+    listEntitiesByIds(supabase, chaine),
+    carte ? contreeDeLaCarte(supabase, carte) : null,
+  ]);
+  const nomDe = new Map(entites.map((e) => [e.id, e.name]));
+  const villeId = chaine.find((id) => blocs.some((b) => b.entity_id === id)) ?? null;
+
+  // Où cela se trouve sur la carte : la ville, le village ou le lieu d'aventure de la chaîne ; en route, le voyage le dit.
+  const surLaCarte = new Map([...(carte?.map.places.map((x) => [x.entity.id, x.siteId] as const) ?? []), ...(carte?.map.placePages ?? []).map((x) => [x.entity.id, x.placeId] as const)]);
+  const lieuDeLaCarte = chaine.map((id) => surLaCarte.get(id)).find((x) => x !== undefined) ?? null;
+  let contree: ContreeOuverte | null = null;
+  let pays: { id: string; nom: string | null } | null = null;
+  if (carte && garde) {
+    let ici = ouEstLePersonnage(garde.monde, { voyage: scene.voyage, lieu: lieuDeLaCarte });
+    if (!ici && lieuDeLaCarte) {
+      const [pose] = placerLesLieux(garde.monde, lieuxDAventureDuMonde(carte.map.history).filter((l) => l.id === lieuDeLaCarte));
+      if (pose) ici = { x: pose.i + 0.5, y: pose.j + 0.5 };
+    }
+    const pageDe = new Map(carte.map.places.map((x) => [x.siteId, x.entity.id]));
+    const connue = (siteId: string) => decouverts.has(pageDe.get(siteId) ?? "") || siteId === lieuDeLaCarte;
+    const ailleurs = params.autour === undefined ? null : garde.monde.villes.get(params.autour);
+    if (params.autour !== undefined && (!ailleurs || !connue(params.autour))) return { ok: false, reason: "inconnu" };
+    const centre = ailleurs ?? ici;
+    if (centre) {
+      const lue = contreeOuverte(garde, carte, { centre, ici, scene, decouverts });
+      contree = lue.ouverte;
+      const siteId = params.autour ?? lue.pays;
+      const ville = siteId === null ? undefined : garde.monde.villes.get(siteId);
+      // Une ville jamais découverte ne donne pas son nom à son pays.
+      if (siteId !== null) pays = { id: siteId, nom: ville && connue(siteId) ? `Pays ${deNom(ville.name)}` : null };
+    }
+  } else if (params.autour !== undefined) return { ok: false, reason: "inconnu" };
+
+  const fil: CranDuFil[] = [];
+  if (carte) fil.push({ palier: "monde", nom: monde?.name ?? "" });
+  if (contree) fil.push({ palier: "contree", id: pays?.id ?? "", nom: pays?.nom ?? null });
+  if (params.autour === undefined) {
+    if (villeId) fil.push({ palier: "ville", id: villeId, nom: nomDe.get(villeId) ?? "" });
+    const route = carte?.map.roads?.some((r) => r.entity.id === scene.locationId) ?? false;
+    const niveau = niveauIci(scene);
+    const dansUnLieu = !route && scene.locationId !== villeId;
+    if (dansUnLieu) {
+      const nom = nomDe.get(scene.locationId) ?? "";
+      fil.push({ palier: "lieu", id: scene.locationId, nom: niveau ? `${nom}, niveau ${niveau.rang}` : nom, donjon: niveau !== null });
+    }
+    const piece = pieceCourante(scene);
+    fil.push({ palier: "piece", genre: piece ? "piece" : dansUnLieu ? "principale" : route ? "route" : "rue", nom: piece });
+  }
+  return { ok: true, fil, contree };
+}
+
+export interface PiecesDuLieu {
+  id: string;
+  nom: string;
+  pieces: { nom: string; ici: boolean }[];
+}
+
+/**
+ * Les pièces d'un lieu que le personnage connaît : celles que sa page montre à
+ * la table (un bloc « Pièces » réservé au MJ n'en dit rien), celles où il est
+ * passé, celle où il est. Cinq lectures à l'ouverture du palier.
+ */
+export async function loadPiecesDuLieu(supabase: TypedClient, params: { campaignId: string; userId: string; lieu: string }): Promise<{ ok: true; lieu: PiecesDuLieu } | { ok: false; reason: "not_found" | "no_scene" | "inconnu" }> {
+  const [campaign, scene] = await Promise.all([getCampaignById(supabase, params.campaignId), getSceneState(supabase, params.campaignId)]);
+  if (!campaign) return { ok: false, reason: "not_found" };
+  if (!scene) return { ok: false, reason: "no_scene" };
+  const [decouverts, blocs, [entite]] = await Promise.all([
+    listDiscoveredEntityIds(supabase, params.campaignId, params.userId),
+    listBlocksByTypesForEntities(supabase, [params.lieu], ["rooms"]),
+    listEntitiesByIds(supabase, [params.lieu]),
+  ]);
+  if (!entite || entite.world_id !== campaign.world_id || (!decouverts.has(params.lieu) && scene.locationId !== params.lieu)) return { ok: false, reason: "inconnu" };
+  const ici = scene.locationId === params.lieu ? pieceCourante(scene) : null;
+  // La personne qui joue seule est MJ de son monde : on lit le bloc comme quelqu'un de la table (V3.2-51).
+  const table: Viewer = { kind: "user", userId: params.userId, worldRole: "viewer", campaignRoles: { [params.campaignId]: "player" } };
+  const montrees = blocs
+    .filter((b) => canSee({ level: b.visibility_level as VisibilityLevel, scopeId: b.visibility_scope_id, createdBy: null }, table, { campaignId: params.campaignId }))
+    .sort((a, b) => a.display_order - b.display_order)
+    .flatMap((b) => {
+      const lu = zRoomsBlockData.safeParse(b.data);
+      return lu.success ? lu.data.rooms.map((r) => r.name) : [];
+    });
+  const passees = (scene.roomSketches ?? []).filter((r) => r.locationId === params.lieu).map((r) => r.name);
+  const noms = [...new Set([...montrees, ...passees, ...(ici ? [ici] : [])])];
+  return { ok: true, lieu: { id: entite.id, nom: entite.name, pieces: noms.map((nom) => ({ nom, ici: nom === ici })) } };
+}

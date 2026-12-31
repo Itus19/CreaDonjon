@@ -2,7 +2,7 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { useTranslations } from "next-intl";
 import { refIdentity, useReferenceChips } from "./useReferenceChips";
 import { useOpenRuleLink } from "@/components/shell/useOpenRuleLink";

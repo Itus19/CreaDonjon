@@ -1,3 +1,4 @@
+import { METIERS_DE_CAMPAGNE } from "./codes";
 import { SeededRng } from "../../dice/rng";
 import { lieuDe, metiersDe, ressourcesDe } from "../milieu";
 import { voisinesDe } from "./cadre";
@@ -13,7 +14,7 @@ import { hasard } from "./trace";
  * leur métier de ce qui les entoure et de ce que le pays produit
  * (`metiersDe`). Tirés par cellule, rien ne traverse.
  */
-export const METIERS_DE_CAMPAGNE = ["labour", "elevage", "peche", "mine", "bois", "carriere"] as const;
+export { METIERS_DE_CAMPAGNE };
 export type MetierDeCampagne = (typeof METIERS_DE_CAMPAGNE)[number];
 
 export interface Habitat {

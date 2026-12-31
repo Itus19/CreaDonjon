@@ -129,7 +129,7 @@ function tempsDuCarnet(voyage: Voyage, jour: number, calendrier: CalendarConfig,
   return { temps: tempsDuJour(weatherAt({ climate, phase: scenePhase(jour, calendrier, climate.latitude), absoluteDay: jour, hour: 12, seed: deriveSeed(seedForGame(graineDuJeu, ciel.seed), "meteo") })) };
 }
 
-const cleDeRoute = (t: TronconDeVoyage) => `${t.from < t.to ? t.from : t.to}|${t.from < t.to ? t.to : t.from}|${t.kind}`;
+export const cleDeRoute = (t: Pick<TronconDeVoyage, "from" | "to" | "kind">) => `${t.from < t.to ? t.from : t.to}|${t.from < t.to ? t.to : t.from}|${t.kind}`;
 
 export async function preparerLaRoute(
   supabase: TypedClient,
@@ -629,7 +629,7 @@ export function jetDeCompetenceDuServeur(skills: Record<Skill, { mod: number }>)
 }
 
 /** V4-214 — les relais d'un tronçon : ceux que le trafic y fait vivre, et ceux où le personnage est déjà passé. */
-function relaisDuTroncon(map: GeneratedWorldBlockData, graine: number, t: TronconDeVoyage): Relais[] {
+export function relaisDuTroncon(map: GeneratedWorldBlockData, graine: number, t: TronconDeVoyage): Relais[] {
   if (t.kind === "sea" || !t.trafic) return [];
   const connus = map.roads?.find((r) => r.key === cleDeRoute(t))?.relais ?? [];
   const vivants = relaisDuLien({ graine, from: t.from, to: t.to, km: t.km, cran: t.trafic.cran });
