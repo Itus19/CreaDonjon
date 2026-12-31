@@ -6482,6 +6482,13 @@
         "alive": "Vivante",
         "aliveAide": "Chaque ville a ses voix (le crieur, le prêche, le marché, les colporteurs, les lettres, les murs, les tréteaux) ; le pouvoir tait certains sujets, fait dire sa version, surveille, et punit la sédition."
       },
+      "personnes": {
+        "titre": "Les figures de l'histoire",
+        "effacees": "Effacées",
+        "effaceesAide": "Un nom, des dates, et les faits auxquels elles ont pris part.",
+        "mobiles": "Avec leurs raisons",
+        "mobilesAide": "Chaque figure qui a tenu un trône, une armée, une foi ou une bande a un caractère, une ambition et une vie entière. Sa page dit pourquoi elle a agi, et ce que le pouvoir, ses adversaires et la légende en racontent. L'histoire elle-même ne change pas. Vaut pour les pages qui naissent ensuite."
+      },
       "langues": {
         "titre": "Les langues",
         "simple": "Simples",

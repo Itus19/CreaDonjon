@@ -5,6 +5,8 @@ import type { Poigne, Politique } from "../../economie/politiques";
 import type { MotifDeCourant } from "../courants";
 import type { NatureDeRuine } from "../milieu";
 import type { LoiDeSuccession, RaisonDeCrise } from "../succession";
+import { siegeEnResume } from "../sieges";
+import { releverLesMoeurs } from "./releveDesMoeurs";
 import { languesDuMonde } from "../langue";
 import { especesDuMonde } from "../longevite";
 import { oubliDeLaVille } from "./sim/longevite";
@@ -443,7 +445,9 @@ export function simulateHistory(world: AbstractWorld, options: HistoryOptions): 
 
 /** V3.2-197 — la même histoire, rendue siècle par siècle (Web Worker, ou fil principal par tranches). */
 export function* simulateHistoryParSiecles(world: AbstractWorld, options: HistoryOptions): Generator<AvancementDuCalcul, Chronicle> {
-  const sim = yield* runSimulationParSiecles(world, { years: options.years, instantane: options.instantane === true });
+  // V4-362 : au réglage « mobiles », les mœurs des villes se relèvent en chemin, sans rien changer à la simulation.
+  const releve = world.personnes === "mobiles" ? releverLesMoeurs() : null;
+  const sim = yield* runSimulationParSiecles(world, { years: options.years, instantane: options.instantane === true, ...(releve ? { onYear: releve.noter } : {}) });
   const presentYear = world.presentYear;
   // V4-37 — la langue de chaque peuple, et les noms que des villes ont perdus avec leur maître.
   const langues = languesDuMonde(world);
@@ -465,7 +469,7 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
   // au plus une pour dix entrées de frise, et la frise nomme celles dont l'événement est gardé.
   const figures = figuresOf(
     sim.journal,
-    mondeDesFigures(world, sim.state.states, lineages, langues, especesDuMonde(world)),
+    mondeDesFigures(world, sim.state.states, lineages, langues, especesDuMonde(world), releve?.moeursDe(sim.monde.siteIds)),
     kept.length,
   );
   // V3.2-199 — les légendes, après coup : la religion de chaque ville et de chaque État au présent.
@@ -514,7 +518,7 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
     figures,
     legends,
     climate,
-    summary: { ...resume, figures: figures.map(figureEnResume), legends: legends.map(legendeEnResume), artefacts: artefacts.map(artefactEnResume), mages, places: places.map(lieuEnResume), accounts, erased, tongues: [...langues], oldNames: renommages.map((r) => [r.siteId, r.year, r.from]) },
+    summary: { ...resume, figures: figures.map(figureEnResume), legends: legends.map(legendeEnResume), artefacts: artefacts.map(artefactEnResume), mages, places: places.map(lieuEnResume), ...(releve ? { seats: figures.flatMap((f) => (f.siege ? [siegeEnResume(f.id, f.siege)] : [])) } : {}), accounts, erased, tongues: [...langues], oldNames: renommages.map((r) => [r.siteId, r.year, r.from]) },
     wealth: richessesDuPresent(sim.state, sim.monde),
     pastStates,
     artefacts,

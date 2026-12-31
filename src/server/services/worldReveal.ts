@@ -10,6 +10,8 @@ import { blocHistoire, entreesQuiCitent, histoireDe, TITRE_HISTOIRE, type SujetH
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
 import { villeAuPresent } from "@/src/core/worldgen/toWorldExport";
 import { artefactsANaitre } from "@/src/core/worldgen/history/artefacts";
+import { TITRE_DU_CARACTERE } from "@/src/i18n/mobilesFr";
+import { blocDuCaractere, siegeDeLaFigure, vieDeFigure } from "@/src/core/worldgen/history/viesDesFigures";
 import { ARCHETYPE_DE_FIGURE, figuresANaitre, histoireDeFigure, infoboxDeFigure, traitsDeFigure } from "@/src/core/worldgen/history/pagesDesFigures";
 import { especesDuMonde } from "@/src/core/worldgen/longevite";
 import { deriveSeed } from "@/src/core/worldgen/seed";
@@ -162,7 +164,11 @@ export async function creerLesPagesDesVilles(
     sites.forEach((s, k) => blocsHistoire.push(...histoire(pageDeVille(k).id, { kind: "ville", siteId: s.id })));
     ruines.forEach((r, k) => blocsHistoire.push(...histoire(pageDeRuine(k).id, { kind: "ville", siteId: r[0] })));
     figures.forEach((f, k) => {
-      const lignes = histoireDeFigure(f, entries);
+      // V4-362 : au réglage « mobiles », sa page raconte une vie entière et dit pourquoi elle a fait ce qu'elle a fait.
+      const vies = { world: map.world, resume };
+      const siege = map.world.personnes === "mobiles" ? siegeDeLaFigure(f, vies) : null;
+      const lignes = siege ? vieDeFigure(f, siege, vies, entries) : histoireDeFigure(f, entries);
+      if (siege) blocsHistoire.push({ entityId: pageDeFigure(k).id, blockType: "text", display: defaultBlockDisplay("text", TITRE_DU_CARACTERE) as unknown as Json, data: blocDuCaractere(f, siege, vies, entries) as unknown as Json, displayOrder: 4, visibilityLevel: "gm", createdBy: params.userId });
       blocsHistoire.push({ entityId: pageDeFigure(k).id, blockType: "text", display: defaultBlockDisplay("text", TITRE_HISTOIRE) as unknown as Json, data: blocHistoire(lignes) as unknown as Json, displayOrder: 5, visibilityLevel: "gm", createdBy: params.userId });
     });
     // V3.2-199, V4-51 — ce qu'on dit de chaque artefact se lit ; ce qu'il est, qui le veut et son histoire sont au MJ.
