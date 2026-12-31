@@ -1,4 +1,4 @@
-# ☐ V4-430 — Les gemmes, de la mine au chaton · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-430 — Les gemmes, de la mine au chaton · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [17-le-butin-assemble](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -16,12 +16,17 @@ Thème : [17-le-butin-assemble](00-contexte.md) · Index : [BACKLOG_V4.md](../..
 **Sous-tâches Haiku** : libellés dans `messages/`.
 
 **Critères d'acceptation**
-- [ ] Une sorte de gemme coûte moins cher dans une contrée qui la produit qu'ailleurs (test).
-- [ ] Le même personnage sort une meilleure taille en moyenne quand sa Joaillerie monte ; une taille ratée divise la valeur (test).
-- [ ] Sertir puis retirer une gemme rend l'objet et la gemme tels qu'avant (test).
-- [ ] La propriété d'une gemme sertie compte dans la rareté de l'objet, et un sertissage qui dépasserait la capacité est refusé avec la raison en mots (test).
-- [ ] Acheter une gemme à un joaillier pour la revendre à un autre de la même ville ne rapporte jamais (test).
+- [x] Une sorte de gemme coûte moins cher dans une contrée qui la produit qu'ailleurs (test).
+- [x] Le même personnage sort une meilleure taille en moyenne quand sa Joaillerie monte ; une taille ratée divise la valeur (test).
+- [x] Sertir puis retirer une gemme rend l'objet et la gemme tels qu'avant (test).
+- [x] La propriété d'une gemme sertie compte dans la rareté de l'objet, et un sertissage qui dépasserait la capacité est refusé avec la raison en mots (test).
+- [x] Acheter une gemme à un joaillier pour la revendre à un autre de la même ville ne rapporte jamais (test).
 
 **Dépend de.** V4-401, V4-402 ; V4-408 pour l'Atelier ; l'enchantement d'une gemme est dans V4-412.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (31 décembre 2026). Aucune migration ; le détail est au §17 de la spec.
+- Douze sortes de gemmes, leur gisement, leur prix, leur taille et leur chaton, dans le noyau (`src/core/butin/gemmes.ts`).
+- En solo : un joaillier ou un marché en vend et en reprend, un connaisseur les prend au cours, un trésor en garde. « Je taille le rubis », « Je sertis la perle dans l'épée », « Je retire la gemme de l'épée » se jouent sans jet demandé.
+- À la table et en solo : l'onglet Atelier montre les gemmes du sac et ces trois gestes, avec la raison en mots de ce qui ne se peut pas.
+- La carte de butin et la fiche en strates disent la gemme du chaton et sa magie.
+- Pas fait : le vol ciblé d'une gemme : elle se vole comme le reste du sac.

@@ -2,6 +2,7 @@ import "server-only";
 import { echeancesALaTable } from "@/src/server/services/mortsAnimesALaTable";
 import { nomAssemble } from "@/src/i18n/butinFr";
 import { armeDuSac, armureDeLaLigne, objetAssemble } from "@/src/core/butin/objetAssemble";
+import { objetsDesPanoplies } from "@/src/core/butin/panoplies";
 import { maitriseAuTestDuSort } from "@/src/core/rules/briseurDeSorts";
 import { apparence, estNonIdentifie, nomDArtefact } from "@/src/core/rules/identification";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
@@ -163,7 +164,7 @@ function itemRef(item: InventoryItem): BlockReference | null {
 }
 export function itemLabel(item: InventoryItem, ruleNameByKey?: Record<string, string>): string {
   // V4-51 : un artefact porte son nom, puis ce qu'on y voit : « Épée de Marn (Épée longue) » ; inconnu, sa magie n'est pas dans la ligne.
-  if (item.artefact) return nomDArtefact(item.artefact.name, "ref" in item ? itemLabel({ ...item, artefact: undefined, identified: item.magic ? item.identified : undefined }, ruleNameByKey) : null);
+  if (item.artefact) return nomDArtefact(item.artefact.name, "ref" in item ? itemLabel({ ...item, artefact: undefined, ...(item.made ? { made: { ...item.made, name: undefined } } : {}), identified: item.magic ? item.identified : undefined }, ruleNameByKey) : null);
   const label = (item as { label?: string }).label;
   if (label) return label;
   const ref = itemRef(item);
@@ -417,6 +418,8 @@ export async function resolveCharacterActionContext(
       ...fabriqueTenu(item),
     };
   });
+  // V4-411 : l'effet d'ensemble des panoplies, d'après les pièces portées.
+  equippedItems.push(...objetsDesPanoplies(inventoryData?.items ?? []));
 
   // V3.1-116 : les choix accordés (lignages, dons, Compétent…), résolus avec
   // les réponses du personnage et ses sorts validés. Leurs effets remplacent

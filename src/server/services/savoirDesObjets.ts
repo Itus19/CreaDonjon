@@ -11,6 +11,7 @@ import { paroleDesInscriptions } from "@/src/core/rules/inscriptions";
 import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { PAGE_DE_PROPRIETE_FR, SAVOIR_FR } from "@/src/i18n/butinFr";
 import { listEntitiesByKinds } from "@/src/server/repos/entities";
+import { apprendreLaNature } from "@/src/server/services/artefactsJouables";
 import { createBlockWithData } from "@/src/server/services/blocks";
 import { itemLabel, resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { discoverEntity } from "@/src/server/services/discoveries";
@@ -96,6 +97,8 @@ async function ecrireLeSavoir(supabase: TypedClient, p: QuiEtudie, sac: LoadedIn
     return null;
   }
   await noterDansLeWiki(supabase, p, chosesDe(item.made, cles.filter((c) => !deja.has(c))));
+  // V4-411 : un artefact dont on sait tout le dit sur sa page.
+  if (item.artefact && inconnuesDe(made).length === 0) await apprendreLaNature(supabase, { worldId: p.worldId, userId: p.userId, item: { ...item, made } as InventoryItem });
   return ecrit;
 }
 

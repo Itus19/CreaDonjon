@@ -16,7 +16,7 @@ import { arbitrageDesEglises, droitCommun, ligueDuPacte, uneSeuleCouronne } from
 import { jugementsDeLAnnee, pratiquesDuScandale } from "./scandales";
 import { apresLaPaix } from "./paix";
 import type { Decideur } from "../../sieges";
-import { garderRancune, quiFaceA } from "./decideurs";
+import { duCercle, garderRancune, quiFaceA } from "./decideurs";
 import { defenseDe, lies, pacteContre, pacteEntre, paroleEntre, rompre, type PacteSim } from "./pactes";
 
 /**
@@ -266,6 +266,27 @@ export function rancuneContre(state: WorldSimState, a: number, b: number): numbe
 export function sourcesDeRancune(state: WorldSimState, a: number, b: number): string[] {
   return [...new Set(state.guerres.rancunes[a].filter((r) => r.contre === b).map((r) => r.source))];
 }
+
+/** Un pays qui a faim : la famine de l'une de ses villes, telle qu'elle s'écrira. */
+function faimDe(state: WorldSimState, monde: MondeSim, e: number): string[] {
+  const i = state.recoltes.famineDebut.findIndex((d, k) => d !== null && state.politique.maitre[k] === e && state.sites[k].founded);
+  const debut = i < 0 ? null : state.recoltes.regionFamineDebut[monde.region[i]];
+  return debut === null ? [] : [eventId("famine", debut, monde.regionIds[monde.region[i]])];
+}
+
+/** V4-364 (§33.2 bis, la raison exigée) — ce que `a` peut invoquer contre `b` : une offense, une rancune de sa maison, un commerce interdit, une ville que `b` a prise à d'autres, la faim. */
+export function raisonsDeGuerre(state: WorldSimState, monde: MondeSim, a: number, b: number, year: number): string[] {
+  const interdit = interditQuiPrive(state, b, a, year);
+  return [...new Set([
+    ...sourcesDeRancune(state, a, b),
+    ...(state.personnes?.rancunes ?? []).filter((r) => r[0] === a && r[1] === b).map((r) => r[4]),
+    ...(interdit === null ? [] : [interdit]),
+    ...state.guerres.rancunes.flatMap((l, c) => (c === a || c === b ? [] : l.filter((r) => r.contre === b && r.ville >= 0 && r.poids > MENACE_FRAICHE).map((r) => r.source))),
+    ...faimDe(state, monde, a),
+  ])];
+}
+/** Une ville prise à d'autres inquiète encore ses voisins tant que sa rancune pèse plus que cela. */
+const MENACE_FRAICHE = 0.8;
 
 /** Une trêve se tient dix ans, plus longtemps entre des peuples qui se souviennent de l'avoir signée (V4-41). */
 function treveEntre(state: WorldSimState, monde: MondeSim, a: number, b: number): number {
@@ -660,7 +681,9 @@ function suivre(state: WorldSimState, chef: number, ennemi: number, graine: numb
       // V4-279 (§3.4) : dans une ligue, la caisse est commune et l'on vient toujours.
       // V4-268 : et qui règne sur lui penche vers sa parole, ou vers son intérêt.
       const qui = quiFaceA(state, monde, "betray", c, tp.capitale[c], year, chef, (x) => pacte.membres.includes(x) && x !== c);
-      if (!ligueDuPacte(state, pacte.id) && tirage(graine, k, 100 + c) >= 1 - (1 - PAROLE_TENUE) * qui.facteur) {
+      // V4-364 : près du personnage, on ne manque à sa parole que fâché, ou aux abois.
+      const absent = qui.decide ? qui.veut(1 - PAROLE_TENUE, 0, [...sourcesDeRancune(state, c, chef), ...faimDe(state, monde, c)]) : tirage(graine, k, 100 + c) >= 1 - (1 - PAROLE_TENUE) * qui.facteur;
+      if (!ligueDuPacte(state, pacte.id) && absent) {
         absents.push({ c, pacte, par: qui.signer() });
         continue;
       }
@@ -798,6 +821,8 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       // V4-35 : une capitale qui aime la force déclare plus souvent, une capitale paisible moins.
       // V4-268 : la place que laissent les personnes en place, avant de demander qui elles sont.
       const marge = monde.personnes ? 2 : 1;
+      // V4-364 : près du personnage, aucun tirage n'arrête l'affaire avant que quelqu'un ait décidé.
+      const pres = duCercle(monde, a) || duCercle(monde, b);
       let cab = ab.chance * facteurDeGuerre(state, tp.capitale[a]) * effetDe(state, tp.capitale[a], "guerre");
       let cba = ba.chance * facteurDeGuerre(state, tp.capitale[b]) * effetDe(state, tp.capitale[b], "guerre");
       // V4-52 : un trésor si creux qu'il ferait demander la paix aussitôt ne paie pas une armée ; depuis la dette (V4-48), ces guerres d'un an se rouvraient sans fin.
@@ -814,24 +839,34 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       }
       if (state.diplomatie) {
         // Un pacte n'augmente jamais la chance au-delà de l'attaque promise : le tirage suffit souvent à passer son chemin.
-        if (u >= marge * ATTAQUE_PROMISE * Math.max(cab, cba)) continue;
+        if (!pres && u >= marge * ATTAQUE_PROMISE * Math.max(cab, cba)) continue;
         if (pacteContre(state, "offence", a, -1, b)) cab *= ATTAQUE_PROMISE;
         if (pacteContre(state, "offence", b, -1, a)) cba *= ATTAQUE_PROMISE;
         if (parole) [cab, cba] = [PARJURE * cab, PARJURE * cba];
         const arbitre = arbitrageDesEglises(state, a, b) * droitCommun(state, a, b);
         [cab, cba] = [arbitre * cab, arbitre * cba];
       }
-      if (u >= marge * Math.max(cab, cba)) continue;
+      if (pres) {
+        // Un trône plus grand que les autres inquiète ; d'un vassal et de son suzerain, seul le vassal se lève.
+        const menace = monde.personnes!.present!.menace;
+        if (duCercle(monde, a)) cab *= menace[b]!;
+        if (duCercle(monde, b)) cba *= menace[a]!;
+        if (g.suzerain[a] === b) cba = 0;
+        if (g.suzerain[b] === a) cab = 0;
+        if (Math.max(cab, cba) <= 0 || !seTouchent(monde, t, a, b)) continue;
+      } else if (u >= marge * Math.max(cab, cba)) continue;
       // V4-268 : et selon qui la gouverne ; passer outre un pacte est une trahison avant d'être une guerre.
       const quiA = quiFaceA(state, monde, parole ? "betray" : "war", a, tp.capitale[a], year, b, (x) => tp.voisin[a * S + x] === 1);
       const quiB = quiFaceA(state, monde, parole ? "betray" : "war", b, tp.capitale[b], year, a, (x) => tp.voisin[b * S + x] === 1);
+      const veutA = quiA.veut(cab, u, pres ? raisonsDeGuerre(state, monde, a, b, year) : undefined);
+      const veutB = quiB.veut(cba, u, pres ? raisonsDeGuerre(state, monde, b, a, year) : undefined);
+      if (!veutA && !veutB) continue;
       cab *= quiA.facteur;
       cba *= quiB.facteur;
-      if (u >= Math.max(cab, cba)) continue;
       // V4-40 : pas de guerre sans front, quand un tiers occupe toutes les villes qui se touchaient.
       if (!seTouchent(monde, t, a, b)) continue;
       // Entre un vassal et son suzerain, c'est toujours le vassal qui se lève.
-      const aAttaque = g.suzerain[a] === b ? true : g.suzerain[b] === a ? false : cab >= cba;
+      const aAttaque = g.suzerain[a] === b ? true : g.suzerain[b] === a ? false : veutA === veutB ? cab >= cba : veutA;
       const [att, def, choix] = aAttaque ? [a, b, ab] : [b, a, ba];
       // V4-270 (§1.5) : une hostilité entre deux sociétés qui se scandalisent se dit par ce qui scandalise ; la chance ne change pas.
       const scandale = choix.cause === "hostilite" && state.moeurs?.valeurs ? pratiquesDuScandale(jugementsDeLAnnee(state, monde, tp.capitale[att], year), jugementsDeLAnnee(state, monde, tp.capitale[def], year)) : [];

@@ -27,6 +27,7 @@ import { stepApprovisionnement } from "./approvisionnement";
 import { stepDiplomatie } from "./diplomatie";
 import { diplomatieInitiale } from "./pactes";
 import { personnesInitiales } from "./decideurs";
+import { acceder, cleDuVivant, tenirLeCercle, travailDuPresent, vivreLesSaisons, type PresentDecide } from "./vivants";
 import { editsDeDepart, stepEdits } from "./edits";
 import { monnaieDeDepart, stepMonnaie } from "./monnaie";
 import { finishVice, stepVice, viceDeDepart } from "./vice";
@@ -186,17 +187,22 @@ const regnes: Step = (state, year, { world, monde, travailPolitique, travailCont
     if (!s.founded) continue;
     // V4-220 : un souverain mort en jeu finit son règne ici, par la même porte qu'une mort de l'histoire.
     const tue = effets.souverains.get(e);
+    // V4-364 : près du personnage, un règne finit avec une vie, jamais à une date tirée d'avance ; un coup de force le renverse toujours.
+    const present = monde.personnes?.present?.par.has(cleDuVivant("throne", s.id)) ? monde.personnes.present : undefined;
+    const fini = s.reignEnd === year && (!present || travailContestations.coups.has(e));
     // V4-344 (§8.7) : là où la magie est courante, la cour tente de rappeler son souverain ; la succession ne s'ouvre qu'à l'échec ou au refus.
-    if (s.reignEnd === year && !tue && !travailContestations.coups.has(e) && monde.savoirs === "alive" && rappelerLeSouverain(state, monde, e, year, world.seed)) {
+    if ((present ? tue?.kind === "vie_du_monde" : s.reignEnd === year && !tue) && !travailContestations.coups.has(e) && monde.savoirs === "alive" && rappelerLeSouverain(state, monde, e, year, world.seed)) {
+      if (present) present.par.get(cleDuVivant("throne", s.id))!.retour = s.reignEnd!;
       emit({ kind: "ruler_raised", year, stateId: s.id, rulerOrdinal: s.reignOrdinal, siteId: s.capitales.at(-1)![1] }, { kind: "savoir", because: [] });
       continue;
     }
-    if (s.reignEnd === year || tue) {
+    if (fini || tue) {
       emit({ kind: "ruler_death", year, stateId: s.id, rulerOrdinal: s.reignOrdinal }, tue ?? renverse(travailContestations.coups.get(e)));
       s.reignOrdinal += 1;
       s.reignEnd = null;
       // V4-44 : la loi du royaume dit qui hérite, et ce que cela coûte.
       succeder(state, e, year, trone);
+      if (present) acceder(state, present, e, year, state.successions?.trones[e]?.trouble?.depuis === year && state.successions.trones[e]!.trouble!.genre === 1);
       if (state.successions) assurerTaillePolitique(state, monde, travailPolitique);
       if (!s.founded) continue;
     } else veillerSurLeTrone(state, e, year, trone);
@@ -565,7 +571,11 @@ function unAn(state: WorldSimState, year: number, ctx: Context, actives: Readonl
   ctx.travailReligions.debutDuJournal = ctx.journal.length;
   ancres(year, ctx, startYear);
   // V4-220 (spec §13.8) — les faits de la partie d'abord : toutes les couches de l'année réagissent à l'état déjà changé.
-  ctx.effets = appliquerLesFaits(state, year, ctx.faits, ctx.monde, ctx.emit);
+  // V4-364 : près du personnage, les personnes en place vivent d'abord leurs quatre saisons ; ce qui leur arrive est un fait comme un autre.
+  const present = ctx.monde.personnes?.present;
+  if (present) tenirLeCercle(state, ctx.monde, present, year);
+  const vecus = present ? vivreLesSaisons(state, present, year, ctx.faits) : [];
+  ctx.effets = appliquerLesFaits(state, year, vecus.length > 0 ? [...ctx.faits, ...vecus] : ctx.faits, ctx.monde, ctx.emit);
   ctx.travailCatastrophes.portes = ctx.effets.fleaux;
   for (const couche of COUCHES) {
     if (!actives.has(couche)) continue;
@@ -603,9 +613,9 @@ export function avancerDUnAn(instantane: WorldSimState, world: AbstractWorld, ye
  * Plusieurs années d'affilée (une absence) : le même pas, un contexte
  * construit une seule fois. La mise en route (copie de l'état, index du
  * monde, tableaux de travail) coûte bien plus qu'une année. V4-220 : `faits`, ce qui
- * s'est passé en jeu ; chaque fait passe au pas de son année.
+ * s'est passé en jeu ; chaque fait passe au pas de son année. V4-364 : `present`, autour de qui l'on joue.
  */
-export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld, nombre: number, faits: readonly FaitQuiPese[] = []): { state: WorldSimState; events: SimEvent[] } {
+export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld, nombre: number, faits: readonly FaitQuiPese[] = [], present?: PresentDecide): { state: WorldSimState; events: SimEvent[] } {
   if (!Number.isInteger(nombre) || nombre < 0) throw new RangeError("Le nombre d'années doit être un entier positif");
   const state = structuredClone(instantane);
   const events: SimEvent[] = [];
@@ -661,6 +671,9 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   // V4-268 : de même pour les personnes ; quand elles ne décident plus, leurs rancunes s'effacent.
   if (monde.personnes) state.personnes ??= personnesInitiales();
   else delete state.personnes;
+  // V4-364 : au cran « vivent », les personnes du cercle décident ; ailleurs et aux autres crans, elles penchent.
+  if (monde.personnes && present && world.personnes === "vivent") monde.personnes.present = travailDuPresent(present);
+  else if (state.personnes) delete state.personnes.vivants;
   // V4-338 : le réglage de l'envers change en cours de partie comme les autres.
   if (monde.ombre === "alive") state.envers ??= enversInitial();
   else delete state.envers;

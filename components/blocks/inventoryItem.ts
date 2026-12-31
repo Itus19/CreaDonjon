@@ -37,6 +37,6 @@ export function nomDeLigne(item: InventoryItem, chip: { found: boolean; name: st
 export function nomsDeLaCarte(item: InventoryItem, chips: ReadonlyMap<string, { found: boolean; name: string }>): { nom: string; base: string } {
   const ref = itemRef(item);
   const chip = ref ? chips.get(refIdentity(ref)) : undefined;
-  const base = chip?.found ? chip.name : ref?.kind === "rule" ? ref.key : itemLabel(item);
+  const base = chip?.found ? chip.name : ref?.kind === "rule" ? ref.key : "label" in item ? item.label : itemLabel(item);
   return { nom: item.made ? (nomPropreConnu(item.made) ?? nomCourant(base, item.made)) : base, base };
 }

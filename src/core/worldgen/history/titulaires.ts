@@ -51,6 +51,18 @@ export interface Titulaires {
   nommee(par: Decideur, annee: number, ville: string | null, cultureId: string | null): Titulaire | null;
 }
 
+/** L'âge à la prise du siège : adulte, et assez jeune pour vivre jusqu'au dernier fait connu de sa vie. `graine` : celle du siège. */
+export function vieDuTitulaire(rng: SeededRng, espece: EspeceDePeuple | undefined, prise: number, jusqua: number, [jeune, vieux]: readonly [number, number]): { naissance: number; mortNaturelle: number } {
+  const f = facteurDeVie(espece);
+  const adulte = espece?.adult ?? ageAdulte(VIE_DE_REFERENCE);
+  const age = Math.round((jeune + rng.nextInt(vieux - jeune + 1)) * f);
+  const plafond = Math.floor(85 * f) - (jusqua - prise);
+  const naissance = prise - Math.max(adulte, Math.min(age, plafond));
+  return { naissance, mortNaturelle: Math.max(jusqua, naissance + Math.round((58 + rng.nextInt(25)) * f)) };
+}
+/** L'âge où l'on prend un siège, avant la longévité du peuple. */
+export const AGES_DE_PRISE = { throne: [20, 45], command: [30, 50], house: [25, 50] } as const;
+
 export function titulairesDuJournal(journal: readonly SimEvent[], monde: MondeDesTitulaires): Titulaires {
   const debuts = new Map<string, number>();
   const fins = new Map<string, number[]>();
@@ -86,16 +98,8 @@ export function titulairesDuJournal(journal: readonly SimEvent[], monde: MondeDe
   };
   const derniereDefaite = (stateId: string, annee: number) => (defaites.get(stateId) ?? []).filter((y) => y <= annee && y >= annee - MEMOIRE_D_UNE_DEFAITE).at(-1) ?? null;
 
-  /** L'âge à la prise du siège : adulte, et assez jeune pour vivre jusqu'au dernier fait connu de sa vie. */
-  const vieDe = (rng: SeededRng, cultureId: string | null, prise: number, jusqua: number, [jeune, vieux]: readonly [number, number]) => {
-    const espece = cultureId === null ? undefined : monde.especes?.get(cultureId);
-    const f = facteurDeVie(espece);
-    const adulte = espece?.adult ?? ageAdulte(VIE_DE_REFERENCE);
-    const age = Math.round((jeune + rng.nextInt(vieux - jeune + 1)) * f);
-    const plafond = Math.floor(85 * f) - (jusqua - prise);
-    const naissance = prise - Math.max(adulte, Math.min(age, plafond));
-    return { naissance, mortNaturelle: Math.max(jusqua, naissance + Math.round((58 + rng.nextInt(25)) * f)) };
-  };
+  const vieDe = (rng: SeededRng, cultureId: string | null, prise: number, jusqua: number, ages: readonly [number, number]) =>
+    vieDuTitulaire(rng, cultureId === null ? undefined : monde.especes?.get(cultureId), prise, jusqua, ages);
   const auPresent = (mort: number) => (mort >= monde.presentYear ? null : mort);
   const siege = (genre: GenreDeSiege, id: string, rang: number, prise: number, acces: Acces, ville: string | null, defaite: number | null, union: SiegeTenu["union"]): SiegeTenu => ({
     genre,
@@ -116,7 +120,7 @@ export function titulairesDuJournal(journal: readonly SimEvent[], monde: MondeDe
     const prises = monde.lineages.events.filter((e) => e.year === r.prise && "stateId" in e && e.stateId === stateId);
     const acces: Acces = r.rang === 1 ? "founding" : prises.some((e) => e.kind === "usurpation") ? "usurpation" : prises.some((e) => e.kind === "accession") ? "election" : "succession";
     const chute = chutes.get(stateId);
-    const { naissance, mortNaturelle } = vieDe(rng, cultureId, r.prise, r.fin ?? Math.min(chute ?? monde.presentYear, monde.presentYear), [20, 45]);
+    const { naissance, mortNaturelle } = vieDe(rng, cultureId, r.prise, r.fin ?? Math.min(chute ?? monde.presentYear, monde.presentYear), AGES_DE_PRISE.throne);
     const maison = connu ? monde.lineages.houses.find((h) => h.id === connu.houseId) : undefined;
     const tiree = houseName(rng, cultureId === null ? null : monde.langues?.get(cultureId));
     return {
@@ -132,7 +136,7 @@ export function titulairesDuJournal(journal: readonly SimEvent[], monde: MondeDe
   const commandement = (stateId: string, rang: number, ville: string | null, cultureId: string | null): Titulaire => {
     const debut = debutDe(stateId);
     const prise = debut + rang * GENERATION_DU_COMMANDEMENT;
-    const { naissance, mortNaturelle } = vieDe(new SeededRng(graineDuSiege(monde.seed, "command", stateId, rang)), cultureId, prise, Math.min(prise + GENERATION_DU_COMMANDEMENT, monde.presentYear), [30, 50]);
+    const { naissance, mortNaturelle } = vieDe(new SeededRng(graineDuSiege(monde.seed, "command", stateId, rang)), cultureId, prise, Math.min(prise + GENERATION_DU_COMMANDEMENT, monde.presentYear), AGES_DE_PRISE.command);
     return { siege: siege("command", stateId, rang, prise, "succession", ville, derniereDefaite(stateId, prise), null), nom: null, maison: null, naissance, mort: auPresent(mortNaturelle) };
   };
   const origine: Titulaires["origine"] = (genre, id, annee, ville, cultureId) => {

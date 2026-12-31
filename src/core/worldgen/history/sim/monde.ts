@@ -1,3 +1,4 @@
+import { personnesDecident } from "../../sieges";
 import { travailPersonnes, type TravailPersonnes } from "./decideurs";
 import type { CranDeFinances } from "../../finances";
 import type { ReglageDeLOmbre } from "../../envers";
@@ -388,7 +389,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     ...(world.grandDonjon && world.grandDonjon !== "aucun" ? { grandDonjon: world.grandDonjon } : {}),
     ...(world.politique ? { politique: world.politique } : {}),
     ...(world.diplomatie ? { diplomatie: world.diplomatie } : {}),
-    ...(world.personnes === "decident" ? { personnes: travailPersonnes() } : {}),
+    ...(personnesDecident(world.personnes) ? { personnes: travailPersonnes() } : {}),
     ...(world.ombre ? { ombre: world.ombre } : {}),
     ...(world.finances ? { finances: world.finances } : {}),
     ...(world.parente ? { parente: world.parente } : {}),

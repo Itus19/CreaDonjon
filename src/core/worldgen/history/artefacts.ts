@@ -144,7 +144,7 @@ export function artefactsOf(figures: readonly Figure[], royaumesDisparus: readon
 }
 
 /** « du Royaume de… », « de la Marche de… », « d'Ostral » (comme la frise). */
-function de(name: string): string {
+export function de(name: string): string {
   if (/^Royaume /.test(name)) return `du ${name}`;
   if (/^(Cité|Marche) /.test(name)) return `de la ${name}`;
   if (/^Empire /.test(name)) return `de l'${name}`;
