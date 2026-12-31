@@ -91,7 +91,7 @@ export async function direLaSceneDuTour(
   const deja = new Set(avant?.nouvelles ?? []);
   const [lieu, contexte, mouvements] = await Promise.all([
     entre ? listEntitiesByIds(supabase, [scene.locationId]).then((r) => r[0]?.name ?? null) : null,
-    relireLeTemps ? loadWeatherContext(supabase, { worldId: p.worldId, campaignId: p.campaignId, locationId: scene.locationId, ...(scene.voyage ? { voyage: scene.voyage } : {}) }) : null,
+    relireLeTemps ? loadWeatherContext(supabase, { worldId: p.worldId, campaignId: p.campaignId, locationId: scene.locationId, ciel: scene.ciel, ...(scene.voyage ? { voyage: scene.voyage } : {}) }) : null,
     nommerLesNouvelles(supabase, { news: news.filter((n) => !deja.has(cle(n))), playerEntityId: p.playerEntityId, connus: t.presents }),
   ]);
   // V4-50 : la violence se dit crûment ou sobrement, selon le réglage de la partie.

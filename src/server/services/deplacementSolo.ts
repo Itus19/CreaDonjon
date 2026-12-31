@@ -40,7 +40,7 @@ export async function solDifficileDuLieu(
   const piece = pieceCourante(p.scene);
   let neigeDehors = false;
   if (p.exposure === "outdoor") {
-    const ctx = await loadWeatherContext(supabase, { worldId: p.worldId, campaignId: p.campaignId, locationId: p.scene.locationId, ...(p.scene.voyage ? { voyage: p.scene.voyage } : {}) });
+    const ctx = await loadWeatherContext(supabase, { worldId: p.worldId, campaignId: p.campaignId, locationId: p.scene.locationId, ciel: p.scene.ciel, ...(p.scene.voyage ? { voyage: p.scene.voyage } : {}) });
     const meteo = weatherForScene(ctx, p.scene.time, piece);
     neigeDehors = meteo.exposure === "outdoor" && meteo.weather.precipitation === "snow";
   }

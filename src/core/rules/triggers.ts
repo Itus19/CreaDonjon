@@ -1,3 +1,4 @@
+import { CIELS, type Ciel } from "../weather/cielAppele";
 import { z } from "zod";
 import type { Rng } from "../dice/rng";
 import type { FormulaNode } from "../formula/ast";
@@ -189,6 +190,11 @@ export type CreatureChoices = z.infer<typeof zCreatureChoices>;
 
 /** Vocabulaire d'effets FERME (spec §4), meme discipline que les evenements. */
 /** V4-116 (G1) : l'effet sur un objet du monde, sans formule (le même résolu). */
+export type MindEffectNode =
+  /** V5-40 — effacer un souvenir : la cible oublie une chose qu'elle sait de qui lance (celle que la phrase nomme, sinon la dernière apprise). */
+  | { action: "forget"; who: string }
+  /** V5-40 — commander au ciel : le temps qu'il fait sur le lieu, le temps que dure le sort (`cielAppele.ts`). */
+  | { action: "call_weather"; who: string; sky: Ciel };
 export type ObjectEffectNode = {
   action: "object_effect";
   who: string;
@@ -460,6 +466,7 @@ export type EffectNode =
    * réparer (Réparation, `max_size_m`), briser. `objetDuMonde.ts`.
    */
   | ObjectEffectNode
+  | MindEffectNode
   /**
    * V4-116 (brique G2) — une illusion posée dans la scène (Illusion mineure,
    * Image silencieuse) avec le DD `dc` : une Étude (Investigation) contre ce DD
@@ -612,6 +619,7 @@ export type ResolvedEffect =
   | { action: "end_effect"; who: string; spells?: { max_level: number; check_bonus: number | null }; tags?: string[]; conditions?: string[]; which: "all" | "one" }
   /** V4-116 (G1, G3) : sans formule, rendus tels quels. */
   | ObjectEffectNode
+  | MindEffectNode
   | TravelFarNode
   /** V4-116 (G2) : le DD résolu avec les nombres du lanceur. */
   | { action: "create_illusion"; who: string; sense: SensDIllusion; size_m: number; dc: number; see_through?: true; appearance?: string; until_dispelled?: true }
@@ -875,6 +883,8 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       stores_spell: z.literal(true).optional(),
     }),
     z.object({ action: z.literal("transfer_effect"), who: z.string().min(1), effect: z.string().min(1), when_bearer: z.enum(TRANSFER_WHEN) }),
+    z.object({ action: z.literal("forget"), who: z.string().min(1) }),
+    z.object({ action: z.literal("call_weather"), who: z.string().min(1), sky: z.enum(CIELS) }),
     z.object({ action: z.literal("narrate_hint"), text: z.string().min(1) }),
     z
       .object({

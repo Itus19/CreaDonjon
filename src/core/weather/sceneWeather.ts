@@ -7,6 +7,8 @@ import type { PriceListGroup } from "../schemas/blocks/priceList";
 import type { RoomsBlockData } from "../schemas/blocks/rooms";
 import { DEFAULT_WORLD_CLIMATE, type Climate } from "./climate";
 import { exposureHere, perceivedCues, type Exposure, type WeatherCue } from "./perceived";
+import { minutesAbsolues } from "../rules/objetDuMonde";
+import { sousLeCiel, type CielAppele } from "./cielAppele";
 import { yearPhase } from "./season";
 import { weatherAt, type Weather } from "./weather";
 import { REPERE_DE_REPLI, type RepereDeLAnnee } from "../worldgen/passages";
@@ -28,6 +30,8 @@ export interface WeatherContext {
   elevationM?: number | null;
   /** V4-92 : le biome du lieu, pour la tempête de sable. */
   biome?: string | null;
+  /** V5-40 : le ciel qu'un sort a posé sur ce lieu ; il recouvre le temps du jour tant qu'il tient. */
+  ciel?: CielAppele;
   /** V4-307 : ce que la carte des prix du lieu propose, pour ce qui s'y sent. */
   offres?: readonly { group: PriceListGroup; family?: FamilleDeDenree }[];
 }
@@ -71,13 +75,14 @@ export function repereDeLaVille(calendar: CalendarConfig, settlement: { climate?
 }
 
 export function weatherForScene(ctx: WeatherContext, time: GameTime, roomName: string | null): SceneWeather {
-  const weather = weatherAt({
+  const duJour = weatherAt({
     climate: ctx.climate,
     phase: scenePhase(time.day, ctx.calendar, ctx.climate.latitude),
     absoluteDay: time.day,
     hour: time.hour,
     seed: ctx.seed,
   });
+  const weather = ctx.ciel && minutesAbsolues(time) < ctx.ciel.jusquA ? sousLeCiel(duJour, ctx.ciel.ciel) : duJour;
   const exposure = exposureHere({ roomBlocks: ctx.roomBlocks, roomName, buildingHint: ctx.buildingHint });
   return { weather, exposure, cues: perceivedCues(weather, exposure) };
 }

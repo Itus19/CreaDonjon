@@ -111,7 +111,7 @@ export async function milieuAvantLeTour(
   const scene = p.scene;
   if (!scene?.locationId) return VIDE;
   const [contexte, lieuEntite] = await Promise.all([
-    loadWeatherContext(supabase, { worldId: p.worldId, campaignId: p.campaignId, locationId: scene.locationId, ...(scene.voyage ? { voyage: scene.voyage } : {}) }),
+    loadWeatherContext(supabase, { worldId: p.worldId, campaignId: p.campaignId, locationId: scene.locationId, ciel: scene.ciel, ...(scene.voyage ? { voyage: scene.voyage } : {}) }),
     getEntityById(supabase, scene.locationId),
   ]);
   const motsDuLieu = [lieuEntite?.name ?? "", pieceCourante(scene) ?? ""].join(" ");

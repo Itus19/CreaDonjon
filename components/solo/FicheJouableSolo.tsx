@@ -36,6 +36,7 @@ import ActionsTab, { type PreparedSpellView } from "@/components/blocks/ActionsT
 import { relireBlocIncantation } from "@/lib/ui/preparerSortsApi";
 import { MEMORIZE_REFRESH_KEY, PREPARED_SPELLS_REFRESH_KEY } from "@/src/core/rules/spellbook";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
+import MagieDuMonde from "@/components/blocks/MagieDuMonde";
 import MagicTab, { type KnownSpellView } from "@/components/blocks/MagicTab";
 import AtelierTab from "@/components/blocks/AtelierTab";
 import TraitsTab from "@/components/blocks/TraitsTab";
@@ -46,7 +47,7 @@ import { proposerUnePhrase } from "./phraseProposee";
 import FicheJouableSac, { type LumieresDuSac } from "./FicheJouableSac";
 import BandeFiche from "./BandeFiche";
 import { useSoloContexte } from "./SoloContexte";
-import { ficheAAfficher, jaugesBande } from "@/lib/ui/solo";
+import { ficheAAfficher, ficheDuJeu, jaugesBande } from "@/lib/ui/solo";
 import { relireAuRetour } from "@/lib/ui/relireAuRetour";
 import type { CommandesFiche } from "@/lib/ui/commandesFiche";
 import type { JaugesBande } from "@/lib/ui/solo";
@@ -372,7 +373,7 @@ export default function FicheJouableSolo({
   const sansDescription = Array.isArray(blocks) && !blocks.some((b) => b.blockType === "text" && zTextBlockData.safeParse(b.data).data?.segments.some((seg) => segmentPlainText(seg) !== ""));
 
   const {
-    sheet,
+    sheet: calculee,
     rulesetPret,
     rulesetEchec,
     traits,
@@ -400,6 +401,7 @@ export default function FicheJouableSolo({
     cost,
     equippedItems,
   } = useCharacterSheetContext(worldSlug, character, inventory, spellcasting, undefined, remote?.sheet.attunementSlots === null);
+  const sheet = ficheDuJeu(calculee, remote?.sheet);
 
   // V4-166 : les jets ciblés de la table (appelés toujours, règle des hooks ; utilisés seulement avec `jetsALaTable`).
   // V4-211 : ce que ses règles proposent de cocher à ses jets.
@@ -824,7 +826,7 @@ export default function FicheJouableSolo({
           onChange={setTab}
           items={(["actions", "inventaire", "atelier", "magie", "traits", "maitrise"] as const)
             // V4-212 : l'atelier n'a pas sa place dans le volet de combat (la fabrication y est refusée).
-            .filter((t) => (t !== "magie" || spellcasting) && (t !== "atelier" || !jetsALaTable))
+            .filter((t) => (t !== "magie" || spellcasting || sheet.magieDuMonde) && (t !== "atelier" || !jetsALaTable))
             .map((t) => ({
               value: t,
               label: { actions: "Actions", inventaire: "Sac", atelier: "Atelier", magie: "Magie", traits: "Traits", maitrise: "Maîtrises" }[t],
@@ -908,7 +910,18 @@ export default function FicheJouableSolo({
             <AtelierTab entityId={entityId} campaignId={campaignId} apres={() => void reloadRemote()} {...(envoyerAuJeu ? { envoyerAuJeu, relireQuand: repereFil } : {})} />
           )}
 
-          {tab === "magie" && spellcasting && (
+          {tab === "magie" && sheet.magieDuMonde && (
+            <MagieDuMonde
+              worldSlug={worldSlug}
+              entityId={entityId}
+              campaignId={campaignId}
+              relireQuand={remote}
+              enSolo={!jetsALaTable}
+              noms={new Map(sortedKnownSpells.flatMap((s) => (s.known.ref.kind === "rule" ? [[s.known.ref.key, s.label] as const] : [])))}
+              apres={() => void reloadRemote()}
+            />
+          )}
+          {tab === "magie" && !sheet.magieDuMonde && spellcasting && (
             <MagicTab
               worldSlug={worldSlug}
               sortedKnownSpells={sortedKnownSpells}

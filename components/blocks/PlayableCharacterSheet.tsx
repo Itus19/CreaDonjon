@@ -30,6 +30,7 @@ import { SKILL_LABELS_FR } from "@/src/i18n/fr";
 import CharacterSheetHeader from "./CharacterSheetHeader";
 import ActionsTab, { type PreparedSpellView } from "./ActionsTab";
 import { activationsDeLaFiche } from "./activationsDeLaFiche";
+import MagieDuMonde from "./MagieDuMonde";
 import MagicTab, { type KnownSpellView } from "./MagicTab";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import InventoryTab from "./InventoryTab";
@@ -41,6 +42,7 @@ import { useDiceRoll } from "@/components/shell/DiceRollPanel";
 import { chargerFicheCalculee, type SheetApiResponse } from "./ficheCalculee";
 import { ABILITY_LABELS, PASSIVES_COURTS, SORTED_SKILLS } from "./sheetLabels";
 import TuileCaracteristique from "./TuileCaracteristique";
+import { ficheDuJeu } from "@/lib/ui/solo";
 import { commandesDeLaFiche, TOUTES_LES_COMMANDES, type CommandesFiche } from "@/lib/ui/commandesFiche";
 import { useJetsDeLaFiche } from "./useJetsDeLaFiche";
 import { suiteApresSort } from "@/lib/ui/apresSort";
@@ -193,7 +195,7 @@ export default function PlayableCharacterSheet({
     fichesAuJet,
     choixDesFiches,
     isMonk,
-    sheet,
+    sheet: calculee,
     traits,
     traitChips,
     traitSourceLabel,
@@ -211,6 +213,7 @@ export default function PlayableCharacterSheet({
     equippedItems,
     objetsMagiques,
   } = useCharacterSheetContext(worldSlug, character, inventory, spellcasting, effetsPortes, remote?.sheet.attunementSlots === null);
+  const sheet = ficheDuJeu(calculee, remote?.sheet);
   const t = useTranslations("creation");
   const aRappeler = rulesetPret ? choixOuverts(remainingChoices, openChoices, character.choices) : [];
 
@@ -808,7 +811,7 @@ export default function PlayableCharacterSheet({
               onChange={setTab}
               aria-label="Sections de la fiche"
               items={(["actions", "inventaire", "atelier", "magie", "traits", "maitrise"] as Tab[])
-                .filter((t) => (t !== "magie" || spellcasting) && (t !== "atelier" || !apercu))
+                .filter((t) => (t !== "magie" || spellcasting || sheet.magieDuMonde) && (t !== "atelier" || !apercu))
                 .map((t) => ({ value: t, label: TAB_LABELS[t] }))}
             />
           </div>
@@ -876,7 +879,17 @@ export default function PlayableCharacterSheet({
               />
             )}
 
-            {tab === "magie" && spellcasting && (
+            {tab === "magie" && sheet.magieDuMonde && (
+            <MagieDuMonde
+              worldSlug={worldSlug}
+              entityId={entityId}
+              campaignId={campaignId}
+              relireQuand={remote}
+              noms={new Map(sortedKnownSpells.flatMap((s) => (s.known.ref.kind === "rule" ? [[s.known.ref.key, s.label] as const] : [])))}
+              apres={() => void reloadRemote()}
+            />
+          )}
+          {tab === "magie" && !sheet.magieDuMonde && spellcasting && (
               <MagicTab
                 worldSlug={worldSlug}
                 sortedKnownSpells={sortedKnownSpells}
