@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   resolveShareLink,
   getPublicEntityTree,
@@ -8,6 +8,7 @@ import {
   getPublicWorldWikiBackground,
 } from "@/src/server/services/publicShare";
 import { EN_TETE_CHEMIN, entitySlugFromPathname } from "@/lib/wikiPath";
+import { adresseDuWikiJoueuse } from "@/src/server/services/partageMembre";
 import { chooseWikiBackground } from "@/src/core/theme/worldWikiBackground";
 import { hasVerifiedSharePassword } from "@/lib/shareLinks/passwordCookie";
 import SharePasswordGate from "@/components/entities/public/SharePasswordGate";
@@ -50,18 +51,22 @@ export default async function ShareLinkLayout({
   const resolved = await resolveShareLink(token);
   if (!resolved) notFound();
 
-  // Jamais de contenu recupere avant validation, jamais "charge puis masque"
-  // (V1-C4) : rien de ce qui suit ne part tant que le cookie est absent.
-  if (resolved.passwordHash && !(await hasVerifiedSharePassword(token, resolved.passwordHash))) {
-    return <SharePasswordGate token={token} worldName={resolved.worldName} />;
-  }
-
   // V2.1-20 lot 2.1 : la fiche rendue sous ce layout, tiree de l'en-tete pose
   // par le middleware (`lib/wikiPath.ts`) — Next ne donne pas au layout les
   // parametres de son segment enfant, et le fond est par FICHE alors que la
   // coquille qui porte ses jetons est par MONDE. `null` sur la page de
   // sommaire, et `getPublicWikiBackground` rend alors `null` sans requete.
   const entitySlug = entitySlugFromPathname((await headers()).get(EN_TETE_CHEMIN), `/partage/${token}`);
+
+  // V4-391 : avant le mot de passe — une personne de la table a déjà son accès.
+  const versLeWikiJoueuse = await adresseDuWikiJoueuse({ worldId: resolved.worldId, worldSlug: resolved.worldSlug, entitySlug });
+  if (versLeWikiJoueuse) redirect(versLeWikiJoueuse);
+
+  // Jamais de contenu recupere avant validation, jamais "charge puis masque"
+  // (V1-C4) : rien de ce qui suit ne part tant que le cookie est absent.
+  if (resolved.passwordHash && !(await hasVerifiedSharePassword(token, resolved.passwordHash))) {
+    return <SharePasswordGate token={token} worldName={resolved.worldName} />;
+  }
 
   const [tree, campaignName, ficheBackground, worldBackground] = await Promise.all([
     getPublicEntityTree(resolved.worldId),

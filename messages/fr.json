@@ -217,6 +217,7 @@
     "choisirEntite": "Choisissez une entité dans la barre latérale, ou créez-en une nouvelle depuis le bouton en bas."
   },
   "lecteur": {
+    "regles": "Règles",
     "titreMonde": "Monde",
     "titreWiki": "Wiki",
     "titreRegles": "Règles",
