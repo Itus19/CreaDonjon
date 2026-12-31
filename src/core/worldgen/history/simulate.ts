@@ -1,3 +1,5 @@
+import type { Parler } from "../parlers";
+import type { RaisonDeLangue } from "./sim/langues";
 import type { DegreDeLOmbre, TenantDeLOmbre } from "../envers";
 import type { FamilleDeDenree } from "../../economie/familles";
 import type { CauseDuTravail, Secteur, VisageDuGrief } from "../travail";
@@ -292,6 +294,8 @@ export type HistoryEvent =
   | { kind: "knowledge_recovered"; year: number; knowledge: Savoir; siteId: string; since: number }
   /** V4-344 (§8.7) — le souverain mort a été rappelé par la magie de sa capitale ; son règne continue, la succession attend. */
   | { kind: "ruler_raised"; year: number; stateId: string; rulerOrdinal: number; siteId: string }
+  /** V4-380 (`specs/societes.md` §1.10 bis) — la première langue d'une ville change, et ce qui a donné l'avantage à la nouvelle. */
+  | { kind: "language_shift"; year: number; siteId: string; from: Parler; to: Parler; reason: RaisonDeLangue }
   | { kind: "labour_shift"; year: number; siteId: string; sector: Secteur; axis: "owner" | "bond" | "wage_setter" | "entry"; from: string; to: string; reason: CauseDuTravail }
   /** V4-217 — une crise de la drogue dans un État, écrite à sa fin ; `siteIds` : les villes touchées ; `endYear` `null` : elle dure encore. */
   | { kind: "drug_crisis"; year: number; endYear: number | null; stateId: string; siteIds: string[] }
@@ -425,6 +429,7 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   knowledge_lost: 67,
   knowledge_recovered: 68,
   ruler_raised: 69,
+  language_shift: 70,
   crackdown: 62,
   coming_to_light: 63,
   shadow_feud: 64,

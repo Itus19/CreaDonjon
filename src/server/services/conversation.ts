@@ -41,7 +41,7 @@ import { modificateurJetPnj } from "@/src/core/rules/npcRolls";
 import { absentNomme, demandeOu, legendeDite, type PresentQuiParle } from "@/src/core/rules/parolesDuTour";
 import { lirePhraseDeConversation, peutOuvrirUneConversation, type PhraseDeConversation } from "@/src/core/rules/phraseDeConversation";
 import { cerclesDe, savoirDuSujet, sujetsFixesDe, type EntiteDuMonde, type FaitsDesSujetsFixes, type IntrigueEnCours, type MondeDuSavoir, type PageDuSujet, type QuiRepond } from "@/src/core/rules/savoirDesSujets";
-import { langueEntreSoi } from "@/src/core/rules/langues";
+import { parleLaLangueDesSiens } from "@/src/core/rules/languesDUnePersonne";
 import type { SceneState } from "@/src/core/rules/scene";
 import { graineCalculee, paroleDeLaScene, villeDeLaScene, type SceneLife } from "@/src/core/rules/sceneLife";
 import { facetteDeLoi } from "@/src/core/worldgen/loi";
@@ -310,7 +310,7 @@ function juger(t: { scene: SceneState; pc: string; present: PresentQuiParle; cle
   const disposition = dispositionEnvers(t.present.ressenti);
   const patience = patienceDe({ interet: t.present.ressenti.interest_indifference ?? 0, disposition });
   const conge = patience !== null && echangesFaits(conv, t.scene.time) >= patience;
-  const decision = decider({ savoir: t.savoir, dites: conv?.dites ?? [], cle: t.cle, disposition, dissimule: dissimule(t.present), influence: t.influence ?? null, langueDesSiens: langueEntreSoi(t.scene, t.pc)?.parlee ?? false });
+  const decision = decider({ savoir: t.savoir, dites: conv?.dites ?? [], cle: t.cle, disposition, dissimule: dissimule(t.present), influence: t.influence ?? null, langueDesSiens: parleLaLangueDesSiens(t.scene, t.pc, t.present) });
   return { conge, savoir: t.savoir, decision: conge ? { issue: "refuse", sorte: "prendre_conge", etape: null } : decision };
 }
 

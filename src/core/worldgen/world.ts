@@ -188,7 +188,7 @@ export const zAbstractWorld = z
     parole: z.enum(CRANS_DE_PAROLE).optional(),
     /** V4-271 — les coutumes se voient et se jugent en partie ; absent : discrètes. L'histoire ne le lit pas. */
     coutumes: z.enum(CRANS_DE_COUTUMES).optional(),
-    /** V4-375 — chaque peuple a sa langue, et l'on ne se comprend pas partout ; absent : tout le monde se comprend. L'histoire ne le lit pas. */
+    /** V4-375 — chaque peuple a sa langue, et l'on ne se comprend pas partout ; absent : tout le monde se comprend. V4-380 : l'histoire ne le lit que pour sa couche des langues. */
     langues: z.enum(CRANS_DE_LANGUES).optional(),
     /** V4-362 — les figures ont un caractère, une vie et des raisons ; absent : effacées. L'histoire n'en est pas changée. */
     personnes: z.enum(CRANS_DE_PERSONNES).optional(),

@@ -1,3 +1,4 @@
+import { FORCES_DE_LANGUE } from "../../worldgen/parlers";
 import { FAMILLES_NEGOCIEES } from "../../worldgen/approvisionnement";
 import { CORPS_MAX, GENRES_DE_CORPS, MAISONS_MAX } from "../../worldgen/corps";
 import { FINS_DE_PACTE, GENRES_DE_PACTE, MEMBRES_MAX } from "../../worldgen/pactes";
@@ -246,6 +247,9 @@ export const zHistoryPresent = z.object({
       courts: z.array(z.tuple([zId, zRangDePeuple])).max(2_000),
       cults: z.array(z.tuple([z.string().min(1).max(240), zRangDePeuple])).max(1_000),
       scholarly: z.array(z.tuple([z.string().min(1).max(60), zRangDePeuple])).max(12),
+      /** V4-380 — le rang de la force de chaque langue de `peoples`, et ce qu'on parle dans chaque ville, la première d'abord : `[langues, villes]`. Absents d'un résumé plus ancien : une ville y parle comme ses peuples. */
+      strength: z.array(zRang(FORCES_DE_LANGUE)).max(500).optional(),
+      towns: z.array(z.tuple([z.array(zRangDePeuple).min(1).max(7), z.array(zId).max(5_000)])).max(5_000).optional(),
     })
     .optional(),
   /** V4-338 : `[État, ce que les trafics versent à sa garde (0 à 10), []]` ou `[ville, 0, les interdits qu'une rafle y a visés depuis moins de dix ans]`. */

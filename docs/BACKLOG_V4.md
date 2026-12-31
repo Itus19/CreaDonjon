@@ -315,7 +315,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-262](backlog-v4/14-la-simulation-eprouvee/262-le-banc-de-partie-entiere.md) | ☑ | Opus | sans | Le banc de partie entière : cent jours joués par un script, sans IA | — |
 | [V4-263](backlog-v4/14-la-simulation-eprouvee/263-la-table-des-couches.md) | ☑ | Fable | sans | La table « couche, ce qu'on en voit en jeu » | — |
 | [V4-264](backlog-v4/14-la-simulation-eprouvee/264-mesurer-sur-la-surface-et-tenir-les-cibles.md) | ☐ | Opus | sans | Mesurer sur la Surface, récrire les budgets, et faire tenir les fourchettes par un test | — |
-| [V4-265](backlog-v4/14-la-simulation-eprouvee/265-concevoir-le-present-qui-sort-de-l-histoire.md) | ☐ | Fable | sans | Concevoir un monde généré dont le présent sort de l'histoire | — |
+| [V4-265](backlog-v4/14-la-simulation-eprouvee/265-concevoir-le-present-qui-sort-de-l-histoire.md) | ☑ | Fable | sans | Concevoir un monde généré dont le présent sort de l'histoire | — |
 | [V4-266](backlog-v4/14-la-simulation-eprouvee/266-le-present-sort-de-l-histoire.md) | ☐ | Opus | sans | Un monde généré vit son histoire sans convergence (lignes directrices : Fable) | — |
 | [V4-267](backlog-v4/14-la-simulation-eprouvee/267-concevoir-les-personnes-qui-pesent.md) | ☑ | Fable | sans | Concevoir les personnes qui pèsent : quelques centaines de vies qui causent l'histoire | — |
 | [V4-268](backlog-v4/14-la-simulation-eprouvee/268-les-personnes-qui-pesent.md) | ☐ | Opus | sans | Les personnes qui pèsent causent les événements de l'histoire (lignes directrices : Fable) | — |
@@ -342,7 +342,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-289](backlog-v4/14-la-simulation-eprouvee/289-une-route-coupee-vide-l-etal.md) | ☑ | Opus | sans | Une route coupée vide l'étal : bandes et embargo comptent au présent comme dans l'histoire | — |
 | [V4-290](backlog-v4/14-la-simulation-eprouvee/290-concevoir-la-guilde-d-aventure.md) | ☑ | Fable | sans | Concevoir la guilde d'aventure : rangs, tableaux de quêtes, compagnies et légendes, réglable par monde | — |
 | [V4-291](backlog-v4/14-la-simulation-eprouvee/291-concevoir-les-donjons-profonds.md) | ☑ | Fable | sans | Concevoir les donjons profonds : étages, salles tirées à la demande, énigmes, trésors, réglables par monde | — |
-| [V4-292](backlog-v4/14-la-simulation-eprouvee/292-concevoir-la-place-du-personnage-dans-la-societe.md) | ☐ | Fable | sans | Concevoir la place du personnage dans la société : posséder, tenir une charge, fonder, régner | — |
+| [V4-292](backlog-v4/14-la-simulation-eprouvee/292-concevoir-la-place-du-personnage-dans-la-societe.md) | ☑ | Fable | sans | Concevoir la place du personnage dans la société : posséder, tenir une charge, fonder, régner | — |
 | [V4-293](backlog-v4/14-la-simulation-eprouvee/293-les-fonctions-tenues-dans-le-moteur.md) | ☐ | Opus | sans | Les fonctions tenues : un seul registre pour le personnage et les PNJ | V4-292 (conception), V4-281, V4-288 |
 | [V4-294](backlog-v4/14-la-simulation-eprouvee/294-posseder-et-louer-un-bien.md) | ☐ | Opus | sans | Posséder un bien : acheter, louer, entretenir, hériter | V4-293, V4-288 (conception) |
 | [V4-295](backlog-v4/14-la-simulation-eprouvee/295-tenir-un-atelier-ou-une-echoppe.md) | ☐ | Opus | sans | Tenir un atelier ou une échoppe : produire, vendre, tenir ses comptes | V4-293, V4-281 (conception), V4-296 |
@@ -394,10 +394,10 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-363](backlog-v4/14-la-simulation-eprouvee/363-des-lieux-ou-entrer-dans-chaque-ville.md) | ☑ | Opus | sans | Des lieux où entrer dans chaque ville née de la carte |
 | [V4-364](backlog-v4/14-la-simulation-eprouvee/364-le-present-decide.md) | ☐ | Opus | sans | Le présent décidé : près du personnage, les personnes qui pèsent choisissent pour de bon (lignes directrices : Fable) |
 | [V4-376](backlog-v4/14-la-simulation-eprouvee/376-le-cran-des-regles.md) | ☑ | Opus | sans | Les langues comme dans les règles : le commun partout, la langue de chaque espèce, les langues rares (lignes directrices : Fable) |
-| [V4-377](backlog-v4/14-la-simulation-eprouvee/377-chaque-personne-parle-ses-langues.md) | ☐ | Opus | sans | Chaque personne parle ses langues à elle (lignes directrices : Fable) |
+| [V4-377](backlog-v4/14-la-simulation-eprouvee/377-chaque-personne-parle-ses-langues.md) | ☑ | Opus | sans | Chaque personne parle ses langues à elle (lignes directrices : Fable) |
 | [V4-378](backlog-v4/14-la-simulation-eprouvee/378-la-conversation-et-le-recit-respectent-la-barriere.md) | ☐ | Opus | sans | La conversation et le récit respectent la barrière de la langue (lignes directrices : Fable) |
 | [V4-379](backlog-v4/14-la-simulation-eprouvee/379-l-interprete-est-une-personne.md) | ☐ | Opus | sans | L'interprète est une personne, et un compagnon traduit (lignes directrices : Fable) |
-| [V4-380](backlog-v4/14-la-simulation-eprouvee/380-la-couche-langues-de-l-histoire.md) | ☐ | Opus | sans | La couche « langues » de l'histoire : locuteurs, force d'une langue, bascule d'une ville (lignes directrices : Fable) |
+| [V4-380](backlog-v4/14-la-simulation-eprouvee/380-la-couche-langues-de-l-histoire.md) | ☑ | Opus | sans | La couche « langues » de l'histoire : locuteurs, force d'une langue, bascule d'une ville (lignes directrices : Fable) |
 | [V4-381](backlog-v4/14-la-simulation-eprouvee/381-naissance-et-mort-des-langues.md) | ☐ | Opus | sans | Naissance et mort des langues : langues filles, parlers de port, langues mortes (lignes directrices : Fable) |
 | [V4-382](backlog-v4/14-la-simulation-eprouvee/382-les-langues-au-wiki.md) | ☐ | Sonnet | sans | Les langues au wiki : une page par langue, sa force, sa parenté, son histoire (lignes directrices : Fable) |
 | [V4-383](backlog-v4/14-la-simulation-eprouvee/383-lire-inscriptions-langues-mortes-et-secretes.md) | ☐ | Opus | sans | Lire : les inscriptions, les langues mortes et les langues secrètes (lignes directrices : Fable) |
@@ -428,6 +428,9 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-374](backlog-v4/15-la-plume-du-moteur/374-le-journal-d-une-longue-partie.md) | ☑ | Opus | sans | Le journal d'une longue partie : lire la fin, et ne plus s'arrêter à mille événements | — |
 | [V4-323](backlog-v4/15-la-plume-du-moteur/323-retirer-l-ancien-recit-structure.md) | ☐ | Opus | **avec** | Retirer l'ancien récit structuré : un seul chemin, moins de code | — |
 | [V4-386](backlog-v4/15-la-plume-du-moteur/386-la-blessure-dit-qui-et-comment.md) | ☐ | Opus | sans | La blessure dit qui elle touche et comment : la cible et la nature du coup dans la phrase | — |
+| [V4-388](backlog-v4/15-la-plume-du-moteur/388-l-intime-raconte-par-le-moteur.md) | ☐ | Opus | sans | L'intime raconté par le moteur : la cour, le baiser, la nuit, décidés sans IA | — |
+| [V4-389](backlog-v4/15-la-plume-du-moteur/389-ecrire-les-tournures-de-l-intime.md) | ☐ | Fable | sans | Écrire les tournures de l'intime, aux trois tons | — |
+| [V4-390](backlog-v4/15-la-plume-du-moteur/390-la-violence-dite-sans-fard.md) | ☐ | Opus | sans | La violence dite sans fard : où le coup porte, ce qu'il laisse, les morts que l'on trouve | — |
 | [V4-365](backlog-v4/16-les-images-du-monde/365-etudier-un-generateur-d-images-leger.md) | ☑ | Fable | sans | Étudier un générateur d'images léger : ce que ça demande, ce que ça rend, trois propositions | — |
 | [V4-366](backlog-v4/16-les-images-du-monde/366-mesurer-les-images-sur-la-surface.md) | ☐ | Sonnet | **avec** | Mesurer sur la Surface : combien de temps pour une image, et avec quelle mémoire | — |
 | [V4-367](backlog-v4/16-les-images-du-monde/367-concevoir-le-fournisseur-d-images.md) | ☐ | Fable | sans | Concevoir les images du monde : le moteur d'exécution, la charte d'image, où vivent les fichiers | — |

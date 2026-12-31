@@ -1,7 +1,7 @@
 # 0213 — Une fonction, un calcul : le personnage tient ce que tient un PNJ
 
 **Date :** 2026-12-30
-**Statut :** proposée (V4-292). Prolonge les ADR 0200, 0203, 0208, 0209 et 0212.
+**Statut :** acceptée par l'auteur le 31 décembre 2026 (V4-292). Prolonge les ADR 0200, 0203, 0208, 0209 et 0212.
 
 ## Contexte
 

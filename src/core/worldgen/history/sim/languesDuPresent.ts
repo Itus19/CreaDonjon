@@ -1,57 +1,66 @@
 import type { HistorySummary } from "../../../schemas/blocks/historySummary";
 import { ESPECE_DE_LA_LANGUE } from "../../../rules/languesDesRegles";
+import { FORCES_DE_LANGUE, type ForceDeLangue } from "../../parlers";
 import type { AbstractWorld } from "../../world";
 import type { WorldSimState } from "./etat";
 import { calculerCommerce, travailEconomie } from "./economie";
+import { elan, langueDeCour, languesDuJour, languesInitiales, riteDe, travailLangues } from "./langues";
 import type { MondeSim } from "./monde";
 
 type Langues = NonNullable<NonNullable<HistorySummary["present"]>["languages"]>;
 
+/** Une langue compte sur la page d'une ville dès un vingtième de ses gens, sept au plus. */
+const PART_VISIBLE = 0.05;
+const LANGUES_PAR_VILLE = 7;
+
 /**
- * V4-375 (`specs/societes.md` §1.10) — qui parle quoi au présent, au réglage
- * `langues` par peuple. Tout se lit dans l'état final, sans dé et sans rien
- * changer à l'histoire : la langue de commerce d'une région est celle de l'État
- * dont les villes y font le plus de négoce, celle de culte vient de la ville où
+ * V4-375, V4-380 (`specs/societes.md` §1.10 et §1.10 bis) — qui parle quoi au
+ * présent, au réglage `langues` « nées du monde ». Tout se lit dans l'état
+ * final, sans dé : la langue des gens d'une ville est la première du foyer,
+ * celle de commerce d'une région la plus pesée par le négoce de ses villes,
+ * celle de cour la première de la capitale, celle de culte vient de la ville où
  * la religion est née, une langue savante va au peuple le plus ancien de son
- * espèce (le premier que nul autre n'a fait naître).
+ * espèce (le premier que nul autre n'a fait naître). La force d'une langue se
+ * déduit ici, elle n'est pas gardée dans l'état.
  */
 export function languesDuPresent(state: WorldSimState, monde: MondeSim, world: AbstractWorld, present: number): Langues {
-  const rang = new Map(world.cultures.map((c, k) => [c.id, k]));
-  const deLEtat = (e: number): number | undefined => rang.get(state.states[e]?.cultureId ?? "");
+  // Un réglage allumé en cours de partie, avant la première année qui suit : chaque peuple parle encore la sienne.
+  const l = languesDuJour(state, monde, state.langues ?? languesInitiales(world, monde, state));
+  const travail = travailLangues(world, monde);
+  const rang = new Map(l.liste.map((x, k) => [x.key, k]));
 
   const t = travailEconomie(state, monde);
   calculerCommerce(state, present, monde, t);
   const negoce = new Map<number, Map<number, number>>();
-  monde.siteIds.forEach((_, i) => {
-    const e = state.politique.maitre[i];
-    if (!state.sites[i].founded || e < 0 || deLEtat(e) === undefined) return;
+  const parListe = new Map<string, [number[], string[]]>();
+  monde.siteIds.forEach((id, i) => {
+    const premiere = l.parle[i]![0]?.[0];
+    if (!state.sites[i]!.founded || premiere === undefined) return;
     // Une ville sans route pèse un peu : une région coupée de tout garde une langue de commerce.
     let volume = 1e-6;
-    for (let v = 0; v < monde.voisins[i].length; v++) volume += t.volume[t.debut[i] + v];
-    const region = negoce.get(monde.region[i]) ?? new Map<number, number>();
-    region.set(e, (region.get(e) ?? 0) + volume);
-    negoce.set(monde.region[i], region);
+    for (let v = 0; v < monde.voisins[i]!.length; v++) volume += t.volume[t.debut[i]! + v]!;
+    const region = negoce.get(monde.region[i]!) ?? new Map<number, number>();
+    region.set(premiere, (region.get(premiere) ?? 0) + volume);
+    negoce.set(monde.region[i]!, region);
+    const ici = l.parle[i]!.filter(([, part], r) => r === 0 || part >= PART_VISIBLE).slice(0, LANGUES_PAR_VILLE).map(([x]) => x);
+    const cle = ici.join(",");
+    const deja = parListe.get(cle);
+    if (deja) deja[1].push(id);
+    else parListe.set(cle, [ici, [id]]);
   });
-  const trade = [...negoce].sort(([a], [b]) => a - b).map(([r, etats]): [string, number] => {
-    const [premier] = [...etats].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
-    return [monde.regionIds[r], deLEtat(premier[0])!];
+  const trade = [...negoce].sort(([a], [b]) => a - b).map(([r, langues]): [string, number] => {
+    const [premiere] = [...langues].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+    return [monde.regionIds[r]!, premiere![0]];
   });
 
   const courts = state.states.flatMap((s, e): [string, number][] => {
-    const k = deLEtat(e);
-    return s.founded && s.mort === null && k !== undefined ? [[s.id, k]] : [];
+    const k = s.founded && s.mort === null ? langueDeCour(state, travail, l, e) : -1;
+    return k < 0 ? [] : [[s.id, k]];
   });
 
-  const peupleDuSite = new Map(world.sites.map((s) => [s.id, s.cultureId]));
-  const centre = new Map((world.religions ?? []).map((x) => [x.id, x.centerSiteId]));
-  const f = state.religions;
-  const cults = (f?.ids ?? []).flatMap((id, k): [string, number][] => {
-    // Un courant garde la langue de la religion de la carte dont il descend.
-    let mere = k;
-    while (f!.parent[mere] >= 0) mere = f!.parent[mere];
-    const siege = centre.get(f!.ids[mere]);
-    const p = siege ? rang.get(peupleDuSite.get(siege) ?? "") : undefined;
-    return p === undefined ? [] : [[id, p]];
+  const cults = (state.religions?.ids ?? []).flatMap((id, k): [string, number][] => {
+    const rite = riteDe(state, travail, k);
+    return rite < 0 ? [] : [[id, rite]];
   });
 
   const scholarly = Object.entries(ESPECE_DE_LA_LANGUE).flatMap(([langue, espece]): [string, number][] => {
@@ -60,5 +69,16 @@ export function languesDuPresent(state: WorldSimState, monde: MondeSim, world: A
     return ancien ? [[langue, rang.get(ancien.id)!]] : [];
   });
 
-  return { peoples: world.cultures.map((c) => [c.id, c.name, c.parentId ?? null]), trade, courts, cults, scholarly };
+  const deCommerce = new Set(trade.map(([, k]) => k));
+  const strength = elan(state, l).map((e, k): ForceDeLangue => (e === "silent" ? "dead" : e === "falling" ? "receding" : e === "rising" && deCommerce.has(k) ? "dominant" : "established"));
+
+  return {
+    peoples: l.liste.map((x) => [x.key, x.name, x.from ?? null]),
+    strength: strength.map((f) => FORCES_DE_LANGUE.indexOf(f)),
+    trade,
+    courts,
+    cults,
+    scholarly,
+    towns: [...parListe.values()],
+  };
 }

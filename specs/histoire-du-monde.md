@@ -1373,7 +1373,7 @@ La lignée la plus nombreuse d'une ville compte en moyenne 63 % de ses gens. L'h
 
 *Écrit par Fable d'après la lecture du code et une recherche des lecteurs de chaque champ du présent, le 30 décembre. Le relevé du banc de partie entière (V4-262) est reporté au §31.6 : les verdicts du §31.2 sont ceux de la lecture, le §31.6 dit ce que la mesure en confirme.*
 
-Une couche qui ne change rien de perceptible coûte du réglage et du poids sans rendre le monde plus vrai pour qui joue (`docs/audit/2026-12-30-moteur-de-simulation.md` §5.1). Cette table dit, pour chacune des vingt-quatre couches de `COUCHES`, ce qu'elle laisse au présent, qui le lit, et ce que la personne qui joue en perçoit.
+Une couche qui ne change rien de perceptible coûte du réglage et du poids sans rendre le monde plus vrai pour qui joue (`docs/audit/2026-12-30-moteur-de-simulation.md` §5.1). Cette table dit, pour chacune des vingt-cinq couches de `COUCHES`, ce qu'elle laisse au présent, qui le lit, et ce que la personne qui joue en perçoit.
 
 ### 31.1 Trois verdicts
 
@@ -1408,7 +1408,8 @@ Une couche qui ne change rien de perceptible coûte du réglage et du poids sans
 | 21 | `servitude` | la loi de servitude de l'État, la part asservie de la ville | `worldgen/servitudeEnVille.ts`, `worldgen/condition.ts`, `violenceEnVille.ts` | la condition des gens rencontrés, le marché, les événements | se voit |
 | 22 | `societe` | les parts des classes, les institutions | `worldgen/societeEnVille.ts`, `worldgen/condition.ts`, `intrigues/appartenances.ts` | les factions qui naissent au wiki, la réputation auprès d'elles, les intrigues | se voit |
 | 23 | `courants` | les courants religieux vivants | `worldgen/lieuxOrdinaires.ts`, `worldgen/lieuxDeCulte.ts` ; `rules/sceneLife.ts` (récit) ; le bloc « Ville » du MJ ; la frise | une chapelle ou un lieu caché par courant pratiqué, l'accueil selon leurs écarts (V4-326) | se voit |
-| 24 | `convergence` | rien : elle plie le passé vers la carte et ne tourne pas après le présent (§8) | aucun | rien, par construction | sans objet (V4-265) |
+| 24 | `langues` (au seul réglage `langues` « nées du monde ») | ce qu'on parle dans chaque ville, la langue de commerce de chaque région, celle de cour de chaque État, la force de chaque langue | `worldgen/parlers.ts`, `rules/langues.ts`, `worldgen/voix.ts`, `rules/etudes.ts` ; la frise | qui le personnage comprend, ce qu'il peut marchander, les voix qu'il entend, la langue d'un livre | se voit (V4-380) |
+| 25 | `convergence` | rien : elle plie le passé vers la carte et ne tourne pas après le présent (§8) | aucun | rien, par construction | sans objet (V4-265) |
 
 ### 31.3 Ce que la lecture apprend
 
@@ -1958,7 +1959,7 @@ Aucune n'est mesurée : les tailles sont celles des tickets, et le nombre d'év�
 | Risque | un monde qui se vide ou se fige : tenu par les fourchettes du §34.5 | le même, plus des débuts d'histoire jamais réglés | le plus faible ; mais les deux derniers siècles restent en partie pliés |
 | Ce que l'on gagne | les deux derniers siècles sont vrais | de même, et un monde sans État « de naissance » | peu |
 
-**On recommande A.** Elle retire le théâtre sans rien inventer : le départ de l'histoire est déjà réglé au banc, et seul ce qui pliait la fin disparaît. B reste possible plus tard, comme un réglage de plus.
+**L'auteur a retenu A le 31 décembre.** Elle retire le théâtre sans rien inventer : le départ de l'histoire est déjà réglé au banc, et seul ce qui pliait la fin disparaît. B reste possible plus tard, comme un réglage de plus.
 
 ### 34.4 Ce que l'écran doit redessiner
 
