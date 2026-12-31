@@ -109,7 +109,7 @@ async function frapperAuPassage(
   p: { campaignId: string; callerId: string; locale: Locale; combat: CombatRow; pj: CombatParticipantRow & { entity_id: string }; pnj: CombatParticipantRow; lignes: CombatParticipantRow[]; scene: SceneState }
 ): Promise<{ faits: string[]; demi: number; taille: string | null }> {
   await depenserReaction(supabase, p.pj, p.combat, p.callerId);
-  const coup = await jetAuPassageDuPj(supabase, { campaignId: p.campaignId, locale: p.locale, entityId: p.pj.entity_id, label: p.pj.label, cible: { label: p.pnj.label, ac: p.pnj.ac } });
+  const coup = await jetAuPassageDuPj(supabase, { callerId: p.callerId, campaignId: p.campaignId, locale: p.locale, entityId: p.pj.entity_id, label: p.pj.label, cible: { label: p.pnj.label, ac: p.pnj.ac } });
   const faits = [coup.phrase];
   // V4-197 (Vengeur implacable) : le PNJ touché s'arrête là (marque Vitesse 0, lue par son déplacement), au contact du PJ.
   // Le demi-déplacement : la carte en propose les places, sur le plan ou par zones (esquisse A).

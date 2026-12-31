@@ -412,7 +412,7 @@ export async function tourDeFabrication(
   // Un ouvrage nouveau : les matières se paient d'abord, auprès d'un commerce du lieu (ADR 0110).
   if (!ouvrage) {
     const taille = tailleDeLaScene(scene);
-    const baseDuSac = plan.base ? inventaire.items.find((i) => "ref" in i && i.ref.kind === "rule" && i.ref.key === plan!.base!.cle && !i.magic && i.qty > 0) : undefined;
+    const baseDuSac = plan.base ? inventaire.items.find((i) => "ref" in i && i.ref.kind === "rule" && i.ref.key === plan!.base!.cle && !i.magic && !i.made && i.qty > 0) : undefined;
     const cout = coutDuDepart(plan, baseDuSac !== undefined);
     // V4-77 : les plantes du sac sont de la matière (une potion de guérison, une antitoxine, un poison), au prix où elles s'achètent.
     const agit = { worldId: ctx.worldId, campaignId: params.campaignId, userId: params.callerId, entityId: ctx.entityId, scene };
@@ -620,7 +620,7 @@ export async function jouerUnGesteDeFabrication(
     if (ouvrages.some((o) => o.key === plan.cle && (o.spell ?? null) === (plan.sort?.cle ?? null) && (o.base?.key ?? null) === (plan.base?.cle ?? null))) return { refus: `${plan.nom} est déjà en cours : ajoutes-y des journées.` };
     const c = conditionsDuJour({ plan, perso: persoArtisan(ctx, inventaire) });
     if (!c.ok) return { refus: phraseDuRefus(plan.nom, c.raisons) };
-    const baseDuSac = plan.base ? inventaire.items.find((i) => "ref" in i && i.ref.kind === "rule" && i.ref.key === plan.base!.cle && !i.magic && i.qty > 0) : undefined;
+    const baseDuSac = plan.base ? inventaire.items.find((i) => "ref" in i && i.ref.kind === "rule" && i.ref.key === plan.base!.cle && !i.magic && !i.made && i.qty > 0) : undefined;
     const cout = coutDuDepart(plan, baseDuSac !== undefined);
     const systeme = await readCurrencySystemForEntity(supabase, { entityId: ctx.entityId, campaignId: params.campaignId });
     const bourse = totalValueCp(inventaire.currency, systeme);
