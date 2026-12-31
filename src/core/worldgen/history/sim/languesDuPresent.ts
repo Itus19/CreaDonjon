@@ -1,5 +1,5 @@
 import type { HistorySummary } from "../../../schemas/blocks/historySummary";
-import { ESPECE_DE_LA_LANGUE } from "../../parlers";
+import { ESPECE_DE_LA_LANGUE } from "../../../rules/languesDesRegles";
 import type { AbstractWorld } from "../../world";
 import type { WorldSimState } from "./etat";
 import { calculerCommerce, travailEconomie } from "./economie";

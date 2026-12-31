@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comprisIci, joursDeLaLangue, languesAChoisir, languesConnues, languesDeDepart, languesDIciAApprendre, langueNommee, paroleDesLangues, parvientIci } from "./langues";
+import { comprisIci, joursDeLaLangue, langueEntreSoi, languesTenues, languesAChoisir, languesConnues, languesDeDepart, languesDIciAApprendre, langueNommee, paroleDesLangues, parvientIci } from "./langues";
 import type { SceneState } from "./scene";
 import { comprend, parlersDIci, type Parler, type ParlersDeVille } from "../worldgen/parlers";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
@@ -71,6 +71,46 @@ describe("ce qu'il comprend ici", () => {
     expect(comprisIci({ ...loue(10), life: { ...loue(10).life!, cityId: "ailleurs" } }, pc)).toBe("none");
     expect(comprisIci(scene({ people: vrien }, { sort: "speaks" }), pc)).toBe("fluent");
     expect(comprisIci(scene({ people: vrien }, { sort: "understands" }), pc)).toBe("none");
+  });
+});
+
+describe("au cran des règles (V4-376)", () => {
+  const nain: Parler = { key: "dwarvish", name: "Nain" };
+  const commun: Parler = { key: "common", name: "Commun" };
+  const naine: ParlersDeVille = { rules: 1, people: nain, trade: commun, court: commun };
+  const parle = (...regles: string[]) => ({ origine: commun, regles });
+  const VOIX = [{ voix: "market" as const, langue: "dwarvish" }, { voix: "crier" as const, langue: "common" }];
+  const marche = (s: SceneState) => VOIX.filter((v) => parvientIci(s, pc, VOIX, { id: "n", voix: v.voix, ailleurs: true })).map((v) => v.voix);
+
+  it("il parle le commun et les langues de sa fiche, en ville comme en route", () => {
+    expect(languesDeDepart(ville(naine), "elf")).toMatchObject({ origine: commun });
+    const s = scene(naine, parle("elvish", "giant"));
+    expect(languesConnues(s, pc)?.map((x) => x.key)).toEqual(["common", "elvish", "giant"]);
+    expect(languesConnues({ ...s, life: undefined } as unknown as SceneState, pc)?.map((x) => x.key)).toEqual(["common", "elvish", "giant"]);
+    expect(languesAChoisir(s.langues![pc]!, naine)).toBe(0);
+  });
+  it("le commun suffit partout, sauf dans un hameau à part", () => {
+    expect(comprisIci(scene(naine, parle()), pc)).toBe("fluent");
+    expect(comprisIci(scene({ ...naine, isolated: 1 }, parle()), pc)).toBe("half");
+    expect(comprisIci(scene({ ...naine, isolated: 1 }, parle("dwarvish")), pc)).toBe("fluent");
+  });
+  it("la voix du marché n'atteint que qui parle la langue des gens d'ici", () => {
+    expect(marche(scene(naine, parle()))).toEqual(["crier"]);
+    expect(marche(scene(naine, parle("dwarvish")))).toEqual(["market", "crier"]);
+    expect(langueEntreSoi(scene(naine, parle()), pc)).toEqual({ langue: nain, parlee: false });
+    expect(langueEntreSoi(scene(naine, parle("dwarvish")), pc)?.parlee).toBe(true);
+    expect(langueEntreSoi(scene({ ...naine, people: commun }, parle()), pc)).toBeNull();
+    expect(langueEntreSoi(scene({ people: vrien }), pc)).toBeNull();
+  });
+  it("une langue s'apprend comme ailleurs", () => {
+    const s = scene(naine, parle());
+    expect(languesDIciAApprendre(s, pc)).toEqual([nain]);
+    expect(joursDeLaLangue(s, pc, nain)).toBe(50);
+  });
+  it("le réglage changé en cours de partie, ses langues d'avant ne comptent plus", () => {
+    expect(languesTenues(scene(naine).langues![pc], naine)).toBeNull();
+    expect(languesConnues(scene(naine), pc)).toEqual([commun]);
+    expect(languesTenues(scene(naine, parle("elvish")).langues![pc], { people: vrien })).toBeNull();
   });
 });
 

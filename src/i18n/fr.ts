@@ -32,7 +32,7 @@
 
 import { ABILITY_LABELS, type ModifierOp, type Skill } from "@/src/core/rules/sheet";
 import { modifierTargetOption, type ModifierTargetCategory } from "@/src/core/rules/modifierTargets";
-import type { LanguageKey } from "@/src/core/rules/srdMapping";
+import { langueDesRegles, SRD_LANGUAGES, type LanguageKey } from "@/src/core/rules/languesDesRegles";
 import type { IntentVerb } from "@/src/core/rules/intent";
 import { splitCp, type TradeVerb } from "@/src/core/rules/tradeIntent";
 import type { PersonalityPoleKey, RelationshipAxisKey, WorldviewPoleKey } from "@/src/core/psyche/keys";
@@ -773,24 +773,7 @@ export function modifierTargetLabel(target: string): string {
 }
 
 /** Libelles officiels des langues du SRD (V1-C7, cf. SRD_LANGUAGES). */
-export const LANGUAGE_LABELS_FR: Record<LanguageKey, string> = {
-  common: "Commun",
-  dwarvish: "Nain",
-  elvish: "Elfique",
-  giant: "Géant",
-  gnomish: "Gnome",
-  goblin: "Gobelin",
-  halfling: "Halfelin",
-  orc: "Orque",
-  abyssal: "Abyssal",
-  celestial: "Céleste",
-  draconic: "Draconique",
-  "deep-speech": "Profond",
-  infernal: "Infernal",
-  primordial: "Primordial",
-  sylvan: "Sylvestre",
-  undercommon: "Sous-commun",
-};
+export const LANGUAGE_LABELS_FR = Object.fromEntries(SRD_LANGUAGES.map((cle) => [cle, langueDesRegles(cle).fr])) as Record<LanguageKey, string>;
 
 /**
  * Ecoles de magie (`spell_casting.school`, cle brute anglaise du SRD, ex.

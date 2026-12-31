@@ -69,17 +69,16 @@ import {
   perUnitCost,
   perUnitWeight,
   parseWeaponData,
-  SRD_LANGUAGES,
   weaponDataFromBlock,
   weightFromQuantity,
   type ArmorData,
   type CustomTableRow,
   type ItemCost,
-  type LanguageKey,
   type ProgressionRow,
   type WeaponData,
   progressionColumns,
 } from "@/src/core/rules/srdMapping";
+import { SRD_LANGUAGES, type LanguageKey } from "@/src/core/rules/languesDesRegles";
 import { zActivationBlockData, zRuleResourcesBlockData, type ActivationBlockData, type RuleResource } from "@/src/core/schemas/rule-blocks/playable";
 import { zRollOptionsBlockData, type RollOption } from "@/src/core/schemas/rule-blocks/rollOptions";
 import { zItemPropertiesBlockData } from "@/src/core/schemas/rule-blocks";

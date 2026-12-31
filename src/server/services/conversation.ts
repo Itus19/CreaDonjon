@@ -41,6 +41,7 @@ import { modificateurJetPnj } from "@/src/core/rules/npcRolls";
 import { absentNomme, demandeOu, legendeDite, type PresentQuiParle } from "@/src/core/rules/parolesDuTour";
 import { lirePhraseDeConversation, peutOuvrirUneConversation, type PhraseDeConversation } from "@/src/core/rules/phraseDeConversation";
 import { cerclesDe, savoirDuSujet, sujetsFixesDe, type EntiteDuMonde, type FaitsDesSujetsFixes, type IntrigueEnCours, type MondeDuSavoir, type PageDuSujet, type QuiRepond } from "@/src/core/rules/savoirDesSujets";
+import { langueEntreSoi } from "@/src/core/rules/langues";
 import type { SceneState } from "@/src/core/rules/scene";
 import { graineCalculee, paroleDeLaScene, villeDeLaScene, type SceneLife } from "@/src/core/rules/sceneLife";
 import { facetteDeLoi } from "@/src/core/worldgen/loi";
@@ -304,12 +305,12 @@ interface Jugement {
   conge: boolean;
 }
 
-function juger(t: { scene: SceneState; present: PresentQuiParle; cle: CleDeSujet; savoir: SavoirDuSujet; influence?: ResultatInfluence }): Jugement {
+function juger(t: { scene: SceneState; pc: string; present: PresentQuiParle; cle: CleDeSujet; savoir: SavoirDuSujet; influence?: ResultatInfluence }): Jugement {
   const conv = t.scene.conversations?.find((c) => c.avec === t.present.id);
   const disposition = dispositionEnvers(t.present.ressenti);
   const patience = patienceDe({ interet: t.present.ressenti.interest_indifference ?? 0, disposition });
   const conge = patience !== null && echangesFaits(conv, t.scene.time) >= patience;
-  const decision = decider({ savoir: t.savoir, dites: conv?.dites ?? [], cle: t.cle, disposition, dissimule: dissimule(t.present), influence: t.influence ?? null });
+  const decision = decider({ savoir: t.savoir, dites: conv?.dites ?? [], cle: t.cle, disposition, dissimule: dissimule(t.present), influence: t.influence ?? null, langueDesSiens: langueEntreSoi(t.scene, t.pc)?.parlee ?? false });
   return { conge, savoir: t.savoir, decision: conge ? { issue: "refuse", sorte: "prendre_conge", etape: null } : decision };
 }
 
@@ -386,7 +387,7 @@ export async function preparerLaConversation(
   const savoir = await savoirSur(supabase, p, { scene, present, presents, entites, cle });
   // Rien à la carte : la phrase garde le chemin qu'elle avait.
   if (cle === "trade" && savoir.etapes.length === 0) return tourOrdinaire;
-  const { decision } = juger({ scene, present, cle, savoir });
+  const { decision } = juger({ scene, pc: p.playerEntityId, present, cle, savoir });
   return { kind: "echange", echange: { npcId: present.id, cle, minutes: decision.issue === "dit" && decision.etape?.longue ? MINUTES_D_UNE_LEGENDE : MINUTES_D_UN_ECHANGE }, hesite: decision.issue === "hesite" ? faitDeLaReplique({ nom: present.name, sorte: "hesiter", ...(await repliqueLue(supabase, p, { present, scene, cle, sorte: "hesiter", entites })) }) : null };
 }
 
@@ -506,7 +507,7 @@ export async function jouerLEchange(supabase: TypedClient, p: ParamsDeLaParole, 
   const { entites, connues } = await lireLesConnaissances(supabase, p, presents);
   if (estUnMarche(cle)) return jouerUnMarche(supabase, p, { scene, present, presents, entites, connues, cle, ...(t.dejaDites ? { dejaDites: t.dejaDites } : {}) });
   const savoir = await savoirSur(supabase, p, { scene, present, presents, entites, cle });
-  const juge = juger({ scene, present, cle, savoir, ...(t.echange.influence ? { influence: t.echange.influence } : {}) });
+  const juge = juger({ scene, pc: p.playerEntityId, present, cle, savoir, ...(t.echange.influence ? { influence: t.echange.influence } : {}) });
   const { conge } = juge;
   // Une hésitation que personne n'a tenté de lever reste un refus.
   const decision: Decision = juge.decision.issue === "hesite" ? { ...juge.decision, issue: "refuse" } : juge.decision;
@@ -571,7 +572,7 @@ async function jouerUnMarche(
   t: { scene: SceneState; present: PresentQuiParle; presents: readonly PresentQuiParle[]; entites: Map<string, EntiteDuMonde>; connues: readonly EntiteDuMonde[]; cle: CleDeSujet; dejaDites?: readonly string[] }
 ): Promise<EchangeJoue> {
   const { scene, present, entites, cle } = t;
-  const { conge } = juger({ scene, present, cle, savoir: { connait: true, etapes: [], renvoi: null, versionFausse: null } });
+  const { conge } = juger({ scene, pc: p.playerEntityId, present, cle, savoir: { connait: true, etapes: [], renvoi: null, versionFausse: null } });
   const ferme = dispositionEnvers(present.ressenti) === "fermee";
   let marche: MarcheJoue | null = null;
   if (!conge && !ferme) {

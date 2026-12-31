@@ -1,4 +1,4 @@
-# ☐ V4-376 — Les langues comme dans les règles : le commun partout, la langue de chaque espèce, les langues rares (lignes directrices : Fable) · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-376 — Les langues comme dans les règles : le commun partout, la langue de chaque espèce, les langues rares (lignes directrices : Fable) · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -17,11 +17,25 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 À ne pas faire : inventer une langue ou un nom à ce cran ; toucher au cran `peoples` ; donner un bonus chiffré à une langue (le SRD n'en donne pas).
 
 **Critères d'acceptation**
-- [ ] Aux crans `simple` et `peoples`, rien ne change (tests existants verts sans retouche).
-- [ ] Au cran `rules`, un personnage qui parle le commun n'a aucun désavantage dans une ville sur une route.
-- [ ] Dans une ville à majorité naine, la voix du marché n'arrive qu'à qui parle nain.
-- [ ] Les dix-neuf langues du SRD 5.2.1 se choisissent à la création.
+- [x] Aux crans `simple` et `peoples`, rien ne change (tests existants verts sans retouche).
+- [x] Au cran `rules`, un personnage qui parle le commun n'a aucun désavantage dans une ville sur une route.
+- [x] Dans une ville à majorité naine, la voix du marché n'arrive qu'à qui parle nain.
+- [x] Les dix-neuf langues du SRD 5.2.1 se choisissent à la création.
 
 **Choix maison à valider** : points 5 et 6.
 
 **Dépend de.** V4-375.
+
+**Ce qui a été fait** (31 décembre 2026). Aucune migration.
+- **La liste** : `data/srd/langues-2024.json`, relue contre le texte du SRD par un test ; `src/core/rules/languesDesRegles.ts` en tire `SRD_LANGUAGES`, les libellés français et l'espèce de chaque langue. Trois langues de plus au choix : la langue des signes commune, le druidique, l'argot des voleurs. Le druide reçoit le druidique avec son aptitude, comme le roublard l'argot.
+- **La ville** : `src/core/worldgen/parlersDesRegles.ts`. Les langues se posent sur la page de la ville quand elle s'écrit (`presentDeLaPage`), d'après ses peuples et les routes de la carte. Le résumé d'histoire est identique à celui du cran simple (testé).
+- **Le jeu** : `src/core/rules/langues.ts` (le personnage parle sa fiche, le commun suffit), `conversation.ts` (une confidence à un cran de moins). La voix du marché n'a rien demandé : elle suivait déjà la langue des gens d'ici.
+- **Réglage changé en cours de partie** : les langues du personnage repartent de sa fiche ; celles qu'il a apprises en jeu restent.
+- **Livres anciens** : à ce cran, ils sont écrits dans la langue d'une espèce, ou en commun.
+- **Écran** : troisième choix du réglage « Les langues », phrases de la carte « Tes langues ».
+
+**Choix maison de plus** : un hameau, c'est moins de 200 âmes ; une route maritime compte comme une route, un sentier non ; une espèce compte dans une ville à partir d'un vingtième de ses gens ; une ville à majorité de tieffelins parle le commun, l'infernal étant une langue rare.
+
+**À faire après la fusion** : relancer l'import du SRD en ligne pour que les druides reçoivent le druidique (`druid-druidic`).
+
+**Reste** : les inscriptions des lieux d'aventure nomment encore le peuple de la carte (V4-383).

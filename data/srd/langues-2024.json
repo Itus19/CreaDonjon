@@ -1,0 +1,24 @@
+{
+  "_source": "SRD 5.2.1 (CC-BY-4.0), « Choose Languages » : tables Standard Languages et Rare Languages. L'espèce d'origine : le SRD dit qu'une langue courante vient des premiers membres d'une espèce ; celle de l'infernal est un choix maison (V4-375).",
+  "langues": {
+    "common": { "en": "Common", "fr": "Commun", "dite": "le commun", "table": "standard", "espece": null },
+    "dwarvish": { "en": "Dwarvish", "fr": "Nain", "dite": "le nain", "table": "standard", "espece": "dwarf" },
+    "elvish": { "en": "Elvish", "fr": "Elfique", "dite": "l'elfique", "table": "standard", "espece": "elf" },
+    "giant": { "en": "Giant", "fr": "Géant", "dite": "le géant", "table": "standard", "espece": "goliath" },
+    "gnomish": { "en": "Gnomish", "fr": "Gnome", "dite": "le gnome", "table": "standard", "espece": "gnome" },
+    "goblin": { "en": "Goblin", "fr": "Gobelin", "dite": "le gobelin", "table": "standard", "espece": "goblin" },
+    "halfling": { "en": "Halfling", "fr": "Halfelin", "dite": "le halfelin", "table": "standard", "espece": "halfling" },
+    "orc": { "en": "Orc", "fr": "Orque", "dite": "l'orque", "table": "standard", "espece": "orc" },
+    "common-sign": { "en": "Common Sign Language", "fr": "Langue des signes commune", "dite": "la langue des signes commune", "table": "standard", "espece": null },
+    "abyssal": { "en": "Abyssal", "fr": "Abyssal", "dite": "l'abyssal", "table": "rare", "espece": null },
+    "celestial": { "en": "Celestial", "fr": "Céleste", "dite": "le céleste", "table": "rare", "espece": null },
+    "draconic": { "en": "Draconic", "fr": "Draconique", "dite": "le draconique", "table": "standard", "espece": "dragonborn" },
+    "deep-speech": { "en": "Deep Speech", "fr": "Profond", "dite": "le profond", "table": "rare", "espece": null },
+    "infernal": { "en": "Infernal", "fr": "Infernal", "dite": "l'infernal", "table": "rare", "espece": "tiefling" },
+    "primordial": { "en": "Primordial", "fr": "Primordial", "dite": "le primordial", "table": "rare", "espece": null },
+    "sylvan": { "en": "Sylvan", "fr": "Sylvestre", "dite": "le sylvestre", "table": "rare", "espece": null },
+    "undercommon": { "en": "Undercommon", "fr": "Sous-commun", "dite": "le sous-commun", "table": "rare", "espece": null },
+    "druidic": { "en": "Druidic", "fr": "Druidique", "dite": "le druidique", "table": "rare", "espece": null },
+    "thieves-cant": { "en": "Thieves' Cant", "fr": "Argot des voleurs", "dite": "l'argot des voleurs", "table": "rare", "espece": null }
+  }
+}

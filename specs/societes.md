@@ -460,6 +460,7 @@ Sources : le poids de la cour, du négoce, du rite et de l'école dans le recul 
 - **Une personne** parle le commun et la langue de son espèce ; une créature, ce que dit sa ligne « Langues » (V4-183, inchangé).
 - **Le personnage** parle les langues de sa fiche. Rien ne se tire.
 - **Ce que le commun permet** : tout (aucun désavantage, on marchande), sauf dans un hameau sans route d'une autre espèce, où l'on ne vous comprend qu'à demi. **Ce que la langue des gens d'ici ajoute** : on entend la voix du marché quand elle se tient dans cette langue (§9.2), et une confidence demande un cran de confiance de moins. Choix maison : le SRD ne dit rien de ce que fait une langue hors de la magie.
+- **En jeu depuis V4-376** : `src/core/rules/languesDesRegles.ts` (la liste, lue dans `data/srd/langues-2024.json`), `src/core/worldgen/parlersDesRegles.ts` (la ville). Un hameau : moins de 200 âmes ; une espèce compte à partir d'un vingtième des gens.
 - **Les langues rares** n'arrivent que par une créature, un livre, une inscription ou une aptitude (V4-383).
 
 #### 1.10 quater Qui parle quoi, en face (les deux crans, V4-377 à V4-379)
@@ -1266,6 +1267,50 @@ Quatre axes de plus, déduits de la même façon, dans la même fonction. Les â
 - **`care = nobody`** est ce qui remplit la part « à l'écart » de la ville : c'est une cause, lue par la condition matérielle des personnes (V4-273), pas un effet chiffré de plus.
 - **`old_age = set_aside`** est un fait et un jugement, jamais une mise à mort : la pratique d'abandonner ses vieilles gens n'entre pas au catalogue.
 
+### 4.6 bis Les naissances (demande de l'auteur, 31 décembre ; code : V4-387)
+
+**Ce qui existe** (vérifié le 31 décembre). Une ville croît vers ce que sa terre nourrit (`sim/population.ts`). Le rythme dépend de l'espèce : une espèce qui vit longtemps a peu d'enfants (V4-41, `worldgen/longevite.ts`). Il dépend des usages : unions arrangées et plaisir (`facteurDesNaissances`, V4-49), âge de l'union et unions à plusieurs maris (`naissancesDe`, V4-330). Deux lois existent : la loi sur les naissances (`birth_law`, croissance × 0,75) et la prime aux naissances (`birth_reward`, × 1,25). Un foyer calculé a 3,2 enfants sous mille habitants, 2,8 sous dix mille, 2,3 au-delà. L'adoption existe (§4.4), et l'enfant de deux espèces aussi (V4-34).
+
+**Ce qui manque** : la richesse du foyer ne change rien ; les enfants morts jeunes ne sont pas comptés ; rien sur le fait de limiter les naissances ; rien sur les couples qui ne peuvent pas avoir d'enfant ensemble ; et les deux lois ont des effets posés sans source.
+
+**1. La richesse du foyer.** Avant la baisse des naissances, les maisons aisées ont **plus** d'enfants qui survivent que les pauvres : on s'y unit plus tôt, on y nourrit mieux, on y perd moins de petits. Après, le lien se retourne ou s'efface ; l'instruction, elle, fait baisser les naissances aussi loin qu'on la mesure (Skirbekk 2008, revue de 129 jeux de données). Le moteur le dit en deux temps :
+
+| La ville | Foyer pauvre | Foyer moyen | Foyer aisé |
+|---|---|---|---|
+| ordinaire (peu d'école, on meurt jeune) | × 0,85 | × 1 | × 1,2 |
+| instruite et soignée (le savoir du §8 haut **et** le soin du §7 présent) | × 1,1 | × 1 | × 0,85 |
+
+Les facteurs sont des **choix maison** bornés par le sens que donne la source ; ils portent sur les enfants **vivants** du foyer calculé. Une ville passe d'une ligne à l'autre d'elle-même, par son histoire : c'est une transition des naissances qui émerge, sans qu'on la pose.
+
+**2. Les enfants morts jeunes.** Le foyer calculé dit, pour une mère, combien d'enfants elle a eus et combien vivent : la part perdue suit la misère de la ville, les épidémies de la génération, et baisse là où le soin existe (une sage-femme, un temple qui soigne, la magie courante du §8). Rien n'est gardé : cela se tire avec le foyer. C'est un fait de deuil pour une personne (`specs/vie-du-monde.md`), jamais un détail conté sans raison.
+
+**3. Les politiques de naissance.** Les revues d'études d'aujourd'hui s'accordent : une aide en argent déplace surtout la **date** des naissances, avec un effet durable faible ; ce qui tient, c'est la garde des enfants (Bergsvik, Fauske et Hart 2021). Donc :
+- `birth_reward` (la prime) : × 1,10 pendant dix ans, puis × 1,03. L'actuel × 1,25 est trop fort.
+- une forme nouvelle de la dépense (§7), **les enfants gardés** (crèche de guilde, de temple, de quartier) : × 1,08 durable, et les mères au travail. Ce n'est pas une loi de plus : c'est un poste de dépense.
+- `birth_law` (la limite) : × 0,75 reste plausible pour une loi **contrainte**, mais elle a un prix qu'on ne comptait pas : des enfants cachés (l'envers de la loi, §6), des abandons, et là où la maison passe par les fils (`descent`), moins de filles une génération plus tard. Elle n'a d'effet que selon l'emprise du régime (§2.4).
+- ce qui pèse plus que toute loi : l'âge de l'union (déjà lu), l'instruction, le coût du logement (§10.4), la paix.
+Changer ces coefficients **change les histoires** : attend le banc (V4-262).
+
+**4. Limiter les naissances.** Quatre pratiques ajoutées à la liste du §1.4, chacune avec son jugement gradué et son statut dans la loi : les remèdes qui empêchent (des plantes du catalogue, `nature/usages.ts`), interrompre une grossesse, confier l'enfant (au temple, à une nourrice, à une autre maison), l'abandonner. Interdites, elles passent à l'envers de la loi (§6), avec leurs lieux et leurs risques.
+
+**5. Avoir un enfant autrement.** Pour deux hommes, deux femmes, un couple qui ne peut pas, une personne seule. Cinq voies, toutes **possibles partout** ; ce que la ville en pense suit les usages de l'intime (V4-49) et `kinship` :
+
+| Voie | Ce que c'est | Ce qui la règle |
+|---|---|---|
+| **adopter** | existe (§4.4) | `kinship` pour l'héritage |
+| **porter pour d'autres** | une parente, une amie, ou une femme payée porte l'enfant | par don dans la parenté là où `kinship` est haute ; par contrat là où le commerce l'emporte ; par contrainte (une servante, une personne asservie, §5) là où la servitude existe, et c'est alors un tort |
+| **un père ou une mère de naissance choisie** | un ami, un frère, un homme payé donne ; une femme porte pour elle-même avec le don d'un autre | secret ou public selon l'usage `children` ; qui a donné n'a aucun droit là où la coutume le dit, et peut en réclamer ailleurs |
+| **élever à plusieurs** | deux couples, ou trois adultes, font et élèvent ensemble | les unions `group` et `free` du §4.2 |
+| **par un rite** | un rite ou un sort donne un enfant à deux personnes qui ne le pourraient pas | réglage du monde : aucun, rare et cher (un temple, une puissance), courant |
+
+L'enfant est celui du foyer qui l'élève ; son rang suit l'usage `children` (`equal`, `lesser`, `outcast`) selon que la ville reconnaît ou non cette voie. Le foyer calculé tire ces voies à graine fixe, à des fréquences qui suivent les usages de la ville : les couples de même sexe y ont des enfants sans que personne ait eu à l'écrire.
+
+**6. Ce que le personnage voit et peut faire.** Avoir un enfant par chacune de ces voies, avec les mêmes règles qu'un PNJ ; être sollicité pour porter ou pour donner, accepter ou refuser ; un contrat dit ce que chaque partie doit. Les suites sont des intrigues ordinaires (thème 12) : celle qui a porté veut garder l'enfant, celui qui a donné revient vingt ans plus tard, un héritier conteste. **Garde-fous** : adultes seulement (la règle de V4-49), consentement dit, tout contenu dur suit les réglages de la partie, et rien de cela n'est conté sans que le moteur l'ait décidé.
+
+**7. Les espèces.** Le rythme de chaque espèce vient déjà de sa longévité. Une espèce peut en plus avoir sa façon (des jumeaux fréquents, une saison, une couvée) : une ligne de donnée par espèce, vide par défaut, que le MJ remplit.
+
+**Sources.** Skirbekk, « Fertility trends by social status », *Demographic Research* 18, 2008 (résumé lu ; la phrase sur l'avant-transition à relire dans le texte) ; Bergsvik, Fauske et Hart, « Can Policies Stall the Fertility Fall? », 2021 (résumé lu). De mémoire, à vérifier : Hajnal 1965 sur l'âge de l'union en Europe ; Clark 2007 sur la descendance des maisons aisées en Angleterre ; les effets de la limite des naissances en Chine sur le rapport des sexes.
+
 ### 4.7 Ce que cela change
 
 Chaque ligne dit son canal (§31.5 de l'histoire du monde) et sa source.
@@ -1525,6 +1570,23 @@ La dette d'État (V4-48) et le crédit des guildes (V4-39) ne changent pas : ce 
 - **une richesse** : dans une ville de pâtures (le milieu, V4-40), la bourse d'une maison se dit en têtes, et c'est en bêtes que se paient le prix de la fiancée (§4.3) et le prix du sang (§2.5) ;
 - **un outil** : les bêtes de trait font partie de ce qu'on possède sur `land` ; une ville qui perd son bétail (une épizootie de `nature`, une razzia) perd sur sa récolte suivante, un choix maison à brancher sur l'abondance de `livestock` qui existe ;
 - **un bien** : une bête se vole (le délit `theft`, et la razzia des bandes, existants), s'hérite selon le §4.3, se saisit pour dette. La monture et la bête de compagnie du personnage suivent les mêmes règles que celles d'un PNJ.
+
+**Le troupeau qui croît** (demande de l'auteur, 31 décembre ; code : V4-385). Le troupeau possédé (§12.3) se compte **en têtes, par saison**, jamais bête par bête : c'est léger, et cela suffit pour le tenir comme un atelier.
+
+| Espèce | Petits par mère et par an | Naissances | Âge de rapport | Ce qu'elle donne |
+|---|---|---|---|---|
+| vache | 1 (neuf mois de gestation) | printemps | 2 à 3 ans | lait, viande, cuir, trait |
+| brebis | 1 à 2 (cinq mois) | fin d'hiver, printemps | 1 an | laine, lait, viande |
+| chèvre | 1 à 3 (cinq mois) | printemps | 1 an | lait, viande, peau |
+| truie | 8 à 12 par portée, deux portées (un peu moins de quatre mois) | printemps et automne | 6 à 8 mois | viande |
+| jument | 1, deux ans sur trois (onze mois) | printemps | 3 à 4 ans | monte, trait |
+| volaille | une couvée de 8 à 12, des œufs de mars à octobre | printemps, été | 5 à 6 mois | œufs, viande, plume |
+
+Ces chiffres sont ceux de l'élevage ancien, **donnés de mémoire et à vérifier à la source** par le ticket de code ; ce qui ne se retrouve pas se marque « choix maison ». Une espèce du monde qui n'est pas dans la table (un lézard de bât, une bête altérée) prend la ligne de l'espèce la plus proche par la taille, par un tirage fixé pour le monde.
+
+À chaque saison : **les naissances** (à la saison de l'espèce, lue dans le climat du lieu comme la réserve, `nature/reserve.ts` : pas de printemps sous les tropiques, mais une saison des pluies), **les pertes** (l'hiver sans fourrage, la sécheresse, les prédateurs quand la réserve de `predators` est haute, l'épizootie de `nature`, la razzia, le vol), **ce qu'on retire** (vendre des jeunes, abattre avant l'hiver ce qu'on ne peut pas nourrir, tondre, traire). La terre borne le troupeau : au-delà de ce que la pâture porte (`land`, sa charge), il faut acheter du fourrage au prix du lieu ou perdre des têtes. Un troupeau sans berger ni chien se perd plus vite ; qui le garde est une personne employée (§12.8 pour le confier).
+
+**La symétrie** : le troupeau d'une maison PNJ croît par la même règle, et l'abondance de `livestock` d'une ville, qui existe, lit la somme au lieu d'un nombre posé, **sans changer les histoires déjà tirées** tant que le banc ne l'a pas mesuré. **Le sauvage** garde ses crans (rien ne naît bête par bête) : la saison des naissances y devient seulement une chose à voir et à raconter (des faons en mai, une louve et ses petits), et un fait pour la chasse là où la coutume ou la loi l'interdit en cette saison.
 
 **Ce que la magie change au travail**, en quatre faits déduits, chacun rare :
 - **Les morts au travail** : possible là où la pratique `animate_dead` est au plus « mal vue » (§1.5) et où quelqu'un sait le faire. Ils comptent comme une part asservie qui ne se révolte ni ne fuit ; ils prennent la place de qui travaillait, et le grief de « qui travaille » monte comme pour un édit qui lui ôte son pain (bourse −2).

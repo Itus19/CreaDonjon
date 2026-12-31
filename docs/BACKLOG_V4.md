@@ -393,7 +393,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-362](backlog-v4/14-la-simulation-eprouvee/362-les-sieges-et-le-mobile-apres-coup.md) | ☐ | Opus | sans | Les sièges, leurs titulaires et le mobile après coup (lignes directrices : Fable) |
 | [V4-363](backlog-v4/14-la-simulation-eprouvee/363-des-lieux-ou-entrer-dans-chaque-ville.md) | ☑ | Opus | sans | Des lieux où entrer dans chaque ville née de la carte |
 | [V4-364](backlog-v4/14-la-simulation-eprouvee/364-le-present-decide.md) | ☐ | Opus | sans | Le présent décidé : près du personnage, les personnes qui pèsent choisissent pour de bon (lignes directrices : Fable) |
-| [V4-376](backlog-v4/14-la-simulation-eprouvee/376-le-cran-des-regles.md) | ☐ | Opus | sans | Les langues comme dans les règles : le commun partout, la langue de chaque espèce, les langues rares (lignes directrices : Fable) |
+| [V4-376](backlog-v4/14-la-simulation-eprouvee/376-le-cran-des-regles.md) | ☑ | Opus | sans | Les langues comme dans les règles : le commun partout, la langue de chaque espèce, les langues rares (lignes directrices : Fable) |
 | [V4-377](backlog-v4/14-la-simulation-eprouvee/377-chaque-personne-parle-ses-langues.md) | ☐ | Opus | sans | Chaque personne parle ses langues à elle (lignes directrices : Fable) |
 | [V4-378](backlog-v4/14-la-simulation-eprouvee/378-la-conversation-et-le-recit-respectent-la-barriere.md) | ☐ | Opus | sans | La conversation et le récit respectent la barrière de la langue (lignes directrices : Fable) |
 | [V4-379](backlog-v4/14-la-simulation-eprouvee/379-l-interprete-est-une-personne.md) | ☐ | Opus | sans | L'interprète est une personne, et un compagnon traduit (lignes directrices : Fable) |
@@ -402,6 +402,8 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-382](backlog-v4/14-la-simulation-eprouvee/382-les-langues-au-wiki.md) | ☐ | Sonnet | sans | Les langues au wiki : une page par langue, sa force, sa parenté, son histoire (lignes directrices : Fable) |
 | [V4-383](backlog-v4/14-la-simulation-eprouvee/383-lire-inscriptions-langues-mortes-et-secretes.md) | ☐ | Opus | sans | Lire : les inscriptions, les langues mortes et les langues secrètes (lignes directrices : Fable) |
 | [V4-384](backlog-v4/14-la-simulation-eprouvee/384-les-dogmes-et-les-dieux-des-fois.md) | ☑ | Opus | sans | Les dogmes, les rites et les dieux des fois, déduits de l'histoire et montrés dès la création |
+| [V4-385](backlog-v4/14-la-simulation-eprouvee/385-le-troupeau-vit.md) | ☐ | Opus | sans | Le troupeau vit : naissances par saison, fourrage, hiver, pertes (lignes directrices : Fable) | V4-294 |
+| [V4-387](backlog-v4/14-la-simulation-eprouvee/387-les-naissances.md) | ☐ | Opus | sans | Les naissances : la richesse du foyer, les politiques, limiter, avoir un enfant autrement (lignes directrices : Fable) | V4-262 (en partie) |
 | [V4-302](backlog-v4/15-la-plume-du-moteur/302-concevoir-la-plume-du-moteur.md) | ☑ | Fable | sans | Concevoir la plume du moteur : les briques, leurs contrats, la règle « déduire, jamais inventer » | — |
 | [V4-303](backlog-v4/15-la-plume-du-moteur/303-le-fait-type.md) | ☑ | Opus | sans | Le fait typé : le moteur dit ce qui s'est passé en données, la phrase vient après (lignes directrices : Fable, V4-302) | — |
 | [V4-304](backlog-v4/15-la-plume-du-moteur/304-la-grammaire-de-tournures.md) | ☑ | Opus | sans | La grammaire de tournures : des tournures emboîtées, choisies selon la situation, à graine fixe (lignes directrices : Fable, V4-302) | — |
@@ -425,6 +427,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-322](backlog-v4/15-la-plume-du-moteur/322-le-rappel-d-ouverture-sans-ia.md) | ☑ | Opus | sans | Le rappel d'ouverture et le résumé de séance, composés par le moteur (tournures : Fable) | — |
 | [V4-374](backlog-v4/15-la-plume-du-moteur/374-le-journal-d-une-longue-partie.md) | ☑ | Opus | sans | Le journal d'une longue partie : lire la fin, et ne plus s'arrêter à mille événements | — |
 | [V4-323](backlog-v4/15-la-plume-du-moteur/323-retirer-l-ancien-recit-structure.md) | ☐ | Opus | **avec** | Retirer l'ancien récit structuré : un seul chemin, moins de code | — |
+| [V4-386](backlog-v4/15-la-plume-du-moteur/386-la-blessure-dit-qui-et-comment.md) | ☐ | Opus | sans | La blessure dit qui elle touche et comment : la cible et la nature du coup dans la phrase | — |
 | [V4-365](backlog-v4/16-les-images-du-monde/365-etudier-un-generateur-d-images-leger.md) | ☑ | Fable | sans | Étudier un générateur d'images léger : ce que ça demande, ce que ça rend, trois propositions | — |
 | [V4-366](backlog-v4/16-les-images-du-monde/366-mesurer-les-images-sur-la-surface.md) | ☐ | Sonnet | **avec** | Mesurer sur la Surface : combien de temps pour une image, et avec quelle mémoire | — |
 | [V4-367](backlog-v4/16-les-images-du-monde/367-concevoir-le-fournisseur-d-images.md) | ☐ | Fable | sans | Concevoir les images du monde : le moteur d'exécution, la charte d'image, où vivent les fichiers | — |

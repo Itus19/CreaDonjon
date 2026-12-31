@@ -1,7 +1,7 @@
 import { ABILITIES, SKILLS } from "./abilities";
 import type { SeededRng } from "../dice/rng";
 import { resolveChoices, type OpenChoice, type ResolveChoicesInput, type SpellMeta } from "./choices";
-import { SRD_LANGUAGES } from "./srdMapping";
+import { SRD_LANGUAGES } from "./languesDesRegles";
 import type { ClassSpellBudget } from "./budgetSorts";
 import type { SpellcastingBlockData } from "../schemas/blocks/spellcasting";
 import { SPELLBOOK_CLASSES, spellbookSize } from "./spellbook";
