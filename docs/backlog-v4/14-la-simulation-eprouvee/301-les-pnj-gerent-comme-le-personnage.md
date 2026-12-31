@@ -28,7 +28,7 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - **Le commerce d'en face est à quelqu'un.** Quand une personne connue tient la même affaire dans la ville, c'est elle qui fait face au personnage, avec ses prix. Ce qui arrive au commerce lui arrive ; si elle meurt ou s'en va, quelqu'un d'autre reprend.
 - **Une rivalité devient une intrigue, sans système de plus.** Un commerce fermé par la faute du personnage écrit une ruine dans la mémoire des torts de la ville (`consignerLesRuines`) : la réponse (se venger, se plaindre, réclamer, faire chanter, rien) se choisit comme pour tout tort. « Annuler ce tour » le défait.
 
-**Mesuré.** @@MESURE@@
+**Mesuré.** Quarante personnes qui tiennent quelque chose règlent leur saison en 4 ms (critère : moins de 10). Au banc de partie (Anteau, graine 7), une taverne achetée 1 458 po ouvre et compte 49 po et 2 pa à ses premiers jours ; au changement de saison, une personne connue baisse les loyers de ses maisons « le temps que la ville aille mieux ». Une saison entière avec la taverne tourne encore à l'écriture de ces lignes ; ce qu'elle montre s'écrira avec V4-364. Aucune personne n'a encore joué ces règles.
 
 **Trouvé au banc et corrigé.** Un PNJ louait des maisons là où les murs sont à la commune, aux lignées ou au trône. « Je baisse les prix de mon commerce », dit dans un marché, passait pour un marchandage. Le banc posait les réglages du monde après l'histoire, à la différence de l'écran « Nouvelle partie ». Il reçoit `--debut`, `--ville` et `--commerce`.
 
