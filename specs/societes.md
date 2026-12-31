@@ -53,7 +53,7 @@ Toutes les conceptions du thème emploient ces mots dans ce sens, et n'en posent
 | **voix** | Une façon qu'a une ville de dire les choses : sept, fermées, chacune tenue par un groupe (§9.2). | à créer ; les nouvelles existent |
 | **biais** | Ce qu'une voix fait d'un fait : cinq, fermés (§9.4). | à créer ; la déformation par la distance existe |
 | **version** | Ce qu'on entend d'un fait dans une ville par une voix. Une vue calculée ; le fait vrai reste au journal (§9.4). | `versionDeLaNouvelle` existe |
-| **bruit** | Un fait qui pèse, lancé par quelqu'un, vrai ou faux, dont le moteur garde l'auteur (§9.7). | à créer, sur V4-220 |
+| **bruit** | Un fait qui pèse, lancé par quelqu'un, vrai ou faux, dont le moteur garde l'auteur (§9.7). | `rules/bruits.ts` (V4-348) |
 | **facteur des services** | Ce qui multiplie le prix d'un service des règles dans une ville, de 0,6 à 2 (§10.2). Calculé à la lecture. | à créer ; le facteur des denrées existe |
 | **gage du jour** | Le prix d'une journée de travail dans une ville : un seul chiffre pour la personne engagée, le personnage qui travaille et la condition d'un PNJ (§10.3). | les gages des règles existent |
 | **rapport de vie** | Le gage non qualifié d'ici divisé par le coût d'une journée de vie pauvre ici (§10.3). | à créer |

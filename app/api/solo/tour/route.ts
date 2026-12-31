@@ -39,6 +39,7 @@ import { reponseDansLaPhrase } from "@/src/core/rules/soloQuests";
 import { ddPourMarchander } from "@/src/server/services/comptoir";
 import { ddPourLeMarcheNoir } from "@/src/server/services/marcheNoir";
 import { ddPourUnMilieu } from "@/src/server/services/milieux";
+import { ddPourLaParole } from "@/src/server/services/bruits";
 import { ddPourEstimer, type EstimationSansDe } from "@/src/server/services/connaisseurs";
 import { QUANTITE_MAX } from "@/src/core/rules/quantite";
 import { negociationDansLaPhrase } from "@/src/core/rules/questReward";
@@ -345,6 +346,8 @@ export async function POST(request: NextRequest) {
     !reponseQuete && !aTerre && ddNegociation === null && marchandage === null && estimation === null && marcheNoir === null && campaignId && !parsed.data.corrected && (received.kind === "free" || (received.kind === "skill_check" && received.dc === null))
       ? await ddPourUnMilieu(supabase, { campaignId, entityId: parsed.data.entityId, phrase: parsed.data.text })
       : null;
+  // V4-348 : « je fais courir le bruit que… » — lancer, démentir ou faire taire un bruit ; le moteur dit s'il faut un dé.
+  const bruit = !reponseQuete && !aTerre && campaignId && !parsed.data.corrected && !parsed.data.sujet && received.kind !== "cast_spell" ? await ddPourLaParole(supabase, { worldId: world.id, campaignId, entityId: parsed.data.entityId, phrase: parsed.data.text }) : null;
   marque("avant le tour (à terre, quête, négociation)");
 
   // V4-228 (ADR 0183) : parler à un présent d'un sujet, choisi dans la liste ou tapé ; le moteur a décidé de la réponse avant tout récit.
@@ -369,7 +372,7 @@ export async function POST(request: NextRequest) {
     }
   }
   const conversation =
-    campaignId && !aTerre && received.kind === "free" && !received.sansJet && !parsed.data.corrected && (parsed.data.sujet || (!reponseQuete && ddNegociation === null && marchandage === null))
+    campaignId && !aTerre && bruit === null && received.kind === "free" && !received.sansJet && !parsed.data.corrected && (parsed.data.sujet || (!reponseQuete && ddNegociation === null && marchandage === null))
       ? await preparerLaConversation(supabase, {
           worldId: world.id,
           campaignId,
@@ -397,6 +400,10 @@ export async function POST(request: NextRequest) {
     choice = { kind: "free" };
   } else if (reponseQuete && campaignId) {
     choice = { kind: "free" };
+  } else if (bruit === "sans") {
+    choice = { kind: "free" };
+  } else if (bruit !== null) {
+    choice = { kind: "skill_check", actionId: bruit.competence, targetId: null, advantage: "normal", dc: bruit.dc, bruit: true };
   } else if (competenceNegociation && ddNegociation !== null) {
     choice = { kind: "skill_check", actionId: competenceNegociation, targetId: null, advantage: "normal", dc: ddNegociation };
   } else if (marchandage === "deja") {
@@ -595,6 +602,7 @@ export async function POST(request: NextRequest) {
       estimation: estimationSansDe,
       marcheNoir: typeof marcheNoir === "string" ? marcheNoir : marcheNoir !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? "reussie" : null,
       milieu: milieu === null ? null : milieu.issue === "deja" ? { ban: milieu.ban, issue: "deja" } : common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? { ban: milieu.ban, issue: "reussie" } : null,
+      bruit: bruit !== null && bruit !== "sans" && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique",
       indicesRemarques,
       ...(duMonde ? { duMonde } : {}),
       sceneARelire,

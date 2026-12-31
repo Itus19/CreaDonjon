@@ -2684,6 +2684,10 @@
       "titre": "Your work",
       "gestes": { "embaucher": "Hire on", "exercer": "Practise your trade", "piece": "Take a piece of work", "commune": "Give your days", "entrer": "Ask to be admitted", "quitter": "Leave", "secours": "Ask for relief" }
     },
+    "bruits": {
+      "titre": "Your rumours",
+      "gestes": { "courir": "Spread a rumour", "crieur": "Pay a crier", "barde": "Pay a bard", "troupe": "Pay a troupe", "placard": "Put up a notice", "precher": "Have it preached", "dementir": "Deny it", "taire": "Hush it up" }
+    },
     "milieux": {
       "titre": "Your circles",
       "gestes": {
