@@ -4,7 +4,7 @@ import { estUnSavoir, NOUVEAUX_SAVOIRS, peutTenir } from "../../savoirs";
 import { deriveSeed } from "../../seed";
 import { grandMonde } from "../grandMondeEssai";
 import { depuisInstantane, versInstantane } from "./instantane";
-import { avancerDesAnnees, runSimulation } from "./pas";
+import { avancerDesAnnees, rappelerLeSouverain, runSimulation } from "./pas";
 import { villeDuSavoirDe } from "./savoirs";
 import { indexerMonde } from "./monde";
 import { CLES_D_INSTITUTIONS } from "../../societe";
@@ -150,5 +150,40 @@ describe("les savoirs voyagent et se perdent (V4-344)", () => {
     state.sites[i]!.founded = false;
     vivre(state, t, 1);
     expect(state.reponses!.ruines?.[i]?.[0]).toBe(STURDY);
+  });
+});
+
+describe("la magie courante rappelle les souverains (V4-344, §8.7)", () => {
+  const raises = (journal: readonly { kind: string }[]) => journal.filter((e) => e.kind === "ruler_raised");
+
+  it("au réglage simple, personne ne revient", () => {
+    expect(raises(runSimulation(base, { years: 800 }).journal)).toEqual([]);
+  });
+
+  it("une capitale aux mages connus rappelle son souverain une fois par règne ; ni l'interdit ni une magie rare ne le permettent", () => {
+    const { state, monde } = runSimulation(vivant, { years: 300 });
+    const graine = vivant.seed;
+    let rappeles = 0;
+    state.states.forEach((s, e) => {
+      if (!s.founded) return;
+      const c = monde.siteIds.indexOf(s.capitales.at(-1)![1]);
+      const magie = state.puissances!.magie;
+      magie[c] = 0.1;
+      expect(rappelerLeSouverain(state, monde, e, state.year, graine)).toBe(false);
+      magie[c] = 0.9;
+      const traces = state.reponses!.traces[c]!;
+      traces.push([CLES_DE_TRACES.indexOf("magic_ban"), 1, state.year, 0, 0]);
+      expect(rappelerLeSouverain(state, monde, e, state.year, graine)).toBe(false);
+      traces.pop();
+      for (let y = state.year; y < state.year + 20; y++) {
+        if (!rappelerLeSouverain(state, monde, e, y, graine)) continue;
+        rappeles++;
+        expect(s.rappele).toBe(s.reignOrdinal);
+        expect(s.reignEnd! - y).toBeGreaterThanOrEqual(3);
+        expect(rappelerLeSouverain(state, monde, e, y + 1, graine)).toBe(false);
+        break;
+      }
+    });
+    expect(rappeles).toBeGreaterThan(0);
   });
 });

@@ -224,6 +224,8 @@ export const zHistoryPresent = z.object({
    */
   /** V4-337 : la règle de l'envers vaut dans ce monde ; absent : les morceaux d'avant. */
   shadow: z.literal(1).optional(),
+  /** V4-344 : le réglage `savoirs` vit dans ce monde ; la magie courante y change la loi (§8.7). Absent au réglage « simple ». */
+  knowledge: z.literal(1).optional(),
   /** V4-338 : `[État, ce que les trafics versent à sa garde (0 à 10), []]` ou `[ville, 0, les interdits qu'une rafle y a visés depuis moins de dix ans]`. */
   shadows: z.array(z.tuple([zId, z.number().int().min(0).max(10), z.array(z.string().max(200)).max(40)])).max(5_000).optional(),
   /**
