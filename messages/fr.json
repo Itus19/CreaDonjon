@@ -6355,6 +6355,13 @@
         "alive": "Vivant",
         "aliveAide": "Qui possède la terre et l'atelier, sur quel lien on travaille et qui fixe le prix du travail dépendent de chaque ville ; la richesse se partage en conséquence."
       },
+      "finances": {
+        "titre": "L'impôt et l'armée",
+        "simple": "Simples",
+        "simpleAide": "Chaque État touche la même recette, paie la même armée et met le reste de côté.",
+        "alive": "Vivants",
+        "aliveAide": "Qui paie l'impôt, qui le perçoit et qui porte les armes dépendent de chaque État. Le pouvoir dépense pour les gens qu'il écoute ; quand ses coffres sont vides, il coupe, et une armée sans solde se mutine."
+      },
       "savoirs": {
         "titre": "Les savoirs",
         "simple": "Simples",

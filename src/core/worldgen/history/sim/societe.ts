@@ -1,7 +1,9 @@
+import { ANS_SANS_LE_POSTE } from "../../depense";
+import { partDesRefugies, posteEteint } from "./coffres";
 import { MORES_AXES, NB_AXES as NOMBRE_D_AXES } from "../../moeurs";
 import { CLES_DE_TRACES, type CleDeTrace } from "../../reponses";
 import { maisonPermise, primesPourUneMaison } from "../../guilde";
-import { classesDe, CLES_D_INSTITUTIONS, enCentiemes, INSTITUTIONS, INSTITUTIONS_MAX, ORIGINES_D_INSTITUTION, tensionDesClasses, type CleDInstitution, type FinDInstitution, type SocietePresente, type StatutDeGuilde } from "../../societe";
+import { CLASSES, classesDe, CLES_D_INSTITUTIONS, enCentiemes, INSTITUTIONS, INSTITUTIONS_MAX, ORIGINES_D_INSTITUTION, tensionDesClasses, type CleDInstitution, type FinDInstitution, type SocietePresente, type StatutDeGuilde } from "../../societe";
 import type { HistoryEvent } from "../simulate";
 import { tirage } from "./couches";
 import type { WorldSimState } from "./etat";
@@ -147,6 +149,7 @@ export function commerceDe(state: WorldSimState, monde: MondeSim, i: number): nu
   return Math.min(1, liens / LIENS_PLEINS + (mer ? PORT : 0));
 }
 
+const A_L_ECART = CLASSES.indexOf("outcasts");
 /** Les classes de la ville `i`, recalculées de son état (somme 1). */
 export function classesDeLaVille(state: WorldSimState, monde: MondeSim, i: number, enGuerre: boolean): number[] {
   const axe = (a: number) => state.moeurs?.villes[i * NB_AXES + a] ?? 0;
@@ -163,6 +166,9 @@ export function classesDeLaVille(state: WorldSimState, monde: MondeSim, i: numbe
     clerge: forceDe(state, i, "temple_order"),
     asservis: state.servitude?.asservis[i] ?? 0,
   });
+  // V4-341 : des gens chassés de chez eux vivent dix ans à l'écart, quoi qu'on y soit par ailleurs.
+  const chasses = partDesRefugies(state, i);
+  if (chasses > 0) for (let k = 0; k < classes.length; k++) classes[k] = classes[k]! * (1 - chasses) + (k === A_L_ECART ? chasses : 0);
   // V4-330 : des domaines partagés trop de fois, et qui possédait travaille.
   const perdu = classes[0]! * morceleDe(state, i);
   if (perdu > 0) {
@@ -316,6 +322,11 @@ export function stepSociete(state: WorldSimState, year: number, graine: number, 
           if (f === 1) vive = true;
           else if (f === 2) contre = traces[y][0];
         }
+      }
+      // V4-341 : dix ans sans un sou du pouvoir ferment une maison de secours.
+      if (r === RANG.relief_house && posteEteint(state, state.politique.maitre[i]!, "granaries") && year - x[2] >= ANS_SANS_LE_POSTE) {
+        finir(i, x, "unpaid", []);
+        continue;
       }
       if (contre >= 0 && tirage(graine, i, 20 + r) < PAS_LENT * DISSOLUTION) {
         finir(i, x, "power", [], CLES_DE_TRACES[contre]);

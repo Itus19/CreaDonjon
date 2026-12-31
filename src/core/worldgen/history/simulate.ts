@@ -253,6 +253,10 @@ export type HistoryEvent =
   | { kind: "bankruptcy"; year: number; stateId: string; lenderSiteId: string | null }
   /** V4-48 — les prix et l'impôt soulèvent une ville contre son État. */
   | { kind: "tax_revolt"; year: number; stateId: string; siteId: string }
+  /** V4-341 — deux ans sans solde : l'armée d'un État se mutine, dans sa capitale. */
+  | { kind: "mutiny"; year: number; stateId: string; siteId: string }
+  /** V4-341 — faute d'argent depuis dix ans, un usage que le pouvoir payait s'éteint dans ses villes. */
+  | { kind: "usage_lost"; year: number; stateId: string; trace: CleDeTrace; siteCount: number }
   /** V4-87 — un État règle le commerce d'une famille de denrées (`grip` : comment il gouverne alors), ou lève son édit. */
   | { kind: "edict"; year: number; stateId: string; policy: Politique; family: FamilleDeDenree; outcome: "issued" | "lifted"; grip: Poigne | null }
   /**
@@ -419,6 +423,8 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   crackdown: 62,
   coming_to_light: 63,
   shadow_feud: 64,
+  mutiny: 66,
+  usage_lost: 67,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {

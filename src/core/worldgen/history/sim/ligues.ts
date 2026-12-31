@@ -4,7 +4,7 @@ import type { HistoryEvent } from "../simulate";
 import * as Co from "./couches";
 import type { CorpsSim } from "./corps";
 import type { WorldSimState } from "./etat";
-import { forceDe, tomber, type TravailGuerres } from "./guerres";
+import { forceDeLEtat, tomber, type TravailGuerres } from "./guerres";
 import type { Cause } from "./journal";
 import { finirUnCorps, fonderUnCorps } from "./maisons";
 import type { MondeSim } from "./monde";
@@ -51,7 +51,7 @@ export function stepLigues(state: WorldSimState, year: number, graine: number, m
   const { maitre } = state.politique;
   const { tresor } = state.economie;
   const vit = (e: number) => state.states[e]!.founded && state.states[e]!.mort === null;
-  const force = (e: number) => forceDe(tp.pop[e]!, tresor[e]!, state.states[e]!.stabilite);
+  const force = (e: number) => forceDeLEtat(state, e, tp.pop[e]!);
   const finir = (c: CorpsSim, raison: FinDeCorps, because: string[] = []) => finirUnCorps(state, monde, c, raison, year, because, emit);
 
   // Le blocus répond la même année à qui occupe une ville de la ligue ; il se lève avec l'occupation.

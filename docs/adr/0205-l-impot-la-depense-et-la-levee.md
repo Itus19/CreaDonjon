@@ -29,3 +29,7 @@ Le moteur tient un trésor en années de recette, une dette, une monnaie, et un 
 - En réglage `vivantes`, le trésor s'emplit moins vite : à mesurer au banc sur dix graines avant tout réglage.
 - Le consentement à l'impôt reste porté par l'ADR 0200 ; cette décision en fixe les entrées (trésor vide, rente, riches sans voix).
 - Le code : V4-340 à V4-342.
+
+## Précision (V4-341, 30 décembre 2026)
+
+Le point 8 disait « rien dans l'instantané ». Le code garde pourtant, par État, ce que le pouvoir a décidé (assiette, percepteur, levée, ordre des postes, années de coupe et de solde due), et les gens réfugiés depuis moins de dix ans. Deux raisons : « dix ans sans le poste » et « deux ans sans solde » sont une mémoire que rien d'autre ne porte ; et relire l'impôt et l'armée chaque année coûtait trop. Ce sont des décisions datées, revues tous les dix ans, pas une valeur dérivée mise en cache (règle 16). Le champ est optionnel : pas de migration, et une partie d'avant se relit telle quelle.

@@ -15,6 +15,8 @@ export const FAITS_DU_REGIME = [
   "leader_dead",
   /** Une révolte gagnée contre un petit cercle : qui la menait prend le pouvoir. */
   "leader_crowned",
+  /** V4-341 : l'armée a pris le pouvoir. */
+  "coup",
   /** Une contestation qui a obtenu une charte. */
   "charter_won",
   /** Une puissance s'assied et règne (V4-42). */
@@ -36,7 +38,7 @@ export const FAITS_DU_REGIME = [
 export type FaitDuRegime = (typeof FAITS_DU_REGIME)[number];
 
 /** Ceux-là n'attendent pas : ils brisent un régime, ils ne l'usent pas. */
-const SANS_ATTENDRE: ReadonlySet<FaitDuRegime> = new Set(["leader_dead", "leader_crowned", "charter_won", "power_rules"]);
+const SANS_ATTENDRE: ReadonlySet<FaitDuRegime> = new Set(["leader_dead", "leader_crowned", "coup", "charter_won", "power_rules"]);
 /** Un régime qui vient de changer tient au moins une génération avant qu'un fait ordinaire le déplace encore. */
 export const REPOS_DU_REGIME = 20;
 
@@ -50,6 +52,7 @@ const MAIN_DE_MOINS: Record<Regime["powers"], Regime["powers"] | null> = { one: 
 const PAS: Record<FaitDuRegime, (r: Regime) => readonly (Deplacement | false | null)[]> = {
   leader_dead: (r) => [r.legitimacy_source === "person" && vers("legitimacy_source", r.lawmaker === "one" ? "tradition" : "law")],
   leader_crowned: () => [vers("lawmaker", "one"), vers("legitimacy_source", "person")],
+  coup: () => [vers("lawmaker", "one"), vers("legitimacy_source", "force")],
   charter_won: (r) => {
     const main = MAIN_DE_PLUS[r.powers];
     return [main && vers("powers", main), r.lawmaker === "one" && vers("lawmaker", "council"), vers("legitimacy_source", "law")];

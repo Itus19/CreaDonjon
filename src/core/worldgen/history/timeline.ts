@@ -1,7 +1,7 @@
 import { BANDE_FR, FIN_DE_BANDE_FR } from "../../../i18n/bandesFr";
 import { estUnPeuple } from "../bandes";
 import { demandeDeLaCle } from "../demandes";
-import { direLaLoi, direLeGroupe, NOM_DU_DEGRE, PHRASE_DE_L_ISSUE, direLaDemande, direLAxe, PHRASE_DE_LA_REPONSE, PHRASE_DU_FAIT, TITRE_DU_DEPLACEMENT } from "../direLaContestation";
+import { direLaLoi, direLeGroupe, NOM_DU_DEGRE, direLIssue, direLaDemande, direLAxe, PHRASE_DE_LA_REPONSE, PHRASE_DU_FAIT, TITRE_DU_DEPLACEMENT } from "../direLaContestation";
 import type { GenreDeGroupe } from "../groupes";
 import { loiDeLaCle } from "../lois";
 import { CATALOGUE_DES_CORPS, nomDuCorps, PHRASE_DE_LA_FIN_D_UN_CORPS } from "../corps";
@@ -513,9 +513,9 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         date: yearDate(event.year),
         kind: grave ? "revolt" : "society",
         title: `${NOM_DU_DEGRE[event.degree]} à ${siteName.get(event.siteId) ?? event.siteId}`,
-        summary: `${capitalize(groupe)} se dressent contre ${loi ? direLaLoi(loi) : "une loi"}.${event.face ? ` ${VISAGE_DU_GRIEF_FR[event.face]}` : ""} ${PHRASE_DE_L_ISSUE[event.outcome]}`,
+        summary: `${capitalize(groupe)} se dressent contre ${loi ? direLaLoi(loi) : "une loi"}.${event.face ? ` ${VISAGE_DU_GRIEF_FR[event.face]}` : ""} ${direLIssue(event.outcome, loi)}`,
         visibility,
-        scope: grave || event.outcome === "charter" ? "notable" : "detail",
+        scope: grave || event.outcome === "charter" || event.outcome === "coup" ? "notable" : "detail",
       };
     }
     // V4-277 — ce qu'un groupe réclame, et ce qu'on lui répond.
@@ -584,6 +584,29 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         summary: `${PHRASE_DU_FAIT[event.fact]} : ${direLAxe(event.axis, event.to)}.`,
         visibility,
         scope: event.axis === "lawmaker" || event.axis === "voice" ? "notable" : "detail",
+      };
+    }
+    // V4-341 — ce que des coffres vides font : une armée qui se mutine, un usage que plus personne ne paie.
+    if (event.kind === "mutiny") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "revolt",
+        title: `Mutinerie à ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: `Deux ans sans solde : les soldats ${de(nameOf(event.stateId))} n'obéissent plus.`,
+        visibility,
+        scope: "notable",
+      };
+    }
+    if (event.kind === "usage_lost") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `« ${TRACES[event.trace].nom} » s'éteint faute d'argent`,
+        summary: `${capitalize(nameOf(event.stateId))} ne le paie plus depuis dix ans, et ${event.siteCount > 1 ? `${event.siteCount} de ses villes l'abandonnent` : "la ville qui le gardait l'abandonne"}.`,
+        visibility,
+        scope: "detail",
       };
     }
     if (event.kind === "tax_revolt") {

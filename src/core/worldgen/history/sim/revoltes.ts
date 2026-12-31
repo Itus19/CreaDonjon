@@ -1,4 +1,6 @@
 import { REVOLTE } from "../../contestation";
+import { tireSurLesSiens } from "../../depense";
+import { leveeDe } from "./coffres";
 import * as Co from "./couches";
 import { ajouterEtat, type WorldSimState } from "./etat";
 import { eventId, type Cause } from "./journal";
@@ -41,6 +43,8 @@ const LIENS_LOIN = 6;
 /** La révolte réussit si `force du groupe × 2 > force de l'État × stabilité` ; un État en guerre ne compte que la moitié de sa force. */
 const REVOLTE_FORCE = 2;
 const EN_GUERRE = 0.5;
+/** V4-341 (§7.5) — la répression d'une armée des communes vaut la moitié. */
+const SUR_LES_SIENS = 0.5;
 /** Une révolte manquée : stabilité −0,1, 1 à 3 % de morts dans le groupe. */
 const ECHEC_STABILITE = 0.1;
 const ECHEC_MORTS = 0.01;
@@ -400,7 +404,9 @@ export function stepRevoltes(state: WorldSimState, year: number, graine: number,
       const chance = REVOLTE_BASE * instable * (0.5 * eloignement + 0.5 * (autres / total)) * (state.moeurs ? facteurDeRevolte(liberte / total, ecart / total) : 1) * Math.min(2, coutumes / total);
       // Le tirage du groupe se conditionne au premier (chance × 8 au plus) : la loi de chaque groupe reste `chance`.
       if (tirage(graine, 1_000_000 + e, 1 + g) * REVOLTE_BASE * instable * 8 >= chance) continue;
-      const forceEtat = t.force[e] * etat.stabilite * (enGuerre(e) ? EN_GUERRE : 1);
+      const levee = leveeDe(state, e);
+      // V4-341 : les gens du pays en armes ne tirent pas sur les leurs.
+      const forceEtat = t.force[e] * etat.stabilite * (enGuerre(e) ? EN_GUERRE : 1) * (levee === null || tireSurLesSiens(levee) ? 1 : SUR_LES_SIENS);
       // V3.2-192 : en phase stricte, une sécession n'est permise que si elle fait naître un État de la carte.
       if (year >= tp.stricte && etatDeLaCarteANaitre(state, tr.villes.slice(d, f), tp) < 0) continue;
       if (REVOLTE_FORCE * forceDe(total, 1, 1) > forceEtat) {

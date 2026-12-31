@@ -25,7 +25,6 @@ export const zReglagesDuMonde = z.object({
   savoirs: z.enum(CRANS_DE_SAVOIRS).optional(),
   /** V4-349 — le prix des services : `simple`, la table des règles partout ; `alive`, il sort de la ville. */
   services: z.enum(CRANS_DES_SERVICES).optional(),
-  /** V4-340 — pas encore à l'écran : l'histoire ne le lit qu'à partir de V4-341. */
   finances: z.enum(CRANS_DE_FINANCES).optional(),
 });
 export type ReglagesDuMonde = z.infer<typeof zReglagesDuMonde>;

@@ -37,6 +37,8 @@ export function direLaLoi(l: Loi): string {
       return `${STATUT[l.statut]} ${COMMERCE[l.commerce]}`;
     case "fiscal":
       return IMPOT_FR[l.assiette];
+    case "unpaid":
+      return "la solde qu'on ne verse plus";
     case "refusal": {
       const d = demandeDeLaCle(l.demande);
       return `le refus ${d ? `d'accorder ${direLaDemande(d)}` : "du pouvoir"}`;
@@ -88,7 +90,11 @@ export const PHRASE_DE_L_ISSUE: Record<Issue, string> = {
   charter: "Le pouvoir cède une charte.",
   secession: "La ville rompt avec son État.",
   departure: "Personne ne cède : des familles entières s'en vont.",
+  coup: "L'armée renverse le pouvoir et prend sa place.",
 };
+/** L'issue dite pour cette loi : un impôt ne se retire pas, il s'allège. */
+export const direLIssue = (issue: Issue, loi: Loi | null): string =>
+  loi?.sorte !== "fiscal" ? PHRASE_DE_L_ISSUE[issue] : issue === "conceded" || issue === "withdrawn" ? "Le pouvoir allège l'impôt." : issue === "bought" || issue === "repressed" ? PHRASE_DE_L_ISSUE[issue].replace("la loi", "l'impôt") : PHRASE_DE_L_ISSUE[issue];
 
 
 /** « l'édit « … » », « la fin de l'édit « … » », « d'avoir voix ». */
@@ -114,6 +120,7 @@ export const TITRE_DU_DEPLACEMENT: Record<AxeDuRegime, string> = {
 export const PHRASE_DU_FAIT: Record<FaitDuRegime | "voice_granted", string> = {
   leader_dead: "La personne sur qui tout reposait est morte",
   leader_crowned: "Qui menait la révolte a pris la place du conseil",
+  coup: "L'armée a pris le pouvoir",
   charter_won: "Une charte arrachée au pouvoir l'a changé",
   power_rules: "Une puissance s'est assise et règne",
   defeat: "La défaite a rassemblé le pouvoir",
