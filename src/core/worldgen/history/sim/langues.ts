@@ -170,10 +170,10 @@ function languesDuBerceau(state: WorldSimState, monde: MondeSim, l: LanguesSim, 
 }
 
 function compterLesLocuteurs(state: WorldSimState, l: LanguesSim): number[] {
-  const out = l.liste.map(() => 0);
-  l.parle.forEach((parts, i) => {
-    if (state.sites[i]!.founded) for (const [x, part] of parts) out[x] += state.population.pop[i]! * part;
-  });
+  const out: number[] = l.liste.map(() => 0);
+  for (let i = 0; i < l.parle.length; i++) {
+    if (state.sites[i]!.founded) for (const x of l.parle[i]!) out[x[0]]! += state.population.pop[i]! * x[1];
+  }
   return out.map(Math.round);
 }
 
@@ -282,8 +282,13 @@ export function stepLangues(state: WorldSimState, year: number, monde: MondeSim,
       avant[i] = l.parle[i]![0]![0];
       const venus: Part[] = [];
       let part = 0;
-      for (const [k, maintenant] of peuples) {
-        const venue = maintenant - (l.peuples[i]!.find((x) => x[0] === k)?.[1] ?? 0);
+      // Les deux listes vont dans l'ordre des peuples : on les suit ensemble.
+      const alors = l.peuples[i]!;
+      let q = 0;
+      for (const x of peuples) {
+        const k = x[0];
+        while (q < alors.length && alors[q]![0] < k) q++;
+        const venue = x[1] - (alors[q]?.[0] === k ? alors[q]![1] : 0);
         if (venue <= 0 || duPeuple[k]! < 0) continue;
         part += venue;
         ajouter(venus, duPeuple[k]!, venue);

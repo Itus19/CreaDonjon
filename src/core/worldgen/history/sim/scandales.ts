@@ -69,6 +69,7 @@ function graineDesMortsDe(monde: MondeSim, i: number, peuple: number): number {
 }
 
 const VALEURS_LUES = new Float64Array(VALEURS.length);
+const TOUS_LES_RANGS = Array.from({ length: NB_AXES + NB_INTIMES + NB_NOUVELLES_VALEURS }, (_, r) => r);
 const TRACES_LUES = new Uint8Array(CLES_DE_TRACES.length);
 const RANG_DUE = CRANS.indexOf("due");
 const P = JUGEES.length;
@@ -114,15 +115,16 @@ function rangPermis(brut: number, permis: readonly number[]): number {
  */
 /**
  * Lit dans `VALEURS_LUES` et `TRACES_LUES` ce que la ville `i` porte, ses
- * valeurs arrondies au dixième comme sur la page (`moresAuRang`).
+ * valeurs arrondies au dixième comme sur la page (`moresAuRang`) ; toutes, ou
+ * les seules `rangs` qu'une pratique regarde.
  */
-function lire(state: WorldSimState, i: number, valeursDuPeuple?: ArrayLike<number>): void {
+function lire(state: WorldSimState, i: number, valeursDuPeuple?: ArrayLike<number>, rangs: readonly number[] = TOUS_LES_RANGS): void {
   const m = state.moeurs!;
-  const valeurs = VALEURS_LUES;
-  const dixieme = (x: number | undefined) => Math.round(10 * (x ?? 0)) / 10;
-  for (let a = 0; a < NB_AXES; a++) valeurs[a] = dixieme(m.villes[i * NB_AXES + a]);
-  for (let a = 0; a < NB_INTIMES; a++) valeurs[NB_AXES + a] = dixieme(m.intimes?.[i * NB_INTIMES + a]);
-  for (let a = 0; a < NB_NOUVELLES_VALEURS; a++) valeurs[NB_AXES + NB_INTIMES + a] = dixieme(valeursDuPeuple ? valeursDuPeuple[a] : m.valeurs?.[i * NB_NOUVELLES_VALEURS + a]);
+  for (const r of rangs) {
+    const [a, b] = [r - NB_AXES, r - NB_AXES - NB_INTIMES];
+    const x = a < 0 ? m.villes[i * NB_AXES + r] : b < 0 ? m.intimes?.[i * NB_INTIMES + a] : valeursDuPeuple ? valeursDuPeuple[b] : m.valeurs?.[i * NB_NOUVELLES_VALEURS + b];
+    VALEURS_LUES[r] = Math.round(10 * (x ?? 0)) / 10;
+  }
   TRACES_LUES.fill(0);
   for (const t of state.reponses?.traces[i] ?? []) TRACES_LUES[t[0]] = 1;
 }
@@ -211,7 +213,7 @@ export function jugementsDeLAnnee(state: WorldSimState, monde: MondeSim, i: numb
  */
 export function rejetDeLaPratique(state: WorldSimState, monde: MondeSim, i: number, pratique: Pratique): number {
   const k = JUGEES.indexOf(pratique);
-  lire(state, i);
+  lire(state, i, undefined, COMPILEES[k]!.rangs);
   const froid = froidDeLaTemperature(monde.T[i]);
   const r = reprobationLue(COMPILEES[k]!, froid, rudeDuLieu(monde.biome?.[i] ?? "grassland", froid), bruitsDe(monde, i)[i * JUGEES.length + k]!);
   const rang = rangPermis(rangBrutDeLaReprobation(r), COMPILEES[k]!.permis);

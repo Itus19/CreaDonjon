@@ -36,9 +36,9 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - Les livres : une ruine garde la dernière langue qu'on y parlait, et le livre dit si elle est morte (`dead`). Un scribe ne rend une langue morte que là où la foi d'ici s'y récite et où l'on sait lire, ou dans une école ; on ne l'apprend que là aussi.
 - Les langues savantes : le personnage qui sait l'elfique le sait même si plus aucune ville ne le parle.
 
-**Mesuré** sur dix graines d'Anteau, mille ans : aux crans `simple` et `rules`, histoires identiques à l'octet près, et au cran `peoples` tout le reste de l'histoire aussi. Quatorze langues naissent dans chaque histoire, une ou deux meurent ; de 21 à 26 langues vivantes pour 14 peuples. Quatre histoires sur dix ont au moins un livre de ruine dans une langue morte. Coût de la couche entière : 2,7 à 3,9 % du temps de l'histoire, 3,1 % sur l'ensemble des dix (cible 3 %) ; 7,8 à 9,1 ko au résumé (cible 10) ; ≈ 34 à 38 ko à l'instantané (≈ 9 ko compressé).
+**Mesuré** sur dix graines d'Anteau, mille ans : aux crans `simple` et `rules`, histoires identiques à l'octet près, et au cran `peoples` tout le reste de l'histoire aussi. Quatorze langues naissent dans chaque histoire, une ou deux meurent ; de 21 à 26 langues vivantes pour 14 peuples. Quatre histoires sur dix ont au moins un livre de ruine dans une langue morte. Coût de la couche entière : 2,8 % du temps de l'histoire en moyenne sur les dix (cible 3 %), de 2,3 à 3,5 % selon la graine ; 7,8 à 9,1 ko au résumé (cible 10) ; ≈ 34 à 38 ko à l'instantané (≈ 9 ko compressé).
 
 **À savoir.**
-- Le temps est au ras de la cible : 3,1 % pour 3 %. La mesure bouge de plus d'un demi-point d'une graine à l'autre.
+- Le temps est juste sous la cible en moyenne ; trois graines sur dix la passent (3,2, 3,2 et 3,5 %). La mesure bouge d'un quart de point d'un essai à l'autre.
 - À Anteau, la borne de deux naissances par siècle est atteinte à chaque siècle : la carte a une vingtaine de pays que la terre ne relie pas, et tous finissent par y avoir droit. Les plus peuplés passent d'abord, donc les derniers siècles font naître des langues d'une ou deux villes. Compter la mer comme un chemin n'y change presque rien (essayé sur quatre graines).
 - Les parlers de port naissent dans les tests, pas sur les dix graines : les pays coupés, plus peuplés, prennent les places.
