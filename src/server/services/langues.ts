@@ -4,6 +4,7 @@ import { gageDuJour } from "@/src/core/economie/services";
 import { servicesDeLaScene } from "@/src/core/economie/servicesDeLaScene";
 import { canCastSpell } from "@/src/core/rules/castableSpells";
 import { comprisIci, groupeDeLaLangue, joursDeLaLangue, langueDUnInterprete, langueEntreSoi, languesAChoisir, languesConnues, languesDeDepart, languesDIciAApprendre, languesTenues, langueNommee, paroleDesLangues, traducteurDe, villeDite } from "@/src/core/rules/langues";
+import { estUneLangueAjoutee } from "@/src/core/rules/languesDesRegles";
 import { npcNomme } from "@/src/core/ai/npcAddressed";
 import { figurantDeSecours } from "@/src/core/generators/figurantDeSecours";
 import { enRoute } from "@/src/core/rules/compagnie";
@@ -28,6 +29,7 @@ import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
+import { languesDeLaCampagne } from "@/src/server/services/languesDuRuleset";
 import type { QuiJoue } from "@/src/server/services/maisonDuPersonnage";
 import { giveNpcGear, giveNpcSheet } from "@/src/server/services/npcSheet";
 import { noterLesLangues } from "@/src/server/services/pagesDesLangues";
@@ -47,7 +49,8 @@ type Suite = { scene: SceneState; faits: string[]; repondu: boolean };
  * règles vivent dans `rules/langues.ts`, l'état dans la scène : « Annuler ce
  * tour » le remet. Rien n'arrive dans un monde où tout le monde se comprend.
  *
- * Coût (docs/QUOTAS.md) : aucune lecture, sauf à la première venue dans une
+ * Coût (docs/QUOTAS.md) : aucune lecture, sauf pour qui parle une langue que son
+ * jeu de règles ajoute (la liste, gardée cinq minutes, `languesDuRuleset.ts`), à la première venue dans une
  * ville (`pagesDesLangues.ts`) ; en engageant un interprète, trois
  * (les présents, leurs fiches, leur attitude), et les écritures de sa page s'il
  * faut le tirer ; une lecture par personne qui le suit, une seule fois.
@@ -56,12 +59,15 @@ type Suite = { scene: SceneState; faits: string[]; repondu: boolean };
 const note = (texte: string): string => dire({ sorte: "note", texte });
 
 /** Ses langues, avec ce que sa fiche en dit aujourd'hui. */
-function selonLaFiche(l: LanguesDuPersonnage, fiche: Fiche): LanguesDuPersonnage {
+async function selonLaFiche(supabase: TypedClient, campaignId: string, l: LanguesDuPersonnage, fiche: Fiche): Promise<LanguesDuPersonnage> {
   const lance = (sort: string) => canCastSpell(fiche.spellcastingData?.known, fiche.sheet.grantedSpells, sort);
   const sort = lance("tongues") ? ("speaks" as const) : lance("comprehend-languages") ? ("understands" as const) : undefined;
-  const { sort: _avant, ...reste } = l;
+  const { sort: _avant, ajoutees: _avant2, ...reste } = l;
   void _avant;
-  return { ...reste, regles: (fiche.languages ?? []).filter((x) => x !== "common").slice(0, 20), ...(sort ? { sort } : {}) };
+  void _avant2;
+  const regles = (fiche.languages ?? []).filter((x) => x !== "common").slice(0, 20);
+  const ajoutees = regles.some(estUneLangueAjoutee) ? (await languesDeLaCampagne(supabase, campaignId)).filter((x) => estUneLangueAjoutee(x.key) && regles.includes(x.key)).map(({ key, name }) => ({ key, name })) : [];
+  return { ...reste, regles, ...(ajoutees.length > 0 ? { ajoutees } : {}), ...(sort ? { sort } : {}) };
 }
 
 export async function vivreSesLangues(supabase: TypedClient, p: QuiJoue & { scene: SceneState; fiche: Fiche; texte: string }): Promise<Suite> {
@@ -76,7 +82,7 @@ export async function vivreSesLangues(supabase: TypedClient, p: QuiJoue & { scen
   const depart = connu ?? languesDeDepart(ville, p.fiche.speciesKey ?? null);
   if (!depart) return { scene, faits: [], repondu: false };
   const avec = (l: LanguesDuPersonnage): SceneState => ({ ...scene, langues: { ...(scene.langues ?? {}), [pc]: l } });
-  let l = await langueDeLaSuite(supabase, scene, pc, selonLaFiche(depart, p.fiche));
+  let l = await langueDeLaSuite(supabase, scene, pc, await selonLaFiche(supabase, p.campaignId, depart, p.fiche));
   const faits: string[] = [];
   if (!connu) faits.push(note(LANGUES_FR.depart(page.rules ? (languesConnues(avec(l), pc) ?? []) : [l.origine, ...(l.commerce && l.commerce.key !== l.origine.key ? [l.commerce] : [])])));
 

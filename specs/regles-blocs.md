@@ -241,6 +241,7 @@ La taille devient la cible `size` (rang de `TAILLES`), posée par l'espèce, ou 
 | `currency_system` | `key_values` | les pièces d'un monde, sur la fiche « Pièces de monnaie » (`standard-exchange-rates`) : `coins` (`key` — une des cinq SRD ou une clé maison en `snake_case` —, `label` fr/en, `value_cp` entier positif, `role` `common` ou `reserve`) et `break_order` (réserves seulement). Refusé : clés en double, aucune pièce courante, aucune pièce courante de valeur 1. Sans bloc : `DEFAULT_CURRENCY_SYSTEM` (le système du 13 octobre) |
 | `substance` | `key_values` | une dose (V4-218) : `substance` (clé de `data/nature/substances.json`), `degree` (`none`, `mild`, `moderate`, `severe`), `dc`, `withdrawal_ability` (obligatoire en `mild`), `lot` (`trade_good`, `doses`), `poison` (SRD), `effect` (vocabulaire commun) |
 | `dependence` | `table` | la table des degrés de dépendance (V4-218) : `save`, `window_days`, `dc_per_dose`, `dc_per_day`, `care_dc`, et par degré `dc`, `first_save_at`, `delay_days`, `successes`, `withdrawal` |
+| `language` | `chips` | une langue du jeu de règles (V4-420) : `rare` (facultatif), `species` (la clé de l'espèce qui la parle entre soi, facultatif). Seulement sur une fiche `language` ajoutée par une variante |
 
 ### Blocs requis par type d'entrée
 

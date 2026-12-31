@@ -176,11 +176,11 @@ export function presentDeLaPage(site: Pick<AbstractWorld["sites"][number], "id" 
     ...ancestry,
     peoples: ancestry.peoples.map((p) => {
       const espece = especes.get(p.key);
-      return espece ? { ...p, species: espece.key } : p;
+      return espece ? { ...p, species: espece.key, ...(espece.language ? { language: espece.language } : {}) } : p;
     }),
   };
   // V4-376 : au cran des règles, les langues se lisent sur qui vit là et sur la carte ; l'histoire n'en garde rien.
-  const gens = lignees?.peoples ?? present.peuples.map(([key, share]) => ({ share, species: especes.get(key)?.key }));
+  const gens = lignees?.peoples ?? present.peuples.map(([key, share]) => ({ share, species: especes.get(key)?.key, language: especes.get(key)?.language }));
   const languages = world.langues === "rules" ? parlersDeLaVilleSelonLesRegles({ peoples: gens, population: site.settlement.population, route: routeVers(world, site.id) }) : null;
   return { ...reste, ...(lignees ? { ancestry: lignees } : {}), ...(languages ? { languages } : {}), ...souvenirsDeLaVille(site.id, present.peuples, resume, world.cultures) };
 }

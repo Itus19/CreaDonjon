@@ -5,9 +5,8 @@ import { zAddEntryPayload } from "@/src/core/schemas/rule-blocks/homebrew";
 import { zConditionEffectsBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import type { DurableEffect } from "@/src/core/schemas/rule-blocks/effectVocabulary";
 import { definitionsDesFiches, nomsDesEtatsASource, SRD_CONDITION_EFFECTS, type DefinitionsDEtats } from "@/src/core/rules/etats";
-import { getCampaignById } from "@/src/server/repos/campaigns";
-import { epoqueDesRegles } from "@/src/server/repos/epoqueDesRegles";
 import { listOverridesForRulesets } from "@/src/server/repos/rules";
+import { oublierLesCampagnes, retenir, rulesetDeLaCampagne, type EnMemoire } from "@/src/server/services/memoireDesRegles";
 import { listChainEntries, resolveEntryBlocksInRulesetBatch, walkRulesetChain } from "@/src/server/services/rules";
 
 type TypedClient = SupabaseClient<Database>;
@@ -32,27 +31,7 @@ type TypedClient = SupabaseClient<Database>;
  * déjà pu lire la campagne (RLS) arrive jusqu'ici.
  */
 
-const DUREE_MS = 5 * 60 * 1000;
-
-interface EnMemoire<T> {
-  expire: number;
-  /** L'époque des règles à la lecture : une écriture de l'app depuis la rend périmée. */
-  epoque: number;
-  valeur: Promise<T>;
-}
-
 const parRuleset = new Map<string, EnMemoire<DefinitionsDEtats>>();
-const rulesetDeLaCampagne = new Map<string, EnMemoire<string | null>>();
-
-function retenir<T>(memoire: Map<string, EnMemoire<T>>, cle: string, lire: () => Promise<T>): Promise<T> {
-  const connu = memoire.get(cle);
-  if (connu && connu.expire > Date.now() && connu.epoque === epoqueDesRegles()) return connu.valeur;
-  const valeur = lire();
-  memoire.set(cle, { expire: Date.now() + DUREE_MS, epoque: epoqueDesRegles(), valeur });
-  // Une lecture en échec n'est pas gardée ; l'erreur atteint toujours l'appelant.
-  valeur.then(undefined, () => memoire.delete(cle));
-  return valeur;
-}
 
 /** Les définitions des états d'un ruleset (sa chaîne d'héritage comprise). */
 export function definitionsDEtatsDuRuleset(supabase: TypedClient, rulesetId: string): Promise<DefinitionsDEtats> {
@@ -62,7 +41,7 @@ export function definitionsDEtatsDuRuleset(supabase: TypedClient, rulesetId: str
 /** Les définitions des états du ruleset d'une campagne ; le SRD si la campagne est absente ou introuvable. */
 export async function definitionsDEtatsDeLaCampagne(supabase: TypedClient, campaignId: string | null | undefined): Promise<DefinitionsDEtats> {
   if (!campaignId) return SRD_CONDITION_EFFECTS;
-  const rulesetId = await retenir(rulesetDeLaCampagne, campaignId, async () => (await getCampaignById(supabase, campaignId))?.ruleset_id ?? null);
+  const rulesetId = await rulesetDeLaCampagne(supabase, campaignId);
   if (!rulesetId) {
     console.warn(`[V4-124] campagne ${campaignId} sans ruleset lisible : les états suivent le SRD`);
     return SRD_CONDITION_EFFECTS;
@@ -78,7 +57,7 @@ export async function listEtatsASource(supabase: TypedClient, rulesetId: string)
 /** Pour les tests : tout oublier. */
 export function oublierLesEtats(): void {
   parRuleset.clear();
-  rulesetDeLaCampagne.clear();
+  oublierLesCampagnes();
 }
 
 async function lireLesFiches(supabase: TypedClient, rulesetId: string): Promise<DefinitionsDEtats> {

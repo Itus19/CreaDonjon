@@ -78,7 +78,8 @@ import {
   type WeaponData,
   progressionColumns,
 } from "@/src/core/rules/srdMapping";
-import { SRD_LANGUAGES, type LanguageKey } from "@/src/core/rules/languesDesRegles";
+import { LE_COMMUN, type LangueDuJeu, type LanguageKey } from "@/src/core/rules/languesDesRegles";
+import { languesDuRuleset } from "@/src/server/services/languesDuRuleset";
 import { zActivationBlockData, zRuleResourcesBlockData, type ActivationBlockData, type RuleResource } from "@/src/core/schemas/rule-blocks/playable";
 import { zRollOptionsBlockData, type RollOption } from "@/src/core/schemas/rule-blocks/rollOptions";
 import { zItemPropertiesBlockData } from "@/src/core/schemas/rule-blocks";
@@ -222,6 +223,8 @@ export interface AssembledRuleset {
   remainingChoices: RemainingChoice[];
   proficiencies: TraitGrant[];
   languages: TraitGrant[];
+  /** V4-420 : toutes les langues du jeu de règles, pour les offrir et les nommer. */
+  gameLanguages: LangueDuJeu[];
   /** Niveaux ou chaque classe accorde une amelioration de caracteristique (V2-G1, montee de niveau accompagnee) — jamais code en dur, lu dans `progressionRows` (`extractAsiGrantedLevels`). */
   asiGrantedLevels: Record<string, number[]>;
   /** Les trois caracteristiques de l'historique choisi (V2-G7, bonus +2/+1) — `null` si aucun historique choisi ou si sa fiche n'en porte aucune (ex. historique SRD 2014). Les DEUX chemins de lecture du bloc historique (SRD `fields`/fiche dediee) l'alimentent, meme source que le don accorde/les competences juste au-dessus. */
@@ -823,6 +826,8 @@ export async function assembleResolvedRuleset(
   const subclassByClass = new Map(selection.classes.flatMap((c) => (c.subclass ? [[c.key, c.subclass] as const] : [])));
   const proficiencies: TraitGrant[] = [];
   const languages: TraitGrant[] = [];
+  const gameLanguages = await languesDuRuleset(supabase, rulesetId);
+  const clesDesLangues = gameLanguages.map((l) => l.key);
   const asiGrantedLevels: Record<string, number[]> = {};
   let backgroundAbilityScores: Ability[] | null = null;
   // V3.1-116 : fiches qui portent des choix, et réponses imposées.
@@ -974,7 +979,7 @@ export async function assembleResolvedRuleset(
             id: `${key}.languages`,
             label: `${label} — langues`,
             count: languageChoice.count,
-            options: [...SRD_LANGUAGES],
+            options: [...clesDesLangues],
             kind: "language",
             origin: "background",
           });
@@ -1102,7 +1107,7 @@ export async function assembleResolvedRuleset(
       id: "character.languages",
       label: "Langues",
       count: 2,
-      options: SRD_LANGUAGES.filter((l) => l !== "common"),
+      options: clesDesLangues.filter((l) => l !== LE_COMMUN.key),
       kind: "language",
       origin: "character",
     });
@@ -1181,7 +1186,7 @@ export async function assembleResolvedRuleset(
     }
     // Compétent, Sens aiguisés : à la même place et sous la même clé qu'avant le mécanisme générique.
     const traitSources = choiceSources.filter((s) => speciesTraitKeysAll.includes(s.key));
-    traitChoices.push(...simpleGrantChoices(traitSources, characterLevel, SRD_LANGUAGES).map((c) => ({ ...c, origin: "species" as const })));
+    traitChoices.push(...simpleGrantChoices(traitSources, characterLevel, clesDesLangues).map((c) => ({ ...c, origin: "species" as const })));
     remainingChoices.splice(traitChoicesInsertAt, 0, ...traitChoices);
   }
   if (weaponPool) {
@@ -1319,6 +1324,7 @@ export async function assembleResolvedRuleset(
     remainingChoices,
     proficiencies,
     languages,
+    gameLanguages,
     asiGrantedLevels,
     backgroundAbilityScores,
     choiceSources,
@@ -1574,6 +1580,7 @@ const EMPTY_RULESET_VIEW = {
   remainingChoices: [],
   proficiencies: [],
   languages: [],
+  gameLanguages: [] as LangueDuJeu[],
   asiGrantedLevels: {},
   backgroundAbilityScores: null,
   choiceSources: [],

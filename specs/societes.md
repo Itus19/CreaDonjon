@@ -456,6 +456,7 @@ Sources : le poids de la cour, du négoce, du rite et de l'école dans le recul 
 #### 1.10 ter Les langues des règles (cran *comme dans les règles*, V4-376)
 
 - **La liste** est celle du SRD 5.2.1, en données : dix langues courantes (le commun, la langue des signes commune, draconique, nain, elfique, géant, gnome, gobelin, halfelin, orc) et neuf rares (abyssal, céleste, langue des profondeurs, druidique, infernal, primordial, sylvestre, argot des voleurs, commun des profondeurs). Chacune dit son espèce d'origine quand elle en a une.
+- **Le jeu de règles de la partie peut en ajouter** (V4-420) : une fiche de type `language` dit son nom, si elle est rare, et l'espèce qui la parle. La liste est celle du SRD et ces fiches ; un jeu de règles qui n'hérite pas du SRD n'a que les siennes et le commun ; sans fiche de langue, les dix-neuf. La langue d'une espèce est copiée sur ses peuples à la création du monde (`cultures[].species.language`) et l'emporte sur celle du SRD. Sa clé commence par `regle:`.
 - **Une ville** : le commun est sa langue de commerce et de cour ; la langue de ses gens est celle de l'espèce la plus nombreuse si elle en a une, sinon le commun ; les autres espèces qui y comptent ajoutent la leur.
 - **Une personne** parle le commun et la langue de son espèce ; une créature, ce que dit sa ligne « Langues » (V4-183, inchangé).
 - **Le personnage** parle les langues de sa fiche. Rien ne se tire.

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { zParler } from "./parlers";
 
 /**
  * V4-41 (specs/histoire-du-monde.md §22) — ce que la longévité d'une espèce
@@ -24,6 +25,8 @@ export const zEspeceDePeuple = z.object({
   lifespan: z.number().int().min(20).max(20_000),
   adult: z.number().int().min(1).max(5_000),
   births: z.enum(FACONS_DE_NAITRE).optional(),
+  /** V4-420 : la langue que son jeu de règles lui donne, quand ce n'est pas une langue du SRD. */
+  language: zParler.optional(),
 });
 export type EspeceDePeuple = z.infer<typeof zEspeceDePeuple>;
 

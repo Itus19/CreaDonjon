@@ -1,6 +1,6 @@
 import type { HistorySummary } from "../../schemas/blocks/historySummary";
 import type { Livre, LangueEcrite } from "../../rules/etudesEtat";
-import { estUneLangueDesRegles, parlerDeLEspece } from "../../rules/languesDesRegles";
+import { estUneLangueDesRegles, parlerDuPeuple } from "../../rules/languesDesRegles";
 import type { AbstractWorld } from "../world";
 import { estUneLangueNee } from "../parlers";
 import { deriveSeed } from "../seed";
@@ -28,7 +28,7 @@ export function langueDuLieu(lieu: LieuDAventure, world: AbstractWorld, resume: 
   // Une ruine dont la carte ne dit pas le peuple parlait comme la ville la plus proche.
   const cle = peupleDe(lieu.ruinSiteId) ?? peupleDe(lieu.anchorSiteId);
   const peuple = cle === null ? undefined : world.cultures.find((c) => c.id === cle);
-  if (world.langues === "rules") return parlerDeLEspece(peuple?.species?.key);
+  if (world.langues === "rules") return parlerDuPeuple(peuple?.species);
   // V4-381 : la ruine garde ce qu'on y parlait à sa chute, et l'histoire dit si cette langue vit encore.
   const l = resume.present?.languages;
   const rang = l?.ruins?.find(([, villes]) => lieu.ruinSiteId !== null && villes.includes(lieu.ruinSiteId))?.[0];

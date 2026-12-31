@@ -52,7 +52,7 @@ export function languesConnues(scene: SceneState | null | undefined, pc: string)
   const gardees = scene?.langues?.[pc];
   const l = page ? (languesTenues(gardees, page) ?? languesDeDepart(scene!.life!.settlement, null)) : gardees;
   if (!scene || !l || (!page && villeDeLaScene(scene))) return null;
-  if (selonLesRegles(l)) return [LE_COMMUN, ...l.regles.flatMap((r) => parlerDesRegles(r) ?? []), ...(scene.etudes?.[pc]?.langues ?? [])];
+  if (selonLesRegles(l)) return [LE_COMMUN, ...l.regles.flatMap((r) => parlerDesRegles(r, l.ajoutees) ?? []), ...(scene.etudes?.[pc]?.langues ?? [])];
   const savantes = new Set((page?.scholarly ?? []).flatMap((s) => (l.regles.includes(s.rule) ? [s.key] : [])));
   // V4-381 : une langue savante morte ne s'entend nulle part ; il la sait quand même.
   const mortes = (page?.scholarly ?? []).flatMap((s): Parler[] => (s.dead !== undefined && s.name !== undefined && savantes.has(s.key) ? [{ key: s.key, name: s.name, dead: s.dead }] : []));

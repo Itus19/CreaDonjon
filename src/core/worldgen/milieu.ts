@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Biome } from "./biomes";
+import { CLIMAT_DU_BIOME } from "./climatDuBiome";
 import { deriveSeed } from "./seed";
 
 /**
@@ -9,28 +10,6 @@ import { deriveSeed } from "./seed";
  * s'en sert dans `history/sim/terres.ts`, l'import et le jeu pour les métiers
  * et les marchandises.
  */
-
-/**
- * Le climat moyen d'un biome, quand la carte ne donne pas celui de la ville :
- * température moyenne (°C) et précipitations (0 à 100, l'échelle de
- * `SettlementClimate`). Valeurs du ticket V3.2-187 ; celles qu'il ne donne
- * pas (marin, glacier, forêts humides) sont prises du biome le plus proche.
- */
-export const CLIMAT_DU_BIOME: Readonly<Record<Biome, { T: number; P: number }>> = {
-  marine: { T: 10, P: 60 },
-  hot_desert: { T: 25, P: 8 },
-  cold_desert: { T: 5, P: 15 },
-  savanna: { T: 22, P: 35 },
-  grassland: { T: 12, P: 40 },
-  tropical_seasonal_forest: { T: 25, P: 65 },
-  temperate_deciduous_forest: { T: 9, P: 60 },
-  tropical_rainforest: { T: 25, P: 85 },
-  temperate_rainforest: { T: 9, P: 80 },
-  taiga: { T: 1, P: 45 },
-  tundra: { T: -5, P: 25 },
-  glacier: { T: -10, P: 20 },
-  wetland: { T: 10, P: 80 },
-};
 
 /** Ce que le sol et les bois donnent. L'ordre est celui des données gardées et des bits du monde indexé : on ajoute à la fin. */
 export const RESSOURCES = ["metal", "salt", "timber", "stone", "precious"] as const;

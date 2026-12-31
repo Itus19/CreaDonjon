@@ -1,15 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { BIOMES } from "../worldgen/biomes";
-import { BIOME_NORMALS, climateOf, DEFAULT_WORLD_CLIMATE } from "./climate";
+import { CLIMAT_DU_BIOME } from "../worldgen/climatDuBiome";
+import { lieuDe } from "../worldgen/milieu";
+import { climateOf, DEFAULT_WORLD_CLIMATE } from "./climate";
 
-describe("BIOME_NORMALS", () => {
-  it("couvre les treize biomes", () => {
-    for (const biome of BIOMES) expect(BIOME_NORMALS[biome]).toBeDefined();
+describe("la table unique du climat par biome (V5-8)", () => {
+  it.each(BIOMES)("donne à la météo et au milieu la même température et la même humidité : %s", (biome) => {
+    const ciel = climateOf({ biome }, DEFAULT_WORLD_CLIMATE);
+    const terre = lieuDe({ biome });
+    expect(ciel.meanTempC).toBe(terre.T);
+    expect(ciel.humidity).toBe(terre.P);
+    expect(ciel.seasonalAmplitudeC).toBe(CLIMAT_DU_BIOME[biome].amplitude);
   });
 
   it("met le désert chaud plus chaud et plus sec que la toundra", () => {
-    expect(BIOME_NORMALS.hot_desert.meanTempC).toBeGreaterThan(BIOME_NORMALS.tundra.meanTempC);
-    expect(BIOME_NORMALS.hot_desert.humidity).toBeLessThan(BIOME_NORMALS.temperate_rainforest.humidity);
+    expect(CLIMAT_DU_BIOME.hot_desert.T).toBeGreaterThan(CLIMAT_DU_BIOME.tundra.T);
+    expect(CLIMAT_DU_BIOME.hot_desert.P).toBeLessThan(CLIMAT_DU_BIOME.tundra.P);
   });
 });
 
@@ -24,8 +30,8 @@ describe("climateOf", () => {
 
   it("complète un climat importé partiel par les normales du biome", () => {
     const c = climateOf({ biome: "hot_desert", climate: { latitude: 20 } }, DEFAULT_WORLD_CLIMATE);
-    expect(c.meanTempC).toBe(BIOME_NORMALS.hot_desert.meanTempC);
-    expect(c.humidity).toBe(BIOME_NORMALS.hot_desert.humidity);
+    expect(c.meanTempC).toBe(CLIMAT_DU_BIOME.hot_desert.T);
+    expect(c.humidity).toBe(CLIMAT_DU_BIOME.hot_desert.P);
     expect(c.latitude).toBe(20);
   });
 
@@ -39,7 +45,7 @@ describe("climateOf", () => {
 
   it("replie sur le climat par défaut du monde sans ville", () => {
     const c = climateOf(null, { biome: "taiga", latitude: 60 });
-    expect(c.meanTempC).toBe(BIOME_NORMALS.taiga.meanTempC);
+    expect(c.meanTempC).toBe(CLIMAT_DU_BIOME.taiga.T);
     expect(c.latitude).toBe(60);
   });
 

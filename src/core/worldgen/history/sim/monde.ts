@@ -13,11 +13,10 @@ import { BESOIN, besoinDe, CRAN_KM, FACTEUR_MER, lieuDe as lieuDeProduction, POR
 import { FAMILLES_NEGOCIEES } from "../../approvisionnement";
 import type { GenreDePeuple } from "../../bandes";
 import type { Biome } from "../../biomes";
-import { CLIMAT_DU_BIOME, RESSOURCES, VALEUR_DE_RESSOURCE, fertiliteDe, fragiliteDe, lieuDe, natureDeRuine, NATURES_DE_RUINE, reposDe, ressourcesDe } from "../../milieu";
+import { CLIMAT_DU_BIOME } from "../../climatDuBiome";
+import { RESSOURCES, VALEUR_DE_RESSOURCE, fertiliteDe, fragiliteDe, lieuDe, natureDeRuine, NATURES_DE_RUINE, reposDe, ressourcesDe } from "../../milieu";
 import { facteurDeVie, regneMaximal, rythmeDeLaMemoire, rythmeDesNaissances } from "../../longevite";
 import type { AbstractWorld } from "../../world";
-
-export { CLIMAT_DU_BIOME };
 
 /**
  * V3.2-187 (spec §12.2) — Le monde indexé : ce que la simulation lit sans le

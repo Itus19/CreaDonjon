@@ -20,7 +20,7 @@ import { zFinancesDeVille } from "../../worldgen/financesPresentes";
 import { zMores } from "../../worldgen/moeurs";
 import { GENRES_DE_PASSAGE, SEMAINES_PAR_AN } from "../../worldgen/passages";
 import { zLangue } from "../../worldgen/langue";
-import { zParlersDeVille } from "../../worldgen/parlers";
+import { zParler, zParlersDeVille } from "../../worldgen/parlers";
 import { NATURES_DE_RUINE, zRessources } from "../../worldgen/milieu";
 import { TRACES_MAX, zTracePresente } from "../../worldgen/reponses";
 import { zIdDeFait } from "./historySummary";
@@ -104,7 +104,7 @@ export const zSettlementHistoryPresent = z.object({
   ancestry: z
     .object({
       seed: z.number().int().min(0).max(0xffffffff),
-      peoples: z.array(z.object({ key: z.string().min(1).max(120), share: z.number().positive().max(100), climate: z.number().int().min(-100).max(100).nullable(), species: z.string().min(1).max(120).optional() })).min(1).max(40),
+      peoples: z.array(z.object({ key: z.string().min(1).max(120), share: z.number().positive().max(100), climate: z.number().int().min(-100).max(100).nullable(), species: z.string().min(1).max(120).optional(), /** V4-420 : la langue que son jeu de règles donne à cette espèce. */ language: zParler.optional() })).min(1).max(40),
     })
     .optional(),
   /** V4-37 : la langue du peuple le plus nombreux, pour nommer qui l'on y croise. */
