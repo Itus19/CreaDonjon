@@ -745,6 +745,7 @@ Lecture par tout membre du monde, écriture par le MJ (`campaigns_write` : `is_w
 `world_seed` (entier de 1 à 2^32 - 1, défaut `0` = aucune, V3.2-90, ADR 0126) : la graine du monde d'une partie solo, mêlée aux tirages des gens, des esquisses et de la météo (`src/core/worldgen/gameSeed.ts`). `source_world_id` (uuid ou `null`, V3.2-89, ADR 0126) : le monde dont celui de la partie est la copie, une trace sans propagation ni clé étrangère. Les deux se posent à la création de la partie (`createCampaign`) et sont **absents du schéma d'écriture** : ils ne changent plus ensuite.
 
 `sources` (objet `{ domaine: source }` ou `null`, V4-416, ADR 0219) : la source des domaines partagés entre les règles et le monde, quand elle s'écarte de la lecture d'une partie d'avant (`specs/debut-de-partie.md` §4). Posée à la création, absente du schéma d'écriture.
+`birth` (objet `{ channeling, gift_budget, starting_hours }`, V5-37, `specs/regles-sans-classes.md` §8, sans migration) : ce que la création fixe pour toute entité sans classe ; absent, il se lit comme avant ce réglage. Absent du schéma d'écriture.
 
 **`campaign_encounters`** (migration `20260818110001_campaign_encounters.sql`, V1-E3) — rencontres composées par le générateur MJ (outil autonome, jamais un bloc de wiki, voir §7) :
 

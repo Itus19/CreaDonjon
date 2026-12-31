@@ -8,7 +8,8 @@ import { GENERATION_DU_COMMANDEMENT, graineDuSiege, SIEGES, type GenreDeSiege } 
 import { titreDeCour } from "@/src/i18n/courFr";
 import { AGES_DE_PRISE, vieDuTitulaire } from "../titulaires";
 import type { WorldSimState } from "./etat";
-import { idDeFait, type FaitQuiPese } from "./faits";
+import type { FaitQuiPese } from "./faits";
+import { idDeFait } from "./idDeFait";
 import type { MondeSim } from "./monde";
 
 /**

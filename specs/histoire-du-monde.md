@@ -2026,3 +2026,193 @@ Un monde ne doit **ni se vider ni se figer**. Sept invariants, joués dans les d
 - **Aucune couche nouvelle** : une couche est sautée.
 - **Le code** : V4-266, d'après les lignes directrices écrites dans ce ticket. Il attend le oui de l'auteur et un banc qui retient (V4-264).
 - **Les sources** : aucune. Les bornes du §34.5 sont des **choix maison**, à régler.
+
+## 35. La terre qui nourrit, les routes qui naissent (V5-16, 31 décembre)
+
+Choix de l'auteur du 30 décembre : Azgaar ne donne plus que la terre (`docs/audit/2026-12-30-generation-de-carte.md` §7.1). Le §34 a rendu à l'histoire les États, les maîtres et les populations d'un monde généré. Il restait deux choses que la carte décidait encore : **combien une ville peut nourrir de gens** (la population qu'Azgaar lui avait donnée, ou une table par biome pour un emplacement libre) et **quelles villes sont reliées** (les routes qu'Azgaar avait dessinées). Cette section est le versant spatial du §34. **Elle change les histoires des mondes générés : son code attend le oui de l'auteur.** Décision : ADR 0227. Code : V5-17 (la terre), V5-18 (les routes).
+
+Les chiffres « mesurés » viennent d'un prototype jetable joué sur Anteau (4 741 cellules dont 3 453 de terre, 5,3 millions de km², une cellule de terre de 1 540 km² en moyenne ; `carte-routes-et-accueil/prototype-anteau.mjs` dans les fichiers du projet, hors dépôt). Les constantes sont des **choix maison**, à régler au banc par V5-17 et V5-18.
+
+### 35.1 Ce qui existe
+
+| Sujet | Ce qui existe |
+|---|---|
+| La fertilité | `fertiliteDe` (`worldgen/milieu.ts`, §17.1) : une table du sol par biome, croisée avec la chaleur, la pluie, le fleuve et trois marches d'altitude. Deux cellules d'un même biome et d'un même climat ont la même, marais ou versant |
+| La capacité d'une ville | 1,15 fois la population de la carte ; pour un emplacement libre, une table par biome de 300 à 2 000 (`sim/monde.ts`) |
+| Où une ville peut naître | aux villes de la carte, et aux emplacements libres : une cellule habitable pour trois villes, choisie d'après la population rurale d'Azgaar, à 40 km au moins de toute autre (`azgaar/import.ts`) |
+| Les liens | ceux que la carte a dessinés, plus un sentier par emplacement libre vers la ville la plus proche. Un lien est une distance et un terrain dominant |
+| Le genre d'un lien | simulé (§13.2) : tout est sentier au départ, l'usage en fait une route, l'abandon l'efface |
+| Le tracé, les gués, les cols | lus sur la carte au moment du voyage (`climatDeLaCarte.ts`, `voyage/saisonDeLaRoute.ts`, V5-9 et V5-15) ; l'histoire ne les connaît pas |
+| L'entretien | un État qui vit ses finances paie ou coupe un poste « routes » (`depense.ts`, V4-341) ; ce poste n'agit aujourd'hui que sur la garde des liens |
+| Le climat par cellule | température, pluie, hauteur, eaux et rivières de chaque cellule sont gardés dans `map_geometry` (V5-9) |
+
+La simulation ne lit pas la géométrie : elle reçoit le monde abstrait (`world.ts`). Tout ce qu'elle doit savoir de la terre et des tracés lui est donc donné **une fois, à la création du monde**, comme la distance d'un lien ou le climat d'une ville le sont déjà.
+
+### 35.2 Trois options
+
+| | **A. Les emplacements de la carte, notre mesure, nos routes** (recommandée) | **B. Tout de notre main** | **C. La mesure seule** |
+|---|---|---|---|
+| Où une ville peut naître | aux emplacements de la carte générée (ses villes deviennent des **candidats**, sans taille ni rang), plus des emplacements libres choisis par notre mesure | à des emplacements tirés par nous seuls ; les villes de la carte générée ne servent plus à rien | comme A |
+| Combien elle nourrit | notre capacité d'accueil (§35.3, §35.4) | de même | de même |
+| Les liens | aucune route à l'an zéro ; des **liens possibles** entre pays voisins, par le chemin le moins coûteux ; l'usage les trace | de même | ceux de la carte, comme aujourd'hui ; seul leur tracé passe par le chemin le moins coûteux |
+| Sur Anteau (mesuré) | 908 candidats comme aujourd'hui (681 + 227) ; 2 295 liens possibles au lieu de 960 environ, dont 9 sur 10 des liens d'Azgaar | autant de candidats, placés ailleurs | 960 liens |
+| Ce qu'il faut écrire | V5-17 `M`, V5-18 `L`, tels qu'ils sont au backlog | A, plus un tirage des emplacements, de leurs noms, de leurs ports et des régions du climat : un ticket `L` de plus, et le banc du §34.5 à refaire | V5-17 `M`, V5-18 réduit à `M` |
+| Ce qu'on gagne | chaque ville a sa taille pour une raison, chaque route aussi ; une ville fondée hors carte se relie à ses voisines | de même, et plus rien d'Azgaar dans la société | la taille seulement ; deux villes que la carte n'a pas reliées ne le seront jamais |
+| Risque | des mondes plus plats ou mal reliés : tenu par le §35.8 | le même, plus des débuts d'histoire jamais réglés | le plus faible |
+
+**Recommandée : A.** Azgaar place ses villes d'après la terre (un indice d'habitabilité et un écart entre elles), pas d'après une société : c'est de la géographie, qu'on lui a laissée. Ce qu'il décidait de la société (la taille, le rang, les routes) disparaît. B reste possible plus tard, comme le B du §34.3 : les deux se feraient ensemble.
+
+Une **carte dessinée par l'auteur** (importée) garde ses villes, leurs tailles au présent et ses routes au présent, quelle que soit l'option (§35.9).
+
+### 35.3 La capacité d'accueil d'une cellule
+
+Combien de personnes un kilomètre carré de cette terre nourrit, villes et campagnes ensemble. Un croisement de champs, à la manière de Dwarf Fortress, sans table par biome : le biome est déjà la conséquence de la chaleur et de la pluie.
+
+Les champs d'une cellule de terre, tous lus ou déduits de `map_geometry` :
+
+| Champ | D'où | Unité |
+|---|---|---|
+| `T` | température gardée (V5-9) | °C |
+| `P` | pluie gardée | 0 à 100, comme `climate.precipitation` |
+| `relief` | la moyenne, sur les cellules voisines de terre, de l'écart d'altitude divisé par la distance entre les centres | mètres par kilomètre |
+| `fleuve` | la cellule est sur une rivière | oui ou non |
+| `eauVoisine` | une cellule voisine est sur une rivière ou est un lac | oui ou non |
+| `cote` | une cellule voisine est la mer | oui ou non |
+| `marais` | le biome de la carte est un marais | oui ou non |
+
+`entre(v, a, b)` vaut 0 sous `a`, 1 au-dessus de `b`, et monte en ligne droite entre les deux (c'est déjà la fonction de `milieu.ts`).
+
+1. **La chaleur**, inchangée : `T ≤ 24 → 0,15 + 0,85 × entre(T, −5, 8)` ; au-delà, `1 − 0,4 × entre(T, 24, 32)`.
+2. **Le drainage**, de 0 (l'eau reste) à 1 (elle file) : `entre(relief, 0,5, 12)`.
+3. **L'eau du sol** : `w = entre(P, 0, 45) + 0,25 × entre(P, 85, 100) + (fleuve ? 0,35 : eauVoisine ? 0,15 : 0) + (marais ? 0,4 : 0) − 0,35 × drainage`.
+4. **Ce que l'eau permet** : 0,08 sous `w = 0,15` (trop sec) ; une droite de 0,08 à 1 entre 0,15 et 0,6 ; 1 de 0,6 à 0,95 ; puis, la terre étant noyée, de 1 à 0,45 entre 0,95 et 1,25.
+5. **La pente** : `1 − 0,65 × entre(relief, 6, 30)`. Un versant se pâture, il ne se laboure pas.
+6. **La fertilité** de la cellule : chaleur × eau × pente, de 0 à 1 ; un glacier, 0,05 fois cela. **1 est une bonne terre à blé**, comme au §17.1.
+7. **L'accueil**, en personnes par km² : `12,5 × fertilité + (3 si cote) × chaleur + (2 si fleuve ou lac) × chaleur`. Les deux derniers termes sont la pêche et l'eau qui porte.
+
+12,5 personnes par km² pour la meilleure terre est calé pour que le monde garde son échelle : sur Anteau, la somme des capacités des villes (§35.4) donne 4,7 millions, pour 4,4 aujourd'hui.
+
+Mesuré sur Anteau, en personnes par km² :
+
+| | Accueil |
+|---|---|
+| Une plaine de forêt tempérée, au bord d'un fleuve | 14,5 |
+| La même, sans eau proche | 12,5 |
+| Un versant du même biome (17 m par km) | 8,5 |
+| Un marais | 8,6 |
+| Une prairie sèche (pluie 15) | 5,7 |
+| La même prairie, traversée par un fleuve | 14,5 |
+| Moyennes par biome | forêt tempérée 11,5 ; forêt pluvieuse tempérée 8,7 ; marais 7,5 ; prairie 7,3 ; taïga 2,3 ; désert froid 0,6 ; toundra 0,2 ; glacier 0 |
+| Dans un seul biome, du dixième le plus pauvre au plus riche | prairie : de 0,9 à 12,5 ; forêt tempérée : de 8,1 à 14,5 |
+
+L'indice d'habitabilité d'Azgaar et cette mesure sont liés à 0,55 : ils disent en gros la même chose, sans être le même calcul.
+
+**Une seule fertilité.** `fertiliteDe` garde son nom et son sens, et rend le point 6. Le `Lieu` de `milieu.ts` gagne `relief`, `eauVoisine` et `marais`. L'histoire (§17), la réserve de nature, la production des denrées, les cultures de la contrée (`contree/sol.ts`) et le partage des ruraux lisent cette même fonction. La table `SOL` par biome disparaît. Un lieu sans ces champs (monde écrit à la main, monde créé avant) garde **l'ancien calcul, à l'octet près** : c'est la présence des champs qui choisit, comme pour les fronts de V5-15.
+
+### 35.4 Du pays à la ville : jusqu'où elle grossit
+
+- **Le pays d'un emplacement.** Chaque cellule de terre va à l'emplacement (ville ou emplacement libre) qu'on rejoint au moindre effort (§35.6) : une seule propagation depuis tous les emplacements à la fois. Le partage se fait entre **tous** les emplacements, habités ou non : il ne change jamais au cours de l'histoire, et rien n'est à recalculer chaque année.
+- **Le terroir** : la somme, sur les cellules du pays, de `accueil × aire ÷ (1 + (effort ÷ 45)²)`, l'effort étant celui de la cellule à l'emplacement, en kilomètres d'effort. C'est la forme du partage des ruraux de la contrée. Sur Anteau, 68 % de l'accueil du monde tombe dans un terroir ; le reste est trop loin de tout.
+- **La capacité de la ville** : un sixième du terroir. Cinq personnes aux champs en nourrissent une en ville : c'est déjà la règle de la contrée (§12.3 de `specs/generation-du-monde.md`).
+- **La capitale vit aussi de ses villes.** Avec la terre seule, les villes se ressemblent trop (mesuré : la plus grande à 16 000, pour 56 000 aujourd'hui). Le plafond de la capitale d'un État gagne donc 6 % de la somme des plafonds de ses autres villes vivantes, sans dépasser quatre fois le sien. Un État de trente villes fait une capitale deux à trois fois plus grande que ses voisines ; elle retombe quand l'État se défait. Cette règle ne vaut que là où la terre décide (§35.9).
+- **Où une ville peut naître.** À un emplacement dont la capacité atteint 300 personnes. Les emplacements libres sont choisis par l'accueil de leur cellule (au moins un dixième de la meilleure terre), les meilleurs d'abord, à 40 km au moins de tout autre, un pour trois villes de la carte : la règle d'aujourd'hui, où notre mesure remplace la population rurale d'Azgaar.
+- **Le plan des fondations** (`planPopulation`) ne change pas : seule la capacité qu'il lit change de source. Le classement du §17.2 (« la terre explique le passé, la carte tient le présent ») ne tourne pas là où la terre décide : il n'y a plus de tailles de carte à distribuer.
+
+Mesuré sur Anteau, par emplacement : capacité de 57 à 15 900, médiane 4 600 (4 800 aujourd'hui), un emplacement sur dix sous 2 100, un sur dix au-dessus de 9 300.
+
+**Les campagnes** (contrée, V5-11). Le partage provisoire des ruraux est remplacé : les ruraux d'une cellule sont `accueil × aire × poids` de cette cellule dans le terroir de la ville, multipliés par le remplissage de la ville (sa population sur sa capacité). Une ville pleine a un pays plein ; une ville à moitié vide, un pays à moitié en friche. Le total reste de cinq ruraux pour une personne en ville.
+
+### 35.5 Ce que le monde abstrait reçoit
+
+Écrit une fois, à la création du monde, depuis la carte **tirée** (jamais la carte retouchée : c'est la règle de V5-14) :
+
+- par ville et par emplacement libre, `land` : `relief`, `eauVoisine`, `marais` (des faits de la terre) et `terroir` (un nombre de personnes) ;
+- par lien possible : `effortKm`, `cols` et `gues` (combien le tracé en passe), en plus de `distanceKm` (la longueur du tracé) et de `terrain` ;
+- un drapeau du monde, `terreLibre`, à côté de `presentLibre` : la terre décide des tailles, les routes naissent. Écrit à la création d'un monde généré, jamais changé, jamais lu dans un fichier.
+
+Ce ne sont pas des valeurs dérivées gardées au sens de la règle 16 : ce sont des **faits de la carte résumés à l'import**, comme `distanceKm`, `terrain` et `climate`. Les garder a un second mérite : régler plus tard la formule de l'accueil ne change pas l'histoire d'un monde déjà créé. Tout le reste (capacité, plafond, fertilité, tracé d'un lien) se recalcule.
+
+### 35.6 L'effort, et les liens possibles
+
+**L'effort** d'un pas entre deux cellules voisines de terre, en kilomètres d'effort :
+
+`distance × (allure du terrain × hors-piste, en moyenne des deux cellules) + |écart d'altitude| ÷ 120 + 4 si l'on entre dans une cellule de rivière`
+
+- L'allure vient des terrains de voyage du SRD (`voyage/terrain.ts`), déjà dans le moteur : 0,75 là où l'on peut aller vite (prairie), 1 au rythme normal, 1,5 là où l'on ne va que lentement (montagne, marais).
+- Le hors-piste, choix maison : prairie et côte 1 ; colline 1,2 ; désert 1,3 ; forêt 1,5 ; arctique et montagne 1,6 ; marais 1,8.
+- 120 m de dénivelé coûtent un kilomètre : c'est la règle des randonneurs (une heure pour 600 m).
+- La mer et les lacs ne se traversent pas à pied. Les liens de mer restent ce qu'ils sont : un trajet entre deux ports, sans genre.
+
+**Les liens possibles.** Deux emplacements sont voisins quand leurs pays (§35.4) se touchent. Leur lien possible est le chemin le moins coûteux qui passe d'un pays à l'autre : il sort de la même propagation, sans calcul de plus. Aucune bibliothèque nouvelle.
+
+Mesuré sur Anteau (908 emplacements) : **2 295 liens possibles**, calculés en 20 ms ; 5 voisins par emplacement en médiane, 13 au plus ; 28 emplacements n'ont qu'un voisin et 2 n'en ont aucun (des îlots) ; un effort médian de 96 km, 184 km pour le dixième le plus long ; un effort 1,36 fois la ligne droite en moyenne. 666 des 733 liens de terre d'Azgaar s'y retrouvent. 39 liens passent un col, par 32 cols différents dont 6 servent à plusieurs liens ; 175 passages de rivière.
+
+Un lien de plus de 400 km d'effort n'est pas gardé (32 sur Anteau) : personne n'y passe.
+
+**Le tracé** d'un lien ne se garde pas : on le recalcule à la demande (voyage, contrée, dessin) par la même recherche, bornée aux deux pays, depuis la géométrie. Même entrée, même tracé.
+
+### 35.7 Les routes naissent, vivent et meurent
+
+C'est une **extension de la couche `routes`** (§13.2), pas une couche nouvelle : la liste des couches ne change pas. Là où le drapeau `terreLibre` est posé :
+
+- **À l'an zéro, aucun chemin.** Tous les liens possibles sont effacés. Ils restent le voisinage des villes : migrations, colons et guerres passent par eux comme aujourd'hui.
+- **Le chemin des colons.** Une ville fondée trace un sentier vers la ville d'où ses colons sont venus, l'année même, cause : la fondation.
+- **Le chemin qu'on essaie.** Un lien effacé dont les deux bouts sont habités est regardé une année sur dix (chacun la sienne, comme les chemins désertés aujourd'hui) : on calcule le trafic qu'il aurait, compté pour moitié puisqu'il n'y a pas de chemin. Au-dessus de 50 (le seuil qui retrace déjà un chemin effacé), il devient un sentier, avec la cause que la couche sait déjà dire (la paix, la ville qui grandit, la foire).
+- **Du sentier à la route, et retour** : la règle du §13.2, inchangée (1 500, 150, 20, vingt ans de repos). Les seuils propres à la carte (`SEUIL_ROUTE_DE_LA_CARTE`, l'usage tenu, le rattrapage des cinquante dernières années) ne servent plus.
+- **Le commerce compte l'effort.** `volumeDuLien` lit `effortKm` à la place de la distance ; seuls les liens tracés portent du commerce. Une route allège l'effort : c'est le facteur 1,15 qui existe.
+- **L'entretien.** Là où les finances vivent (V4-340), un État qui n'a pas payé son poste « routes » dix ans de suite laisse aller les siennes : elles perdent le facteur 1,15 et redeviennent des sentiers sous 600 d'usage au lieu de 150 ; la cause écrite est le poste coupé. Un État qui le paie fait une route dès 1 200. Au réglage « simple », rien de cela : la règle du §13.2 seule.
+- **Les liens de mer** ne changent pas.
+
+**Les points de passage deviennent des lieux.** Ils ne sont pas un état de la simulation : ils se lisent du tracé et du genre du lien.
+
+| Passage | Ce que c'est | Ce qu'il devient |
+|---|---|---|
+| Le col | le point le plus haut d'un tracé, à 1 200 m au moins (le seuil de V5-15) et à 300 m au-dessus de ses deux bouts | un lieu ; fermé par la neige comme aujourd'hui |
+| Le gué | là où un sentier entre dans une cellule de rivière | un lieu ; fermé par la crue comme aujourd'hui |
+| Le pont | le même endroit, quand le lien est une route (la règle de la contrée : « une route a son pont ») | un lieu ; la crue ne le ferme pas |
+
+- **Une identité partagée** : `passage:col:<cellule>` ou `passage:eau:<cellule>`. Deux liens qui passent le même col passent le même lieu (ADR 0222, point 4).
+- **Qui le tient** : l'État de la ville la plus proche par l'effort. Il y met un **péage** là où il taxe la route (§28), et un **fort** quand les deux bouts du lien sont à deux États et qu'il paie sa garde. Une bande qui tient un lien tient son passage.
+- **À la découverte** : un lieu du wiki, tiré à graine fixe de son identité, comme les relais du §13.2. Dans la contrée, c'est l'ouvrage que le bâtisseur des voies pose déjà.
+
+**Le dessin et le voyage.**
+- La carte du monde dessine chaque lien tracé selon son genre **simulé** (sentier, route ; un lien effacé ne se dessine pas), pour tous les mondes. Pour une carte importée, le trait reste celui de la carte ; seul son genre suit l'histoire. Pour un monde où les routes naissent, le trait est le tracé du §35.6, et les routes dessinées par Azgaar ne sont plus gardées dans la géométrie.
+- Aucun écran nouveau, aucune esquisse : les deux traits existent.
+- Le voyage suit les liens tracés, comme aujourd'hui ; un lien effacé ne se propose pas.
+
+### 35.8 Les fourchettes du banc, et le monde raté
+
+Les cibles des §12.8, §13.9 et §34.5 tiennent toujours. S'y ajoutent, pour un monde où la terre décide, sur les dix cartes du générateur et les dix graines d'Anteau du §34.5 (bornes **proposées**, à régler par V5-17 et V5-18) :
+
+| Mesure | Borne proposée |
+|---|---|
+| La population des villes au présent, sur la somme de leurs capacités | 0,35 à 0,9 |
+| La plus grande ville, sur la ville médiane | 4 à 25 fois |
+| Le lien entre l'accueil du terroir et la taille de la ville, à mi-histoire | 0,5 au moins (0,7 aujourd'hui avec le classement du §17.2) |
+| Les villes vivantes de 1 000 personnes ou plus sans aucun lien tracé | aucune |
+| Dans un État de trois villes ou plus sur une même terre, les villes reliées entre elles par des liens tracés | 9 sur 10 au moins ; toutes, sur dix graines, pour le critère de V5-18 |
+| Les liens tracés, sur les liens possibles entre deux villes vivantes | 35 à 75 % |
+| Les routes, sur les liens de terre tracés | 5 à 25 % |
+| Les changements de genre par siècle, pour cent liens tracés | 2 à 8 (la cible du §13.9) |
+
+**Le garde-fou du §34.5 s'étend** : les lignes « aucune ville sans lien », « villes d'un État reliées » et « la plus grande ville sur la médiane » rejoignent ses invariants. Un monde qui en sort est rejoué avec la graine suivante, trois fois au plus, puis livré avec l'ancienne règle (les tailles et les routes de la carte), et l'écran le dit.
+
+**Le budget.**
+- À la création : les champs, les pays et les liens possibles, 20 ms mesurés sur Anteau (machine de Claude) ; à comparer aux 4 à 6 s de l'histoire.
+- Le pas annuel : autant de villes qu'aujourd'hui ; la couche `routes` ne parcourt que les liens tracés, et un lien effacé sur dix. Cible : la couche sous 60 ms sur Anteau à 2 000 ans (40 aujourd'hui, §13.9), l'économie à un quart de plus au pire. Un dépassement arrête V5-18, qui demande.
+- Le poids : par emplacement, une trentaine d'octets ; les liens passent de 960 à 2 300 environ, soit une centaine de kilo-octets de plus dans le monde abstrait, écrits une fois. V5-18 ne garde qu'un lien de terre par paire (pas de `travelLinks` à part) et mesure ; au-delà de 150 ko de plus, il s'arrête et demande (`docs/QUOTAS.md`).
+- Un an de jeu reste sous 5 ms.
+
+### 35.9 Les cartes dessinées, les parties commencées, le réglage
+
+- **Rien ne change pour un monde existant.** Sans `terreLibre` ni `land`, le calcul est celui d'aujourd'hui, à l'octet près.
+- **Une carte importée** (dessinée par l'auteur) garde ses villes, leurs tailles au présent, ses liens et ses routes au présent, avec la convergence (choix H1). Importée après V5-17, elle reçoit `land` : sa fertilité est la nouvelle, qui explique son passé (§17.2) et nourrit sa nature, ses denrées et ses campagnes. Elle gagne aussi les cols, les gués et les ponts comme lieux, lus sur ses propres tracés, et le dessin du genre simulé.
+- **Une carte générée** reçoit `terreLibre` quand son présent sort de l'histoire (« Né de l'histoire », §34.6). Pas de réglage de plus à l'écran : avec « Celui de la carte », tout reste comme la carte le dit.
+- Une ville **ajoutée par le MJ** (V5-14) n'a pas de terroir : elle n'est pas simulée, comme aujourd'hui.
+- Le tableau du §34.2 change d'une ligne quand V5-18 est fait : les routes passent de « ce que la carte garde » à « ce que l'histoire écrit ».
+
+### 35.10 Ce qu'on n'a pas retenu, le code, les sources
+
+- **Pas retenu** : un terroir qui s'étend le long de l'eau (les grandes villes de fleuve), un partage des pays qui suit les villes vivantes, un bourg qui naît au pont, la fonte des neiges qui grossit les rivières, notre propre relief. Aucun n'est nécessaire aux critères de V5-17 et V5-18 ; la question du relief se repose après V5-18, comme prévu.
+- **Le code** : V5-17 puis V5-18, d'après les lignes directrices écrites dans ces tickets.
+- **Les sources** : la méthode du croisement de champs vient de Dwarf Fortress (la méthode, pas le contenu) ; les allures, du SRD 5.2.1 (« Travel Terrain », CC-BY-4.0) ; le dénivelé, de la règle de Naismith. Toutes les constantes sont des choix maison.

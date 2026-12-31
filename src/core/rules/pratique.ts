@@ -131,3 +131,10 @@ export function apprisAvantLeJeu(p: PratiqueGardee, competence: CompetenceAppris
 /** Ce que le MJ accorde ou corrige : des heures (en moins, elles se retirent) ou un niveau, hors de tout plafond. */
 export type Octroi = { key: string; hours: number } | { key: string; level: number };
 export const accorder = (p: PratiqueGardee, o: Octroi): PratiqueGardee => avecDesHeures(p, o.key, "level" in o ? heuresPour(o.level) - (p.hours[o.key] ?? 0) : o.hours);
+
+/** Deux relevés d'heures d'une même personne (sa fiche, son état de jeu) : le plus haut de chaque compétence. */
+export const plusDHeures = (a: Readonly<Record<string, number>>, b: Readonly<Record<string, number>> = {}): Record<string, number> => {
+  const r = { ...a };
+  for (const [cle, h] of Object.entries(b)) r[cle] = Math.max(r[cle] ?? 0, h);
+  return r;
+};

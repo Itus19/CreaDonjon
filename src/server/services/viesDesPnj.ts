@@ -8,6 +8,7 @@ import { accorder, niveauDe, type Octroi } from "@/src/core/rules/pratique";
 import type { SceneState } from "@/src/core/rules/scene";
 import { vecuDeLaPersonne } from "@/src/core/rules/sceneLife";
 import { zStatblockBlockData, type StatblockBlockData, type VieDUnPnj } from "@/src/core/schemas/blocks/statblock";
+import type { CranDeCanalisation } from "@/src/core/worldgen/canalisation";
 import { especesDuMonde, zEspeceDePeuple } from "@/src/core/worldgen/longevite";
 import { donEnTraitFr, LIBELLES_DE_FICHE_FR } from "@/src/i18n/pnjSansClasseFr";
 import { direLesAnnees } from "@/src/i18n/vieillirFr";
@@ -15,6 +16,7 @@ import { getCulturesForWorld, listBlocksByTypeForEntities, type BlockRow } from 
 import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 import { updateBlockContent } from "@/src/server/services/blocks";
 import { jeuDeNaissance, type JeuDuRuleset } from "@/src/server/services/competencesDuRuleset";
+import { departDuMonde } from "@/src/server/services/profilDuRuleset";
 import { retenir, type EnMemoire } from "@/src/server/services/memoireDesRegles";
 import { getCalendar } from "@/src/server/services/worlds";
 
@@ -32,15 +34,18 @@ type TypedClient = SupabaseClient<Database>;
  * ensuite une écriture par PNJ présent quand une année de sa vie est passée.
  */
 
-const parMonde = new Map<string, EnMemoire<JeuDuRuleset | null>>();
+/** Le jeu du monde, et qui y canalise (V5-37), fixé avec sa partie. */
+type JeuDuMonde = JeuDuRuleset & { canalisation: CranDeCanalisation };
+const parMonde = new Map<string, EnMemoire<JeuDuMonde | null>>();
 /** Pour les tests : tout oublier. */
 export const oublierLesJeuxDuMonde = (): void => (parMonde.clear(), annees.clear());
 
 /** Les compétences, dons et origines du monde ; `null` avec des règles à classes. À n'appeler que pour qui tient ce monde (RLS). */
-export const jeuDuMonde = (supabase: TypedClient, worldId: string): Promise<JeuDuRuleset | null> =>
+export const jeuDuMonde = (supabase: TypedClient, worldId: string): Promise<JeuDuMonde | null> =>
   retenir(parMonde, worldId, async () => {
     const rulesetId = await getWorldDefaultRulesetId(supabase, worldId);
-    return rulesetId ? jeuDeNaissance(supabase, rulesetId) : null;
+    const jeu = rulesetId ? await jeuDeNaissance(supabase, rulesetId) : null;
+    return jeu && { ...jeu, canalisation: (await departDuMonde(supabase, worldId))?.birth.channeling ?? "learned" };
   });
 
 const annees = new Map<string, EnMemoire<number>>();
@@ -74,7 +79,7 @@ export async function avecSaVie(supabase: TypedClient, p: { worldId: string; see
   if (!jeu) return fiche;
   const { metier, age, adulte, vie, peuple } = p.vecu ?? {};
   const espece = await especeDuPeuple(supabase, p.worldId, peuple);
-  const life = naitrePnj({ graine: p.seed, archetype: p.archetype, metier, fiche, age, adulte: adulte ?? espece?.adult, vie: vie ?? espece?.lifespan, espece: espece?.key, donsDeLEspece: jeu.donsDesEspeces[espece?.key ?? ""] }, jeu);
+  const life = naitrePnj({ graine: p.seed, archetype: p.archetype, metier, fiche, age, adulte: adulte ?? espece?.adult, vie: vie ?? espece?.lifespan, espece: espece?.key, donsDeLEspece: jeu.donsDesEspeces[espece?.key ?? ""], canalisation: jeu.canalisation }, jeu);
   if (!life) return fiche;
   return ficheDUnPnj({ ...fiche, traits: [...fiche.traits, ...traitsDesDons(jeu, life.gifts, donEnTraitFr)] }, life, jeu, LIBELLES_DE_FICHE_FR);
 }
@@ -137,8 +142,8 @@ const ficheDe = async (supabase: TypedClient, entityId: string): Promise<{ b: Bl
   return b && fiche?.life ? { b, fiche, life: fiche.life } : null;
 };
 
-/** Les heures d'un PNJ dans une compétence, d'après sa fiche. */
-export const heuresDuPnj = async (supabase: TypedClient, entityId: string, key: string): Promise<number> => (await ficheDe(supabase, entityId))?.life.practice.hours[key] ?? 0;
+/** Les heures d'un PNJ par compétence, d'après sa fiche. */
+export const heuresDuPnj = async (supabase: TypedClient, entityId: string): Promise<Readonly<Record<string, number>>> => (await ficheDe(supabase, entityId))?.life.practice.hours ?? {};
 
 /** Le MJ accorde des heures à un PNJ, ou lui fait vivre des années : sa fiche suit. `null` : ce n'est pas un PNJ de ces règles. */
 export async function accorderAUnPnj(

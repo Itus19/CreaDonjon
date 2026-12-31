@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { CharacterActionContext, CiblesDuJeu } from "@/src/server/services/characterActions";
@@ -84,9 +84,18 @@ vi.mock("@/src/server/services/rules", () => ({
   // V4-55 : la résolution rend la charge d'effets v2 ; le test l'écrit en v1 et la relit comme la résolution le fait.
   resolveEntryBlocksInRuleset: async (_s: unknown, _r: string, key: string) => {
     const { effectsV1ToV2 } = await import("@/src/core/rules/spellForm");
+    if (key === "burning-hands" && enPoints) return { blocksByType: new Map([["spell_casting", { level: 1, school: "Evocation", classes: [], casting_time: { unit: "action", amount: 1 }, range: { kind: "self" }, duration: { unit: "instantaneous" }, concentration: false, components: ["V"], ritual: false }]]) };
     if (CHARGES_V2.has(key)) return { blocksByType: new Map([["effects", CHARGES_V2.get(key)]]) };
     return premiersEffets.has(key) ? { blocksByType: new Map([["effects", effectsV1ToV2({ effects: [{ id: "e1", ...premiersEffets.get(key) }] })]]) } : null;
   },
+}));
+/** V5-32 : ce que la réserve répond au paiement ; `null`, la magie des règles. */
+let enPoints: { refus: "no_magic_points" | "beyond_mastery" } | { part: boolean } | null = null;
+vi.mock("@/src/server/services/magieDuMonde", () => ({
+  prixPour: () => (enPoints ? { cout: 2, points: 2, effort: { geste: "libre" }, skills: [] } : null),
+  refusDePayer: async () => (enPoints && "refus" in enPoints ? enPoints.refus : null),
+  payerEnPoints: async () => (appels.push("payerEnPoints"), { part: true, faits: ["Deux points de magie."], ...enPoints }),
+  ressourceDeMagie: () => null,
 }));
 vi.mock("@/src/server/services/spellDetection", () => ({
   aurasMagiquesAPortee: async () => [{ bearer: "Le marchand", kind: "item" }],
@@ -147,6 +156,7 @@ vi.mock("@/src/server/services/teleportationSolo", () => ({
 }));
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => (naturels.shift() ?? naturelPnj) - 1 } }));
 vi.mock("@/src/server/services/characterActions", () => ({
+  avecLesNombresDuSort: (c: CharacterActionContext) => ({ ...c, sheet: { ...c.sheet, spellcasting: { ability: "wis", saveDc: 17, attackBonus: 9, slots: {} } } }),
   rollSpellAttack: async () => {
     appels.push("rollSpellAttack");
     return { attack: { ...attaque, expression: "1d20 + {mod}", trace: [{ text: "d20", value: attaque.total - 5 }] }, recorded: true };
@@ -290,6 +300,28 @@ beforeEach(() => {
   metamagiesDemandees.length = 0;
   inventairesEcrits.length = 0;
   premiersEffets.set("elementalism", { described: { fr: "Appel d’air : une brise." } });
+});
+
+describe("la magie payée en points (V5-32)", () => {
+  const sort = SORTS.find((s) => s.key === "burning-hands")!;
+  const enPayant = () => castSoloSpell(supabase, { ctx: { ...ctx, sheet: { ...ctx.sheet, spellcasting: undefined } } as CharacterActionContext, spells: [{ ...sort, slots: [], points: { cout: 2, reste: 9 } }], campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId: sort.key, slotLevel: 1, advantage: "normal" }, target: gobelin });
+  beforeEach(() => void (enPoints = { part: true }));
+  afterEach(() => void (enPoints = null));
+  it("part sans emplacement ni classe, une fois payé, au DD de ses compétences", async () => {
+    const r = await enPayant();
+    expect(appels.filter((a) => a !== "rollSpellAttack")).toEqual(["payerEnPoints", "castSpell:1:degats:gratuit"]);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.facts[0]).toBe("Deux points de magie.");
+    expect(r.facts.join(" ")).toContain("17");
+  });
+  it("hors d'atteinte, il est refusé avant tout paiement ; brisé en le forçant, il ne fait rien", async () => {
+    enPoints = { refus: "beyond_mastery" };
+    expect(await enPayant()).toEqual({ error: "beyond_mastery" });
+    expect(appels).toEqual([]);
+    enPoints = { part: false };
+    expect(await enPayant()).toMatchObject({ effects: [], detail: { fizzled: true } });
+    expect(appels).toEqual(["payerEnPoints"]);
+  });
 });
 
 describe("un sort refusé ne coûte rien", () => {

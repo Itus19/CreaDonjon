@@ -33,7 +33,7 @@ export const REGLES_DES_DOMAINES: Readonly<Record<Domaine, RegleDuDomaine>> = {
   langues: { sources: ["sans", "regles", "monde"], fixe: false, mondePret: true },
   objets: { sources: ["regles", "monde"], fixe: false, mondePret: true },
   prix: { sources: ["regles", "monde"], fixe: false, mondePret: true },
-  magie: { sources: ["regles", "monde"], fixe: true, mondePret: false },
+  magie: { sources: ["regles", "monde"], fixe: true, mondePret: true },
   fois: { sources: ["sans", "monde"], fixe: false, mondePret: false },
 };
 
@@ -46,6 +46,8 @@ export interface ContenuDuRuleset {
   /** Un prix se lit sur la fiche d'un objet. */
   prix: boolean;
   sorts: boolean;
+  /** V5-32 : des compétences, sans classes : de quoi composer un sort et le payer en points. */
+  magieComposee: boolean;
 }
 
 export const FAMILLES_D_OBJETS = ["item", "weapon", "armor", "magic_item", "mount"] as const satisfies readonly EntryType[];
@@ -54,7 +56,7 @@ export const FAMILLES_D_OBJETS = ["item", "weapon", "armor", "magic_item", "moun
 export function contenuDuRuleset(familles: Iterable<EntryType>, origine: { heriteDuSrd: boolean }): ContenuDuRuleset {
   const la = new Set(familles);
   const objets = FAMILLES_D_OBJETS.some((f) => la.has(f));
-  return { classes: la.has("class"), especes: la.has("species"), langues: origine.heriteDuSrd || la.has("language"), objets, prix: objets, sorts: la.has("spell") };
+  return { classes: la.has("class"), especes: la.has("species"), langues: origine.heriteDuSrd || la.has("language"), objets, prix: objets, sorts: la.has("spell"), magieComposee: la.has("skill") && !la.has("class") };
 }
 
 export const profilDe = (contenu: ContenuDuRuleset, origine: { officiel: boolean }): Profil => (origine.officiel ? "srd" : contenu.classes ? "dnd_personnel" : "sans_classes");
@@ -69,6 +71,8 @@ export function refusDeSource(contenu: ContenuDuRuleset, domaine: Domaine, sourc
   const regle = REGLES_DES_DOMAINES[domaine];
   if (!regle.sources.includes(source)) return "hors_du_domaine";
   if (source === "monde" && !regle.mondePret) return "a_venir";
+  // La magie du monde se joue sur les compétences : un jeu à classes garde ses sorts et ses emplacements.
+  if (source === "monde" && domaine === "magie" && !contenu.magieComposee) return "absent_des_regles";
   const lu = LU_DANS[domaine];
   return source === "regles" && lu !== undefined && !contenu[lu] ? "absent_des_regles" : null;
 }

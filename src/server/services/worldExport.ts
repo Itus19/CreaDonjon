@@ -1,3 +1,4 @@
+import { z } from "zod";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CampaignTableSettingsPatch } from "@/src/core/campaigns/tableSettings";
@@ -42,7 +43,9 @@ import { listPartyEntityIdsForWorld, listPcEntityIdsForWorld } from "@/src/serve
 import { gameWorldCopy } from "@/src/core/worlds/gameWorldCopy";
 import { drawGameSeed } from "@/src/core/worldgen/gameSeed";
 import type { SourcesChoisies } from "@/src/core/rules/profil";
-import { sourcesDuMonde } from "@/src/server/services/profilDuRuleset";
+import { CRANS_DE_CANALISATION } from "@/src/core/worldgen/canalisation";
+import { NAISSANCE_PAR_DEFAUT, type ReglagesDeNaissance } from "@/src/core/rules/reglagesDeNaissance";
+import { departDuMonde } from "@/src/server/services/profilDuRuleset";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -190,6 +193,8 @@ export interface ImportWorldParams {
   reglages?: CampaignTableSettingsPatch;
   /** V4-416 : les sources de domaine choisies à l'écran, quand elles s'écartent du profil des règles. */
   sources?: SourcesChoisies;
+  /** V5-37 : ce que la création fixe pour les entités sans classe. */
+  birth?: ReglagesDeNaissance;
 }
 
 export interface ImportWorldResult {
@@ -264,6 +269,13 @@ async function importerMonde(supabase: TypedClient, params: ImportWorldParams & 
   }
 }
 
+/** V5-37 : une carte née avec un réglage de magie l'emporte sur le choix de la partie, puisque son histoire l'a lu. */
+function canalisationDeLaCarte(data: WorldExport): Partial<Pick<ReglagesDeNaissance, "channeling">> {
+  const carte = data.blocks.find((b) => b.blockType === "generated_world")?.data as { world?: { canalisation?: unknown } } | undefined;
+  const lu = z.enum(CRANS_DE_CANALISATION).safeParse(carte?.world?.canalisation);
+  return lu.success ? { channeling: lu.data } : {};
+}
+
 /** La campagne, les fiches, leurs blocs, leurs liens et leurs révisions d'un monde qui vient de naître. */
 async function remplirLeMonde(supabase: TypedClient, params: ImportWorldParams & OptionsDeCopie, rulesetId: string, mondeId: string): Promise<MondeImporte> {
   const { ownerId, data } = params;
@@ -282,6 +294,7 @@ async function remplirLeMonde(supabase: TypedClient, params: ImportWorldParams &
         : {}),
     ...(params.reglages ? { reglages: params.reglages } : {}),
     ...(params.sources ? { sources: params.sources } : {}),
+    birth: { ...(params.birth ?? NAISSANCE_PAR_DEFAUT), ...canalisationDeLaCarte(data) },
     ...(params.sourcesCopiees !== undefined ? { sourcesCopiees: params.sourcesCopiees } : {}),
   });
   if (campaign === "world_already_has_campaign") {
@@ -476,7 +489,8 @@ async function copierMonde(
   reglages?: CampaignTableSettingsPatch
 ): Promise<ImportWorldResult> {
   let data = ajuste;
-  const sourcesCopiees = params.rulesFollow ? await sourcesDuMonde(supabase, params.worldId) : undefined;
+  const depart = params.rulesFollow ? await departDuMonde(supabase, params.worldId) : undefined;
+  const sourcesCopiees = depart === undefined ? undefined : (depart?.sources ?? null);
   // Les blocs gardés, par leur id d'origine (`ref`), dans l'ordre de `data.blocks`.
   // Un export lu d'un monde donne toujours un `ref` à chaque bloc ; l'index reste aligné sur `copie.blockIds`.
   const sourceBlockIds = data.blocks.map((b) => b.ref ?? "");
@@ -509,6 +523,7 @@ async function copierMonde(
     ...(partie ? { partie } : {}),
     ...(reglages ? { reglages } : {}),
     ...(sourcesCopiees !== undefined ? { sourcesCopiees } : {}),
+    ...(depart ? { birth: depart.birth } : {}),
     copierImages: async (nouveauMondeId) => {
       const correspondance = new Map<string, string>();
       for (const asset of aCopier) {

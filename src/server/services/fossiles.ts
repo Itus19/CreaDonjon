@@ -20,7 +20,8 @@ import { dateDuJour } from "@/src/server/services/comptoir";
 import { marchesDe } from "@/src/server/services/marche";
 import { noterLesOsDuLieu } from "@/src/server/services/pagesDeLaNature";
 import { changerLeSac, gensDIci, nouvelId } from "@/src/server/services/plantes";
-import { contreeDeLaScene, paysDuTour } from "@/src/server/services/recolte";
+import { contreeDeLaScene } from "@/src/server/services/contreeDeLaScene";
+import { paysDuTour } from "@/src/server/services/recolte";
 
 type TypedClient = SupabaseClient<Database>;
 

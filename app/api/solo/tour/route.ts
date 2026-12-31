@@ -210,6 +210,9 @@ const REASON_STATUS = {
   item_spell_missing: 400,
   spell_not_on_class_list: 400,
   item_no_charges: 409,
+  // V5-32 : la magie payée en points.
+  no_magic_points: 409,
+  beyond_mastery: 409,
   // V4-171 : l'Intervention divine.
   not_cleric_spell: 409,
   level_too_high: 409,
@@ -258,6 +261,8 @@ const REASON_MESSAGE = {
   item_spell_missing: "Cet objet ne porte pas ce sort, ou la fiche du sort est introuvable.",
   spell_not_on_class_list: "Ce sort n'est sur la liste d'aucune de tes classes : le parchemin reste illisible pour toi.",
   item_no_charges: "L'objet n'a plus assez de charges : l'aube lui en rend.",
+  no_magic_points: "Tu n'as plus assez de points de magie pour ce sort : le repos les rend.",
+  beyond_mastery: "Ce sort dépasse de trop loin ce que tu maîtrises : même en forçant, il ne partira pas.",
   // V4-171 : l'Intervention divine.
   not_cleric_spell: "L'Intervention divine ne lance qu'un sort de la liste du Clerc.",
   level_too_high: "L'Intervention divine lance un sort du 5e niveau ou moins (Souhait seulement au niveau 20).",
