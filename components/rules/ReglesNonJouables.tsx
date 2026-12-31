@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { useTranslations } from "next-intl";
 import EmptyState from "@/components/shell/EmptyState";
 import type { UnplayableRule } from "@/src/server/services/rulePlayableBlocks";

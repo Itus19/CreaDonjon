@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { useTranslations } from "next-intl";
 import type { GenealogyBlockData } from "@/src/core/schemas/blocks/genealogy";
 import type { FamilyTree, FamilyTreeEdge, FamilyTreeNode } from "@/src/core/genealogy/buildFamilyTree";

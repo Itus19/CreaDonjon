@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import type { PublicRelation } from "@/src/server/services/publicShare";
 
 /**

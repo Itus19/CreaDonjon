@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
 import { zInventoryBlockData, type InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { zSpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasting";

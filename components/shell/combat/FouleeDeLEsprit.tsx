@@ -1,12 +1,14 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import FenetreDeplacement from "@/components/shell/combat/FenetreDeplacement";
 import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView";
 import { lireCombatEnCoursJoueur } from "@/lib/ui/ficheDesApi";
 import { jouerFouleeFeerique, type ReponseFouleeFeerique } from "@/lib/ui/initiativeApi";
 import { jetonsDepuisVue, type JetonPlan } from "@/lib/ui/planCombat";
+
+const FenetreDeplacement = dynamic(() => import("@/components/shell/combat/FenetreDeplacement"));
 
 const PASTILLE = "min-h-11 rounded-full border border-edge px-3 py-1 text-xs text-ink-muted transition-colors hover:border-edge-strong disabled:opacity-50";
 

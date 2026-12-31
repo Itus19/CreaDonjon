@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { useTranslations } from "next-intl";
 import { CLASSE_FOND_DE, IconeDe } from "./Rail";
 import { useDiceRoll } from "./DiceRollPanel";

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { RuleEntryDetail } from "@/src/server/services/rules";

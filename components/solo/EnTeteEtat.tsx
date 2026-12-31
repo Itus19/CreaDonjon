@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import HeureScene from "@/components/solo/HeureScene";
 import MeteoScene from "@/components/solo/MeteoScene";
 import BoutonScene from "@/components/solo/BoutonScene";

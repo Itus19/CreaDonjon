@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { useTranslations } from "next-intl";
 import type { LanguageBlockData } from "@/src/core/schemas/blocks/language";
 import type { LangueAuWiki, LangueDeLaVille } from "@/src/server/services/pagesDesLangues";

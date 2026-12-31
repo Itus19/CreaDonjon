@@ -1,4 +1,9 @@
 {
+  "erreurDePage": {
+    "titre": "Cette page n'a pas pu s'afficher",
+    "aide": "La connexion a pu être coupée un instant.",
+    "reessayer": "Réessayer"
+  },
   "shell": {
     "enCoursDEcriture": "en cours d'écriture",
     "atelier": "Atelier",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { useTranslations } from "next-intl";
 import { ENTITY_KIND_LABELS } from "@/components/shared/entityKindLabels";
 import type { EntityRefPreview, RuleRefPreview } from "@/src/server/services/refPreview";

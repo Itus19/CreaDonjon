@@ -835,3 +835,12 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   color: var(--accent);
   border-bottom: 1px solid color-mix(in oklch, var(--danger) 70%, transparent);
 }
+
+/*
+ * V6-18 — un flou posé dans un panneau déjà flouté ne floute que l'aplat de ce
+ * panneau : il ne se voit pas et coûte à chaque défilement. Il est retiré, sauf
+ * là où du contenu peut passer dessous (collé, posé par-dessus).
+ */
+.backdrop-blur-\[var\(--blur\)\] .backdrop-blur-\[var\(--blur\)\]:not(.sticky, .absolute, .fixed) {
+  backdrop-filter: none;
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { usePathname } from "next/navigation";
 import type { EntitySummary } from "@/src/server/repos/entities";
 
