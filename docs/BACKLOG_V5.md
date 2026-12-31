@@ -79,7 +79,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-44](backlog-v5/04-les-regles-sans-classes/44-gabarits-et-traits-d-elite.md) | ☐ | Opus | sans | Fabriquer des créatures : gabarits, traits d'élite, assembleur | V4-456 |
 | [V5-45](backlog-v5/04-les-regles-sans-classes/45-les-creatures-uniques.md) | ☐ | Opus | sans | Les créatures uniques : une grammaire de corps | V4-457 |
 | [V5-46](backlog-v5/04-les-regles-sans-classes/46-les-creatures-vivent-dans-le-monde.md) | ☐ | Opus | sans | Les créatures apprennent, naissent quelque part et se découvrent | V4-458 |
-| [V5-47](backlog-v5/04-les-regles-sans-classes/47-les-pnj-sans-classe.md) | ☐ | Opus | sans | Les PNJ dans les règles sans classes | V4-459 |
+| [V5-47](backlog-v5/04-les-regles-sans-classes/47-les-pnj-sans-classe.md) | ☑ | Opus | sans | Les PNJ dans les règles sans classes | V4-459 |
 | [V5-48](backlog-v5/04-les-regles-sans-classes/48-les-langues-en-competences.md) | ☑ | Opus | sans | Les langues comme compétences | V4-460 |
 | [V5-49](backlog-v5/04-les-regles-sans-classes/49-l-entretien-des-esquisses-de-fiches.md) | ☐ | Fable | sans | Montrer les fiches du ruleset à l'auteur, famille par famille | V4-461 |
 | [V5-50](backlog-v5/04-les-regles-sans-classes/50-le-solo-joue-les-regles-sans-classes.md) | ☐ | Opus | sans | Une partie solo entière avec les règles sans classes | V4-462 |

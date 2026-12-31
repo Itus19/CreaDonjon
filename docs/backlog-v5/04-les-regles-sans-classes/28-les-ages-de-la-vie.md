@@ -26,4 +26,4 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 
 **Limites**
 - Le bouton du MJ attend l'écran de la fiche (V5-27) ; les langues de l'enfance, V5-48.
-- Les PNJ sans heures gardent le risque d'avant jusqu'à V5-47.
+- Les PNJ ont leurs heures depuis V5-47 ; ceux qui n'ont pas de fiche gardent le risque d'avant.
