@@ -1,4 +1,4 @@
-# ☐ V4-384 — La blessure dit qui elle touche et comment : la cible et la nature du coup dans la phrase · `S` · sans modèle IA · Modèle conseillé : Opus (tournures : Fable)
+# ☐ V4-386 — La blessure dit qui elle touche et comment : la cible et la nature du coup dans la phrase · `S` · sans modèle IA · Modèle conseillé : Opus (tournures : Fable)
 
 Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
