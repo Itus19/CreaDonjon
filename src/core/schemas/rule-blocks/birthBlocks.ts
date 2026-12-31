@@ -33,7 +33,7 @@ export const zGiftBlockData = z
     /** Ce que valent les heures passées. Sans `families`, `skills` ni `chosen` : toutes. */
     learning: z.array(z.object({ families: zCles.optional(), skills: zCles.optional(), chosen: z.literal(true).optional(), factor: z.number().positive().max(5) })).max(10).optional(),
     /** Ce qu'une source rend par heure à cette personne, à la place de l'ordinaire ; `up_to` : jusqu'à quel niveau. */
-    sources: z.record(z.enum(SOURCES_ENSEIGNEES), z.object({ rate: z.number().min(0).max(5), up_to: z.number().int().min(1).max(100).optional() })).optional(),
+    sources: z.partialRecord(z.enum(SOURCES_ENSEIGNEES), z.object({ rate: z.number().min(0).max(5), up_to: z.number().int().min(1).max(100).optional() })).optional(),
     /** Une compétence qui ne se joue ni ne s'apprend au-delà de ce niveau. */
     caps: z.array(z.object({ skill: zCle, level: z.number().int().min(0).max(100) })).max(20).optional(),
     /** Les heures de pratique qui comptent dans une journée. */
