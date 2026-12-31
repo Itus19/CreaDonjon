@@ -17,6 +17,8 @@ Deux points de méthode, purement architecturaux :
 
 **Pour un lot** (plusieurs fiches d'un livre) : écris un fichier JSON dans `data/personnel/` (ou dans le dossier du projet `regles-personnelles/`), au format de `data/srd/srd-2024.json` (familles `Feats`, `Spells`, `Monsters`, `Magic-Items`, `Subclasses`, `Backgrounds`, `Species` et `Traits` — les traits d'une espèce sont des fiches à part qu'elle référence —, `Substances` et `Dependence` pour les drogues, V4-218, entrées à `index`, `name`, `name_en`, `source`), puis lance `scripts/importer-regles-personnelles.ts --ruleset=<id> --dossier=<chemin>` : simulation d'abord, `--write` ensuite. Le script refuse les doublons du SRD et des fiches maison, et liste les fiches incomplètes.
 
+**Pour un jeu de règles entier** (V5-23 : compétences, dons, origines d'un jeu sans classes) : un seul fichier au format d'export de l'app, `{ name, baseSystem, entries, retire, patches }`, que l'auteur importe lui-même depuis Règles actives, « Créer un nouveau ruleset personnel ». `entries` porte les fiches (`entry_key`, `name`, `entry_type`, `blocks`), `retire` les clés héritées dont le jeu ne veut plus (les classes), `patches` les blocs hérités à retoucher (`{ entry_key, block_type, patch }`, les dons d'une espèce). Les types `skill`, `gift`, `origin` et `language` ne passent que par là : la table `ruleset_entries` ne les connaît pas.
+
 Une fiche créée ainsi appartient à un ruleset `personal_reference`, jamais à une base officielle (règle absolue 18).
 
 **À lire selon la fiche**, par section : `specs/ruleset-personnel.md` (le cadre), `specs/regles-blocs.md` (blocs typés, primitives), `specs/regles-couche.md` (renvois, surcharge), `docs/etude-regles-jouables.md` (rendre la règle jouable par le moteur).
