@@ -6,6 +6,7 @@ describe("réglages de table (V3.1-108, ADR 0036 §5 et 0043)", () => {
   it("donne les valeurs par défaut décidées à une colonne vide", () => {
     expect(parseTableSettings({})).toEqual({
       inspiration_max: 1,
+      monstres_devoiles: {},
       play_style: "table",
       players_level: true,
       player_can_edit: { conditions: false, inspiration: false, hp: true, currency: true, spell_slots: true, hit_dice: true },

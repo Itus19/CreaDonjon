@@ -901,8 +901,9 @@ Tous les peuples ne vivent pas le même temps, et cela change leurs naissances, 
 
 ### 22.2 L'espèce d'un peuple
 
-- Une carte d'Azgaar ne dit pas l'espèce de ses peuples. L'écran « Nouvelle partie » la propose d'après leur langue (« Elven », « Dwarven »…), sinon Humain ; on la change peuple par peuple, on la tire au sort, ou on remet tout le monde humain.
-- Au tirage, un peu plus d'un tiers des peuples restent humains, et un peuple issu d'un autre garde son espèce.
+- Une carte d'Azgaar ne dit pas l'espèce de ses peuples. D'office, elle vient de leur langue (« Elven », « Dwarven »…), sinon Humain. Un peuple issu d'un autre garde toujours son espèce.
+- L'écran « Nouvelle partie » liste toutes les espèces **du jeu de règles de la partie** (V4-419) et peut les tirer selon leur présence, à graine fixe : absente 0, rare 0,2, au hasard 1, courante 8, dominante 30. L'espèce humaine « au hasard » garde un peu plus d'un tiers des peuples ; tout « au hasard » redonne donc le tirage de V4-41. Toutes absentes est refusé.
+- Le choix peuple par peuple ne reste que pour une carte importée, et l'emporte sur les parts.
 - L'import depuis l'accueil n'applique que ce que dit la langue.
 - L'espèce est copiée dans le monde à sa création (`cultures[].species`) : l'histoire ne change pas si la fiche change ensuite.
 
@@ -930,6 +931,13 @@ Le présent de la carte reste tenu (§6), même pour un peuple qui a peu d'enfan
 ### 22.5 Mesures (Anteau, 2 000 ans, espèces tirées au sort)
 
 Le temps de calcul ne bouge pas. 50 villes sur 74 ont une mémoire (34 sans espèces), avec 2,8 faits en moyenne au lieu de 0,6.
+
+### 22.6 Une longévité réglée, et « sans âge » (V4-419)
+
+- À la création, chaque espèce peut recevoir une autre longévité, de 20 à 9 999 ans, ou « sans âge », qui vaut 10 000 ans : plus long que toute histoire simulée, et une simple grande vie pour tous les calculs du §22.3.
+- La valeur est copiée sur le peuple (`cultures[].species`) ; la fiche de l'espèce n'est jamais touchée. L'âge adulte de la fiche tient, sauf s'il dépasse la nouvelle vie.
+- En jeu, les PNJ du monde suivent la valeur du monde, lignages compris, avant celle de la fiche.
+- Mesuré sur le petit monde d'essai (six graines, 2 000 ans, un peuple sur deux sans âge) : l'histoire va au bout, sans invariant rompu de plus que sans espèces.
 
 ## 23. Les règles de succession (V4-44, 27 décembre)
 

@@ -58,7 +58,7 @@ export default function ImportWorldForm({ canUseSoloMode }: { canUseSoloMode: bo
       try {
         // Le simulateur tourne dans un Web Worker : l'accueil reste réactif et ne charge pas le noyau.
         // V4-41 : les peuples dont la langue dit l'espèce (« Elven ») la reçoivent ; le choix complet est sur l'écran « Nouvelle partie ».
-        const { peuplesDeLaCarte, choixDOffice, especesChoisies } = await import("@/src/core/worldgen/azgaar/peuples");
+        const [{ peuplesDeLaCarte }, { choixDOffice, especesChoisies }] = await Promise.all([import("@/src/core/worldgen/azgaar/peuples"), import("@/src/core/worldgen/azgaar/especesDesPeuples")]);
         const peuples = peuplesDeLaCarte(json);
         const especes = peuples.some((p) => p.proposee !== null) ? especesChoisies(choixDOffice(peuples), await chargerLesEspeces()) : undefined;
         const calcule = await histoire.lancer({ json, ...(especes ? { especes } : {}) });

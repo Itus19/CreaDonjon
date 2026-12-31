@@ -111,7 +111,11 @@ body {
   @media (min-width: 768px) {
     .zone-defilante.zone-du-rail {
       margin: 0 -6px 0 0;
-      padding: 0 0 12px;
+      /* V6-19 : le dé encoché déborde sur le bas de la liste. La marge laisse
+         défiler le dernier lien au-dessus de lui, et le fondu dit qu'il reste
+         des lignes au lieu d'en trancher une. */
+      padding: 0 0 28px;
+      mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent calc(100% - 4px));
     }
     .zone-du-rail::-webkit-scrollbar-track {
       margin-block: 14px;

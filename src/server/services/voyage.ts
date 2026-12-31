@@ -4,6 +4,8 @@ import { droitsDuPersonnage } from "@/src/server/services/droitsDeGuilde";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { SceneState } from "@/src/core/rules/scene";
+import { avecSesEtapes } from "@/src/core/voyage/etapes";
+import { lireLaGeometrie } from "@/src/server/services/carteDuMonde";
 import { altitudeDuTroncon, estAcclimate, minutesDeMarcheEnAltitude } from "@/src/core/rules/milieu";
 import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import { demiTourEcrit, departEcrit, marcheForcee, merEcrite, moyenEcrit, repriseEcrite, rythmeEcrit } from "@/src/core/voyage/depart";
@@ -86,7 +88,8 @@ type TypedClient = SupabaseClient<Database>;
  * une lecture des menaces du monde à chaque tour où la route avance. V4-214 :
  * le trafic des routes se relit de la carte déjà lue ; une page de route naît
  * avec un bloc de plus, et la première halte à un relais coûte sa page, une
- * relecture et une mise à jour de la carte.
+ * relecture et une mise à jour de la carte. V5-9 : un départ ou un nouveau cap
+ * lit une fois la géométrie de la carte ; les tours de route, jamais.
  */
 export interface TourDeRoute {
   /** Minutes passées en route ; `null` : le tour n'avance pas la route (un refus dit pourquoi). */
@@ -257,6 +260,12 @@ export async function preparerLaRoute(
     );
   }
 
+  // V5-9 — un trajet neuf fige les pays qu'il traverse ; la géométrie ne se lit donc jamais en chemin.
+  if (voyage !== enCours && voyage.troncons.some((t) => !t.etapes) && (!enCours || voyage.destinationSiteId !== enCours.destinationSiteId) && !demi) {
+    const geometrie = await lireLaGeometrie(supabase, carte.timelineId);
+    if (geometrie) voyage = avecSesEtapes(voyage, geometrie);
+  }
+
   // V3.2-226 — les imprévus de l'heure, tirés à graine fixe ; ceux qui retardent sont réglés ici, par le moteur.
   const reglages = await readTableSettings(supabase, p.campaignId);
   const danger: RoadDanger = reglages === "not_found" ? "normal" : reglages.solo_road_danger;
@@ -350,8 +359,8 @@ export async function preparerLaRoute(
 
   // V4-92 — en haute altitude, sans acclimatation, chaque heure de marche compte double pour la journée.
   const altitudeDepuis = scene.milieu?.[p.pcEntityId]?.altitudeDepuis;
-  const facteurDeMarche = (t: TronconDeVoyage) => {
-    const elevationM = altitudeDuTroncon(t);
+  const facteurDeMarche = (t: TronconDeVoyage, kmFaits: number) => {
+    const elevationM = altitudeDuTroncon(t, kmFaits);
     const acclimate = elevationM !== null && estAcclimate({ depuisJour: altitudeDepuis, jour: scene.time.day, elevationM, natif: p.natifDeLAltitude === true });
     return minutesDeMarcheEnAltitude({ minutes: 60, elevationM, acclimate }) / 60;
   };

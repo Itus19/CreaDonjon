@@ -232,6 +232,8 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "attack_action.spell_two_attacks", category: "defense_trait" },
   // V4-197 (Arme occulte) : le porteur ne peut être désarmé tant qu'il n'est pas Neutralisé.
   { target: "disarm.immune", category: "defense_trait" },
+  // V4-401 (adamantium) : aucun coup critique contre le porteur.
+  { target: "critical_against.never", category: "defense_trait" },
   // V4-197 (Formes du cercle) : le FP maximal de la Forme sauvage (le tiers du niveau de Druide).
   { target: "wild_shape.cr_max", category: "defense_trait" },
   // V4-197 (Radiance lunaire) : chaque attaque de la forme peut infliger des dégâts radiants (une jumelle radiante).

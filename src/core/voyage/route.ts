@@ -3,6 +3,7 @@ import type { Itineraire } from "./itineraire";
 import type { Pace } from "./terrain";
 import type { TronconDeVoyage, Voyage } from "./etat";
 export { zTronconDeVoyage, zVoyage, type TronconDeVoyage, type Voyage } from "./etat";
+import { climatDeLEtape, etapeDuTroncon } from "./etapes";
 import { HEURES_DE_MARCHE, kmParHeureEnMer, extendedTravelDc, vitesseDuMoyen, type Moyen } from "./vitesse";
 
 /**
@@ -82,7 +83,7 @@ export interface OptionsDuPas {
    * V4-92 — combien compte une minute de marche sur ce tronçon pour la
    * journée de voyage : 2 en haute altitude (`milieu.ts`), 1 sinon. Absent : 1.
    */
-  facteurDeMarche?: (troncon: TronconDeVoyage) => number;
+  facteurDeMarche?: (troncon: TronconDeVoyage, kmFaits: number) => number;
 }
 
 /**
@@ -127,7 +128,7 @@ export function avancerLaRoute(voyage: Voyage, maintenant: GameTime, options: Op
     const pourFinir = Math.max(1, Math.ceil((resteKm / t.kmh) * 60));
     // Une heure au plus, et jamais au-delà de la 8e heure de marche sans marche forcée.
     // V4-92 : en haute altitude, chaque heure de marche en compte deux pour la journée.
-    const facteur = enMer ? 1 : Math.max(1, options.facteurDeMarche?.(t) ?? 1);
+    const facteur = enMer ? 1 : Math.max(1, options.facteurDeMarche?.(t, v.kmFaits) ?? 1);
     const avantSoir = enMer || options.forcer ? 60 : Math.max(1, Math.ceil((HEURES_DE_MARCHE * 60 - v.minutesCeJour) / facteur));
     const pas = Math.min(60, pourFinir, avantSoir, max - minutes);
     time = advanceTime(time, pas);
@@ -178,11 +179,18 @@ export function rythmeDuVoyage(voyage: Voyage): Pace | null {
   return voyage.troncons[voyage.index]?.rythme ?? null;
 }
 
-/** V3.2-228 — le ciel de l'endroit où l'on est sur la route : celui de la ville la plus proche sur le tronçon. */
+/**
+ * V3.2-228 — le ciel de l'endroit où l'on est sur la route : la graine est celle
+ * de la ville la plus proche sur le tronçon (en approchant, on marche sous le
+ * ciel qu'on y trouvera). V5-9 : le biome et le climat sont ceux de l'endroit
+ * quand la carte les dit, avec l'écart que l'histoire laisse à cette ville.
+ */
 export function cielDeLaRoute(voyage: Voyage): { biome: string; climate?: Record<string, unknown>; seed: number } | null {
   const t = voyage.troncons[voyage.index];
   if (!t?.ciel) return null;
-  return voyage.kmFaits < t.km / 2 ? t.ciel.from : t.ciel.to;
+  const ville = voyage.kmFaits < t.km / 2 ? t.ciel.from : t.ciel.to;
+  const etape = etapeDuTroncon(t, voyage.kmFaits);
+  return etape ? { biome: etape.biome, climate: climatDeLEtape(etape, ville.climate), seed: ville.seed } : ville;
 }
 
 /** V3.2-228 — la ville au bout du tronçon, si elle est à moins d'une heure de route. */

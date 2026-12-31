@@ -2566,7 +2566,7 @@ async function jouerTourDesPnjSansSelles(
       const avantageDesMarques = affaibli && enForce ? combinerTous(marques.advantage, "disadvantage") : marques.advantage;
       const avantageDuJet = combinerTous(...[situation.avantage, ...(enSituation ? [enSituation.avantage] : []), ...(effetsDuPnj ? [effetsDuPnj.etat] : []), ...(dansLeVent ? (["disadvantage"] as const) : []), ...(fauves ? [fauves.avantage] : [])]);
       const optionsDuJet = {
-        attacksAgainst: { advantage: avantageDuJet, critOnHit: situation.critiqueAuContact, noCrit: situation.critiqueJamais },
+        attacksAgainst: { advantage: avantageDuJet, critOnHit: situation.critiqueAuContact, noCrit: situation.critiqueJamais || ficheCible?.sansCritiqueSubi === true },
         saveOutcomes,
         ...(insaisissable ? { insaisissable } : {}),
       };

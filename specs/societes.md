@@ -456,6 +456,7 @@ Sources : le poids de la cour, du négoce, du rite et de l'école dans le recul 
 #### 1.10 ter Les langues des règles (cran *comme dans les règles*, V4-376)
 
 - **La liste** est celle du SRD 5.2.1, en données : dix langues courantes (le commun, la langue des signes commune, draconique, nain, elfique, géant, gnome, gobelin, halfelin, orc) et neuf rares (abyssal, céleste, langue des profondeurs, druidique, infernal, primordial, sylvestre, argot des voleurs, commun des profondeurs). Chacune dit son espèce d'origine quand elle en a une.
+- **Le jeu de règles de la partie peut en ajouter** (V4-420) : une fiche de type `language` dit son nom, si elle est rare, et l'espèce qui la parle. La liste est celle du SRD et ces fiches ; un jeu de règles qui n'hérite pas du SRD n'a que les siennes et le commun ; sans fiche de langue, les dix-neuf. La langue d'une espèce est copiée sur ses peuples à la création du monde (`cultures[].species.language`) et l'emporte sur celle du SRD. Sa clé commence par `regle:`.
 - **Une ville** : le commun est sa langue de commerce et de cour ; la langue de ses gens est celle de l'espèce la plus nombreuse si elle en a une, sinon le commun ; les autres espèces qui y comptent ajoutent la leur.
 - **Une personne** parle le commun et la langue de son espèce ; une créature, ce que dit sa ligne « Langues » (V4-183, inchangé).
 - **Le personnage** parle les langues de sa fiche. Rien ne se tire.
@@ -2851,6 +2852,8 @@ Une **fonction** est ce qu'une personne **tient** : un bien, une affaire, des ge
 **Précisions (V4-293).** Aucun changement de schéma : ce que le personnage tient se garde dans l'état de scène (`fonctions`), avec ce qui reste dû et le coffre d'un corps ; les comptes se recalculent. La graine vient de la chose tenue, jamais de qui la tient. Les leviers de la table qui se **règlent** ont deux ou trois crans (`LEVIERS`) ; ceux qui se **font** (vendre, embaucher, juger, déclarer la guerre) sont des gestes, posés par V4-294 à V4-298. L'argent va à la bourse, sauf celui d'un corps (son coffre) et d'un État (son trésor, que l'histoire tient déjà).
 
 **Précisions (V4-296).** `employer` en jeu : `src/core/fonctions/employer.ts`. Les gens vivent dans le registre (`employes`, une ligne par personne) ; une équipe ne tient que là où le personnage a des établis (six par échoppe à soi). La loyauté est celle du §11.7, sur 100 : on réclame sous 30, on part sous 15, ou après trois saisons mal payées. La moitié de ce que retient qui emploie paie l'outil et la matière.
+
+**Précisions (V4-295).** `keeper` en jeu : `src/core/fonctions/tenir.ts`, dans une échoppe à soi, un commerce par ville. Produit = les mains présentes (§5.2), au plus un dixième de plus que ce qu'on espère vendre ; vendu = la part de la clientèle que prennent ses mains et son prix. Avec un commerce, l'équipe de `employer` y travaille et rend le même compte. Le voisin d'en face est gardé dans la scène (son prix répond au personnage, il ne se déduit pas).
 
 ### 12.3 Posséder
 

@@ -104,7 +104,7 @@ export default function CalendarSettingsPanel({
     <div className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-ink">{t("titre")}</h2>
+          <h1 className="block-title text-base">{t("titre")}</h1>
           <p className="text-sm text-ink-muted">{t("intro")}</p>
         </div>
         {mobile && boutonEnregistrer}

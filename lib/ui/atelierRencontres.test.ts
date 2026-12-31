@@ -5,6 +5,7 @@ import {
   membresComptes,
   niveauMoyenArrondi,
   typeDeBase,
+  typesDeBase,
   typesDuCatalogue,
 } from "./atelierRencontres";
 
@@ -94,5 +95,16 @@ describe("filtrerCatalogue par type de base", () => {
   it("un sous-type passe le filtre de son type", () => {
     const avecPretre = [...monstres, { key: "pretre", name: "Prêtre", type: "Humanoid (Cleric)" }];
     expect(filtrerCatalogue(avecPretre, "", "humanoid").map((m) => m.key)).toEqual(["gobelin", "loup-garou", "pretre"]);
+  });
+});
+
+describe("types au choix (V6-19)", () => {
+  const monture = { name: "Monture d'outre-monde", type: "Celestial, Fey, or Fiend (Your Choice)" };
+
+  it("range la créature sous chacun de ses types", () => {
+    expect(typesDeBase(monture.type)).toEqual(["celestial", "fey", "fiend"]);
+    expect(typesDuCatalogue([monture])).toEqual(["celestial", "fey", "fiend"]);
+    expect(filtrerCatalogue([monture], "", "fey")).toEqual([monture]);
+    expect(filtrerCatalogue([monture], "", "beast")).toEqual([]);
   });
 });

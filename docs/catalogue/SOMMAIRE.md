@@ -15,7 +15,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `case` | Case à cocher | components/shared/Checkbox.tsx | 5 |
 | `interrupteur` | Interrupteur | OutilDes.tsx (pas de composant partagé) | 3 |
 
-## Ecrans.dc.html (107 Ko, 13 sections)
+## Ecrans.dc.html (109 Ko, 13 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -29,11 +29,11 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `chargement` | Chargement | WikiFicheSkeleton.tsx · SqueletteEcran.tsx · EntityTree.tsx | 2 |
 | `texte` | Texte d'une fiche | app/globals.css (.rich-text-content, .entity-title, .block-title, .mech) · blocks/TextBlockEditor.tsx | 4 |
 | `regle-centre` | Règle au centre (V3.1-94) | components/rules/RuleEntryView.tsx · LienRegle.tsx · ModifiedBlockBadge.tsx · RuleRefsPanel.tsx · lib/ui/regleEcran.ts | 9 |
-| `nouvelle-partie` | Nouvelle partie et réglages de la partie (V3.2-91, 105, 113) | app/nouvelle-partie/NouvellePartie.tsx · components/solo/nouvellePartie/Lancement.tsx · components/solo/nouvellePartie/MondeNeuf.tsx · components/solo/nouvellePartie/PeuplesDeLaCarte.tsx · ReglerLaCarte.tsx · components/solo/reglages/ReglagesPartie.tsx · ReglagesDuMonde.tsx | 31 |
+| `nouvelle-partie` | Nouvelle partie et réglages de la partie (V3.2-91, 105, 113) | app/nouvelle-partie/NouvellePartie.tsx · components/solo/nouvellePartie/Lancement.tsx · components/solo/nouvellePartie/MondeNeuf.tsx · components/solo/nouvellePartie/EspecesDuMonde.tsx · components/solo/nouvellePartie/PeuplesDeLaCarte.tsx · ReglerLaCarte.tsx · components/solo/reglages/ReglagesPartie.tsx · ReglagesDuMonde.tsx | 33 |
 | `ouverture` | Scène d'ouverture | ChoixOuverture.tsx | 2 |
 | `depart-solo` | Départ d'une partie solo : étapes et personnages tirés | PlayerShell.tsx (CoquilleSoloHorsJeu) · ChooseCharacterScreen.tsx · ContenuCartePersonnageTire.tsx · V3.2-205, 206 | 4 |
 
-## Fiche.dc.html (184 Ko, 27 sections)
+## Fiche.dc.html (186 Ko, 27 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -54,7 +54,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `porte-monnaie` | Porte-monnaie | InventoryPanel.tsx · FicheJouableSac.tsx · lib/ui/monnaie.ts | 8 |
 | `pastille-de-flamme` | Pastille de flamme | FicheJouableSac.tsx · lib/ui/lumieresDuSac.ts | 2 |
 | `sac-sans-fond` | Sac sans fond dans l'onglet Sac (V4-196) | solo/FicheJouableSac.tsx (prop rangement) · FicheJouableSolo.tsx · /api/entities/[id]/actions/ranger | 5 |
-| `atelier` | Onglet Atelier : ouvrages et « Fabriquer » (V4-212) | blocks/AtelierTab.tsx · lib/ui/atelierApi.ts · /api/entities/[id]/actions/fabrication | 5 |
+| `atelier` | Onglet Atelier : ouvrages et « Fabriquer » (V4-212) | blocks/AtelierTab.tsx · lib/ui/atelierApi.ts · /api/entities/[id]/actions/fabrication | 7 |
 | `fiche-divers` | États, avertissement, barres PV/XP | CharacterSheetHeader.tsx | 3 |
 | `mourant` | Jets contre la mort (0 PV) | components/blocks/BlocMourant.tsx · lib/ui/etatMourant.ts | 6 |
 | `nom-de-regle` | Nom de règle | components/blocks/NomDeRegle.tsx · components/shared/FeuilleDuBas.tsx | 5 |
@@ -99,7 +99,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `rail` | Rail du joueur | components/shell/PlayerShell.tsx · Rail.tsx | 20 |
 | `palette` | Palette de commandes et radio | CommandPalette.tsx · RadioWidget.tsx | 4 |
 
-## OutilsMJ.dc.html (424 Ko, 32 sections)
+## OutilsMJ.dc.html (425 Ko, 32 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -125,14 +125,14 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `choix-personnage` | Choix du personnage | app/m/[worldSlug]/joueur/ChooseCharacterScreen.tsx | 6 |
 | `administration` | Administration | components/shell/PageAdministration.tsx | 29 |
 | `probabilites` | Probabilités | components/shell/PartyProbabilityTable.tsx | 9 |
-| `calendrier` | Calendrier ingame | components/shell/CalendarSettingsPanel.tsx · components/shell/calendrier/ | 9 |
+| `calendrier` | Calendrier du monde | components/shell/CalendarSettingsPanel.tsx · components/shell/calendrier/ | 9 |
 | `generateurs` | Générateurs | components/shell/GeneratorToolPanel.tsx · components/shell/generateurs/ | 4 |
 | `livre` | Livre de sessions | components/shell/sessionJournal/ · lib/ui/livreDeSessions.ts | 7 |
 | `cahier` | Cahier (bloc-notes) | components/shell/notebook/ · lib/ui/cahier.ts | 4 |
 | `publication` | Publication | PublicationPanel.tsx · ApercuVisiteur.tsx · ShareLinkPanel.tsx · lib/ui/publication.ts | 3 |
 | `regles-actives` | Règles actives | ReglesActivesPanel.tsx · RulesetSelector.tsx · Interrupteur.tsx · lib/ui/reglesActives.ts | 11 |
 | `editeur-briques` | Éditeur de briques | PlayableBricksEditor.tsx · briques/ · BriquesLecture.tsx · BadgeCouverture.tsx · ReglesNonJouables.tsx · AvertissementReglesNonJouables.tsx · lib/ui/briquesRegle.ts · ChampFormule.tsx · BriqueReaction.tsx · CurrencySystemEditor.tsx | 32 |
-| `editeur-de-fiche` | Éditeur de fiche unique | components/rules/editeur/ (EditeurDeFiche.tsx · BlocDon.tsx · BlocPrerequis.tsx · BlocJouable.tsx · BlocModificateurs.tsx · BlocDeclencheurs.tsx · BlocEtat.tsx · EffetDEtat.tsx · BlocAptitudesSousClasse.tsx · BlocIncantationSousClasse.tsx · BlocSortsAccordes.tsx · BlocEspece.tsx · BlocHistorique.tsx · BlocArme.tsx · BlocArmure.tsx · BlocObjet.tsx · ChampsObjet.tsx · BlocCreature.tsx · BlocTraitsCreature.tsx · BlocActionsCreature.tsx · UsageCreature.tsx · BlocBasesClasse.tsx · BlocProgressionClasse.tsx · BlocEmplacementSousClasse.tsx · BlocIncantationDeClasse.tsx · BlocEquipementDeClasse.tsx · Equipement.tsx · CreerUneFiche.tsx · CreerUnObjet.tsx · registre.tsx · Pastilles.tsx · ChampPortee.tsx · ChampZone.tsx · ChampDuree.tsx · Bloc*.tsx) · briques/PaletteBriques.tsx · lib/ui/editeurDeFiche.ts · lib/ui/effetsDeSort.ts · lib/ui/classeEditeur.ts | 17 |
+| `editeur-de-fiche` | Éditeur de fiche unique | components/rules/editeur/ (EditeurDeFiche.tsx · BlocDon.tsx · BlocPrerequis.tsx · BlocJouable.tsx · BlocModificateurs.tsx · BlocDeclencheurs.tsx · BlocEtat.tsx · BlocLangue.tsx · EffetDEtat.tsx · BlocAptitudesSousClasse.tsx · BlocIncantationSousClasse.tsx · BlocSortsAccordes.tsx · BlocEspece.tsx · BlocHistorique.tsx · BlocArme.tsx · BlocArmure.tsx · BlocObjet.tsx · ChampsObjet.tsx · BlocCreature.tsx · BlocTraitsCreature.tsx · BlocActionsCreature.tsx · UsageCreature.tsx · BlocBasesClasse.tsx · BlocProgressionClasse.tsx · BlocEmplacementSousClasse.tsx · BlocIncantationDeClasse.tsx · BlocEquipementDeClasse.tsx · Equipement.tsx · CreerUneFiche.tsx · CreerUnObjet.tsx · registre.tsx · Pastilles.tsx · ChampPortee.tsx · ChampZone.tsx · ChampDuree.tsx · Bloc*.tsx) · briques/PaletteBriques.tsx · lib/ui/editeurDeFiche.ts · lib/ui/effetsDeSort.ts · lib/ui/classeEditeur.ts | 17 |
 | `calendrier-reel` | Calendrier réel | components/shell/scheduling/ | 8 |
 | `journal` | Journal historique | components/shell/GmJournalPanel.tsx · components/shell/journal/ · DeletedEntitiesPanel.tsx | 7 |
 

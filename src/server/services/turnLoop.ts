@@ -1,5 +1,6 @@
 import "server-only";
 import { raconterLeCombat } from "@/src/server/services/combatRaconte";
+import { armeDuSac } from "@/src/core/butin/objetAssemble";
 import { UNARMED_ACTION_ID } from "@/src/core/rules/unarmedStrike";
 import { ouvreUneAttaqueEnPlus } from "@/src/core/rules/armesDAptitude";
 import { aLaCapacite } from "@/src/core/rules/capacitesDeMonde";
@@ -163,6 +164,7 @@ import { suivreLesAvances } from "@/src/server/services/avancesDuTour";
 import { repondreAuPouvoir, vivreSesDevoirs } from "@/src/server/services/devoirs";
 import { vivreLesCoutumes } from "@/src/server/services/coutumes";
 import { repondreDeSesGens } from "@/src/server/services/emploi";
+import { repondreDeSonCommerce } from "@/src/server/services/commerceDuPersonnage";
 import { repondreDeSesBiens } from "@/src/server/services/biens";
 import { repondreAuCredit, vivreSesPrets } from "@/src/server/services/credit";
 import { vivreDeSesFonctions } from "@/src/server/services/fonctions";
@@ -274,10 +276,10 @@ function coutDuGesteSolo(kind: IntentChoice["kind"], detail: Record<string, unkn
       const intent = detail.intent as { action_id?: unknown; light_extra?: unknown } | undefined;
       if (intent?.light_extra === true) return { kind: "attack", light: "extra" };
       const item = ctx.inventoryData?.items.find((i) => i.id === intent?.action_id);
-      const ref = (item as { ref?: { kind?: string; key?: string } } | undefined)?.ref;
+      const arme = armeDuSac(ctx.weaponByKey, item);
       // V4-197 : une arme d'aptitude qui a une attaque en plus (Lames psychiques) l'ouvre comme une arme Légère.
       const legere =
-        (ref?.kind === "rule" && typeof ref.key === "string" && ctx.weaponByKey[ref.key]?.properties.includes("light") === true) ||
+        arme?.properties.includes("light") === true ||
         (typeof intent?.action_id === "string" && ouvreUneAttaqueEnPlus(ctx.sheet.features, intent.action_id));
       // V4-173 : la cible de l'attaque, pour Briseur de hordes (la distance est lue sur le plan au moment de payer).
       const cible = (intent as { target_id?: unknown } | undefined)?.target_id;
@@ -289,7 +291,7 @@ function coutDuGesteSolo(kind: IntentChoice["kind"], detail: Record<string, unkn
       // V4-197 (Frappes agiles) : la frappe à mains nues offerte par l'Inspiration dépensée ce tour.
       const agile = ctx.sheet.agileStrikes && intent?.action_id === UNARMED_ACTION_ID ? { frappeAgile: true as const } : {};
       // V4-247 (Vif carquois) : une arme à distance, l'action épuisée, tire ses attaques par l'action Bonus.
-      const aDistance = ref?.kind === "rule" && typeof ref.key === "string" && ctx.weaponByKey[ref.key]?.properties.includes("ranged") === true;
+      const aDistance = arme?.properties.includes("ranged") === true;
       const carquois = ctx.sheet.rangedBonusAttacks && aDistance ? { pendantLaConcentration: true as const, attaquesParBonus: ctx.sheet.rangedBonusAttacks } : {};
       return legere ? { kind: "attack", light: "weapon", ...horde, ...hate, ...apresUnSort, ...agile, ...carquois } : { kind: "attack", ...horde, ...hate, ...apresUnSort, ...agile, ...carquois };
     }
@@ -347,8 +349,7 @@ interface TourDuPj {
 async function optionsBonusDuPj(supabase: TypedClient, ctx: CharacterActionContext): Promise<OptionsBonus> {
   const legeres = (ctx.inventoryData?.items ?? []).filter((i) => {
     // Le même tri que la barre d'intention (`buildIntentBarData`) : une arme équipée.
-    const ref = (i as { ref?: { kind?: string; key?: string } }).ref;
-    return i.equipped === true && ref?.kind === "rule" && typeof ref.key === "string" && ctx.weaponByKey[ref.key]?.properties.includes("light") === true;
+    return i.equipped === true && armeDuSac(ctx.weaponByKey, i)?.properties.includes("light") === true;
   });
   let autres = ctx.sheet.bonusActionOptions.length;
   const cles = ctx.sheet.features.map((f) => f.key).filter((k) => !k.startsWith("choice:"));
@@ -2022,11 +2023,13 @@ async function appliquerLeTour(
         const biens = await repondreDeSesBiens(supabase, { ...qui, scene: logis.scene });
         // V4-296 — qui il embauche à la saison, renvoie, paie mieux ou moins.
         const gens = await repondreDeSesGens(supabase, { ...qui, scene: biens.scene });
+        // V4-295 — l'atelier ou l'échoppe qu'il ouvre dans ses murs, ses prix, ses réserves.
+        const commerce = gens.faits.length > 0 ? { scene: gens.scene, faits: [] } : await repondreDeSonCommerce(supabase, { ...qui, scene: gens.scene, outils: ctx.sheet.toolProficiencies });
         // V4-387 — un enfant : en vouloir un, le nommer, le confier, renoncer.
-        const enfants = maison.faits.length + biens.faits.length + gens.faits.length === 0 ? await suivreLesEnfants(supabase, { ...qui, scene: gens.scene }) : { scene: gens.scene, faits: [] };
+        const enfants = maison.faits.length + biens.faits.length + gens.faits.length + commerce.faits.length === 0 ? await suivreLesEnfants(supabase, { ...qui, scene: commerce.scene }) : { scene: commerce.scene, faits: [] };
         const intime = await suivreLIntime(supabase, { ...qui, scene: enfants.scene });
         scene = intime.scene;
-        faitsDeLaJustice.push(...maison.faits, ...logis.faits, ...biens.faits, ...gens.faits, ...enfants.faits, ...intime.faits);
+        faitsDeLaJustice.push(...maison.faits, ...logis.faits, ...biens.faits, ...gens.faits, ...commerce.faits, ...enfants.faits, ...intime.faits);
         // V4-388 — la cour, le baiser, la nuit : ce qu'il demande, ce qu'on lui demande, et la réponse.
         if (intime.faits.length + enfants.faits.length === 0) {
           const avances = await suivreLesAvances(supabase, { ...qui, scene, interlocuteur: echange?.npcId ?? null });

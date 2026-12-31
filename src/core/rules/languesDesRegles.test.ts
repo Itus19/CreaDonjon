@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ESPECE_DE_LA_LANGUE, langueDesRegles, parlerDeLEspece, parlerDesRegles, SRD_LANGUAGES } from "./languesDesRegles";
+import { ESPECE_DE_LA_LANGUE, langueDesRegles, parlerDeLEspece, parlerDesRegles, parlerDuPeuple, langueAjoutee, languesDuJeu, SRD_LANGUAGES } from "./languesDesRegles";
 
 /** V4-376 — les dix-neuf langues du SRD 5.2.1, relues contre son texte. */
 
@@ -24,5 +24,23 @@ describe("les langues des règles", () => {
   it("une clé inconnue n'en nomme pas", () => {
     expect(parlerDesRegles("c-vrie")).toBeNull();
     expect(parlerDesRegles("toString")).toBeNull();
+  });
+});
+
+describe("les langues d'un jeu de règles (V4-420)", () => {
+  const celeste = { key: "aasimarien", name: "Aasimarien", species: "aasimar" };
+  it("sans fiche de langue, les dix-neuf du SRD, qu'il en hérite ou non", () => {
+    for (const herite of [true, false]) expect(languesDuJeu([], herite).map((l) => l.key)).toEqual(SRD_LANGUAGES);
+  });
+  it("une langue ajoutée vient en plus ; un jeu qui n'hérite pas du SRD n'a que les siennes et le commun", () => {
+    expect(languesDuJeu([celeste], true)).toHaveLength(20);
+    expect(languesDuJeu([celeste], false).map((l) => l.key)).toEqual(["common", "regle:aasimarien"]);
+  });
+  it("l'espèce la parle entre soi, sauf si elle est rare ; les autres gardent la leur", () => {
+    const sienne = langueAjoutee(languesDuJeu([celeste], true), "aasimar");
+    expect(sienne).toEqual({ key: "regle:aasimarien", name: "Aasimarien" });
+    expect(langueAjoutee(languesDuJeu([{ ...celeste, rare: true }], true), "aasimar")).toBeUndefined();
+    expect(langueAjoutee(languesDuJeu([celeste], true), "elf")).toBeUndefined();
+    expect([parlerDuPeuple({ key: "aasimar", language: sienne }), parlerDuPeuple({ key: "elf" }), parlerDuPeuple(undefined)].map((l) => l.key)).toEqual(["regle:aasimarien", "elvish", "common"]);
   });
 });

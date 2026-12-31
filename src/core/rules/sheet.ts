@@ -89,6 +89,8 @@ export interface Modifier {
   dice?: BonusDie[];
   /** V3.1-168 (ADR 0077) : ne s'applique que si l'équipement le permet ; `wielding` se lit au jet (`rollBonus`), selon l'arme. */
   when?: EquipmentCondition;
+  /** V4-401 : ce que donne la matière ou la facture d'un objet assemblé, sans magie. Ne rend pas l'arme magique ; un bonus ne se cumule pas avec celui de la magie de l'objet (`leMeilleurSeul`). */
+  craft?: true;
   /** V4-56 : une hausse de caractéristique peut porter le score jusqu'à ce plafond, au-delà de celui du ruleset (faveur épique : 30). */
   cap?: number;
   /** V4-106 (E6, E7) : ne joue que dans cette situation ; la fiche le met de côté (`situationalModifiers`), le jet le lit (`situation.ts`). */
@@ -680,6 +682,8 @@ export interface DerivedSheet {
   spellInAttack?: { maxLevel: number };
   /** V4-197 (Arme occulte, cible `disarm.immune`) : ne peut être désarmé tant qu'il n'est pas Neutralisé. */
   disarmImmune?: true;
+  /** V4-401 (armure d'adamantium, cible `critical_against.never`) : un coup critique subi devient un coup normal. */
+  sansCritiqueSubi?: true;
   /** V4-197 (Formes du cercle, cible `wild_shape.cr_max`) : le FP maximal de la Forme sauvage, s'il passe la table. */
   wildShapeCrMax?: number;
   /** V4-197 (Magie de guerre, cible `bonus_attack.after_action_spell`) : une attaque d'arme par l'action Bonus après un sort d'une action. */
@@ -1038,7 +1042,7 @@ export type RollQuery = (
  */
 export function armeMagique(sheet: Pick<DerivedSheet, "rollModifiers">, itemId: string): boolean {
   // V4-184 : la pénalité de rouille (Antennes de l'oxydeur) porte sur l'arme sans la rendre magique.
-  return sheet.rollModifiers.some((m) => m.when?.this_item === true && m.source === `item:${itemId}` && !(m.op === "add" && (m.value ?? 0) < 0));
+  return sheet.rollModifiers.some((m) => m.when?.this_item === true && m.source === `item:${itemId}` && !m.craft && !(m.op === "add" && (m.value ?? 0) < 0));
 }
 
 export interface RollBonusResult {
@@ -1065,7 +1069,7 @@ export function rollBonus(sheet: Pick<DerivedSheet, "rollModifiers"> & Partial<P
       : ["damage", `damage.${q.kind}`, ...(q.ability ? [`damage.${q.kind}.${q.ability}`] : []), ...(q.damageType ? [`damage.${q.kind}.${q.damageType.toLowerCase()}`] : []), ...(q.school ? [`damage.${q.kind}.school.${q.school.toLowerCase()}`] : []), ...(q.cantrip ? [`damage.${q.kind}.cantrip`, ...(q.lists ?? []).map((l) => `damage.${q.kind}.cantrip.${l}`)] : []), ...(q.spellKey ? [`damage.${q.kind}.key.${q.spellKey}`] : [])];
   // V4-106 (E7) : un modificateur en situation entre au jet quand les faits du jet la remplissent.
   const enSituation = q.faits ? (sheet.situationalModifiers ?? []).filter((m) => m.if && conditionVaut(m.if, q.faits!)) : [];
-  const matched = [...sheet.rollModifiers, ...enSituation]
+  const retenus = [...sheet.rollModifiers, ...enSituation]
     .filter((m) => targets.includes(m.target))
     // V3.1-168 : « avec une arme de finesse » ne compte que si l'arme du jet l'est.
     .filter((m) => !m.when?.wielding || wieldingAllows(m.when.wielding, q.properties ?? []))
@@ -1074,10 +1078,12 @@ export function rollBonus(sheet: Pick<DerivedSheet, "rollModifiers"> & Partial<P
     // V4-95 (Hache du berserker) : « avec une autre arme que celle-ci » ne compte que pour un jet fait avec un autre objet.
     .filter((m) => !m.when?.other_item || (q.item !== undefined && m.source !== q.item))
     .map((m) => ({ ...m, target: "roll" }));
+  // V4-401 : le bonus de facture et celui de la magie de la même arme ne se cumulent pas.
+  const matched = leMeilleurSeul(retenus, (m) => m.when?.this_item === true);
   const { value, sources } = resolveTargetStack("roll", matched, 0, null);
   const crits =
     q.roll === "attack"
-      ? sheet.rollModifiers.filter((m) => (m.target === "crit_range" || m.target === `crit_range.${q.kind}`) && m.op === "set" && m.value !== undefined).map((m) => m.value!)
+      ? sheet.rollModifiers.filter((m) => (m.target === "crit_range" || m.target === `crit_range.${q.kind}`) && m.op === "set" && m.value !== undefined && deCetObjet(m, q.item)).map((m) => m.value!)
       : [];
   return {
     value,
@@ -1104,12 +1110,37 @@ export function lightExtraAddsAbility(sheet: Pick<DerivedSheet, "rollModifiers">
   return sheet.rollModifiers.some((m) => m.target === "light_extra.ability_damage" && m.op === "set" && (m.value ?? 0) > 0);
 }
 
+/** V4-401 : un modificateur « avec cette arme » (`when.this_item`) ne compte que pour un jet fait avec l'objet qui le porte. */
+function deCetObjet(m: Modifier, item: string | undefined): boolean {
+  return !m.when?.this_item || (item !== undefined && m.source === item);
+}
+
+/**
+ * V4-401 (specs/butin-procedural.md §4.1) — le bonus de facture d'un objet et le bonus magique du même objet, sur une
+ * même cible : le plus grand seul compte. `magique` dit quels autres modificateurs viennent de la magie de l'objet ;
+ * une pénalité (facture grossière, rouille) compte toujours.
+ */
+export function leMeilleurSeul(modifiers: readonly Modifier[], magique: (m: Modifier) => boolean): Modifier[] {
+  const estUnBonus = (m: Modifier) => m.op === "add" && !m.damageType && (m.value ?? 0) > 0;
+  const total = (l: readonly Modifier[]) => l.reduce((s, m) => s + m.value!, 0);
+  const ecartes = new Set<Modifier>();
+  for (const cible of new Set(modifiers.map((m) => m.target))) {
+    const bonus = modifiers.filter((m) => m.target === cible && estUnBonus(m));
+    const facture = bonus.filter((m) => m.craft);
+    const magie = bonus.filter((m) => !m.craft && magique(m));
+    if (facture.length === 0 || magie.length === 0) continue;
+    for (const m of total(facture) > total(magie) ? magie : facture) ecartes.add(m);
+  }
+  return modifiers.filter((m) => !ecartes.has(m));
+}
+
 /** Le plancher des dés de dégâts : le plus haut `die_min.<genre>` posé, si l'arme du jet satisfait sa condition. */
 function damageDieMin(modifiers: readonly Modifier[], q: RollQuery): number | null {
   if (q.roll !== "damage") return null;
   const planchers = modifiers
     .filter((m) => (m.target === "die_min" || m.target === `die_min.${q.kind}`) && m.op === "set" && m.value !== undefined)
     .filter((m) => !m.when?.wielding || wieldingAllows(m.when.wielding, q.properties ?? []))
+    .filter((m) => deCetObjet(m, q.item))
     .map((m) => m.value!);
   return planchers.length > 0 ? Math.max(...planchers) : null;
 }
@@ -1542,6 +1573,7 @@ export function characterSheet(
   const cantripInAttack = drapeau("attack_action.cantrip");
   const niveauxDansLAttaque = allModifiers.filter((m) => m.target === "attack_action.spell_two_attacks" && (m.value ?? 0) > 0).map((m) => m.value ?? 0);
   const disarmImmune = drapeau("disarm.immune");
+  const sansCritiqueSubi = drapeau("critical_against.never");
   const frDeForme = allModifiers.filter((m) => m.target === "wild_shape.cr_max" && (m.value ?? 0) > 0).map((m) => m.value!);
   const bonusAttackAfterSpell = drapeau("bonus_attack.after_action_spell");
   const sortsDeConcentrationArmee = [
@@ -1662,6 +1694,7 @@ export function characterSheet(
     ...(cantripInAttack ? { cantripInAttack: true as const } : {}),
     ...(niveauxDansLAttaque.length > 0 ? { spellInAttack: { maxLevel: Math.max(...niveauxDansLAttaque) } } : {}),
     ...(disarmImmune ? { disarmImmune: true as const } : {}),
+    ...(sansCritiqueSubi ? { sansCritiqueSubi: true as const } : {}),
     ...(frDeForme.length > 0 ? { wildShapeCrMax: Math.max(...frDeForme) } : {}),
     ...(bonusAttackAfterSpell ? { bonusAttackAfterSpell: true as const } : {}),
     ...(sortsDeConcentrationArmee.length > 0 ? { bonusAttackWhileConcentrating: sortsDeConcentrationArmee } : {}),

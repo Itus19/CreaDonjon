@@ -2,15 +2,12 @@
 
 import { useTranslations } from "next-intl";
 import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
-import { SRD_LANGUAGES, type LanguageKey } from "@/src/core/rules/languesDesRegles";
-import { LANGUAGE_LABELS_FR, modifierTargetLabel } from "@/src/i18n/fr";
+import type { LangueDuJeu } from "@/src/core/rules/languesDesRegles";
+import { modifierTargetLabel } from "@/src/i18n/fr";
 import type { RemainingChoiceView, TraitGrantView } from "./useResolvedRuleset";
 import type { ResolvedChipView } from "./useReferenceChips";
 import { toggleChoice } from "./characterChoiceUtils";
 import { dedoublonnerMaitrises } from "@/lib/ui/maitrises";
-
-/** Langues triées par libellé FR (V1-C7), même motif que SORTED_SKILLS (`PlayableCharacterSheet`). */
-const SORTED_LANGUAGES = [...SRD_LANGUAGES].sort((a, b) => LANGUAGE_LABELS_FR[a].localeCompare(LANGUAGE_LABELS_FR[b]));
 
 /**
  * Onglet Maîtrises de la fiche jouable : tout ce que le personnage sait
@@ -32,6 +29,7 @@ export default function MasteriesTab({
   masteryChips,
   languageChoices,
   allLanguages,
+  gameLanguages,
   character,
   patchCharacter,
   accordees = [],
@@ -42,12 +40,15 @@ export default function MasteriesTab({
   masteryChips: Map<string, ResolvedChipView>;
   languageChoices: Map<string, RemainingChoiceView>;
   allLanguages: TraitGrantView[];
+  /** V4-420 : les langues du jeu de règles, offertes par leur nom. */
+  gameLanguages: LangueDuJeu[];
   character: CharacterBlockData;
   patchCharacter: (fields: Partial<CharacterBlockData>) => void;
   /** V3.1-157 : les maîtrises qu'une règle accorde par un modificateur (`sheet.grantedProficiencies`), avec la règle qui les accorde. */
   accordees?: { target: string; label: string }[];
 }) {
   const t = useTranslations("valeursCalculees");
+  const languesTriees = [...gameLanguages].sort((a, b) => a.name.localeCompare(b.name));
   return (
     <div className="flex flex-col gap-1 pt-3 text-sm">
       <span className="text-[10px] font-bold uppercase tracking-widest text-ink-muted">Maîtrises</span>
@@ -138,7 +139,7 @@ export default function MasteriesTab({
               {choice.label} : {chosenForChoice.length}/{choice.count} choisie(s) — cliquez pour choisir
             </p>
             <div className="flex flex-wrap gap-2">
-              {SORTED_LANGUAGES.map((lang) => {
+              {languesTriees.map(({ key: lang, name }) => {
                 const isChosen = chosenForChoice.includes(lang);
                 const canPick = isChosen || chosenForChoice.length < choice.count;
                 return (
@@ -155,7 +156,7 @@ export default function MasteriesTab({
                       isChosen ? "border-accent bg-accent/20 text-accent" : "border-edge text-ink-muted hover:bg-panel-raised"
                     }`}
                   >
-                    {LANGUAGE_LABELS_FR[lang as LanguageKey]}
+                    {name}
                   </button>
                 );
               })}

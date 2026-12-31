@@ -89,6 +89,7 @@ function ListeTelephone({ worldSlug, onNavigate }: { worldSlug: string; onNaviga
   const openNouvelleSousClasse = useOpenRuleToolLink(worldSlug, "nouvelle-sous-classe");
   const openNouveauSort = useOpenRuleToolLink(worldSlug, "nouveau-sort");
   const openNouvelEtat = useOpenRuleToolLink(worldSlug, "nouvel-etat");
+  const openNouvelleLangue = useOpenRuleToolLink(worldSlug, "nouvelle-langue");
   const openNouvelleEspece = useOpenRuleToolLink(worldSlug, "nouvelle-espece");
   const openNouvelObjet = useOpenRuleToolLink(worldSlug, "nouvel-objet");
   const openNouvelleCreature = useOpenRuleToolLink(worldSlug, "nouvelle-creature");
@@ -137,6 +138,7 @@ function ListeTelephone({ worldSlug, onNavigate }: { worldSlug: string; onNaviga
             { href: openNouvelleSousClasse.href, label: t("creerSousClasseMaison"), onClick: openNouvelleSousClasse.onClick },
             { href: openNouveauSort.href, label: t("creerSortMaison"), onClick: openNouveauSort.onClick },
             { href: openNouvelEtat.href, label: t("creerEtatMaison"), onClick: openNouvelEtat.onClick },
+            { href: openNouvelleLangue.href, label: t("creerLangueMaison"), onClick: openNouvelleLangue.onClick },
             { href: openNouvelleEspece.href, label: t("creerEspeceMaison"), onClick: openNouvelleEspece.onClick },
           ]}
         />
