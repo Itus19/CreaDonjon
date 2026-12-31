@@ -4,7 +4,7 @@ import VoletReglages, { type LectureReglages } from "@/components/solo/reglages/
 import type { ValeursReglagesPartie } from "@/components/solo/reglages/ReglagesPartie";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { useTranslations } from "next-intl";
 import ListeRecents from "@/components/shell/ListeRecents";
 import { filtrerWiki } from "@/lib/ui/solo";

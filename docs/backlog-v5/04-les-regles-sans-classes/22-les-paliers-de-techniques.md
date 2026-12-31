@@ -1,4 +1,4 @@
-# ☐ V5-22 — Les paliers : une compétence débloque des techniques · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V5-22 — Les paliers : une compétence débloque des techniques · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
@@ -12,10 +12,15 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] L'attaque supplémentaire gagnée aux Haches ne vaut pas à l'arc (test).
-- [ ] Discrétion 3 donne 1d6 d'attaque sournoise, Discrétion 5 en donne 2d6 (test).
-- [ ] Aucune aptitude du SRD n'est modifiée (règle 18).
+- [x] L'attaque supplémentaire gagnée aux Haches ne vaut pas à l'arc (test).
+- [x] Discrétion 3 donne 1d6 d'attaque sournoise, Discrétion 5 en donne 2d6 (test).
+- [x] Aucune aptitude du SRD n'est modifiée (règle 18).
 
 **Dépend de.** V5-21.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (31 décembre 2026).
+- Une technique cite l'aptitude du ruleset par sa clé, dans le bloc `skill` ; `tiers` dit à quel niveau de compétence elle vaut et quel niveau de classe ses formules lisent alors. Aucune aptitude n'est recopiée ni modifiée (règle 18).
+- L'arme tenue porte sa compétence (`skill:<clé>`) jusqu'aux jets et au compte des attaques : une technique des Haches ne vaut ni à l'arc ni aux poings. Une technique du Bouclier demande un bouclier porté.
+- La même technique apprise par deux armes garde ses nombres pour chacune.
+- Bottes au niveau 3 de l'arme, Talent fiable au niveau 10 de toute compétence, jamais par une voisine à moitié.
+- Limite : un effet d'espèce qui grandit avec le niveau de personnage vaut 0 sans classe ; V5-25 (naître) le rattache.

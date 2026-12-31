@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
-import { getRuleEntryPageData } from "@/src/server/services/rules";
+import { ficheDeRegleAvecDanger } from "@/src/server/services/dangerDesCreatures";
 import { getWorldBySlug } from "@/src/server/services/worlds";
 import { isPlayerOnlyInWorld } from "@/src/server/services/permissions";
 import type { Locale } from "@/src/i18n/request";
@@ -20,7 +20,7 @@ export default async function RuleEntryPage({
   const { worldSlug, cle } = await params;
   const supabase = await createClient();
   const locale = (await getLocale()) as Locale;
-  const entry = await getRuleEntryPageData(supabase, worldSlug, cle, locale);
+  const entry = await ficheDeRegleAvecDanger(supabase, worldSlug, cle, locale);
   if (!entry) notFound();
 
   const user = await getAuthUser(supabase);

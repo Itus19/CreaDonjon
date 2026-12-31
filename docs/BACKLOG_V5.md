@@ -52,11 +52,11 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-18](backlog-v5/03-la-carte-du-monde-a-la-piece/18-les-routes-naissent-du-commerce.md) | ☐ | Opus | sans | Les routes naissent du commerce, sur le relief | — |
 | [V5-63](backlog-v5/03-la-carte-du-monde-a-la-piece/63-importer-un-donjon-dessine-ailleurs.md) | ☐ | Sonnet | sans | Importer un donjon dessiné ailleurs comme un lieu du wiki | — |
 | [V5-19](backlog-v5/04-les-regles-sans-classes/19-concevoir-les-regles-sans-classes.md) | ☑ | Fable | sans | Concevoir les règles sans classes : la spec, l'ADR et les tickets | V4-431 |
-| [V5-20](backlog-v5/04-les-regles-sans-classes/20-le-journal-de-pratique.md) | ☐ | Opus | sans | Le journal de pratique : des heures gardées, des niveaux recalculés | V4-432 |
-| [V5-21](backlog-v5/04-les-regles-sans-classes/21-la-fiche-sans-classe.md) | ☐ | Opus | sans | La fiche sans classe : compétences, familles, fond, jets | V4-433 |
-| [V5-22](backlog-v5/04-les-regles-sans-classes/22-les-paliers-de-techniques.md) | ☐ | Opus | sans | Les paliers : une compétence débloque des techniques | V4-434 |
+| [V5-20](backlog-v5/04-les-regles-sans-classes/20-le-journal-de-pratique.md) | ☑ | Opus | sans | Le journal de pratique : des heures gardées, des niveaux recalculés | V4-432 |
+| [V5-21](backlog-v5/04-les-regles-sans-classes/21-la-fiche-sans-classe.md) | ☑ | Opus | sans | La fiche sans classe : compétences, familles, fond, jets | V4-433 |
+| [V5-22](backlog-v5/04-les-regles-sans-classes/22-les-paliers-de-techniques.md) | ☑ | Opus | sans | Les paliers : une compétence débloque des techniques | V4-434 |
 | [V5-23](backlog-v5/04-les-regles-sans-classes/23-le-ruleset-de-l-auteur.md) | ☐ | Opus | sans | Saisir le ruleset des règles sans classes | V4-435 |
-| [V5-24](backlog-v5/04-les-regles-sans-classes/24-le-banc-de-combats.md) | ☐ | Opus | sans | Le banc de combats : régler la classe d'armure et les points de vie | V4-436 |
+| [V5-24](backlog-v5/04-les-regles-sans-classes/24-le-banc-de-combats.md) | ☑ | Opus | sans | Le banc de combats : régler la classe d'armure et les points de vie | V4-436 |
 | [V5-25](backlog-v5/04-les-regles-sans-classes/25-naitre-dons-tares-origine-foyer.md) | ☐ | Opus | sans | Naître : dons, tares, origine et foyer, dans le noyau | V4-437 |
 | [V5-26](backlog-v5/04-les-regles-sans-classes/26-l-ecran-de-creation.md) | ☐ | Fable, puis Sonnet | sans | L'écran de création d'un personnage sans classe | V4-438 |
 | [V5-27](backlog-v5/04-les-regles-sans-classes/27-la-fiche-a-l-ecran.md) | ☐ | Fable, puis Sonnet | sans | La fiche de personnage sans classe, à l'écran | V4-439 |
@@ -75,7 +75,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-40](backlog-v5/04-les-regles-sans-classes/40-les-poignees-de-l-esprit-et-du-ciel.md) | ☐ | Opus | sans | Briques nouvelles : lire les pensées, effacer un souvenir, voir à travers, commander au ciel | V4-452 |
 | [V5-41](backlog-v5/04-les-regles-sans-classes/41-les-poignees-du-temps-et-de-la-matiere.md) | ☐ | Opus | sans | Briques nouvelles : le temps, la transmutation, la catastrophe | V4-453 |
 | [V5-42](backlog-v5/04-les-regles-sans-classes/42-le-sort-compose-a-la-table.md) | ☐ | Fable, puis Sonnet | sans | À la table : les heures accordées par le MJ et le sort composé | V4-454 |
-| [V5-43](backlog-v5/04-les-regles-sans-classes/43-les-monstres-dans-les-regles.md) | ☐ | Opus | sans | Les monstres du SRD dans les règles sans classes | V4-455 |
+| [V5-43](backlog-v5/04-les-regles-sans-classes/43-les-monstres-dans-les-regles.md) | ☑ | Opus | sans | Les monstres du SRD dans les règles sans classes | V4-455 |
 | [V5-44](backlog-v5/04-les-regles-sans-classes/44-gabarits-et-traits-d-elite.md) | ☐ | Opus | sans | Fabriquer des créatures : gabarits, traits d'élite, assembleur | V4-456 |
 | [V5-45](backlog-v5/04-les-regles-sans-classes/45-les-creatures-uniques.md) | ☐ | Opus | sans | Les créatures uniques : une grammaire de corps | V4-457 |
 | [V5-46](backlog-v5/04-les-regles-sans-classes/46-les-creatures-vivent-dans-le-monde.md) | ☐ | Opus | sans | Les créatures apprennent, naissent quelque part et se découvrent | V4-458 |

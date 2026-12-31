@@ -16,6 +16,8 @@ import { viesDesEtats } from "@/src/core/worldgen/longevite";
 import { avecLesVivres } from "@/src/core/economie/vivres";
 import { fusionnerEntrees, nomDeGuerre, resumeApres, vivreLAbsence, type AbsenceDuMonde } from "@/src/core/worldgen/history/absence";
 import { ajouterAuBlocHistoire, lignesDesEntrees, TITRE_HISTOIRE } from "@/src/core/worldgen/history/histoire";
+import { loisDEtat } from "@/src/core/fonctions/gouvernement";
+import type { EditEcrit } from "@/src/core/worldgen/history/sim/contestations";
 import type { PouvoirEcrit } from "@/src/core/worldgen/politiqueEnVille";
 import type { FaitQuiPese } from "@/src/core/worldgen/history/sim/faits";
 import { compresserInstantane, decompresserInstantane, type InstantaneGarde } from "@/src/core/worldgen/history/sim/instantane";
@@ -251,6 +253,18 @@ async function vivreLeMonde(
     const ville = villeDeLaPage.get(b.entity_id);
     if (lu.success && lu.data.power && ville) pouvoirs.set(ville, lu.data.power);
   }
+  // V4-298 : ce que le personnage au trône a décidé s'écrit comme la parole du MJ. Parti, ses lois ne tiennent plus que
+  // par qui les garde : on les pose une dernière fois, l'année de son départ.
+  const edits = new Map<string, EditEcrit[]>();
+  for (const [cityId, g] of Object.entries(p.scene.gouvernements ?? {})) {
+    const capitale = villeDeLaPage.get(cityId);
+    if (!capitale || (g.parti !== undefined && g.parti <= p.simulation.derniereAnnee)) continue;
+    const dit = loisDEtat(g);
+    if (dit.laws.length + dit.edits.length === 0) continue;
+    const ecrit = pouvoirs.get(capitale) ?? { axes: {}, laws: [] };
+    pouvoirs.set(capitale, { ...ecrit, laws: [...ecrit.laws.filter((l) => !dit.laws.some((x) => x.law === l.law)), ...dit.laws] });
+    edits.set(capitale, dit.edits);
+  }
   const maitres = new Map<string, string>();
   for (const l of liens) {
     const ville = villeDeLaPage.get(l.source_entity_id);
@@ -277,7 +291,7 @@ async function vivreLeMonde(
     console.error("Monde après le présent : les faits de la partie n'ont pas pu se lire tous", p.worldId, err);
     faits = p.scene.faitsQuiPesent ?? [];
   }
-  const absence = vivreLAbsence({ world, instantane, jusquA: p.jusquA, graineDePartie: p.graine, wiki: { populations, maitres, pouvoirs }, faits, ici });
+  const absence = vivreLAbsence({ world, instantane, jusquA: p.jusquA, graineDePartie: p.graine, wiki: { populations, maitres, pouvoirs, edits }, faits, ici });
   return { ...absence, blocsDesVilles, regimes, faits };
 }
 

@@ -54,7 +54,9 @@ import { contreMarqueDeLEtiquette } from "@/src/core/rules/convocation";
 import { compagnonALaTable, engagementDuFamilier, estUnFamilier, payerAttaqueDuFamilierALaTable, payerOrdreDuCompagnonALaTable, type PaiementALaTable } from "@/src/server/services/familierALaTable";
 import { armeDePacteLiee, attaquesParActionAvec, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
 import { frappeSousLaCrosse, sousLaCrosse } from "@/src/core/rules/crosseDesDruides";
-import { combineAdvantage, resolveAttackRoll, resolveDamageRoll, resolveTypedBonusDice, modsDeLaFiche, weaponAttackAbilityMod, type AttackRollResult } from "@/src/core/rules/action";
+import { botteParLaPratique, competenceDeLArme, nombresDuCoup } from "@/src/core/rules/competences";
+import { apprendreDuJet } from "@/src/server/services/pratique";
+import { combineAdvantage, resolveAttackRoll, resolveDamageRoll, resolveTypedBonusDice, type AttackRollResult } from "@/src/core/rules/action";
 import { desEnSituationDuPorteur } from "@/src/core/rules/durableEffects";
 import { enPleinSoleil, perceptionConditions, sensesFromStatBlock, type Perceiver } from "@/src/core/rules/perception";
 import { avantageContreInsaisissable, conditionSournoise, optionsDeFrappe, MAIN_DU_MAGE, porteUneTrousseDEmpoisonneur, prochesDeLaMainDuMage, SNEAK_ATTACK } from "@/src/core/rules/roublard";
@@ -88,7 +90,7 @@ import type { TraceStep } from "@/src/core/formula/evaluate";
 import { rollsForDisplay, type RollDisplay } from "@/src/core/dice/diceTool";
 import { degatsSortMineurAppuye, sortAppuye, protegesFaconneur, SCULPT_SPELLS } from "@/src/core/rules/magicien";
 import { metamagie, metamagiesConnues } from "@/src/core/rules/ensorceleur";
-import {
+import { avecSaCompetence,
   armeDuPersonnage,
   castSpell,
   type CastSpellOutcome,
@@ -1661,7 +1663,8 @@ export async function resolveTargetedRoll(
     if (donnee) return { key: donnee.id, properties: weaponRollProperties(donnee.weapon), damageType: donnee.weapon.damageType };
     const objet = ctx.inventoryData?.items.find((i) => i.id === action.itemId);
     const ref = objet ? ((objet as { ref?: { kind: "rule"; key: string } | { kind: "entity"; id: string } }).ref ?? null) : null;
-    const brute = armeDuSac(ctx.weaponByKey, objet);
+    const duSac = armeDuSac(ctx.weaponByKey, objet);
+    const brute = duSac && avecSaCompetence(ctx, duSac, ref?.kind === "rule" ? ref.key : null);
     // V4-137 : l'arme de pacte porte `pact` (Frappe occulte, Buveuse de vie la lisent).
     // V4-195 : sous Crosse des druides, le gourdin ou le bâton porte la caractéristique d'incantation.
     const donnees = brute && ref?.kind === "rule" ? sousLaCrosse(avecLePacte(brute, armeDePacteLiee(ctx.activeEffects, action.itemId)), ref.key, ctx.sheet.armeDeSort, ctx.sheet.spellcasting?.ability) : null;
@@ -2270,6 +2273,8 @@ export async function resolveTargetedRoll(
     // V3.1-207 : sauvegarde de l'assaillant ratée : l'attaque rate, quoi qu'en dise le dé.
     // V4-133 (Visée infaillible) : la touche forcée l'emporte sur le dé, jamais sur une sauvegarde de l'assaillant ratée.
     verdict = attaqueRatee ? "miss" : toucheForcee ? "hit" : attackVerdict(attack, caEffective);
+    // V5-20 : l'attaque apprend une heure à la compétence de l'arme (rien avec un ruleset à classes).
+    if (action.kind === "weapon" && ctx?.competences) await apprendreDuJet(supabase, ctx, { key: armeDuJet ? competenceDeLArme(armeDuJet.properties) : ctx.competences.lecteur.arme(null).key, total: attack.total, dc: caEffective });
     // V4-105 (D9) : un coup qui touche au contact d'un Paralysé, d'un Inconscient, est un critique ; jamais contre une armure en adamantium.
     if (verdict !== null) {
       let critique = critiqueSelonEtats(verdict === "hit", attack.isCritical, situation);
@@ -2308,16 +2313,17 @@ export async function resolveTargetedRoll(
       // V4-197 : une arme d'aptitude (Lames psychiques) joue sa botte sans maîtrise choisie.
       const donnee = armeDAptitude(ctx.sheet.features, action.itemId);
       const ref = donnee ? { kind: "rule" as const, key: donnee.id } : refObjet;
-      const brute = donnee ? donnee.weapon : ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+      const duSac = donnee ? donnee.weapon : ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+      const brute = duSac && avecSaCompetence(ctx, duSac, ref?.kind === "rule" ? ref.key : null);
       const pacte = brute ? avecLePacte(brute, armeDePacteLiee(ctx.activeEffects, action.itemId)) : null;
       // V4-195 : sous Crosse des druides, le gourdin ou le bâton porte la caractéristique d'incantation.
       const arme = pacte && !donnee && ref?.kind === "rule" ? sousLaCrosse(pacte, ref.key, ctx.sheet.armeDeSort, ctx.sheet.spellcasting?.ability) : pacte;
       const botteJouee =
         ref?.kind === "rule" && arme
-          ? effectiveMastery({ weaponMastery: arme.masteryKey ?? null, mastered: donnee ? donnee.botteLibre : isWeaponMastered(maitrises(ctx), ref.key), override: botteTactique, tacticalMaster: ctx.sheet.features.some((f) => f.key === "fighter-tactical-master") })
+          ? effectiveMastery({ weaponMastery: arme.masteryKey ?? null, mastered: donnee ? donnee.botteLibre : isWeaponMastered(maitrises(ctx), ref.key) || botteParLaPratique(ctx.sheet, arme.properties), override: botteTactique, tacticalMaster: ctx.sheet.features.some((f) => f.key === "fighter-tactical-master") })
           : null;
       if (ref?.kind === "rule" && arme && botteJouee) {
-        const mod = weaponAttackAbilityMod(arme.properties, arme.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod, modsDeLaFiche(ctx.sheet.abilities));
+        const { abilityMod: mod, proficiencyBonus } = nombresDuCoup(ctx.sheet, arme);
         const botte = masteryOnAttack({
           mastery: botteJouee,
           verdict,
@@ -2325,7 +2331,7 @@ export async function resolveTargetedRoll(
           sourceId: attaquant?.id ?? ctx.entityId,
           round: combat.round,
           abilityMod: mod,
-          proficiencyBonus: ctx.sheet.proficiencyBonus,
+          proficiencyBonus,
           damageType: arme.damageType,
         });
         effects.push(...botte.effects);
@@ -2349,8 +2355,8 @@ export async function resolveTargetedRoll(
       const sonTour = attaquant !== null && attaquant !== undefined && orderParticipants(tousParticipants)[combat.turn_index]?.id === attaquant.id;
       const enPlus = arme && verdict === "hit" ? botteEnPlusJouee({ permises: ctx.sheet.bottesEnPlus ?? [], choix: action.extraMastery, arme, sonTour, botteJouee }) : null;
       if (enPlus && arme) {
-        const mod = weaponAttackAbilityMod(arme.properties, arme.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod, modsDeLaFiche(ctx.sheet.abilities));
-        const botte = masteryOnAttack({ mastery: enPlus, verdict, targetKey, sourceId: attaquant?.id ?? ctx.entityId, round: combat.round, abilityMod: mod, proficiencyBonus: ctx.sheet.proficiencyBonus, damageType: arme.damageType });
+        const { abilityMod: mod, proficiencyBonus } = nombresDuCoup(ctx.sheet, arme);
+        const botte = masteryOnAttack({ mastery: enPlus, verdict, targetKey, sourceId: attaquant?.id ?? ctx.entityId, round: combat.round, abilityMod: mod, proficiencyBonus, damageType: arme.damageType });
         effects.push(...botte.effects);
         hintsBefore.push(...botte.hints);
         if (botte.toppleSave) {

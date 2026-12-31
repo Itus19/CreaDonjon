@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { useTranslations } from "next-intl";
 import { logout } from "@/app/login/actions";
 import DiceRollProvider from "./DiceRollPanel";

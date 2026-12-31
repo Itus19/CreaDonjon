@@ -66,6 +66,7 @@ import { eventsForAttack, eventsForDropToZero } from "@/src/core/rules/gameEvent
 import type { AttackRollResult } from "@/src/core/rules/action";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { armeDuPersonnage, itemLabel, resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { apprendreDuTour } from "@/src/server/services/pratique";
 import { attaquesParActionAvec } from "@/src/core/rules/pacteDeLaLame";
 import { setItemEquipped } from "@/src/server/services/inventoryActions";
 import { objetsTenus } from "@/src/core/rules/composantes";
@@ -165,6 +166,7 @@ import { suivreLesAvances } from "@/src/server/services/avancesDuTour";
 import { repondreAuPouvoir, vivreSesDevoirs } from "@/src/server/services/devoirs";
 import { vivreLesCoutumes } from "@/src/server/services/coutumes";
 import { repondreDeSesGens } from "@/src/server/services/emploi";
+import { repondreDeSonPouvoir, vivreDeSonPouvoir } from "@/src/server/services/gouverner";
 import { repondreDeSesDelegations } from "@/src/server/services/delegation";
 import { repondreDeSonCommerce } from "@/src/server/services/commerceDuPersonnage";
 import { repondreDeSonTroupeau } from "@/src/server/services/troupeauDuPersonnage";
@@ -504,6 +506,8 @@ export async function playTurn(
     ficheEncoreJuste(params.choice.kind) ? ctx : undefined
   );
   marque("application (applyResolvedTurn)");
+  // V5-20 : après le journal, qui a relevé l'état d'avant : « annuler ce tour » rend aussi ces heures.
+  await apprendreDuTour(supabase, ctx, record.detail);
   const { tourDuPj, ...joue } = turn;
   // V4-64 (ADR 0151) : en combat, le tour du personnage est une suite de gestes ; les PNJ ne jouent qu'à sa fin.
   if (tourDuPj) {
@@ -700,6 +704,7 @@ async function finishEncashedTurn(
     // V3.2-274 : la fiche lue par la résolution ; elle n'a rien écrit dans ce qu'elle dérive.
     outcome.ctx
   );
+  if (outcome.ctx) await apprendreDuTour(supabase, outcome.ctx, outcome.record.detail);
   const { tourDuPj, ...lu } = turn;
   // V4-125 : les Frappes malicieuses, une fois les dégâts écrits (Assommer prend fin aux dégâts : ceux du coup n'y comptent pas).
   const faitsDesFrappes = outcome.frappes && outcome.ctx ? await jouerFrappes(supabase, { ctx: outcome.ctx, pending: outcome.frappes, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale }) : [];
@@ -1710,6 +1715,10 @@ async function appliquerLeTour(
         const fonctions = await vivreDeSesFonctions(supabase, { scene, campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, callerId: params.callerId });
         scene = fonctions.scene;
         faitsDeLaVie = [...faitsDeLaVie, ...fonctions.faits];
+        // V4-298 — le vote attendu, et l'année de qui gouverne ici.
+        const regne = await vivreDeSonPouvoir(supabase, { scene, campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, pcName: ctx.entityName, callerId: params.callerId });
+        scene = regne.scene;
+        faitsDeLaVie = [...faitsDeLaVie, ...regne.faits];
         // V4-335 — les échéances des prêts, une fois la journée payée.
         const prets = await vivreSesPrets(supabase, { scene, campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, pcName: ctx.entityName, callerId: params.callerId, sessionEventId: record.eventId ?? null, fiche: ctx });
         defautDeCredit = (prets.scene.credits?.[params.entityId]?.marques.length ?? 0) > (scene.credits?.[params.entityId]?.marques.length ?? 0);
@@ -2035,13 +2044,15 @@ async function appliquerLeTour(
         const commerce = gens.faits.length > 0 ? { scene: gens.scene, faits: [] } : await repondreDeSonCommerce(supabase, { ...qui, scene: gens.scene, outils: ctx.sheet.toolProficiencies });
         // V4-297 — ce qu'il confie à quelqu'un, reprend, vérifie ou réclame.
         const confie = commerce.faits.length > 0 ? { scene: commerce.scene, faits: [] } : await repondreDeSesDelegations(supabase, { ...qui, scene: commerce.scene, jet: jetDeCompetenceDuServeur(ctx.sheet.skills) });
+        // V4-298 — briguer une charge, faire campagne, prendre une loi, répondre à la colère.
+        const regne = maison.faits.length + biens.faits.length + gens.faits.length + commerce.faits.length + confie.faits.length === 0 ? await repondreDeSonPouvoir(supabase, { ...qui, scene: confie.scene, jet: jetDeCompetenceDuServeur(ctx.sheet.skills) }) : { scene: confie.scene, faits: [] };
         // V4-387 — un enfant : en vouloir un, le nommer, le confier, renoncer.
-        const enfants = maison.faits.length + biens.faits.length + gens.faits.length + commerce.faits.length + confie.faits.length === 0 ? await suivreLesEnfants(supabase, { ...qui, scene: confie.scene }) : { scene: confie.scene, faits: [] };
+        const enfants = maison.faits.length + biens.faits.length + gens.faits.length + commerce.faits.length + confie.faits.length + regne.faits.length === 0 ? await suivreLesEnfants(supabase, { ...qui, scene: regne.scene }) : { scene: regne.scene, faits: [] };
         const intime = await suivreLIntime(supabase, { ...qui, scene: enfants.scene });
         scene = intime.scene;
-        faitsDeLaJustice.push(...maison.faits, ...logis.faits, ...biens.faits, ...gens.faits, ...commerce.faits, ...confie.faits, ...enfants.faits, ...intime.faits);
+        faitsDeLaJustice.push(...maison.faits, ...logis.faits, ...biens.faits, ...gens.faits, ...commerce.faits, ...confie.faits, ...regne.faits, ...enfants.faits, ...intime.faits);
         // V4-388 — la cour, le baiser, la nuit : ce qu'il demande, ce qu'on lui demande, et la réponse.
-        if (intime.faits.length + enfants.faits.length === 0) {
+        if (intime.faits.length + enfants.faits.length + regne.faits.length === 0) {
           const avances = await suivreLesAvances(supabase, { ...qui, scene, interlocuteur: echange?.npcId ?? null });
           scene = avances.scene;
           faitsDeLaJustice.push(...avances.faits);
@@ -2051,15 +2062,15 @@ async function appliquerLeTour(
         scene = milieux.scene;
         faitsDeLaJustice.push(...milieux.faits);
         // V4-342 — ce qu'il répond au pouvoir (son impôt, l'appel, un engagement), et à qui soigne.
-        const pouvoir = await repondreAuPouvoir(supabase, { ...qui, scene, fiche: ctx });
+        const pouvoir = regne.faits.length === 0 ? await repondreAuPouvoir(supabase, { ...qui, scene, fiche: ctx }) : { scene, faits: [] };
         scene = pouvoir.scene;
         faitsDeLaJustice.push(...pouvoir.faits);
         // V4-334 — son travail et le secours, si personne n'a déjà répondu à la même phrase.
         // V4-345 — ce qu'il apprend, lit ou transmet : ces phrases-là nomment un savoir, un livre ou une leçon.
-        const savoir = maison.faits.length + logis.faits.length + enfants.faits.length + pouvoir.faits.length === 0 ? await repondreSurLeSavoir(supabase, { ...qui, scene, fiche: ctx }) : { scene, faits: [] };
+        const savoir = maison.faits.length + logis.faits.length + regne.faits.length + enfants.faits.length + pouvoir.faits.length === 0 ? await repondreSurLeSavoir(supabase, { ...qui, scene, fiche: ctx }) : { scene, faits: [] };
         scene = savoir.scene;
         faitsDeLaJustice.push(...savoir.faits);
-        if (maison.faits.length + logis.faits.length + confie.faits.length + enfants.faits.length + pouvoir.faits.length + savoir.faits.length === 0) {
+        if (maison.faits.length + logis.faits.length + confie.faits.length + regne.faits.length + enfants.faits.length + pouvoir.faits.length + savoir.faits.length === 0) {
           const travail = await repondreAuTravail(supabase, { ...qui, scene, fiche: ctx });
           scene = travail.scene;
           faitsDeLaJustice.push(...travail.faits);

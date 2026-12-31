@@ -12,7 +12,7 @@ import { sousLaCrosse } from "@/src/core/rules/crosseDesDruides";
 import { avecLesJumellesRadiantes, CHOIX_FORMES_CONNUES, FORME_SAUVAGE, SORTS_DE_BETE, sortPermisSousForme } from "@/src/core/rules/druide";
 import { artsMartiauxPermis, frappeDuMoine, frappeSansArtsMartiaux, sousArtsMartiaux } from "@/src/core/rules/moine";
 import { frappeAvecArmeNaturelle } from "@/src/core/rules/armesNaturelles";
-import { UNARMED_ACTION_ID } from "@/src/core/rules/unarmedStrike";
+import { UNARMED_ACTION_ID, unarmedStrike, type UnarmedStrike } from "@/src/core/rules/unarmedStrike";
 import { armeDAptitude, estArmeDAptitude } from "@/src/core/rules/armesDAptitude";
 import { composanteCouteuse } from "@/src/core/rules/composantes";
 import { bonusDeDisciple, interventionPermise, INTERVENTION_DIVINE, INTERVENTION_DIVINE_SUPREME, RESSOURCE_INTERVENTION, soinDuGuerisseurBeni, usureDeLIntervention, type RefusIntervention } from "@/src/core/rules/clerc";
@@ -67,6 +67,7 @@ import {
   type AttackRollResult,
   type DamageRollResult,
 } from "@/src/core/rules/action";
+import { lecteurDeCompetences, nombresDeLArme, proprieteDeCompetence, type CatalogueDeCompetences, type LecteurDeCompetences } from "@/src/core/rules/competences";
 import { armorAcModifier, mapChosenSkillModifiers, weaponRollProperties, SPELL_MOD_REF, type ItemCost, type WeaponData } from "@/src/core/rules/srdMapping";
 import { armeImprovisee, armureSansGeneDuMithral, IMPROVISED_ACTION_ID, maitriseDeLArme, modificateurDeRouille, PREFIXE_IMPROVISEE, PROPRIETE_IMPROVISEE, reveilDeLAssomme } from "@/src/core/rules/armesEtArmures";
 import { contenancesDuSac, poidsPorteAvecContenants } from "@/src/core/rules/encumbrance";
@@ -260,6 +261,10 @@ export interface CharacterActionContext {
   echelleDEpuisement?: EchelleDEtat;
   /** V4-94 : la clé de règle de son espèce (« gnome »), pour les contagions qui l'épargnent ; absente si l'espèce est libre. */
   speciesKey?: string;
+  /** V5-20 : les compétences du ruleset sans classes et leur lecture pour cette entité ; absent avec un ruleset à classes. */
+  competences?: { catalogue: CatalogueDeCompetences; lecteur: LecteurDeCompetences };
+  /** V5-20 : le jour de l'horloge de la scène, en solo : la journée où comptent les heures de pratique. */
+  jourDeJeu?: number;
   /** V4-183 : les langues du personnage (clés du SRD : espèce, règle générale, choix), pour l'Influence. */
   languages?: string[];
 }
@@ -340,11 +345,13 @@ export async function resolveCharacterActionContext(
     .filter((r): r is { kind: "entity"; id: string } => r?.kind === "entity")
     .map((r) => r.id);
   // Le ruleset assemble et l'equipement ne dependent pas l'un de l'autre (V3.1-62, C3).
+  const etatLu = etatDeJeu ? zRuntimeState.safeParse(etatDeJeu.state).data : undefined;
+  const heures = etatLu?.practice?.hours ?? {};
   const [assembled, { armor: armorByKey, weapon: weaponByKey, weight: weightByKey, cost: costByKey, resources: resourcesByKey, magic: magicByKey, rares }, artefacts, ruleNames] = await Promise.all([
     assembleResolvedRuleset(
       supabase,
       rulesetId,
-      { species: speciesKey, background: backgroundKey, classes: classSelections, choices: characterData.choices },
+      { species: speciesKey, background: backgroundKey, classes: classSelections, choices: characterData.choices, heures },
       locale
     ),
     resolveEquipmentData(supabase, rulesetId, equipmentKeys),
@@ -362,7 +369,9 @@ export async function resolveCharacterActionContext(
   const porteurs = forceDesPorteurs(scene?.gages?.[entityId] ?? []);
 
   const dexScore = characterData.abilities.base.dex;
-  const dexMod = Math.floor((dexScore - 10) / 2);
+  const catalogue = assembled.ruleset.competences;
+  // V5-21 : sans classe, l'esquive n'entre pas dans l'armure ; la fiche l'ajoute par-dessus.
+  const dexMod = catalogue ? 0 : Math.floor((dexScore - 10) / 2);
   const equippedItems: EquippedItem[] = (inventoryData?.items ?? []).map((item) => {
     const ref = itemRef(item);
     const artefact = ref?.kind === "entity" ? artefacts[ref.id] : undefined;
@@ -394,6 +403,7 @@ export async function resolveCharacterActionContext(
       ],
       // V3.1-155 : la CA sans armure (Barbare, Moine) dépend de ce que le personnage porte.
       ...(armor ? { armorCategory: armor.category } : {}),
+      ...(ref?.kind === "rule" && weaponByKey[ref.key] ? { weaponKey: ref.key } : {}),
       // V4-93 : Force minimale et Discrétion, lues par la fiche (rien n'est stocké).
       ...(armor?.strengthMinimum !== undefined ? { strengthMinimum: armor.strengthMinimum } : {}),
       ...(armor?.stealthDisadvantage ? { stealthDisadvantage: true } : {}),
@@ -458,6 +468,7 @@ export async function resolveCharacterActionContext(
     featureKeys: [...Object.keys(assembled.ruleset.features), ...choiceFeatureKeys],
     // V3.1-158 : un type de dégâts choisi (Affinité élémentaire) vise sa cible `damage.spell.{choice:…}`.
     choices: characterData.choices,
+    ...(catalogue ? { heures } : {}),
   };
 
   // V4-94 (choix A) : un mal pris à son insu se lit avec son secret quand l'appelant mène la partie.
@@ -480,7 +491,7 @@ export async function resolveCharacterActionContext(
   // V4-197 (Radiance lunaire) : une règle obtenue qui porte `wild_shape.radiant` double chaque attaque de la forme d'une jumelle radiante.
   const radiante = build.featureKeys.some((k) => (assembled.ruleset.features[k]?.modifiers ?? []).some((m) => m.target === "wild_shape.radiant"));
   const formeSauvage = formeLue && radiante ? { ...formeLue, armes: avecLesJumellesRadiantes(formeLue.armes, "(radiants)") } : formeLue;
-  const epuisement = etatDeJeu ? (zRuntimeState.safeParse(etatDeJeu.state).data?.exhaustion ?? 0) : 0;
+  const epuisement = etatLu?.exhaustion ?? 0;
   const ficheSansEpuisement = characterSheet(
     build,
     // V3.1-115 : plafond de caracteristique et charge lus dans les regles du ruleset.
@@ -488,6 +499,7 @@ export async function resolveCharacterActionContext(
       classes: assembled.ruleset.classes,
       features: { ...assembled.ruleset.features, ...choiceFeatures },
       characterRules: assembled.ruleset.characterRules,
+      ...(catalogue ? { competences: catalogue } : {}),
       // V4-90 : les outils choisis (Doué, historique au choix) comptent avec les maîtrises fixes ; V4-345 : ceux qu'on lui a appris en jeu aussi.
       proficiencyKeys: [...assembled.proficiencies.map((p) => p.key), ...grantedChoices.tools.map((t) => t.key), ...(scene?.etudes?.[entityId]?.outils ?? [])],
     },
@@ -536,6 +548,8 @@ export async function resolveCharacterActionContext(
     resolveChoicesWith: (choices) => resolveCharacterChoices(supabase, rulesetId, assembled, choices, characterLevel, classLevels, autresAptitudes, spellbookKeys(spellcastingData)),
     remainingChoices: assembled.remainingChoices,
     ...(speciesKey ? { speciesKey } : {}),
+    ...(catalogue ? { competences: { catalogue, lecteur: lecteurDeCompetences(catalogue, heures) } } : {}),
+    ...(scene ? { jourDeJeu: scene.time.day } : {}),
     activeEffects,
     formeSauvage,
     languages: [...new Set([...assembled.languages.map((l) => l.key), ...grantedChoices.languages.map((l) => l.key)])],
@@ -657,7 +671,28 @@ async function lancerLesDegatsAPart(
  * martiaux, la frappe à mains nues se joue aussi comme une arme : 1 + Force,
  * sans dé (`frappeSansArtsMartiaux`).
  */
-export function armeDuPersonnage(ctx: Pick<CharacterActionContext, "inventoryData" | "weaponByKey" | "ruleNameByKey" | "formeSauvage" | "sheet"> & Partial<Pick<CharacterActionContext, "activeEffects">>, id: string): { label: string; weapon: WeaponData } | { error: "item_not_found" | "not_a_weapon" } {
+export function armeDuPersonnage(ctx: Parameters<typeof armeTenue>[0] & Partial<Pick<CharacterActionContext, "competences">>, id: string): ReturnType<typeof armeTenue> {
+  const tenue = armeTenue(ctx, id);
+  if ("error" in tenue || !ctx.competences) return tenue;
+  const item = ctx.inventoryData?.items.find((i) => i.id === id);
+  const ref = item ? itemRef(item) : null;
+  return { ...tenue, weapon: avecSaCompetence(ctx, tenue.weapon, ref?.kind === "rule" ? ref.key : null) };
+}
+
+/** V5-21 : sans classe, l'arme dit quelle compétence la manie (sans arme du sac, celle des mains nues) ; avec une classe, elle reste telle quelle. */
+export function avecSaCompetence(ctx: Partial<Pick<CharacterActionContext, "competences">>, weapon: WeaponData, weaponKey: string | null): WeaponData {
+  const key = ctx.competences?.lecteur.arme(weaponKey).key;
+  return key ? { ...weapon, properties: [...weapon.properties, proprieteDeCompetence(key)] } : weapon;
+}
+
+/** La frappe à mains nues de cette fiche ; sans classe, par sa compétence de mains nues. */
+export function mainsNuesDe(ctx: Pick<CharacterActionContext, "sheet"> & Partial<Pick<CharacterActionContext, "competences">>): UnarmedStrike {
+  const key = ctx.competences?.lecteur.arme(null).key;
+  const { abilityMod, proficiencyBonus } = nombresDeLArme(ctx.sheet, "str", key ? [proprieteDeCompetence(key)] : []);
+  return unarmedStrike({ strMod: abilityMod, proficiencyBonus });
+}
+
+function armeTenue(ctx: Pick<CharacterActionContext, "inventoryData" | "weaponByKey" | "ruleNameByKey" | "formeSauvage" | "sheet"> & Partial<Pick<CharacterActionContext, "activeEffects">>, id: string): { label: string; weapon: WeaponData } | { error: "item_not_found" | "not_a_weapon" } {
   if (ctx.formeSauvage) {
     const arme = ctx.formeSauvage.armes.find((a) => a.id === id);
     return arme ? { label: `${arme.label} (${ctx.formeSauvage.name})`, weapon: arme.weapon } : { error: "not_a_weapon" };
@@ -743,7 +778,7 @@ export async function rollWeaponAttack(
   const weapon = tenue.weapon;
 
   const ability = params.caracImposee ?? weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod, modsDeLaFiche(ctx.sheet.abilities));
-  const abilityMod = ctx.sheet.abilities[ability].mod;
+  const { abilityMod, proficiencyBonus } = nombresDeLArme(ctx.sheet, ability, weapon.properties);
   // V3.1-156 (ADR 0074) : bonus, dés de bonus, avantage et plage de critique donnés par les règles du personnage.
   // V4-130 : avec la caractéristique de l'attaque (Témérité : l'avantage aux attaques de Force).
   const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", properties: weaponRollProperties(weapon), ability, item: `item:${params.itemId}`, ...(params.faits ? { faits: params.faits } : {}) });
@@ -755,7 +790,7 @@ export async function rollWeaponAttack(
   const lance = resolveAttackRoll(
     {
       abilityMod,
-      proficiencyBonus: ctx.sheet.proficiencyBonus,
+      proficiencyBonus,
       proficient: maitrise,
       advantage: sansAvantageSi(combineAdvantage(params.advantage, extra.rollState), params.renonceALAvantage === true),
       bonus: extra.value,
@@ -769,7 +804,7 @@ export async function rollWeaponAttack(
   await recordRoll(supabase, params.campaignId, {
     expression: attack.expression,
     ast: attack.ast,
-    context: { mod: abilityMod + (maitrise ? ctx.sheet.proficiencyBonus : 0) + extra.value },
+    context: { mod: abilityMod + (maitrise ? proficiencyBonus : 0) + extra.value },
     result: attack.total,
     attribution: { entityId: ctx.entityId, kind: "attack", naturalD20: naturalD20FromTrace(attack.trace) },
     detail: {
@@ -814,7 +849,7 @@ export async function rollWeaponDamage(
 
   const formula = (params.versatile && weapon.versatileDamageDice) || weapon.damageDice;
   const ability = params.caracImposee ?? weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod, modsDeLaFiche(ctx.sheet.abilities));
-  const modCarac = ctx.sheet.abilities[ability].mod;
+  const modCarac = nombresDeLArme(ctx.sheet, ability, weapon.properties).abilityMod;
   // V4-197 : la seconde lame (arme d'aptitude) ajoute son modificateur, à la différence d'une arme Légère.
   const abilityMod = params.lightExtra ? lightExtraDamageMod(modCarac, lightExtraAddsAbility(ctx.sheet) || estArmeDAptitude(params.itemId)) : modCarac;
   // V3.1-156 (ADR 0074) : la Rage (`damage.weapon.str`), un bonus de dégâts d'arme, des dés de bonus.

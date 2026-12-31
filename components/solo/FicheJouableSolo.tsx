@@ -51,7 +51,7 @@ import { relireAuRetour } from "@/lib/ui/relireAuRetour";
 import type { CommandesFiche } from "@/lib/ui/commandesFiche";
 import type { JaugesBande } from "@/lib/ui/solo";
 import type { ConversationVue } from "@/lib/solo/types";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { segmentPlainText } from "@/src/core/rules/concealedMarks";
 import { MOTS_FAIM, MOTS_SOIF, type JaugeFaim, type JaugeSoif } from "@/src/core/rules/survival";

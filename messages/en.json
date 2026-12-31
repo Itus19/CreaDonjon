@@ -1,5 +1,11 @@
 {
+  "erreurDePage": {
+    "titre": "This page could not be displayed",
+    "aide": "The connection may have dropped for a moment.",
+    "reessayer": "Try again"
+  },
   "shell": {
+    "chronologie": "Timeline",
     "enCoursDEcriture": "being written",
     "atelier": "Workshop",
     "mesMondes": "My worlds",
@@ -2769,6 +2775,10 @@
       "titre": "What you entrust",
       "gestes": { "confier": "Entrust", "retirer": "Take back", "verifier": "Check the books", "expertiser": "Pay for a second look", "reclamer": "Claim what is missing", "plaider": "Go to court", "tenir": "Order: hold", "etendre": "Order: grow", "epargner": "Order: save" }
     },
+    "gouverne": {
+      "titre": "What you govern",
+      "gestes": { "briguer_council": "The council", "briguer_judge": "Judge", "briguer_guard": "The guard", "briguer_collector": "Taxes", "briguer_fief": "A fief", "briguer_state": "The throne", "usurper": "Seize the throne", "parler": "Speak to the crowd", "offrir": "Buy a round", "promettre": "Promise it", "appui": "Ask for their support", "prendre": "Pass this law", "lever": "Lift this law", "ceder": "Give in", "acheter": "Buy off the leaders", "reprimer": "Send the guard", "quitter": "Leave office", "hand_fair": "Fair", "hand_lenient": "Lenient", "hand_harsh": "Harsh", "favours_refused": "Refuse", "favours_taken": "Accept", "local_tax_usual": "Usual", "local_tax_low": "Low", "local_tax_high": "Heavy", "labour_due_usual": "Usual", "labour_due_none": "None", "labour_due_heavy": "Heavy", "guard_usual": "Usual", "guard_few": "Few", "guard_many": "Many", "tax_usual": "Usual", "tax_low": "Low", "tax_high": "Heavy", "spending_usual": "Usual", "spending_spare": "Tight", "spending_generous": "Generous" }
+    },
     "gens": {
       "titre": "Your people",
       "gestes": { "embaucher": "Hire", "renvoyer": "Dismiss", "accorder": "Grant", "augmenter": "Pay more", "baisser": "Pay less", "menager": "Go easy", "presser": "Push harder" }
@@ -4031,6 +4041,7 @@
     }
   },
   "planCombat": {
+    "toutRanger": "Put everything away",
     "outil": {"zone": "Area", "mur": "Wall", "deplacer": "Move", "terrain": "Terrain", "pieges": "Traps"},
     "peinture": {"terrain": {"pinceaux": "What you paint", "consigne": "Tap or drag over the squares; use two fingers or the wheel to zoom."}, "pieges": {"pinceaux": "The trap to paint", "consigne": "Tap a square to trap it, tap it again to clear it."}, "peintes": "{n, plural, one {1 square painted} other {# squares painted}}", "effacees": "{n, plural, one {1 cleared} other {# cleared}}", "rien": "Nothing changed yet."},
     "pose": {"titre": "Placing on the plan", "annuler": "Cancel", "valider": "Confirm", "surLePlan": "Over to the plan: tap, then confirm.", "depuisSoi": "The area starts from your token.", "ajuster": "Tap elsewhere to adjust, or confirm.", "ajusterFin": "Tap elsewhere to move the end, or confirm.", "ajusterBord": "Tap elsewhere to change the radius, or confirm.", "ajusterMurQuiPousse": "Tap a caught creature to change the side it is pushed to, or confirm.", "coudesComplets": "{nom}: its full length is drawn. Confirm, or cancel to start over.", "arrivee": "Tap where you arrive, {m, number} m away at most.", "saut": "Tap where {nom} lands.", "sauter": "Jump: {nom}", "pris": "{n, plural, =0 {Nobody is caught.} one {1 creature caught.} other {# creatures caught.}}", "libre": "Unoccupied and in range. The server checks that you can see it.", "refus": {"too_far": "Too far: outside the range circle.", "occupied": "Occupied: choose an unoccupied space.", "unseen": "You cannot see this point.", "no_position": "Your token is not on the map: the GM places it first."}},
@@ -5204,6 +5215,8 @@
         }
       },
       "questionnaire": {
+        "appliquerEtOuvrir": "Apply and open",
+        "appliquerEtContinuer": "Apply and continue",
         "titre": "Psyche questionnaire: {nom}",
         "intro": "Ten dilemmas, no right answer: each choice shapes a trait. Everything can be corrected by hand on the sheet afterwards.",
         "progression": "Dilemma {n} of {total}",

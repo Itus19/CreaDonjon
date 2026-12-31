@@ -44,6 +44,7 @@ import { containsDice } from "../formula/inspect";
 // qui l'importait de `sheet.ts` continue de le faire.
 export { ABILITIES, ABILITY_LABELS, SKILL_ABILITIES, SKILLS, type Ability, type Skill } from "./abilities";
 import { TAILLES, type Taille } from "./tailles";
+import { bonusDeMaitriseAuNiveau, competencesDemandees, D20_DU_TALENT_FIABLE, lecteurDeCompetences, niveauDeLaTechnique, talentFiable, FOND_DE_LA_CARACTERISTIQUE, fichesDesCompetences, PALIERS_D_ARMURE, PV_DE_DEPART, PV_PAR_VIGUEUR, type CatalogueDeCompetences, type CompetenceDeLaFiche, type NiveauLu } from "./competences";
 import { ABILITIES, ABILITY_LABELS, SKILL_ABILITIES, SKILLS, type Ability, type Skill } from "./abilities";
 
 // --- Modificateurs et empilement (§B4) -----------------------------------
@@ -208,6 +209,8 @@ export interface ResolvedFeature {
   label: string;
   source: string;
   modifiers: Modifier[];
+  /** V5-22 : les colonnes de classe que lit une technique, données par le palier de sa compétence. */
+  columns?: Record<string, number>;
   prerequisites?: Prerequisite[];
   /** V3.1-116 : sorts accordés, filtrés par niveau dans `characterSheet()`. */
   spells?: FeatureSpell[];
@@ -356,6 +359,8 @@ export interface ResolvedRuleset {
   characterRules?: CharacterRules;
   /** V4-56 : les clés de maîtrise accordées hors modificateurs (« all-armor », « shields » d'une classe), pour les prérequis de formation. */
   proficiencyKeys?: readonly string[];
+  /** V5-21 (ADR 0221) : les compétences d'un ruleset sans classes. Leur présence fait lire la fiche par la pratique ; absentes, rien ne change. */
+  competences?: CatalogueDeCompetences;
 }
 
 export interface ClassLevel {
@@ -383,6 +388,8 @@ export interface CharacterBuild {
   featureKeys: string[];
   /** Reponses aux choix, cles qualifiees par origine (§B2), ex. "fighter.l1.c1". */
   choices?: Record<string, unknown>;
+  /** V5-21 : les heures de pratique par compétence (`runtimeState.practice.hours`), lues seulement avec `ruleset.competences`. */
+  heures?: Readonly<Record<string, number>>;
 }
 
 /** V4-197 — le nom d'un objet fabriqué par un effet d'une règle (`crafted {rule, effect}`), tel que le lisent les sorts tenus. */
@@ -411,6 +418,8 @@ export interface EquippedItem {
   spells?: FeatureSpell[];
   /** V3.1-155 : la catégorie d'armure de l'objet (`Shield` pour un bouclier) — la CA sans armure en dépend. */
   armorCategory?: "Light" | "Medium" | "Heavy" | "Shield";
+  /** V5-21 : la clé de règle de l'arme, pour lire la compétence de l'arme en main. */
+  weaponKey?: string;
   /** V4-93 : la Force minimale de l'armure (vitesse réduite en dessous). */
   strengthMinimum?: number;
   /** V4-93 : l'armure donne le désavantage en Discrétion. */
@@ -487,6 +496,8 @@ export interface PassiveResult {
 }
 
 export interface DerivedSheet {
+  /** V5-21 : les compétences d'une entité sans classe, avec leur niveau ; absent avec un ruleset à classes. */
+  competences?: CompetenceDeLaFiche[];
   abilities: Record<Ability, AbilityResult>;
   /** V4-56 : ce que les prérequis d'un don demandent (niveau, valeurs, capacités, formations), pour juger un don à prendre. */
   prerequisiteFacts: PrerequisiteFacts;
@@ -545,6 +556,8 @@ export interface DerivedSheet {
   situationalModifiers: Modifier[];
   /** V3.1-164 (ADR 0076) : attaques par action Attaque (cible `attacks_per_action`, Attaque supplémentaire), 1 par défaut. */
   attacksPerAction: number;
+  /** V5-22 : les attaques de l'action Attaque avec les seules armes d'une compétence ; absent sans technique de ce genre. */
+  attaquesParCompetence?: { wielding: NonNullable<EquipmentCondition["wielding"]>; value: number }[];
   /** V4-137 (Lame assoiffée, Lame dévorante ; cible `attacks_per_action.pact`) : les attaques de l'action Attaque avec l'arme de pacte seulement ; 0 sans. */
   pactAttacksPerAction: number;
   /** V4-195 (Lenteur ; cible `spell_failure.somatic`) : la chance, en pourcentage, qu'un sort à composante somatique échoue ; absent : aucune. */
@@ -834,9 +847,6 @@ export function resolveRollState(target: string | readonly string[], modifiers: 
   return "normal";
 }
 
-function proficiencyBonusForLevel(totalLevel: number): number {
-  return 2 + Math.floor((totalLevel - 1) / 4);
-}
 
 // --- Points de vie (multiclassage, §B3 ; jet de de, V2-G1) -----------------
 
@@ -895,6 +905,13 @@ function computeHitPoints(
   const max = base + extra.value;
 
   return { max, hitDice: hitDiceParts.join(" + "), sources: [...sources, ...extra.sources] };
+}
+
+/** V5-21 — les points de vie d'une entité sans classe : un socle, et tant par niveau de Vigueur. */
+function pointsDeViePratiques(vigueur: string, niveau: number, extraModifiers: readonly Modifier[]): { max: number; hitDice: string; sources: Source[] } {
+  const parVigueur = PV_PAR_VIGUEUR * niveau;
+  const extra = resolveTargetStack("hp.max", extraModifiers, 0, null);
+  return { max: PV_DE_DEPART + parVigueur + extra.value, hitDice: "", sources: [{ label: "Base", value: PV_DE_DEPART }, { label: vigueur, value: parVigueur }, ...extra.sources] };
 }
 
 // --- Prerequis (§B5, V4-56) -----------------------------------------------
@@ -1083,7 +1100,7 @@ export function rollBonus(sheet: Pick<DerivedSheet, "rollModifiers"> & Partial<P
   const { value, sources } = resolveTargetStack("roll", matched, 0, null);
   const crits =
     q.roll === "attack"
-      ? sheet.rollModifiers.filter((m) => (m.target === "crit_range" || m.target === `crit_range.${q.kind}`) && m.op === "set" && m.value !== undefined && deCetObjet(m, q.item)).map((m) => m.value!)
+      ? sheet.rollModifiers.filter((m) => (m.target === "crit_range" || m.target === `crit_range.${q.kind}`) && m.op === "set" && m.value !== undefined && deCetObjet(m, q.item) && wieldingAllows(m.when?.wielding, q.properties)).map((m) => m.value!)
       : [];
   return {
     value,
@@ -1156,7 +1173,10 @@ export function characterSheet(
   forceDesPorteurs = 0,
 ): DerivedSheet {
   const totalLevel = build.classes.reduce((sum, c) => sum + c.level, 0);
-  const proficiencyBonus = proficiencyBonusForLevel(totalLevel);
+  // V5-21 (specs/regles-sans-classes.md §2 et §6) : sans classe, chaque valeur part d'une compétence. Les six
+  // caractéristiques n'en sont plus que l'ombre : leur modificateur est le niveau de la compétence de fond.
+  const pratique = ruleset.competences ? lecteurDeCompetences(ruleset.competences, build.heures ?? {}) : null;
+  const proficiencyBonus = pratique ? 0 : bonusDeMaitriseAuNiveau(totalLevel);
 
   // V3.1-168 (ADR 0077) : les retouches des aptitudes (Aura étendue) s'appliquent avant tout calcul.
   const features = applyPatches(build.featureKeys.map((k) => ruleset.features[k]).filter((f): f is ResolvedFeature => f != null));
@@ -1167,6 +1187,14 @@ export function characterSheet(
   const avecBouclier = equipment.some((e) => e.equipped && e.armorCategory === "Shield");
   const equipementPermet = (w: EquipmentCondition | undefined): boolean =>
     !w || ((w.armor === undefined || w.armor.includes(categorie)) && (w.shield === undefined || w.shield === avecBouclier));
+
+  // V5-22 : hors des jets et du compte des attaques (jugés arme par arme), une technique d'arme vaut tant qu'une arme de sa compétence est en main.
+  const enMain = pratique ? equipment.filter((e) => e.equipped && e.weaponKey !== undefined).map((e) => pratique.arme(e.weaponKey!)) : [];
+  const armesPratiquees = pratique && enMain.length === 0 ? [pratique.arme(null)] : enMain;
+  const competenceEnMain = (m: Modifier): boolean => {
+    const demandees = competencesDemandees(m.when);
+    return demandees.length === 0 || /^(attack|damage|crit_range|die_min|light_extra|attacks_per_action)(\.|$)/.test(m.target) || armesPratiquees.some((a) => a.key !== null && demandees.includes(a.key));
+  };
 
   // Regle de multiclassage : seule la premiere classe accorde des maitrises
   // de sauvegarde (§B4 layer 3).
@@ -1190,8 +1218,10 @@ export function characterSheet(
     ...equipment.filter(objetActif).flatMap((e) => e.modifiers),
   ].flatMap((m) => (m.op === "proficiency" ? [resolveChoiceTarget(m.target, choix) ?? m.target] : []));
   // Connues seulement si le ruleset a lu des maîtrises de classe : une classe maison sans liste ne pénalise personne.
-  const formationsConnues = build.classes.length > 0 && (ruleset.proficiencyKeys?.length ?? 0) > 0;
-  const formationsDArmure = armorTrainingsOf([...clesDeMaitrise, ...(ruleset.proficiencyKeys ?? [])]);
+  // V5-21 : sans classe, l'armure se porte sans malus à partir d'un palier ; un ruleset sans compétence d'armure ne pénalise personne.
+  const formationsConnues = pratique ? pratique.role("armor").key !== null : build.classes.length > 0 && (ruleset.proficiencyKeys?.length ?? 0) > 0;
+  const formationsDePratique = pratique ? ["prof.armor.shield", ...PALIERS_D_ARMURE.filter((p) => pratique.role("armor").level >= p.level).map((p) => p.cle)] : [];
+  const formationsDArmure = armorTrainingsOf([...clesDeMaitrise, ...(ruleset.proficiencyKeys ?? []), ...formationsDePratique]);
   const armureEquipee = equipment.find((e) => e.equipped && e.armorCategory !== undefined && e.armorCategory !== "Shield");
   const effetsArmure = effetsDeLArmure({
     armure: armureEquipee ? { categorie: categorie as CategorieDArmure, ...(armureEquipee.strengthMinimum !== undefined ? { forceMinimale: armureEquipee.strengthMinimum } : {}), ...(armureEquipee.stealthDisadvantage ? { desavantageDiscretion: true } : {}) } : null,
@@ -1212,7 +1242,7 @@ export function characterSheet(
       const origin = e.ruleKey ? features.find((f) => f.key === e.ruleKey)?.source : undefined;
       return e.modifiers.map((m): Brut => (origin ? { m, origin } : { m }));
     }),
-  ].filter((b) => equipementPermet(b.m.when)).flatMap((b) => {
+  ].filter((b) => equipementPermet(b.m.when) && competenceEnMain(b.m)).flatMap((b) => {
     // V4-118 (H2) : un joker de choix donne une cible par réponse.
     return resolveChoiceTargets(b.m.target, choix).map((target) => (target === b.m.target ? b : { ...b, m: { ...b.m, target } }));
   });
@@ -1235,7 +1265,9 @@ export function characterSheet(
   const formulaWarnings: Warning[] = [];
   const refsFor = (origin: string | undefined, extra: Refs): Refs => {
     const classLevel = grantingClassLevel(origin ?? "", build.classes);
-    const refs: Refs = { level: totalLevel, proficiency: proficiencyBonus, "class.level": classLevel, ...extra };
+    const technique = niveauDeLaTechnique(origin);
+    const refs: Refs = { level: technique ?? totalLevel, proficiency: technique ? bonusDeMaitriseAuNiveau(technique) : proficiencyBonus, "class.level": classLevel, ...extra };
+    if (technique) for (const f of features) if (f.source === origin) for (const [k, v] of Object.entries(f.columns ?? {})) refs[`column.${k}`] = v;
     if (origin?.startsWith("class:")) {
       for (const [k, v] of Object.entries(progressionAt(ruleset.classes[origin.slice("class:".length)]?.progression, classLevel))) refs[`column.${k}`] = v;
     }
@@ -1251,14 +1283,16 @@ export function characterSheet(
   // Couche 1 : caracteristiques attribuees, plus couches 2/5 (espece, ASI/dons).
   const abilities = {} as Record<Ability, AbilityResult>;
   for (const ability of ABILITIES) {
+    const fond = pratique?.fond(FOND_DE_LA_CARACTERISTIQUE[ability]);
     const { value, sources } = resolveTargetStack(
       `ability.${ability}`,
       allModifiers,
-      build.abilities.assigned[ability],
-      "Valeur attribuée",
+      fond ? 10 + 2 * fond.level : build.abilities.assigned[ability],
+      fond ? fond.name : "Valeur attribuée",
     );
     // V3.1-115 : le plafond du ruleset, sauf si un objet FIXE la valeur (« Force 19 »), qui peut le dépasser.
-    const rulesetCap = ruleset.characterRules?.ability_score_cap;
+    // V5-21 : une compétence de fond n'a pas de plafond.
+    const rulesetCap = pratique ? undefined : ruleset.characterRules?.ability_score_cap;
     // V4-56 : une hausse qui porte son propre plafond (faveur épique : 30) le relève pour cette caractéristique.
     const raised = allModifiers.filter((m) => m.target === `ability.${ability}` && m.cap !== undefined).map((m) => m.cap!);
     const cap = rulesetCap !== undefined && raised.length > 0 ? Math.max(rulesetCap, ...raised) : rulesetCap;
@@ -1304,8 +1338,8 @@ export function characterSheet(
   // peut remplacer la base ; la meilleure l'emporte (une seule base à la fois).
   const porteArmure = equipment.some((e) => e.equipped && e.armorCategory !== undefined && e.armorCategory !== "Shield");
   const porteBouclier = equipment.some((e) => e.equipped && e.armorCategory === "Shield");
-  let acBase = 10 + abilities.dex.mod;
-  let acLabel = "Base (10 + Dex)";
+  let acBase = pratique ? 10 : 10 + abilities.dex.mod;
+  let acLabel = pratique ? "Base" : "Base (10 + Dex)";
   if (!porteArmure) {
     for (const m of allModifiers) {
       const vise = m.target === "ac.unarmored" || (m.target === "ac.unarmored_no_shield" && !porteBouclier);
@@ -1314,6 +1348,16 @@ export function characterSheet(
         acLabel = m.label;
       }
     }
+  }
+  // V5-21 : la moitié de la meilleure compétence entre l'esquive, le bouclier porté et l'arme en main, par-dessus l'armure.
+  if (pratique) {
+    const parades: NiveauLu[] = [
+      { ...pratique.fond("reflexes"), level: abilities.dex.mod },
+      ...(avecBouclier ? [pratique.role("shield")] : []),
+      ...armesPratiquees,
+    ];
+    const meilleure = parades.reduce((a, b) => (b.level > a.level ? b : a));
+    if (meilleure.level > 1) allModifiers.push({ target: "ac", op: "add", value: Math.floor(meilleure.level / 2), source: "practice", label: `${meilleure.name} (moitié)`, layer: 7 });
   }
   const ac = resolveTargetStack("ac", allModifiers, acBase, acLabel);
 
@@ -1374,9 +1418,11 @@ export function characterSheet(
     const proficient = expertise || allModifiers.some((m) => m.target === target && m.op === "proficiency");
     const half = !proficient && halfProficiencyApplies(governing);
     const multiplier = expertise ? 2 : 1;
-    const base = abilities[governing].mod + (proficient ? proficiencyBonus * multiplier : half ? halfProficiency : 0);
-    const baseSources: Source[] = [{ label: ABILITY_LABELS[governing], value: abilities[governing].mod }];
-    if (proficient) baseSources.push({ label: expertise ? "Expertise" : "Maitrise", value: proficiencyBonus * multiplier });
+    // V5-21 : la compétence du ruleset qui couvre ce test, ou la moitié d'une voisine.
+    const pratiquee = pratique?.test(skill);
+    const base = pratiquee ? pratiquee.level : abilities[governing].mod + (proficient ? proficiencyBonus * multiplier : half ? halfProficiency : 0);
+    const baseSources: Source[] = [pratiquee ? { label: `${pratiquee.name}${pratiquee.borrowed ? " (moitié)" : ""}`, value: pratiquee.level } : { label: ABILITY_LABELS[governing], value: abilities[governing].mod }];
+    if (proficient && !pratiquee) baseSources.push({ label: expertise ? "Expertise" : "Maitrise", value: proficiencyBonus * multiplier });
     if (half) baseSources.push({ label: halfProficiencyLabel(governing), value: halfProficiency });
     const { value: mod, sources } = stackOnto(target, [...allModifiers, ...nombresDeTest(governing, target)], base, baseSources);
     skills[skill] = {
@@ -1431,7 +1477,7 @@ export function characterSheet(
     dice: collectDice(["initiative", "check.dex", "check"], allModifiers),
   };
 
-  const hitPoints = computeHitPoints(build, ruleset, abilities.con.mod, allModifiers);
+  const hitPoints = pratique ? pointsDeViePratiques(pratique.fond("vigor").name, abilities.con.mod, allModifiers) : computeHitPoints(build, ruleset, abilities.con.mod, allModifiers);
   const vitesse = resolveTargetStack("speed", allModifiers, 30, "Vitesse de base");
   // V4-195 (Hâte) : la Vitesse doublée (cible `speed_doubled`), avant une éventuelle moitié.
   const vitesseDoublee = allModifiers.find((m) => m.target === "speed_doubled" && (m.value ?? 0) > 0);
@@ -1493,7 +1539,8 @@ export function characterSheet(
   // V3.1-164 (ADR 0076) : le plus grand nombre d'attaques l'emporte (Attaque supplémentaire, puis au niveau 11).
   // V4-195 (Lenteur) : une seule attaque par action Attaque, quoi que donnent les aptitudes (`attacks_per_action.one`).
   const uneSeuleAttaque = allModifiers.some((m) => m.target === "attacks_per_action.one" && (m.value ?? 0) > 0);
-  const attacksPerAction = uneSeuleAttaque ? 1 : Math.max(1, ...allModifiers.filter((m) => m.target === "attacks_per_action" && m.value !== undefined && (m.op === "set" || m.op === "max")).map((m) => m.value!));
+  const attacksPerAction = uneSeuleAttaque ? 1 : Math.max(1, ...allModifiers.filter((m) => m.target === "attacks_per_action" && m.value !== undefined && (m.op === "set" || m.op === "max") && competencesDemandees(m.when).length === 0).map((m) => m.value!));
+  const attaquesParCompetence = uneSeuleAttaque ? [] : allModifiers.flatMap((m) => (m.target === "attacks_per_action" && m.value !== undefined && (m.op === "set" || m.op === "max") && competencesDemandees(m.when).length > 0 ? [{ wielding: m.when!.wielding!, value: m.value }] : []));
   // V4-137 : avec l'arme de pacte seulement (Lame assoiffée : 2, Lame dévorante : 3).
   const pactAttacksPerAction = uneSeuleAttaque ? 0 : Math.max(0, ...allModifiers.filter((m) => m.target === "attacks_per_action.pact" && m.value !== undefined && (m.op === "set" || m.op === "max")).map((m) => m.value!));
   // V4-195 (Lenteur) : la plus haute chance d'échec posée l'emporte, bornée à 100 %.
@@ -1549,6 +1596,11 @@ export function characterSheet(
   const concentrationAdvantage = drapeau("concentration_advantage");
   const planchersDuD20: Record<string, number> = {};
   for (const m of allModifiers) if (m.target.startsWith("d20_floor.") && (m.value ?? 0) > 1) planchersDuD20[m.target.slice("d20_floor.".length)] = Math.max(planchersDuD20[m.target.slice("d20_floor.".length)] ?? 0, Math.min(20, m.value!));
+  // V5-22 (Talent fiable) : au niveau 10 d'une compétence, le d20 de ses tests compte au moins 10.
+  if (pratique) {
+    for (const s of SKILLS) if (talentFiable(pratique.test(s))) planchersDuD20[`skill.${s}`] = D20_DU_TALENT_FIABLE;
+    for (const a of ABILITIES) if (talentFiable(pratique.fond(FOND_DE_LA_CARACTERISTIQUE[a]))) planchersDuD20[`check.${a}`] = Math.max(planchersDuD20[`check.${a}`] ?? 0, D20_DU_TALENT_FIABLE);
+  }
   const concentrationKept = defensesDe("concentration_kept.");
   const opportunityDisadvantage = drapeau("opportunity_attacks_against.disadvantage");
   const shortRestExhaustion = drapeau("short_rest.exhaustion");
@@ -1652,15 +1704,16 @@ export function characterSheet(
     ...equipment.filter(objetActif).map((e) => ({ key: `item:${e.key}`, label: e.label, spells: e.spells })),
   ];
   const sortRetenu = (s: FeatureSpell) => s.whileHolding !== undefined && !equipment.some((e) => e.fabriqueTenu === s.whileHolding);
+  const niveauPourLeSort = (f: object, s: FeatureSpell) => (s.classKey ? (build.classes.find((c) => c.key === s.classKey)?.level ?? 0) : (("source" in f && typeof f.source === "string" ? niveauDeLaTechnique(f.source) : null) ?? totalLevel));
   // V4-197 (Carte stellaire, esquisse A) : les sorts retenus tant que l'objet n'est pas en main, montrés grisés.
   const sortsATenir = sourcesDeSorts.flatMap((f) =>
     (f.spells ?? [])
-      .filter((s) => sortRetenu(s) && s.atLevel <= (s.classKey ? (build.classes.find((c) => c.key === s.classKey)?.level ?? 0) : totalLevel))
+      .filter((s) => sortRetenu(s) && s.atLevel <= niveauPourLeSort(f, s))
       .map((s) => ({ key: s.key, featureKey: f.key, label: f.label })),
   );
   const grantedSpells: GrantedSpell[] = sourcesDeSorts.flatMap((f) =>
     (f.spells ?? [])
-      .map((s) => ({ s, niveau: s.classKey ? (build.classes.find((c) => c.key === s.classKey)?.level ?? 0) : totalLevel }))
+      .map((s) => ({ s, niveau: niveauPourLeSort(f, s) }))
       .filter(({ s, niveau }) => s.atLevel <= niveau)
       // V4-197 (Carte stellaire) : un sort accordé tant qu'un objet est tenu tombe quand il est rangé, perdu ou lâché.
       .filter(({ s }) => !sortRetenu(s))
@@ -1682,9 +1735,10 @@ export function characterSheet(
   const resources = computeResources({ build, ruleset, features, equipment, abilities, proficiencyBonus, totalLevel, spellSaveDc: spellcasting?.saveDc, warnings });
 
   return {
+    ...(pratique ? { competences: fichesDesCompetences(ruleset.competences!, pratique) } : {}),
     ...(effetsArmureForce?.sansFormation && armureEquipee ? { armureSansFormation: { label: armureEquipee.label } } : {}),
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, ...(sortsATenir.length > 0 ? { sortsATenir } : {}), resources, warnings, encumbrance,
-    senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, retaliation, light, untargetable, immuneSpells,
+    senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(attaquesParCompetence.length > 0 ? { attaquesParCompetence } : {}), ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, retaliation, light, untargetable, immuneSpells,
     evasion, evasionAbilities, columns: colonnesAtteintes(build, ruleset), initiativeSwap, halfDamageOnSpellMiss, ...(tripSecondTarget ? { tripSecondTarget: true as const } : {}), ...(ignoredCover.length > 0 ? { ignoredCover } : {}),
     ...(opportuniteVitesseZero || opportuniteDemiDeplacement ? { opportunityHit: { speedZero: opportuniteVitesseZero, moveHalf: opportuniteDemiDeplacement } } : {}),
     ...(hover ? { hover: true as const } : {}), ...(levitationMaxM > 0 ? { levitationMaxM } : {}), ...(doubleTirageDeTable ? { doubleTirageDeTable: true as const } : {}), ...(evasionParLeDeplacement ? { evasionParLeDeplacement: true as const } : {}), ...(unseenByDarkvision ? { unseenByDarkvision: true as const } : {}), ...(Object.keys(teleportCompanions).length > 0 ? { teleportCompanions } : {}), ...(compagnon ? { compagnon } : {}), ...(bottesEnPlus.length > 0 ? { bottesEnPlus } : {}), ...(allongeASonTour > 0 ? { allongeASonTour } : {}), ...(allongeAMainsNues > 0 ? { allongeAMainsNues } : {}), ...(Object.keys(planchersDuD20).length > 0 ? { planchersDuD20 } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
@@ -1727,6 +1781,7 @@ function lancerGratuitResolu(fc: FreeCast, colonnes: Readonly<Record<string, num
 /** V4-197 — les colonnes atteintes de chaque classe du personnage, la première classe l'emportant (`DerivedSheet.columns`). */
 function colonnesAtteintes(build: CharacterBuild, ruleset: ResolvedRuleset): Record<string, number> {
   const out: Record<string, number> = {};
+  for (const k of build.featureKeys) for (const [c, v] of Object.entries(ruleset.features[k]?.columns ?? {})) out[c] = Math.max(out[c] ?? 0, v);
   for (const c of [...build.classes].reverse()) Object.assign(out, progressionAt(ruleset.classes[c.key]?.progression, c.level));
   return out;
 }
@@ -1759,6 +1814,8 @@ function progressionAt(progression: ResolvedClass["progression"], level: number)
  * l'activation (« 1d10 + votre niveau de Guerrier »).
  */
 export function grantingClassLevel(source: string, classes: readonly { key: string; level: number }[]): number {
+  const technique = niveauDeLaTechnique(source);
+  if (technique !== null) return technique;
   const total = classes.reduce((s, c) => s + c.level, 0);
   if (!source.startsWith("class:")) return total;
   const cle = source.slice("class:".length);
@@ -1783,8 +1840,8 @@ function computeResources(p: {
   for (const a of ABILITIES) base[`ability.${a}`] = p.abilities[a].mod;
   if (p.spellSaveDc !== undefined) base.spell_save_dc = p.spellSaveDc;
 
-  const sources: { key: string; classKey: string | null; resources: readonly RuleResource[] }[] = [
-    ...p.features.map((f) => ({ key: f.key, classKey: f.source.startsWith("class:") ? f.source.slice("class:".length) : null, resources: f.resources ?? [] })),
+  const sources: { key: string; classKey: string | null; technique?: number | null; columns?: Record<string, number>; resources: readonly RuleResource[] }[] = [
+    ...p.features.map((f) => ({ key: f.key, technique: niveauDeLaTechnique(f.source), ...(f.columns ? { columns: f.columns } : {}), classKey: f.source.startsWith("class:") ? f.source.slice("class:".length) : null, resources: f.resources ?? [] })),
     ...p.equipment
       .filter(objetActif)
       .map((e) => ({ key: e.key, classKey: null, resources: e.resources ?? [] })),
@@ -1793,8 +1850,9 @@ function computeResources(p: {
   const byKey = new Map<string, SheetResource>();
   for (const src of sources) {
     if (src.resources.length === 0) continue;
-    const classLevel = src.classKey ? grantingClassLevel(`class:${src.classKey}`, p.build.classes) : p.totalLevel;
+    const classLevel = src.technique ?? (src.classKey ? grantingClassLevel(`class:${src.classKey}`, p.build.classes) : p.totalLevel);
     const refs: Record<string, number> = { ...base, "class.level": classLevel };
+    if (src.technique) Object.assign(refs, { level: src.technique, proficiency: bonusDeMaitriseAuNiveau(src.technique) }, Object.fromEntries(Object.entries(src.columns ?? {}).map(([k, v]) => [`column.${k}`, v])));
     if (src.classKey) {
       for (const [k, v] of Object.entries(progressionAt(p.ruleset.classes[src.classKey]?.progression, classLevel))) refs[`column.${k}`] = v;
     }
