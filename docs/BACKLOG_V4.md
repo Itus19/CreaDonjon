@@ -355,7 +355,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-297](backlog-v4/14-la-simulation-eprouvee/297-deleguer-une-fonction.md) | ☑ | Opus | sans | Déléguer : confier une fonction à quelqu'un et recevoir ses comptes | V4-293, V4-296 |
 | [V4-298](backlog-v4/14-la-simulation-eprouvee/298-gouverner-tenir-une-charge-publique.md) | ☑ | Opus | sans | Gouverner : tenir une charge publique, du conseil de ville au trône | V4-293, V4-277, V4-262, V4-263 |
 | [V4-299](backlog-v4/14-la-simulation-eprouvee/299-le-volet-mes-charges-et-les-ecrans-de-gestion.md) | ☑ | Sonnet | sans | Le volet « Mes charges » et les écrans de gestion : biens, commerce, personnes, compagnie | V4-294 à 297 |
-| [V4-300](backlog-v4/14-la-simulation-eprouvee/300-l-ecran-de-gouvernement.md) | ☐ | Sonnet | sans | L'écran de gouvernement, le même de la maison au royaume | V4-298 ; V4-299 pour l'accès |
+| [V4-300](backlog-v4/14-la-simulation-eprouvee/300-l-ecran-de-gouvernement.md) | ☑ | Sonnet | sans | L'écran de gouvernement, le même de la maison au royaume | V4-298 ; V4-299 pour l'accès |
 | [V4-301](backlog-v4/14-la-simulation-eprouvee/301-les-pnj-gerent-comme-le-personnage.md) | ☑ | Opus | sans | Les PNJ gèrent comme le personnage : rivaux, concurrents, voisins | V4-293, V4-268 ; V4-262 |
 | [V4-325](backlog-v4/14-la-simulation-eprouvee/325-le-trone-se-voit-en-ville.md) | ☑ | Opus | sans | Le trône se voit en ville : qui règne, et un trouble qui se sent |
 | [V4-326](backlog-v4/14-la-simulation-eprouvee/326-chaque-foi-a-son-lieu.md) | ☑ | Opus | sans | Chaque foi a son lieu : temples, chapelles et cultes cachés |
@@ -444,10 +444,10 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-404](backlog-v4/17-le-butin-assemble/404-les-sources-de-butin-et-le-tirage.md) | ☑ | Opus | sans | Ce que portent les gens et ce que gardent les lieux est tiré pièce par pièce | — |
 | [V4-405](backlog-v4/17-le-butin-assemble/405-le-nom-de-l-objet.md) | ☑ | Opus | sans | Un objet se nomme tout seul, et s'accorde | — |
 | [V4-406](backlog-v4/17-le-butin-assemble/406-la-fiche-de-l-objet-assemble.md) | ☑ | Sonnet | sans | La carte de butin au sac, la fiche en strates sur la page | — |
-| [V4-407](backlog-v4/17-le-butin-assemble/407-jauger-reconnaitre-lire.md) | ☐ | Opus | sans | Jauger la facture, reconnaître une propriété, lire l'inscription | — |
+| [V4-407](backlog-v4/17-le-butin-assemble/407-jauger-reconnaitre-lire.md) | ☑ | Opus | sans | Jauger la facture, reconnaître une propriété, lire l'inscription | — |
 | [V4-408](backlog-v4/17-le-butin-assemble/408-fabriquer-et-commander-un-objet-assemble.md) | ☑ | Opus | sans | Fabriquer en choisissant la matière, et commander à un atelier | — |
-| [V4-409](backlog-v4/17-le-butin-assemble/409-le-marche-suit.md) | ☐ | Opus | sans | Les étals vendent ce que la ville sait faire, au prix de sa matière | — |
-| [V4-410](backlog-v4/17-le-butin-assemble/410-l-objet-gagne-une-histoire.md) | ☐ | Opus | sans | Un objet garde ses faits, prend un nom et peut s'éveiller | — |
+| [V4-409](backlog-v4/17-le-butin-assemble/409-le-marche-suit.md) | ☑ | Opus | sans | Les étals vendent ce que la ville sait faire, au prix de sa matière | — |
+| [V4-410](backlog-v4/17-le-butin-assemble/410-l-objet-gagne-une-histoire.md) | ☑ | Opus | sans | Un objet garde ses faits, prend un nom et peut s'éveiller | — |
 | [V4-411](backlog-v4/17-le-butin-assemble/411-artefacts-et-panoplies.md) | ☐ | Opus | sans | Les artefacts de l'histoire et leurs panoplies sont composés, plus copiés | — |
 | [V4-412](backlog-v4/17-le-butin-assemble/412-enchanter-sertir-defaire-etudier.md) | ☐ | Opus | sans | Enchanter, c'est lancer un sort qui reste | — |
 | [V4-430](backlog-v4/17-le-butin-assemble/430-les-gemmes-de-la-mine-au-chaton.md) | ☐ | Opus | sans | Les gemmes, de la mine au chaton | — |

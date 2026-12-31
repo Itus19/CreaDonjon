@@ -5,6 +5,7 @@ import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { ABILITIES, SKILLS, type Ability, type Skill } from "@/src/core/rules/abilities";
 import { competenceDeLArme, FOND_DE_LA_CARACTERISTIQUE, HEURES_D_UN_JET, pratiquer } from "@/src/core/rules/competences";
+import { pratiqueSousDons } from "@/src/core/rules/dons";
 import { accorder, niveauDe, sourceDuJet, type Octroi, type SourceDHeures } from "@/src/core/rules/pratique";
 import { UNARMED_ACTION_ID } from "@/src/core/rules/unarmedStrike";
 import { getEntityById } from "@/src/server/repos/entities";
@@ -42,7 +43,9 @@ async function jourDePratique(supabase: TypedClient, qui: Pick<CharacterActionCo
 export async function apprendre(supabase: TypedClient, qui: CharacterActionContext, geste: { key: string | null; heures: number; sources: readonly SourceDHeures[] }): Promise<boolean> {
   if (!qui.competences || !geste.key) return false;
   const [etat, jour] = await Promise.all([getOrInitializeRuntimeState(supabase, qui, { persist: true }), jourDePratique(supabase, qui)]);
-  const practice = pratiquer(qui.competences.catalogue, etat.state.practice, { ...geste, jour });
+  const { catalogue, dons } = qui.competences;
+  const c = catalogue.find((x) => x.key === geste.key);
+  const practice = pratiquer(catalogue, etat.state.practice, { ...geste, jour, ...(c ? { dons: pratiqueSousDons(dons, c) } : {}) });
   if (!practice) return false;
   // Le jet est déjà au journal : aucun événement de plus.
   await applyRuntimeStateChange(supabase, { entityId: qui.entityId, campaignId: qui.campaignId, patch: { practice }, note: "", actor: "system" });

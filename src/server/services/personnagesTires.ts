@@ -24,6 +24,8 @@ import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 import { listRuleEntriesForWorld, listRuleEntryBlocksByKeys } from "@/src/server/services/rules";
 import { assembleResolvedRuleset, readSpellMeta, resolveEquipmentData } from "@/src/server/services/resolvedRuleset";
 import { createCharacterFromWizard } from "@/src/server/services/characterCreator";
+import { cartesDeNaissance, creerPersonnageNe } from "@/src/server/services/personnagesNes";
+import { jeuDeNaissance } from "@/src/server/services/competencesDuRuleset";
 import { foiTiree, type FoiProposee } from "@/src/core/worldgen/foisDuMonde";
 import { listerLesFois } from "@/src/server/services/foiDuPersonnage";
 import type { Locale } from "@/src/i18n/request";
@@ -32,7 +34,8 @@ type TypedClient = SupabaseClient<Database>;
 
 /**
  * V3.2-206 — Les personnages tirés au sort de l'écran « Choisis ton
- * personnage » d'une partie solo : un par classe du ruleset du monde.
+ * personnage » d'une partie solo : un par classe du ruleset du monde, ou un
+ * par origine quand il n'a pas de classes (V5-52, `personnagesNes.ts`).
  *
  * Lecture : deux requêtes groupées (les fiches du monde, puis les blocs des
  * classes, espèces et historiques) et les fois du monde (V4-326), une fois par affichage de l'écran, et
@@ -50,7 +53,10 @@ export interface CartePersonnageTire {
   classeLabel: string;
   especeLabel: string | null;
   historiqueLabel: string | null;
-  caracteristiques: Record<Ability, number>;
+  /** `null` sans classe : la carte montre `sansClasse` à la place. */
+  caracteristiques: Record<Ability, number> | null;
+  /** V5-52 : dans des règles sans classes, `classKey` et `classeLabel` disent l'origine, et la carte montre ses compétences. */
+  sansClasse?: { age: number; competences: { key: string; name: string; level: number }[] };
   description: string;
   /** V4-326 : tirée parmi les fois du monde ; `null`, le personnage n'en dit aucune. */
   foi: string | null;
@@ -116,7 +122,7 @@ async function chargerCatalogue(
 }
 
 /** La foi ne passe pas par `tirerPersonnage` : elle ne vient pas des règles mais du monde, et sa propre graine ne change aucun tirage d'avant. */
-const foiDuTirage = (graine: number, p: PersonnageTire, fois: readonly FoiProposee[]) => foiTiree(graineDuTirage(graine, `${p.classKey}:foi`, p.compteur), fois);
+const foiDuTirage = (graine: number, p: Pick<PersonnageTire, "classKey" | "compteur">, fois: readonly FoiProposee[]) => foiTiree(graineDuTirage(graine, `${p.classKey}:foi`, p.compteur), fois);
 
 function carte(p: PersonnageTire, catalogue: CatalogueTirage, foi: string | null): CartePersonnageTire {
   const label = <T extends { key: string; label: string }>(liste: readonly T[], key: string | null) => (key ? (liste.find((x) => x.key === key)?.label ?? null) : null);
@@ -133,8 +139,19 @@ function carte(p: PersonnageTire, catalogue: CatalogueTirage, foi: string | null
   };
 }
 
+/** V5-52 — ce qu'il faut pour tirer une personne sans classe ; `null` quand le ruleset du monde a des classes. */
+async function reglesSansClasses(supabase: TypedClient, ctx: Contexte) {
+  const rulesetId = await getWorldDefaultRulesetId(supabase, ctx.worldId);
+  const jeu = rulesetId ? await jeuDeNaissance(supabase, rulesetId) : null;
+  if (!rulesetId || !jeu) return null;
+  const [graine, fois] = await Promise.all([graineDeLaPartie(supabase, ctx.campaignId), listerLesFois(supabase, ctx.worldId)]);
+  return { rulesetId, jeu, graine, fois };
+}
+
 /** Un personnage par classe, dans l'ordre alphabétique des classes, au compteur 0. */
 export async function listerPersonnagesTires(supabase: TypedClient, ctx: Contexte): Promise<CartePersonnageTire[]> {
+  const libre = await reglesSansClasses(supabase, ctx);
+  if (libre) return (await cartesDeNaissance(supabase, libre)).map((c) => ({ ...c, foi: foiDuTirage(libre.graine, c, libre.fois) }));
   const [{ catalogue }, graine, fois] = await Promise.all([chargerCatalogue(supabase, ctx), graineDeLaPartie(supabase, ctx.campaignId), listerLesFois(supabase, ctx.worldId)]);
   return [...catalogue.classes]
     .sort((a, b) => a.label.localeCompare(b.label, "fr"))
@@ -146,6 +163,11 @@ export async function listerPersonnagesTires(supabase: TypedClient, ctx: Context
 
 /** « Retirer au sort » : le personnage d'une classe à un autre compteur. `null` si la classe n'est pas au ruleset. */
 export async function retirerPersonnage(supabase: TypedClient, ctx: Contexte, classKey: string, compteur: number): Promise<CartePersonnageTire | null> {
+  const libre = await reglesSansClasses(supabase, ctx);
+  if (libre) {
+    const [c] = await cartesDeNaissance(supabase, libre, { origine: classKey, compteur });
+    return c ? { ...c, foi: foiDuTirage(libre.graine, c, libre.fois) } : null;
+  }
   const [{ catalogue }, graine, fois] = await Promise.all([chargerCatalogue(supabase, ctx), graineDeLaPartie(supabase, ctx.campaignId), listerLesFois(supabase, ctx.worldId)]);
   const p = tirerPersonnage(catalogue, graine, classKey, compteur);
   return p ? carte(p, catalogue, foiDuTirage(graine, p, fois)) : null;
@@ -162,6 +184,8 @@ export async function creerPersonnageTire(
   classKey: string,
   compteur: number
 ): Promise<{ ok: true; entityId: string } | { ok: false; reason: "inconnue" | "sans_ruleset" }> {
+  const libre = await reglesSansClasses(supabase, ctx);
+  if (libre) return creerPersonnageNe(supabase, ctx, libre, { origine: classKey, compteur, foi: foiDuTirage(libre.graine, { classKey, compteur }, libre.fois) });
   const rulesetId = await getWorldDefaultRulesetId(supabase, ctx.worldId);
   if (!rulesetId) return { ok: false, reason: "sans_ruleset" };
   const [{ catalogue, blocs, sorts }, graine, fois] = await Promise.all([chargerCatalogue(supabase, ctx), graineDeLaPartie(supabase, ctx.campaignId), listerLesFois(supabase, ctx.worldId)]);

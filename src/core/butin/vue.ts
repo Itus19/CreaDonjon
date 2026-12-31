@@ -48,6 +48,8 @@ export interface VueDObjet {
   magie: LigneDeMagie[];
   /** Il reste quelque chose à reconnaître : la rareté et la capacité employée sont un minimum. */
   inconnu: boolean;
+  /** V4-407 : il porte une inscription qu'on n'a pas lue ; son nom et sa provenance sont dedans. */
+  inscription: boolean;
   /** `null` : ordinaire. */
   rarete: Rarete | null;
   liens: number;
@@ -56,8 +58,12 @@ export interface VueDObjet {
   employee: number;
   valeurCp: number | null;
   poidsLb: number | null;
-  /** D'où il vient ; absent tant qu'on ne l'a pas reconnu. */
+  /** D'où il vient ; absent tant qu'on n'a pas lu son inscription. */
   origine: { ville: string | null; annee: number | null } | null;
+  /** V4-410 : ses hauts faits, du plus ancien au plus récent ; seulement ceux qu'on a vécus ou lus. */
+  histoire: { annee: number; genre: string; de: string | null }[];
+  /** Sa page dans le wiki. */
+  page: string | null;
 }
 
 export interface DonneesDeLaBase {
@@ -127,6 +133,7 @@ export function vueDeLObjet(item: InventoryItem, base: DonneesDeLaBase, tables: 
     ],
     // Le MJ reçoit la recette entière : rien ne lui reste à reconnaître.
     inconnu: item.identified === false && !aReconnaitre(made),
+    inscription: made.read === false,
     rarete: rareteDe(made, tables),
     liens: liensDe(made, tables),
     lie: item.attuned === true,
@@ -135,6 +142,8 @@ export function vueDeLObjet(item: InventoryItem, base: DonneesDeLaBase, tables: 
     valeurCp: base.prixCp === null ? null : valeurDe(item, base.prixCp, tables),
     poidsLb: base.poidsLb === null ? null : base.poidsLb * facteurDePoids(item, tables),
     origine: lireLOrigine(made.origin),
+    histoire: (made.deeds ?? []).map((d) => ({ annee: d.year, genre: d.kind, de: d.ref ?? null })),
+    page: made.page ?? null,
   };
 }
 

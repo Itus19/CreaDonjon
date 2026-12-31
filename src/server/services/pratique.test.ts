@@ -38,7 +38,7 @@ const JEU: CatalogueDeCompetences = [
   { key: "t-poing", name: "Poings", family: "mains", roles: ["unarmed"] },
 ];
 const sansClasses = (plus: Partial<CharacterActionContext> = {}) =>
-  ({ entityId: "pj", campaignId: "c", worldId: "monde", jourDeJeu: 3, competences: { catalogue: JEU, lecteur: lecteurDeCompetences(JEU, {}) }, ...plus }) as CharacterActionContext;
+  ({ entityId: "pj", campaignId: "c", worldId: "monde", jourDeJeu: 3, competences: { catalogue: JEU, lecteur: lecteurDeCompetences(JEU, {}), dons: [] }, ...plus }) as CharacterActionContext;
 const attaque = (total: number, ac: number, action_id = "arme") => ({ intent: { kind: "weapon_attack", action_id }, attack: { total }, ac });
 
 beforeEach(() => {
@@ -76,6 +76,12 @@ describe("un jet du solo apprend", () => {
     delete avec.competences;
     await apprendreDuTour(supabase, avec, attaque(13, 12));
     expect(ecritures).toEqual([]);
+  });
+  it("une tare de naissance pèse sur ce qu'un jet apprend", async () => {
+    const lente = sansClasses();
+    lente.competences!.dons = [{ don: { key: "t-lent", name: "Lent", kind: "flaw", cost: 3, learning: [{ factor: 0.5 }] } }];
+    await apprendreDuTour(supabase, lente, attaque(20, 12));
+    expect(etat.practice?.hours["t-hache"]).toBe(0.5);
   });
   it("à la table, la journée est celle du calendrier du monde", async () => {
     const table = sansClasses();

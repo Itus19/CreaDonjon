@@ -67,6 +67,8 @@ export const importRulesetEntriesSchema = z.object({
 });
 export type ImportRulesetEntriesInput = z.infer<typeof importRulesetEntriesSchema>;
 
+const zCleHeritee = z.string().min(1).max(120).regex(/^[a-z0-9_-]+$/, "La clé ne doit contenir que des minuscules, chiffres, tirets ou underscores.");
+
 /**
  * Import "notre format" → nouveau ruleset personnel (V2-J4) — meme forme
  * `entries` que `importRulesetEntriesSchema` (c'est le vrai miroir de
@@ -78,7 +80,11 @@ export type ImportRulesetEntriesInput = z.infer<typeof importRulesetEntriesSchem
 export const createRulesetFromImportSchema = z.object({
   name: z.string().trim().min(1, "Le nom est requis.").max(120, "120 caractères maximum."),
   baseSystem: z.string().trim().min(1, "Le système de base est requis."),
-  entries: z.array(zImportEntry).min(1).max(200),
+  entries: z.array(zImportEntry).min(1).max(400),
+  // V5-23 : ce que le jeu de règles retire de sa base (les classes, pour un jeu
+  // qui n'en a pas), et les retouches d'un bloc hérité (les dons d'une espèce).
+  retire: z.array(zCleHeritee).max(400).optional(),
+  patches: z.array(z.object({ entry_key: zCleHeritee, block_type: z.enum(BLOCK_TYPES), patch: z.record(z.string(), z.unknown()) }).strict()).max(400).optional(),
 });
 export type CreateRulesetFromImportInput = z.infer<typeof createRulesetFromImportSchema>;
 

@@ -137,6 +137,13 @@ describe("loadPiecesDuLieu", () => {
     expect(JSON.stringify(r)).not.toContain("Cache");
   });
 
+  it("V5-13 : dit l'étage de chaque pièce connue, d'après le bâtiment", async () => {
+    base.pieces = [bloc("players", ["Cuisine", "Chambre", "Cave"])];
+    base.scene = { ...base.scene, batiment: { locationId: "cerf", w: 18, d: 14, street: "south" } };
+    const r = await loadPiecesDuLieu(supabase, { campaignId: "c", userId: "u", lieu: "cerf" });
+    expect(r.ok && r.lieu.pieces.map((p) => [p.nom, p.etage])).toEqual([["Cuisine", 0], ["Chambre", 1], ["Cave", -1]]);
+  });
+
   it("un lieu inconnu ne dit même pas son nom", async () => {
     expect(await loadPiecesDuLieu(supabase, { campaignId: "c", userId: "u", lieu: "page-b2" })).toEqual({ ok: false, reason: "inconnu" });
   });

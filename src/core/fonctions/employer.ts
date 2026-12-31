@@ -31,6 +31,9 @@ const PESE = {
   conditions: { hard: -12, usual: 0, kind: 6 } as Readonly<Record<string, number>>,
   impayee: -35, amitie: 5, refusee: -6,
 };
+/** Ce qu'une saison ainsi réglée fait à l'attachement d'une personne : l'annonce (V4-300) et le compte sortent d'ici. */
+export const ceQuePeseLaSaison = (f: Pick<Fonction, "genre" | "decisions">, e: Pick<Employe, "demande">, p: { payee: boolean; amitie: number }): number =>
+  (p.payee ? (PESE.gages[cranDe(f, "wages")] ?? 0) : PESE.impayee) + (PESE.conditions[cranDe(f, "conditions")] ?? 0) + (p.amitie / 100) * PESE.amitie + (e.demande ? PESE.refusee : 0);
 /** Un arrêt de travail coûte trois dixièmes de la saison ; il faut être deux à réclamer, et au moins la moitié. */
 const PART_DE_L_ARRET = 0.3;
 /** Qui part en volant prend un sixième de ses gages d'une saison : une caisse, des outils. */
@@ -141,7 +144,7 @@ export function saisonDesGens(
     if (rang >= p.places) return part("no_room");
     const amitie = (e.id === undefined ? undefined : p.amities.get(e.id)) ?? 0;
     const mal = !p.payee || gages === "low";
-    const pese = (p.payee ? (PESE.gages[gages] ?? 0) : PESE.impayee) + (PESE.conditions[conditions] ?? 0) + (amitie / 100) * PESE.amitie + (e.demande ? PESE.refusee : 0);
+    const pese = ceQuePeseLaSaison(p.f, e, { payee: p.payee, amitie });
     const loyaute = borner(e.loyaute + pese);
     const malPayee = mal ? e.malPayee + 1 : 0;
     const grief: CauseDeDepart = !p.payee ? "unpaid" : gages === "low" ? "low_wages" : conditions === "hard" ? "hard_conditions" : "better_place";

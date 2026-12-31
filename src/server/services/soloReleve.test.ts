@@ -9,6 +9,7 @@ const etat = { echecs: 3, scene: null as SceneState | null, blocs: [{ id: "b1", 
 const faits: string[] = [];
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/src/server/services/hautsFaitsDObjet", () => ({ hautsFaitsDuDefunt: async () => undefined }));
 vi.mock("@/src/server/services/soloFin", () => ({ personnageDuJoueur: async () => ({ entityId: "pj", worldId: "w", mortDefinitive: false, sourceWorldId: null }) }));
 vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: async () => ({ death_saves: { success: 0, fail: etat.echecs } }) }));
 vi.mock("@/src/server/repos/sceneStates", () => ({

@@ -50,12 +50,13 @@ import { CARTE_PROCHE_MAX, type LieuDeLaCarte } from "../worldgen/reveal";
 import { zDecouverteDifferee, DECOUVERTES_MAX, type DecouverteDifferee } from "../worldgen/pickpocket";
 import { zStoredRedThread, type StoredRedThread } from "../intrigues/redThread";
 import { zScenePositions, type ScenePositions } from "./scenePositions";
+import { zBatimentDeLaScene, type BatimentDeLaScene } from "../worldgen/ville/placesNotees";
 import { zRueDeLaScene, zTronconsParcourus, type RueDeLaScene } from "../worldgen/ville/marcheEnVille";
 import { zPasDansLaContree, type PasDansLaContree } from "../worldgen/contree/pas";
 import { zVoyage, type Voyage } from "../voyage/etat";
 import {
-  CONNAISSEURS_CONNUS_MAX, ESTIMATIONS_SUIVIES_MAX, VENTES_SUIVIES_MAX, zConnaisseurConnu, zEstimationTentee, zMarchandage, zVentesRecentes,
-  type ConnaisseurConnu, type EstimationTentee, type Marchandage, type VentesRecentes,
+  CONNAISSEURS_CONNUS_MAX, ETALS_SUIVIS_MAX, ESTIMATIONS_SUIVIES_MAX, VENTES_SUIVIES_MAX, zConnaisseurConnu, zEstimationTentee, zEtalEntame, zMarchandage, zVentesRecentes,
+  type ConnaisseurConnu, type EstimationTentee, type EtalEntame, type Marchandage, type VentesRecentes,
   CONTACTS_CONNUS_MAX, zContactDuMilieu, zRechercheDuMarcheNoir, type ContactDuMilieu, type RechercheDuMarcheNoir,
 } from "../economie/memoire";
 import { zIntimeEnScene, type IntimeEnScene } from "../psyche/avances";
@@ -277,6 +278,8 @@ export interface SceneState {
   /** V4-102 : les connaisseurs rencontrés, et les objets du sac dont le personnage a cherché la valeur. Facultatifs, sans changer `__v`. */
   connaisseurs?: ConnaisseurConnu[];
   estimations?: EstimationTentee[];
+  /** V4-409 : ce que le personnage a déjà pris à un étal ce mois-ci. Facultatif, sans changer `__v`. */
+  etals?: EtalEntame[];
   /** V4-88 : les gens du milieu que le personnage a trouvés, et sa dernière recherche du marché noir. Facultatifs, sans changer `__v`. */
   contactsDuMilieu?: ContactDuMilieu[];
   marcheNoirCherche?: RechercheDuMarcheNoir;
@@ -667,6 +670,8 @@ export interface SceneState {
   street?: RueDeLaScene;
   /** V3.2-163 — les tronçons parcourus, par ville : l'onglet Ville les montre. */
   streetsWalked?: Record<string, string[]>;
+  /** V5-13 — l'enveloppe du bâtiment du lieu où l'on est, figée à l'arrivée : ses pièces y tiennent. Absente (monde d'avant, lieu hors d'une ville) : elles se tirent sans bâtiment. */
+  batiment?: BatimentDeLaScene;
   /** V5-11 — les pas faits hors des routes de la carte, par pays : la carte de la contrée montre ce qui les borde. */
   contreeWalked?: PasDansLaContree;
   /** V3.2-225 (ADR 0139) — le voyage en cours, quand le personnage est sur la route. */
@@ -840,6 +845,7 @@ export const zSceneState = z.object({
   piedsAlteres: z.array(zPiedPris).max(PIEDS_SUIVIS_MAX).optional(),
   fossiles: z.array(zFossilesConnus).max(FOSSILES_SUIVIS_MAX).optional(),
   connaisseurs: z.array(zConnaisseurConnu).max(CONNAISSEURS_CONNUS_MAX).optional(),
+  etals: z.array(zEtalEntame).max(ETALS_SUIVIS_MAX).optional(),
   estimations: z.array(zEstimationTentee).max(ESTIMATIONS_SUIVIES_MAX).optional(),
   contactsDuMilieu: z.array(zContactDuMilieu).max(CONTACTS_CONNUS_MAX).optional(),
   marcheNoirCherche: zRechercheDuMarcheNoir.optional(),
@@ -1100,6 +1106,7 @@ export const zSceneState = z.object({
   positions: zScenePositions.optional(),
   street: zRueDeLaScene.optional(),
   streetsWalked: zTronconsParcourus.optional(),
+  batiment: zBatimentDeLaScene.optional(),
   contreeWalked: zPasDansLaContree.optional(),
   voyage: zVoyage.optional(),
   /**

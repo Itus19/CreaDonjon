@@ -2,6 +2,7 @@ import { z } from "zod";
 import donnees from "../../../data/srd/maledictions-2024.json";
 import { CLES_D_ALTERATION, type CleDAlteration } from "../nature/clesDAlteration";
 import { zObjetFait, type ObjetFait } from "../butin/recette";
+import { inscriptionNonLue } from "../butin/savoir";
 import type { InventoryBlockData, InventoryItem } from "../schemas/blocks/inventory";
 
 /**
@@ -68,24 +69,35 @@ export function cleMagique(item: InventoryItem): string | null {
 /** V4-404 : un objet assemblé a-t-il une propriété ou un défaut qu'on n'a pas reconnu ? */
 export const aReconnaitre = (made: ObjetFait | undefined): boolean => [...(made?.props ?? []), ...(made?.flaws ?? [])].some((p) => !p.known);
 
-/** Ce qu'on voit d'un objet assemblé : sa matière, sa facture, ce qu'on y a reconnu. Ni le reste, ni son nom, ni d'où il vient, ni sa graine (elle le referait). */
+/** V4-407 : la ligne cache-t-elle quelque chose ? Une propriété, une identité, ou une inscription qu'on n'a pas lue. */
+export const cacheQuelqueChose = (item: Pick<InventoryItem, "identified" | "made">): boolean => estNonIdentifie(item) || inscriptionNonLue(item.made);
+
+/**
+ * Ce qu'on voit d'un objet assemblé : sa matière, sa facture, ce qu'on y a reconnu, et son inscription une fois lue. Ni le
+ * reste, ni sa graine (elle le referait).
+ */
 function recetteVue(made: ObjetFait): ObjetFait {
-  const { material, craft, traits } = made;
+  const { material, craft, traits, name, origin, maker, deeds, named, page, since } = made;
+  // V4-410 : ce qu'on a vécu avec lui se sait sans rien lire.
+  const vecus = made.read ? [] : (deeds ?? []).filter((d) => d.lived);
+  const vecu = { ...(named ? { named, ...(name ? { name } : {}) } : {}), ...(vecus.length > 0 ? { deeds: vecus } : {}), ...(page ? { page } : {}), ...(since !== undefined ? { since } : {}) };
+  const inscription = made.read ? { ...(name ? { name } : {}), ...(origin ? { origin } : {}), ...(maker ? { maker } : {}), ...(deeds ? { deeds } : {}), read: true } : inscriptionNonLue(made) ? { read: false } : {};
   const [props, flaws] = [made.props?.filter((p) => p.known) ?? [], made.flaws?.filter((p) => p.known) ?? []];
-  return { material, craft, ...(traits ? { traits } : {}), ...(props.length > 0 ? { props } : {}), ...(flaws.length > 0 ? { flaws } : {}), seed: 0 };
+  return { material, craft, ...(traits ? { traits } : {}), ...(props.length > 0 ? { props } : {}), ...(flaws.length > 0 ? { flaws } : {}), ...vecu, ...inscription, seed: 0 };
 }
 
-/** La recette entière, tout reconnu. */
+/** La recette entière, tout reconnu et tout lu. */
 export const recetteConnue = (made: ObjetFait): ObjetFait => ({
   ...made,
   ...(made.props ? { props: made.props.map((p) => ({ ...p, known: true as const })) } : {}),
   ...(made.flaws ? { flaws: made.flaws.map((p) => ({ ...p, known: true as const })) } : {}),
+  read: true,
 });
 
 /** La ligne telle que la voit qui la porte : sans fiche magique, sans sort, sans clé quand l'objet n'a pas de base. */
 export function ligneVueParLeJoueur(item: InventoryItem, natures: ReadonlyMap<string, NatureDeLObjet>): InventoryItem {
-  if (!estNonIdentifie(item)) return item;
-  if (item.made && aReconnaitre(item.made)) return ligneVueParLeJoueur({ ...item, made: recetteVue(item.made) }, natures);
+  if (!estNonIdentifie(item)) return inscriptionNonLue(item.made) ? ({ ...item, made: recetteVue(item.made!) } as InventoryItem) : item;
+  if (item.made && (aReconnaitre(item.made) || inscriptionNonLue(item.made))) return ligneVueParLeJoueur({ ...item, made: recetteVue(item.made) }, natures);
   const { magic, spell, ...reste } = item;
   void spell;
   if (magic) return reste;
@@ -100,7 +112,7 @@ export function ligneVueParLeJoueur(item: InventoryItem, natures: ReadonlyMap<st
 }
 
 export function inventaireVuParLeJoueur(data: InventoryBlockData, natures: ReadonlyMap<string, NatureDeLObjet>): InventoryBlockData {
-  if (!data.items.some(estNonIdentifie)) return data;
+  if (!data.items.some(cacheQuelqueChose)) return data;
   return { ...data, items: data.items.map((i) => ligneVueParLeJoueur(i, natures)) };
 }
 
@@ -165,7 +177,7 @@ export function reunirLeSecret(ligne: InventoryItem, secret: SecretDObjet): Inve
  * Le reste de la ligne (équipé, quantité, notes) vient du navigateur. Une ligne retirée reste retirée.
  */
 export function remettreLesSecrets(avant: InventoryBlockData, apres: InventoryBlockData): InventoryBlockData {
-  const secrets = new Map(avant.items.filter(estNonIdentifie).map((i) => [i.id, i]));
+  const secrets = new Map(avant.items.filter(cacheQuelqueChose).map((i) => [i.id, i]));
   if (secrets.size === 0) return apres;
   return {
     ...apres,
@@ -188,7 +200,7 @@ export function remettreLesSecrets(avant: InventoryBlockData, apres: InventoryBl
         ...(vraie.spell ? { spell: vraie.spell } : {}),
         ...(vraie.made ? { made: vraie.made } : {}),
         ...(vraie.curse_known ? { curse_known: true as const } : {}),
-        identified: false,
+        ...(vraie.identified !== undefined ? { identified: vraie.identified } : {}),
       } as InventoryItem;
     }),
   };
@@ -196,10 +208,11 @@ export function remettreLesSecrets(avant: InventoryBlockData, apres: InventoryBl
 
 /**
  * Une joueuse écrit son sac : une ligne inconnue le reste (seul le moteur la révèle), et on ne s'y lie ni ne
- * l'enfile par l'écriture du sac entier (le geste « Équiper » la révèle d'abord : `revelerPourSEnServir`).
+ * l'enfile par l'écriture du sac entier (le geste « Équiper » la révèle d'abord : `revelerPourSEnServir`). V4-407 : un
+ * objet assemblé, lui, se porte sans qu'on le connaisse ; ses effets jouent, et finissent par se montrer.
  */
 export function gardeLesInconnus(avant: InventoryBlockData, apres: InventoryBlockData): InventoryBlockData {
-  const inconnues = new Map(avant.items.filter(estNonIdentifie).map((i) => [i.id, i]));
+  const inconnues = new Map(avant.items.filter((i) => estNonIdentifie(i) && !aReconnaitre(i.made)).map((i) => [i.id, i]));
   if (inconnues.size === 0) return apres;
   return {
     ...apres,
@@ -218,10 +231,13 @@ function cleDe(r: InventoryItem["magic"]): string {
   return r ? JSON.stringify(r) : "";
 }
 
-/** La ligne porte-t-elle la vraie identité (référence, fiche magique, sort) de l'objet ? */
+/**
+ * La ligne porte-t-elle la vraie identité (référence, fiche magique, sort) de l'objet ? Un objet assemblé se reconnaît à sa
+ * graine : elle ne part jamais au navigateur tant qu'il cache quelque chose (`recetteVue`), qui la rend est le moteur.
+ */
 function memeIdentite(vraie: InventoryItem, ligne: InventoryItem): boolean {
   const ref = (i: InventoryItem) => ("ref" in i ? cleDe(i.ref) : `label:${i.label}`);
-  return ref(vraie) === ref(ligne) && cleDe(vraie.magic) === cleDe(ligne.magic) && cleDe(vraie.spell) === cleDe(ligne.spell) && JSON.stringify(vraie.made) === JSON.stringify(ligne.made);
+  return ref(vraie) === ref(ligne) && cleDe(vraie.magic) === cleDe(ligne.magic) && cleDe(vraie.spell) === cleDe(ligne.spell) && vraie.made?.seed === ligne.made?.seed;
 }
 
 /** Une ligne déguisée en potion (ce que voit la personne qui joue) : on peut la goûter. */

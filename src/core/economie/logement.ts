@@ -81,7 +81,7 @@ export type GenreDeToit = (typeof TOITS)[number];
 
 /** Le palier de vie qu'on mène dans un quartier (§10.2) : le loyer s'y mesure. */
 export const PALIER_DU_QUARTIER: Readonly<Record<WardKind, PalierDeVie>> = {
-  slum: "pauvre", gate: "pauvre", farm: "pauvre", countryside: "pauvre", craftsmen: "modeste", military: "modeste", market: "modeste", temple: "modeste", park: "modeste",
+  slum: "pauvre", gate: "pauvre", farm: "pauvre", countryside: "pauvre", village: "modeste", craftsmen: "modeste", military: "modeste", market: "modeste", temple: "modeste", park: "modeste",
   merchant: "confortable", administration: "confortable", patriciate: "riche", castle: "riche",
 };
 export const JOURS_DU_LOYER = 30;

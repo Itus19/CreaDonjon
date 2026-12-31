@@ -2,6 +2,7 @@
 // sous licence GPL-3.0 : `towngenerator/building/Patch.hx`. Voir NOTICE.md.
 import type { Pt } from "./point";
 import type { Polygon } from "./polygon";
+import type { MarquesDuQuartier } from "./programme";
 import type { Ward } from "./quartiers";
 import type { Region } from "./voronoi";
 
@@ -11,6 +12,8 @@ export class Patch {
   ward: Ward | null = null;
   withinWalls = false;
   withinCity = false;
+  /** V5-13 : ce qui distingue ce quartier (un métier, un peuple, une foi, une friche). */
+  marques: MarquesDuQuartier = {};
 
   constructor(vertices: Pt[]) {
     this.shape = vertices;

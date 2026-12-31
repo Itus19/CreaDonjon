@@ -42,7 +42,7 @@ interface VilleRecue {
 }
 interface LieuRecu {
   nom: string;
-  pieces: { nom: string; ici: boolean }[];
+  pieces: { nom: string; ici: boolean; etage?: number }[];
 }
 type Lu = { kind: "ok"; corps: unknown } | { kind: "vide"; message: string | null } | { kind: "erreur" };
 

@@ -494,7 +494,8 @@ export default function PlayableCharacterSheet({
     cle;
   const activations = activationsDeLaFiche({ remote, entityId, campaignId, estMj: isWorldAdmin, niveauTotal: totalLevel, nomDuSort, apresActivation: reloadRemote, busy });
   const xpCurrent = runtimeState?.xp ?? 0;
-  const canLevelUp = hasReachedNextLevel(totalLevel, xpCurrent);
+  // V5-52 : sans classe, rien ne monte de niveau ; les compétences progressent par la pratique.
+  const canLevelUp = character.classes.length > 0 && hasReachedNextLevel(totalLevel, xpCurrent);
   const resume = resumerCompetences(
     SORTED_SKILLS.map((skill) => ({ nom: SKILL_LABELS_FR[skill], mod: sheet.skills[skill].mod, proficiency: sheet.skills[skill].proficiency }))
   );

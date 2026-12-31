@@ -7,6 +7,8 @@ import { avecLaLoiDesDrogues, zPolitiquesDuLieu, type PolitiqueDuLieu } from "..
 import { zPolitiquePresente } from "../../worldgen/politiqueEnVille";
 import { zDiplomatiePresente } from "../../worldgen/diplomatieEnVille";
 import { zTrone } from "../../worldgen/succession";
+import { zSiteDeVille } from "../../worldgen/ville/site";
+import { zPlacesNotees } from "../../worldgen/ville/placesNotees";
 import { z } from "zod";
 import { FACONS_DE_NAITRE } from "../../worldgen/longevite";
 import { zFaitsDeParente, zParenteEcrite } from "../../worldgen/parente";
@@ -194,6 +196,10 @@ export const zSettlementBlockData = z.object({
   climate: zSettlementClimate.optional(),
   /** V3.2-130 : les traits de la ville sur la carte. Facultatif, donc sans changement de version. */
   townFeatures: zSettlementTownFeatures.optional(),
+  /** V5-13 : ce que la carte dit de son site (la mer, le fleuve, les voies). Absent : un monde d'avant, dont le plan ne change pas. */
+  site: zSiteDeVille.optional(),
+  /** V5-13 (ADR 0222, point 5) : la place de chaque lieu qui a une page, notée une fois, quand on y entre dans la ville. */
+  places: zPlacesNotees.optional(),
   /** V4-40 : ce que donnent son sol et ses bois. Absent d'une ville écrite à la main ou importée avant : rien n'en dépend alors. */
   resources: zRessources.optional(),
   /**

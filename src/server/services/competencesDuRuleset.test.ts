@@ -5,7 +5,7 @@ import type { Database } from "@/src/types/database";
 /** V5-20 — les compétences d'un ruleset sans classes, lues sur ses fiches. */
 vi.mock("server-only", () => ({}));
 
-let surcharges: { entry_key: string; action: string; payload: unknown }[] = [];
+let surcharges: { entry_key: string; action: string; payload: unknown; block_type?: string }[] = [];
 let lectures = 0;
 let lisible = true;
 let classes: string[] = [];
@@ -14,10 +14,10 @@ vi.mock("@/src/server/repos/rules", () => ({ listOverridesForRulesets: async () 
 vi.mock("@/src/server/services/rules", () => ({
   walkRulesetChain: async () => (lisible ? [{ rulesetId: "perso", isOfficialBase: officiel }] : []),
   resolveEntryBlocksInRulesetBatch: async (_s: unknown, _r: string, cles: string[]) =>
-    new Map(cles.filter((k) => k !== "retiree").map((k) => [k, { name: k.toUpperCase(), blocksByType: new Map([["skill", k === "cassee" ? { family: 3 } : { family: "corps" }]]) }])),
+    new Map(cles.filter((k) => k !== "retiree").map((k) => [k, { name: k.toUpperCase(), blocksByType: new Map<string, unknown>(k === "t-elfe" ? [["species_traits", { traits: [], gifts: ["t-don"] }]] : [["skill", k === "cassee" ? { family: 3 } : { family: "corps" }]]) }])),
 }));
 
-const { competencesDuRuleset, oublierLesCompetences } = await import("./competencesDuRuleset");
+const { competencesDuRuleset, jeuDeNaissance, oublierLesCompetences } = await import("./competencesDuRuleset");
 const { oublierLesJeuxSansClasses } = await import("./jeuSansClasses");
 const toutOublier = () => (oublierLesCompetences(), oublierLesJeuxSansClasses());
 const supabase = {} as SupabaseClient<Database>;
@@ -59,6 +59,10 @@ describe("les compétences d'un ruleset", () => {
     await competencesDuRuleset(supabase, "perso");
     lisible = false;
     expect(await competencesDuRuleset(supabase, "perso")).toBeNull();
+  });
+  it("les dons qu'il donne à une espèce du SRD se lisent sur sa fiche retouchée", async () => {
+    surcharges.push({ entry_key: "t-elfe", action: "patch_block", payload: { gifts: ["t-don"] }, block_type: "species_traits" });
+    expect((await jeuDeNaissance(supabase, "perso"))?.donsDesEspeces).toEqual({ "t-elfe": ["t-don"] });
   });
   it("une fiche mal formée est écartée et signalée, sans perdre les autres", async () => {
     const erreurs = vi.spyOn(console, "error").mockImplementation(() => undefined);

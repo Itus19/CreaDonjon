@@ -60,7 +60,7 @@ function artisansDe(s: SourceDeButin): Provenance {
 const pointsDuNiveau = (niveau: number): number => Math.max(1, Math.round(niveau * 0.75));
 
 /** Toutes les façons de régler une propriété ou un défaut. */
-function reglagesPossibles(settings: Propriete["settings"]): Reglages[] {
+export function reglagesPossibles(settings: Propriete["settings"]): Reglages[] {
   return Object.entries(settings ?? {}).reduce<Reglages[]>((faits, [nom, options]) => faits.flatMap((f) => options.map((o) => ({ ...f, [nom]: o.value }))), [{}]);
 }
 
@@ -130,7 +130,7 @@ export function tirerUnObjet(source: SourceDeButin, graine: number, tables: Tabl
   const brut: ObjetFait = { material: matiere.key, craft, ...(traits.length > 0 ? { traits } : {}), seed: graine >>> 0 };
   const fait = enchanteur === null ? brut : enchanter(brut, base, source, enchanteur, de("enchantements"), tables);
   const nom = nomPropre(fait, p.langue, tables);
-  const made: ObjetFait = { ...fait, ...(source.origine && fait.props ? { origin: source.origine } : {}), ...(nom ? { name: nom } : {}) };
+  const made: ObjetFait = { ...fait, ...(source.origine && fait.props ? { origin: source.origine } : {}), ...(nom ? { name: nom } : {}), ...(source.connu && fait.props ? { read: true } : {}) };
   return { base, made, valeurCp: valeurDe({ id: "tirage", qty: 1, ref: { kind: "rule", key: base.key }, made }, base.prixCp, tables) };
 }
 

@@ -5,7 +5,8 @@ import type { Locale } from "@/src/i18n/request";
 import { zInventoryBlockData, type InventoryBlockData, type InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { zItemPropertiesBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { nomAssemble } from "@/src/i18n/butinFr";
-import { aReconnaitre, cleMagique, estNonIdentifie, identifier, inventaireVuParLeJoueur, gardeLesInconnus, lireSecret, maledictionReveleePar, potionInconnueVue, remettreLesSecrets, reunirLeSecret, separerLeSecret, type MoyenDIdentifier, type NatureDeLObjet } from "@/src/core/rules/identification";
+import { appliquerLeSavoir } from "@/src/core/butin/savoir";
+import { aReconnaitre, cacheQuelqueChose, cleMagique, estNonIdentifie, identifier, inventaireVuParLeJoueur, gardeLesInconnus, lireSecret, maledictionReveleePar, potionInconnueVue, remettreLesSecrets, reunirLeSecret, separerLeSecret, type MoyenDIdentifier, type NatureDeLObjet } from "@/src/core/rules/identification";
 import { deleteItemSecrets, listItemSecrets, revealInventoryItem, upsertItemSecret } from "@/src/server/repos/inventoryItemSecrets";
 import { zInventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { apresUnReposLong, declencherLaMalediction, faitDeMalediction, liensALiberer, maledictionDeLaLigne, poserUneMalediction, refusDOter, refusDeRompreLeLien, refusDeSeSeparer, type MaledictionPosee } from "@/src/core/rules/maledictions";
@@ -73,7 +74,7 @@ export async function voitLesSecretsDuSac(supabase: TypedClient, p: { worldId: s
  * lecture) ; pour les autres, déguisé (une ligne d'avant le rangement à part). Aucune lecture sans objet inconnu.
  */
 export async function sacPourLeNavigateur(supabase: TypedClient, p: { worldId: string; entityId: string; userId: string; data: InventoryBlockData; toujoursDeguise?: boolean }): Promise<InventoryBlockData> {
-  if (!p.data.items.some(estNonIdentifie)) return p.data;
+  if (!p.data.items.some(cacheQuelqueChose)) return p.data;
   if (!p.toujoursDeguise && (await voitLesSecretsDuSac(supabase, p))) return avecLesSecretsDuSac(supabase, p.entityId, p.data);
   return inventaireVuParLeJoueur(p.data, await naturesDuSac(supabase, p.worldId, p.data));
 }
@@ -91,7 +92,7 @@ async function avecLesSecretsDuSac(supabase: TypedClient, entityId: string, data
 /** Les données d'un bloc `inventory` telles qu'elles partent au navigateur ; une donnée illisible passe telle quelle. */
 export async function inventaireVisible(supabase: TypedClient, p: { worldId: string; entityId: string; userId: string; data: Json; toujoursDeguise?: boolean }): Promise<Json> {
   const lu = zInventoryBlockData.safeParse(p.data);
-  if (!lu.success || !lu.data.items.some(estNonIdentifie)) return p.data;
+  if (!lu.success || !lu.data.items.some(cacheQuelqueChose)) return p.data;
   return (await sacPourLeNavigateur(supabase, { ...p, data: lu.data })) as unknown as Json;
 }
 
@@ -102,9 +103,16 @@ export async function inventaireVisible(supabase: TypedClient, p: { worldId: str
  */
 export async function avantEcritureDuSac(supabase: TypedClient, p: { worldId: string; entityId: string; userId: string; avant: InventoryBlockData; apres: InventoryBlockData }): Promise<InventoryBlockData> {
   let apres = p.apres;
-  const touche = p.avant.items.some(estNonIdentifie) || apres.items.some(estNonIdentifie);
+  const touche = p.avant.items.some(cacheQuelqueChose) || apres.items.some(estNonIdentifie);
   if (touche && (await voitLesSecretsDuSac(supabase, p))) apres = await rangerLesSecrets(supabase, { worldId: p.worldId, entityId: p.entityId, avant: p.avant, apres });
-  else if (p.avant.items.some(estNonIdentifie)) apres = gardeLesInconnus(p.avant, remettreLesSecrets(p.avant, apres));
+  else if (p.avant.items.some(cacheQuelqueChose)) apres = gardeLesInconnus(p.avant, remettreLesSecrets(p.avant, apres));
+  // V4-407 : le savoir du sac se déduit de ce qu'il savait et de ce qui y est reconnu ; celui que le navigateur renvoie ne compte pas.
+  if (p.avant.lore || apres.lore) {
+    const { lore, ...reste } = apres;
+    void lore;
+    apres = { ...reste, ...(p.avant.lore ? { lore: p.avant.lore } : {}) };
+  }
+  apres = appliquerLeSavoir(apres);
   const lache = p.avant.items.filter((a) => {
     const b = apres.items.find((x) => x.id === a.id);
     return (a.attuned === true && b?.attuned !== true) || (a.equipped === true && b?.equipped !== true);

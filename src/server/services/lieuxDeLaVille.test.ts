@@ -15,6 +15,8 @@ const base = {
   aretes: [] as { source_entity_id: string; target_entity_id: string }[],
   vus: new Map<string, string>(),
   lecturesDesDecouvertes: 0,
+  ecritures: 0,
+  refuse: false,
 };
 const bloc = (entity_id: string, block_type: string, data: unknown) => ({ entity_id, block_type, data, visibility_level: "public", visibility_scope_id: null, created_by: "u", display_order: 0 });
 vi.mock("server-only", () => ({}));
@@ -38,7 +40,15 @@ vi.mock("@/src/server/services/entities", () => ({
 }));
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => base.admin }));
 vi.mock("@/src/server/services/discoveries", () => ({ listDiscoveredEntityIds: async () => new Set(), discoverEntity: async () => undefined }));
-vi.mock("@/src/server/services/blocks", () => ({ filtrerBlocsVisibles: (b: unknown[]) => b }));
+vi.mock("@/src/server/services/blocks", () => ({
+  filtrerBlocsVisibles: (b: unknown[]) => b,
+  updateBlockContent: async (_s: unknown, p: { data: unknown }) => {
+    base.ecritures++;
+    if (base.refuse) return { ok: false, reason: "conflict" };
+    base.blocs.find((b) => b.block_type === "settlement")!.data = p.data;
+    return { ok: true };
+  },
+}));
 vi.mock("@/src/server/services/visibility", () => ({ buildViewerForWorld: async () => ({ kind: "user", userId: "u" }) }));
 vi.mock("@/src/server/services/narrationScene", () => ({ applyRoomAfterNarration: vi.fn(), moveSceneAfterNarration: vi.fn() }));
 vi.mock("@/src/server/services/turnContext", () => ({
@@ -53,7 +63,7 @@ const dire = (scene: SceneState, text: string) => lireLeDeplacementDuTour(supaba
 const noms = () => base.entites.filter((e) => e.id !== "ville").map((e) => e.name).sort();
 
 beforeEach(() => {
-  Object.assign(base, { settlement: deLaCarte, admin: true, aretes: [], vus: new Map(), lecturesDesDecouvertes: 0 });
+  Object.assign(base, { settlement: deLaCarte, admin: true, aretes: [], vus: new Map(), lecturesDesDecouvertes: 0, ecritures: 0, refuse: false });
   base.entites = [{ id: "ville", name: "Ostral", entity_kind: "location", created_at: "2026-01-01" }];
   base.blocs = [bloc("ville", "settlement", deLaCarte)];
 });
@@ -107,5 +117,46 @@ describe("les lieux d'une ville née de la carte", () => {
     base.lecturesDesDecouvertes = 0;
     expect((await dire(dansLaRue, `je vais à l'${auberges[0]!.name}`))?.lu).toMatchObject({ kind: "lieu", id: auberges[0]!.id });
     expect(base.lecturesDesDecouvertes).toBe(0);
+  });
+});
+
+/** V5-13 — une page fixe sa place, et la scène emporte le bâtiment où l'on entre. */
+describe("la place des lieux d'une ville qui a son site", () => {
+  const avecSite: SettlementBlockData = { ...deLaCarte, site: { roads: [90, 200] } };
+  const places = () => (base.blocs.find((b) => b.block_type === "settlement")!.data as SettlementBlockData).places;
+  const entrer = async () => {
+    await arriver({ ...emptyScene("ville") });
+    const auberge = base.entites.find((e) => e.name.startsWith("Auberge") || e.name.includes("uberge"))!;
+    return { auberge, scene: await marcherEnVille(supabase, { scene: emptyScene(auberge.id), avant: "ville", edges: [...base.aretes], worldId: "monde", userId: "u" }) };
+  };
+  beforeEach(() => {
+    base.blocs = [bloc("ville", "settlement", avecSite)];
+  });
+
+  it("dans la rue, rien ne s'écrit ; au premier lieu, chacun a sa place, une fois pour toutes", async () => {
+    await arriver(emptyScene("ville"));
+    expect(base.ecritures).toBe(0);
+    const { auberge, scene } = await entrer();
+    expect(base.ecritures).toBe(1);
+    expect(Object.keys(places()!).length).toBe(base.aretes.length);
+    const { w, d, street } = places()![auberge.id]!;
+    expect(scene.batiment).toEqual({ locationId: auberge.id, w, d, street });
+    await marcherEnVille(supabase, { scene: emptyScene(auberge.id), avant: "ville", edges: [...base.aretes], worldId: "monde", userId: "u" });
+    expect(base.ecritures).toBe(1);
+  });
+
+  it("une écriture refusée n'arrête personne ; ressortir oublie le bâtiment", async () => {
+    base.refuse = true;
+    const { auberge, scene } = await entrer();
+    expect(scene.batiment?.locationId).toBe(auberge.id);
+    expect(places()).toBeUndefined();
+    const dehors = await marcherEnVille(supabase, { scene: { ...scene, locationId: "ville" }, avant: auberge.id, edges: [...base.aretes], worldId: "monde", userId: "u" });
+    expect(dehors.batiment).toBeUndefined();
+  });
+
+  it("sans site, ni place notée ni bâtiment", async () => {
+    base.blocs = [bloc("ville", "settlement", deLaCarte)];
+    expect((await entrer()).scene.batiment).toBeUndefined();
+    expect(base.ecritures).toBe(0);
   });
 });
