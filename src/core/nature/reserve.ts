@@ -4,7 +4,6 @@ import type { CalendarConfig } from "../calendar/types";
 import { reliefDe } from "../economie/familles";
 import { climateOf, DEFAULT_WORLD_CLIMATE, type Climate, type WorldClimateDefault } from "../weather/climate";
 import { scenePhase } from "../weather/sceneWeather";
-import { seasonOf } from "../weather/season";
 import { weatherAt } from "../weather/weather";
 import type { Biome } from "../worldgen/biomes";
 import { GAME_SEED_NONE, seedForGame } from "../worldgen/gameSeed";
@@ -16,7 +15,8 @@ import { pertesDe } from "../worldgen/history/sim/recoltes";
 import { deriveSeed } from "../worldgen/seed";
 import type { WorldSite } from "../worldgen/world";
 import type { NatureDeRuine } from "../worldgen/milieu";
-import { ABUNDANCE, NATURE_RELIEFS, RESERVE_FAMILIES, type Period, type ReserveFamily } from "./catalogue";
+import { ABUNDANCE, NATURE_RELIEFS, RESERVE_FAMILIES, type ReserveFamily } from "./catalogue";
+import { periodeDe, type PeriodeDuLieu } from "./periode";
 import { PRELEVEMENTS_SUIVIS_MAX, PRESSION_MAX, type PrelevementGarde } from "./memoire";
 
 /**
@@ -37,7 +37,7 @@ import { PRELEVEMENTS_SUIVIS_MAX, PRESSION_MAX, type PrelevementGarde } from "./
 export const NIVEAUX_DE_RESERVE = ["rien", "rare", "ordinaire", "abondant", "foisonnant"] as const;
 export type NiveauDeReserve = (typeof NIVEAUX_DE_RESERVE)[number];
 
-type ReliefDeNature = (typeof NATURE_RELIEFS)[number];
+export type ReliefDeNature = (typeof NATURE_RELIEFS)[number];
 
 /** Le pays autour d'un site, tel que la nature le voit. */
 export interface Contree {
@@ -163,23 +163,7 @@ function baseDe(c: Contree, f: ReserveFamily): number {
 
 // ——— La saison ———
 
-/** Un climat est tropical quand son mois le plus froid reste au-dessus de 18 °C (Köppen)… */
-const TROPICAL_MOIS_FROID_C = 18;
-/** … et qu'il y pleut : un désert chaud n'a pas de saison des pluies. */
-const TROPICAL_HUMIDITE_MIN = 20;
-
-export type PeriodeDuLieu = Exclude<Period, "all_year">;
-
-/** La période d'une date dans un climat, au vocabulaire du catalogue ; `null` sans date réglée. */
-export function periodeDe(climat: Climate, phase: number | null): PeriodeDuLieu | null {
-  if (phase === null) return null;
-  if (climat.meanTempC - climat.seasonalAmplitudeC >= TROPICAL_MOIS_FROID_C && climat.humidity >= TROPICAL_HUMIDITE_MIN) {
-    // Comme `weatherAt` : la pluie culmine à la phase 0,5.
-    const p = phase - Math.floor(phase);
-    return p >= 0.25 && p < 0.75 ? "wet" : "dry";
-  }
-  return seasonOf(phase);
-}
+export { periodeDe, type PeriodeDuLieu } from "./periode";
 
 /** Ce que chaque période laisse de la base. */
 const SAISON: Record<ReserveFamily, Record<PeriodeDuLieu, number>> = {

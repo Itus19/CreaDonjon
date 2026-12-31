@@ -102,6 +102,7 @@ const KnownPricesView = dynamic(() => import("@/components/blocks/KnownPricesVie
 const RoomsBlockEditor = dynamic(() => import("./RoomsBlockEditor"));
 const TrapsBlockEditor = dynamic(() => import("./TrapsBlockEditor"));
 const WorldMagicBlockEditor = dynamic(() => import("./WorldMagicBlockEditor"));
+const DungeonBlockEditor = dynamic(() => import("./DungeonBlockEditor"));
 const LanguageBlock = dynamic(() => import("@/components/blocks/LanguageView").then((m) => m.LanguageBlock));
 const PlaceFindsBlock = dynamic(() => import("@/components/blocks/NatureViews").then((m) => m.PlaceFindsBlock));
 const SpeciesBlock = dynamic(() => import("@/components/blocks/NatureViews").then((m) => m.SpeciesBlock));
@@ -131,6 +132,7 @@ import type { KnownPricesBlockData } from "@/src/core/schemas/blocks/knownPrices
 import type { PlaceFindsBlockData, SpeciesBlockData } from "@/src/core/schemas/blocks/nature";
 import type { RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
 import type { TrapsBlockData } from "@/src/core/schemas/blocks/traps";
+import type { DungeonBlockData } from "@/src/core/schemas/blocks/dungeon";
 import type { WorldMagicBlockData } from "@/src/core/schemas/blocks/worldMagic";
 import type { MusicBlockData } from "@/src/core/schemas/blocks/music";
 import type { StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
@@ -197,6 +199,7 @@ export const BLOCK_TYPE_LABELS: Record<string, string> = {
   world_pages: "Pages du monde",
   world_season: "Saison du monde",
   traps: "Pièges",
+  dungeon: "Donjon",
   place_traits: "Particularités du lieu",
   world_magic: "Magie du lieu",
   wrongs: "Torts",
@@ -431,6 +434,8 @@ export function BlockDataEditor({
       return <RegimeBlockEditor data={block.data as RegimeBlockData} onChange={(d) => onChange(d)} />;
     case "rooms":
       return <RoomsBlockEditor data={block.data as RoomsBlockData} onChange={(d) => onChange(d)} />;
+    case "dungeon":
+      return <DungeonBlockEditor data={block.data as DungeonBlockData} onChange={(d) => onChange(d)} />;
     case "traps":
       // V4-96 (esquisse C) : les gestes passent par la route des pièges ; la donnée écrite revient par onBlockRefreshed.
       return (

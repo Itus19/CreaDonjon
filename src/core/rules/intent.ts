@@ -65,6 +65,8 @@ export interface IntentVerb {
    * laquelle reste a choisir dans le catalogue).
    */
   actionId?: string;
+  /** V4-359 : une tournure qui recouvre ce verbe sans être ce geste (« tire le levier » n'est pas un tir) ; elle ne dit rien d'autre. */
+  neutral?: true;
 }
 
 export interface IntentCatalog {
@@ -208,7 +210,7 @@ function firstVerbOutsideHypothesis(text: string, catalog: IntentCatalog, verbLi
 
   let searchFrom = 0;
   while (searchFrom < text.length) {
-    const hit = firstMatch(text.slice(searchFrom), verbs);
+    const hit = firstMatch(text.slice(searchFrom), verbs, (v) => !v.neutral);
     if (!hit) return null;
     const start = searchFrom + hit.start;
     if (!isUnderHypothesis(text, markerStarts, start)) return { ...hit, start };

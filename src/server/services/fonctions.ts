@@ -7,6 +7,7 @@ import { compteDeSaison, graineDeSaison, type CompteDeSaison, type Talent } from
 import { declinSansPersonne } from "@/src/core/fonctions/deleguer";
 import { FONCTIONS, OBJETS, type Fonction, type FonctionTenue } from "@/src/core/fonctions/fonction";
 import { faitDeFonction, idDeFonction, PORTEES, prendre, rangDeSaison, rattraper, rendre } from "@/src/core/fonctions/registre";
+import { troupeauxDIci } from "@/src/core/fonctions/elever";
 import { placesPourTravailler } from "@/src/core/fonctions/posseder";
 import { villeDesFonctions } from "@/src/core/fonctions/ville";
 import { QUARTIERS } from "@/src/core/economie/logement";
@@ -24,6 +25,7 @@ import { saisonsDUnBien } from "@/src/server/services/biens";
 import { marcheDeLaScene, saisonsDUnCommerce } from "@/src/server/services/commerceDuPersonnage";
 import { parSonDelegue, type SaisonsVecues } from "@/src/server/services/delegation";
 import { amitiesDesGens, saisonsDUneEquipe } from "@/src/server/services/emploi";
+import { paysDeLaScene, saisonsDUnTroupeau } from "@/src/server/services/troupeauDuPersonnage";
 import { poserLesTenues, tenuesAccordees } from "@/src/server/services/registreDesBiens";
 import { appartenanceDuPersonnage } from "@/src/server/services/devoirs";
 import { bouger, lireLaBourse } from "@/src/server/services/maisonDuPersonnage";
@@ -65,7 +67,8 @@ export async function vivreDeSesFonctions(supabase: TypedClient, p: Qui & { scen
   // V4-294 : la maison où il loge, ou celle qui l'attend, est un bien comme un autre.
   const chezLui = ici !== null && ((logis?.toit === "own" && logis.cityId === ici.cityId) || (logis?.biens?.some((b) => b.cityId === ici.cityId) ?? false));
   if (!ici || scene.activeCombatId || (!chezLui && !(scene.fonctions?.[pc] ?? []).some((t) => t.fonction.cityId === ici.cityId))) return rien;
-  const quand = saisonDeLaSimulation(scene.time.day, await getCalendar(supabase, p.worldId));
+  const calendrier = await getCalendar(supabase, p.worldId);
+  const quand = saisonDeLaSimulation(scene.time.day, calendrier);
   if (!quand) return rien;
   const saison = rangDeSaison(quand);
   const tenues = tenuesAccordees(scene, pc, saison);
@@ -86,6 +89,9 @@ export async function vivreDeSesFonctions(supabase: TypedClient, p: Qui & { scen
   const commerce = tenues.find((t) => t.commerce && !t.usurpee && t.fonction.cityId === ici.cityId);
   const sesGens = commerce && places > 0 ? tenues.find((t) => t.employes && !t.usurpee && t.fonction.cityId === ici.cityId) : undefined;
   const marche = commerce && places > 0 && commerce.aCompter < saison ? await marcheDeLaScene(supabase, p.worldId, scene) : null;
+  // V4-385 : ses bêtes, et le pays où elles paissent.
+  const betes = troupeauxDIci(tenues, ici.cityId);
+  const pays = betes.some((t) => t.aCompter < saison) ? await paysDeLaScene(supabase, p.worldId, scene, calendrier) : null;
   // V4-297 : ce qu'il a confié tourne sans lui, et la personne rend ses comptes.
   const pourTous = { ville: ici.ville, vies: scene.vies, amities };
   const compter = (t: FonctionTenue, vivre: (jusqua: number, gere: Talent | undefined) => SaisonsVecues): FonctionTenue[] => {
@@ -107,6 +113,11 @@ export async function vivreDeSesFonctions(supabase: TypedClient, p: Qui & { scen
     if (t.usurpee) return [{ ...t, aCompter: Math.max(t.aCompter, saison) }];
     if (t === commerce) return tenu;
     if (t === sesGens) return gensDuCommerce ? [gensDuCommerce] : [];
+    if (pays && betes.includes(t)) {
+      const reste = compter(t, (jusqua, gere) => saisonsDUnTroupeau(t, { saison: jusqua, bourseCp: bourse, ville: ici.ville, v: ville, desNotres, tenues, pays, ...(gere ? { gere } : {}) }));
+      if (reste.length === 0) partis.push(t);
+      return reste;
+    }
     if (t.fonction.genre === "owner") {
       const reste = compter(t, (jusqua, gere) => saisonsDUnBien(t, { saison: jusqua, bourseCp: bourse, ville: ici.ville, v: ville, desNotres, ...(gere ? { gere } : {}) }));
       if (reste.length === 0) partis.push(t);

@@ -2273,6 +2273,26 @@
     "echecPnjRevenus": "NPCs back from the dead: error — {message}"
   },
   "solo": {
+    "donjon": {
+      "ici": "here",
+      "aller": "Where to go",
+      "illisible": "An inscription, in a language the character cannot read: {langue}.",
+      "marques": "The marks on the wall, bottom to top: {liste}.",
+      "rangee": {
+        "roue": "Wheel {n}",
+        "figure": "The figures",
+        "elements": "What can be touched"
+      },
+      "sansCle": "The bag holds no key to this lock.",
+      "champ": {
+        "password": "The word to say",
+        "offering": "What to lay down, as named in the bag",
+        "weight_plate": "How many lead weights"
+      },
+      "essayer": "Write this attempt",
+      "indices": "What the character knows",
+      "autrement": "Get past another way"
+    },
     "vies": {
       "titre": "What happened to them",
       "mjTitre": "Life threads (GM)",
@@ -2749,7 +2769,7 @@
     },
     "biens": {
       "titre": "What you own",
-      "gestes": { "acheter": "Buy", "vendre": "Sell", "louer": "Rent out", "reprendre": "Take back", "monter": "Raise the rent", "baisser": "Lower the rent", "usuel": "Usual rent", "soigner": "Better upkeep", "negliger": "Stop upkeep", "forgive": "Forgive the debt", "seize": "Seize the furniture", "evict": "Evict" }
+      "gestes": { "acheter": "Buy", "vendre": "Sell", "louer": "Rent out", "reprendre": "Take back", "monter": "Raise the rent", "baisser": "Lower the rent", "usuel": "Usual rent", "soigner": "Better upkeep", "negliger": "Stop upkeep", "forgive": "Forgive the debt", "seize": "Seize the furniture", "evict": "Evict", "agrandir": "Add animals", "mesure": "Follow the pasture", "petits": "Keep the young", "ceder": "Sell the young", "berger": "Hire a shepherd" }
     },
     "confies": {
       "titre": "What you entrust",
@@ -4404,6 +4424,32 @@
     "enAttente": "Waiting for the saving throw…"
   },
   "fiche": {
+    "donjon": {
+      "aide": "GM only. An empty field lets the history of the place decide. Rooms are written in the “Rooms” block.",
+      "profondeur": "Number of levels",
+      "fond": "What the last one keeps",
+      "auto": "History decides",
+      "niveau": "Level {n}",
+      "reponses": "Accepted answers: {liste}",
+      "retirer": "Remove",
+      "duNiveau": "Level",
+      "question": "What is carved on the door",
+      "lesReponses": "The answers that open it, separated by commas",
+      "dejaPris": "This level already has its puzzle.",
+      "poser": "Place",
+      "annuler": "Cancel",
+      "ajouter": "Add a puzzle",
+      "fonds": {
+        "buried_ruler": "The grave of a fallen power",
+        "flooded_vein": "A flooded vein",
+        "unearthed_thing": "What should have stayed buried",
+        "plague_pit": "The plague pit",
+        "garrison_pay": "The garrison's pay",
+        "sealed_shrine": "A sealed shrine",
+        "town_cistern": "The great cistern of the town",
+        "power_lair": "The lair of a power"
+      }
+    },
     "tirageAuChoix": {"titre": "Two rolls: {table}", "note": "Nothing applies before the choice. The same window is open for the GM and the player.", "garder": "Keep", "rien": "Nothing", "erreur": "The roll could not be kept.", "dejaGarde": "One of the two rolls is already kept."},
     "armeDAptitude": {"enPlus": "{nom} (Bonus Action)", "enPlusDetail": "After an attack with the blade this turn", "portee": "Thrown {normale}/{longue} m", "botte": "Mastery: {botte}", "proprietes": {"finesse": "Finesse", "light": "Light", "thrown": "Thrown", "reach": "Reach"}, "bottes": {"vex": "Vex", "nick": "Nick", "sap": "Sap", "slow": "Slow", "topple": "Topple", "push": "Push", "graze": "Graze", "cleave": "Cleave"}},
     "regime": {
@@ -6548,6 +6594,61 @@
       "erreur": "This setting couldn't be saved."
     },
     "histoire": {
+      "donjons": {
+        "titre": "Dungeons",
+        "detail": "Set each thing separately",
+        "aujourdhui": "As today",
+        "aujourdhuiAide": "A tomb, a mine or a ruin has a single level, and its danger follows the character.",
+        "classiques": "Classic",
+        "classiquesAide": "One place in two goes down, three levels at most. A puzzle now and then, and what you cleared fills again within a year.",
+        "sans_pitie": "Deep and merciless",
+        "sans_pitieAide": "Every place goes as deep as its history calls for. Danger no longer follows the character, every level has its puzzle, and a season is enough to fill it again.",
+        "sur_mesure": "Custom",
+        "sur_mesureAide": "Each setting is chosen separately, below.",
+        "profondeur": {
+          "titre": "How deep",
+          "plats": "One level",
+          "platsAide": "You go in, you come out: nobody goes down.",
+          "ordinaires": "Three at most",
+          "ordinairesAide": "The history of the place decides, never beyond three levels.",
+          "profonds": "What history calls for",
+          "profondsAide": "A mine dug for three centuries has six levels; a camp still has one."
+        },
+        "lieuxProfonds": {
+          "titre": "How many go down",
+          "rares": "One in four",
+          "raresAide": "Most places keep a single level.",
+          "ordinaires": "One in two",
+          "ordinairesAide": "You cannot tell beforehand whether a place goes down.",
+          "nombreux": "All",
+          "nombreuxAide": "Any place with a long enough history has several levels."
+        },
+        "letalite": {
+          "titre": "Danger",
+          "mesuree": "Fits the character",
+          "mesureeAide": "What lives there is within reach, and gets harsher as you go down.",
+          "monde": "The place's own",
+          "mondeAide": "Danger is what it is: the signs at the entrance say so, and some places kill whoever enters too early."
+        },
+        "enigmes": {
+          "titre": "Puzzles",
+          "aucune": "None",
+          "aucuneAide": "A closed door can be forced, picked or bypassed.",
+          "quelques": "Some",
+          "quelquesAide": "One level in three has a mechanism, whose answer lies in the history of the world.",
+          "nombreuses": "One per level",
+          "nombreusesAide": "Each level has its own; you can always force, bypass or use magic."
+        },
+        "repeuplement": {
+          "titre": "A cleared place",
+          "jamais": "Stays empty",
+          "jamaisAide": "What the character killed does not come back, and nothing takes its place.",
+          "lent": "Fills again in a year",
+          "lentAide": "Something else settles in with time, if the region has any.",
+          "vif": "Fills again in a season",
+          "vifAide": "Three months are enough, if the region has any."
+        }
+      },
       "titre": "The world's history",
       "aideDepart": "What history simulates. The more it simulates, the longer it takes to compute; everything can be changed during play.",
       "aideEnCours": "Takes effect from the next year: the past is never rewritten.",

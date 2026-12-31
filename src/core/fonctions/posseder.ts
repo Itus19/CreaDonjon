@@ -1,6 +1,7 @@
 import { gageDuJour } from "../economie/services";
 import { QUARTIERS_A_LOUER } from "../economie/seLoger";
 import type { Logis } from "../economie/logement";
+import { valeurDuTroupeau } from "../economie/troupeau";
 import { enfantsAppeles, UN_SEUL_HERITIER, type Pretendant, type RegleDHeritage } from "../family/heritage";
 import type { LienDHeritage } from "../rules/heritage";
 import { normaliser } from "../nature/lexique";
@@ -70,7 +71,8 @@ export function biensEnVente(v: VilleDesFonctions, cityId: string, quartiers: re
 }
 
 /** Ce qu'il en tire en le vendant : ce qu'il doit dessus part d'abord. */
-export const prixDeRevente = (t: FonctionTenue, v: VilleDesFonctions, part = REVENTE): number => Math.max(0, Math.round((prixDuBien(t.fonction, v) * part) / 100) * 100 - t.duCp);
+export const prixDeRevente = (t: FonctionTenue, v: VilleDesFonctions, part = REVENTE): number =>
+  t.troupeau ? Math.max(0, Math.round(valeurDuTroupeau(t.troupeau) * part) - t.duCp) : Math.max(0, Math.round((prixDuBien(t.fonction, v) * part) / 100) * 100 - t.duCp);
 
 // ——— Qui loue ——————————————————————————————————————————————————————————————————
 
@@ -119,7 +121,7 @@ export function marcher(t: FonctionTenue, m: Marche): { tenue: FonctionTenue; re
 export const PERTES = ["seized", "confiscated", "enclosed", "burnt"] as const;
 export type Perte = (typeof PERTES)[number];
 /** Un an sans rien payer, et l'on saisit ; deux ans vide, et l'on s'y installe. */
-const SAISONS_AVANT_LA_SAISIE = SAISONS_PAR_AN;
+export const SAISONS_AVANT_LA_SAISIE = SAISONS_PAR_AN;
 const SAISONS_AVANT_L_OCCUPATION = 2 * SAISONS_PAR_AN;
 /** Par saison : sous une garnison pour qui n'est pas d'ici, ou quand les murs ne sont plus à vendre ; et une petite terre sous l'enclosure. */
 const CONFISQUE = 0.1;

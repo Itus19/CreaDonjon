@@ -1,4 +1,5 @@
 import type { BienEnVente, GesteDeBien, Locataire, Marche, Perte } from "@/src/core/fonctions/posseder";
+import type { GesteDeTroupeau } from "@/src/core/fonctions/elever";
 import type { CauseDImpaye, Fonction, FonctionTenue } from "@/src/core/fonctions/fonction";
 import type { Exigence } from "@/src/core/fonctions/ville";
 import { formatCpFr } from "./fr";
@@ -90,7 +91,7 @@ export type CleDeGesteDeBien = GesteDeBien | "acheter";
 export interface LigneDeBien {
   ville?: string;
   texte: string;
-  gestes: { cle: CleDeGesteDeBien; phrase: string }[];
+  gestes: { cle: CleDeGesteDeBien | GesteDeTroupeau; phrase: string }[];
 }
 
 const lieuDit = (f: Pick<Fonction, "objet" | "quartier">) => (deMurs(f.objet) ? `, ${quartierFr(f.quartier).replace(/^(?:le|les) /, "")}` : "");

@@ -21,6 +21,7 @@
     "verifier:azgaar": "tsx scripts/azgaar/verifier.ts",
     "apercu:azgaar": "tsx scripts/apercu-azgaar.ts",
     "apercu:histoire": "tsx scripts/apercu-histoire.ts",
+    "apercu:contree": "tsx scripts/apercu-contree.ts",
     "apercu:partie": "node scripts/apercu-partie.mjs",
     "apercu:coherence": "tsx scripts/apercu-coherence.ts",
     "plume:banc": "tsx scripts/plume-banc.ts",

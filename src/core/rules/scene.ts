@@ -29,7 +29,7 @@ import { zMaisonDuPersonnage, type MaisonDuPersonnage } from "./maisonDuPersonna
 import { zCoutumesDuPersonnage, type CoutumesDuPersonnage } from "./coutumesEtat";
 import { zDevoirs, type Devoirs } from "./devoirsEtat";
 import { zFonctionsTenues, type FonctionTenue } from "../fonctions/fonction";
-import { zDonjons, type Donjons } from "./donjonsEtat";
+import { zDonjons, zNiveauCourant, type Donjons, type NiveauCourant } from "./donjonsEtat";
 import { zEtudes, type Etudes } from "./etudesEtat";
 import { rangerLesVies, zViesSuivies, type ViesSuivies } from "../worldgen/filDeVieEtat";
 import { zLanguesDuPersonnage, type LanguesDuPersonnage } from "./languesEtat";
@@ -50,6 +50,7 @@ import { zDecouverteDifferee, DECOUVERTES_MAX, type DecouverteDifferee } from ".
 import { zStoredRedThread, type StoredRedThread } from "../intrigues/redThread";
 import { zScenePositions, type ScenePositions } from "./scenePositions";
 import { zRueDeLaScene, zTronconsParcourus, type RueDeLaScene } from "../worldgen/ville/marcheEnVille";
+import { zPasDansLaContree, type PasDansLaContree } from "../worldgen/contree/pas";
 import { zVoyage, type Voyage } from "../voyage/etat";
 import {
   CONNAISSEURS_CONNUS_MAX, ESTIMATIONS_SUIVIES_MAX, VENTES_SUIVIES_MAX, zConnaisseurConnu, zEstimationTentee, zMarchandage, zVentesRecentes,
@@ -621,6 +622,8 @@ export interface SceneState {
   vies?: ViesSuivies;
   /** V4-356 (`specs/histoire-du-monde.md` §32.2) : ce qu'on a changé dans chaque niveau des lieux d'aventure ; le niveau, lui, se retire. */
   donjons?: Donjons;
+  /** V4-359 : le niveau de lieu d'aventure où l'on se tient ; jamais envoyé tel quel au client. */
+  niveau?: NiveauCourant;
   langues?: Record<string, LanguesDuPersonnage>;
   bruits?: Bruits;
   /** V4-335 (`specs/societes.md` §5.8) : par personnage, ce qu'il doit, ce qu'on lui doit, et les villes où l'on sait qu'il ne rend pas. */
@@ -661,6 +664,8 @@ export interface SceneState {
   street?: RueDeLaScene;
   /** V3.2-163 — les tronçons parcourus, par ville : l'onglet Ville les montre. */
   streetsWalked?: Record<string, string[]>;
+  /** V5-11 — les pas faits hors des routes de la carte, par pays : la carte de la contrée montre ce qui les borde. */
+  contreeWalked?: PasDansLaContree;
   /** V3.2-225 (ADR 0139) — le voyage en cours, quand le personnage est sur la route. */
   voyage?: Voyage;
   /**
@@ -1071,6 +1076,7 @@ export const zSceneState = z.object({
   vies: zViesSuivies.optional(),
   /** V4-356 : les écarts des niveaux visités des lieux d'aventure. */
   donjons: zDonjons.optional(),
+  niveau: zNiveauCourant.optional(),
   /** V4-375 : les langues de chaque personnage, l'interprète loué, et les villes dont on lui a dit la langue. */
   langues: z.record(z.string(), zLanguesDuPersonnage).optional(),
   /** V4-348 : les bruits lancés dans la partie, avec leur auteur et leur vérité ; jamais envoyé au client. */
@@ -1090,6 +1096,7 @@ export const zSceneState = z.object({
   positions: zScenePositions.optional(),
   street: zRueDeLaScene.optional(),
   streetsWalked: zTronconsParcourus.optional(),
+  contreeWalked: zPasDansLaContree.optional(),
   voyage: zVoyage.optional(),
   /**
    * V4-237 (specs/intrigues.md §15.3) — Quelqu'un est venu au personnage pour

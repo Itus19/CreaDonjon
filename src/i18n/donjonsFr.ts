@@ -211,3 +211,42 @@ export function piecesDuNiveau(n: Niveau, vivant: CeQueLeJourMontre | null = nul
 /** « Le premier niveau », « le deuxième niveau ». */
 const RANGS = ["premier", "deuxième", "troisième", "quatrième", "cinquième", "sixième"] as const;
 export const nomDuNiveau = (rang: number): string => `Le ${RANGS[rang - 1] ?? `${rang}e`} niveau`;
+
+/** V4-359 : ce que le jeu dit d'un pas, d'une porte, d'une fouille et d'une prise dans un niveau. */
+export const EN_JEU_FR = {
+  arrivee: (rang: number, piece: string) => `Le personnage est dans ${minuscule(nomDuNiveau(rang))} de ce lieu : ${piece}.`,
+  passe: (piece: string, vue: string | null) => `Le personnage passe dans : ${piece}.${vue ? ` ${vue}` : ""}`,
+  descend: (rang: number) => `Le personnage descend : ${minuscule(nomDuNiveau(rang))}.`,
+  remonte: (rang: number) => `Le personnage remonte : ${minuscule(nomDuNiveau(rang))}.`,
+  dehors: "Le personnage ressort du lieu.",
+  ambigu: (noms: readonly string[]) => `Plusieurs passages répondent à la phrase (${noms.join(", ")}) : le personnage ne bouge pas. Précise lequel.`,
+  rienDeNeuf: "D'ici, le personnage a déjà vu tout ce qui s'ouvre devant lui.",
+  pasDeDescente: "Le personnage ne connaît aucune descente qu'il puisse rejoindre d'ici.",
+  pasDeRetour: "Aucun passage connu ne ramène à l'entrée d'ici.",
+  dAbordRemonter: "Le personnage est sous terre : il faut d'abord remonter au jour.",
+  arrete: "Le personnage s'arrête là.",
+  porteDuDedans: "De ce côté, la porte n'est tenue que par une barre : elle s'ouvre.",
+  porteOuverte: { pick: "La serrure cède : la porte s'ouvre.", force: "La porte cède dans un fracas : tout le niveau l'a entendu.", spell: "Le sort a raison de la porte : elle est ouverte.", noisySpell: "La porte s'ouvre dans un grand coup sourd : tout le niveau l'a entendu.", someone: "On montre au personnage comment passer la porte : elle est ouverte." },
+  traverse: "Le sort fait passer le personnage de l'autre côté de la porte.",
+  bruit: "Le bruit fait venir quelqu'un.",
+  descenteGardee: "La descente est gardée.",
+  trouve: { passage: "En fouillant, le personnage trouve un passage caché ; il est ouvert, maintenant.", stair: "En fouillant, le personnage trouve une descente cachée.", cache: (quoi: string) => `En fouillant, le personnage trouve ${quoi}.` },
+  tresor: (quoi: string) => `Dans cette salle, sans personne pour les garder : ${quoi}.`,
+  prend: (quoi: string, dont: readonly string[]) => `Le personnage prend ${quoi} : ${dont.join(", ")}.`,
+  prendLesCles: (noms: readonly string[]) => `Le personnage prend : ${noms.join(", ")}.`,
+  fond: (quoi: string) => `C'est ici que le lieu s'arrête. ${quoi}`,
+  treve: (qui: string) => `${qui} : on laisse passer le personnage, comme convenu.`,
+  parlent: (qui: string, besoin: string) => `${qui} ne frappent pas. On peut leur parler. Ce qui se dit, c'est le prix pour passer : ${besoin}.`,
+  accord: (qui: string) => `L'accord est fait avec ${qui}.`,
+  pasDeVivres: "Il faudrait de quoi manger pour tout ce monde, et le sac n'y suffit pas.",
+  pasEncoreMort: "On attend d'abord que ce soit fait : ce qui vit à côté est encore là.",
+  donneAManger: (n: number) => `Le personnage donne ${n} ration${n > 1 ? "s" : ""}.`,
+  enigme: { solved: "Le mécanisme joue, et la porte s'ouvre.", reset: "Rien ne cède. Le mécanisme revient à zéro.", trap: "Ce n'était pas la réponse : quelque chose se déclenche.", pending: "Le mécanisme reste comme le personnage l'a mis ; il attend la suite." },
+  indice: (texte: string) => `Le personnage comprend quelque chose : ${texte}`,
+  plusDIndice: "Le mécanisme n'apprendra rien de plus au personnage.",
+  pasAujourdhui: "Le personnage a déjà cherché ainsi aujourd'hui ; il faudra y revenir l'esprit reposé.",
+  sansIndice: "Le personnage n'en tire rien de plus.",
+  page: "La porte et son mécanisme",
+  ouverte: (fait: string) => `La porte est ouverte. ${fait}`,
+} as const;
+const minuscule = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
