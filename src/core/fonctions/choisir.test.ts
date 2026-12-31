@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { VieSuivie } from "../worldgen/filDeVieEtat";
 import { caractereDe, ceQuElleTient, deciderDUneSaison, fonctionDe, gererJusqua, type Caractere, type Situation } from "./choisir";
-import type { Gestion } from "./fonction";
+import { tetesDe } from "../economie/troupeau";
+import { MONDE_ESSAI } from "../worldgen/history/mondeEssai";
+import type { SettlementBlockData } from "../schemas/blocks/settlement";
+import { zGestion, type Gestion } from "./fonction";
 import type { VilleDesFonctions } from "./ville";
 
 const ville = (p: Partial<VilleDesFonctions> = {}): VilleDesFonctions => ({ services: null, population: 8_000, landlord: "houses", secteurs: {}, impot: null, selection: "birth", occupee: false, enclot: false, port: false, guerre: false, famine: false, epidemie: false, ...p });
@@ -78,5 +81,34 @@ describe("V4-301 — un PNJ choisit parmi les leviers de sa fonction", () => {
 
   it("un caractère se lit sur les pôles de la personne", () => {
     expect(caractereDe(toute({ bonte: 60, argent: 60 }))).toMatchObject({ bonte: 0.6, gain: expect.closeTo(0.92), prudence: 0.5 });
+  });
+
+  it("V4-364 — au village, qui n'est pas dans le besoin élève quelques bêtes, par la règle du personnage", () => {
+    const page = { ...MONDE_ESSAI.sites[0]!.settlement, population: 800 } as SettlementBlockData;
+    const de = (v: VieSuivie, jusqua: number, plus: { population?: number; famine?: boolean } = {}) =>
+      gererJusqua(v, { depuis: v.depuis, jusqua, psyche: toute({ bonte: 0, argent: 0 }), ville: ville({ population: 800, ...plus }), marche: null, commerce: null, convoites: [], page });
+    const berger = vie("journalier", {}, 2);
+    const a = de(berger, 100);
+    expect(a.faits).toEqual([]);
+    expect(zGestion.parse(a.gestion)).toEqual(a.gestion);
+    expect(tetesDe(a.gestion!.troupeau!)).toBeGreaterThan(1);
+    // Ni en grande ville, ni sans le sou.
+    expect(de(berger, 100, { population: 20_000 }).gestion).toBeNull();
+    expect(de(vie("journalier", {}, 1), 100).gestion).toBeNull();
+    // Quatre saisons d'un coup, ou une par une : le même troupeau.
+    const avec = (g: Gestion, depuis: number): VieSuivie => ({ ...berger, gestion: g, depuis });
+    let pas = a.gestion!;
+    for (let k = 100; k < 104; k++) pas = de(avec(pas, k), k + 1).gestion!;
+    expect(de(avec(a.gestion!, 100), 104).gestion).toEqual(pas);
+    // Dans le besoin, les petits se vendent, et cela se dit une fois.
+    const gene = { ...avec(a.gestion!, 100), ordinaire: { ...berger.ordinaire, bourse: 3 } };
+    const b = de(gene, 102);
+    expect(b.faits.filter((x) => x.quoi === "young:sell")).toEqual([{ saison: 100, quoi: "young:sell", cause: "need" }]);
+    expect(de({ ...gene, gestion: b.gestion!, depuis: 102 }, 104).faits.filter((x) => x.quoi === "young:sell")).toEqual([]);
+    // Sur beaucoup de gens et cinq ans, quelques troupeaux périssent, la plupart tiennent.
+    const fins = Array.from({ length: 100 }, (_, seed) => de({ ...berger, seed }, 108));
+    const ruines = fins.filter((x) => x.ruinee).length;
+    expect(ruines).toBeLessThan(30);
+    for (const x of fins.filter((y) => y.ruinee)) expect(x.faits.at(-1)).toMatchObject({ quoi: "herd_gone" });
   });
 });

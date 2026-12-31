@@ -178,6 +178,8 @@ export const zGestion = z.object({
   decisions: zDecisions,
   /** Les murs qu'elle a rachetés pour les louer. */
   murs: z.number().int().min(1).max(20).optional(),
+  /** V4-364 : les bêtes qu'elle élève. */
+  troupeau: zTroupeau.optional(),
 });
 export type Gestion = z.infer<typeof zGestion>;
 

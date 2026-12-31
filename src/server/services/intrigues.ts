@@ -1,3 +1,4 @@
+import { z } from "zod";
 import "server-only";
 import { rumeurDeLaSemaine } from "@/src/core/voyage/bandes";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -79,6 +80,7 @@ import type { RepereDeLAnnee } from "@/src/core/worldgen/passages";
 import { settlementForGame } from "@/src/core/worldgen/gameSeed";
 import { applyRegimeEffect, initialRegime, regimeAt, zRegimeBlockData, type RegimeBlockData } from "@/src/core/worldgen/regime";
 import { distanceEnSauts, rattraperLaVille, rumeursDue } from "@/src/core/worldgen/cityWeeks";
+import { tortsDesFiefs } from "@/src/core/intrigues/fiefs";
 import { eventPhrase, eventTypeOf, villeDEvenements, type CityEvent } from "@/src/core/worldgen/events";
 import { ajouterLesFaits, faitVuIci, graviteDe, retirerLeFait, type FaitProche } from "@/src/core/rules/tamisDuPresent";
 import { fetesDuJour } from "@/src/core/worldgen/coutumesEnVille";
@@ -138,6 +140,9 @@ type TypedClient = SupabaseClient<Database>;
  * bloc ; les écritures suivent ce qui s'est passé (le plus souvent aucune ou
  * une ou deux).
  */
+
+/** V4-364 — le cran où les personnes de pouvoir décident ; le reste de la carte ne se valide pas ici. */
+const ELLES_VIVENT = z.object({ world: z.object({ personnes: z.literal("vivent") }) });
 
 const STATUS_LABEL: Record<"succeeded" | "thwarted" | "fizzled", string> = {
   succeeded: "aboutie",
@@ -338,6 +343,8 @@ export async function faireVivreLesIntrigues(
     player && torts && !caughtUp && settlement.siteId
       ? await convoitiseDuPersonnage(supabase, { player, carte: rancunes.carte, siteId: settlement.siteId, cityId: city.cityId, week: toWeek, gens: vivier.people, bloc: torts })
       : [];
+  // V4-364 : là où les personnes de pouvoir vivent, un fief se convoite et une intendance prend dans la caisse. Sans lecture de plus.
+  const fiefs = torts && !caughtUp && ELLES_VIVENT.safeParse(rancunes.carte).success ? tortsDesFiefs({ cityId: city.cityId, week: toWeek, gens: vivier.people, bloc: torts, settlement, playerId: player, tenues: (player && scene.fonctions?.[player]) || [] }) : [];
   const mortsDatees = await mortsDesMaisons(supabase, { liens: famille.liens, calendar, toWeek });
   // V4-237 : le personnage vu du rattrapage : revenu d'ailleurs, sa Perception, ce que la ville dit de lui.
   const joueur = player ? await joueurDuRattrapage(supabase, { worldId: params.worldId, campaignId: params.campaignId, pcEntityId: player, scene, edges, torts, vivier, gameSeed, toWeek, revient: params.arrival === true, perceptionPassive: params.perceptionPassive ?? null }) : undefined;
@@ -355,7 +362,7 @@ export async function faireVivreLesIntrigues(
   const entree: CityCatchUpInput = {
     pool: vivier,
     menaces,
-    crimes: [...crimes, ...convoitise],
+    crimes: [...crimes, ...convoitise, ...fiefs],
     familles: { mineurs: famille.liens.mineurs, morts: famille.liens.morts, maisons: famille.liens.maisons },
     // V4-239 : les maisons en détail (réservées au moteur, règle 5), et les morts datées de leurs membres.
     maisons: { houses: famille.liens.houses, voisines, reserve: avecLesMaisons(famille.liens.reserve.people, famille.liens), guerres: rancunes.guerres, ...(player ? { enfantsDuPersonnage: enfantsPromis(scene, player, city.cityId) } : {}) },
