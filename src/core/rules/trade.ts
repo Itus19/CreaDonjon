@@ -1,4 +1,5 @@
 import { applyCurrencyDelta, coinValueCp, totalValueCp, DEFAULT_CURRENCY_SYSTEM, type CurrencyDelta, type CurrencySystem } from "./currency";
+import { memeGemme } from "../butin/recette";
 import type { InventoryBlockData, InventoryItem } from "../schemas/blocks/inventory";
 import type { BlockReference } from "../schemas/blocks/reference";
 
@@ -14,7 +15,7 @@ import type { BlockReference } from "../schemas/blocks/reference";
 export type TradeGiveLine = { kind: "coins"; coin: string; amount: number } | { kind: "item"; itemId: string; qty: number };
 
 /** Un objet reçu : une fiche de règle ou du wiki (`ref`), ou un objet libre (`label`). */
-export type ReceivedItem = { ref: BlockReference; /** V4-404 : un objet assemblé garde sa recette en changeant de mains. */ made?: InventoryItem["made"]; identified?: boolean } | { label: string; weight?: { value: number; unit: string }; trade_good?: string; wild?: InventoryItem["wild"] };
+export type ReceivedItem = { ref: BlockReference; /** V4-404 : un objet assemblé garde sa recette en changeant de mains. */ made?: InventoryItem["made"]; identified?: boolean } | { label: string; /** V4-430 */ gem?: InventoryItem["gem"]; weight?: { value: number; unit: string }; trade_good?: string; wild?: InventoryItem["wild"] };
 
 /** Ce qu'elle reçoit : des pièces, un objet qui entre dans son sac, ou un service (une nuit, un repas) qui n'y entre pas. */
 export type TradeReceiveLine = { kind: "coins"; coin: string; amount: number } | { kind: "item"; item: ReceivedItem; qty: number } | { kind: "service"; label: string };
@@ -37,6 +38,8 @@ function sameItem(item: InventoryItem, received: ReceivedItem): boolean {
   // V4-51 : un artefact est unique, rien ne s'empile dessus.
   // V4-401 : un objet assemblé a sa matière et sa facture, il ne se fond pas dans une pile.
   if (item.artefact || item.made) return false;
+  // V4-430 : une pierre ne rejoint que ses pareilles.
+  if (item.gem || ("gem" in received && received.gem)) return "gem" in received && memeGemme(item.gem, received.gem);
   if ("ref" in received) {
     if (received.made) return false;
     if (!("ref" in item)) return false;

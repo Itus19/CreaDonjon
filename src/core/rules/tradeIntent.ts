@@ -10,7 +10,7 @@ import { portionEnLivres } from "../nature/portions";
 import { quantiteAvant } from "./quantite";
 import { normalizeForMatching } from "../linker/normalize";
 import type { NiveauDAbondance } from "../economie/familles";
-import type { ObjetFait } from "../butin/recette";
+import type { Gemme, ObjetFait } from "../butin/recette";
 import type { ComptoirVue, EtalVue } from "../economie/comptoir";
 import type { ObjetsRaresVue } from "../economie/connaisseurs";
 import type { PriceListGroup, PriceListOffer } from "../schemas/blocks/priceList";
@@ -69,6 +69,8 @@ export interface TradeOfferEntry {
   noir?: true;
   /** V4-409 : une pièce d'étal, assemblée et unique : sa recette passe dans le sac, et `rang` quitte l'étal du mois. */
   piece?: { made: ObjetFait; rang: number };
+  /** V4-430 : une gemme de l'étal ; elle le quitte de même. */
+  gemme?: { gem: Gemme; rang: number };
 }
 
 /** Un objet du sac de la personne qui joue. */
@@ -318,6 +320,8 @@ function coinLines(cp: number): { kind: "coins"; coin: string; amount: number }[
 export function tradeForOffer(offer: TradeOfferEntry, qty = 1, /** V4-78 : le dernier jour où une viande ou un poisson se mange. */ frais?: number): Trade {
   const receive: TradeReceiveLine = offer.ruleKey
     ? { kind: "item", item: { ref: { kind: "rule", key: offer.ruleKey }, ...(offer.piece ? { made: offer.piece.made } : {}) }, qty }
+    : offer.gemme
+      ? { kind: "item", item: { label: offer.label, gem: offer.gemme.gem }, qty }
     : offer.lot
       ? { kind: "item", item: { label: offer.label, weight: { value: offer.lot.poidsLb, unit: "lb" }, trade_good: offer.lot.cle }, qty }
       : offer.wild

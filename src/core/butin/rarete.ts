@@ -1,6 +1,7 @@
 import type { Rarete } from "../rules/fabricationSrd";
-import { elementDe, poidsDe } from "./proprietes";
-import type { ObjetFait } from "./recette";
+import type { Element } from "./elements";
+import { elementDe, poidsDe, type Reglages } from "./proprietes";
+import { proprietesDe, type ObjetFait } from "./recette";
 import { matiereCourante, TABLES_DU_BUTIN, type TablesDuButin } from "./tables";
 
 /**
@@ -15,11 +16,11 @@ export const POIDS_A_LIER = 6;
 
 export const rareteDuPoids = (points: number): Rarete | null => SEUILS.find(([, seuil]) => points >= seuil)?.[0] ?? null;
 
-type Recette = Pick<ObjetFait, "props" | "flaws">;
+type Recette = Pick<ObjetFait, "props" | "flaws" | "gem">;
 
 /** La somme des poids bruts : ni accord ni défauts. Une propriété que le fonds ne connaît plus ne pèse rien. */
 export function poidsDeMagie(made: Recette, tables: TablesDuButin = TABLES_DU_BUTIN): number {
-  return (made.props ?? []).reduce((n, p) => {
+  return proprietesDe(made).reduce((n, p) => {
     const lue = tables.proprietes.get(p.key);
     return lue ? n + poidsDe(lue, p.set) : n;
   }, 0);
@@ -34,18 +35,20 @@ export function liensDe(made: Recette, tables: TablesDuButin = TABLES_DU_BUTIN):
   return Math.max(1, ...(made.flaws ?? []).map((d) => tables.defauts.get(d.key)?.effects.attunement_cost ?? 1));
 }
 
+const elementsDeLaGemme = (g: NonNullable<ObjetFait["gem"]>, tables: TablesDuButin): Element[] => [tables.gemmes.get(g.kind)?.element ?? []].flat();
+
 /**
  * Ce que les propriétés prennent de la capacité : une propriété accordée à la matière compte un point de moins, un
- * défaut rend les siens, un éveil ne prend rien.
+ * défaut rend les siens, un éveil ne prend rien. V4-430 : la magie d'une gemme s'accorde à sa pierre.
  */
 export function capaciteEmployee(made: ObjetFait, base: string, tables: TablesDuButin = TABLES_DU_BUTIN): number {
   const affinites = (tables.matieres.get(made.material) ?? tables.matieres.get(matiereCourante(base))!).affinity;
-  const pris = (made.props ?? []).reduce((n, p) => {
+  const accord = (p: { key: string; set?: Reglages }, affinites: readonly Element[]) => {
     const lue = tables.proprietes.get(p.key);
-    if (!lue || p.awakened) return n;
-    const element = elementDe(lue, p.set);
-    return n + Math.max(0, poidsDe(lue, p.set) - (element && affinites.includes(element) ? 1 : 0));
-  }, 0);
+    const element = lue && elementDe(lue, p.set);
+    return lue ? Math.max(0, poidsDe(lue, p.set) - (element && affinites.includes(element) ? 1 : 0)) : 0;
+  };
+  const pris = (made.props ?? []).reduce((n, p) => n + (p.awakened ? 0 : accord(p, affinites)), 0) + (made.gem?.prop ? accord(made.gem.prop, elementsDeLaGemme(made.gem, tables)) : 0);
   const rendus = (made.flaws ?? []).reduce((n, d) => n + (tables.defauts.get(d.key)?.gives ?? 0), 0);
   return Math.max(0, pris - rendus);
 }

@@ -8,7 +8,7 @@ import { ligneNommeeDansLaPhrase, ligneVueParLeJoueur } from "@/src/core/rules/i
 import { lireLInscription } from "@/src/core/rules/inscriptions";
 import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
-import { SAVOIR_FR } from "@/src/i18n/butinFr";
+import { HAUTS_FAITS_FR, SAVOIR_FR } from "@/src/i18n/butinFr";
 import { formatCpFr } from "@/src/i18n/fr";
 import { dansSaLangue } from "@/src/i18n/languesFr";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
@@ -51,7 +51,8 @@ export async function lireSurUnObjet(
   const [[bloc], [page]] = ville ? await Promise.all([listBlocksByTypeForEntities(supabase, [ville], "settlement"), listEntitiesByIds(supabase, [ville])]) : [[], []];
   const lue = zSettlementBlockData.safeParse(bloc?.data);
   const langue = (lue.success ? lue.data.history_present?.languages?.people : null) ?? null;
-  const dit = SAVOIR_FR.inscription({ objet, nom: item.made.name ?? null, ville: page?.name ?? null, annee: origine?.annee ?? null });
+  const dit = SAVOIR_FR.inscription({ objet, nom: item.made.name ?? null, ville: page?.name ?? null, annee: origine?.annee ?? null,
+    faits: (item.made.deeds ?? []).filter((d) => !d.lived).map((d) => HAUTS_FAITS_FR.titre(d.kind, d.ref)), panoplie: item.made.set?.name ?? null });
   const vue = lireLInscription({ langue, dit }, p.lit);
 
   let paye: number | null = null;

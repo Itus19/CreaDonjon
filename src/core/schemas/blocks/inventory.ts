@@ -6,7 +6,7 @@ import { RESERVE_FAMILIES } from "../../nature/familles";
 import { zManuel } from "../../rules/manuel";
 import { zLivre } from "../../rules/etudesEtat";
 import { zFabrication } from "../../rules/fabricationOuvrage";
-import { zObjetFait } from "../../butin/recette";
+import { zGemme, zObjetFait } from "../../butin/recette";
 
 const zItemCommon = z.object({
   id: z.string().min(1),
@@ -108,6 +108,8 @@ const zItemCommon = z.object({
    * `ref` ; tout le reste (chiffres, valeur, rareté) se recalcule (`src/core/butin/`). Absent : un objet d'avant.
    */
   made: zObjetFait.optional(),
+  /** V4-430 : une gemme hors de tout chaton ; sa valeur se recalcule (`src/core/butin/gemmes.ts`), son nom est le `label`. */
+  gem: zGemme.optional(),
 });
 
 /**
@@ -120,9 +122,10 @@ const zRuleOrEntityItem = zItemCommon.extend({ ref: zBlockReference });
 const zInlineItem = zItemCommon.extend({ label: z.string().min(1) });
 export const zInventoryItem = z
   .union([zRuleOrEntityItem, zInlineItem])
-  // V4-401 : un objet du Manuel reste une fiche, un objet assemblé porte sa recette ; et sa recette se lit sur une base du ruleset.
+  // V4-401 : un objet du Manuel reste une fiche, un objet assemblé porte sa recette ; et sa recette se lit sur une base du ruleset (V4-411 : ou dit la sienne, `made.base`, quand la ligne n'a qu'un nom).
   .refine((i) => !(i.made && i.magic), { message: "Un objet assemblé (`made`) ne porte pas aussi une fiche magique (`magic`)." })
-  .refine((i) => !i.made || ("ref" in i && i.ref.kind === "rule"), { message: "Un objet assemblé (`made`) se pose sur une base du ruleset." });
+  .refine((i) => !i.made || ("ref" in i ? i.ref.kind === "rule" && !i.made.base : i.made.base !== undefined), { message: "Un objet assemblé (`made`) se pose sur une base du ruleset." })
+  .refine((i) => !i.gem || ("label" in i && !i.made && !i.magic), { message: "Une gemme (`gem`) est une ligne à elle seule." });
 export type InventoryItem = z.infer<typeof zInventoryItem>;
 
 const zContainer = z.object({

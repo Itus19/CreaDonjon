@@ -108,7 +108,7 @@ import { marquesDeLaCibleSolo, secondeProie } from "@/src/server/services/rodeur
 import { marcheNoirApresTour } from "@/src/server/services/marcheNoir";
 import { milieuCherche } from "@/src/server/services/milieux";
 import { paroleAuDe } from "@/src/server/services/bruits";
-import { apresUnAchatALEtal, etalDIci } from "@/src/server/services/etalDesObjets";
+import { apresUnAchatALEtal, etalDIci, gemmesReprises } from "@/src/server/services/etalDesObjets";
 import { apresUnAchatRare, apresUneVenteRare, objetsRaresDIci, retenirLEstimation } from "@/src/server/services/connaisseurs";
 import { engagerIci, servicesDuLieu } from "@/src/server/services/servicesDuLieu";
 import { compterUnLancer, usagesRestants } from "@/src/core/rules/sortsPayants";
@@ -655,7 +655,9 @@ export async function buildIntentBarData(
   const rares = await objetsRaresDIci(supabase, { scene, pcEntityId: params.entityId, rulesetId: ctx.rulesetId, items, raresParCle: ctx.raresParCle ?? {}, costByKey: ctx.costByKey, entrees: enGros.items });
   // V4-409 : l'étal d'un marché ou d'un atelier, quand les objets s'assemblent dans ce monde.
   const etal = await etalDIci(supabase, { worldId: params.world.id, rulesetId: ctx.rulesetId, scene });
-  const commerce: CommerceDIci = { ...enGros, items: rares.items, offers: [...enGros.offers, ...rares.offers, ...etal.offers] };
+  // V4-430 : les gemmes du sac se vendent à un joaillier, ou au cours à un connaisseur.
+  const entrees = await gemmesReprises(supabase, { worldId: params.world.id, scene, items, entrees: rares.items });
+  const commerce: CommerceDIci = { ...enGros, items: entrees, offers: [...enGros.offers, ...rares.offers, ...etal.offers] };
 
   return {
     // V4-64 : la vitesse en mètres, pour le bandeau du tour en combat (les mètres qui restent).
@@ -933,7 +935,7 @@ async function executeTrade(
   let label: string;
   let priceCp: number | null = null;
   // V4-102, V4-409 : la pièce d'un connaisseur ou d'un étal est unique, quoi que dise la phrase.
-  const unique = choice.direction === "buy" && data.trade.offers.some((o) => o.id === choice.entryId && (o.connaisseur || o.piece));
+  const unique = choice.direction === "buy" && data.trade.offers.some((o) => o.id === choice.entryId && (o.connaisseur || o.piece || o.gemme));
   const qty = choice.direction === "settle" || unique ? 1 : (choice.qty ?? 1);
   /** V3.2-106 : la rubrique de l'offre achetée, que la faim et la soif lisent dans le journal du tour. */
   let group: string | null = null;
@@ -960,14 +962,15 @@ async function executeTrade(
     noir = offer.noir === true;
     if (choice.onTab) {
       // Consommé sur place seulement : un objet emporté à crédit devrait aussi entrer dans le sac.
-      if (offer.ruleKey || offer.lot || offer.wild) return { error: "tab_services_only" };
+      if (offer.ruleKey || offer.gemme || offer.lot || offer.wild) return { error: "tab_services_only" };
       if (!sceneBefore) return { error: "no_tab_here" };
       sceneAfter = addToTab(sceneBefore, { label: lotsFr(offer.label, qty), priceCp, creditor });
       if (!sceneAfter) return { error: "tab_full" };
     } else {
       trade = tradeForOffer(offer, qty, offer.wild && sceneBefore ? fraisJusquA(offer.wild.family, sceneBefore.time.day) : undefined);
       if (offer.connaisseur && sceneBefore) sceneAfter = apresUnAchatRare(sceneBefore, offer.connaisseur, offer.id, priceCp);
-      if (offer.piece && sceneBefore) sceneAfter = apresUnAchatALEtal(sceneBefore, offer.piece.rang);
+      const dEtal = offer.piece ?? offer.gemme;
+      if (dEtal && sceneBefore) sceneAfter = apresUnAchatALEtal(sceneBefore, dEtal.rang);
     }
   } else {
     const item = data.trade.items.find((i) => i.id === choice.entryId);

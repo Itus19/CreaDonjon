@@ -9,7 +9,9 @@ import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/block
 import { MONDE_ESSAI } from "@/src/core/worldgen/history/mondeEssai";
 import { contenuDuLieu, lieuxDuResume } from "@/src/core/worldgen/history/pagesDesLieux";
 import { artefactDuResume } from "@/src/core/worldgen/history/artefacts";
+import { pouvoirsDe } from "@/src/core/worldgen/history/artefactsAssembles";
 import { formeDeJeu, natureDe } from "@/src/core/worldgen/history/natureDesArtefacts";
+import { ligneVueParLeJoueur } from "@/src/core/rules/identification";
 import { simulateHistory } from "@/src/core/worldgen/history/simulate";
 
 /** V4-43 — la base est simulée en mémoire : le monde d'essai, 300 ans d'histoire, ses lieux d'aventure. */
@@ -274,6 +276,40 @@ describe("un artefact pris dans un lieu (V4-51)", () => {
     const lisible = base.blocs.find((b) => b.entity_id === "page-1" && b.visibility_level === "public")!.data as { segments: unknown[] };
     expect(lisible.segments).toHaveLength(2);
     expect(textes("public")).toContain(`Fiche ${magie(artefact)}`);
+  });
+
+  it("au réglage « Assemblées », il se compose dans le fonds : sa magie est sur la ligne, à reconnaître, et sa page le dit quand on sait tout (V4-411)", async () => {
+    poser();
+    const monde = carte().data as GeneratedWorldBlockData;
+    carte().data = { ...monde, world: { ...monde.world, butin: "assembled" } };
+    await prendre();
+    const [ligne] = base.sac;
+    expect(ligne).toMatchObject({ identified: false, artefact: { id: artefact.id, name: artefact.name, page: "page-1" }, made: { name: artefact.name, named: true, page: "page-1" } });
+    expect(ligne!.made!.props!.length).toBeGreaterThan(0);
+    expect(ligne!.magic).toBeUndefined();
+    // Rien à ranger à part : ce que le navigateur reçoit ne dit rien de ses propriétés.
+    expect(base.secrets.size).toBe(0);
+    const vue = ligneVueParLeJoueur(ligne!, new Map());
+    for (const p of ligne!.made!.props!) expect(JSON.stringify(vue)).not.toContain(p.key);
+    const { textes: pouvoirs } = pouvoirsDe(ligne!.made!)!;
+    expect(textes("gm")).toContain(pouvoirs[0]!);
+    expect(textes("public")).not.toContain(pouvoirs[0]!);
+    await apprendreLaNature(supabase, { worldId: "w", userId: "u", item: ligne! });
+    expect(textes("public")).toContain(pouvoirs[0]!);
+  });
+
+  it("composé sans magie, il a son secret comme les autres (V4-411, règle 5)", async () => {
+    poser();
+    const monde = carte().data as GeneratedWorldBlockData;
+    carte().data = { ...monde, world: { ...monde.world, butin: "assembled" } };
+    const ordinaire = deux.find((a) => magie(a) === null)!;
+    const coffre = base.blocs.find((b) => b.id === "s")!;
+    coffre.data = { ...(coffre.data as InventoryBlockData), items: [{ id: "artefact-1", qty: 1, concealed: true, label: ordinaire.name, artefact: { id: ordinaire.id, name: ordinaire.name } }] };
+    await prendre();
+    const [ligne] = base.sac;
+    expect(ligne).toMatchObject({ identified: false, made: { name: ordinaire.name } });
+    expect(ligne!.made).not.toHaveProperty("props");
+    expect(base.secrets.has(ligne!.id)).toBe(true);
   });
 
   it("une ligne d'avant ce ticket, qui n'a que son nom, se reconnaît aussi", () => {

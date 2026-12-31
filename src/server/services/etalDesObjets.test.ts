@@ -17,7 +17,7 @@ vi.mock("@/src/server/services/resolvedRuleset", () => ({
   resolveEquipmentData: async () => { base.lots += 1; return { armor: {}, weapon: {}, weight: {}, cost: {}, rares: {}, magic: {}, resources: {} }; },
 }));
 vi.mock("@/src/server/services/comptoir", () => ({ commerceVuDIci: (m: { commerce: unknown }) => m.commerce }));
-const { apresUnAchatALEtal, etalDIci, etalPourLeRecit } = await import("./etalDesObjets");
+const { apresUnAchatALEtal, etalDIci, etalPourLeRecit, gemmesReprises, joaillierIci } = await import("./etalDesObjets");
 const supabase = {} as SupabaseClient<Database>;
 
 function ici(placeType = "market", heure = 10): SceneState {
@@ -63,5 +63,27 @@ describe("etalDIci", () => {
     expect(vue!.atelier).toBe(true);
     const [phrase] = await etalPourLeRecit(supabase, { worldId: "w", scene: ici("workshop") });
     for (const o of offers) expect(phrase).toContain(o.label);
+  });
+
+  it("le joaillier vend ses pierres, en reprend une avec sa part, et la gemme entre au sac telle quelle", async () => {
+    base.nom = "Orfèvrerie du Compas";
+    const scene = ici("workshop");
+    const { vue, offers } = await lire(scene);
+    const [g] = vue!.gemmes;
+    const offre = offers.find((o) => o.id === g!.id)!;
+    expect(tradeForOffer(offre).receive).toEqual([{ kind: "item", qty: 1, item: { label: g!.label, gem: g!.gem } }]);
+    expect(interpretTrade(g!.phrase, { verbs: TRADE_VERBS_FR, offers, items: [], purseCp: 0, hasPriceList: true, tabCp: 0, tabTerms: [] }, [])).toMatchObject({ direction: "buy", entryId: g!.id });
+    const apres = apresUnAchatALEtal(scene, offre.gemme!.rang);
+    expect((await lire(zSceneState.parse(apres) as SceneState)).vue!.gemmes.map((x) => x.id)).not.toContain(g!.id);
+
+    const vendre = (s: SceneState) => gemmesReprises(supabase, { worldId: "w", scene: s, items: [{ id: "x", qty: 1, label: g!.label, gem: g!.gem }], entrees: [{ id: "x", label: g!.label, terms: [], resaleCp: null }] });
+    const [repris] = await vendre(scene);
+    expect(repris!.resaleCp).toBeGreaterThan(0);
+    expect(repris!.resaleCp).toBeLessThan(g!.priceCp);
+    expect(await joaillierIci(supabase, { worldId: "w", scene })).toBe(true);
+    // À la forge ou à l'auberge, personne n'en donne rien.
+    base.nom = "Forge";
+    expect((await vendre(scene))[0]!.resaleCp).toBeNull();
+    expect((await vendre(ici("inn")))[0]!.resaleCp).toBeNull();
   });
 });

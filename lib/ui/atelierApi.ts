@@ -1,3 +1,4 @@
+import type { GesteDeGemme } from "@/src/core/butin/gemmes";
 import { posterActionFiche } from "@/lib/ui/ficheDesApi";
 import type { DevisVus } from "@/src/server/services/commandesDAtelier";
 import type { AideVue, AtelierVu, GroupeAFabriquer, LigneAFabriquer, OuvrageVu } from "@/src/server/services/fabrication";
@@ -17,7 +18,8 @@ type Geste =
   | { kind: "declarer"; itemKey?: string; baseKey?: string; spellKey?: string; make?: { material: string; traits?: string[] } }
   | { kind: "jours"; workId: string; jours: number; aides?: string[] }
   | { kind: "corriger"; workId: string; outil?: string | null; maxAides?: number | null; travailFait?: number }
-  | { kind: "abandonner"; workId: string };
+  | { kind: "abandonner"; workId: string }
+  | GesteDeGemme;
 
 const corps = (campaignId: string | null, geste: Geste) => ({ campaignId, geste });
 
