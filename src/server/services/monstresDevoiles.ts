@@ -10,7 +10,7 @@ import type { RuleRefPreview } from "@/src/server/services/refPreview";
 
 type TypedClient = SupabaseClient<Database>;
 
-/** V4-463 — ce qui est dévoilé à la campagne du monde. Sans campagne : rien. Coût (QUOTAS) : deux lectures. */
+/** V5-62 — ce qui est dévoilé à la campagne du monde. Sans campagne : rien. Coût (QUOTAS) : deux lectures. */
 export async function devoilementsDuMonde(
   supabase: TypedClient,
   worldId: string

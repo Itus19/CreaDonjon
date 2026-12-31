@@ -110,7 +110,7 @@ export interface CampaignTableSettings {
    * `public.end_own_turn` refuse alors la demande.
    */
   player_can_end_turn: boolean;
-  /** V4-463 : ce que la table voit de chaque monstre (clé de la fiche) ; absent : caché. */
+  /** V5-62 : ce que la table voit de chaque monstre (clé de la fiche) ; absent : caché. */
   monstres_devoiles: Record<string, Devoilement>;
 }
 

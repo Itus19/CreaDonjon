@@ -3,7 +3,7 @@ import { blocsPourLaTable, lireDevoilements, monstrePourLaTable, monstreVisible 
 
 const fiche = { name: "Gobelin", blocks: ["stat_block"], missingBlocks: [], outgoingRefs: [1], incomingRefs: [2] };
 
-describe("monstres dévoilés (V4-463)", () => {
+describe("monstres dévoilés (V5-62)", () => {
   it("cache tout par défaut", () => {
     expect(monstrePourLaTable(fiche, undefined)).toBeNull();
     expect(monstrePourLaTable(fiche, { histoire: false, fiche: false, texte: "Secret" })).toBeNull();

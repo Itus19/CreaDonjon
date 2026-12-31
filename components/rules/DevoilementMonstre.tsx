@@ -6,7 +6,7 @@ import Checkbox from "@/components/shared/Checkbox";
 import { HISTOIRE_MAX, type Devoilement } from "@/src/core/rules/monstresDevoiles";
 
 /**
- * V4-463 — sur la fiche d'un monstre, côté MJ : ce que la table en voit. Une
+ * V5-62 — sur la fiche d'un monstre, côté MJ : ce que la table en voit. Une
  * case cochée part tout de suite ; l'histoire part quand on quitte le champ.
  */
 export default function DevoilementMonstre({ worldSlug, entryKey, initial }: { worldSlug: string; entryKey: string; initial: Devoilement }) {

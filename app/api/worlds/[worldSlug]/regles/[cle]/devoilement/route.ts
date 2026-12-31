@@ -7,7 +7,7 @@ import { zDevoilement } from "@/src/core/rules/monstresDevoiles";
 
 const zCle = z.string().min(1).max(200);
 
-/** V4-463 — le MJ dévoile (ou recache) l'histoire et les caractéristiques d'un monstre. */
+/** V5-62 — le MJ dévoile (ou recache) l'histoire et les caractéristiques d'un monstre. */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ worldSlug: string; cle: string }> }) {
   const { worldSlug, cle } = await params;
   const corps = zDevoilement.safeParse(await request.json().catch(() => null));

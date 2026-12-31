@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * V4-463 — ce que la table voit d'un monstre. Tout est caché tant que le MJ
+ * V5-62 — ce que la table voit d'un monstre. Tout est caché tant que le MJ
  * n'a rien dévoilé ; les deux cases sont indépendantes. `texte` est l'histoire
  * écrite par le MJ : les fiches de monstre n'en ont pas, leur « Description »
  * n'est qu'un résumé chiffré et va avec les caractéristiques.

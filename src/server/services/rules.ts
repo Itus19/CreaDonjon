@@ -526,9 +526,9 @@ export interface RuleRefView {
 }
 
 export interface RuleEntryDetail {
-  /** V4-463 : l'histoire d'un monstre, écrite par le MJ (reçue par la table si dévoilée). */
+  /** V5-62 : l'histoire d'un monstre, écrite par le MJ (reçue par la table si dévoilée). */
   histoire?: string;
-  /** V4-463 : les réglages de dévoilement, envoyés au MJ seulement. */
+  /** V5-62 : les réglages de dévoilement, envoyés au MJ seulement. */
   devoilement?: Devoilement;
   id: string;
   entryKey: string;
@@ -1666,7 +1666,7 @@ export async function listRuleEntriesForWorld(
   return listEntriesInRulesetChain(supabase, rulesetId, locale);
 }
 
-/** V4-463 — la liste telle que la personne connectée peut la lire : sans les monstres encore cachés. */
+/** V5-62 — la liste telle que la personne connectée peut la lire : sans les monstres encore cachés. */
 export async function listRuleEntriesForReader(supabase: TypedClient, worldSlug: string, locale: Locale): Promise<RuleEntrySummary[] | null> {
   const entries = await listRuleEntriesForWorld(supabase, worldSlug, locale);
   const world = await getWorldBySlug(supabase, worldSlug);
@@ -2063,7 +2063,7 @@ export async function getRuleEntryPageData(
   const user = await getAuthUser(supabase);
   const mene = Boolean(user) && (await isWorldAdmin(supabase, { worldId: world.id, userId: user!.id }));
   if (entry.entryType !== "monster") return mene ? entry : ruleEntryForPlayer(entry);
-  // V4-463 : un monstre est caché à la table tant que le MJ ne l'a pas dévoilé.
+  // V5-62 : un monstre est caché à la table tant que le MJ ne l'a pas dévoilé.
   const { campaignId, devoiles } = await devoilementsDuMonde(supabase, world.id);
   if (mene) return campaignId ? { ...entry, devoilement: devoiles[entry.entryKey] ?? DEVOILEMENT_CACHE } : entry;
   return monstrePourLaTable(ruleEntryForPlayer(entry), devoiles[entry.entryKey]);

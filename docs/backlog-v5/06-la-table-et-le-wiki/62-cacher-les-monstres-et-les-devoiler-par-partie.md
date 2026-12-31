@@ -1,6 +1,6 @@
-# ☑ V4-463 — Les monstres sont cachés à la table et se dévoilent par partie · `M` · sans modèle IA · Modèle conseillé : Sonnet
+# ☑ V5-62 — Les monstres sont cachés à la table et se dévoilent par partie · `M` · sans modèle IA · Modèle conseillé : Sonnet
 
-Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
+Thème : [06-la-table-et-le-wiki](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
 **Objectif.** Demande de l'auteur (31 décembre 2026) : les monstres sont cachés aux joueuses par défaut ; le MJ dévoile, monstre par monstre, l'histoire, les caractéristiques, les deux ou rien. Forme : outil du MJ hors combat.
 
