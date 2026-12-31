@@ -39,7 +39,7 @@ L'aventure  V4-290 (guilde d'aventure) et V4-291 (donjons profonds), ensemble, a
 Brancher    V4-289 (une route coupée vide l'étal : petit, peut partir tout de suite)
 Éprouver, suite  V4-285 (ranger à part) ─▶ V4-286 (villes voisines), après le banc
 Les langues V4-376 (cran des règles) ─▶ V4-377 (chaque personne) ─▶ V4-378 (conversation) ─▶ V4-379 (interprète)   [audit du 31 décembre]
-            V4-380 (couche de l'histoire, après le oui de l'auteur) ─▶ V4-381 (naître, mourir) ─▶ V4-382 (wiki), V4-383 (lire)
+            V4-380 (couche de l'histoire, conception validée le 31 décembre) ─▶ V4-381 (naître, mourir) ─▶ V4-382 (wiki), V4-383 (lire)
 Plus tard   V4-265 ─▶ V4-266 (le présent sort de l'histoire)
             V4-267 ─▶ V4-268 (les personnes qui pèsent)
 ```

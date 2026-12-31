@@ -1,6 +1,6 @@
 # ADR 0216 — Les langues à trois crans, et une couche de l'histoire pour celles qui naissent du monde
 
-**État** : proposé (31 décembre 2026). **Audit** : `docs/audit/2026-12-31-langues.md`.
+**État** : accepté (l'auteur a validé la conception « telle quelle » le 31 décembre 2026). **Audit** : `docs/audit/2026-12-31-langues.md`.
 
 **Contexte.** L'auteur veut deux façons de jouer les langues : celle de D&D 2024 (le commun, les langues d'espèce) et des langues nées de la simulation. V4-375 n'a qu'un cran `peoples`, où une langue est son peuple et ne change jamais ; le réglage de D&D n'existe pas.
 
