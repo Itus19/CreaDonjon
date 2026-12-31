@@ -42,6 +42,9 @@ const DE_LA_CONDUITE: Readonly<Record<Conduite, number>> = { well: 1.05, fair: 1
 /** La consigne passe ses moyens : étendre demande un talent haut. */
 const depasse = (d: Pick<Delegue, "talent" | "consigne">): boolean => d.consigne === "grow" && d.talent !== "high";
 
+/** Ce que la consigne fait des recettes et des dépenses, entre ces mains-là. */
+export const partsDeLaConsigne = (d: Pick<Delegue, "talent" | "consigne">): readonly [number, number] => DE_LA_CONSIGNE[d.consigne][depasse(d) || d.talent === "low" ? "depasse" : "tient"];
+
 /** Sa fiche, lue une fois : sans fiche, des convictions calculées de sa graine. */
 export function delegueDe(p: { id?: string; nom: string; seed: number; talent: Delegue["talent"]; consigne: Consigne; saison: number; amitie: number | null; psyche?: PsycheDeCondition }): Delegue {
   const psyche = p.psyche ?? psycheCalculee(p.seed);
@@ -71,6 +74,13 @@ export function conduiteDe(d: Pick<Delegue, "loyaute" | "talent" | "consigne" | 
 /** Ce que la saison fait à sa loyauté : l'absence l'use, l'amitié la tient, l'appât la ronge ; épargner sur tout lasse. */
 const lasse = (d: Delegue, p: { absence: number; amitie: number; paye: boolean }): number =>
   (p.absence === 0 ? 3 : -2) + (p.amitie / 100) * 6 - (d.tente ? 4 : 0) - (d.consigne === "save" ? 2 : 0) - (p.paye ? 0 : 10);
+
+/** Ce qu'on peut attendre d'elle : sa consigne, et ce que son talent en fait. Sa loyauté ne se lit pas : on la suppose ordinaire. */
+export function rapportAttendu(d: Pick<Delegue, "talent" | "consigne">): readonly [number, number] {
+  const [r, m] = partsDeLaConsigne(d);
+  const conduite = conduiteDe({ ...d, loyaute: SEUILS.gere, tente: false, jamais: true, ambition: false }, { gene: false, absence: 0 });
+  return [r * DE_LA_CONDUITE[conduite], m];
+}
 
 export interface PourConfier {
   page: SettlementBlockData;
@@ -112,7 +122,7 @@ export function saisonsConfiees(d: Delegue, comptes: readonly CompteDeSaison[], 
     if (conduite === "seizes") return { ...out, delegue: ici, usurpeeEn: p.premiere + k };
     const recettes = somme(compte.recettes);
     const couts = somme(compte.couts);
-    const [r, m] = DE_LA_CONSIGNE[ici.consigne][depasse(ici) || ici.talent === "low" ? "depasse" : "tient"];
+    const [r, m] = partsDeLaConsigne(ici);
     const rentre = Math.round(recettes * r * DE_LA_CONDUITE[conduite]);
     const part = Math.round(Math.max(0, rentre) * PART_DE_QUI_GERE);
     const u = (deriveSeed(p.graine, "caisse", d.seed, p.premiere + k) % 10_000) / 10_000;

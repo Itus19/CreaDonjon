@@ -16,6 +16,7 @@ import { useSoloContexte } from "@/components/solo/SoloContexte";
 import { AvatarPresent, NomVu, libellePerception } from "@/components/solo/RondsPresents";
 import OngletChangements from "@/components/solo/OngletChangements";
 import VoletCombat from "@/components/solo/VoletCombat";
+import VoletCharges from "@/components/solo/VoletCharges";
 import VoletReputation from "@/components/solo/VoletReputation";
 import VoletNotes from "@/components/solo/VoletNotes";
 import OngletCarte from "@/components/solo/OngletCarte";
@@ -330,6 +331,8 @@ export default function ColonneMonde({
       {onglet === "combat" && voletDeJeu && <VoletCombat campaignId={campaignId} combatActif={combatActif} repere={repereCombat} />}
       {/* V3.2-169 : la réputation telle que le personnage la connaît. */}
       {onglet === "reputation" && voletDeJeu && <VoletReputation campaignId={campaignId} />}
+      {/* V4-299 : ce que le personnage tient ; l'entrée du rail n'existe que s'il tient quelque chose. */}
+      {onglet === "charges" && voletDeJeu && <VoletCharges campaignId={campaignId} />}
     </>
   );
 

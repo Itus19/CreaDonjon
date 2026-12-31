@@ -232,6 +232,7 @@ export async function lireCeQueTuPossedes(supabase: TypedClient, p: { campaignId
   const lignes = siens.map((t): LigneDeBien => {
     const dIci = t.fonction.cityId === ici?.cityId;
     return {
+      id: t.fonction.id,
       ...(dIci ? {} : { ville: noms.find((n) => n.id === t.fonction.cityId)?.name ?? "Quelque part" }),
       texte: texteDuBien(t, cranDe(t.fonction, "use")),
       gestes: dIci && !t.usurpee ? gestesDuBien(t).map((cle) => ({ cle, phrase: phraseDuGeste(cle, t.fonction, t.occupee) })) : [],
