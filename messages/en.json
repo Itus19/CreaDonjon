@@ -6388,6 +6388,13 @@
         "alive": "Alive",
         "aliveAide": "Who pays taxes, who collects them and who bears arms depend on each state. Power spends for the people it listens to; when its coffers are empty it cuts, and an unpaid army mutinies."
       },
+      "parole": {
+        "titre": "Speech",
+        "simple": "Simple",
+        "simpleAide": "News travel by road and get distorted with distance, with nobody telling or silencing them.",
+        "alive": "Alive",
+        "aliveAide": "Each town has its voices (crier, sermon, market, pedlars, letters, walls, stage); power silences some topics, spreads its version, watches, and punishes sedition."
+      },
       "savoirs": {
         "titre": "Knowledge",
         "simple": "Simple",

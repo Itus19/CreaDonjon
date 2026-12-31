@@ -156,6 +156,8 @@ export const zSettlementHistoryPresent = z.object({
   services: z.object({ wealth: z.number().min(0).max(10), food: z.number().min(0).max(10), labour: z.number().min(0).max(10), skilled: z.number().min(0).max(10), /** V4-350 : à qui sont les murs, quand la page ne peut pas le déduire seule : la commune, ou un trône qui tient tout. */ walls: z.enum(["commons", "crown"]).optional() }).optional(),
   /** V4-344 : le réglage `savoirs` vit dans ce monde ; la magie courante y change la loi (`societes.md` §8.7). Absent au réglage « simple ». */
   knowledge: z.literal(1).optional(),
+  /** V4-346 : le réglage `parole` vit dans ce monde (`societes.md` §9.3). Absent au réglage « simple ». */
+  speech: z.literal(1).optional(),
   /** V4-342 : ce que son État prend, qui porte ses armes, ce qu'il paie ; jamais un trésor. Absent au réglage « simple », et d'une ville libre. */
   finances: zFinancesDeVille.optional(),
   /** V4-337 : la règle de l'envers (`envers.ts`) vaut dans ce monde. Absent au réglage « simple ». Jamais un envers : il se déduit. */

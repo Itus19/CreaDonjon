@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { zSettlementBlockData, type SettlementBlockData } from "../schemas/blocks/settlement";
 import type { Mores } from "./moeurs";
 import type { CleDeTrace } from "./reponses";
-import { delitDuHautFait, DELITS, facetteDeLoi, gardeAchetable, loiDeLaVille, loisConnues, phraseDeLaGarde, phraseDesPeines, rangDePeine } from "./loi";
+import { delitDuHautFait, delitsDeLaVille, DELITS, facetteDeLoi, gardeAchetable, loiDeLaVille, loisConnues, phraseDeLaGarde, phraseDesPeines, rangDePeine } from "./loi";
 import { isFacetKey } from "../rules/facets";
 
 const NEUTRES: Mores = [0, 0, 0, 0, 0, 0];
@@ -186,5 +186,24 @@ describe("la magie courante devant qui juge (V4-344, §8.7)", () => {
     expect(loi.meurtreDuRappele).toBe(loi.peines.assault);
     expect(phraseDeLaGarde(loi)).toContain("se juge comme des coups");
     expect(loiDeLaVille(magique("everywhere", false), base).meurtreDuRappele).toBeUndefined();
+  });
+});
+
+describe("la sédition (V4-346, §9.3)", () => {
+  const jour = (grip: number) => ({ stability: 0, grip, legitimacy: 0, cohesion: 0, prosperity: 0, crime: 0, corruption: 0 });
+  const parlante = (traces: CleDeTrace[] = []): SettlementBlockData => {
+    const v = ville({ traces });
+    return { ...v, history_present: { ...v.history_present!, speech: 1 } };
+  };
+
+  it("au réglage simple, elle n'existe pas ; sous un pouvoir qui tait, elle se punit, plus lourd sous un tribunal", () => {
+    expect(loiDeLaVille(ville(), jour(80)).peines.sedition).toBe("tolerated");
+    expect(delitsDeLaVille(loiDeLaVille(ville(), jour(80)))).not.toContain("sedition");
+    expect(loiDeLaVille(parlante(), jour(-80)).peines.sedition).toBe("tolerated");
+    expect(loiDeLaVille(parlante(), jour(0)).peines.sedition).toBe("fine");
+    expect(loiDeLaVille(parlante(), jour(80)).peines.sedition).toBe("jail");
+    expect(loiDeLaVille(parlante(["inquisition"]), jour(80)).peines.sedition).toBe("banishment");
+    expect(delitsDeLaVille(loiDeLaVille(parlante(), jour(80)))).toContain("sedition");
+    expect(DELITS.at(-1)).toBe("sedition");
   });
 });

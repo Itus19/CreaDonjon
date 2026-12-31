@@ -373,7 +373,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-343](backlog-v4/14-la-simulation-eprouvee/343-seize-savoirs-et-qui-les-tient.md) | ☑ | Opus | sans | Seize savoirs : ce qu'ils exigent, qui les tient, qui lit (lignes directrices : Fable) |
 | [V4-344](backlog-v4/14-la-simulation-eprouvee/344-les-savoirs-voyagent-et-se-perdent.md) | ☐ | Opus | sans | Les savoirs voyagent et se perdent : porteurs, ruines, magie courante (lignes directrices : Fable) |
 | [V4-345](backlog-v4/14-la-simulation-eprouvee/345-le-savoir-en-jeu.md) | ☐ | Opus | sans | Le savoir en jeu : apprendre, lire, fabriquer ici, porter un savoir (lignes directrices : Fable) |
-| [V4-346](backlog-v4/14-la-simulation-eprouvee/346-les-voix-et-les-versions.md) | ☐ | Opus | sans | Les voix d'une ville, le régime de la parole et les versions d'un fait (lignes directrices : Fable) |
+| [V4-346](backlog-v4/14-la-simulation-eprouvee/346-les-voix-et-les-versions.md) | ☑ | Opus | sans | Les voix d'une ville, le régime de la parole et les versions d'un fait (lignes directrices : Fable) |
 | [V4-347](backlog-v4/14-la-simulation-eprouvee/347-la-parole-au-present.md) | ☐ | Opus | sans | La parole au présent : ce qui arrive au personnage, par quelle voix, et ce qu'il risque à dire (lignes directrices : Fable) |
 | [V4-348](backlog-v4/14-la-simulation-eprouvee/348-lancer-un-bruit.md) | ☐ | Opus | sans | Lancer un bruit, payer une voix, placarder, démentir, faire taire (lignes directrices : Fable) |
 | [V4-349](backlog-v4/14-la-simulation-eprouvee/349-le-facteur-des-services-et-le-gage-du-jour.md) | ☑ | Opus | sans | Le facteur des services, le gage du jour et le rapport de vie (lignes directrices : Fable) |
