@@ -2939,7 +2939,7 @@
     },
     "savoir": {
       "titre": "Ton savoir",
-      "gestes": { "apprendre": "L'apprendre", "ecole": "Suivre l'école", "arreter": "Abandonner", "lire": "Le lire", "scribe": "Payer un scribe", "langue": "Apprendre la langue", "porter": "L'enseigner ici", "remettre": "Remettre le traité", "vendre": "Le vendre" }
+      "gestes": { "apprendre": "L'apprendre", "ecole": "Suivre l'école", "arreter": "Abandonner", "lire": "Le lire", "scribe": "Payer un scribe", "langue": "Apprendre la langue", "porter": "L'enseigner ici", "remettre": "Remettre le traité", "vendre": "Le vendre", "sort": "Étudier" }
     },
     "metier": {
       "titre": "Ton travail",
@@ -4768,6 +4768,7 @@
       "puissance": "Puissance",
       "puissanceIci": "son repaire est ici",
       "magie": "Magie",
+      "sorts": "Sorts",
       "marqueDeLaTerre": "Terre marquée",
       "doctrine": "Ce qu'elle implique",
       "foiStatuts": { "first": "la plus suivie", "tolerated": "admise", "hidden": "pratiquée en cachette" },

@@ -150,6 +150,25 @@ describe("étudier un sort (V5-32)", () => {
     expect(await jouer(PHRASE("dans mon parchemin"), { ctx: mage({ parchemins: ["boule"] }) })).toMatchObject({ jours: 2 });
     expect(appris).toEqual(["boule"]);
   });
+  it("V5-38 : la ville tient ce sort de son histoire, un maître l'enseigne et se paie ; au ban, personne n'ose ; ailleurs, rien", async () => {
+    present = null;
+    const ville = (traces: unknown[] = []) => scene({ life: { locationId: "clairiere", cityId: "v", settlement: { population: 500, history_present: { spells: { known: [["boule", "Boule d'Ael", 5]] }, traces } } } } as unknown as Partial<SceneState>);
+    const PHRASE = "J'étudie le sort Boule d'Ael avec un maître pendant dix jours";
+    expect((await jouer(PHRASE, { ctx: mage(), scene: ville([{ key: "magic_ban" }]) }))?.faits[0]).toContain("au ban");
+    expect(appris).toEqual([]);
+    expect(await jouer(PHRASE, { ctx: mage(), scene: ville() })).toMatchObject({ jours: 2 });
+    expect(appris).toEqual(["boule"]);
+    expect(bourse).toBe(100_000 - 2 * 100);
+  });
+  it("V5-38 : un grimoire de ruine déjà lu s'étudie comme un parchemin", async () => {
+    present = null;
+    const c = mage();
+    const grimoire = { id: "g", qty: 1, label: "Grimoire ancien", book: { from: "lieu", language: ELFIQUE, read: { kind: "spell", spell: "boule" } } };
+    const r = await jouer("J'étudie Boule d'Ael dans mon grimoire pendant dix jours", { ctx: { ...c, inventoryData: { items: [grimoire] } } as unknown as CharacterActionContext });
+    expect(r).toMatchObject({ jours: 2 });
+    expect(appris).toEqual(["boule"]);
+    expect(bourse).toBe(100_000);
+  });
   it("seul·e, on affine un sort qu'on sait déjà", async () => {
     present = null;
     const r = await jouer("Je m'entraîne à Boule d'Ael pendant cinq jours", { ctx: mage({ connus: ["boule"] }) });

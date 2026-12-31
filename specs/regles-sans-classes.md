@@ -348,8 +348,24 @@ Ils s'inscrivent au **registre** de V4-417, dans les domaines de `specs/debut-de
 - Chaque année simulée, une ville peut voir naître une recette, avec une chance proportionnelle au nombre de gens qui y pratiquent la magie (`state.puissances.magie` et le réglage « qui canalise »).
 - Les recettes simples d'abord : une découverte demande une personne dont le niveau atteint le coût.
 - Les sorts du ruleset servent de **catalogue** où l'histoire puise ; chacun reçoit le nom de qui l'a trouvé, dans la langue du peuple.
-- Une recette est un **savoir** : elle passe, se perd et dort dans des ruines par la couche de V4-344.
+- Une recette vit comme un **savoir** de V4-344 (elle passe, se perd et dort dans des ruines), mais dans sa propre couche : une ville ne garde que huit traces, et le catalogue compte des centaines de sorts (ADR 0229).
 - Attendu *(à régler au banc de cohérence)* : après 100 ans, une poignée de recettes simples ; après 500 ans, les sorts courants jusqu'à 5 ou 6 points ; après 2 500 ans, presque tout le catalogue et beaucoup de recettes perdues.
+
+**Ce qui est fait (V5-38)**, tous les chiffres étant des choix maison (`sim/recettes.ts`) :
+
+- **Le catalogue** se recopie dans le monde à sa création (`world.sorts` : clé, nom, coût), quand la magie vient du monde. Sans lui, l'histoire est celle d'avant, à l'octet près.
+- **Un pas tous les dix ans.** Une ville trouve un sort avec une chance proportionnelle à ses praticiens (un sur dix mille par pas), multipliée par ce qu'elle sait déjà (quinze fois de plus par sort) : un monde jeune en a peu, une école en trouve beaucoup. Elle cherche parmi les soixante plus simples qui restent, les premiers le plus souvent, au plus deux points au-dessus de ce qu'elle sait faire et dans la portée de sa meilleure tête (`3 + 1,5 × log2(praticiens)`).
+- **Elle en apprend** un de ses voisines par route une fois sur deux, et ceux de sa ruine quand on la rebâtit. **Elle en retient** `3 × √praticiens`, soixante au plus ; ce qui dépasse s'oublie par moitié. Un ban de la magie fait donc oublier en quelques décennies.
+- **Une ruine** garde trois sorts. Un sort qu'aucune ville en vie ne tient est perdu ; on ne le retrouve guère que dans une ruine (trois recherches sur cent suivent un sort perdu).
+- **Mesuré** sur Anteau, dix graines, avec un catalogue de 414 sorts (le plus bas · la médiane · le plus haut) :
+
+| Années | Sorts connus | Sorts perdus | Le plus cher |
+|---|---|---|---|
+| 100 | 5 · 14 · 35 | 0 · 0 · 1 | 1 · 2 · 2 points |
+| 500 | 8 · 164 · 251 | 0 · 1 · 9 | 1 · 5 · 7 points |
+| 2 500 | 88 · 332 · 406 | 8 · 120 · 296 | 11 · 13 · 13 points |
+
+- **En jeu** : la page de la ville dit les sorts qu'elle tient et qui a trouvé quoi ; quelqu'un d'ici les enseigne au prix d'une leçon, sauf là où la magie est au ban ; la carte « Ton savoir » les propose ; un mage du lieu en sait autant que son niveau ; le livre d'une ruine porte d'abord un sort perdu, tu avant d'être lu, qui s'étudie ensuite comme un parchemin.
 
 ## 9. Les créatures
 

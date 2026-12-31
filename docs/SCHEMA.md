@@ -1713,6 +1713,8 @@ scene_states
 **Les bandes (V4-216).** Ajouts facultatifs, sans table ni colonne :
 - bloc `generated_world`, instantané, clé `bandes` : les bandes vivantes (soixante-quatre au plus), leur effectif, leur territoire, leur butin et leur graine. Le chef et le repaire n'y sont jamais : ils se recalculent.
 - bloc `generated_world`, `history.present.bands`, et bloc `settlement`, `history_present.bands` : les bandes dont une ville entend parler.
+- V5-38, sans migration : bloc `generated_world`, `world.sorts` (`[clé, nom, coût en points]`, le catalogue où l'histoire puise ; absent quand la magie ne vient pas du monde), et instantané, clé `recettes` : `trouvees` (`[sort, année, ville]`), `villes` et `ruines` (des rangs dans ce catalogue).
+- V5-38 : bloc `generated_world`, `history.present.spells` : `found` (`[clé, nom, coût, année, ville, qui]`), `towns` et `ruins` (des rangs dans `found`) ; bloc `settlement`, `history_present.spells` : `known` et `found` ; objet du sac, `book.read` : `{ kind: "spell", spell }`, écrit seulement une fois le livre lu.
 - `state.voyage.troncons[].bande` : celle qui tient ce tronçon, figée pour le trajet (`null` : aucune ; absent : histoire plus ancienne).
 - `state.bandeCroisee` : les gens d'une bande que l'on affronte, jusqu'à la fin du combat ; `state.chefsDeBande` : la page des douze derniers chefs croisés. Jamais envoyés à l'écran.
 

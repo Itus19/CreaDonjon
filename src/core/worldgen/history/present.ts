@@ -27,6 +27,7 @@ import { CLES_DE_TRACES, CRISES, type TracePresente } from "../reponses";
 import { LIBRE, PART_ORDINAIRE } from "../vice";
 import { POLITIQUES_DES_LANGUES, type Parler, type ParlersDeVille } from "../parlers";
 import { LIGUES } from "../corps";
+import { SORTS_PAR_VILLE, TROUVAILLES_PAR_VILLE, type SortDuMonde, type SortsDeVille } from "../sortsDeLaVille";
 
 /** V4-338 — ce que la page garde de l'envers de sa ville : la garde payée, les rafles récentes ; rien d'autre, le reste se déduit. */
 function ombreDuResume(shadows: readonly (readonly [string, number, string[]])[], siteId: string, maitre: string | null): { graft?: number; raided?: string[] } {
@@ -113,6 +114,8 @@ export interface PresentDeVille {
   ombre: { graft?: number; raided?: string[] } | null;
   /** V4-344 — le réglage `savoirs` vit dans ce monde. */
   savoirsVivants: boolean;
+  /** V5-38 — les sorts qu'on y tient ; `null` : aucun, ou un monde sans catalogue. */
+  sorts: SortsDeVille | null;
   /** V4-346 — le réglage `parole` vit dans ce monde. */
   paroleVivante: boolean;
   /** V4-271 — le réglage `coutumes` vit dans ce monde. */
@@ -309,6 +312,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     travail: travailDuResume(present.labour, siteId),
     ombre: present.shadow === 1 ? ombreDuResume(present.shadows ?? [], siteId, maitre) : null,
     savoirsVivants: present.knowledge === 1,
+    sorts: sortsDuResume(present.spells, siteId),
     paroleVivante: present.speech === 1,
     coutumesVivantes: present.customs === 1,
     parlers: parlersDuResume(resume, siteId, regionId ?? siteId, maitre, ville?.peoples ?? []),
@@ -493,11 +497,20 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.travail ? { labour: present.travail } : {}),
     ...(present.ombre ? { shadow: present.ombre } : {}),
     ...(present.savoirsVivants ? { knowledge: 1 as const } : {}),
+    ...(present.sorts ? { spells: present.sorts } : {}),
     ...(present.paroleVivante ? { speech: 1 as const } : {}),
     ...(present.coutumesVivantes ? { customs: 1 as const } : {}),
     ...(present.parlers ? { languages: present.parlers } : {}),
     ...(present.vice ? { vice: { users: present.vice.consommateurs, weight: present.vice.poids, laws: [...present.vice.statuts] } } : {}),
   };
+}
+
+/** V5-38 — ce que cette ville tient, et ses dernières trouvailles. */
+function sortsDuResume(s: PresentDuResume["spells"], siteId: string): SortsDeVille | null {
+  if (!s) return null;
+  const known = (s.towns.find(([id]) => id === siteId)?.[1] ?? []).flatMap((n): SortDuMonde[] => (s.found[n] ? [[s.found[n][0], s.found[n][1], s.found[n][2]]] : []));
+  const found = s.found.filter((f) => f[4] === siteId).slice(-TROUVAILLES_PAR_VILLE).map(([, nom, , annee, , qui]): [string, number, string] => [nom, annee, qui]);
+  return known.length + found.length > 0 ? { known: known.slice(0, SORTS_PAR_VILLE), ...(found.length > 0 ? { found } : {}) } : null;
 }
 
 /** V4-216 — les bandes dont cette ville entend parler : la sienne, et celles qui tiennent une route jusqu'à elle. */

@@ -425,6 +425,18 @@ export interface WorldSimState {
   nature?: NatureSim;
   /** V4-380 — ce qu'on parle dans chaque ville ; absent sauf au réglage `langues` « nées du monde ». */
   langues?: LanguesSim;
+  /** V5-38 — les recettes de sorts ; absentes d'un monde sans catalogue de sorts (`world.sorts`). */
+  recettes?: RecettesSim;
+}
+
+/** V5-38 — les sorts trouvés par l'histoire, par leur rang dans le catalogue du monde. */
+export interface RecettesSim {
+  /** `[sort, année, indice de la ville]`, dans l'ordre des trouvailles ; un sort retrouvé garde sa première. */
+  trouvees: Array<[number, number, number]>;
+  /** Ce que chaque ville tient, par indice, trié. */
+  villes: number[][];
+  /** Ce que garde la ruine d'une ville morte. */
+  ruines: Record<number, number[]>;
 }
 
 /** V4-216 — une bande vivante : des nombres et une graine, d'où sortent le chef, le repaire et les membres. */

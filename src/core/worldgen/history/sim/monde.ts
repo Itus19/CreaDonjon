@@ -7,6 +7,7 @@ import type { CranDeGuilde } from "../../guilde";
 import type { ReglageDeParente } from "../../parente";
 import type { CranDePolitique } from "../../regimeAxes";
 import { SECTEURS, SECTEUR_DE_LA_FAMILLE, type CranDeTravail } from "../../travail";
+import type { CranDeCanalisation } from "../../canalisation";
 import type { CranDeSavoirs } from "../../savoirs";
 import { denreesAlterees } from "../../../economie/alterees";
 import { DROGUES_DU_BIOME, FAMILLES_DE_DENREES, productionDuBiome } from "../../../economie/familles";
@@ -80,6 +81,10 @@ export interface MondeSim {
   travail?: CranDeTravail;
   /** V4-343 — le réglage du monde ; absent : simple, les savoirs d'avant, sans exigence. */
   savoirs?: CranDeSavoirs;
+  /** V5-37 — qui canalise ; absent : deux personnes sur cent au plus. */
+  canalisation?: CranDeCanalisation;
+  /** V5-38 — le catalogue des sorts que l'histoire peut trouver ; absent : elle n'en trouve aucun. */
+  sorts?: NonNullable<AbstractWorld["sorts"]>;
   /** V4-344 — le poids des secteurs de chaque ville, pour savoir quel métier vit d'un savoir ; présent au seul réglage `savoirs` vivant (`secteurs` le donne aussi). */
   poidsDesSavoirs?: Float64Array;
   /** V4-332 — ce que chaque ville produit, secteur par secteur (cinq par ville, dans l'ordre de `SECTEURS`) ; présent seulement là où le travail se lit. */
@@ -395,6 +400,8 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     ...(world.parente ? { parente: world.parente } : {}),
     ...(world.travail ? { travail: world.travail } : {}),
     ...(world.savoirs ? { savoirs: world.savoirs } : {}),
+    ...(world.canalisation ? { canalisation: world.canalisation } : {}),
+    ...(world.sorts ? { sorts: world.sorts } : {}),
     ...(world.savoirs === "alive" ? { poidsDesSavoirs: secteursDuMonde(world, siteIds) } : {}),
     ...(world.travail === "alive" ? { secteurs: secteursDuMonde(world, siteIds) } : {}),
     peupleIds,
