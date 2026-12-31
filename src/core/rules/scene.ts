@@ -31,7 +31,7 @@ import { zMilieux, type Milieux } from "./milieuxEtat";
 import { zTrainDeVieEtat, type TrainDeVieEtat } from "./trainDeVie";
 import { zLogis, type Logis } from "../economie/logement";
 import { zCompagnie, type Compagnie } from "./compagnie";
-import { zRivales, type Rivales } from "./compagniesRivales";
+import { zRivales, type Rivales } from "./rivales";
 import { ENGAGES_MAX, zEngagement, type Engagement } from "./gages";
 import { zUsagesDuJour, type UsagesDuJour } from "./sortsPayants";
 import { LIENS_D_HERITAGE, type LienDHeritage } from "./heritage";

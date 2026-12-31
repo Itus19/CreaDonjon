@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { COMPAGNIES_FR } from "@/src/i18n/compagniesFr";
 import { SeededRng } from "../dice/rng";
 import { givenName } from "../worldgen/history/lineages";
@@ -7,7 +6,8 @@ import type { Langue } from "../worldgen/langue";
 import { deriveSeed } from "../worldgen/seed";
 import type { WorldviewPoleKey } from "../psyche/keys";
 import { rangDeLaCompagnie, rangDuPnj, type Rang } from "./rangs";
-import { GENRES_D_AFFICHE, type Affiche, type GenreDAffiche } from "./tableauDeQuetes";
+import type { Affiche, GenreDAffiche } from "./tableauDeQuetes";
+import { FAITES_MAX, PARTIES_MAX, PERDUES_MAX, type PartieEnCours, type Rivales } from "./rivales";
 
 /**
  * V4-354 (`specs/societes.md` §11.8) — les autres compagnies : tirées à graine
@@ -82,47 +82,6 @@ export function entente(maniere: Maniere, siennes: Partial<Record<WorldviewPoleK
   }
   return poids === 0 ? 0 : somme / poids;
 }
-
-// ——— Ce que la scène garde ———
-
-const zRang = z.number().int().min(0).max(6).transform((n) => n as Rang);
-const zPartie = z.object({
-  compagnie: z.string().min(1),
-  nom: z.string().min(1).max(80),
-  rang: zRang,
-  meneur: z.string().min(1).max(120),
-  /** L'affiche prise. */
-  source: z.string().min(1).max(300),
-  titre: z.string().min(1).max(80),
-  rangDeLaQuete: zRang,
-  genre: z.enum(GENRES_D_AFFICHE),
-  affaire: z.object({ genre: z.enum(["menace", "intrigue"]), seed: z.number().int().nonnegative() }).optional(),
-  /** La page du lieu où elle va, quand on la connaît. */
-  lieu: z.string().min(1).optional(),
-  force: z.number().int().nonnegative().optional(),
-  cityId: z.string().min(1),
-  depuis: z.number().int().min(0),
-  fin: z.number().int().min(0),
-});
-export type PartieEnCours = z.infer<typeof zPartie>;
-const zPerdue = z.object({ compagnie: z.string().min(1), nom: z.string().min(1).max(80), titre: z.string().min(1).max(80), rang: zRang, membre: z.object({ id: z.string().min(1), nom: z.string().min(1).max(120) }), ou: z.string().min(1), depuis: z.number().int().min(0) });
-export type CompagniePerdue = z.infer<typeof zPerdue>;
-
-const PARTIES_MAX = 24;
-const PERDUES_MAX = 6;
-const FAITES_MAX = 40;
-export const zRivales = z.object({
-  /** Le dernier jour vécu, par maison. */
-  jours: z.record(z.string(), z.number().int().min(0)).refine((r) => Object.keys(r).length <= FAITES_MAX),
-  parties: z.array(zPartie).max(PARTIES_MAX),
-  perdues: z.array(zPerdue).max(PERDUES_MAX),
-  /** Les affiches qu'elles ont honorées : on ne les recloue pas avant ce jour. */
-  faites: z.array(z.object({ source: z.string().min(1).max(300), jusqua: z.number().int().min(0) })).max(FAITES_MAX),
-  /** Les compagnies défaites, qu'on ne reverra pas. */
-  finies: z.array(z.string().min(1)).max(FAITES_MAX),
-});
-export type Rivales = z.infer<typeof zRivales>;
-export const SANS_RIVALES: Rivales = { jours: {}, parties: [], perdues: [], faites: [], finies: [] };
 
 /** Une affiche déjà prise, ou honorée, ne se lit plus au tableau. */
 export const encoreAffichees = (affiches: readonly Affiche[], r: Rivales | undefined, jour: number): Affiche[] =>

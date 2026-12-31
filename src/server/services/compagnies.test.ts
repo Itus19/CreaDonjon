@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { accueillir, fonder, type Compagnie } from "@/src/core/rules/compagnie";
-import { compagniesDe, SANS_RIVALES, type PartieEnCours } from "@/src/core/rules/compagniesRivales";
+import { compagniesDe } from "@/src/core/rules/compagniesRivales";
+import { SANS_RIVALES, type PartieEnCours } from "@/src/core/rules/rivales";
 import { defaultRuntimeState } from "@/src/core/schemas/runtimeState";
 import { emptyScene, zSceneState, type SceneState } from "@/src/core/rules/scene";
 

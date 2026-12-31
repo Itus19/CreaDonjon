@@ -7,7 +7,8 @@ import {
   accordDEnEtre, accordPourPostuler, accueillir, apresLaCotisation, cotisationDue, fonder, jugerLaQuete, jugerUnGeste, natureDeLaQuete, partDUnDepart, perdreDesMembres, placer, pourTous, retirer, vivreEnCompagnie,
   type Candidat, type Compagnie, type Membre,
 } from "@/src/core/rules/compagnie";
-import { candidatsPour, cellesQuiRentrent, compagniesDe, entente, estIci, noterPerdue, prendreDesAffiches, retrouver, SANS_RIVALES, type CompagnieDIci, type PartieEnCours, type Rivales } from "@/src/core/rules/compagniesRivales";
+import { candidatsPour, cellesQuiRentrent, compagniesDe, entente, estIci, noterPerdue, prendreDesAffiches, retrouver, type CompagnieDIci } from "@/src/core/rules/compagniesRivales";
+import { SANS_RIVALES, type PartieEnCours, type Rivales } from "@/src/core/rules/rivales";
 import { gesteDeCompagnie, type GesteDeCompagnie } from "@/src/core/rules/gestesDeCompagnie";
 import { heritiersPossibles } from "@/src/core/rules/heritage";
 import type { NpcSheetKey } from "@/src/core/rules/npcSheet";

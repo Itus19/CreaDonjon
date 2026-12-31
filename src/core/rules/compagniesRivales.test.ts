@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { candidatsPour, cellesQuiRentrent, compagniesDe, encoreAffichees, entente, estIci, issueDeLaQuetePrise, noterPerdue, prendreDesAffiches, retrouver, SANS_RIVALES, zRivales, type Rivales } from "./compagniesRivales";
+import { candidatsPour, cellesQuiRentrent, compagniesDe, encoreAffichees, entente, estIci, issueDeLaQuetePrise, noterPerdue, prendreDesAffiches, retrouver } from "./compagniesRivales";
+import { SANS_RIVALES, zRivales, type Rivales } from "./rivales";
 import type { Affiche } from "./tableauDeQuetes";
 import type { Rang } from "./rangs";
 
