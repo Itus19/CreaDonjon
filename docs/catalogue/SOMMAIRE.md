@@ -136,7 +136,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `calendrier-reel` | Calendrier réel | components/shell/scheduling/ | 8 |
 | `journal` | Journal historique | components/shell/GmJournalPanel.tsx · components/shell/journal/ · DeletedEntitiesPanel.tsx | 7 |
 
-## Solo.dc.html (209 Ko, 24 sections)
+## Solo.dc.html (219 Ko, 24 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -144,7 +144,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `agenda-mj` | Agenda du MJ (V3.2-32) | components/solo/AgendaMj.tsx (dans le panneau de scène ouvert) | 4 |
 | `jauges` | Jauges circulaires | FicheJouableEnTete.tsx (JaugeCirculaire) | 9 |
 | `solo-fiche` | Fiche compacte du mode solo | FicheJouableEnTete.tsx | 6 |
-| `fil` | Fil du mode solo | components/solo/Fil.tsx · components/solo/RecitEnCours.tsx (V4-18) | 11 |
+| `fil` | Fil du mode solo | components/solo/Fil.tsx · components/solo/RecitEnCours.tsx (V4-18) · components/solo/CarteDuTableau.tsx (V4-355) | 13 |
 | `pastille-jet` | Le jet demandé, dans le fil | components/solo/PastilleJet.tsx · shared/demande/CarteDeDemande.tsx · SoloScreen.tsx · shared/DeAnime.tsx (CarreDe) · V3.2-20, V3.2-24, V4-119, V4-204 | 11 |
 | `barre-intention` | Barre d'intention « Que fais-tu ? » | IntentBar.tsx · SoloScreen.tsx · shared/BulleFlottante.tsx · Dropdown forme="pastille" · LigneDeVoyage.tsx · Comptoir.tsx · ObjetsRares.tsx · QuestionDuTest.tsx · V3.2-230 · V4-86 · V4-88 · V4-102 · V4-25 | 51 |
 | `echange` | Échange compris par le moteur | components/solo/IntentBar.tsx · V3.2-10 | 7 |
@@ -152,7 +152,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `ronds-presents` | Ronds des présents | RondsPresents.tsx · ColonneMonde.tsx | 4 |
 | `rail-de-jeu` | Rail de jeu et volet de consultation | PlayerShell.tsx · RailJeu.tsx · SoloShell.tsx · VoletLecture.tsx · ADR 0120 · V3.2-55 à 57 | 2 |
 | `volet-combat` | Le combat dans le rail | RailJeu.tsx · VoletCombat.tsx · SoloShell.tsx · Fil.tsx · src/core/rules/combatSoloVue.ts · derouleCombat.ts · ADR 0120 §3 · V3.2-67, 68 | 5 |
-| `volet-reputation` | Ta réputation | RailJeu.tsx · VoletReputation.tsx · CarteAGestes.tsx · TonLogis.tsx · ColonneMonde.tsx · V3.2-169, V4-331, V4-334, V4-339, V4-342, V4-351 | 18 |
+| `volet-reputation` | Ta réputation | RailJeu.tsx · VoletReputation.tsx · CarteAGestes.tsx · TonLogis.tsx · OngletGuilde.tsx · ColonneMonde.tsx · V3.2-169, V4-331, V4-334, V4-339, V4-342, V4-351, V4-355 | 23 |
 | `conversation` | Parler à un présent : la liste des sujets | SujetsDeConversation.tsx · SoloScreen.tsx · VoletPersonne.tsx, ColonneMonde.tsx (« Parler ») · PastilleJet.tsx (hésitation) · ADR 0183 · V4-230 (esquisse A), V4-275 | 4 |
 | `volet-personne` | Volet d'une personne | VoletPersonne.tsx · EnversToi.tsx · src/core/psyche/enversToi.ts · ADR 0120 · V3.2-60, 61 | 6 |
 | `ecran-de-fin` | Écran de fin de partie | EcranDeFin.tsx · StatsJoueur.tsx (Histogramme) · ADR 0124, 0130 · V3.2-78 | 4 |
@@ -192,7 +192,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `bataille-a-distance` | Bataille à distance (V4-165) | components/distance/VueMjDistance.tsx · VueJoueuseDistance.tsx · FilMele.tsx · SaisieMjDistance.tsx · SaisieJoueuseDistance.tsx · components/shell/combat/ZoneAOnglets.tsx · components/shell/combat/EcranDeCombatJoueuse.tsx (ligne « dernier message ») · components/shared/Tabs.tsx | 14 |
 | `plan-montre` | Plan montré aux joueuses à distance (V4-174) | components/distance/InterrupteurPlan.tsx · components/shell/combat/EcranDeCombatJoueuse.tsx (bouton « Plan ») · components/shared/usePlanReplie.ts | 4 |
 
-## WikiVisuel.dc.html (185 Ko, 22 sections)
+## WikiVisuel.dc.html (186 Ko, 22 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|

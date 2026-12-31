@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import Choix from "./Choix";
 import { corpsPermis, CRANS_DE_GUILDE } from "@/src/core/worldgen/guilde";
+import { JEUX_DE_RANGS } from "@/src/core/rules/rangs";
 import { REGLAGES_PAR_DEFAUT, type ReglagesDuMonde as Reglages } from "@/src/core/worldgen/reglagesDuMonde";
 
 const POLITIQUES = ["simple", "alive"] as const;
@@ -26,6 +27,9 @@ export default function ReglagesDuMonde({ valeurs, onChange, occupe }: { valeurs
       <Choix libelle={t("savoirs.titre")} options={POLITIQUES.map((x) => ({ valeur: x, texte: t(`savoirs.${x}`) }))} actuelle={v.savoirs} aide={t(`savoirs.${v.savoirs}Aide`)} occupe={occupe} onChange={(savoirs) => onChange({ savoirs })} />
       <Choix libelle={t("services.titre")} options={POLITIQUES.map((x) => ({ valeur: x, texte: t(`services.${x}`) }))} actuelle={v.services} aide={t(`services.${v.services}Aide`)} occupe={occupe} onChange={(services) => onChange({ services })} />
       <Choix libelle={t("guilde.titre")} options={CRANS_DE_GUILDE.map((x) => ({ valeur: x, texte: t(`guilde.${x}`) }))} actuelle={v.guilde} aide={t(corpsPermis(v.guilde) && v.diplomatie === "simple" ? "guilde.sansAlliances" : `guilde.${v.guilde}Aide`)} occupe={occupe} onChange={(g) => onChange({ guilde: g })} />
+      {v.guilde !== "none" && v.guilde !== "mercenary" && (
+        <Choix libelle={t("rangs.titre")} options={JEUX_DE_RANGS.map((x) => ({ valeur: x, texte: t(`rangs.${x}`) }))} actuelle={v.rangs} aide={t(`rangs.${v.rangs}Aide`)} occupe={occupe} onChange={(rangs) => onChange({ rangs })} />
+      )}
     </>
   );
 }

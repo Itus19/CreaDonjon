@@ -109,6 +109,10 @@ export const estUnRefus = (a: AvisDuComptoir): a is "refus_rang" | "refus_epreuv
 
 // ——— Ce qu'un rang ouvre ———
 
+/** Les libellés d'un rang, au choix du monde (§11.5) ; la clé, elle, ne change pas. */
+export const JEUX_DE_RANGS = ["letters", "metals", "names"] as const;
+export type JeuDeRangs = (typeof JEUX_DE_RANGS)[number];
+
 export const DROITS = [
   "notice_board", "common_room", "sell_spoils", "identify", "gate_toll_free", "chest_credit", "adventure_archives", "town_arms", "hall_lodging", "train_someone",
   "guild_trial", "examine", "open_counter", "ruler_audience", "no_dues", "renown_ahead", "state_call", "seat_voice", "weighs",

@@ -2793,6 +2793,14 @@
       "voirChangements": "Voir dans l'onglet Changements"
     },
     "guilde": {
+      "onglets": { "aria": "Ta réputation et la guilde", "parle": "On parle de toi", "guilde": "Guilde" },
+      "vide": "Aucune maison de la guilde par ici.",
+      "rang": "Rang {rang}",
+      "plaque": { "titre": "Ta plaque", "vers": "{points} / {seuil} vers {suivant}", "progression": "Progression vers le rang {suivant}", "ouvre": "Ce que ce rang ouvre" },
+      "quetes": "Tes quêtes prises",
+      "compagnie": { "aria": "Ta compagnie, {nom}", "tuMenes": "Tu la mènes." },
+      "gestes": { "inscrire": "T'inscrire", "tableau": "Lire le tableau", "fonder": "Fonder une compagnie", "annonce": "Clouer une annonce", "voir": "Voir les compagnies d'ici", "laisser": "Laisser à la ville", "reprendre": "Reprendre avec toi", "quitter": "Quitter la compagnie" },
+      "tableau": { "vide": "Aucune affiche au tableau pour l'instant.", "decrocher": "Décrocher", "decrocherAria": "Décrocher : {titre}" },
       "rangs": {
         "letters": { "rank_1": "E", "rank_2": "D", "rank_3": "C", "rank_4": "B", "rank_5": "A", "rank_6": "S", "rank_7": "SS" },
         "metals": { "rank_1": "Fer", "rank_2": "Cuivre", "rank_3": "Bronze", "rank_4": "Argent", "rank_5": "Or", "rank_6": "Mithral", "rank_7": "Adamantium" },
@@ -6432,6 +6440,15 @@
         "everywhere": "Partout",
         "everywhereAide": "Une seule prime suffit à faire naître une maison, et la guilde ouvre des comptoirs dans presque tous les pays.",
         "sansAlliances": "Chaque maison reste seule dans sa ville : une guilde de plusieurs villes demande des alliances vivantes."
+      },
+      "rangs": {
+        "titre": "Les rangs de la guilde",
+        "letters": "Des lettres",
+        "lettersAide": "De E à SS.",
+        "metals": "Des métaux",
+        "metalsAide": "Du fer à l'adamantium.",
+        "names": "Des noms",
+        "namesAide": "De novice à légende."
       }
     }
   },

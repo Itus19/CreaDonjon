@@ -4,6 +4,7 @@ import { zSettlementBlockData } from "../schemas/blocks/settlement";
 import { TRAVEL_TERRAINS } from "../voyage/terrain";
 import { FAMILLES_DE_DENREES } from "../economie/familles";
 import { BIOMES } from "./biomes";
+import { JEUX_DE_RANGS } from "../rules/rangs";
 import { CRANS_DE_GUILDE } from "./guilde";
 import { REGLAGES_DE_L_OMBRE } from "./envers";
 import { REGLAGES_DE_PARENTE } from "./parente";
@@ -180,6 +181,8 @@ export const zAbstractWorld = z
     services: z.enum(CRANS_DES_SERVICES).optional(),
     /** V4-340 — l'impôt, la dépense et la levée lus sur le régime de chaque État ; absent : simple, les comptes d'avant. */
     finances: z.enum(CRANS_DE_FINANCES).optional(),
+    /** V4-355 — les libellés des rangs de la guilde ; absent : des lettres. */
+    rangs: z.enum(JEUX_DE_RANGS).optional(),
     /** V3.2-187 — facultatifs : un monde écrit à la main tourne sans. */
     regions: z.array(zWorldRegion).max(2_000).optional(),
     volcanoes: z.array(zWorldVolcano).max(500).optional(),
