@@ -88,7 +88,7 @@ export const zVieSuivie = z.object({
 });
 export type VieSuivie = z.infer<typeof zVieSuivie>;
 
-/** Quarante par ville (§20.2) ; cent vingt par partie, et non quatre cents : la scène se lit et s'écrit à chaque tour (docs/QUOTAS.md). */
+/** Quarante par ville (§20.2) ; soixante par partie, et non quatre cents : une vie pèse 600 octets, et la scène se lit et s'écrit à chaque tour (docs/QUOTAS.md). */
 export const VIES_PAR_VILLE = 40;
 export const VIES_PAR_PARTIE = 60;
 export const zViesSuivies = z.object({
