@@ -49,7 +49,7 @@ const bien = (objet: BienEnVente, quartier: WardKind, cityId: string, gens: numb
   decisions: objet === "house" || objet === "shop" ? { use: "empty" } : {},
 });
 export const MURS: ReadonlySet<string> = new Set<Bien>(["house", "shop"]);
-const ECHOPPES: readonly WardKind[] = ["craftsmen", "market", "merchant"];
+const ECHOPPES: readonly WardKind[] = ["craftsmen", "market", "merchant", "village"];
 
 /** Ce qui se vend dans cette ville, quoi qu'en dise la loi (`exigencesDe`) ; rien là où les prix ne suivent pas la ville. */
 export function biensEnVente(v: VilleDesFonctions, cityId: string, quartiers: readonly WardKind[]): (BienAVendre & { fonction: Fonction })[] {
@@ -256,7 +256,7 @@ const MOTS_DU_BIEN: Readonly<Record<BienEnVente, RegExp>> = {
   house: /\bmaisons?\b/, shop: /\b(?:echoppes?|boutiques?|ateliers?)\b/, land: /\b(?:terres?|champs?|fermes?)\b/, ship: /\b(?:navires?|bateaux?|voiliers?)\b/, shares: /\bparts\b/,
 };
 const MOTS_DU_QUARTIER: Partial<Record<WardKind, RegExp>> = {
-  slum: /\b(?:bas quartiers?|bas-fonds)\b/, gate: /\bquartier des portes\b|\bpres des portes\b/, craftsmen: /\bquartier des artisans\b/, market: /\bquartier du marche\b/, merchant: /\bquartier des marchands\b/, patriciate: /\bbeaux quartiers\b/,
+  slum: /\b(?:bas quartiers?|bas-fonds)\b/, gate: /\bquartier des portes\b|\bpres des portes\b/, craftsmen: /\bquartier des artisans\b/, market: /\bquartier du marche\b/, merchant: /\bquartier des marchands\b/, patriciate: /\bbeaux quartiers\b/, village: /\bau village\b/,
 };
 const A_SOI = String.raw`(?:ma|mon|mes|cette|ce)\s+(?:\w+\s+){0,2}?`;
 const NOM = String.raw`(?:maison|echoppe|boutique|atelier|terre|champ|ferme|navire|bateau|voilier|parts)`;

@@ -7,6 +7,8 @@ import { tronesApres, type TroneApres } from "./apres";
 import { loisDesTrones } from "./sim/successions";
 import type { TimelineEntry } from "../../schemas/blocks/timeline";
 import { seedForGame } from "../gameSeed";
+import { especesDuMonde } from "../longevite";
+import { phraseDeLaDecision } from "@/src/i18n/decisionsFr";
 import { zAbstractWorld, type AbstractWorld } from "../world";
 import type { Chronicle, HistoryEvent } from "./simulate";
 import { chronicleToTimelineEntries } from "./timeline";
@@ -107,6 +109,8 @@ export interface AbsenceDuMonde {
   ecartGlobalC: number;
   /** Les villes (de la carte ou non) dont le maître a changé entre le départ et le retour, avec l'année du retour − 1 (`null` : libre ou désertée). */
   changementsDeMaitre: { siteId: string; year: number; stateId: string | null }[];
+  /** V4-364 — ce que les personnes en place ont décidé près du personnage, et pourquoi. Pour le MJ seul. */
+  decisions: { stateId: string; year: number; text: string }[];
 }
 
 /** La frise garde tant d'événements par année d'absence (au moins `FRISE_MIN`). */
@@ -191,6 +195,8 @@ export function vivreLAbsence(p: {
   /** V4-220 — les faits de la partie en attente : chacun passe au pas de son année. */
   faits?: readonly FaitQuiPese[];
   ici: IciDuPersonnage;
+  /** V4-364 — ce que la frise et la partie disent des trônes : depuis quand on y règne, et ceux que le personnage tient. */
+  trones?: { regnants: ReadonlyMap<string, number>; duPersonnage: readonly string[] };
 }): AbsenceDuMonde {
   const depart = depuisInstantane(p.instantane);
   // V4-279 : un pacte que le MJ signe ou défait s'écrit au journal comme les autres.
@@ -201,7 +207,13 @@ export function vivreLAbsence(p: {
   const annees = Math.max(0, p.jusquA - depart.year);
   const debut = depart.year;
   const mondeDeLaPartie = mondeDeLaPartieDe(p.world, p.graineDePartie);
-  const { state, events: vecus } = avancerDesAnnees(depart, mondeDeLaPartie, annees, p.faits ?? []);
+  const { state, events: vecus } = avancerDesAnnees(depart, mondeDeLaPartie, annees, p.faits ?? [], {
+    etats: p.ici.etat !== null ? [p.ici.etat] : [...new Set(depart.sites.flatMap((s, i) => (p.ici.villesConnuesProches.has(s.id) ? [maitresAuDepart[i]!] : [])).filter((x) => x !== null))],
+    graineDuPasse: p.world.seed,
+    regnants: p.trones?.regnants ?? new Map(),
+    tronesDuPersonnage: p.trones?.duPersonnage ?? [],
+    especes: especesDuMonde(p.world),
+  });
   const events = [...ecrits, ...vecus];
 
   const etatsDeLaCarte = new Set(p.world.states.map((s) => s.id));
@@ -273,7 +285,21 @@ export function vivreLAbsence(p: {
     present: presentApres(mondeDeLaPartie, state, events),
     ecartGlobalC: Math.round(state.climat.global * 100) / 100,
     changementsDeMaitre,
+    decisions: decisionsDuPresent(state, events),
   };
+}
+
+/** V4-364 — les décisions du présent, avec leur vraie raison ; une guerre qui dure n'est pas encore au journal. */
+function decisionsDuPresent(state: WorldSimState, events: readonly SimEvent[]): AbsenceDuMonde["decisions"] {
+  const noms = new Map(state.states.map((s) => [s.id, s.name]));
+  const maitre = new Map(state.sites.map((s, i) => [s.id, state.states[state.politique.maitre[i]!]?.id]));
+  const enCours = state.guerres.enCours.flatMap((w): SimEvent[] => (w.imposee || !w.par ? [] : [{ kind: "war", year: w.debut, endYear: null, attackers: [state.states[w.chefs[0]]!.id], defenders: [state.states[w.chefs[1]]!.id], name: null, imposed: false, importance: 0, cause: { kind: "voisinage", par: w.par } }]));
+  return [...events, ...enCours].flatMap((e) => {
+    const par = e.cause?.par;
+    const text = par ? phraseDeLaDecision(e, par, (id) => noms.get(id) ?? id) : null;
+    const stateId = par && (par.genre === "house" ? maitre.get(par.id) : par.id);
+    return text && stateId ? [{ stateId, year: e.year, text }] : [];
+  });
 }
 
 /**

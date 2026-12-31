@@ -11,11 +11,13 @@ import { deriveSeed } from "./seed";
  * couche : rien ici ne tire dans la simulation. Module PUR.
  */
 
-/** Le réglage de monde `personnes` : `effacees`, l'histoire d'avant ; `mobiles`, un caractère, une vie et des raisons aux figures, sans changer l'histoire ; `decident` (V4-268), et l'histoire penche selon qui la décide. */
-export const CRANS_DE_PERSONNES = ["effacees", "mobiles", "decident"] as const;
+/** Le réglage de monde `personnes` : `effacees`, l'histoire d'avant ; `mobiles`, un caractère, une vie et des raisons aux figures, sans changer l'histoire ; `decident` (V4-268), et l'histoire penche selon qui la décide ; `vivent` (V4-364), et près du personnage les personnes en place décident pour de bon, une fois la partie commencée. */
+export const CRANS_DE_PERSONNES = ["effacees", "mobiles", "decident", "vivent"] as const;
 export type CranDePersonnes = (typeof CRANS_DE_PERSONNES)[number];
 /** Les figures de ce monde ont un caractère et des raisons. */
-export const ontDesMobiles = (cran: CranDePersonnes | undefined): boolean => cran === "mobiles" || cran === "decident";
+export const ontDesMobiles = (cran: CranDePersonnes | undefined): boolean => cran === "mobiles" || personnesDecident(cran);
+/** Le passé de ce monde penche selon qui le décide. */
+export const personnesDecident = (cran: CranDePersonnes | undefined): boolean => cran === "decident" || cran === "vivent";
 
 /** L'ordre est celui des données gardées : on ajoute à la fin. */
 export const SIEGES = ["throne", "heir", "band", "faith", "house", "institution", "body", "command"] as const;
@@ -88,6 +90,9 @@ export interface Decideur {
   /** L'année de la défaite que son camp n'a pas digérée ; `null` sinon. */
   defaite: number | null;
   raisons: Raison[];
+  /** V4-364 — la saison où cette personne s'est décidée (0 printemps à 3 hiver), et ce qui a fondé sa décision au journal ; au présent décidé seulement. */
+  saison?: number;
+  fondement?: string[];
 }
 
 export const RAISONS = ["arms", "quiet", "order", "liberty", "gain", "honour", "self", "kin", "hold", "grow", "avenge", "faith"] as const;

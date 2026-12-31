@@ -63,6 +63,8 @@ export class CurtainWall {
       this.shape = patches[0]!.shape;
     } else {
       this.shape = findCircumference(patches);
+      // V5-13 : le contour d'un trou entre deux quartiers, pas celui de la ville : on retire. Sans site, l'ancien plan reste tel quel.
+      if (model.voies !== null && this.shape.length < 2 * Math.sqrt(patches.length)) throw new VilleRatee("Contour d'un trou");
       if (real) {
         const smoothFactor = Math.min(1, 40 / patches.length);
         setAll(
@@ -87,30 +89,19 @@ export class CurtainWall {
         ? shape.filter((v) => !reserved.includes(v) && count(patches, (p) => contains(p.shape, v)) > 1)
         : shape.filter((v) => !reserved.includes(v));
     if (entrances.length === 0) throw new VilleRatee("Bad walled area shape!");
+    if (patches.length > 1 && model.voies !== null) {
+      this.gatesVersLesVoies(entrances, model, model.voies);
+      if (real) for (const gate of this.gates) this.ouvrir(gate, model, reserved);
+      if (real) for (const gate of this.gates) gate.set(smoothVertex(shape, gate));
+      return;
+    }
 
     do {
       const index = model.alea.int(0, entrances.length);
       const gate = entrances[index]!;
       this.gates.push(gate);
 
-      if (real) {
-        const outerWards = model.patchByVertex(gate).filter((w) => !patches.includes(w));
-        if (outerWards.length === 1) {
-          // Aucune route ne sort des parcelles fortifiées : on en ouvre une en coupant la parcelle extérieure.
-          const outer = outerWards[0]!;
-          if (outer.shape.length > 3) {
-            const wall = next(shape, gate).subtract(prev(shape, gate));
-            const out = new Pt(wall.y, -wall.x);
-            const farthest = maxBy(outer.shape, (v) => {
-              if (contains(shape, v) || reserved.includes(v)) return Number.NEGATIVE_INFINITY;
-              const dir = v.subtract(gate);
-              return dir.dot(out) / dir.length;
-            });
-            const newPatches = split(outer.shape, gate, farthest).map((half) => new Patch(half));
-            replace(model.patches, outer, newPatches);
-          }
-        }
-      }
+      if (real) this.ouvrir(gate, model, reserved);
 
       // On retire les entrées voisines : deux portes ne se touchent pas.
       if (index === 0) {
@@ -128,6 +119,52 @@ export class CurtainWall {
 
     // On adoucit encore le mur autour des portes.
     if (real) for (const gate of this.gates) gate.set(smoothVertex(shape, gate));
+  }
+
+  /** Aucune route ne sort des parcelles fortifiées : on en ouvre une en coupant la parcelle extérieure. */
+  private ouvrir(gate: Pt, model: Model, reserved: readonly Pt[]): void {
+    const { shape } = this;
+    const outerWards = model.patchByVertex(gate).filter((w) => !this.patches.includes(w));
+    if (outerWards.length !== 1) return;
+    const outer = outerWards[0]!;
+    if (outer.shape.length <= 3) return;
+    const wall = next(shape, gate).subtract(prev(shape, gate));
+    const out = new Pt(wall.y, -wall.x);
+    const farthest = maxBy(outer.shape, (v) => {
+      if (contains(shape, v) || reserved.includes(v)) return Number.NEGATIVE_INFINITY;
+      const dir = v.subtract(gate);
+      return dir.dot(out) / dir.length;
+    });
+    replace(model.patches, outer, split(outer.shape, gate, farthest).map((half) => new Patch(half)));
+  }
+
+  /**
+   * V5-13 (ajout de CreaDonjon) : une porte face à chaque voie de la carte, puis,
+   * dans une grande ville que peu de voies touchent, d'autres du côté des champs.
+   * Deux portes ne se touchent jamais ; aucune ne donne sur la mer s'il se peut.
+   */
+  private gatesVersLesVoies(entrances: readonly Pt[], model: Model, voies: readonly Pt[]): void {
+    const { shape } = this;
+    const terre = entrances.filter((v) => !model.waterbody.some((w) => contains(w.shape, v)));
+    const libres = terre.length > 0 ? terre : entrances;
+    const loin = (a: Pt, b: Pt): boolean => {
+      const d = Math.abs(shape.indexOf(a) - shape.indexOf(b));
+      return Math.min(d, shape.length - d) > 1;
+    };
+    const cosinus = (v: Pt, d: Pt): number => v.dot(d) / Math.max(1, v.length * d.length);
+    const possibles = (): Pt[] => libres.filter((v) => this.gates.every((g) => loin(g, v)));
+    for (const d of voies) {
+      // Deux voies voisines sortent par la même porte.
+      if (this.gates.some((g) => cosinus(g, d) > 0.85)) continue;
+      const choix = possibles();
+      if (choix.length > 0) this.gates.push(maxBy(choix, (v) => cosinus(v, d)));
+    }
+    const voulues = this.patches.length >= 24 ? 3 : this.patches.length >= 10 ? 2 : 1;
+    while (this.gates.length < voulues) {
+      const choix = possibles();
+      if (choix.length === 0) break;
+      this.gates.push(this.gates.length === 0 ? model.alea.pick(choix) : maxBy(choix, (v) => Math.min(...this.gates.map((g) => Pt.distance(g, v)))));
+    }
   }
 
   buildTowers(): void {

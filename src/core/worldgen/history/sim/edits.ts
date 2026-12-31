@@ -146,7 +146,7 @@ export function stepEdits(state: WorldSimState, year: number, graine: number, mo
     if (!crise.famine && !crise.guerre && !crise.dette) continue;
     // V4-268 : et qui règne le veut plus ou moins.
     const qui = quiRegne(state, monde, "reform", e, capitale, year);
-    if (qui.facteur === 0 || (rangs && tirage(graine, 7_000_000 + e, 0) >= chanceDePasser(regimeDepuisRangs(rangs)) * qui.facteur)) continue;
+    if (qui.facteur === 0 || (rangs && !qui.veut(chanceDePasser(regimeDepuisRangs(rangs)), tirage(graine, 7_000_000 + e, 0)))) continue;
     const axe = (a: number) => state.moeurs?.villes[capitale * NB_AXES + a] ?? 0;
     const poigne = poigneDe(axe(LIBERTE), etat.stabilite);
     for (const cause of ["famine", "guerre", "dette"] as const) {

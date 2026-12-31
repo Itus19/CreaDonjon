@@ -9,6 +9,7 @@ import { avecLesHabitatsNotes } from "@/src/core/worldgen/contree/assemblage";
 import { campagneDuDepart, contreeDuDepart, lireLHabitat } from "@/src/core/worldgen/contree/campagne";
 import { tirerLaCellule, type TirageDeCellule } from "@/src/core/worldgen/contree/cellule";
 import type { Habitat } from "@/src/core/worldgen/contree/habitats";
+import { siteDeLHabitat } from "@/src/core/worldgen/contree/siteDeLaVille";
 import { indexerLaContree, type MondeDeLaContree } from "@/src/core/worldgen/contree/monde";
 import { nomDeLHabitat } from "@/src/core/worldgen/contree/noms";
 import { languesDuMonde } from "@/src/core/worldgen/langue";
@@ -51,8 +52,8 @@ export async function contreeDeLaCarte(supabase: TypedClient, carte: CarteDuMond
   if (deja) return deja;
   const calcul = preparer(supabase, carte);
   gardees.set(cle, calcul);
-  // Une lecture ratée ou une carte sans géométrie ne se garde pas : la prochaine réessaie.
-  calcul.then((r) => r ?? gardees.delete(cle), () => gardees.delete(cle));
+  // Une lecture ratée ne se garde pas : la prochaine réessaie. Une carte sans géométrie, si (V5-13) : seul un import la lui donnerait, et il change sa version.
+  calcul.catch(() => gardees.delete(cle));
   for (const ancienne of gardees.keys()) {
     if (gardees.size <= CARTES_GARDEES) break;
     gardees.delete(ancienne);
@@ -150,7 +151,8 @@ export async function pageDeLHabitat(supabase: TypedClient, p: { worldId: string
   const ville = map.world.sites.find((s) => s.id === p.lieu.siteId);
   if (!ville) return null;
   const garde = await contreeDeLaCarte(supabase, p.carte);
-  const habitat = garde && contreeDuDepart(garde.monde, p.lieu.id, garde.tirer)?.habitats.find((h) => h.id === p.lieu.id);
+  const contree = garde && contreeDuDepart(garde.monde, p.lieu.id, garde.tirer);
+  const habitat = contree?.habitats.find((h) => h.id === p.lieu.id);
   const [cree] = await createImportedEntities(supabase, { worldId: p.worldId, createdBy: p.userId, items: [{ entityKind: "location", name: p.lieu.name, aliases: [] }], freshWorld: false });
   if (!cree) return null;
   const { settlement } = ville;
@@ -163,6 +165,7 @@ export async function pageDeLHabitat(supabase: TypedClient, p: { worldId: string
     biome: settlement.biome,
     ...(settlement.climate ? { climate: settlement.climate } : {}),
     peoples: settlement.peoples,
+    ...(contree && habitat ? { site: siteDeLHabitat(contree, habitat) } : {}),
     trades: [{ key: METIER_AU_BLOC[habitat?.metier ?? "labour"], share: 70 }, { key: "artisan·e", share: 10 }],
   };
   await insertImportedBlocks(supabase, [{ entityId: cree.id, blockType: "settlement", display: defaultBlockDisplay("settlement", p.lieu.id.startsWith("village") ? "Village" : "Hameau") as unknown as Json, data: data as unknown as Json, displayOrder: 0, visibilityLevel: "gm", createdBy: p.userId }]);

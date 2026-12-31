@@ -8,11 +8,11 @@ import type { WardKind } from "@/src/core/worldgen/ville/quartiers";
 
 const QUARTIER: Readonly<Record<WardKind, string>> = {
   slum: "les bas quartiers", gate: "le quartier des portes", craftsmen: "le quartier des artisans", market: "le quartier du marché", merchant: "le quartier des marchands", patriciate: "les beaux quartiers",
-  castle: "le château", temple: "le quartier du temple", administration: "le quartier des offices", military: "le quartier des casernes", park: "les jardins", farm: "les fermes", countryside: "les alentours",
+  castle: "le château", temple: "le quartier du temple", administration: "le quartier des offices", military: "le quartier des casernes", park: "les jardins", farm: "les fermes", countryside: "les alentours", village: "le village",
 };
 export const quartierFr = (q: WardKind): string => QUARTIER[q];
 /** Le même, en tête de ligne d'un tableau étroit. */
-const EN_TETE: Partial<Record<WardKind, string>> = { slum: "Bas quartiers", gate: "Portes", craftsmen: "Artisans", market: "Marché", merchant: "Marchands", patriciate: "Beaux quartiers" };
+const EN_TETE: Partial<Record<WardKind, string>> = { slum: "Bas quartiers", gate: "Portes", craftsmen: "Artisans", market: "Marché", merchant: "Marchands", patriciate: "Beaux quartiers", village: "Village" };
 /** Comme dans la phrase qu'on propose : « quartier des artisans ». */
 const quartierDit = (q: WardKind): string => QUARTIER[q].replace(/^(?:le|les) /, "");
 const majuscule = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);

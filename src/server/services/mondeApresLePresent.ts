@@ -139,7 +139,7 @@ export async function faireVivreLesAnnees(
 
   // 3. Les pages déjà nées : villes, puis sections « Histoire ».
   await mettreAJourLesVilles(supabase, { worldId: p.worldId, userId: p.userId, places: g.places, factions: g.factions, absence });
-  await ecrireLesSectionsHistoire(supabase, { userId: p.userId, places: g.places, factions: g.factions, entrees: absence.entrees });
+  await ecrireLesSectionsHistoire(supabase, { userId: p.userId, places: g.places, factions: g.factions, entrees: absence.entrees, decisions: absence.decisions });
 
   const etats = g.world.states;
   const autres = new Map(absence.autresEtats.map((e) => [e.id, e.name]));
@@ -291,8 +291,18 @@ async function vivreLeMonde(
     console.error("Monde après le présent : les faits de la partie n'ont pas pu se lire tous", p.worldId, err);
     faits = p.scene.faitsQuiPesent ?? [];
   }
-  const absence = vivreLAbsence({ world, instantane, jusquA: p.jusquA, graineDePartie: p.graine, wiki: { populations, maitres, pouvoirs, edits }, faits, ici });
+  const absence = vivreLAbsence({ world, instantane, jusquA: p.jusquA, graineDePartie: p.graine, wiki: { populations, maitres, pouvoirs, edits }, faits, ici, trones: tronesDeLaPartie(world, p.entries, p.scene, villeDeLaPage) });
   return { ...absence, blocsDesVilles, regimes, faits };
+}
+
+/** V4-364 — depuis quand on règne dans chaque État, d'après la frise, et les trônes que le personnage tient. */
+function tronesDeLaPartie(world: AbstractWorld, entries: readonly TimelineEntry[], scene: SceneState, villeDeLaPage: ReadonlyMap<string, string>): { regnants: Map<string, number>; duPersonnage: string[] } {
+  const regnes = regnesDeLaFrise(entries, world.states.map((s) => ({ id: s.id, name: s.name })));
+  const capitales = new Set(Object.values(scene.fonctions ?? {}).flatMap((l) => l.filter((t) => t.fonction.genre === "ruler").map((t) => villeDeLaPage.get(t.fonction.cityId))));
+  return {
+    regnants: new Map(Object.values(regnes).flatMap((r) => (typeof r.depuis === "number" ? [[r.stateId, r.depuis] as const] : []))),
+    duPersonnage: world.sites.flatMap((s) => (s.stateId !== null && capitales.has(s.id) ? [s.stateId] : [])),
+  };
 }
 
 /** Les villes qui ont leur page à au plus `liens` routes d'une ville (elle comprise). */
@@ -370,11 +380,11 @@ export async function accorderLeRegime(supabase: TypedClient, p: { userId: strin
  */
 async function ecrireLesSectionsHistoire(
   supabase: TypedClient,
-  p: { userId: string; places: readonly { siteId: string; entity: { id: string } }[]; factions: readonly { stateId: string; entity: { id: string } }[]; entrees: readonly TimelineEntry[] }
+  p: { userId: string; places: readonly { siteId: string; entity: { id: string } }[]; factions: readonly { stateId: string; entity: { id: string } }[]; entrees: readonly TimelineEntry[]; decisions: AbsenceDuMonde["decisions"] }
 ): Promise<void> {
-  if (p.entrees.length === 0) return;
+  if (p.entrees.length === 0 && p.decisions.length === 0) return;
   const sujets = [...p.places.map((pl) => ({ id: pl.siteId, page: pl.entity.id })), ...p.factions.map((f) => ({ id: f.stateId, page: f.entity.id }))]
-    .map((s) => ({ ...s, lignes: lignesDesEntrees(p.entrees, s.id) }))
+    .map((s) => ({ ...s, lignes: [...lignesDesEntrees(p.entrees, s.id), ...p.decisions.filter((d) => d.stateId === s.id).map((d) => ({ year: d.year, text: d.text }))].sort((a, b) => a.year - b.year) }))
     .filter((s) => s.lignes.length > 0);
   if (sujets.length === 0) return;
   const blocs = await listBlocksByTypeForEntities(supabase, sujets.map((s) => s.page), "text");

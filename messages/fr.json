@@ -3154,6 +3154,8 @@
       },
       "lieu": {
         "pieces": "Pièces connues : {nom}",
+        "etage": "{n, plural, =-1 {Cave} =0 {Rez-de-chaussée} =1 {Premier étage} =2 {Deuxième étage} other {Niveau {n}}}",
+        "sansEtage": "Autres pièces",
         "aucunePiece": "Tu ne connais encore aucune pièce de ce lieu.",
         "phrase": "Je vais ici : {nom}.",
         "legende": "Les pièces que ton personnage connaît. Touche celle où tu veux aller : la phrase s'écrit, à toi de la jouer.",
@@ -6921,7 +6923,9 @@
         "mobiles": "Avec leurs raisons",
         "mobilesAide": "Chaque figure qui a tenu un trône, une armée, une foi ou une bande a un caractère, une ambition et une vie entière. Sa page dit pourquoi elle a agi, et ce que le pouvoir, ses adversaires et la légende en racontent. L'histoire elle-même ne change pas. Vaut pour les pages qui naissent ensuite.",
         "decident": "Elles décident",
-        "decidentAide": "En plus, l'histoire penche selon qui la tient : une guerre, un trône disputé, un édit, une persécution, un schisme, une fondation, une trahison ou une union vient d'une personne, de son caractère, de son ambition et de ses rancunes, qui passent à sa maison. À choisir avant de créer le monde : une histoire déjà écrite ne se refait pas, seules les années à venir en dépendent."
+        "decidentAide": "En plus, l'histoire penche selon qui la tient : une guerre, un trône disputé, un édit, une persécution, un schisme, une fondation, une trahison ou une union vient d'une personne, de son caractère, de son ambition et de ses rancunes, qui passent à sa maison. À choisir avant de créer le monde : une histoire déjà écrite ne se refait pas, seules les années à venir en dépendent.",
+        "vivent": "Elles vivent",
+        "viventAide": "En plus, une fois la partie commencée, les personnes de pouvoir du royaume où tu te trouves et des royaumes voisins (soixante au plus) ont leur propre vie : elles se marient, tombent malades, meurent, et leur mort ouvre la succession. Elles décident selon leur caractère, leurs rancunes et ce qui s'est vraiment passé : pas de guerre sans raison. Se change en cours de partie, pour les années à venir."
       },
       "langues": {
         "titre": "Les langues",

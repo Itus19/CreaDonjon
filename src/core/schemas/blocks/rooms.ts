@@ -38,6 +38,9 @@ export const zRoom = z.object({
    * ni comptoir ni feu. Facultatif et sans changer `__v` ; une clé inconnue retombe sur le nom.
    */
   kind: z.string().regex(/^[a-z0-9-]{1,40}$/).optional(),
+  /** V5-13 — l'étage (0 : le rez-de-chaussée, -1 : la cave) et les pièces voisines, par identifiant : ce que le bâtiment ne doit pas deviner. Facultatifs, sans changer `__v`. */
+  floor: z.number().int().min(-3).max(6).optional(),
+  next_to: z.array(z.string().regex(/^[a-z0-9-]{1,60}$/)).max(8).optional(),
 });
 export type Room = z.infer<typeof zRoom>;
 

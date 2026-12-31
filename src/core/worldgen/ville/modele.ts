@@ -5,8 +5,10 @@ import { CurtainWall, VilleRatee } from "./murailles";
 import { Patch } from "./patch";
 import { Pt } from "./point";
 import { borders, centroid, compactness, contains, distance, findEdge, next, smoothVertexEq, type Polygon } from "./polygon";
-import { Castle, Cathedral, CraftsmenWard, Farm, GateWard, Market, Slum, TAUDIS, Ward, WARDS } from "./quartiers";
-import { last, minBy, remove, sign } from "./tableaux";
+import type { QuartierVoulu } from "./programme";
+import { Castle, Cathedral, CraftsmenWard, Farm, GateWard, Market, Slum, TAUDIS, TYPES, Ward, WARDS, type TypeDeQuartier, type WardKind } from "./quartiers";
+import { deriveSeed } from "../seed";
+import { last, maxBy, minBy, remove, sign } from "./tableaux";
 import { Topology } from "./topologie";
 import { Voronoi } from "./voronoi";
 
@@ -28,10 +30,21 @@ export interface OptionsDeVille {
   readonly temple?: boolean;
   readonly shanty?: boolean;
   readonly coastAngle?: number;
+  /**
+   * V5-13 : les directions des voies qui touchent la ville (des vecteurs
+   * unité), face auxquelles s'ouvrent les portes ; et les quartiers que sa
+   * société demande, pour `n` parcelles. Les deux vont ensemble, et sans eux
+   * tout se tire comme avant, au bâtiment près.
+   */
+  readonly voies?: readonly Pt[];
+  readonly quartiers?: (n: number) => readonly QuartierVoulu[];
 }
 
 /** Au-delà, on renonce plutôt que de boucler sans fin (l'original réessaie indéfiniment). */
 const ESSAIS_MAX = 50;
+/** V5-13 : ce qui tient debout dans un quartier détruit. */
+const RESTE_D_UNE_FRICHE = 0.25;
+const METIERS_DE_L_EAU: ReadonlySet<string> = new Set(["pêcheur·euse", "marin", "saunier·ère"]);
 
 /**
  * La ville de TownGeneratorOS. Unité : à peu près un mètre. L'aléa est
@@ -47,6 +60,9 @@ export class Model {
   private readonly temple: boolean | undefined;
   private readonly shanty: boolean;
   private readonly coastAngle: number | undefined;
+  readonly voies: readonly Pt[] | null;
+  private readonly quartiers: OptionsDeVille["quartiers"];
+  private readonly seed: number;
 
   topology: Topology | null = null;
   patches: Patch[] = [];
@@ -71,6 +87,9 @@ export class Model {
 
   constructor(options: OptionsDeVille) {
     this.alea = new Alea(options.seed);
+    this.seed = options.seed;
+    this.voies = options.voies ?? null;
+    this.quartiers = options.quartiers;
     this.nPatches = options.nPatches;
     // L'original tire les trois, toujours : on garde les tirages même imposés, pour la même suite.
     const plaza = this.alea.bool();
@@ -213,7 +232,9 @@ export class Model {
       this.streets.push(street);
 
       if (this.border!.gates.includes(gate)) {
-        const dir = gate.norm(1000);
+        // V5-13 : la route va là où va la voie que cette porte regarde.
+        const voie = this.voies !== null && this.voies.length > 0 ? maxBy(this.voies, (v) => v.dot(gate)) : null;
+        const dir = voie !== null && voie.dot(gate) > 0.7 * gate.length ? voie.norm(1000) : gate.norm(1000);
         let start: Pt | null = null;
         let dist = Number.POSITIVE_INFINITY;
         for (const p of topology.node2pt.values()) {
@@ -301,6 +322,12 @@ export class Model {
   }
 
   private createWards(): void {
+    if (this.quartiers !== undefined) {
+      this.placerLesQuartiers(this.quartiers);
+      this.faubourgs();
+      this.finirLaCampagne();
+      return;
+    }
     const alea = this.alea;
     const unassigned = this.inner.slice();
     if (this.plaza !== null) {
@@ -356,7 +383,12 @@ export class Model {
       }
     }
 
-    // Le rayon de la ville, puis la campagne.
+    this.finirLaCampagne();
+  }
+
+  /** Le rayon de la ville, puis la campagne. */
+  private finirLaCampagne(): void {
+    const alea = this.alea;
     this.cityRadius = 0;
     for (const patch of this.patches) {
       if (patch.withinCity) {
@@ -384,7 +416,73 @@ export class Model {
   }
 
   private buildGeometry(): void {
-    for (const patch of this.patches) patch.ward!.createGeometry();
+    if (this.quartiers === undefined) {
+      for (const patch of this.patches) patch.ward!.createGeometry();
+      return;
+    }
+    // Chaque quartier a sa graine : un quartier qui change de main ne redessine pas les autres.
+    this.patches.forEach((patch, k) => {
+      this.alea.semer(deriveSeed(this.seed, "batir", k));
+      patch.ward!.createGeometry();
+      if (patch.marques.ruined) patch.ward!.geometry = patch.ward!.geometry.filter(() => this.alea.bool(RESTE_D_UNE_FRICHE));
+    });
+  }
+
+  /**
+   * V5-13 (ajout de CreaDonjon) : les quartiers que la société demande, chacun
+   * à la meilleure place libre. Les métiers de l'eau vont au bord de l'eau.
+   */
+  private placerLesQuartiers(quartiers: (n: number) => readonly QuartierVoulu[]): void {
+    const { alea } = this;
+    const libres = this.inner.slice();
+    const rang = new Map(this.inner.map((p, k) => [p, k]));
+    const batir = (patch: Patch, kind: WardKind, creer: TypeDeQuartier["creer"]): void => {
+      alea.semer(deriveSeed(this.seed, "quartier", rang.get(patch)!, kind));
+      patch.ward = creer(this, patch);
+      remove(libres, patch);
+    };
+    if (this.plaza !== null) batir(this.plaza, "market", TYPES.market!.creer);
+    // Une ville ouverte a ses auberges au bout de ses rues ; une ville murée, dans ses faubourgs.
+    const auxPortes = this.wall === null ? Math.ceil(this.nPatches / 8) : 0;
+    for (const gate of this.border!.gates.slice(0, auxPortes)) {
+      const chez = libres.filter((p) => contains(p.shape, gate));
+      if (chez.length > 0 && libres.length > 2) batir(chez[0]!, "gate", TYPES.gate!.creer);
+    }
+    const eau = this.waterbody.flatMap((p) => p.shape);
+    for (const q of quartiers(libres.length)) {
+      if (libres.length === 0) break;
+      const type = TYPES[q.kind]!;
+      const { noter } = type;
+      let patch: Patch;
+      if (q.trade !== undefined && METIERS_DE_L_EAU.has(q.trade) && eau.length > 0) patch = minBy(libres, (p) => Math.min(...eau.map((v) => distance(p.shape, v))));
+      else if (noter !== undefined) patch = minBy(libres, (p) => noter(this, p));
+      else {
+        alea.semer(deriveSeed(this.seed, "place", q.kind, libres.length));
+        patch = alea.pick(libres);
+      }
+      const { kind, ...marques } = q;
+      batir(patch, kind, type.creer);
+      patch.marques = marques;
+    }
+    while (libres.length > 0) batir(libres[0]!, "craftsmen", TYPES.craftsmen!.creer);
+    alea.semer(deriveSeed(this.seed, "campagne"));
+  }
+
+  /** V5-13 : hors les murs, on bâtit aux portes, puis le long des routes, d'autant plus loin que la ville est grande. */
+  private faubourgs(): void {
+    const batir = (patch: Patch): void => {
+      if (patch.ward !== null) return;
+      patch.withinCity = true;
+      patch.ward = this.shanty ? new Slum(this, patch) : new GateWard(this, patch);
+    };
+    if (this.wall !== null) for (const gate of this.wall.gates) this.patchByVertex(gate).forEach(batir);
+    const loin = this.nPatches >= 24 ? 3 : this.nPatches >= 15 ? 2 : this.nPatches >= 10 ? 1 : 0;
+    for (const road of this.roads) {
+      // Le tracé rendu par le graphe peut aller dans un sens ou dans l'autre : on part de la porte.
+      const depuisLaPorte = this.gates.includes(road[0]!) ? road : [...road].reverse();
+      const pres = depuisLaPorte.slice(0, 1 + loin);
+      for (let i = 1; i < pres.length; i++) this.patchByVertex(pres[i]!).filter((p) => contains(p.shape, pres[i - 1]!)).forEach(batir);
+    }
   }
 
   getNeighbour(patch: Patch, v: Pt): Patch | null {

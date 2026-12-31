@@ -14,7 +14,7 @@ import { cheminDesRues, grapheDesRues, minutesDeMarche, porteDuLieu } from "@/sr
 
 vi.mock("server-only", () => ({}));
 
-const settlement = { __v: 1, seed: 42, population: 6_000, zone: "ville", wealth: "correcte", biome: "grassland", townFeatures: { walls: true, plaza: true } };
+const settlement = { __v: 1, seed: 42, population: 6_000, zone: "ville" as const, wealth: "correcte" as const, biome: "grassland", townFeatures: { walls: true, plaza: true } };
 const edges = [
   { source_entity_id: "auberge", target_entity_id: "ville" },
   { source_entity_id: "temple", target_entity_id: "ville" },

@@ -6,11 +6,13 @@ import type { PartOfEdge } from "@/src/core/entity-tree/build-tree";
 import { zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
 import { zSettlementBlockData, type SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { foiEcrite } from "@/src/core/worldgen/lieuxDeCulte";
+import { besoinDuLieu } from "@/src/core/worldgen/lieu/emboitement";
+import { zRoomsBlockData } from "@/src/core/schemas/blocks/rooms";
 import { placeTypeOf } from "@/src/core/worldgen/placePresence";
 import { batimentsDesLieux, type BatimentDuPlan } from "@/src/core/worldgen/ville/lieuxDuPlan";
 import { planDeVille, type TownPlan } from "@/src/core/worldgen/ville/planDeVille";
 import { vueDeVilleConnue, type LieuDeVille, type VueDeVille } from "@/src/core/worldgen/ville/vueDeVille";
-import { listBlocksByTypeForEntities, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
+import { listBlocksByTypesForEntities, type BlockRow } from "@/src/server/repos/blocks";
 import { getCampaignById } from "@/src/server/repos/campaigns";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
@@ -30,6 +32,8 @@ export interface VilleDuLieu {
   /** La chaîne `part_of` du lieu, de lui-même jusqu'à la racine. */
   chain: string[];
   settlement: SettlementBlockData;
+  /** Le bloc « Ville » tel que lu : de quoi y noter la place d'un lieu (V5-13). */
+  bloc: BlockRow;
   plan: TownPlan;
   lieux: LieuDeVille[];
   batiments: Map<string, BatimentDuPlan>;
@@ -40,7 +44,10 @@ export interface VilleDuLieu {
  * « Ville » ; ses lieux sont ses enfants directs, rangés par date de création
  * (l'ordre où ils prennent leur bâtiment, V3.2-131). Le plan se tire ici, rien
  * n'est stocké. Coût : une lecture des blocs de la chaîne ; puis, s'il y a une
- * ville, une des lieux et une de leurs infobox, en parallèle.
+ * ville, une des lieux et une de leurs infobox et pièces, en parallèle.
+ *
+ * V5-13 : une ville qui a son site donne à chaque lieu un bâtiment où ses pièces
+ * tiennent ; les places notées sur sa page l'emportent.
  */
 export async function lireLaVille(supabase: TypedClient, params: { locationId: string; edges: PartOfEdge[] }): Promise<VilleDuLieu | null> {
   const { edges } = params;
@@ -48,30 +55,35 @@ export async function lireLaVille(supabase: TypedClient, params: { locationId: s
   const blocks = await listBlocksByTypesForEntities(supabase, chain, ["settlement"]);
   const townId = chain.find((id) => blocks.some((b) => b.entity_id === id));
   if (!townId) return null;
-  const settlement = zSettlementBlockData.safeParse(blocks.find((b) => b.entity_id === townId)!.data);
+  const bloc = blocks.find((b) => b.entity_id === townId)!;
+  const settlement = zSettlementBlockData.safeParse(bloc.data);
   if (!settlement.success) return null;
 
   const enfants = edges.filter((e) => e.target_entity_id === townId).map((e) => e.source_entity_id);
-  const [entities, infoboxes] = await Promise.all([
+  const aUnSite = settlement.data.site !== undefined;
+  const [entities, blocsDesLieux] = await Promise.all([
     listEntitiesByIds(supabase, [townId, ...enfants]),
-    listBlocksByTypeForEntities(supabase, enfants, "infobox"),
+    listBlocksByTypesForEntities(supabase, enfants, aUnSite ? ["infobox", "rooms"] : ["infobox"]),
   ]);
   const town = entities.find((e) => e.id === townId);
   const lieux: LieuDeVille[] = entities
     .filter((e) => e.id !== townId)
     .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
     .map((e) => {
-      const entries = infoboxes
-        .filter((b) => b.entity_id === e.id)
+      const siens = blocsDesLieux.filter((b) => b.entity_id === e.id).sort((a, b) => a.display_order - b.display_order);
+      const entries = siens
+        .filter((b) => b.block_type === "infobox")
         .flatMap((b) => {
           const parsed = zInfoboxBlockData.safeParse(b.data);
           return parsed.success ? parsed.data.entries : [];
         });
       const foi = foiEcrite(entries);
-      return { id: e.id, name: e.name, type: placeTypeOf(e.name, entries), ...(foi ? { foi } : {}) };
+      const type = placeTypeOf(e.name, entries);
+      const pieces = siens.filter((b) => b.block_type === "rooms").flatMap((b) => zRoomsBlockData.safeParse(b.data).data?.rooms ?? []);
+      return { id: e.id, name: e.name, type, ...(foi ? { foi } : {}), ...(aUnSite ? { besoin: besoinDuLieu(type, pieces) } : {}) };
     });
   const plan = planDeVille(settlement.data);
-  return { townId, townName: town?.name ?? "", chain, settlement: settlement.data, plan, lieux, batiments: batimentsDesLieux(plan, lieux, settlement.data.seed) };
+  return { townId, townName: town?.name ?? "", chain, settlement: settlement.data, bloc, plan, lieux, batiments: batimentsDesLieux(plan, lieux, settlement.data.seed, settlement.data.places) };
 }
 
 /**
