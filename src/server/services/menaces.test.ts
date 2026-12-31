@@ -137,7 +137,7 @@ vi.mock("@/src/server/services/embuscade", () => ({
 }));
 vi.mock("@/src/server/services/lieuxAlentour", async (orig) => ({
   ...(await orig<object>()),
-  lireLaCarte: async () => ({ map: { places: [{ siteId: "v-ostral", entity: { id: OSTRAL } }], ruinPages: [{ siteId: "vieille-tour", entity: { id: "page-ruine" } }], world: { links: [], sites: [{ id: "vieille-tour", settlement: { biome: "taiga" } }] } } }),
+  lireLaCarte: async () => ({ map: { places: [{ siteId: "v-ostral", entity: { id: OSTRAL } }], ruinPages: [{ siteId: "vieille-tour", entity: { id: "page-ruine" } }], world: { seed: 7, presentYear: 1000, links: [], sites: [{ id: "vieille-tour", settlement: { biome: "taiga" } }] } } }),
 }));
 vi.mock("@/src/server/services/soloQuests", async (orig) => ({
   ...(await orig<object>()),
