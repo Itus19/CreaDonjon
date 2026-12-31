@@ -224,9 +224,10 @@ export const zHistoryPresent = z.object({
   shadows: z.array(z.tuple([zId, z.number().int().min(0).max(10), z.array(z.string().max(200)).max(40)])).max(5_000).optional(),
   /**
    * V4-349 (`specs/societes.md` §10) — ce que chaque ville a pour fixer le prix d'un service, en centièmes : `[ville, sa richesse rapportée à
-   * la moyenne du monde, ce que valent les vivres, le prix du travail à la journée, celui du travail qualifié]`. Absent au réglage « simple ».
+   * la moyenne du monde, ce que valent les vivres, le prix du travail à la journée, celui du travail qualifié]`, et V4-350 : 1 là où la terre
+   * est à la commune, 2 là où l'emprise du trône est à son plus haut. Absent au réglage « simple ».
    */
-  services: z.array(z.tuple([zId, zCentiemes, zCentiemes, zCentiemes, zCentiemes])).max(5_000).optional(),
+  services: z.array(z.tuple([zId, zCentiemes, zCentiemes, zCentiemes, zCentiemes, z.union([z.literal(1), z.literal(2)]).optional()])).max(5_000).optional(),
   /** V4-332 : un cinquième nombre, la part des possédants du travail en centièmes, là où le monde lit le travail. */
   kinship: z
     .array(z.union([z.tuple([zId, z.number().int().min(0).max(2), z.union([z.literal(0), z.literal(1)]), z.union([z.literal(0), z.literal(1)])]), z.tuple([zId, z.number().int().min(0).max(2), z.union([z.literal(0), z.literal(1)]), z.union([z.literal(0), z.literal(1)]), z.number().int().min(0).max(100)])]))

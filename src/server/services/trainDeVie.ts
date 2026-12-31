@@ -5,6 +5,8 @@ import type { Database } from "@/src/types/database";
 import type { SceneState } from "@/src/core/rules/scene";
 import type { PalierDeVie } from "@/src/core/rules/servicesSrd";
 import { finirLesJoursDeVie, logementPaye, trainDeVieDuJour } from "@/src/core/rules/trainDeVie";
+import { gitePaye, payerLeLogis, porteOuverte } from "@/src/core/economie/logement";
+import { villeDesServices } from "@/src/core/economie/services";
 import { payerLesGages } from "@/src/core/rules/gages";
 import { nourriSousCeToit, toitDIci } from "@/src/core/rules/maisonDuPersonnage";
 import { villeDeLaScene } from "@/src/core/rules/sceneLife";
@@ -47,6 +49,7 @@ export async function comptesDeLaVie(
   let scene = params.scene;
   const jour = scene.time.day;
   const engages = scene.gages?.[params.entityId] ?? [];
+  const logis = scene.logis?.[params.entityId];
 
   // Coupé, le train de vie ne garde rien : rallumé plus tard, il repart du jour même.
   let etat = params.palier ? (scene.trainDeVie?.[params.entityId] ?? trainDeVieDuJour(params.jourAvant, params.palier)) : null;
@@ -57,7 +60,7 @@ export async function comptesDeLaVie(
   }
   if (etat && params.logementCp > 0) etat = logementPaye(etat, params.logementCp);
 
-  const aCompter = (etat !== null && etat.jour < jour) || engages.some((e) => e.payeJusqua < jour);
+  const aCompter = (etat !== null && etat.jour < jour) || engages.some((e) => e.payeJusqua < jour) || (logis !== undefined && logis.parMoisCp > 0 && logis.prochaine <= jour);
   if (!aCompter) {
     if (etat && params.palier) scene = { ...scene, trainDeVie: { ...(scene.trainDeVie ?? {}), [params.entityId]: { ...etat, palier: params.palier } } };
     return { scene, faits: [] };
@@ -76,10 +79,13 @@ export async function comptesDeLaVie(
     })
   );
 
-  // Les gages d'abord (chaque jour), puis le train de vie (chaque semaine), sur ce qui reste.
+  // Les gages d'abord (chaque jour), puis le loyer (chaque mois), puis le train de vie (chaque semaine), sur ce qui reste.
   const gages = payerLesGages({ engages, jour, bourseCp, amities });
-  const vie = etat && params.palier ? finirLesJoursDeVie({ etat, jour, palier: params.palier, bourseCp: bourseCp - gages.payeCp, nourriCp: nourriSousCeToit(toitDIci(scene.maisons?.[params.entityId], villeDeLaScene(scene))) }) : null;
-  const totalCp = gages.payeCp + (vie?.payeCp ?? 0);
+  const cityId = villeDeLaScene(scene);
+  const settlement = scene.life?.settlement;
+  const loyer = logis ? payerLeLogis(logis, { jour, cityId, bourseCp: bourseCp - gages.payeCp, porte: settlement !== undefined && porteOuverte(settlement) }) : null;
+  const vie = etat && params.palier ? finirLesJoursDeVie({ etat, jour, palier: params.palier, bourseCp: bourseCp - gages.payeCp - (loyer?.payeCp ?? 0), giteCp: gitePaye(logis, { cityId, ville: settlement ? villeDesServices(settlement) : null }), nourriCp: nourriSousCeToit(toitDIci(scene.maisons?.[params.entityId], cityId)) }) : null;
+  const totalCp = gages.payeCp + (loyer?.payeCp ?? 0) + (vie?.payeCp ?? 0);
 
   if (totalCp > 0) {
     const paye = await applyTrade(supabase, {
@@ -98,7 +104,8 @@ export async function comptesDeLaVie(
   scene = {
     ...scene,
     gages: { ...(scene.gages ?? {}), [params.entityId]: gages.engages },
+    ...(loyer ? { logis: { ...(scene.logis ?? {}), [params.entityId]: loyer.logis } } : {}),
     ...(vie ? { trainDeVie: { ...(scene.trainDeVie ?? {}), [params.entityId]: vie.etat } } : {}),
   };
-  return { scene, faits: [...gages.faits, ...(vie?.faits ?? [])].map(dire) };
+  return { scene, faits: [...gages.faits, ...(loyer?.faits ?? []), ...(vie?.faits ?? [])].map(dire) };
 }

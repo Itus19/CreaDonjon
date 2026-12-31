@@ -28,6 +28,7 @@ import { zJustice, type Justice } from "../reputation/justice";
 import { zMaisonDuPersonnage, type MaisonDuPersonnage } from "./maisonDuPersonnage";
 import { zMilieux, type Milieux } from "./milieuxEtat";
 import { zTrainDeVieEtat, type TrainDeVieEtat } from "./trainDeVie";
+import { zLogis, type Logis } from "../economie/logement";
 import { ENGAGES_MAX, zEngagement, type Engagement } from "./gages";
 import { zUsagesDuJour, type UsagesDuJour } from "./sortsPayants";
 import { LIENS_D_HERITAGE, type LienDHeritage } from "./heritage";
@@ -586,6 +587,8 @@ export interface SceneState {
   trainDeVie?: Record<string, TrainDeVieEtat>;
   /** V4-331 — ce que la parenté fait de la vie de chaque personnage : union annoncée, toits, dettes, propositions (`maisonDuPersonnage.ts`). Absent là où elle est restée simple. */
   maisons?: Record<string, MaisonDuPersonnage>;
+  /** V4-350 — où loge chaque personnage, et ce qu'il doit (`economie/logement.ts`). */
+  logis?: Record<string, Logis>;
   /** V4-339 (`specs/societes.md` §6.7) : par personnage, les milieux de l'ombre rencontrés, la confiance qu'ils lui font, et ses trahisons. */
   milieux?: Record<string, Milieux>;
   /** V4-97 — les personnes à gages de chaque personnage (`gages.ts`). */
@@ -1015,6 +1018,7 @@ export const zSceneState = z.object({
   /** V4-97 : les comptes du train de vie de chaque personnage (jours dus depuis le dernier règlement). */
   trainDeVie: z.record(z.string(), zTrainDeVieEtat).optional(),
   maisons: z.record(z.string(), zMaisonDuPersonnage).optional(),
+  logis: z.record(z.string(), zLogis).optional(),
   milieux: z.record(z.string(), zMilieux).optional(),
   /** V4-97 : les personnes à gages de chaque personnage. */
   gages: z.record(z.string(), z.array(zEngagement).max(ENGAGES_MAX)).optional(),
