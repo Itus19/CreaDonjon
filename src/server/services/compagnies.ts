@@ -89,7 +89,8 @@ const heureDuMonde = (scene: SceneState) => scene.time.day * 24 + scene.time.hou
  * tout, et ce qui s'écrit ailleurs est relevé. Aucun appel de modèle.
  *
  * Coût (docs/QUOTAS.md) : la scène. Sans compagnie, sans geste et le même
- * jour : rien d'autre. Avec une compagnie : l'état de jeu de ses membres ; une
+ * jour : le nom de la ville, si la
+ * guilde y a une maison. Avec une compagnie : l'état de jeu de ses membres ; une
  * fois par heure de jeu, les hauts faits ; une fois par jour, les fiches des
  * membres. Dans une ville où la guilde a une maison, une fois par jour de jeu :
  * la lecture du tableau (`lireLeTableau`) et une lecture des villes voisines.
@@ -492,7 +493,8 @@ async function lireLesCandidats(t: Tour, c: Compagnie): Promise<Compagnie> {
 async function vivreLesAutres(t: Tour): Promise<void> {
   const avant = t.scene.rivales;
   if (avant && avant.parties.some((x) => x.fin <= t.jour)) await faireRentrer(t, avant);
-  const ville = pageDeLaVille(t.scene);
+  // Hors d'une ville connue de la scène, rien ne se lit.
+  const ville = villeDeLaScene(t.scene);
   if (ville === null || t.scene.rivales?.jours[ville] === t.jour) return;
   const ici = await t.maison();
   if (!ici) return;

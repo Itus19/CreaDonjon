@@ -71,6 +71,8 @@ const sienne = () => scene.compagnies?.[PJ];
 const jour = (day: number) => void (scene = { ...scene, time: { ...scene.time, day } });
 const avec = (c: Compagnie) => void (scene = { ...scene, compagnies: { [PJ]: c } });
 const aDeux = (plus: Partial<Compagnie> = {}): Compagnie => ({ ...accueillir(fonder({ nom: "Les Cent Pas", jour: 8, heure: 8 * 24 + 8 }), { entityId: MIRA, nom: "Mira", rang: 0, jour: 8, amitie: 40 }), ...plus });
+/** Une ville connue de la scène, sans rien de plus. */
+const enVille = () => void (scene = { ...scene, life: { locationId: ORSENE, cityId: ORSENE, placeType: "market", settlement: { __v: 1, seed: 5, population: 9_000, zone: "ville", wealth: "correcte", biome: "temperate_deciduous_forest", peoples: [], trades: [] }, workers: [], agenda: [], regime: null, computed: [], news: [] } } as unknown as SceneState);
 const comptoir = { maison: { cityId: ORSENE, nom: "Orsène", forme: "hall", force: 5, population: 9_000 }, ville: {} };
 
 beforeEach(() => {
@@ -82,8 +84,11 @@ beforeEach(() => {
 });
 
 describe("former une compagnie", () => {
-  it("un tour ordinaire ne lit que la scène, et la maison d'ici une fois", async () => {
+  it("un tour ordinaire ne lit que la scène, et en ville la maison d'ici", async () => {
     expect(await jouer("je regarde autour de moi")).toBe("");
+    expect(lectures).toEqual([]);
+    enVille();
+    await jouer("je regarde autour de moi");
     expect(lectures).toEqual(["maison"]);
     expect(sienne()).toBeUndefined();
   });
@@ -184,6 +189,7 @@ describe("les autres compagnies", () => {
   };
 
   it("prennent des affiches dès le lendemain", async () => {
+    enVille();
     maison = comptoir;
     affiches = Array.from({ length: 7 }, (_, rang) => ({ genre: "threat", rang, fait: "f", source: `s${rang}`, quete: { title: `Quête ${rang}`, objectives: [] }, primeCp: 100, echeance: 90 }));
     await jouer("je regarde");
