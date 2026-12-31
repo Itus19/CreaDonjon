@@ -36,7 +36,7 @@ import type { LigneHistoire } from "./histoire";
 export const OCCUPANTS = ["personne", "morts", "monstres", "vases", "gardiens", "brigands", "adeptes"] as const;
 export type Occupant = (typeof OCCUPANTS)[number];
 
-interface Piece {
+export interface Piece {
   name: string;
   description: string;
   /** Le gabarit du plan (`SPACE_TEMPLATES`). */
@@ -244,12 +244,20 @@ export function artefactsDuLieu(lieu: LieuDAventure, resume: HistorySummary): Ar
   });
 }
 
+/** Le peuple qui a bâti le lieu ; `null` : la carte ne le dit pas. */
+export function peupleDuLieu(lieu: LieuDAventure, world: AbstractWorld): string | null {
+  const libre = lieu.ruinSiteId === null ? undefined : (world.freeSites ?? []).find((f) => f.id === lieu.ruinSiteId);
+  return libre?.cultureId ?? world.sites.find((s) => s.id === (lieu.ruinSiteId ?? lieu.anchorSiteId))?.cultureId ?? null;
+}
+
+/** Les pièges du SRD que ce genre de lieu peut porter. */
+export const piegesDuGenre = (genre: GenreDeLieu): readonly string[] => GABARITS[genre].pieges;
+
 /** Le contenu d'un lieu, à graine fixe : la même entrée rend toujours le même lieu. */
 export function contenuDuLieu(lieu: LieuDAventure, world: AbstractWorld, resume: HistorySummary): ContenuDuLieu {
   const g = GABARITS[lieu.genre];
   const rng = new SeededRng(deriveSeed(world.seed, "history:lieu", lieu.id));
-  const libre = lieu.ruinSiteId === null ? undefined : (world.freeSites ?? []).find((f) => f.id === lieu.ruinSiteId);
-  const cultureId = libre?.cultureId ?? world.sites.find((s) => s.id === (lieu.ruinSiteId ?? lieu.anchorSiteId))?.cultureId ?? null;
+  const cultureId = peupleDuLieu(lieu, world);
   const peuple = cultureId === null ? null : (world.cultures.find((c) => c.id === cultureId)?.name ?? null);
   const occupant = tirer(rng, g.occupants);
   const pieces = [g.pieces[0]!, ...plusieurs(rng, g.pieces.slice(1), 1 + rng.nextInt(g.pieces.length - 1))];
@@ -365,7 +373,8 @@ export function blocDeLaVue(lieu: LieuDAventure, c: ContenuDuLieu): TextBlockDat
   return paragraphe("vue", `${GABARITS[lieu.genre].vue}${c.inscriptions ? ` Les inscriptions sont ${dansSaLangue(c.inscriptions)}.` : ""}`);
 }
 
-const identifiant = (nom: string) => nom.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+/** L'identifiant d'une pièce, tiré de son nom. */
+export const identifiant = (nom: string) => nom.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
 
 /** Les pièces du lieu : leur plan se tire à la demande, d'après leur nom (ADR 0132). */
 export function blocDesPieces(c: ContenuDuLieu): RoomsBlockData {

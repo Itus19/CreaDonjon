@@ -13,7 +13,7 @@ import { CRANS_DE_PAROLE } from "./voix";
 import { CRANS_DE_LANGUES } from "./parlers";
 import { CRANS_DE_PERSONNES } from "./sieges";
 import { CRANS_DES_VIES } from "./filDeVieEtat";
-import { CRANS_DES_SERVICES, type AbstractWorld } from "./world";
+import { CRANS_DE_PROFONDEUR, CRANS_DES_LIEUX_PROFONDS, CRANS_DES_SERVICES, type AbstractWorld } from "./world";
 
 /**
  * V4-277 — Les réglages de ce que l'histoire d'un monde simule, en une liste.
@@ -43,10 +43,13 @@ export const zReglagesDuMonde = z.object({
   personnes: z.enum(CRANS_DE_PERSONNES).optional(),
   /** V4-274 — les personnes rencontrées : `figees` (des photographies), `vivantes` (leur vie avance entre deux visites). */
   vies: z.enum(CRANS_DES_VIES).optional(),
+  /** V4-356 — combien de niveaux les lieux d'aventure peuvent avoir (`plats` : un seul), et combien de lieux en ont plusieurs ; ne change rien à l'histoire. */
+  profondeur: z.enum(CRANS_DE_PROFONDEUR).optional(),
+  lieuxProfonds: z.enum(CRANS_DES_LIEUX_PROFONDS).optional(),
 });
 export type ReglagesDuMonde = z.infer<typeof zReglagesDuMonde>;
 
-export const REGLAGES_PAR_DEFAUT = { politique: "simple", diplomatie: "simple", parente: "simple", guilde: "none", ombre: "simple", travail: "simple", savoirs: "simple", services: "simple", finances: "simple", parole: "simple", rangs: "letters", coutumes: "simple", langues: "simple", personnes: "effacees", vies: "figees" } as const satisfies Required<ReglagesDuMonde>;
+export const REGLAGES_PAR_DEFAUT = { politique: "simple", diplomatie: "simple", parente: "simple", guilde: "none", ombre: "simple", travail: "simple", savoirs: "simple", services: "simple", finances: "simple", parole: "simple", rangs: "letters", coutumes: "simple", langues: "simple", personnes: "effacees", vies: "figees", profondeur: "plats", lieuxProfonds: "ordinaires" } as const satisfies Required<ReglagesDuMonde>;
 
 /** Le monde avec ces réglages ; un réglage absent garde la valeur du monde. */
 export function avecLesReglages(world: AbstractWorld, r: ReglagesDuMonde | undefined): AbstractWorld {
