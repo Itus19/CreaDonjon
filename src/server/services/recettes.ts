@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Json } from "@/src/types/database";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { composer, type Composition, type RefusDeComposer } from "@/src/core/rules/composer";
+import { composer, type Composition, type RefusDeComposer, type SortCompose } from "@/src/core/rules/composer";
 import { cleDeRecette, ddDuCout, heuresPourApprendre, prixDuSort } from "@/src/core/rules/recettes";
 import { renfortDuLieu } from "@/src/core/rules/lieuxDeMagie";
 import { RECETTES_FR } from "@/src/i18n/recettesFr";
@@ -52,6 +52,26 @@ export async function savoirLeSort(supabase: TypedClient, ctx: CharacterActionCo
   return ecrit.ok;
 }
 
+/** Écrire un sort neuf dans le ruleset de la partie ; rend sa clé. */
+export async function ecrireLeSort(supabase: TypedClient, ctx: Pick<CharacterActionContext, "rulesetId" | "entityName">, nom: string, sort: SortCompose, origine: string): Promise<string> {
+  const { recipe, ...reste } = sort.casting;
+  const ecrit = await importRulesetEntries(supabase, {
+    rulesetId: ctx.rulesetId,
+    entries: [{
+      name: nom,
+      entry_type: "spell",
+      blocks: [
+        { block_type: "spell_casting", data: { ...reste, recipe: { ...recipe, found_by: ctx.entityName } } },
+        { block_type: "effects", data: sort.effects },
+        { block_type: "description", data: { segments: [{ text: origine }] } },
+      ],
+    }],
+  });
+  const cle = ecrit.imported[0]?.entryKey;
+  if (!cle) throw new Error(`Sort découvert mais non écrit : ${ecrit.errors[0]?.message ?? "raison inconnue"}`);
+  return cle;
+}
+
 export async function decouvrirUnSort(supabase: TypedClient, p: { entityId: string; campaignId: string; callerId: string; locale: Locale; composition: Composition; nom: string }): Promise<Decouverte> {
   const lu = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, p.locale);
   if (!lu) return non({ raison: "introuvable" });
@@ -85,21 +105,7 @@ export async function decouvrirUnSort(supabase: TypedClient, p: { entityId: stri
   // La fiche s'écrit avant la dépense : si la base la refuse, la personne garde ses points.
   let cle: string | null = null;
   if (trouve) {
-    const { recipe, ...reste } = sort.casting;
-    const ecrit = await importRulesetEntries(supabase, {
-      rulesetId: ctx.rulesetId,
-      entries: [{
-        name: p.nom,
-        entry_type: "spell",
-        blocks: [
-          { block_type: "spell_casting", data: { ...reste, recipe: { ...recipe, found_by: ctx.entityName } } },
-          { block_type: "effects", data: sort.effects },
-          { block_type: "description", data: { segments: [{ text: RECETTES_FR.auteur(ctx.entityName) }] } },
-        ],
-      }],
-    });
-    cle = ecrit.imported[0]?.entryKey ?? null;
-    if (!cle) throw new Error(`Sort découvert mais non écrit : ${ecrit.errors[0]?.message ?? "raison inconnue"}`);
+    cle = await ecrireLeSort(supabase, ctx, p.nom, sort, RECETTES_FR.auteur(ctx.entityName));
     await savoirLeSort(supabase, ctx, cle, p.callerId);
   }
 

@@ -37,7 +37,7 @@ export function factureEnMain(modifiers: readonly Modifier[], objet: string, arm
 export const palierDePort = (palier: number, allegement = 0): number => Math.max(0, palier - allegement);
 
 /** Le type de dégâts qui désigne chaque élément du fonds des propriétés (`butin/elements.ts`), pour retrouver sa compétence dans CE ruleset. */
-const DEGATS_DE_L_ELEMENT: Readonly<Record<string, string>> = { fire: "fire", water: "cold", air: "lightning", earth: "bludgeoning", light: "radiant", shadow: "necrotic", life: "poison", mind: "psychic", space: "force" };
+export const DEGATS_DE_L_ELEMENT: Readonly<Record<string, string>> = { fire: "fire", water: "cold", air: "lightning", earth: "bludgeoning", light: "radiant", shadow: "necrotic", life: "poison", mind: "psychic", space: "force" };
 
 /** Le jet demandé à qui ne sait pas d'office : `null`, l'objet répond sans jet. */
 export interface EpreuveDActivation {
