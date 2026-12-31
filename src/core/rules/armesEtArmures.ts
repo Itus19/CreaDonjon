@@ -1,4 +1,5 @@
 import donnees from "../../../data/srd/armes-et-armures-2024.json";
+import { armeDuSac, MECANIQUE_SURE } from "../butin/objetAssemble";
 import { SKILL_ABILITIES, SKILLS, type Ability } from "./abilities";
 import type { ArmorTraining } from "../schemas/rule-blocks/featBlocks";
 import type { Modifier } from "./sheet";
@@ -186,8 +187,7 @@ export function allongeDesArmesTenues(armes: readonly Pick<WeaponData, "properti
 /** V4-189 — les armes du sac que le personnage tient en main (équipées, dont la fiche résout). */
 export function armesEnMain(p: { inventoryData?: InventoryBlockData | null; weaponByKey?: Readonly<Record<string, WeaponData | null>> }): WeaponData[] {
   return (p.inventoryData?.items ?? []).flatMap((i) => {
-    if (!i.equipped || !("ref" in i) || i.ref.kind !== "rule") return [];
-    const w = p.weaponByKey?.[i.ref.key];
+    const w = i.equipped ? armeDuSac(p.weaponByKey, i) : null;
     return w ? [w] : [];
   });
 }
@@ -405,7 +405,7 @@ export function rendreLesMunitions(inv: InventoryBlockData, tirees: Readonly<Rec
     rendues.push({ cle: t.cle, tirees: t.nombre, rendues: n });
     if (n === 0) continue;
     const memeLigne = items.find((i) => i.id === ligne);
-    const memeCle = memeLigne ?? items.find((i) => "ref" in i && i.ref.kind === "rule" && i.ref.key === t.cle && !i.magic);
+    const memeCle = memeLigne ?? items.find((i) => "ref" in i && i.ref.kind === "rule" && i.ref.key === t.cle && !i.magic && !i.made);
     items = memeCle ? items.map((i) => (i.id === memeCle.id ? { ...i, qty: i.qty + n } : i)) : [...items, { id: nouvelId(), qty: n, ref: { kind: "rule", key: t.cle } }];
   }
   return { inventaire: { ...inv, items }, rendues };
@@ -419,17 +419,8 @@ export const IGNORE_CHARGEMENT = "crossbow-expert";
  * d'attaques (Attaque supplémentaire) ; un don peut l'ignorer.
  */
 export function attaquesSelonChargement(attaques: number, proprietes: readonly string[] | undefined, ignore: boolean): number {
-  return proprietes?.includes("loading") && !ignore ? Math.min(1, attaques) : attaques;
-}
-
-/**
- * V4-184 — un objet de métal (Antennes de l'oxydeur), d'après la clé de sa règle : l'armure et sa CA de base, ou
- * l'arme. `null` : un objet qui n'est pas de métal, ou inconnu (un objet magique a sa propre clé et n'y figure pas).
- */
-export function objetDeMetal(cle: string): { genre: "armure"; base: number } | { genre: "arme" } | null {
-  const base = (donnees.enMetal.armures as Record<string, number>)[cle];
-  if (base !== undefined) return { genre: "armure", base };
-  return donnees.enMetal.armes.includes(cle) ? { genre: "arme" } : null;
+  // V4-401 : une mécanique sûre ignore Chargement une fois par tour, donc deux tirs.
+  return proprietes?.includes("loading") && !ignore ? Math.min(proprietes.includes(MECANIQUE_SURE) ? 2 : 1, attaques) : attaques;
 }
 
 /** V4-184 — la rouille d'une arme : −n à ses jets d'attaque, « avec cette arme » seulement (ne la rend pas magique). */

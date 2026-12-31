@@ -1,0 +1,17 @@
+{
+  "_lisezmoi": "V4-401 — les traits de facture d'un objet assemblé (specs/butin-procedural.md §4.2) : du bel ouvrage, sans magie. Ils ne pèsent rien dans la rareté ni la capacité et ne s'éteignent pas sous une antimagie. `families` : où ils se posent ; `needs` : une propriété d'arme exigée ; `only` : des clés de base ; chaque effet est lu par `src/core/butin/`.",
+  "traits": [
+    { "key": "keen", "name": "acérée", "families": ["blade"], "damage_types": ["slashing", "piercing"], "modifiers": [{ "target": "die_min.weapon", "op": "set", "value": 2, "when": { "this_item": true } }], "text": "un 1 aux dés de dégâts compte comme un 2" },
+    { "key": "balanced", "name": "équilibrée", "families": ["blade", "wood"], "melee": true, "throwable": { "normal": 20, "long": 20 }, "text": "se lance à 6 m" },
+    { "key": "lightened", "name": "allégée", "families": ["blade", "wood"], "needs": "heavy", "drops": ["heavy"], "text": "perd la propriété Lourde" },
+    { "key": "weighted", "name": "lestée", "families": ["blade", "wood"], "damage_types": ["bludgeoning"], "modifiers": [{ "target": "damage.weapon", "op": "add", "value": 1, "when": { "this_item": true } }], "text": "+1 aux dégâts" },
+    { "key": "reinforced", "name": "renforcée", "unbreakable": true, "text": "ne se brise pas" },
+    { "key": "fitted", "name": "ajustée", "armor": true, "quiet": true, "text": "pas de désavantage en Discrétion" },
+    { "key": "quick", "name": "vite mise", "armor": true, "don_mult": 0.5, "text": "s'enfile et s'ôte deux fois plus vite" },
+    { "key": "hidden", "name": "dissimulée", "only": ["dagger", "dart", "sickle", "thieves-tools", "amulet", "emblem", "reliquary", "crystal", "orb", "vial", "wand", "yew-wand"], "conceal_bonus": 5, "text": "DD +5 pour la trouver à la fouille" },
+    { "key": "sure_lock", "name": "mécanique sûre", "families": ["blade", "wood", "ware"], "needs": "loading", "extra_shot": true, "text": "ignore Chargement une fois par tour" },
+    { "key": "travel", "name": "de voyage", "weight_mult": 0.5, "text": "pèse moitié moins" },
+    { "key": "socketed", "name": "à chaton", "families": ["blade", "metal_armor", "leather", "wood", "jewel"], "sockets": 1, "text": "reçoit une gemme" },
+    { "key": "ornate", "name": "ornée", "value_mult": 2, "text": "une gravure montre un événement de l'histoire" }
+  ]
+}

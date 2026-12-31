@@ -169,8 +169,27 @@ export const RISQUES: Readonly<Record<GenreDeFonction, readonly Risque[]>> = {
 };
 const CHANCE_MAX = 0.9;
 
+/** V4-295 — ce que prend l'impôt d'ici sur ce qui est rentré, si ces assiettes en sont. */
+export const impotSur = (v: VilleDesFonctions, assiettes: readonly TaxBase[], touche: number): number => (v.impot && assiettes.includes(v.impot.base) ? touche * PART_DE_L_IMPOT * v.impot.tort : 0);
+
+/** Ce qui arrive cette saison-là : les incidents, la part qui ne rentre pas, celle qui se paie en plus. */
+export function risquesDeLaSaison(f: Pick<Fonction, "genre" | "decisions">, v: VilleDesFonctions, graine: number, sansLoyer = false): { incidents: Incident[]; perdu: number; enPlus: number } {
+  const d = effetDesDecisions(f);
+  const out = { incidents: [] as Incident[], perdu: 0, enPlus: 0 };
+  RISQUES[f.genre].forEach((r, k) => {
+    // Une maison qu'on ne loue pas n'a personne qui la doive.
+    if (r.quoi === "unpaid_rent" && sansLoyer) return;
+    const chance = Math.min(CHANCE_MAX, r.chance * d.risques * (r.pire && v[r.pire] ? 2 : 1));
+    if ((deriveSeed(graine, "risque", k) % 10_000) / 10_000 >= chance) return;
+    out.incidents.push(r.quoi);
+    out.perdu += r.perd ?? 0;
+    out.enPlus += r.coute ?? 0;
+  });
+  return out;
+}
+
 /** Ce que les décisions changent, multiplié ; un levier jamais touché reste à son premier cran. */
-function effetDesDecisions(f: Fonction): Required<EffetDeLevier> {
+function effetDesDecisions(f: Pick<Fonction, "genre" | "decisions">): Required<EffetDeLevier> {
   const out = { recettes: 1, couts: 1, risques: 1 };
   for (const [cle, crans] of Object.entries(leviersDe(f.genre))) {
     const e = crans[cranDe(f, cle)];
@@ -181,8 +200,8 @@ function effetDesDecisions(f: Fonction): Required<EffetDeLevier> {
   return out;
 }
 
-const somme = (l: readonly LigneDeCompte[]): number => l.reduce((n, x) => n + x.cp, 0);
-const arrondies = (l: readonly LigneDeCompte[]): LigneDeCompte[] => l.flatMap((x) => (Math.round(x.cp) > 0 ? [{ quoi: x.quoi, cp: Math.round(x.cp) }] : []));
+export const somme = (l: readonly LigneDeCompte[]): number => l.reduce((n, x) => n + x.cp, 0);
+export const arrondies = (l: readonly LigneDeCompte[]): LigneDeCompte[] => l.flatMap((x) => (Math.round(x.cp) > 0 ? [{ quoi: x.quoi, cp: Math.round(x.cp) }] : []));
 
 /** La graine d'une fonction pour une saison : elle vient de la chose tenue, jamais de qui la tient. */
 export const graineDeSaison = (graineDeLaVille: number, f: Pick<Fonction, "id">, saison: number): number => deriveSeed(graineDeLaVille, "fonction", f.id, saison);
@@ -197,24 +216,12 @@ export function compteDeSaison(f: Fonction, t: Titulaire, v: VilleDesFonctions, 
   const brut = base.recettes.map((l) => ({ ...l, cp: l.cp * facteur }));
   const total = somme(brut);
 
-  const incidents: Incident[] = [];
-  let perdu = 0;
-  let enPlus = 0;
-  RISQUES[f.genre].forEach((r, k) => {
-    // Une maison qu'on ne loue pas n'a personne qui la doive.
-    if (r.quoi === "unpaid_rent" && total === 0) return;
-    const chance = Math.min(CHANCE_MAX, r.chance * d.risques * (r.pire && v[r.pire] ? 2 : 1));
-    if ((deriveSeed(graine, "risque", k) % 10_000) / 10_000 >= chance) return;
-    incidents.push(r.quoi);
-    perdu += r.perd ?? 0;
-    enPlus += r.coute ?? 0;
-  });
-
+  const { incidents, perdu, enPlus } = risquesDeLaSaison(f, v, graine, total === 0);
   const recettes = arrondies(brut.map((l) => ({ ...l, cp: l.cp * Math.max(0, 1 - perdu) })));
   const touche = somme(recettes);
   // Ce qu'un sinistre coûte se mesure à ce que la chose vaut par saison, même quand elle ne rapporte rien.
   const vaut = somme(base.recettes);
-  const impot = v.impot && base.assiettes.includes(v.impot.base) ? touche * PART_DE_L_IMPOT * v.impot.tort : 0;
+  const impot = impotSur(v, base.assiettes, touche);
   const couts = arrondies([...base.couts.map((l) => ({ ...l, cp: l.cp * (l.quoi === "gifts" ? 1 : d.couts) })), { quoi: "tax", cp: impot }, { quoi: "loss", cp: vaut * enPlus }]);
   return { recettes, couts, incidents, manqueCp: Math.max(0, Math.round(total) - touche), soldeCp: touche - somme(couts), caisse: CAISSES[f.genre] };
 }

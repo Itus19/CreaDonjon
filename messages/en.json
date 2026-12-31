@@ -2241,6 +2241,33 @@
     "echecPnjRevenus": "NPCs back from the dead: error — {message}"
   },
   "solo": {
+    "vies": {
+      "titre": "What happened to them",
+      "mjTitre": "Life threads (GM)",
+      "personne": "The game follows nobody's life yet: that comes with meeting people.",
+      "qui": "Person concerned",
+      "quoi": "What happens to them",
+      "texte": "in your words (optional)",
+      "dit": "the character knows",
+      "cache": "hidden",
+      "noter": "add",
+      "retirer": "remove",
+      "illisible": "The life threads could not be read.",
+      "echec": "The fact could not be saved.",
+      "sansReponse": "The server did not answer.",
+      "faits": {
+        "wedding": "a wedding",
+        "birth": "a birth",
+        "bereavement": "a bereavement",
+        "illness": "an illness",
+        "injury": "an injury",
+        "promotion": "a better position",
+        "ruin": "ruin",
+        "departure": "a departure",
+        "return": "a return",
+        "death": "death"
+      }
+    },
     "causes": "Where it comes from: {causes}",
     "questionDuTest": {
       "titre": "Which check?",
@@ -6175,6 +6202,36 @@
     "ecran": "Loading screen"
   },
   "partie": {
+    "especes": {
+      "titre": "Species",
+      "aide": "The species of the chosen ruleset. Set when the world is created.",
+      "lecture": "Reading the species…",
+      "illisibles": "No species can be read in this ruleset: peoples will live an ordinary life.",
+      "mode": {
+        "titre": "Who peoples this world",
+        "carte": "From the map",
+        "parts": "By shares",
+        "carteAide": "Each people has the species its language suggests; the others are human.",
+        "partsAide": "Each people of the map draws its species from the presence you give each one, always the same for the same seed."
+      },
+      "toutAuHasard": "All at random",
+      "humainsSeulement": "Humans only",
+      "presenceDe": "Presence in the world: {espece}",
+      "presence": {
+        "absent": "Absent",
+        "rare": "Rare",
+        "random": "At random",
+        "common": "Common",
+        "dominant": "Dominant"
+      },
+      "vieDe": "Lifespan, in years: {espece}",
+      "ans": "years",
+      "sansAge": "Ageless",
+      "sansAgeDe": "Ageless: {espece}",
+      "vieAide": "Lifespan changes a people's births, reigns, grudges and memories. Empty: the one on its sheet. At least {min} years.",
+      "personne": "Every species is absent: keep at least one.",
+      "tropCourte": "A life lasts at least {min} years."
+    },
     "ouverture": {
       "titre": "Where the story begins",
       "intro": "The engine sets the place, time and hook of the first scene, then the AI narrates it. Leave it on random to be surprised, or choose.",
@@ -6258,7 +6315,7 @@
       "graineAide": "Same seed and same starting world: same people, same starting weather. It can't change once the game starts.",
       "retirer": "Reroll",
       "regles": "Ruleset",
-      "reglesSource": "The copied world's rules.",
+      "reglesSource": "The rules are those of the copied world: they follow it.",
       "source": "Starting world",
       "sourceVierge": "A blank world",
       "sourceCopie": "Copy of one of your worlds",
@@ -6267,8 +6324,6 @@
       "peuples": {
         "titre": "The peoples of the map",
         "aide": "Each people's species sets how long they live: births, reigns, grudges and memories all depend on it.",
-        "tirer": "Draw at random",
-        "tousHumains": "All human",
         "option": "{espece}, {ans} years",
         "choisir": "Species of the {peuple} people",
         "villes": "{n, plural, =0 {no town} one {# town} other {# towns}}"
@@ -6443,6 +6498,8 @@
       "intro": "Everything has a default: you can start right away, and everything can change mid-game, except the seed and the starting world.",
       "lancer": "Start the game",
       "lancement": "Starting…",
+      "reessayer": "Try again",
+      "echec": "The game was not created, and nothing was kept: {raison}",
       "retour": "◁ Home",
       "erreur": "The game couldn't be created."
     },
@@ -6857,6 +6914,8 @@
     "reessayer": "Try again",
     "enCours": "In progress",
     "aucunOuvrage": "No work in progress.",
+    "commerce": "Your shop",
+    "gestesDuCommerce": { "ouvrir": "Open", "baisser": "Lower your prices", "monter": "Raise your prices", "usuel": "Usual prices", "stocker": "More stock", "alleger": "Less stock", "outiller": "Better tools", "fermer": "Close" },
     "fabriquer": "Craft",
     "aucunOutil": "No tool in the bag lets you craft: add one in the Bag tab.",
     "magiques": "Magic items and scrolls",

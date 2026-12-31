@@ -1,0 +1,191 @@
+import type { ArmorData, WeaponData } from "../rules/srdMapping";
+import type { Modifier } from "../rules/sheet";
+import type { InventoryBlockData, InventoryItem } from "../schemas/blocks/inventory";
+import { FACTURES, type Facture, type ObjetFait } from "./recette";
+import { famillesDeBase, matiereCourante, TABLES_DU_BUTIN, type Matiere, type TablesDuButin, type TraitDeFacture } from "./tables";
+
+/**
+ * V4-401 (specs/butin-procedural.md §2 à §4, ADR 0218) — un objet assemblé, lu d'après sa recette. Fonctions PURES : ce
+ * que la matière et la facture changent aux chiffres, à la valeur, au poids et à la casse se recalcule à chaque lecture
+ * (règle 16). Une clé que les tables ne connaissent plus ne casse rien : la matière courante de la base, un trait muet.
+ */
+
+/** Ce que donne chaque cran de facture (spec §4.1). `strength` : ce qui s'ôte au prérequis de port d'une armure. */
+const EFFETS: Record<Facture, { seuil: number; attaque: number; degats: number; ca: number; force: number; traits: number; capacite: number; valeur: number }> = {
+  crude: { seuil: 10, attaque: -1, degats: 0, ca: -1, force: 0, traits: 0, capacite: -1, valeur: 0.5 },
+  common: { seuil: 15, attaque: 0, degats: 0, ca: 0, force: 0, traits: 0, capacite: 0, valeur: 1 },
+  careful: { seuil: 20, attaque: 0, degats: 0, ca: 0, force: 0, traits: 1, capacite: 1, valeur: 2 },
+  fine: { seuil: 25, attaque: 1, degats: 0, ca: 0, force: 1, traits: 1, capacite: 2, valeur: 5 },
+  master: { seuil: 30, attaque: 1, degats: 1, ca: 1, force: 1, traits: 2, capacite: 4, valeur: 15 },
+  masterpiece: { seuil: 35, attaque: 2, degats: 1, ca: 1, force: 1, traits: 3, capacite: 6, valeur: 50 },
+};
+
+/** Le jet de fabrication (d20 + compétence), face aux crans ; `null` : l'ouvrage est raté. */
+export function factureDuJet(total: number): Facture | null {
+  return [...FACTURES].reverse().find((f) => total >= EFFETS[f].seuil) ?? null;
+}
+
+/** Combien de traits de facture porte un ouvrage de ce cran. */
+export const traitsDeLaFacture = (f: Facture): number => EFFETS[f].traits;
+
+/** La clé de règle de la base d'une ligne ; `null` : une entité ou un objet libre. */
+const baseDe = (item: InventoryItem): string | null => ("ref" in item && item.ref.kind === "rule" ? item.ref.key : null);
+
+const matiereDe = (made: ObjetFait, base: string, tables: TablesDuButin): Matiere =>
+  tables.matieres.get(made.material) ?? tables.matieres.get(matiereCourante(base))!;
+
+/** Le trait va-t-il à cette base ? `arme` : ses données d'arme, `null` pour ce qui n'en est pas une. */
+export function traitConvient(t: TraitDeFacture, base: string, arme: Pick<WeaponData, "damageType" | "properties" | "isRanged"> | null, armure: boolean): boolean {
+  if (t.only && !t.only.includes(base)) return false;
+  if (t.families && !famillesDeBase(base).some((f) => t.families!.includes(f))) return false;
+  if (t.armor && !armure) return false;
+  if (t.melee && (!arme || arme.isRanged)) return false;
+  if (t.damage_types && !(arme?.damageType && (t.damage_types as readonly string[]).includes(arme.damageType.toLowerCase()))) return false;
+  return !t.needs || arme?.properties.includes(t.needs) === true;
+}
+
+/** Les traits d'une recette, sans leur repère (`ornate:<événement>`). */
+function traitsDe(made: ObjetFait, tables: TablesDuButin): TraitDeFacture[] {
+  return (made.traits ?? []).flatMap((c) => tables.traits.get(c.split(":")[0]!) ?? []);
+}
+
+/** Le plafond des poids de propriétés que l'objet peut porter. `danger` (0 à 4) : celui de la bête d'où vient la matière. */
+export function capaciteDe(made: ObjetFait, base: string, tables: TablesDuButin = TABLES_DU_BUTIN, danger = 0): number {
+  const m = matiereDe(made, base, tables);
+  return Math.max(0, Math.min(m.capacity_max ?? m.capacity, m.capacity + danger) + EFFETS[made.craft].capacite);
+}
+
+/** Ce que l'objet vaut face au prix de sa base : matière (contre la matière courante), facture, traits. */
+export function facteurDeValeur(item: InventoryItem, tables: TablesDuButin = TABLES_DU_BUTIN): number {
+  const base = baseDe(item);
+  if (!item.made || base === null) return 1;
+  const courante = tables.matieres.get(matiereCourante(base))!;
+  const traits = traitsDe(item.made, tables).reduce((n, t) => n * (t.value_mult ?? 1), 1);
+  return (matiereDe(item.made, base, tables).value_mult / courante.value_mult) * EFFETS[item.made.craft].valeur * traits;
+}
+
+/** La valeur neuve d'une ligne, en pièces de cuivre, d'après le prix de sa base. */
+export function valeurDe(item: InventoryItem, prixDeBaseCp: number, tables: TablesDuButin = TABLES_DU_BUTIN): number {
+  return item.made ? Math.max(1, Math.round(prixDeBaseCp * facteurDeValeur(item, tables))) : prixDeBaseCp;
+}
+
+/** Ce que pèse la ligne face à sa base (« de voyage » : moitié moins). */
+export function facteurDePoids(item: Pick<InventoryItem, "made">, tables: TablesDuButin = TABLES_DU_BUTIN): number {
+  return item.made ? traitsDe(item.made, tables).reduce((n, t) => n * (t.weight_mult ?? 1), 1) : 1;
+}
+
+/** L'arme se brise-t-elle sur ce dé ? Une matière fragile ou une facture grossière cède sur un 1 naturel ; l'acier et le renforcé jamais. */
+export function seBrise(item: InventoryItem, naturel: number, tables: TablesDuButin = TABLES_DU_BUTIN): boolean {
+  const base = baseDe(item);
+  if (!item.made || base === null || naturel !== 1) return false;
+  const m = matiereDe(item.made, base, tables);
+  if (m.unbreakable || traitsDe(item.made, tables).some((t) => t.unbreakable)) return false;
+  return m.fragile === true || item.made.craft === "crude";
+}
+
+/** L'oxydeur ronge-t-il cette ligne de métal ? Seuls le fer et l'acier rouillent. */
+export function rouille(item: InventoryItem, tables: TablesDuButin = TABLES_DU_BUTIN): boolean {
+  const base = baseDe(item);
+  return !item.made || base === null || matiereDe(item.made, base, tables).rusts === true;
+}
+
+/** De combien il est plus dur à trouver à la fouille (« dissimulée »). */
+export function bonusDeCachette(item: Pick<InventoryItem, "made">, tables: TablesDuButin = TABLES_DU_BUTIN): number {
+  return item.made ? traitsDe(item.made, tables).reduce((n, t) => n + (t.conceal_bonus ?? 0), 0) : 0;
+}
+
+/** Le facteur du temps pour l'enfiler ou l'ôter (« vite mise »). */
+export function facteurDEnfilage(item: Pick<InventoryItem, "made">, tables: TablesDuButin = TABLES_DU_BUTIN): number {
+  return item.made ? traitsDe(item.made, tables).reduce((n, t) => n * (t.don_mult ?? 1), 1) : 1;
+}
+
+/** Une arme à mécanique sûre : elle ignore Chargement une fois par tour (lue par `attaquesSelonChargement`). */
+export const MECANIQUE_SURE = "sure-lock";
+
+/** Les données d'arme d'une ligne : celles de sa base, changées par ses traits (Lancer, Lourde, Chargement). */
+export function armeDeLaLigne(arme: WeaponData, item: InventoryItem, tables: TablesDuButin = TABLES_DU_BUTIN): WeaponData {
+  const base = baseDe(item);
+  if (!item.made || base === null) return arme;
+  let lue = arme;
+  for (const t of traitsDe(item.made, tables)) {
+    if (!traitConvient(t, base, arme, false)) continue;
+    if (t.drops) lue = { ...lue, properties: lue.properties.filter((p) => !t.drops!.includes(p)) };
+    if (t.extra_shot) lue = { ...lue, properties: [...lue.properties, MECANIQUE_SURE] };
+    if (t.throwable && !lue.properties.includes("thrown")) lue = { ...lue, properties: [...lue.properties, "thrown"], range: { normalFt: t.throwable.normal, longFt: t.throwable.long } };
+  }
+  return lue;
+}
+
+/** L'arme d'une ligne du sac, traits compris ; `null` : ce n'est pas une arme du ruleset. Le seul chemin pour la lire. */
+export function armeDuSac(weaponByKey: Readonly<Record<string, WeaponData | null>> | undefined, item: InventoryItem | null | undefined): WeaponData | null {
+  const base = item ? baseDe(item) : null;
+  const arme = base !== null ? weaponByKey?.[base] : null;
+  return arme && item ? armeDeLaLigne(arme, item) : null;
+}
+
+/** L'armure d'une ligne : la Force minimale et le désavantage en Discrétion changés par la matière, la facture et les traits. */
+export function armureDeLaLigne<A extends Pick<ArmorData, "strengthMinimum" | "stealthDisadvantage">>(armure: A, item: InventoryItem, tables: TablesDuButin = TABLES_DU_BUTIN): A {
+  const base = baseDe(item);
+  if (!item.made || base === null) return armure;
+  const legere = matiereDe(item.made, base, tables).light === true;
+  const lue = { ...armure };
+  if (legere) delete lue.strengthMinimum;
+  else if (lue.strengthMinimum !== undefined) lue.strengthMinimum -= EFFETS[item.made.craft].force;
+  if (legere || traitsDe(item.made, tables).some((t) => t.quiet)) delete lue.stealthDisadvantage;
+  return lue;
+}
+
+/** Ce que l'objet assemblé est, lu en entier ; `null` : une ligne d'avant, qui se lit comme avant. */
+export interface ObjetAssemble {
+  matiere: Matiere;
+  facture: Facture;
+  traits: TraitDeFacture[];
+  modifiers: Modifier[];
+  capacite: number;
+  /** Combien de gemmes il reçoit (V4-430). */
+  chatons: number;
+}
+
+/**
+ * Les modificateurs d'une ligne assemblée, dans le vocabulaire commun. Ceux d'une arme ne valent que pour un jet fait
+ * avec elle (`this_item`) ; tous portent `craft` : le bonus de la magie du même objet ne s'y ajoute pas.
+ */
+export function objetAssemble(
+  item: InventoryItem,
+  lu: { source: string; label: string; arme: WeaponData | null; armure: boolean },
+  tables: TablesDuButin = TABLES_DU_BUTIN,
+): ObjetAssemble | null {
+  const base = baseDe(item);
+  if (!item.made || base === null) return null;
+  const matiere = matiereDe(item.made, base, tables);
+  const traits = traitsDe(item.made, tables).filter((t) => traitConvient(t, base, lu.arme, lu.armure));
+  const pose = (m: Omit<Modifier, "layer" | "source" | "label">): Modifier => ({ ...m, layer: 6, source: lu.source, label: lu.label, craft: true });
+  const ajoute = (target: string, value: number, cetteArme: boolean): Modifier[] => (value === 0 ? [] : [pose({ target, op: "add", value, ...(cetteArme ? { when: { this_item: true as const } } : {}) })]);
+
+  const cran = FACTURES.indexOf(item.made.craft);
+  // Le bronze : la facture d'un tranchant compte un cran de moins.
+  const auTranchant = EFFETS[FACTURES[Math.max(0, cran - (matiere.craft_shift ?? 0))]!];
+  const chiffres = [
+    ...(lu.arme ? [...ajoute("attack.weapon", auTranchant.attaque, true), ...ajoute("damage.weapon", auTranchant.degats, true)] : []),
+    ...(lu.armure ? ajoute("ac", EFFETS[item.made.craft].ca, false) : []),
+  ];
+  const famille = famillesDeBase(base).find((f) => matiere.modifiers?.[f]);
+  const declares = [...(famille ? matiere.modifiers![famille]! : []), ...traits.flatMap((t) => t.modifiers ?? [])];
+  return {
+    matiere,
+    facture: item.made.craft,
+    traits,
+    // Les tables n'écrivent que des nombres (test) : aucune formule à résoudre ici.
+    modifiers: [...chiffres, ...declares.map((m) => pose({ target: m.target, op: m.op, ...(typeof m.value === "number" ? { value: m.value } : {}), ...(m.when ? { when: m.when } : {}) }))],
+    capacite: capaciteDe(item.made, base, tables),
+    chatons: traits.reduce((n, t) => n + (t.sockets ?? 0), 0),
+  };
+}
+
+/** L'arme brisée quitte le sac (un exemplaire d'une pile), et son contenant avec elle. */
+export function briserUnExemplaire(inv: InventoryBlockData, ligne: string): InventoryBlockData {
+  const l = inv.items.find((i) => i.id === ligne);
+  if (!l) return inv;
+  if (l.qty > 1) return { ...inv, items: inv.items.map((i) => (i.id === ligne ? { ...i, qty: i.qty - 1 } : i)) };
+  return { ...inv, items: inv.items.filter((i) => i.id !== ligne), containers: inv.containers.map((c) => ({ ...c, contains: c.contains.filter((id) => id !== ligne) })) };
+}

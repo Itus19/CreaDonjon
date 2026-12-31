@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { facteurDEnfilage } from "@/src/core/butin/objetAssemble";
 import { guardSheetActionRoute } from "@/lib/characterActions/routeGuard";
 import { equipItemSchema } from "@/lib/characterActions/schemas";
 import { setItemEquipped } from "@/src/server/services/inventoryActions";
@@ -34,7 +35,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const objet = result.block.data.items.find((i) => i.id === body.itemId);
     try {
       const cleDeRegle = objet && "ref" in objet && objet.ref.kind === "rule" ? objet.ref.key : null;
-      await interactionALEquipement(supabase, { entityId, userId, nomDeLObjet: objet && "label" in objet ? objet.label : (cleDeRegle?.replace(/-/g, " ") ?? "un objet"), cleDeRegle, enfiler: body.equipped });
+      await interactionALEquipement(supabase, { entityId, userId, nomDeLObjet: objet && "label" in objet ? objet.label : (cleDeRegle?.replace(/-/g, " ") ?? "un objet"), cleDeRegle, enfiler: body.equipped, ...(objet ? { facteur: facteurDEnfilage(objet) } : {}) });
     } catch (e) {
       console.error("Interaction du changement d'équipement non comptée", e);
     }

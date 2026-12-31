@@ -1,6 +1,7 @@
 "use client";
 
 import PlanteDuSac from "@/components/blocks/PlanteDuSac";
+import { armeDuSac, facteurDePoids, facteurDeValeur } from "@/src/core/butin/objetAssemble";
 import PastilleObjetInconnu, { type GesteDIdentification } from "@/components/blocks/PastilleObjetInconnu";
 import { estNonIdentifie, potionInconnueVue } from "@/src/core/rules/identification";
 
@@ -144,6 +145,11 @@ export function withModifier(base: string, mod: number): string {
  * — Light (feature) — A light weapon... »). Repli sur le texte complet si le
  * motif attendu n'est pas trouve, jamais une chaine vide.
  */
+/** V4-401 : le poids et le prix d'une ligne, matière, facture et traits compris. */
+const poidsUnitaire = (lb: number | null | undefined, item: InventoryItem): number | null => (lb == null ? null : lb * facteurDePoids(item));
+const coutUnitaire = (cost: ItemCost | null | undefined, item: InventoryItem): ItemCost | null =>
+  cost ? { ...cost, quantity: Math.round(cost.quantity * facteurDeValeur(item) * 100) / 100 } : null;
+
 function stripDigestPrefix(digest: string): string {
   const match = digest.match(/^.*? \([a-z]+\) — ([\s\S]*)$/);
   return match ? match[1] : digest;
@@ -980,7 +986,7 @@ export default function InventoryPanel({
       <div className="flex flex-col gap-2">
         {(inventory?.items ?? []).map((item, index) => {
           const ref = itemRef(item);
-          const weapon = ref?.kind === "rule" ? weaponByKey[ref.key] : null;
+          const weapon = armeDuSac(weaponByKey, item);
           const armor = ref?.kind === "rule" ? equipment[ref.key] : null;
           const recu = recuDeLaLigne(item, objetsMagiques);
           const precisionRef = item.spell ?? item.magic;
@@ -993,8 +999,8 @@ export default function InventoryPanel({
               chip={ref ? itemChips.get(refIdentity(ref)) : undefined}
               weapon={weapon}
               armor={armor}
-              weightLb={ref?.kind === "rule" ? (weight[ref.key] ?? null) : null}
-              cost={ref?.kind === "rule" ? (cost[ref.key] ?? null) : null}
+              weightLb={ref?.kind === "rule" ? poidsUnitaire(weight[ref.key], item) : null}
+              cost={ref?.kind === "rule" ? coutUnitaire(cost[ref.key], item) : null}
               strMod={strMod}
               dexMod={dexMod}
               proficiencyBonus={proficiencyBonus}

@@ -1583,7 +1583,7 @@ function subclassParentClassKey(sourceRaw: unknown): string | undefined {
  * base independante, jamais nichee sous "Nain", car cette fonction ne
  * lisait que la forme 2024) — meme tolerance que `subclassParentClassKey`.
  */
-function speciesParentKey(sourceRaw: unknown): string | undefined {
+export function speciesParentKey(sourceRaw: unknown): string | undefined {
   if (!sourceRaw || typeof sourceRaw !== "object") return undefined;
   const record = sourceRaw as Record<string, unknown>;
   const parent = record.species ?? record.race;

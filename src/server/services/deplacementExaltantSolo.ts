@@ -101,7 +101,7 @@ export async function dansePnjFinissant(
     suit = allies.find((l) => l.entity_id !== null && p.present.find((x) => x.entityId === l.entity_id)?.zone !== "far") ?? null;
     phrase = `${nom} : ${p.pj.label} s'écarte des ennemis${suit ? `, ${suit.label} suit` : ""}`;
   }
-  const coup = p.ctx.sheet.agileStrikes === true ? await jetAuPassageDuPj(supabase, { campaignId: p.campaignId, locale: p.locale, entityId: p.ctx.entityId, label: p.pj.label, cible: { label: p.finissant.label, ac: p.finissant.ac }, frappeAgile: true }) : null;
+  const coup = p.ctx.sheet.agileStrikes === true ? await jetAuPassageDuPj(supabase, { callerId: p.callerId, campaignId: p.campaignId, locale: p.locale, entityId: p.ctx.entityId, label: p.pj.label, cible: { label: p.finissant.label, ac: p.finissant.ac }, frappeAgile: true }) : null;
   await applyRuntimeStateChange(supabase, {
     entityId: p.ctx.entityId,
     campaignId: p.campaignId,

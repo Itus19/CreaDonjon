@@ -11,6 +11,7 @@ import type { CibleLecture } from "@/lib/ui/railJeu";
 import type { NpcDisplayView } from "@/src/server/services/facetDiscoveries";
 import type { LangueDeLaVille } from "@/src/server/services/pagesDesLangues";
 import type { LoisDeLaVille } from "@/src/server/services/loisConnues";
+import type { FaitDeSaVie } from "@/src/server/services/mainSurLesVies";
 import type { PsycheDecouverte } from "@/src/core/psyche/psycheDecouverte";
 
 const RuleEntryView = dynamic(() => import("@/components/rules/RuleEntryView"), {
@@ -27,6 +28,8 @@ interface FicheJoueur {
   npcView?: NpcDisplayView | null;
   /** V3.2-63 : la psyché découverte d'un PNJ. */
   psycheView?: PsycheDecouverte | null;
+  /** V4-361 : ce qui est arrivé à cette personne, tel qu'on l'a appris. */
+  lifeView?: FaitDeSaVie[] | null;
   /** V4-47 : les lois d'une ville que le personnage connaît. */
   lawsView?: LoisDeLaVille | null;
   /** V4-382 : les langues entendues dans une ville. */

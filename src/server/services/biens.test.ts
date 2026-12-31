@@ -114,5 +114,11 @@ describe("posséder, en jeu (V4-294)", () => {
     expect(base.scene.fonctions!.fille).toHaveLength(2);
     expect(base.scene.fonctions!.pj).toBeUndefined();
     expect(base.scene.logis!.fille).toMatchObject({ toit: "own", quartier: "market" });
+    // V4-295 : le commerce suit les murs, sa réserve aussi ; pas la main du défunt.
+    const murs = mort.fonctions!.pj!.find((t) => t.fonction.objet === "shop")!;
+    const tenu = { ...murs, fonction: { ...murs.fonction, id: `keeper:${murs.fonction.id}`, genre: "keeper" as const, objet: "workshop", decisions: {} }, commerce: { metier: "forge" as const, talent: "high" as const, outillage: 1, reserveCp: 500, voisin: { nom: "Oda", seed: 1, prix: "usual" as const, creuses: 0 } } };
+    base.scene = { ...mort, fonctions: { pj: [...mort.fonctions!.pj!, tenu] } };
+    await transmettreLesPossessions(client, { ...p, lien: "enfant" });
+    expect(base.scene.fonctions!.fille!.find((t) => t.commerce)!.commerce).toMatchObject({ reserveCp: 500, outillage: 1, talent: "low" });
   });
 });

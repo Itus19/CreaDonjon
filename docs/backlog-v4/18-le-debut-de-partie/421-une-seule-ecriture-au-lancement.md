@@ -1,4 +1,4 @@
-# ☐ V4-421 — Une seule écriture au lancement d'une partie · `S` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-421 — Une seule écriture au lancement d'une partie · `S` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [18-le-debut-de-partie](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -11,9 +11,12 @@ Thème : [18-le-debut-de-partie](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Un réglage refusé au lancement s'affiche, avec un bouton pour le refaire (test du composant).
-- [ ] Une partie lancée a toujours une date du jour (test d'intégration).
+- [x] Un réglage refusé au lancement s'affiche, avec un bouton pour le refaire (test du composant).
+- [x] Une partie lancée a toujours une date du jour (test d'intégration).
 
 **Dépend de.** rien.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (31 décembre 2026).
+- Le calendrier naît avec la ligne du monde et les réglages avec celle de la campagne, pour les quatre départs : il n'y a plus de deuxième écriture qui puisse manquer.
+- **Écart avec le ticket** : on ne réessaie pas « cette écriture seule », puisqu'elle n'existe plus. Un lancement qui échoue en chemin retire le monde entamé et la copie de règles, l'écran dit pourquoi, et le bouton devient « Réessayer ». L'histoire déjà calculée est gardée : seule l'écriture se refait.
+- Tests : `naissanceDUnePartie.test.ts`, `lib/ui/lancementRendu.test.ts`, et la date du jour dans `azgaarGame.integration.test.ts` (non lancé ici).

@@ -1,4 +1,5 @@
 import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
+import { nomAssemble } from "@/src/i18n/butinFr";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 
 /** `label` non vide : `zInventoryItem` (variante en ligne) exige `z.string().min(1)` — un objet créé avec un libellé vide passait l'affichage local mais échouait silencieusement à l'enregistrement (400), ce qui donnait l'impression que « Ajouter un objet » ne faisait rien. */
@@ -21,11 +22,11 @@ export function itemLabel(item: InventoryItem): string {
   const label = (item as { label?: string }).label;
   if (label) return label;
   const ref = itemRef(item);
-  if (ref) return ref.kind === "rule" ? ref.key : ref.id;
+  if (ref) return ref.kind === "rule" ? nomAssemble(ref.key, item) : ref.id;
   return "";
 }
 
 /** Le nom à l'écran : celui d'un artefact d'abord (V4-51), puis celui de la fiche, puis le libellé. */
 export function nomDeLigne(item: InventoryItem, chip: { found: boolean; name: string } | undefined): string {
-  return chip?.found && !item.artefact ? chip.name : itemLabel(item);
+  return chip?.found && !item.artefact ? nomAssemble(chip.name, item) : itemLabel(item);
 }

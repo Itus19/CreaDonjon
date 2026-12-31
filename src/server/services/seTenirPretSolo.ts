@@ -170,7 +170,7 @@ export async function declencherPreparationDuPj(
   p: { campaignId: string; callerId: string; locale: Locale; combat: CombatRow; pj: CombatParticipantRow & { entity_id: string }; cible: CombatParticipantRow; prep: Preparation; aDistance: boolean }
 ): Promise<{ faits: string[]; effets: ResolvedEffect[]; joue: boolean }> {
   if (p.prep.action === "attaque") {
-    const coup = await jetAuPassageDuPj(supabase, { campaignId: p.campaignId, locale: p.locale, entityId: p.pj.entity_id, label: p.pj.label, cible: { label: p.cible.label, ac: p.cible.ac }, preparee: { distance: p.aDistance } });
+    const coup = await jetAuPassageDuPj(supabase, { callerId: p.callerId, campaignId: p.campaignId, locale: p.locale, entityId: p.pj.entity_id, label: p.pj.label, cible: { label: p.cible.label, ac: p.cible.ac }, preparee: { distance: p.aDistance } });
     if (coup.sansArme) return { faits: [coup.phrase], effets: [], joue: false };
     await depenserReaction(supabase, p.pj, p.combat, p.callerId);
     return { faits: [coup.phrase], effets: coup.degats > 0 ? [{ action: "deal_damage", who: `participant:${p.cible.id}`, amount: coup.degats }] : [], joue: true };

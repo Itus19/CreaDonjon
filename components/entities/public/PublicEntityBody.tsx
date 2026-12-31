@@ -12,6 +12,8 @@ import RefPreviewLayer from "./RefPreviewLayer";
 import PublicNpcView from "./PublicNpcView";
 import { LanguesDeLaVille } from "@/components/blocks/LanguageView";
 import PublicLawsView from "./PublicLawsView";
+import PublicVieView from "@/components/entities/public/PublicVieView";
+import type { FaitDeSaVie } from "@/src/server/services/mainSurLesVies";
 import PublicPsycheView from "./PublicPsycheView";
 import type { LangueDeLaVille } from "@/src/server/services/pagesDesLangues";
 import type { LoisDeLaVille } from "@/src/server/services/loisConnues";
@@ -42,6 +44,7 @@ export default function PublicEntityBody({
   npcView,
   npcViewFirst = false,
   psycheView,
+  lifeView,
   lawsView,
   languesView,
 }: {
@@ -58,6 +61,8 @@ export default function PublicEntityBody({
   npcViewFirst?: boolean;
   /** V3.2-63 : en partie solo, la psyché découverte de ce PNJ. */
   psycheView?: PsycheDecouverte | null;
+  /** V4-361 : ce qui est arrivé à cette personne, tel que le personnage l'a appris. */
+  lifeView?: FaitDeSaVie[] | null;
   /** V4-47 : en partie solo, les lois de cette ville que le personnage connaît. */
   lawsView?: LoisDeLaVille | null;
   /** V4-382 : en partie solo, les langues entendues dans cette ville. */
@@ -149,7 +154,7 @@ export default function PublicEntityBody({
         )}
       </div>
 
-      {contentBlocks.length === 0 && !npcView && !psycheView && !lawsView && !languesView && <p className="mt-4 text-sm text-ink-muted">Aucun contenu public pour cette fiche.</p>}
+      {contentBlocks.length === 0 && !npcView && !psycheView && !lifeView && !lawsView && !languesView && <p className="mt-4 text-sm text-ink-muted">Aucun contenu public pour cette fiche.</p>}
       {restBlocks.length > 0 && (
         <div className="mt-4 flex flex-col">
           {/* V2.1-17 : `suppressBottomRule` se decide en regardant le bloc
@@ -185,6 +190,11 @@ export default function PublicEntityBody({
       {lawsView && (
         <div className="mt-4 flex flex-col">
           <PublicLawsView view={lawsView} />
+        </div>
+      )}
+      {lifeView && (
+        <div className="mt-4 flex flex-col">
+          <PublicVieView view={lifeView} />
         </div>
       )}
       {psycheView && (
