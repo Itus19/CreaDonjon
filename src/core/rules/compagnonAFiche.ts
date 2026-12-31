@@ -1,3 +1,5 @@
+import { nombresDeLArme } from "./competences";
+import { attaquesParActionAvec } from "./pacteDeLaLame";
 import type { Ability } from "@/src/core/rules/abilities";
 import { weaponAttackAbility } from "@/src/core/rules/action";
 import type { IncantationPnj, SortDePnj } from "@/src/core/rules/npcSpells";
@@ -82,7 +84,7 @@ export interface ProfilDeCompagnon {
   relances: ActivationDeRelance[];
 }
 
-type FicheLue = Pick<DerivedSheet, "abilities" | "ac" | "hitPoints" | "speed" | "savingThrows" | "skills" | "proficiencyBonus" | "attacksPerAction" | "spellcasting" | "rollModifiers" | "size" | "features"> &
+type FicheLue = Pick<DerivedSheet, "abilities" | "ac" | "hitPoints" | "speed" | "savingThrows" | "skills" | "proficiencyBonus" | "competences" | "pactAttacksPerAction" | "attaquesParCompetence" | "attacksPerAction" | "spellcasting" | "rollModifiers" | "size" | "features"> &
   Partial<Pick<DerivedSheet, "situationalModifiers">>;
 
 /** « 1d8 » → { count: 1, faces: 8 } ; une arme sans dé (frappe sans Arts martiaux) : aucun dé. */
@@ -100,7 +102,7 @@ function desDeLArme(formule: string): { count: number; faces: number } {
 export function attaqueDeLArme(sheet: FicheLue, arme: ArmeTenue, faits?: FaitsDuJet): NpcAttack {
   const w = arme.weapon;
   const ability = weaponAttackAbility(w.properties, w.isRanged, sheet.abilities.str.mod, sheet.abilities.dex.mod);
-  const mod = sheet.abilities[ability].mod;
+  const { abilityMod: mod, proficiencyBonus } = nombresDeLArme(sheet, ability, w.properties);
   const properties = weaponRollProperties(w);
   const situation = faits ? { faits } : {};
   const jet = rollBonus(sheet, { roll: "attack", kind: "weapon", properties, ability, item: `item:${arme.id}`, ...situation });
@@ -112,7 +114,7 @@ export function attaqueDeLArme(sheet: FicheLue, arme: ArmeTenue, faits?: FaitsDu
     name: arme.label,
     melee: !w.isRanged,
     ranged: w.isRanged || lancer,
-    attackBonus: mod + sheet.proficiencyBonus + jet.value,
+    attackBonus: mod + proficiencyBonus + jet.value,
     ...(jet.dice.length > 0 ? { attackDice: jet.dice.map((d) => ({ count: d.count, faces: d.faces, label: d.label, ...(d.soustrait ? { soustrait: true as const } : {}) })) } : {}),
     damage: [
       { ...des, bonus: Math.max(des.count === 0 ? 1 : 0, mod + degats.value), type },
@@ -138,8 +140,8 @@ export function profilDuCompagnon(p: {
   const attaques = p.armes.map((a) => attaqueDeLArme(sheet, a));
   // Attaque supplémentaire : la meilleure arme, autant de fois que l'action Attaque le permet.
   const meilleure = [...attaques].sort((a, b) => moyenne(b) - moyenne(a))[0];
-  const multiattaque: Multiattack | null =
-    meilleure && sheet.attacksPerAction > 1 ? { options: [{ steps: [{ attacks: [meilleure.name], count: sheet.attacksPerAction }] }] } : null;
+  const parAction = attaquesParActionAvec(sheet, p.armes.find((a) => a.label === meilleure?.name)?.weapon.properties);
+  const multiattaque: Multiattack | null = meilleure && parAction > 1 ? { options: [{ steps: [{ attacks: [meilleure.name], count: parAction }] }] } : null;
 
   const sc = sheet.spellcasting;
   const capacite = p.capacite ?? { slots: sc?.slots ?? {}, pacte: sc?.pactSlots?.count ?? 0 };

@@ -64,7 +64,9 @@ import { deDeBonusSigne, lancerUnDeDeBonus, rollDice } from "@/src/core/dice/rol
 import { armeDeLIncantation, choisitLeRadiant, desRadiantsDuCoupAuBut } from "@/src/core/rules/coupAuBut";
 import { choisitLaForce, frappeSousLaCrosse } from "@/src/core/rules/crosseDesDruides";
 import { offrirRelance, trancherRelance } from "@/src/core/rules/inspirationHeroique";
-import { UNARMED_ACTION_ID, UNARMED_TERMS_FR, unarmedStrike } from "@/src/core/rules/unarmedStrike";
+import { apprendreDuTour } from "@/src/server/services/pratique";
+import { nombresDeLArme, plancherDuD20DuTest } from "@/src/core/rules/competences";
+import { UNARMED_ACTION_ID, UNARMED_TERMS_FR } from "@/src/core/rules/unarmedStrike";
 import { armesDAptitude, estArmeDAptitude } from "@/src/core/rules/armesDAptitude";
 import { termesDAttaqueDeBete } from "@/src/core/rules/druide";
 import { eventsForCheck, eventsForSave } from "@/src/core/rules/gameEvents";
@@ -74,6 +76,7 @@ import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import type { PendingRequest, PendingRequestKind } from "@/src/core/schemas/runtimeState";
 import {
+  mainsNuesDe,
   armeDuPersonnage,
   mainsNuesEnArme,
   changeInspiration,
@@ -208,8 +211,8 @@ export interface ResolvedTurnRecord extends TurnRecord {
 }
 
 /** V4-197 — le plancher du d20 d'un test de cette caractéristique, lu sur la fiche (Forme stellaire : Dragon), porté par la demande. */
-function plancherDuTest(sheet: { planchersDuD20?: Readonly<Record<string, number>> }, ability: string): { d20_floor?: { value: number; label: string } } {
-  const v = sheet.planchersDuD20?.[`check.${ability}`];
+function plancherDuTest(sheet: { planchersDuD20?: Readonly<Record<string, number>> }, ability: string, skill?: string): { d20_floor?: { value: number; label: string } } {
+  const v = plancherDuD20DuTest(sheet, ability, skill);
   return v ? { d20_floor: { value: v, label: "Plancher du d20" } } : {};
 }
 
@@ -1450,6 +1453,7 @@ export async function executeIntent(
     // Un jet cache n'a aucun sens en solo : le joueur EST la table.
     hidden: false,
     locale: params.locale,
+    sansPratique: true as const,
   };
   const outcome =
     choice.kind === "skill_check"
@@ -1603,7 +1607,7 @@ function buildPendingBasis(
 ): PendingBasis | { error: IntentErrorReason } {
   // V4-172 : un moine sous Arts martiaux frappe à mains nues comme avec une arme (son dé, sa Dextérité) : le chemin des armes.
   if (choice.kind === "weapon_attack" && choice.actionId === UNARMED_ACTION_ID && !mainsNuesEnArme(ctx)) {
-    const frappe = unarmedStrike({ strMod: ctx.sheet.abilities.str.mod, proficiencyBonus: ctx.sheet.proficiencyBonus });
+    const frappe = mainsNuesDe(ctx);
     const what = "Attaque — Frappe à mains nues";
     return {
       kind: "weapon_attack",
@@ -1626,7 +1630,8 @@ function buildPendingBasis(
     // V3.1-156 (ADR 0074) : les bonus des règles du personnage, comme `rollWeaponAttack`.
     const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", properties: weaponRollProperties(weapon), ability, item: `item:${choice.actionId}` });
     // V4-189 : une arme improvisée se manie sans maîtrise.
-    const modifier = ctx.sheet.abilities[ability].mod + (maitriseDeLArme(weapon) ? ctx.sheet.proficiencyBonus : 0) + extra.value;
+    const nombres = nombresDeLArme(ctx.sheet, ability, weapon.properties);
+    const modifier = nombres.abilityMod + (maitriseDeLArme(weapon) ? nombres.proficiencyBonus : 0) + extra.value;
     const what = `Attaque — ${tenue.label}${choice.extra === "light" ? " (attaque en plus)" : ""}`;
     return {
       kind: "weapon_attack",
@@ -1656,7 +1661,7 @@ function buildPendingBasis(
       bonus_dice: desDeBonus(result.dice),
       // V4-130 : l'avantage de la fiche (la Rage aux tests de Force, Savoir primal) compte.
       advantage: combineAdvantage(choice.advantage, avantageDeTestDeLaFiche(ctx.sheet, { kind: "skill", key: choice.actionId })),
-      ...plancherDuTest(ctx.sheet, SKILL_ABILITIES[choice.actionId]),
+      ...plancherDuTest(ctx.sheet, SKILL_ABILITIES[choice.actionId], choice.actionId),
       ...(choice.marchandage ? { marchandage: true as const } : {}),
       ...(choice.estimation ? { estimation: choice.estimation } : {}),
       ...(choice.marcheNoir ? { marche_noir: true as const } : {}),
@@ -1712,7 +1717,7 @@ function buildDamageBasis(ctx: CharacterActionContext, itemId: string, critical:
   // V4-173 : avec les marques posées sur la cible (le d6 ou le d10 de la Marque du chasseur, en force).
   const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "weapon", ability, properties: weaponRollProperties(weapon), item: `item:${itemId}`, ...(weapon.damageType ? { damageType: weapon.damageType } : {}), ...(faits ? { faits } : {}) });
   // Combat à deux armes : l'attaque en plus d'une arme Légère n'ajoute le modificateur que s'il est négatif, ou avec le don.
-  const modCarac = ctx.sheet.abilities[ability].mod;
+  const modCarac = nombresDeLArme(ctx.sheet, ability, weapon.properties).abilityMod;
   // V4-197 : la seconde lame (arme d'aptitude) ajoute son modificateur, à la différence d'une arme Légère.
   const modifier = (lightExtra ? lightExtraDamageMod(modCarac, lightExtraAddsAbility(ctx.sheet) || estArmeDAptitude(itemId)) : modCarac) + extra.value;
   // ADR 0119 : avec de vrais dés, la personne qui joue applique le plancher elle-même ; le libellé le lui dit.
@@ -2355,7 +2360,7 @@ async function finishResolution(
     });
   }
 
-  if (pending.kind === "initiative") return resoudreInitiative(supabase, params, { pending, natural, total, expression, trace, origin, sessionId, recordDiceRoll });
+  if (pending.kind === "initiative") return resoudreInitiative(supabase, params, { pending, natural, total, expression, trace, origin, sessionId, recordDiceRoll, ctx });
 
   if (pending.kind === "weapon_attack") {
     // Critique amélioré (Champion) : le critique suit la plage des règles du personnage, plus seulement le 20.
@@ -2441,7 +2446,7 @@ async function finishResolution(
     let damage: { expression: string; total: number; trace: TraceStep[] } | null = null;
     const mainsNuesSansDe = pending.action_id === UNARMED_ACTION_ID && (!ctx || !mainsNuesEnArme(ctx));
     if (hit === true && mainsNuesSansDe && ctx) {
-      const degats = unarmedStrike({ strMod: ctx.sheet.abilities.str.mod, proficiencyBonus: ctx.sheet.proficiencyBonus }).damage;
+      const degats = mainsNuesDe(ctx).damage;
       facts.push(`Dégâts sur ${pending.target_label ?? "la cible"} : ${degats} (contondants).`);
       damage = { expression: "1 + Force", total: degats, trace: [{ text: "1 + modificateur de Force", value: degats }] };
     }
@@ -2822,6 +2827,7 @@ async function resoudreInitiative(
     origin: RollOrigin;
     sessionId: string;
     recordDiceRoll: (what: string, dc: number | null, verdict: "success" | "fail" | null, extra: Json) => Promise<void>;
+    ctx: CharacterActionContext | null;
   }
 ): Promise<ResolveIntentOutcome> {
   const { pending } = j;
@@ -2882,6 +2888,8 @@ async function resoudreInitiative(
     sessionId: j.sessionId,
     actor: "system",
   });
+  // V5-20 : l'initiative est un usage de Réflexes ; ici, l'état d'avant est déjà au journal.
+  if (j.ctx) await apprendreDuTour(supabase, j.ctx, payload);
   return { record: { kind: "roll", facts, eventId, detail: payload, effects: [] }, chained };
 }
 

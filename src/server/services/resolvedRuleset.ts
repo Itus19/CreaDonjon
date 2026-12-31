@@ -79,6 +79,9 @@ import {
   progressionColumns,
 } from "@/src/core/rules/srdMapping";
 import { LE_COMMUN, type LangueDuJeu, type LanguageKey } from "@/src/core/rules/languesDesRegles";
+import { lecteurDeCompetences, sourceDeTechnique, techniquesAtteintes, type TechniqueAtteinte } from "@/src/core/rules/competences";
+import { techniqueEnAptitudes } from "@/src/core/rules/techniques";
+import { competencesDuRuleset } from "@/src/server/services/competencesDuRuleset";
 import { languesDuRuleset } from "@/src/server/services/languesDuRuleset";
 import { zActivationBlockData, zRuleResourcesBlockData, type ActivationBlockData, type RuleResource } from "@/src/core/schemas/rule-blocks/playable";
 import { zRollOptionsBlockData, type RollOption } from "@/src/core/schemas/rule-blocks/rollOptions";
@@ -112,6 +115,8 @@ export interface CreationSelection {
   classes: { key: string; level: number; subclass?: string }[];
   /** `character.choices` (V2-G7) — seul `"background.ability_bonus"` est lu ici aujourd'hui ; les autres cles (ASI, competences restantes) restent resolues ailleurs (`characterActions.ts`/`useCharacterSheetContext.ts`), jamais dupliquees ici. */
   choices?: Record<string, unknown>;
+  /** V5-22 : les heures de pratique, d'où viennent les techniques d'une entité sans classe. */
+  heures?: Readonly<Record<string, number>>;
 }
 
 export interface RemainingChoice {
@@ -861,10 +866,17 @@ export async function assembleResolvedRuleset(
   ];
   // V3.1-115 (ADR 0046) : les regles de personnage du ruleset, surcharges de la
   // variante comprises. Lues en parallele du lot : aucune vague de plus.
-  const [batch, characterRules] = await Promise.all([
+  const [batch, characterRules, competences] = await Promise.all([
     fetchEntriesBatch(supabase, rulesetId, topKeys, locale),
     readCharacterRules(supabase, rulesetId),
+    competencesDuRuleset(supabase, rulesetId),
   ]);
+  // V5-22 : sans classe, les techniques que ses compétences ont atteintes ; la plus haute d'abord, elle porte la règle.
+  const techniques = new Map<string, TechniqueAtteinte[]>();
+  if (competences && selection.heures) {
+    for (const t of techniquesAtteintes(competences, lecteurDeCompetences(competences, selection.heures))) techniques.set(t.feature, [...(techniques.get(t.feature) ?? []), t].sort((a, b) => b.classLevel - a.classLevel));
+    for (const [cle, donnees] of techniques) extraFeatureKeys.set(cle, sourceDeTechnique(donnees[0]!));
+  }
 
   // Le catalogue d'armes n'est charge que si une classe choisie accorde
   // REELLEMENT une maitrise d'armes DANS CE RULESET — jamais seulement parce
@@ -1288,6 +1300,8 @@ export async function assembleResolvedRuleset(
           // build.featureKeys puisse la referencer sans faire echouer
           // characterSheet().
           { key: fk, label, source, modifiers, ...jouable, ...prefixeDesChoix };
+      const donnees = techniques.get(fk);
+      if (donnees && source === sourceDeTechnique(donnees[0]!)) Object.assign(features, techniqueEnAptitudes(features[fk], donnees));
     }
 
     for (const p of proficiencies) {
@@ -1320,7 +1334,7 @@ export async function assembleResolvedRuleset(
   const featCatalog = featCategories.size > 0 ? await fetchFeatCatalog(supabase, rulesetId, featCategories, locale) : {};
 
   return {
-    ruleset: { classes, features, ...(characterRules ? { characterRules } : {}) },
+    ruleset: { classes, features, ...(characterRules ? { characterRules } : {}), ...(competences ? { competences } : {}) },
     remainingChoices,
     proficiencies,
     languages,
