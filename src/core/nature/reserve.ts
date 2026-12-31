@@ -98,6 +98,8 @@ function perteDeLAnnee(site: Pick<WorldSite, "settlement" | "river">): number {
 export interface OptionsDeContree {
   graineDePartie?: number;
   climatParDefaut?: WorldClimateDefault;
+  /** V5-9 : le climat de l'endroit, en route ; absent, celui de la ville. */
+  climat?: Climate;
   /** Le relief d'un tronçon de route : il appartient à la contrée du site le plus proche, mais garde le sien. */
   relief?: readonly ReliefDeNature[];
   /** V4-79 : la nature du présent autour du site (`natureDuPresent`). */
@@ -108,7 +110,7 @@ export interface OptionsDeContree {
 
 export function contreeDuSite(site: Pick<WorldSite, "id" | "settlement" | "river">, options: OptionsDeContree = {}): Contree {
   const { settlement } = site;
-  const climat = climateOf(settlement, options.climatParDefaut ?? DEFAULT_WORLD_CLIMATE);
+  const climat = options.climat ?? climateOf(settlement, options.climatParDefaut ?? DEFAULT_WORLD_CLIMATE);
   const altitude = reliefDe(settlement.climate?.elevation_m);
   const relief: ReliefDeNature[] = [];
   if (altitude === "collines") relief.push("hill");

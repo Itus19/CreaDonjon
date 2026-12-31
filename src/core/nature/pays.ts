@@ -1,4 +1,5 @@
 import type { TronconDeVoyage } from "../voyage/etat";
+import { climatDeLEtape, etapeDuTroncon } from "../voyage/etapes";
 import type { TravelTerrain } from "../voyage/terrain";
 import { climateOf, DEFAULT_WORLD_CLIMATE, type Climate } from "../weather/climate";
 import { BIOMES, type Biome } from "../worldgen/biomes";
@@ -10,7 +11,8 @@ import { contreeDuSite, type Contree } from "./reserve";
 
 /**
  * V4-78 — la contrée sous les pieds, en route : le pays de la ville la plus
- * proche sur le tronçon, au relief du tronçon. Partagée par la récolte, la
+ * proche sur le tronçon, au relief du tronçon et, depuis V5-9, au climat de
+ * l'endroit. Partagée par la récolte, la
  * traque et les bêtes de la route, pour que les trois lisent la même réserve.
  */
 
@@ -36,9 +38,12 @@ export function contreeDuTroncon(sites: readonly WorldSite[], t: TronconDeVoyage
   const id = siteDuTroncon(t, kmFaits);
   const site = sites.find((s) => s.id === id);
   const relief = reliefDuTroncon(t.terrain, site);
-  if (site) return contreeDuSite(site, { graineDePartie, relief, histoire: natureDuPresent(histoire, site.id), terre: terreDuPresent(histoire, site.id) });
+  // V5-9 : le climat de l'endroit exact, quand la carte le dit ; la réserve reste celle de la contrée de la ville.
+  const etape = etapeDuTroncon(t, kmFaits);
+  const climatIci = (biome: Biome, ville: Record<string, unknown> | undefined) => (etape ? climateOf({ biome, climate: climatDeLEtape(etape, ville) }, DEFAULT_WORLD_CLIMATE) : undefined);
+  if (site) return contreeDuSite(site, { graineDePartie, climat: climatIci(site.settlement.biome, site.settlement.climate), relief, histoire: natureDuPresent(histoire, site.id), terre: terreDuPresent(histoire, site.id) });
   const ciel = id === t.from ? t.ciel?.from : t.ciel?.to;
   const biome: Biome | undefined = BIOMES.find((b) => b === ciel?.biome);
   if (!ciel || !biome) return null;
-  return contreeDuCiel(id, { biome, seed: ciel.seed, climate: climateOf({ biome, ...(ciel.climate ? { climate: ciel.climate } : {}) }, DEFAULT_WORLD_CLIMATE) }, relief);
+  return contreeDuCiel(id, { biome, seed: ciel.seed, climate: climatIci(biome, ciel.climate) ?? climateOf({ biome, ...(ciel.climate ? { climate: ciel.climate } : {}) }, DEFAULT_WORLD_CLIMATE) }, relief);
 }

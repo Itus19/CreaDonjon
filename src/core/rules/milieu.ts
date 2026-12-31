@@ -6,6 +6,8 @@ import { PRECIPITATIONS, WINDS, type Precipitation, type Wind } from "../weather
 import type { Exposure } from "../weather/perceived";
 import { TAILLES, type Taille } from "./tailles";
 import { sorteDeVivre } from "./survival";
+import { etapeDuTroncon } from "../voyage/etapes";
+import type { TronconDeVoyage } from "../voyage/etat";
 
 /**
  * V4-92 — Les dangers du milieu (SRD 5.2.1, « Effets environnementaux ») :
@@ -397,11 +399,13 @@ export function eteintLesFlammes(dangers: readonly DangerDuMilieu[], precipitati
 }
 
 /**
- * V4-92 — l'altitude d'un tronçon de route : la plus haute des deux villes
- * qu'il relie (leur climat importé), faute de mieux. `null` si la carte ne
- * la dit pas.
+ * V4-92 — l'altitude d'un tronçon de route. V5-9 : celle de l'endroit, après
+ * `kmFaits`, quand la carte dit les pays traversés ; sinon la plus haute des
+ * deux villes qu'il relie. `null` si la carte ne la dit pas.
  */
-export function altitudeDuTroncon(t: { ciel?: { from: { climate?: Record<string, unknown> }; to: { climate?: Record<string, unknown> } } }): number | null {
+export function altitudeDuTroncon(t: Pick<TronconDeVoyage, "etapes"> & { ciel?: { from: { climate?: Record<string, unknown> }; to: { climate?: Record<string, unknown> } } }, kmFaits: number): number | null {
+  const ici = etapeDuTroncon(t, kmFaits)?.climate.elevation_m;
+  if (ici !== undefined) return ici;
   const lire = (c: Record<string, unknown> | undefined) => (typeof c?.elevation_m === "number" ? c.elevation_m : null);
   const hauts = [lire(t.ciel?.from.climate), lire(t.ciel?.to.climate)].filter((h): h is number => h !== null);
   return hauts.length > 0 ? Math.max(...hauts) : null;

@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { zGeneratedWorldBlockData, type GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import { zWorldPagesBlockData, zWorldSeasonBlockData } from "@/src/core/schemas/blocks/mondeRange";
+import { zMapGeometryBlockData, type MapGeometryBlockData } from "@/src/core/schemas/blocks/mapGeometry";
 import { assemblerLeMonde, carteDe, pagesDe, saisonDe } from "@/src/core/worldgen/rangementDuMonde";
 import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import { deleteBlock, insertBlock, listBlocksByTypesForEntities, type BlockRow } from "@/src/server/repos/blocks";
@@ -59,6 +60,19 @@ export function carteDesBlocs(timelineId: string, blocs: readonly BlockRow[]): C
 export async function lireLeMondeEtSesBlocs(supabase: TypedClient, timelineId: string, autres: readonly string[] = []): Promise<{ carte: CarteDuMonde | null; blocs: BlockRow[] }> {
   const blocs = await listBlocksByTypesForEntities(supabase, [timelineId], [...TYPES_DU_MONDE, ...autres]);
   return { carte: carteDesBlocs(timelineId, blocs), blocs };
+}
+
+/**
+ * V5-9 — la géométrie de la carte de cette frise (bloc `map_geometry`, environ 470 ko sur Anteau) : une lecture, à ne
+ * jamais faire à chaque tour. `null` pour un monde sans géométrie, ou si elle est illisible.
+ */
+export async function lireLaGeometrie(supabase: TypedClient, timelineId: string): Promise<MapGeometryBlockData | null> {
+  const bloc = premier(await listBlocksByTypesForEntities(supabase, [timelineId], ["map_geometry"]), "map_geometry");
+  if (!bloc) return null;
+  const lue = zMapGeometryBlockData.safeParse(bloc.data);
+  if (lue.success) return lue.data;
+  console.error("Géométrie de la carte illisible", timelineId, bloc.id, lue.error.issues.slice(0, 3));
+  return null;
 }
 
 /** Les parties qu'une écriture change. */

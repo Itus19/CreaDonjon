@@ -51,11 +51,15 @@ Ce sont des faits de la carte, saisis ou importés, pas des valeurs calculées p
 
 ### 3.2 Les normales par biome
 
-Une table fermée dans le noyau : pour chacun des 13 biomes, une température moyenne, une amplitude saisonnière, une humidité, une part de neige possible. Elle sert quand un champ manque. Exemple : `temperate_deciduous_forest` = 11 °C, amplitude 9 °C, humidité 55 ; `hot_desert` = 26 °C, amplitude 8 °C, humidité 5.
+Une table fermée dans le noyau (`src/core/worldgen/climatDuBiome.ts`, partagée depuis V5-8 avec la fertilité et l'histoire) : pour chacun des 13 biomes, une température moyenne, une amplitude saisonnière, une humidité. Elle sert quand un champ manque. Exemple : `temperate_deciduous_forest` = 10 °C, amplitude 9 °C, humidité 60 ; `hot_desert` = 26 °C, amplitude 8 °C, humidité 5.
 
 ### 3.3 Le repli
 
 Un lieu sans bloc `settlement` prend celui de sa ville (`part_of`). Une ville sans bloc, ou un monde sans aucune ville, prend **le climat par défaut du monde** : un biome choisi dans les réglages de campagne (défaut `temperate_deciduous_forest`, latitude 45° N). C'est ce qui fait marcher la météo dès aujourd'hui, avant G-3 et G-7.
+
+### 3.4 Sur la route (V5-9)
+
+Un départ ou un nouveau cap lit une fois la géométrie de la carte et fige dans chaque tronçon les pays traversés (`etapes` : à partir de tel km, tel biome et tel climat). Le ciel, l'altitude et la contrée sont ceux de l'endroit : il gèle au col même si les deux villes sont douces. La graine reste celle de la ville la plus proche, et l'écart que l'histoire laisse à cette ville (froid du siècle, sécheresse) s'ajoute. Sans climat par cellule, c'est le climat de la ville la plus proche, comme avant.
 
 ## 4. La saison
 
