@@ -147,3 +147,4 @@ Issue : **accepté** (tel quel) · **corrigé** (retouche locale par Opus) · **
 | 2026-12-30 | V4-321 (tournures de la vie du lieu) | Fable (sous-agent) | 77 448 | accepté tel quel | 215 textes, un seul fichier de données ; sources, tirage et tests écrits par Opus |
 | 2026-12-30 | V4-311 (tournures des rappels) | Fable (sous-agent) | 81 941 | accepté, neuf textes ajustés (l'article passe dans la case) | 262 textes, un seul fichier de données ; mémoire, rappels et tests écrits par Opus |
 | 2026-12-30 | V4-322 (tournures du récapitulatif) | Fable (sous-agent) | 89 140 | accepté, quatre textes corrigés | 50 lots, 556 textes, un seul fichier de données ; choix des moments, lectures, écran et tests écrits par Opus |
+| 2026-12-31 | V4-355 (écran : onglet, carte du tableau, réglage des rangs) | dev-sonnet | 122 015 | accepté, un libellé corrigé | contrat des données et phrases écrits par Opus ; serveur, droits et tests par Opus |

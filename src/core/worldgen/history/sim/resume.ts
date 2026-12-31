@@ -12,7 +12,7 @@ import { marcheDe } from "./servitude";
 import { nomDuGroupe } from "./contestations";
 import { formeLueDansLHistoire } from "./formeLue";
 import { maisonPermise } from "../../guilde";
-import { guildeDeLAnnee } from "./guilde";
+import { guildeDeLAnnee, panneauCache } from "./guilde";
 import { societeDeLaVille } from "./societe";
 import { CLES_D_INSTITUTIONS, ORIGINES_D_INSTITUTION, STATUTS_DE_GUILDE } from "../../societe";
 import { languesDuMonde } from "../../langue";
@@ -368,9 +368,10 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     state.societe &&
     monde.siteIds.flatMap((siteId, i) => {
       if (!state.sites[i].founded) return [];
-      const s = societeDeLaVille(state, monde, i, guerreDe.has(state.states[state.politique.maitre[i]]?.id ?? ""), guilde?.statut(state.politique.maitre[i]));
+      const statut = guilde?.statut(state.politique.maitre[i]);
+      const s = societeDeLaVille(state, monde, i, guerreDe.has(state.states[state.politique.maitre[i]]?.id ?? ""), statut);
       const institutions = s.institutions.map((x) => [CLES_D_INSTITUTIONS.indexOf(x.key), x.since, x.force, ORIGINES_D_INSTITUTION.indexOf(x.origin), ...(x.status ? [STATUTS_DE_GUILDE.indexOf(x.status)] : [])] as [number, number, number, number, number?]);
-      return [[siteId, s.classes, institutions] as [string, number[], typeof institutions]];
+      return [[siteId, s.classes, institutions, ...(panneauCache(state, i, statut) ? [1 as const] : [])] as [string, number[], typeof institutions, 1?]];
     });
 
   // V4-48 : les monnaies qui ont perdu de leur valeur, dès cinq centièmes.

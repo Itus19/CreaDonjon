@@ -222,6 +222,8 @@ export type InstitutionPresente = z.infer<typeof zInstitutionPresente>;
 export const zSocietePresente = z.object({
   classes: z.array(z.number().int().min(0).max(100)).length(CLASSES.length),
   institutions: z.array(zInstitutionPresente).max(INSTITUTIONS_MAX),
+  /** V4-355 — la guilde d'aventure, interdite, y affiche encore sous le manteau. Jamais envoyé à l'écran. */
+  guild_hidden: z.literal(true).optional(),
 });
 export type SocietePresente = z.infer<typeof zSocietePresente>;
 

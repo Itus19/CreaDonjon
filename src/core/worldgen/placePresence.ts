@@ -31,7 +31,7 @@ const PLACE_WORDS: readonly (readonly [OccupantPlaceType, readonly string[]])[] 
   ["gambling_house", ["tripot", "maison de jeu", "maison de jeux", "salle de jeu", "salle de jeux"]],
   ["brothel", ["maison close", "maison de passe", "bordel", "lupanar"]],
   ["fighting_pit", ["fosse de combat", "fosse de combats", "fosse aux combats", "combats clandestins"]],
-  ["inn", ["auberge", "hostellerie", "hotellerie", "relais", "hospice"]],
+  ["inn", ["auberge", "hostellerie", "hotellerie", "relais", "hospice", "guilde d aventure"]],
   ["tavern", ["taverne", "estaminet", "cabaret", "gargote", "bar"]],
   ["temple", ["temple", "chapelle", "sanctuaire", "eglise", "abbaye", "monastere"]],
   ["market", ["marche", "halle", "foire", "comptoir"]],

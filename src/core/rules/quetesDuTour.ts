@@ -38,6 +38,12 @@ export function veutSInscrire(phrase: string): boolean {
   return /\b(m'inscri(?:s|re)|inscrire mon nom|rejoin(?:s|dre)|demander? (?:une|ma) plaque)\b/.test(texte) && /\b(guilde|registre|plaque)\b/.test(texte);
 }
 
+/** V4-355 — « Je cherche les annonces qui passent sous le manteau » : celles d'une guilde interdite. */
+export const chercheSousLeManteau = (phrase: string): boolean => /\bsous le manteau\b|\ben cachette\b|\bclandestin/.test(net(phrase));
+/** Ce qui se passe sous le manteau passe là où l'on boit. */
+const LIEUX_DU_MANTEAU = new Set(["inn", "tavern"]);
+export const seLitSousLeManteau = (placeType: string | null): boolean => placeType !== null && LIEUX_DU_MANTEAU.has(placeType);
+
 /** L'affiche que la phrase nomme par son titre, ou par un mot long qui n'est que dans le sien. */
 export function afficheNommee(phrase: string, titres: readonly string[]): number | null {
   const texte = net(phrase);

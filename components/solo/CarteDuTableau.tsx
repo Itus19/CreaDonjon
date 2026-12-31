@@ -22,7 +22,7 @@ export default function CarteDuTableau({ tableau }: { tableau: VueDuTableau }) {
           {tableau.affiches.map((a, i) => (
             <li key={i} className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0">
               <span className="flex items-start gap-2">
-                <span className="shrink-0 whitespace-nowrap rounded-full border border-edge bg-panel-sunken px-2 py-0.5 text-xs font-semibold text-ink">{a.rang}</span>
+                {a.rang !== null && <span className="shrink-0 whitespace-nowrap rounded-full border border-edge bg-panel-sunken px-2 py-0.5 text-xs font-semibold text-ink">{a.rang}</span>}
                 <span className="text-ink">{a.titre}</span>
               </span>
               <span className="flex flex-wrap items-baseline gap-x-3">

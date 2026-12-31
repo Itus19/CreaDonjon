@@ -24,7 +24,7 @@ export function villeSansLEnvers(s: SettlementBlockData): SettlementBlockData {
       ...(h.faiths ? { faiths: h.faiths.filter((f) => f.status !== "hidden") } : {}),
       ...(h.traces ? { traces: h.traces.filter((t) => !TRACES_CACHEES.has(t.key)) } : {}),
       ...(h.bands ? { bands: h.bands.filter((b) => !BANDES_CACHEES.has(b.genre)) } : {}),
-      ...(h.society ? { society: { ...h.society, institutions: h.society.institutions.filter((i) => !INSTITUTIONS_CACHEES.has(i.key)) } } : {}),
+      ...(h.society ? { society: { classes: h.society.classes, institutions: h.society.institutions.filter((i) => !INSTITUTIONS_CACHEES.has(i.key)) } } : {}),
       // Combien de gens en vivent ne se lit sur aucune affiche ; la loi, si.
       ...(h.vice ? { vice: { ...h.vice, users: 0, weight: 0 } } : {}),
       // Un murmure n'est pas public.

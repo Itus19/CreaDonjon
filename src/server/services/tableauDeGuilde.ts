@@ -14,6 +14,7 @@ import { RESERVE_FAMILIES } from "@/src/core/nature/familles";
 import { avecSesBetesPerdues } from "@/src/core/nature/terresPerdues";
 import { nomDeLaPeau } from "@/src/core/nature/traque";
 import type { SceneState } from "@/src/core/rules/scene";
+import type { JeuDeRangs } from "@/src/core/rules/rangs";
 import { encoreAffichees } from "@/src/core/rules/compagniesRivales";
 import type { CompagniePerdue } from "@/src/core/rules/rivales";
 import { SANS_FAIT, tableauDe, type Affiche, type FaitsDuTableau, type MaisonAuTableau } from "@/src/core/rules/tableauDeQuetes";
@@ -22,7 +23,7 @@ import { zSettlementBlockData, type SettlementBlockData } from "@/src/core/schem
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import { nomDeLaMenace } from "@/src/core/threats/contact";
 import type { ThreatState } from "@/src/core/threats/threats";
-import { formeDeLaMaison } from "@/src/core/worldgen/guilde";
+import { formeDeLaMaison, maisonPermise } from "@/src/core/worldgen/guilde";
 import { contenuDuLieu, lieuxDuResume, type Occupant } from "@/src/core/worldgen/history/pagesDesLieux";
 import { natureDuPresent, terreDuPresent } from "@/src/core/worldgen/history/present";
 import { EFFECTIF_MIN, pertesEnAttente, pille } from "@/src/core/worldgen/history/sim/territoires";
@@ -37,6 +38,7 @@ import { listPartOfRelationsForWorld, listPlaceLinksForWorld, listRelationsOfTyp
 import { listRuntimeStatesForCampaign } from "@/src/server/repos/runtimeState";
 import { BLOCS_DE_CONDITION, fichesDeCondition } from "@/src/server/services/conditionDesGens";
 import { faireConnaitreLeLieu } from "@/src/server/services/lieuxAventure";
+import { guildeDuMonde, maisonDeLaVille } from "@/src/server/services/droitsDeGuilde";
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
 import { marchesDe, type MarchesGardes } from "@/src/server/services/marche";
 import { lireLaBourseDuDonneur } from "@/src/server/services/recompenseDue";
@@ -49,6 +51,8 @@ type TypedClient = SupabaseClient<Database>;
 export interface MaisonIci {
   maison: MaisonAuTableau;
   ville: SettlementBlockData;
+  /** V4-355 — comment ce monde nomme les rangs. */
+  rangs?: JeuDeRangs;
 }
 
 /** La page de la ville où l'on est ; `null` en route. */
@@ -57,17 +61,44 @@ export const pageDeLaVille = (scene: SceneState): string | null => (scene.voyage
 /**
  * V4-353 — la maison de la guilde de la ville où l'on est ; `null` : il n'y en
  * a pas, ou ce monde n'a pas de guilde. Coût : le bloc de la ville quand la
- * scène ne le porte pas, et son nom.
+ * scène ne le porte pas, puis, s'il y a une maison, son nom et les réglages du
+ * monde : un réglage baissé en cours de partie ferme les portes sans rien effacer.
  */
-export async function laMaisonIci(supabase: TypedClient, scene: SceneState): Promise<MaisonIci | null> {
+export async function laMaisonIci(supabase: TypedClient, scene: SceneState, worldId: string): Promise<MaisonIci | null> {
+  const { cityId, ville } = await villeDIci(supabase, scene);
+  const guilde = maisonDeLaVille(ville);
+  if (!cityId || !ville || !guilde) return null;
+  const [[page], monde] = await Promise.all([listEntitiesByIds(supabase, [cityId]), guildeDuMonde(supabase, worldId)]);
+  if (!page || (monde.cran !== null && !maisonPermise(monde.cran))) return null;
+  return { maison: enMaison(cityId, page.name, ville, guilde.force), ville, rangs: monde.rangs };
+}
+
+async function villeDIci(supabase: TypedClient, scene: SceneState): Promise<{ cityId: string | null; ville: SettlementBlockData | null }> {
   const cityId = pageDeLaVille(scene);
-  if (!cityId) return null;
-  const portee = scene.life && scene.life.locationId === scene.locationId ? scene.life.settlement : zSettlementBlockData.safeParse((await listBlocksByTypesForEntities(supabase, [cityId], ["settlement"]))[0]?.data).data;
-  const guilde = portee?.history_present?.society?.institutions.find((i) => i.key === "adventurers_hall");
-  if (!portee || !guilde) return null;
-  const [page] = await listEntitiesByIds(supabase, [cityId]);
-  if (!page) return null;
-  return { maison: { cityId, nom: page.name, forme: formeDeLaMaison(portee, guilde.force), force: guilde.force, population: portee.population, richesse: portee.wealth }, ville: portee };
+  if (!cityId) return { cityId, ville: null };
+  if (scene.life && scene.life.locationId === scene.locationId) return { cityId, ville: scene.life.settlement };
+  return { cityId, ville: zSettlementBlockData.safeParse((await listBlocksByTypesForEntities(supabase, [cityId], ["settlement"]))[0]?.data).data ?? null };
+}
+const enMaison = (cityId: string, nom: string, ville: SettlementBlockData, force: number): MaisonAuTableau => ({ cityId, nom, forme: formeDeLaMaison(ville, force), force, population: ville.population, richesse: ville.wealth });
+
+/** Un panneau que personne ne tient : `cache`, celui d'une guilde interdite, qui passe sous le manteau ; `louage`, là où l'on se loue à qui paie. */
+export interface PanneauSansMaison extends MaisonIci {
+  genre: "cache" | "louage";
+}
+/** La force d'un panneau que rien ne porte : il ne sait que ce qui se passe tout près. */
+const FORCE_D_UN_PANNEAU = 1;
+
+/**
+ * V4-355 (§11.2, §11.3) — ce qui tient lieu de tableau là où la guilde n'a pas
+ * de maison. `null` : rien de tel, les annonces ordinaires suffisent. Coût : le
+ * bloc de la ville quand la scène ne le porte pas, les réglages du monde, le nom.
+ */
+export async function panneauSansMaison(supabase: TypedClient, scene: SceneState, worldId: string): Promise<PanneauSansMaison | null> {
+  const [{ cityId, ville }, monde] = await Promise.all([villeDIci(supabase, scene), guildeDuMonde(supabase, worldId)]);
+  if (!cityId || !ville) return null;
+  const genre = monde.cran === "mercenary" ? "louage" : monde.cran !== null && maisonPermise(monde.cran) && ville.history_present?.society?.guild_hidden ? "cache" : null;
+  const [page] = genre ? await listEntitiesByIds(supabase, [cityId]) : [];
+  return genre && page ? { genre, maison: enMaison(cityId, page.name, ville, FORCE_D_UN_PANNEAU), ville, rangs: monde.rangs } : null;
 }
 
 export interface QuiLitLeTableau {

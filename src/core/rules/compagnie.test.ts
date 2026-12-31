@@ -76,6 +76,8 @@ describe("le partage", () => {
     expect(cotisationDue(c, 31, 100)).toBe(400);
     expect(cotisationDue(c, 95, 100)).toBe(1_200);
     expect(cotisationDue(apresLaCotisation(c, 95), 95, 100)).toBe(0);
+    // V4-355 : au rang S, on n'en doit plus.
+    expect(cotisationDue(c, 31, 100, 5)).toBe(300);
   });
 });
 

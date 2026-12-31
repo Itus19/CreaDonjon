@@ -137,6 +137,16 @@ export function droitsDuRang(rang: Rang, statut: StatutDeGuilde): Droit[] {
   return OUVERTS.slice(0, rang + 1).flatMap(([partout, plus]) => (reconnue ? [...partout, ...plus] : partout));
 }
 
+/**
+ * V4-355 — ce que la plaque de cette personne ouvre dans une ville : rien sans
+ * plaque, rien où la guilde n'a pas de maison ; dans un monde où chaque maison
+ * est seule, le rang ne vaut que dans la sienne (§11.3).
+ */
+export function droitsDansLaVille(p: { rang: Rang; /** La ville de la maison d'inscription ; `null` : pas de plaque. */ inscrit: string | null; cityId: string; /** `null` : pas de maison ici. */ statut: StatutDeGuilde | null; chacuneSeule: boolean }): Droit[] {
+  if (p.inscrit === null || p.statut === null || (p.chacuneSeule && p.inscrit !== p.cityId)) return [];
+  return droitsDuRang(p.rang, p.statut);
+}
+
 /** Ce que la guilde garde de la prime : un dixième, un vingtième au rang S. */
 export const partDeLaGuilde = (rang: Rang): number => (rang >= 5 ? 1 / 20 : 1 / 10);
 /** Ce que l'on dépose en prenant une affiche ; rendu avec la prime. */

@@ -56,6 +56,13 @@ describe("le statut de l'usure", () => {
 });
 
 describe("emprunter et rendre", () => {
+  it("V4-355 — au coffre de la guilde d'aventure, un mois de vie modeste sur parole ; une guilde de métier prête plus", () => {
+    const chez = (plus: object) => offresDePret(OUVERTE, { ...QUI, ...plus }).offres.find((o) => o.creancier === "guild");
+    expect(chez({})).toBeUndefined();
+    expect(chez({ coffre: true })).toMatchObject({ suretes: ["word"], plafondCp: PLAFOND_CP.light });
+    expect(chez({ coffre: true, deGuilde: true })).toMatchObject({ plafondCp: PLAFOND_CP.heavy });
+  });
+
   it("un étranger ne reçoit rien sur parole ; sur un gage, la moitié de ce qu'il vaut, et l'intérêt est dit d'avance", () => {
     const { offres } = offresDePret(OUVERTE, QUI);
     expect(emprunter(nouveauCredit(100), offres, demande({ montantCp: 500 }), ICI)).toBe("surete");

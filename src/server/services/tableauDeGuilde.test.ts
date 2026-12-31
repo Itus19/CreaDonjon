@@ -14,6 +14,7 @@ let liensDeLieu: { source_entity_id: string; target_entity_id: string }[] = [];
 let famille: { source_entity_id: string; target_entity_id: string; relation_type: string }[] = [];
 let blocs: { entity_id: string; block_type: string; data: unknown }[] = [];
 let monde: unknown = null;
+let reglages: unknown = null;
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypesForEntities: async (_s: unknown, ids: string[], types: string[]) => blocs.filter((b) => ids.includes(b.entity_id) && types.includes(b.block_type)), listBlocksOfTypeForWorld: async () => [] }));
@@ -28,7 +29,9 @@ vi.mock("@/src/server/services/recompenseDue", () => ({ lireLaBourseDuDonneur: a
 vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => 42 }));
 vi.mock("@/src/server/services/worlds", async () => ({ getCalendar: async () => (await import("@/src/core/nature/reserve")).CALENDRIER_SANS_SAISONS }));
 
-const { laMaisonIci, lireLeTableau } = await import("./tableauDeGuilde");
+vi.mock("@/src/server/services/reglagesDuMonde", () => ({ lireLesReglagesDuMonde: async () => reglages }));
+
+const { laMaisonIci, lireLeTableau, panneauSansMaison } = await import("./tableauDeGuilde");
 const supabase = {} as SupabaseClient<Database>;
 const settlement = (present: object) => ({ __v: 1, seed: 5, population: 4_000, zone: "ville", wealth: "correcte", biome: "temperate_deciduous_forest", siteId: "b", peoples: [], trades: [], history_present: present });
 const scene = (jour = 8): SceneState => {
@@ -38,20 +41,41 @@ const scene = (jour = 8): SceneState => {
 const guilde = { society: { classes: [], institutions: [{ key: "adventurers_hall", force: 5 }] } };
 const lire = async (plus: Partial<Parameters<typeof lireLeTableau>[1]> = {}) => {
   const s = plus.scene ?? scene();
-  const ici = await laMaisonIci(supabase, s);
+  const ici = await laMaisonIci(supabase, s, "w");
   return lireLeTableau(supabase, { worldId: "w", campaignId: "c", callerId: "u", playerEntityId: PJ, scene: s, quetes: [], affaires: { intrigues: [], menaces: [] }, ...plus }, ici!);
 };
 
 beforeEach(() => {
   ville = settlement(guilde);
+  reglages = null;
   [liensDeLieu, famille, blocs, monde] = [[], [], [], null];
 });
 
 describe("la maison d'ici", () => {
   it("se lit dans la société de la ville ; sans elle, aucun tableau", async () => {
-    expect((await laMaisonIci(supabase, scene()))?.maison).toMatchObject({ cityId: BRUMEVAL, nom: "Brumeval", forme: "counter", force: 5 });
+    expect((await laMaisonIci(supabase, scene(), "w"))?.maison).toMatchObject({ cityId: BRUMEVAL, nom: "Brumeval", forme: "counter", force: 5 });
     ville = settlement({ society: { classes: [], institutions: [] } });
-    expect(await laMaisonIci(supabase, scene())).toBeNull();
+    expect(await laMaisonIci(supabase, scene(), "w")).toBeNull();
+  });
+
+  it("V4-355 — le réglage baissé ferme les portes sans rien effacer ; il nomme aussi les rangs", async () => {
+    reglages = { guilde: "small", rangs: "names" };
+    expect(await laMaisonIci(supabase, scene(), "w")).toMatchObject({ rangs: "names" });
+    for (const g of [{}, { guilde: "none" }, { guilde: "mercenary" }]) {
+      reglages = g;
+      expect(await laMaisonIci(supabase, scene(), "w")).toBeNull();
+    }
+  });
+
+  it("V4-355 — sans maison : un panneau de louage, ou celui qui se cache", async () => {
+    expect(await panneauSansMaison(supabase, scene(), "w")).toBeNull();
+    reglages = { guilde: "mercenary" };
+    expect(await panneauSansMaison(supabase, scene(), "w")).toMatchObject({ genre: "louage", maison: { forme: "board", nom: "Brumeval" } });
+    ville = settlement({ society: { classes: [], institutions: [], guild_hidden: true } });
+    reglages = { guilde: "everywhere" };
+    expect(await panneauSansMaison(supabase, scene(), "w")).toMatchObject({ genre: "cache" });
+    reglages = { guilde: "none" };
+    expect(await panneauSansMaison(supabase, scene(), "w")).toBeNull();
   });
 });
 
