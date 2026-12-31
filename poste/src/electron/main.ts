@@ -2,12 +2,13 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { app, BrowserWindow, net, shell } from "electron";
 import { MESSAGES, verifierLaBase, type Panne } from "../noyau/diagnostic";
+import { CONNEXION, DEMARRAGE, OUVERTURE, RETARD, type Ecran } from "../noyau/ecran";
 import { environnementDuServeur } from "../noyau/environnement";
 import type { Temoin } from "../noyau/temoins";
 import { ouvrirCleMachine } from "./cleMachine";
 import { brancher, creerFenetre, montrerDemarrage, montrerLApp, preparerSession, type Geste } from "./fenetre";
 import { noter, noterErreur, ouvrirJournal } from "./journal";
-import { chercherUneMiseAJour } from "./miseAJour";
+import { mettreAJourAvantDOuvrir } from "./miseAJour";
 import { choisirPort, demarrerServeur, type Serveur } from "./serveur";
 
 /**
@@ -29,7 +30,9 @@ let serveur: Serveur | null = null;
 let fenetre: BrowserWindow | null = null;
 let enDemarrage = false;
 let onFerme = false;
-let miseAJourCherchee = false;
+/** Une mise à jour qui n'a pas abouti se dit sous les étapes suivantes, sans arrêter l'ouverture. */
+let avis: string | undefined;
+let passer: () => void = () => undefined;
 
 const fichierPort = () => join(dossier, "port");
 
@@ -55,6 +58,10 @@ async function panne(quoi: Panne): Promise<void> {
   if (fenetre) await montrerDemarrage(fenetre, { panne: MESSAGES[quoi] });
 }
 
+async function etape(ecran: Ecran): Promise<void> {
+  if (fenetre) await montrerDemarrage(fenetre, { ...ecran, detail: ecran.detail ?? avis });
+}
+
 async function arreterServeur(): Promise<void> {
   const ancien = serveur;
   serveur = null;
@@ -66,7 +73,7 @@ async function demarrer(malgreLaBase = false): Promise<void> {
   enDemarrage = true;
   const debut = Date.now();
   try {
-    await montrerDemarrage(fenetre, { etape: 0 });
+    await etape(DEMARRAGE);
     const reglages = JSON.parse(readFileSync(join(RESSOURCES, "reglages-du-paquet.json"), "utf8")) as ReglagesDuPaquet;
     // Les deux ensemble : la base répond pendant que le serveur démarre.
     // `net.fetch` suit les réglages de proxy de Windows, que Node ignore.
@@ -78,7 +85,7 @@ async function demarrer(malgreLaBase = false): Promise<void> {
       const env = environnementDuServeur(process.env, { port, base: reglages.base, portail: reglages.portail, dossier, cleMachine: ouvrirCleMachine(dossier) });
       const neuf = await demarrerServeur(DOSSIER_DE_LAPP, port, env, () => {
         noter("le démarrage dure");
-        if (fenetre && !onFerme) void montrerDemarrage(fenetre, { etape: 0, retard: true });
+        if (!onFerme) void etape(RETARD);
       });
       serveur = neuf;
       void neuf.arrete.then((code) => {
@@ -90,7 +97,7 @@ async function demarrer(malgreLaBase = false): Promise<void> {
       noter(`serveur prêt en ${Date.now() - debut} ms, port ${port}`);
     }
     if (onFerme) return await arreterServeur();
-    await montrerDemarrage(fenetre, { etape: 1 });
+    await etape(CONNEXION);
     let { etat, manquants } = await base;
     // Demandée pendant que la machine peinait à démarrer le serveur : un silence se vérifie une seconde fois.
     if (etat === "sans-internet" || etat === "base-injoignable") ({ etat, manquants } = await lireLaBase());
@@ -98,17 +105,10 @@ async function demarrer(malgreLaBase = false): Promise<void> {
       if (manquants.length > 0) noter(`la base n'a pas : ${manquants.map((t) => `${t.table}${t.colonne ? `.${t.colonne}` : ""} (${t.migration})`).join(", ")}`);
       return await panne(etat);
     }
-    await montrerDemarrage(fenetre, { etape: 2 });
+    await etape(OUVERTURE);
     await montrerLApp(fenetre, serveur!.origine);
     noter(`fenêtre ouverte en ${Date.now() - debut} ms`);
     setTimeout(() => noterMemoire("après une minute"), 60_000).unref();
-    if (!miseAJourCherchee) {
-      miseAJourCherchee = true;
-      void chercherUneMiseAJour(fenetre, () => {
-        onFerme = true;
-        return arreterServeur();
-      }).catch((erreur: unknown) => noterErreur("mise à jour", erreur));
-    }
   } catch (erreur) {
     if (onFerme) return;
     noterErreur("démarrage", erreur);
@@ -119,8 +119,21 @@ async function demarrer(malgreLaBase = false): Promise<void> {
   }
 }
 
+/** La mise à jour d'abord (ADR 0217), puis l'app. Une panne de la première n'empêche jamais la seconde. */
+async function lancer(): Promise<void> {
+  try {
+    const issue = await mettreAJourAvantDOuvrir(dossier, etape, new Promise((rendre) => (passer = rendre)));
+    if (issue.suite === "installe") return;
+    avis = issue.avis;
+  } catch (erreur) {
+    noterErreur("mise à jour", erreur);
+  }
+  if (!onFerme) await demarrer();
+}
+
 function geste(quoi: Geste): void {
   if (quoi === "quitter") app.quit();
+  else if (quoi === "passer") passer();
   else if (quoi === "journal") void shell.openPath(join(dossier, "journal.log"));
   else void demarrer(quoi === "continuer");
 }
@@ -136,7 +149,7 @@ function ouvrir(): void {
     noter(`la fenêtre s'est arrêtée (${details.reason})`);
     if (!onFerme) void panne("fenetre");
   });
-  void demarrer();
+  void lancer();
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -168,7 +181,7 @@ if (!app.requestSingleInstanceLock()) {
     ouvrirJournal(join(dossier, "journal.log"));
     noter(`CreaDonjon ${app.getVersion()} démarre`);
     preparerSession();
-    brancher(geste);
+    brancher(DOSSIER_DE_LAPP, geste);
     ouvrir();
   });
 }

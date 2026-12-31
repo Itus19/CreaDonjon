@@ -22,7 +22,7 @@ const coup = (acteur: Ref, cible: Ref, total: number, ca: number, plus: Partial<
   sorte: "coup", acteur, cible, moyen: { cle: "slashing", nom: "Hache" }, issue: total >= ca ? "reussite" : "echec", texte: "…", ...plus,
   mesures: { total, dd: ca, ...plus.mesures },
 });
-const dire = (fs: FaitNarrable[], plus: Partial<CombatADire> = {}) => direLeCombat({ graine: 7, tour: "t1", personne: "tu", crue: false, faits: fs, ...plus });
+const dire = (fs: FaitNarrable[], plus: Partial<CombatADire> = {}) => direLeCombat({ graine: 7, tour: "t1", personne: "tu", violence: "modest", faits: fs, ...plus });
 /** Tous les textes qu'une situation peut rendre, à graine variable. */
 const tous = (fs: FaitNarrable[], plus: Partial<CombatADire> = {}) => new Set(Array.from({ length: 200 }, (_, i) => dire(fs, { ...plus, tour: `t${i}` })?.texte ?? "-"));
 
@@ -59,6 +59,47 @@ describe("Le tour de combat raconté", () => {
     const terrible = tous(faits(coup(BRAN, AUBE, 17, 15, { mesures: { total: 17, dd: 15, degats: 25, part_pv: 0.8 } })));
     expect([...leger].join(" ")).not.toMatch(/terrible|ravages/);
     expect([...terrible].join(" ")).not.toMatch(/éraflure|effleurer/);
+  });
+
+  // V4-386 : la blessure dit qui elle touche, et comment.
+  const DE_TYPE = {
+    slashing: /entaill|coupure|estafilade|taillad|taille en|tranche|écorche|éraflure|égratign|recoudre/,
+    piercing: /perce|piqûre|pique|\btrou\b|\btroue\b|épingle|érafle\b|traverse|étroite/,
+    bludgeoning: /meurtri|bleu|contusion|cogne|broie|écrase|fracasse|martèle|assomme|ébranle|bouscule/,
+  } as const;
+  const GRAVITES = [0.03, 0.15, 0.4, 0.8];
+  const plaies = (type: string, plus: Partial<CombatADire> = {}, de: Ref = AUBE, vers: Ref = LOUP) =>
+    GRAVITES.map((part_pv) => tous(faits(coup(de, vers, 17, 15, { moyen: { cle: type, nom: "Arme" }, mesures: { total: 17, dd: 15, degats: 3, part_pv } })), plus));
+
+  it("un coup d'épée ne se dit jamais avec un mot d'écrasement, ni un coup de masse avec un mot de coupure", () => {
+    const types = Object.keys(DE_TYPE) as (keyof typeof DE_TYPE)[];
+    for (const registre of [undefined, "apre", "soutenu"] as const)
+      for (const type of types) {
+        const lus = plaies(type, registre ? { registre } : {}).map((s) => [...s].join("\n"));
+        for (const texte of lus) expect(texte).toMatch(DE_TYPE[type]);
+        for (const autre of types.filter((t) => t !== type)) expect(lus.join("\n").match(new RegExp(`.{0,40}(?:${DE_TYPE[autre].source}).{0,20}`))?.[0], `${type} dit comme ${autre}`).toBeUndefined();
+      }
+  });
+
+  it("aucune blessure n'oublie qui elle touche, ni ne finit sur un verbe qui attend un complément", () => {
+    const lots = TOURNURES_DU_COMBAT.filter((l) => l.symbole === "blesse");
+    expect(lots.length).toBeGreaterThan(20);
+    for (const t of lots.flatMap((l) => l.textes)) {
+      expect(t).toMatch(/\{(?:lui|cod):cible\}/);
+      expect(t.replace(/\{[^}]*\}/g, "")).not.toMatch(/(?<!\p{L})(?:entame|touche|porte|compte)(?: un peu| assez| bien)?$/u);
+    }
+  });
+
+  it("la reprend par un pronom accordé, aux trois personnes, même quand son genre est inconnu", () => {
+    const tu = [...plaies("slashing", {}, LOUP, AUBE)[1]!].join("\n");
+    expect(tu).toMatch(/\bt'entaille|\bte (?:laisse|fait|ouvre)/);
+    expect(tu).not.toMatch(/\b(?:lui|la|l') ?(?:laisse|entaille)/);
+    expect([...plaies("slashing", { personne: "vous" }, LOUP, AUBE)[1]!].join("\n")).toMatch(/\bvous (?:laisse|entaille|ouvre)/);
+    expect([...plaies("slashing", { personne: "il" }, LOUP, AUBE)[1]!].join("\n")).toMatch(/\blui (?:laisse|ouvre|fait)|l'entaille/);
+    // Le genre de Bran n'est pas sur sa fiche : « lui » et « l' » s'en passent, « le » et « la » se taisent.
+    const bran = [...plaies("piercing", {}, LOUP, BRAN)[2]!].join("\n");
+    expect(bran).toMatch(/\blui (?:laisse|fait)/);
+    expect(bran).not.toMatch(/\b(?:le|la) (?:perce|transperce)\b/);
   });
 
   it("nomme l'arme et la créature quand il sait les accorder, sinon s'en passe", () => {
@@ -105,10 +146,10 @@ describe("Le tour de combat raconté", () => {
   });
 
   it("le sang ne se montre qu'au réglage de violence crue, et sur une créature qui saigne", () => {
-    const f = (saigne: boolean) => faits(coup(BRAN, AUBE, 20, 15, { circonstances: saigne ? ["saigne"] : [], mesures: { total: 20, dd: 15, degats: 20, part_pv: 0.6 } }));
+    const f = (saigne: boolean) => faits(coup(BRAN, LOUP, 20, 15, { circonstances: saigne ? ["saigne"] : [], mesures: { total: 20, dd: 15, degats: 20, part_pv: 0.6 } }));
     expect([...tous(f(true))].join(" ")).not.toMatch(/sang|saigne/);
-    expect([...tous(f(false), { crue: true })].join(" ")).not.toMatch(/sang|saigne/);
-    expect([...tous(f(true), { crue: true })].join(" ")).toMatch(/sang|saigne/);
+    expect([...tous(f(false), { violence: "romantic" })].join(" ")).not.toMatch(/sang|saigne/);
+    expect([...tous(f(true), { violence: "romantic" })].join(" ")).toMatch(/sang|saigne/);
   });
 
   it("se dit aux trois personnes, sans crochet ni accolade", () => {
@@ -124,6 +165,12 @@ describe("Le tour de combat raconté", () => {
     expect(dire([])).toBeNull();
     expect(dire(faits(coup(ref("n", "Rats", { nombre: "p" }), AUBE, 17, 15)))).toBeNull();
     expect(dire(faits({ sorte: "pv", cible: AUBE, mesures: { degats: 3 }, texte: "x" }))).toBeNull();
+  });
+
+  it("ne redit pas « le coup… le coup » dans la même phrase quand une autre tournure suffit (V4-386)", () => {
+    const phrases = Array.from({ length: 30 }, (_, g) => jouerLesCombats(g + 1, 1).flatMap((t) => t.phrases.map((x) => x.texte))).flat();
+    const lourdes = phrases.filter((p) => p.split(/[.!?]/).some((q) => (q.match(/\bcoup\b/gi)?.length ?? 0) > 1));
+    expect(lourdes.length / phrases.length).toBeLessThan(0.03);
   });
 
   it("dix rounds : aucune phrase ne se répète tant qu'une autre convient", () => {

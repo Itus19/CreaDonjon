@@ -42,6 +42,8 @@ import { applyTrade, rangerUneLigne } from "@/src/server/services/inventoryActio
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
 import { fichesDeLaPartie } from "@/src/server/services/menaces";
 import { preuveDuLieu } from "@/src/server/services/pagesDesRecits";
+import { poserUnCorps } from "@/src/server/services/corpsDuCombat";
+import { mortDuLieu } from "@/src/core/plume/anatomie";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 
 type TypedClient = SupabaseClient<Database>;
@@ -250,6 +252,13 @@ export async function entrerDansLeLieu(
     seed: deriveSeed(carte.map.world.seed, "occupants", lieu.id),
     attaque: true,
   });
+  // V4-390 : ce qui tient le lieu y a parfois laissé un mort.
+  try {
+    await poserUnCorps(supabase, p, (jour) => mortDuLieu({ graine: carte.map.world.seed, lieuId: lieu.id, occupant: contenu.occupant, locationId: p.locationId, jour }));
+  } catch (e) {
+    // Le lieu est ouvert et son occupant a surgi : il y manquera seulement un corps à décrire.
+    console.error("Mort du lieu non posé", lieu.id, e);
+  }
   return { ...surgie, faits: [...preuve, ...surgie.faits] };
 }
 

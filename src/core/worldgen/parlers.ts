@@ -37,6 +37,10 @@ export const estUneLangueNee = (cle: string): boolean => cle.startsWith(NEE);
 export const FORCES_DE_LANGUE = ["dominant", "established", "receding", "dead"] as const;
 export type ForceDeLangue = (typeof FORCES_DE_LANGUE)[number];
 
+/** V4-425 (§1.10 septies) — ce qu'un État fait des langues de ses gens : il les reconnaît, laisse faire, impose la sienne dans la loi, interdit les autres. Le rang est gardé : on ajoute à la fin. */
+export const POLITIQUES_DES_LANGUES = ["recognized", "tolerated", "official", "forbidden"] as const;
+export type PolitiqueDesLangues = (typeof POLITIQUES_DES_LANGUES)[number];
+
 /** Les langues d'une ville, sur sa page. */
 export const zParlersDeVille = z.object({
   /** Celle que le plus de gens d'ici parlent à la maison. */
@@ -53,6 +57,8 @@ export const zParlersDeVille = z.object({
   cult: zParler.optional(),
   /** Les langues de règles liées à une espèce, attachées à son peuple le plus ancien ; les mêmes dans tout le monde. */
   scholarly: z.array(z.object({ rule: z.string().min(1).max(60), key: z.string().min(1).max(200), /** V4-381 : son nom et l'année de sa mort, quand plus aucune ville ne la parle. */ name: z.string().min(1).max(200).optional(), dead: z.number().int().optional() })).max(12).optional(),
+  /** V4-425 : ce que la loi d'ici fait des langues ; absente, elle n'en dit rien. */
+  policy: z.enum(POLITIQUES_DES_LANGUES).optional(),
   /** V4-376 : ce sont les langues des règles ; le commun y suffit, et la langue des gens d'ici se parle entre soi. */
   rules: z.literal(1).optional(),
   /** V4-376 : un hameau sans route, où le commun ne passe qu'à demi. Au cran des règles seulement. */
@@ -73,6 +79,12 @@ export const parentes = (a: Parler, b: Parler): boolean => {
 
 /** Ce que comprend d'une langue qui parle celles-ci. */
 export const comprend = (langue: Parler, connues: readonly Parler[]): Comprehension => (connues.some((c) => c.key === langue.key) ? "fluent" : connues.some((c) => parentes(c, langue)) ? "half" : "none");
+
+/** V4-425 — la langue des gens d'ici quand la loi l'interdit : en public on parle celle de la cour, chez soi la sienne. */
+export const langueInterdite = (v: ParlersDeVille): Parler | null => (v.policy === "forbidden" && v.court && v.court.key !== v.people.key ? v.people : null);
+
+/** La langue qu'on parle dans la rue. */
+export const languePublique = (v: ParlersDeVille): Parler => (langueInterdite(v) ? v.court! : v.people);
 
 /** Les langues qu'on entend dans cette ville, chacune une fois : celle des gens d'abord. */
 export function parlersDIci(v: ParlersDeVille): Parler[] {

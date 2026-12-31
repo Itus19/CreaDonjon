@@ -224,6 +224,7 @@ Une tournure qui accorde une personne (`{adj:…:x}`, pronom genré) n'est gard�
 
 - **Noms** : le lexique donne genre, pluriel, initiale (voyelle, h muet, h aspiré). Un nom se lit tel qu'il est écrit, sans rien stocker : son article dit son genre et son nombre (« Le Fanal », « une rousse ») ; sans article, son premier mot s'il est au lexique (« Auberge du Pont ») ; sinon le genre de la fiche. L'initiale se déduit de l'orthographe et d'une liste de h aspirés.
 - **Élision et contraction** : `le`, `la`, `de`, `que`, `ne`, `je`, `se` devant voyelle ou h muet ; `à le` → `au`, `de les` → `des`, etc.
+- **Le pronom devant son verbe** (V4-386) : `{lui:x}` (« lui », « leur », « te », « vous ») et `{cod:x}` (« le », « la », « l' », « les », « te », « vous »), élidés devant ce qui suit. Un genre inconnu refuse « le » et « la », jamais « lui » ni « l' ».
 - **Adjectifs et participes** : quatre formes au lexique, plus la forme neutre choisie par le projet (point médian) quand le genre est `n`.
 - **Verbes** : présent, imparfait, passé composé. Le récit est au présent (comme le texte de scène d'aujourd'hui) ; l'imparfait et le passé composé servent aux rappels (§10) et aux résumés. Les verbes réguliers se conjuguent par règle, les irréguliers sont listés au lexique.
 - **La personne du récit** : `tu`, `vous` ou `il` pour le personnage ; une case `{nom:x}` dont `x` est le personnage rend le bon pronom et accorde le verbe.
@@ -395,7 +396,7 @@ Avec une marge de 1, la tournure tirée aurait été de la famille `de_peu` : «
 **Texte.** « La hache de Bran passe ta garde de justesse et mord profond. « RENDS-TOI ! » »
 Dessous : « Attaque : 17 contre CA 15, 8 dégâts tranchants (11/30 PV). »
 
-« De justesse » vient de la marge, « mord profond » du cran `serieux`, les majuscules de la voix de Bran. Aucune partie du corps n'est nommée : rien ne la déduit.
+« De justesse » vient de la marge, « mord profond » du cran `serieux`, les majuscules de la voix de Bran. Au cran sobre, aucune partie du corps n'est nommée (§13 quinquies).
 
 ### 13 bis. Le geste du personnage (V4-319)
 
@@ -414,6 +415,16 @@ Fait (30 décembre 2026) : `src/core/plume/premiereVue.ts`. La rareté d'un trai
 Là où l'on parle et où il y a du monde, un sujet que le moteur porte déjà (nouvelle, rumeur, prix, loi) s'entend de temps en temps, au plus un par texte. Ce qui est entendu est su, avec sa source, par le même chemin que ce qu'un présent dit.
 
 **Fait.** Les sources sont une liste fermée et publique (`src/core/plume/vieDuLieu.ts`) : événement visible des deux derniers jours, loi, édit, cours du marché d'ici. Une intrigue, une quête ou un événement étouffé n'y entrent pas. Une source nouvelle s'ajoute là, avec sa façon d'être apprise dans `src/server/services/vieDuLieu.ts`.
+
+### 13 quinquies. La violence (V4-390)
+
+Trois crans, lus par `cranDeViolence` : `modest` dit l'issue, `romantic` nomme la blessure (« une entaille à la gorge »), `raw` la montre (« la gorge tranchée »). Le réglage `violence_crue` éteint vaut `modest` : jamais de sang ni d'organe.
+
+- Une tournure n'écrit aucune partie du corps. Elle reçoit `{atteinte}` (ce que fait le coup : « tranche la gorge ») ou `{plaie}` (ce qu'on en voit), que `anatomie.ts` compose d'après la forme de la créature, l'arme et la gravité. Les mots sont dans `src/i18n/plume/violenceFr.ts`.
+- La zone n'est pas une règle et ne se stocke pas : elle se recalcule du coup. La lame et la masse n'ont aucune zone mortelle en commun, sur aucune forme (test).
+- Une créature sans fiche lisible n'a pas de zone : on ne la devine pas.
+- Une plaie connue se dit toujours : une tournure qui l'oublierait est écartée.
+- La scène garde les corps et les blessures graves (`scene.blessures`). Un corps se décrit une fois (facette `seen:body_…` sur le lieu), d'après sa cause et son âge.
 
 ## 14. Écrire une tournure (V4-314)
 

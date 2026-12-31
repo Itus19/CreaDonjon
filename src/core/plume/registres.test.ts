@@ -107,7 +107,7 @@ describe("les contenus durs", () => {
       const faits: FaitNarrable[] = [];
       fait(faits, { sorte: "coup", acteur: pj, cible: loup, moyen: { cle: "slashing", nom: "Hache" }, issue: "critique", texte: "", mesures: { total: 25, dd: 14, degats: 20, part_pv: 0.9 } });
       fait(faits, { sorte: "pv", cible: loup, mesures: { degats: 20, part_pv: 0.9 }, circonstances: ["a_zero"], texte: "" });
-      const textes = Array.from({ length: 30 }, (_, i) => direLeCombat({ graine: 1, tour: `t${i}`, personne: "tu", crue, registre, faits })!.texte);
+      const textes = Array.from({ length: 30 }, (_, i) => direLeCombat({ graine: 1, tour: `t${i}`, personne: "tu", violence: crue ? "romantic" : "modest", registre, faits })!.texte);
       for (const t of textes) expect(t).toMatch(/loup|\bil\b/i);
       if (!crue) for (const t of textes) expect(t).not.toMatch(SANG);
     }

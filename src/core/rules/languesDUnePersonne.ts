@@ -1,5 +1,5 @@
 import { archetypeDuMetier } from "../worldgen/lifeArchetype";
-import { COMPREHENSIONS, parlersDIci, type Comprehension, type Parler, type ParlersDeVille } from "../worldgen/parlers";
+import { COMPREHENSIONS, langueInterdite, parlersDIci, type Comprehension, type Parler, type ParlersDeVille } from "../worldgen/parlers";
 import { AMES_D_UNE_VILLE_DE_NEGOCE, METIERS_DE_CHARGE, METIERS_DE_LA_FOI, METIERS_DE_LA_ROUTE } from "../worldgen/metiersQuiParlent";
 import { deriveSeed } from "../worldgen/seed";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
@@ -88,7 +88,8 @@ export function languesDeLaPersonne(p: PersonneQuiParle, ville: SettlementBlockD
     // Comme dans les règles, tout le monde parle le commun ; à demi dans un hameau à part.
     ...(page.rules ? (page.isolated && !negoce ? [aDemi(LE_COMMUN)] : bien(LE_COMMUN)) : []),
     ...(negoce ? bien(page.trade) : []),
-    ...(est(METIERS_DE_CHARGE) ? bien(page.court) : []),
+    // V4-425 : la loi qui interdit les autres langues fait parler celle de la cour à tout le monde ; une langue officielle s'apprend à demi, à force de juges et de percepteurs.
+    ...(est(METIERS_DE_CHARGE) || langueInterdite(page) ? bien(page.court) : page.policy === "official" && page.court ? [aDemi(page.court)] : []),
     ...(est(METIERS_DE_LA_FOI) ? bien(page.cult) : []),
     aDemi(page.people),
   ]);
@@ -164,9 +165,11 @@ export function comprisAuComptoir(scene: SceneState, pc: string): Comprehension 
   return meilleure(gens.map((o) => entre(scene, pc, languesDeLaPersonne({ graine: o.seed, people: o.people, archetype: o.archetype }, scene.life!.settlement))));
 }
 
-/** V4-376 — au cran des règles, le personnage parle-t-il la langue que cette personne parle chez elle, quand ce n'est pas le commun ? */
+/** V4-376 — le personnage parle-t-il la langue que cette personne parle chez elle ? Au cran des règles, quand ce n'est pas le commun ; V4-425, quand la loi d'ici l'interdit. */
 export function parleLaLangueDesSiens(scene: SceneState, pc: string, v: VisDansLaScene): boolean {
-  if (!pageDesLangues(scene)?.rules) return false;
-  const siennes = languesDuPresent(scene, v).filter((l) => l.parler.key !== LE_COMMUN.key && l.force === "fluent");
+  const page = pageDesLangues(scene);
+  const interdite = page && langueInterdite(page);
+  if (!page?.rules && !interdite) return false;
+  const siennes = languesDuPresent(scene, v).filter((l) => l.force === "fluent" && (interdite ? l.parler.key === interdite.key : l.parler.key !== LE_COMMUN.key));
   return siennes.some((l) => scene.langues?.[pc]?.sort === "speaks" || ceQuIlComprend(scene, pc, l.parler) === "fluent");
 }

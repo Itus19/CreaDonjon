@@ -89,6 +89,8 @@ export interface Axes {
   negoce: "belle" | "reussite" | "tenu" | "vexe";
   atelier: Atelier;
   palier: PalierDeVie;
+  /** Un corps trouvé (V4-390) : tombé dans la journée, dans la semaine, ou avant. */
+  depuis: "frais" | "jours" | "longtemps";
 }
 export type Axe = keyof Axes;
 export const DRAPEAUX = [
@@ -112,6 +114,8 @@ export const DRAPEAUX = [
   "benin", "grave", "deja_blesse",
   // Le réglage de violence crue ; une lame ou une pointe sur une créature qui saigne.
   "crue", "sanglant",
+  // V4-390 : le cran cru, qui nomme la plaie et le sang ; un corps que personne ne sait nommer.
+  "brut", "sans_nom",
   // La cible vient d'être nommée dans la phrase d'avant.
   "repris",
   // La route (V4-315) : en mer ; un trajet de deux jours ou plus.
@@ -180,6 +184,7 @@ const VALEURS: { readonly [A in Axe]: Readonly<Record<Axes[A], true>> } = {
   atelier: { forge: true, etabli: true, alambic: true, ecritoire: true },
   palier: { mendiant: true, miserable: true, pauvre: true, modeste: true, confortable: true, riche: true, aristocratique: true },
   visee: { nourriture: true, eau: true, fruits: true, roots: true, mushrooms: true, herbs: true, wood: true, fish: true, small_game: true, big_game: true, predators: true },
+  depuis: { frais: true, jours: true, longtemps: true },
   temps_du_voyage: { beau: true, gris: true, pluie: true, neige: true },
 };
 

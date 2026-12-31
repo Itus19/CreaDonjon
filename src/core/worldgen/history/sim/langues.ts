@@ -1,6 +1,7 @@
 import type { MoresAxis } from "../../moeurs";
 import { MORES_AXES, NB_AXES } from "../../moeurs";
 import { CLES_DE_TRACES } from "../../reponses";
+import type { PolitiqueDesLangues } from "../../parlers";
 import { langueDeLEcrit } from "../../savoirs";
 import { NB_NOUVELLES_VALEURS, NOUVELLES_VALEURS, type NouvelleValeur } from "../../valeurs";
 import type { AbstractWorld } from "../../world";
@@ -11,6 +12,7 @@ import type { WorldSimState } from "./etat";
 import type { Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import { capitaleDe, religionPremiere } from "./religions";
+import { COUR_SELON_LA_POLITIQUE, legiferer, noyauFidele, rayonnementDes, suivreLesInterdites, type Cachee } from "./politiqueDesLangues";
 import { baptiser, enBref, mourir, naitre, type LangueSim } from "./naissancesDeLangues";
 import { rejetDeLaPratique } from "./scandales";
 
@@ -31,15 +33,22 @@ import { rejetDeLaPratique } from "./scandales";
  * sans aucun dé, et aucune autre couche ne la lit : le reste de l'histoire n'en
  * change pas. Une ville morte garde la langue qu'on y parlait en dernier.
  *
+ * V4-425 (§1.10 septies) — ce que pèse la cour dépend de la politique de
+ * l'État (`politiqueDesLangues.ts`) ; une langue interdite se transmet à la
+ * maison ; une langue qui rayonne entre là où personne ne la parlait.
+ *
  * V4-381 — à la fin de chaque pas, des langues meurent et naissent
  * (`naissancesDeLangues.ts`).
  */
 
 export const PAS_DES_LANGUES = 20;
 /** Ce que pèse chaque terme de l'attrait (choix maison, validés le 31 décembre). */
-export const POIDS_DE_L_ATTRAIT = { speakers: 1, court: 0.3, trade: 0.2, cult: 0.15, school: 0.15 } as const;
+export const POIDS_DE_L_ATTRAIT = { speakers: 1, court: 0.3, trade: 0.2, cult: 0.15, school: 0.15, prestige: 0.3, revival: 0.3 } as const;
 /** À chaque pas, cette part des locuteurs des autres langues passe à celle de plus fort attrait. */
 export const BASCULE = 0.08;
+/** V4-425 — à partir de tant d'attrait, une langue venue d'ailleurs gagne cette part des gens à chaque pas ; ce que la bascule leur reprend borne ces élites à un cinquième de la ville. */
+const SEUIL_D_ENTREE = 0.4;
+const ENTREE = 0.02;
 /** Sous cette part de la ville, une langue s'y éteint. */
 export const PART_QUI_S_ETEINT = 0.01;
 /** Sous cette part de la ville, on attend le pas suivant pour compter qui est arrivé : les parts des peuples frémissent sans cesse. */
@@ -63,6 +72,10 @@ export interface LanguesSim {
   coupees?: [number, number, number][];
   /** V4-381 — `[ville de marché, une langue, l'autre, depuis quelle année]` : celles où deux langues font jeu égal. */
   cotoient?: [number, number, number, number][];
+  /** V4-425 — `[État, rang de sa politique, depuis quelle année]` ; un État absent laisse faire. */
+  lois?: [number, number, number][];
+  /** V4-425 — `[ville, langue, interdite depuis, année où l'on a pu la reparler au grand jour ou null]`. */
+  cachees?: Cachee[];
 }
 
 export interface TravailLangues {
@@ -76,7 +89,7 @@ export interface TravailLangues {
 const RANG_ECRITURE = CLES_DE_TRACES.indexOf("writing");
 const axe = (a: MoresAxis) => MORES_AXES.indexOf(a);
 const valeur = (v: NouvelleValeur) => NOUVELLES_VALEURS.indexOf(v);
-const [OUVERTURE, ANCETRES, CONCORDE] = [axe("openness"), valeur("ancestors"), valeur("concord")];
+const [OUVERTURE, ANCETRES, CONCORDE, PARENTE] = [axe("openness"), valeur("ancestors"), valeur("concord"), valeur("kinship")];
 
 const parPart = (a: Part, b: Part): number => b[1] - a[1] || a[0] - b[0];
 
@@ -222,22 +235,44 @@ export function pressionDesValeurs(v: { openness: number; ancestors: number; con
   return Math.pow(2, Math.min(1, Math.max(-1, x)));
 }
 
-const TERMES = ["speakers", "court", "trade", "cult", "school"] as const;
-/** Ce qui a fait passer une ville d'une langue à une autre : les gens qui la parlent, la cour, le négoce, le rite, l'école. */
+const TERMES = ["speakers", "court", "trade", "cult", "school", "prestige", "revival"] as const;
+/** Ce qui a fait passer une ville d'une langue à une autre : les gens qui la parlent, la cour, le négoce, le rite, l'école, V4-425 son rayonnement, et le retour d'une langue interdite. */
 export type RaisonDeLangue = (typeof TERMES)[number];
 const NB_TERMES = TERMES.length;
-const [LOCUTEURS, COUR, NEGOCE, RITE, ECOLE] = [0, 1, 2, 3, 4];
+const [LOCUTEURS, COUR, NEGOCE, RITE, ECOLE, RAYONNEMENT, RETOUR] = [0, 1, 2, 3, 4, 5, 6];
 const POIDS = TERMES.map((x) => POIDS_DE_L_ATTRAIT[x]);
 
-/** Ce que chaque langue a pour elle dans la ville `i`, terme par terme, déjà pesé : `NB_TERMES` nombres par langue, dans `out`. */
-function lireLesAttraits(out: Float64Array, p: { state: WorldSimState; monde: MondeSim; eco: Pick<TravailEconomie, "debut" | "volume">; l: LanguesSim; premieres: Int32Array; rites: readonly number[]; cour: number; i: number }): void {
-  const { state, monde, eco, l, premieres, rites, cour, i } = p;
+interface CeQuiPese {
+  state: WorldSimState;
+  monde: MondeSim;
+  eco: Pick<TravailEconomie, "debut" | "volume">;
+  l: LanguesSim;
+  premieres: Int32Array;
+  rites: readonly number[];
+  /** La langue où chaque ville enseigne l'écriture ; −1 : elle n'écrit pas. */
+  ecoles: Int32Array;
+  /** Le rayonnement de chaque langue dans le monde, de 0 à 1. */
+  rayonnement: Float64Array;
+}
+
+/** L'attrait de chaque langue dans une ville : terme par terme, déjà pesé (`NB_TERMES` nombres par langue), et en tout. */
+interface Attraits {
+  termes: Float64Array;
+  total: Float64Array;
+}
+
+/** Ce que chaque langue a pour elle dans la ville `i`, dans `out`. */
+function lireLesAttraits({ termes: out, total: tout }: Attraits, p: CeQuiPese, i: number, cour: { langue: number; politique: PolitiqueDesLangues }, cachees: readonly Cachee[]): void {
+  const { state, monde, eco, l, premieres, rites, ecoles, rayonnement } = p;
   out.fill(0);
+  tout.fill(0);
   const poser = (langue: number, terme: number, force: number) => {
-    if (langue >= 0) out[langue * NB_TERMES + terme]! += POIDS[terme]! * force;
+    if (langue < 0) return;
+    out[langue * NB_TERMES + terme]! += POIDS[terme]! * force;
+    tout[langue]! += POIDS[terme]! * force;
   };
   for (const [langue, part] of l.parle[i]!) poser(langue, LOCUTEURS, part);
-  poser(cour, COUR, 1);
+  poser(cour.langue, COUR, COUR_SELON_LA_POLITIQUE[cour.politique]);
   const voisins = monde.voisins[i]!;
   const debut = eco.debut[i]!;
   let total = 0;
@@ -245,15 +280,16 @@ function lireLesAttraits(out: Float64Array, p: { state: WorldSimState; monde: Mo
   if (total > 0) for (let v = 0; v < voisins.length; v++) poser(premieres[voisins[v]!]!, NEGOCE, eco.volume[debut + v]! / total);
   const f = state.religions;
   if (f) for (let k = 0; k < rites.length; k++) if (f.parts[i * f.capacite + k]! > 0) poser(rites[k]!, RITE, f.parts[i * f.capacite + k]!);
-  const rite = () => (f ? (rites[religionPremiere(f, i)] ?? -1) : -1);
-  poser(langueDeLEcole(state, monde, i, { gens: premieres[i]!, cour, rite }), ECOLE, 1);
+  poser(ecoles[i]!, ECOLE, 1);
+  // Elle ne rayonne que là où quelqu'un l'apporte : des gens, la cour, le négoce, le rite ou l'école.
+  for (let k = 0; k < rayonnement.length; k++) if (rayonnement[k]! > 0 && tout[k]! > 0) poser(k, RAYONNEMENT, rayonnement[k]!);
+  for (const c of cachees) if (c[3] !== null) poser(c[1], RETOUR, 1);
+  // Interdite, une langue n'a plus ni comptoir, ni école, ni éclat : il lui reste la maison et le temple.
+  if (cour.politique === "forbidden") for (let k = 0; k < rayonnement.length; k++) if (k !== cour.langue) for (const q of [NEGOCE, ECOLE, RAYONNEMENT]) {
+    tout[k]! -= out[k * NB_TERMES + q]!;
+    out[k * NB_TERMES + q] = 0;
+  }
 }
-
-const attrait = (a: Float64Array, langue: number): number => {
-  let x = 0;
-  for (let q = 0; q < NB_TERMES; q++) x += a[langue * NB_TERMES + q]!;
-  return x;
-};
 
 /** Le terme qui a donné l'avantage à `vers` sur `de`. */
 function raisonDe(a: Float64Array, vers: number, de: number): RaisonDeLangue {
@@ -312,53 +348,77 @@ export function stepLangues(state: WorldSimState, year: number, monde: MondeSim,
   }
   for (const i of inconnues) arrivees(i, []);
 
-  // 2. La bascule, sur les premières langues du début du pas : l'ordre des villes n'y change rien.
+  // 2. Ce que chaque État fait des langues de ses gens, et ce que chaque langue a d'éclat dans le monde (V4-425).
   const cours = state.states.map((_, e) => langueDeCour(state, t, l, e));
   const rites = (state.religions?.ids ?? []).map((_, k) => riteDe(state, t, k));
-  const a = new Float64Array(l.liste.length * NB_TERMES);
+  const politiques = legiferer(state, year, monde, l, { cours, capitale: (e) => capitaleDe(state, t, e) }, emit);
+  const politiqueDe = (i: number): PolitiqueDesLangues => politiques.get(state.politique.maitre[i]!) ?? "tolerated";
+  const f = state.religions;
+  const ecoles = Int32Array.from({ length: n }, (_, i) => {
+    if (premieres[i]! < 0) return -1;
+    const maitre = state.politique.maitre[i]!;
+    return langueDeLEcole(state, monde, i, { gens: premieres[i]!, cour: maitre < 0 ? -1 : cours[maitre]!, rite: () => (f ? (rites[religionPremiere(f, i)] ?? -1) : -1) });
+  });
+  const rayonnement = rayonnementDes(l.liste.length, premieres, ecoles, eco, state, rites);
+  const cachees = suivreLesInterdites(state, year, monde, l, { cours, politiqueDe }, emit);
+
+  // 3. La bascule, sur les premières langues du début du pas : l'ordre des villes n'y change rien.
+  const pese: CeQuiPese = { state, monde, eco, l, premieres, rites, ecoles, rayonnement };
+  const a: Attraits = { termes: new Float64Array(l.liste.length * NB_TERMES), total: new Float64Array(l.liste.length) };
   const m = state.moeurs;
   for (let i = 0; i < n; i++) {
     if (premieres[i]! < 0) continue;
     const parle = l.parle[i]!;
-    // Une ville d'une seule langue n'a personne à faire changer.
-    if (parle.length > 1) {
-      const maitre = state.politique.maitre[i]!;
-      lireLesAttraits(a, { state, monde, eco, l, premieres, rites, cour: maitre < 0 ? -1 : cours[maitre]!, i });
-      let cible = parle[0]![0];
-      let force = attrait(a, cible);
-      for (const [langue] of parle) {
-        const x = attrait(a, langue);
-        if (x > force) [cible, force] = [langue, x];
-      }
+    const maitre = state.politique.maitre[i]!;
+    const siennes = cachees.get(i) ?? [];
+    lireLesAttraits(a, pese, i, { langue: maitre < 0 ? -1 : cours[maitre]!, politique: politiqueDe(i) }, siennes);
+    let cible = parle[0]![0];
+    let force = a.total[cible]!;
+    for (const [langue] of parle) {
+      const x = a.total[langue]!;
+      if (x > force) [cible, force] = [langue, x];
+    }
+    // Une langue qui a la cour, le négoce ou l'éclat pour elle, sans que les gens d'ici la parlent : quelques-uns l'apprennent, à chaque pas.
+    let venue = -1;
+    let elanDeLaVenue = SEUIL_D_ENTREE;
+    for (let k = 0; k < l.liste.length; k++) {
+      const x = a.total[k]! - a.termes[k * NB_TERMES + LOCUTEURS]!;
+      if (k !== cible && x >= elanDeLaVenue && l.liste[k]!.dead === undefined) [venue, elanDeLaVenue] = [k, x];
+    }
+    // Une ville d'une seule langue où nulle autre n'entre n'a personne à faire changer.
+    if (parle.length > 1 || venue >= 0) {
       const lue = (tableau: readonly number[] | undefined, nb: number, k: number) => tableau?.[i * nb + k] ?? 0;
       const versLesGensDIci = cible === premieres[i];
-      const presse = pressionDesValeurs(
-        {
-          openness: lue(m?.villes, NB_AXES, OUVERTURE),
-          ancestors: lue(m?.valeurs, NB_NOUVELLES_VALEURS, ANCETRES),
-          concord: lue(m?.valeurs, NB_NOUVELLES_VALEURS, CONCORDE),
-          rejet: versLesGensDIci && m ? rejetDeLaPratique(state, monde, i, "foreign_tongue") : 0,
-        },
-        versLesGensDIci
-      );
+      const valeurs = { openness: lue(m?.villes, NB_AXES, OUVERTURE), ancestors: lue(m?.valeurs, NB_NOUVELLES_VALEURS, ANCETRES), concord: lue(m?.valeurs, NB_NOUVELLES_VALEURS, CONCORDE) };
+      const presse = pressionDesValeurs({ ...valeurs, rejet: versLesGensDIci && m ? rejetDeLaPratique(state, monde, i, "foreign_tongue") : 0 }, versLesGensDIci);
       const part = BASCULE * presse;
+      const parente = lue(m?.valeurs, NB_NOUVELLES_VALEURS, PARENTE);
       let gagnes = 0;
       for (const x of parle) {
         if (x[0] === cible) continue;
-        gagnes += x[1] * part;
-        x[1] *= 1 - part;
+        // Ce qu'une langue interdite garde de fidèles ne change pas de langue.
+        const cachee = siennes.find((c) => c[1] === x[0] && c[3] === null);
+        const noyau = cachee ? noyauFidele({ ...valeurs, kinship: parente }, year - cachee[2]) : 0;
+        const perdus = Math.max(0, x[1] - noyau) * part;
+        gagnes += perdus;
+        x[1] -= perdus;
       }
       parle.find((x) => x[0] === cible)![1] += gagnes;
+      if (venue >= 0) {
+        const entree = ENTREE * pressionDesValeurs({ ...valeurs, rejet: 0 }, false);
+        for (const x of parle) x[1] *= 1 - entree;
+        ajouter(parle, venue, entree);
+      }
       l.parle[i] = normaliser(parle);
     }
     const premiere = l.parle[i]![0]![0];
     if (avant[i]! < 0 || premiere === avant[i]) continue;
     // Déjà première avant la bascule : ce sont les arrivées qui l'y ont mise.
-    const reason = premiere === premieres[i] ? "speakers" : raisonDe(a, premiere, avant[i]!);
+    const reason = premiere === premieres[i] ? "speakers" : raisonDe(a.termes, premiere, avant[i]!);
     emit({ kind: "language_shift", year, siteId: monde.siteIds[i]!, from: enBref(l.liste[avant[i]!]!), to: enBref(l.liste[premiere]!), reason }, { kind: "langue", because: [] });
   }
 
-  // 3. V4-381 : celles que plus personne ne parle meurent, et d'autres naissent.
+  // 4. V4-381 : celles que plus personne ne parle meurent, et d'autres naissent.
   mourir(state, year, monde, l, emit);
   naitre(state, year, monde, eco.ouvertureLien, t, l, emit);
 }

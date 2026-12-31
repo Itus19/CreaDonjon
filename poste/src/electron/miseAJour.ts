@@ -1,66 +1,60 @@
-import { app, dialog, type BrowserWindow } from "electron";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { app } from "electron";
 import { autoUpdater } from "electron-updater";
-import { DELAI_DE_REPONSE_MS, ECHEC, installer, proposer, type Question } from "../noyau/miseAJour";
+import type { Ecran } from "../noyau/ecran";
+import { DELAI_DE_REPONSE_MS, mettreAJour, type Issue } from "../noyau/miseAJour";
 import { noter, noterErreur } from "./journal";
 
+/** Le temps de lire « l'app se rouvre seule » avant que la fenêtre disparaisse. */
+const LECTURE_MS = 3000;
+
 /**
- * V4-6 (ADR 0189) — l'app installée demande à GitHub s'il existe une version
- * plus récente, la propose, la télécharge et l'installe. Toujours après
- * l'ouverture du jeu, jamais avant : sans Internet, ou si GitHub se tait, rien
- * ne se voit et rien n'attend.
+ * V4-6 (ADR 0189, ADR 0217) — branche la mise à jour sur `electron-updater`,
+ * avant le démarrage du serveur : il n'y a donc aucun fichier de l'app ouvert
+ * quand l'installateur les remplace.
  *
  * `electron-updater` compare la somme SHA-512 du fichier reçu à celle publiée
  * avec la version ; un fichier abîmé est refusé.
  */
-async function demander(fenetre: BrowserWindow, q: Question): Promise<boolean> {
-  const { response } = await dialog.showMessageBox(fenetre, { type: "info", title: "CreaDonjon", message: q.titre, detail: q.phrase, buttons: [q.oui, q.non], defaultId: 0, cancelId: 1, noLink: true });
-  return response === 0;
-}
-
-export async function chercherUneMiseAJour(fenetre: BrowserWindow, avantDInstaller: () => Promise<void>): Promise<void> {
+export async function mettreAJourAvantDOuvrir(dossier: string, montrer: (ecran: Ecran) => Promise<void>, passer: Promise<void>): Promise<Issue> {
   // Une fenêtre lancée depuis le dépôt n'a rien à remplacer.
-  if (!app.isPackaged || process.platform !== "win32") return;
+  if (!app.isPackaged || process.platform !== "win32") return { suite: "ouvrir" };
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.disableWebInstaller = true;
   autoUpdater.logger = null;
-  // Chaque appel ci-dessous rend aussi son erreur : cet écouteur évite seulement qu'elle n'arrête l'app.
+  // Chaque appel ci-dessous rend aussi son erreur : cet écouteur la garde au journal et évite qu'elle n'arrête l'app.
   autoUpdater.on("error", (erreur) => noterErreur("mise à jour", erreur));
 
-  let version: string;
-  let octets: number | undefined;
-  try {
-    const trouvee = await Promise.race([
-      autoUpdater.checkForUpdates(),
-      new Promise<null>((rendre) => setTimeout(() => rendre(null), DELAI_DE_REPONSE_MS)),
-    ]);
-    if (!trouvee) return noter("mise à jour : pas de réponse à temps, on verra au prochain démarrage");
-    if (!trouvee.isUpdateAvailable) return noter("mise à jour : version à jour");
-    version = trouvee.updateInfo.version;
-    octets = trouvee.updateInfo.files[0]?.size;
-  } catch {
-    // catch-attendu : hors ligne, ou aucune version publiée. Déjà au journal ; la personne n'a rien à faire.
-    return;
-  }
-
-  if (fenetre.isDestroyed() || !(await demander(fenetre, proposer(version, octets)))) return;
-  try {
-    autoUpdater.on("download-progress", ({ percent }) => {
-      if (!fenetre.isDestroyed()) fenetre.setProgressBar(percent / 100);
-    });
-    await autoUpdater.downloadUpdate();
-    noter(`mise à jour : version ${version} téléchargée et vérifiée`);
-  } catch {
-    // Déjà au journal par l'écouteur d'erreur.
-    if (!fenetre.isDestroyed()) {
-      await dialog.showMessageBox(fenetre, { type: "warning", title: "CreaDonjon", message: ECHEC.titre, detail: ECHEC.phrase, buttons: [ECHEC.oui], noLink: true });
-    }
-    return;
-  } finally {
-    if (!fenetre.isDestroyed()) fenetre.setProgressBar(-1);
-  }
-  if (fenetre.isDestroyed() || !(await demander(fenetre, installer(version)))) return;
-  // Le serveur tient ses propres fichiers ouverts : il s'arrête avant que l'installateur les remplace.
-  await avantDInstaller();
-  autoUpdater.quitAndInstall(true, true);
+  const fichierTentee = join(dossier, "mise-a-jour-tentee");
+  return mettreAJour({
+    chercher: async () => {
+      try {
+        const trouvee = await Promise.race([
+          autoUpdater.checkForUpdates(),
+          new Promise<null>((rendre) => setTimeout(() => rendre(null), DELAI_DE_REPONSE_MS)),
+        ]);
+        if (trouvee?.isUpdateAvailable) return trouvee.updateInfo.version;
+        noter(trouvee ? "mise à jour : version à jour" : "mise à jour : pas de réponse à temps, on verra au prochain démarrage");
+      } catch {
+        // catch-attendu : hors ligne, ou aucune version publiée. Déjà au journal ; la personne n'a rien à faire.
+      }
+      return null;
+    },
+    telecharger: async (avancer) => {
+      autoUpdater.on("download-progress", ({ percent, transferred, total }) => avancer({ pourcent: percent, recus: transferred, total }));
+      await autoUpdater.downloadUpdate();
+      noter("mise à jour : téléchargée et vérifiée");
+    },
+    installer: async () => {
+      await new Promise((r) => setTimeout(r, LECTURE_MS));
+      noter("mise à jour : installation");
+      autoUpdater.quitAndInstall(true, true);
+    },
+    montrer,
+    passer: passer.then(() => noter("mise à jour : la personne joue sans attendre")),
+    tentee: existsSync(fichierTentee) ? readFileSync(fichierTentee, "utf8").trim() : null,
+    retenir: (version) => writeFileSync(fichierTentee, version),
+  });
 }

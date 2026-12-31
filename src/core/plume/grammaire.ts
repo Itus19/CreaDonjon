@@ -13,7 +13,7 @@ import type { Symbole } from "./symboles";
  * Une tournure est une DONNÉE (`src/i18n/plume/`), jamais du code. Deux cases :
  * - `{cle}` : un texte déjà fait que l'appelant fournit ;
  * - `{#symbole}` : un autre symbole, développé à son tour, avec les mêmes cases ;
- * - `{de:x}`, `{v:entrer:x}`, `{adj:pris:x}`… : une forme accordée avec le nom `x`
+ * - `{de:x}`, `{lui:x}`, `{v:entrer:x}`, `{adj:pris:x}`… : une forme accordée avec le nom `x`
  *   que l'appelant fournit (`accord.ts`, V4-305).
  *
  * Module PUR.
@@ -72,6 +72,8 @@ export interface Demande<S extends string = Symbole> {
   garder?: (t: Tournure<S>) => boolean;
   /** Le rythme (V4-306) : une phrase écrite qui s'enchaîne mal ne sort que s'il n'en reste pas d'autre jamais lue. */
   convient?: (texte: string) => boolean;
+  /** Ce qui gêne sans interdire, compté (un mot redit, V4-386) : une phrase sans gêne passe devant, à défaut la moins gênée. */
+  gene?: (texte: string) => number;
 }
 
 export interface Developpee {
@@ -117,19 +119,30 @@ function descendre<S extends string>(g: Grammaire<S>, d: Demande<S>, symbole: st
   if (profondeur > PROFONDEUR_MAX) return null;
   let candidates = (g.get(symbole) ?? []).filter((t) => t.si.every((c) => d.vraies.has(c)) && (profondeur > 1 || !d.garder || d.garder(t)));
   let repli: Developpee | null = null;
+  let geneDuRepli = Infinity;
+  let retirages = 0;
   while (candidates.length > 0) {
     const neuves = candidates.filter((t) => !d.dejaDites?.has(t.id));
     // Mieux vaut un rythme un peu lourd qu'une tournure déjà lue.
     if (repli && neuves.length === 0) return repli;
     const choisie = neuves.length > 0 ? tirer(neuves, d.rng) : laPlusAncienne(candidates, (t) => t.id, d.dejaDites!);
     const texte = remplir(g, d, choisie, profondeur);
-    if (texte && (profondeur > 1 || !d.convient || d.convient(texte.texte))) return texte;
-    repli ??= texte;
+    if (texte) {
+      if (profondeur > 1) return texte;
+      const gene = (d.gene?.(texte.texte) ?? 0) + (d.convient && !d.convient(texte.texte) ? 1 : 0);
+      if (gene === 0) return texte;
+      if (gene < geneDuRepli) [repli, geneDuRepli] = [texte, gene];
+      // La gêne vient souvent d'un symbole emboîté : on retire au sort, un peu, avant de renoncer à la tournure.
+      if (d.gene && texte.tournures.length > 1 && retirages++ < 12) continue;
+    }
     // Une case manque, ou un symbole emboîté n'a rien à dire ici : une autre tournure.
     candidates = candidates.filter((t) => t !== choisie);
   }
   return repli;
 }
+
+/** Ce qui se lira après une case : une case simple y est déjà remplie, « {lui:x} {atteinte} » s'élide sur « ouvre ». */
+const suiteDe = (reste: string, cases: NonNullable<Demande<string>["cases"]>) => reste.replace(/^(\s*)\{([a-z_]+)\}/, (tel, blanc: string, cle: string) => (cases[cle] === undefined ? tel : `${blanc}${cases[cle]}`));
 
 function remplir<S extends string>(g: Grammaire<S>, d: Demande<S>, t: Tournure<S>, profondeur: number): Developpee | null {
   const tournures = [t.id];
@@ -148,8 +161,10 @@ function remplir<S extends string>(g: Grammaire<S>, d: Demande<S>, t: Tournure<S
       tournures.push(...dedans.tournures);
       texte += ouvrir(dedans.texte);
     } else if (estAccordee(cle)) {
-      const valeur = accorder(cle, d, d.lexique);
+      const valeur = accorder(cle, d, d.lexique, suiteDe(t.texte.slice(lu), d.cases ?? {}));
       if (valeur === null) return null;
+      // « {cod:x} entaille » : un pronom élidé se colle à son verbe.
+      if (valeur.endsWith("'") && t.texte[lu] === " ") lu++;
       texte = accoler(texte, ouvrir(valeur));
     } else {
       if (!d.cases || !Object.hasOwn(d.cases, cle)) return null;

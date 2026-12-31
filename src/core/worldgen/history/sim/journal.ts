@@ -236,6 +236,10 @@ export function idOf(event: HistoryEvent): string {
       return eventId(event.kind, event.year, `${event.body}:${event.siteId}`);
     case "kinship_shift":
       return eventId(event.kind, event.year, event.siteId);
+    case "language_law":
+      return eventId(event.kind, event.year, event.stateId);
+    case "language_revived":
+      return eventId(event.kind, event.year, `${event.siteId}:${event.language.key}`);
     case "language_shift":
       return eventId(event.kind, event.year, event.siteId);
     case "language_born":
@@ -383,6 +387,8 @@ export function familleOf(event: HistoryEvent): Famille {
     case "labour_shift":
     case "language_shift":
     case "language_born":
+    case "language_law":
+    case "language_revived":
     case "language_died":
     case "knowledge_passed":
     case "knowledge_lost":
@@ -432,6 +438,7 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
     case "language_shift":
     case "language_born":
     case "language_died":
+    case "language_revived":
     case "knowledge_lost":
     case "knowledge_recovered":
       return { etats: [], villes: [event.siteId] };
@@ -454,6 +461,7 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
     case "pact_broken":
       return { etats: event.againstId ? [...event.stateIds, event.againstId] : event.stateIds, villes: event.kind === "pact_broken" ? (event.siteIds ?? []) : [] };
     case "regime_change":
+    case "language_law":
       return { etats: [event.stateId], villes: [] };
     case "founding":
     case "refounding":
@@ -622,8 +630,10 @@ export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): num
   // V4-216 — une bande compte par son plus grand effectif et par sa fin : un repris de justice de plus ne vaut pas une guerre, un seigneur né de la route, si.
   if (event.kind === "band") return Math.round(((event.end === "seigneur" ? 3 : 0) + Math.min(3, event.size / 60) + (ctx?.estCapitale(event.siteId) ? 1 : 0)) * 100) / 100;
   // V4-328 — un usage des maisons qui change est l'affaire de sa ville : la frise garde ceux des grandes, s'il reste de la place.
-  if (event.kind === "kinship_shift" || event.kind === "labour_shift" || event.kind === "language_shift" || event.kind === "knowledge_passed" || event.kind === "knowledge_lost" || event.kind === "knowledge_recovered") return ctx?.estCapitale(event.siteId) ? 1 : ctx?.estCite(event.siteId) ? 0.6 : 0.2;
+  if (event.kind === "kinship_shift" || event.kind === "labour_shift" || event.kind === "language_shift" || event.kind === "language_revived" || event.kind === "knowledge_passed" || event.kind === "knowledge_lost" || event.kind === "knowledge_recovered") return ctx?.estCapitale(event.siteId) ? 1 : ctx?.estCite(event.siteId) ? 0.6 : 0.2;
   // V4-381 — une langue née ou morte est l'affaire du monde : il n'y en a pas deux par siècle.
+  // V4-425 — ce qu'un État fait des langues de ses gens : une loi parmi d'autres, plus lourde quand elle interdit.
+  if (event.kind === "language_law") return event.policy === "forbidden" ? 1.5 : 0.8;
   if (event.kind === "language_born" || event.kind === "language_died") return 1.5;
   // V4-338 : ce que la loi cachait est l'affaire de sa ville ; ce qui sort au jour après des générations se retient mieux.
   if (event.kind === "crackdown" || event.kind === "shadow_feud") return ctx?.estCapitale(event.siteId) ? 1 : ctx?.estCite(event.siteId) ? 0.6 : 0.3;

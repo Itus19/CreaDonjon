@@ -2,7 +2,7 @@
 
 Demande de l'auteur (31 décembre 2026) : la simulation, le SRD, ses règles de D&D 2024, ses futures règles, le solo et la table se croisent ; il faut « un chemin logique, avec des écrans, pour un paramétrage de début de partie qui soit cohérent et efficace ».
 
-Audit : `docs/audit/2026-12-31-debut-de-partie.md`. Décision : ADR 0219 (**proposée** : aucun ticket de code ne part avant le oui de l'auteur).
+Audit : `docs/audit/2026-12-31-debut-de-partie.md`. Décision : ADR 0219 (acceptée le 31 décembre). Spec : `specs/debut-de-partie.md`.
 
 ## Les principes
 

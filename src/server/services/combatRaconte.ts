@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { cranDeViolence } from "@/src/core/campaigns/recit";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import { direLeCombat } from "@/src/core/plume/combat";
 import { COMBAT_SOURCE, memoireApres, resteARaconter } from "@/src/core/plume/combatAuJournal";
@@ -7,6 +8,8 @@ import type { FaitNarrable } from "@/src/core/plume/fait";
 import { undoneEventIds, type JournalEvent } from "@/src/core/rules/turnUndo";
 import type { Database, Json } from "@/src/types/database";
 import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
+import { listCombatParticipantsByIds } from "@/src/server/repos/combats";
+import { corpsDesLignes } from "@/src/server/services/corpsDuCombat";
 import { insertSessionEvent, listRecentEventsByKinds, nextEventSeq } from "@/src/server/repos/sessions";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 
@@ -23,7 +26,8 @@ const EVENEMENTS_RELUS = 30;
  * Le texte est du confort : un échec se journalise et ne retire rien au tour.
  *
  * Coût (docs/QUOTAS.md) : seulement après un geste ou un tour de combat, une
- * lecture bornée du journal, une des réglages, et un événement.
+ * lecture bornée du journal, une des réglages, et un événement ; au-dessus du cran sobre et pour une blessure grave,
+ * deux de plus (les lignes touchées, leurs fiches).
  */
 export async function raconterLeCombat(supabase: TypedClient, p: { campaignId: string; enPlus?: readonly FaitNarrable[] }): Promise<void> {
   try {
@@ -37,7 +41,12 @@ export async function raconterLeCombat(supabase: TypedClient, p: { campaignId: s
     const reste = resteARaconter(journal.filter((e) => !defaits.has(e.id)), p.enPlus ?? []);
     if (!reste || reste.faits.length === 0) return;
     const { world_seed, recit } = parseTableSettings(brut);
-    const dit = direLeCombat({ graine: world_seed, tour: `${reste.geste}:${reste.faits.length}:${journal[0]?.seq ?? 0}`, personne: recit.personne, crue: recit.violence_crue, registre: recit.registre_plume, richesse: recit.richesse_plume, faits: reste.faits, dejaDites: reste.dejaDites });
+    const violence = cranDeViolence(recit);
+    // V4-390 : où un coup porte ne se lit sur les fiches que s'il y a une plaie à montrer.
+    const touches = violence === "modest" ? [] : reste.faits.filter((f) => (f.mesures?.part_pv ?? 0) >= 0.25 || f.circonstances?.some((x) => x === "a_zero" || x === "mort"));
+    const ids = [...new Set(touches.flatMap((f) => (f.cible?.id.startsWith("participant:") ? [f.cible.id.slice("participant:".length)] : [])))];
+    const corps = ids.length > 0 ? await corpsDesLignes(supabase, await listCombatParticipantsByIds(supabase, ids)) : {};
+    const dit = direLeCombat({ graine: world_seed, tour: `${reste.geste}:${reste.faits.length}:${journal[0]?.seq ?? 0}`, personne: recit.personne, violence, corps, registre: recit.registre_plume, richesse: recit.richesse_plume, faits: reste.faits, dejaDites: reste.dejaDites });
     if (!dit) return;
     await insertSessionEvent(supabase, {
       sessionId,

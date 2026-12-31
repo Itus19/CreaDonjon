@@ -962,7 +962,7 @@ export async function castSoloSpell(
     facts.push(
       verdict === null || acVise === null || !target
         ? ligneDuSort
-        : dire({ sorte: "coup", texte: ligneDuSort, acteur: ref(ctx.entityId, who, { estLePersonnage: true }), cible: ref(target.id, target.label), moyen: { cle: "", nom: spell.label }, issue: verdict !== "hit" ? (attack.isCriticalFail ? "fumble" : "echec") : attack.isCritical ? "critique" : "reussite", mesures: { total: attack.total, dd: acVise }, circonstances: ["sort"] })
+        : dire({ sorte: "coup", texte: ligneDuSort, acteur: ref(ctx.entityId, who, { estLePersonnage: true }), cible: ref(target.id, target.label), moyen: { cle: typeDegats?.toLowerCase() ?? "", nom: spell.label }, issue: verdict !== "hit" ? (attack.isCriticalFail ? "fumble" : "echec") : attack.isCritical ? "critique" : "reussite", mesures: { total: attack.total, dd: acVise }, circonstances: ["sort"] })
     );
     detail.attack = { expression: attack.expression, total: attack.total, critical: attack.isCritical, critical_fail: attack.isCriticalFail, trace: attack.trace };
     detail.ac = acVise;
@@ -1347,7 +1347,12 @@ export async function castSoloSpell(
     facts.push(`${who} lance ${spell.label}${visee ? ` sur ${visee.label}` : ""}.`);
     const label = visee?.label ?? who;
     for (const e of cast.jeu?.effects ?? []) {
-      if (e.action === "raise_dead") facts.push(...(await releverSolo(supabase, { campaignId: params.campaignId, spellKey: spell.key, casterId: ctx.entityId, spellLabel: spell.label, targetId: cibleId, targetLabel: label, resolu: e })));
+      if (e.action === "raise_dead") {
+        const releve = await releverSolo(supabase, { campaignId: params.campaignId, spellKey: spell.key, casterId: ctx.entityId, spellLabel: spell.label, targetId: cibleId, targetLabel: label, resolu: e });
+        facts.push(...releve.facts);
+        // V4-390 : la scène n'a plus son corps à décrire ; la boucle l'écrit avec le reste du tour.
+        if (releve.ok) detail.releve = cibleId.replace(/^(?:entity|participant):/, "");
+      }
       if (e.action === "end_effect") {
         facts.push(
           ...(await finDEffetsSolo(supabase, { campaignId: params.campaignId, rulesetId: ctx.rulesetId, callerId: params.callerId, casterEntityId: ctx.entityId, spellLabel: spell.label, targetId: visee ? cibleId : null, targetLabel: label, text: params.text ?? "", resolu: e, rng: serverRng, ...(cast.spellRecall?.gratuit ? {} : emplacementGardePour(ctx, spell.key, slotLevel)) })),

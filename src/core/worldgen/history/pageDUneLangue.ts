@@ -23,6 +23,8 @@ export interface LangueDansUneVille {
   /** La première des foyers de cette ville. */
   premiere: boolean;
   roles: RoleDeLangue[];
+  /** V4-425 : la loi d'ici l'interdit, on ne la parle plus que chez soi. */
+  interdite?: true;
 }
 
 export interface PageDUneLangue {
@@ -43,7 +45,8 @@ export interface PageDUneLangue {
 export function langueDansLaVille(page: ParlersDeVille, cle: string): LangueDansUneVille | null {
   const rang = [page.people, ...(page.others ?? [])].findIndex((x) => x.key === cle);
   const roles = ROLES_DE_LANGUE.filter((r) => page[r]?.key === cle);
-  return rang < 0 && roles.length === 0 ? null : { part: rang < 0 ? null : (page.shares?.[rang] ?? null), premiere: rang === 0, roles };
+  const interdite = page.policy === "forbidden" && page.court !== undefined && page.court.key !== cle;
+  return rang < 0 && roles.length === 0 ? null : { part: rang < 0 ? null : (page.shares?.[rang] ?? null), premiere: rang === 0, roles, ...(interdite ? { interdite: true as const } : {}) };
 }
 
 export function pageDUneLangue(p: {
@@ -74,6 +77,9 @@ export function pageDUneLangue(p: {
   const vie = p.frise.flatMap((e): LigneDeVie[] => {
     const [, nee, cle] = /^history:language_born:(-?\d+):(.+)$/.exec(e.id) ?? [];
     if (cle === data.key) return [{ genre: "nait", annee: Number(nee) }];
+    const [, retour, ou, laquelle] = /^history:language_revived:(-?\d+):(.+):(langue:\d+|[^:]+)$/.exec(e.id) ?? [];
+    const chez = laquelle === data.key ? parSite.get(ou!) : undefined;
+    if (chez) return [{ genre: "revient", annee: Number(retour), ville: chez.nom }];
     const [, annee, site] = /^history:language_shift:(-?\d+):(.+)$/.exec(e.id) ?? [];
     const ville = site === undefined ? undefined : parSite.get(site);
     const lu = ville && lireLeChangementDeLangue(e.summary ?? "", langues);
