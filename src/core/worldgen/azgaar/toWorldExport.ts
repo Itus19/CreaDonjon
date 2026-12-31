@@ -1,11 +1,13 @@
 import type { WorldExport } from "../../schemas/worldExport";
-import { simulateHistoryParSiecles } from "../history/simulate";
+import { histoireDuMonde, type PresentDuMonde } from "../history/histoireDuMonde";
 import { aLaFin, type AvancementDuCalcul } from "../history/sim/pas";
 import { worldToExport } from "../toWorldExport";
 import { azgaarToAbstractWorld, zAzgaarExport } from "./import";
 import { avecLesEspeces } from "./peuples";
 import { avecLesReglages, type ReglagesDuMonde } from "../reglagesDuMonde";
 import type { EspeceDePeuple } from "../longevite";
+import type { AbstractWorld } from "../world";
+import type { Chronicle } from "../history/simulate";
 import { azgaarToMapGeometry } from "./geometry";
 import { WORLD_AGE_MAX, WORLD_AGE_MIN } from "./bornes";
 import { GREGORIAN_CALENDAR } from "../../calendar/defaultCalendar";
@@ -25,6 +27,8 @@ export interface AzgaarWorldSummary {
   startYear: number;
   /** V3.2-184 — la durée la plus courte qui couvre la plus vieille guerre de la carte. */
   minYears: number;
+  /** V4-266 — d'où vient le présent d'une carte générée, et au bout de combien d'essais ; absent pour une carte importée. */
+  present?: PresentDuMonde;
 }
 
 const DEFAULT_YEARS = WORLD_AGE_MIN;
@@ -50,7 +54,7 @@ export function historyYears(presentYear: number, anchorStartYears: readonly num
  * V3.2-184 : `years`, l'âge du monde choisi sur l'écran « Nouvelle partie ».
  */
 /** V4-41 : `especes`, l'espèce choisie pour chaque peuple (`c-1`…). */
-export type OptionsDeCarte = { years?: number; instantane?: boolean; especes?: Record<string, EspeceDePeuple>; /** V4-277 : ce que l'histoire simule. */ reglages?: ReglagesDuMonde };
+export type OptionsDeCarte = { years?: number; instantane?: boolean; especes?: Record<string, EspeceDePeuple>; /** V4-277 : ce que l'histoire simule. */ reglages?: ReglagesDuMonde; /** V4-266 : la carte vient de l'app, son présent peut sortir de l'histoire (ADR 0214). Jamais pour une carte importée. */ presentLibre?: boolean };
 export type ExportDeCarte = { data: WorldExport; summary: AzgaarWorldSummary; instantane?: SimSnapshot };
 
 export function azgaarFileToWorldExport(json: unknown, options: OptionsDeCarte = {}): ExportDeCarte {
@@ -61,18 +65,26 @@ export function azgaarFileToWorldExport(json: unknown, options: OptionsDeCarte =
 export function* azgaarFileToWorldExportParSiecles(json: unknown, options: OptionsDeCarte = {}): Generator<AvancementDuCalcul, ExportDeCarte> {
   const parsed = zAzgaarExport.safeParse(json);
   if (!parsed.success) throw new Error("Ce fichier n'est pas une carte Azgaar lisible : exportez-la au format JSON « Complet ».");
-  const world = avecLesReglages(avecLesEspeces(azgaarToAbstractWorld(parsed.data), options.especes), options.reglages);
-  const chronicle = yield* simulateHistoryParSiecles(world, { years: historyYears(world.presentYear, world.anchors.map((a) => a.startYear), options.years), instantane: options.instantane === true });
+  const lue = avecLesReglages(avecLesEspeces(azgaarToAbstractWorld(parsed.data), options.especes), options.reglages);
+  const carte: AbstractWorld = options.presentLibre === true ? { ...lue, presentLibre: true } : lue;
+  const { world, chronicle, present } = yield* histoireDuMonde(carte, { years: historyYears(carte.presentYear, carte.anchors.map((a) => a.startYear), options.years), instantane: options.instantane === true });
   const name = parsed.data.info.mapName?.trim() || "Monde Azgaar";
-  const data = worldToExport(world, { name, chronicle, geometry: azgaarToMapGeometry(json, world) });
+  const data = worldToExport(world, { name, chronicle, geometry: azgaarToMapGeometry(json, carte, villesPlacees(world, chronicle)) });
   // V3.2-184 : la carte connaît son année présente ; le monde la prend pour « aujourd'hui » (l'âge des personnages s'y calcule).
   // Le jour et le mois ne sont pas inventés ici : l'écran « Nouvelle partie » les règle ensuite selon le choix fait.
   const calendar: CalendarConfig = { ...GREGORIAN_CALENDAR, currentDate: { year: world.presentYear, month: null, day: null, precision: "year", end: null, label: null } };
   return {
     data: { ...data, world: { ...data.world, calendar } },
     ...(chronicle.instantane ? { instantane: chronicle.instantane } : {}),
-    summary: { name, sites: world.sites.length, notables: world.sites.filter((s) => s.notable).length, states: world.states.length, events: chronicle.events.length, presentYear: world.presentYear, startYear: chronicle.startYear, minYears: historyYears(world.presentYear, world.anchors.map((a) => a.startYear), 0) },
+    summary: { name, sites: world.sites.length, notables: world.sites.filter((s) => s.notable).length, states: world.states.length, events: chronicle.events.length, presentYear: world.presentYear, startYear: chronicle.startYear, minYears: historyYears(carte.presentYear, carte.anchors.map((a) => a.startYear), 0), ...(present ? { present } : {}) },
   };
+}
+
+/** Les villes que la carte montre : toutes, sauf, au présent libre, un site où l'histoire n'a jamais rien fondé. */
+function villesPlacees(world: AbstractWorld, chronicle: Chronicle): ReadonlyArray<{ id: string }> {
+  if (!world.presentLibre) return world.sites;
+  const vecues = new Set((chronicle.summary?.towns ?? []).map((t) => t[0]));
+  return world.sites.filter((s) => vecues.has(s.id));
 }
 
 /**

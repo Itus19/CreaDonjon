@@ -223,7 +223,12 @@ export interface TravailPolitique {
    */
   convergence: number;
   stricte: number;
+  /** V4-266 — le présent est libre : un État de la carte est mortel comme les autres. */
+  libre: boolean;
 }
+
+/** Un État de la carte doit vivre encore au présent, sauf si le présent est libre (V4-266). */
+export const peutDisparaitre = (state: WorldSimState, e: number, t: Pick<TravailPolitique, "libre">): boolean => t.libre || state.states[e]!.passe;
 
 export function travailPolitique(state: WorldSimState, monde: MondeSim): TravailPolitique {
   const S = state.states.length;
@@ -262,6 +267,7 @@ export function travailPolitique(state: WorldSimState, monde: MondeSim): Travail
     paires,
     convergence: Infinity,
     stricte: Infinity,
+    libre: false,
   };
 }
 

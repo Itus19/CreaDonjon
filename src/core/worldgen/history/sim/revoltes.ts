@@ -6,7 +6,7 @@ import { ajouterEtat, type WorldSimState } from "./etat";
 import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import type { HistoryEvent } from "../simulate";
-import { changerDeMaitre, naitre, nomDEtatDuPasse, type TravailPolitique } from "./politique";
+import { changerDeMaitre, naitre, nomDEtatDuPasse, type TravailPolitique, peutDisparaitre } from "./politique";
 import { ecartDesMoeurs, facteurDeRevolte, liberteDe } from "./moeurs";
 import { forceDe, tomber, type TravailGuerres } from "./guerres";
 import { effetDe } from "./reponses";
@@ -349,7 +349,7 @@ export function stepRevoltes(state: WorldSimState, year: number, graine: number,
     // 0. L'annexion d'un vieux vassal (jamais un État de la carte).
     const s = state.guerres.suzerain[e];
     if (
-      etat.passe &&
+      peutDisparaitre(state, e, tp) &&
       year < tp.convergence &&
       s >= 0 &&
       state.states[s].founded &&
@@ -363,7 +363,7 @@ export function stepRevoltes(state: WorldSimState, year: number, graine: number,
     }
 
     // 1. L'effondrement (jamais pour un État de la carte).
-    if (etat.passe && (pol.basDepuis[e] >= EFFONDREMENT_ANNEES || sansCapitale)) {
+    if (peutDisparaitre(state, e, tp) && (pol.basDepuis[e] >= EFFONDREMENT_ANNEES || sansCapitale)) {
       const cause = sansCapitale ? perteDeLaCapitale(state, c, monde) : (instabiliteDe(state, e, year) ?? { kind: "limite", because: [] });
       effondrer(state, e, year, cause, monde, tp, t, tr, emit);
       continue;

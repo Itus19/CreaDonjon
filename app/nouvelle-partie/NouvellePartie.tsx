@@ -17,8 +17,10 @@ import { chargerLesEspeces } from "@/lib/histoire/especes";
 import type { PeupleDeCarte } from "@/src/core/worldgen/azgaar/peuples";
 import type { EspeceDePeuple } from "@/src/core/worldgen/longevite";
 import MondeNeuf from "@/components/solo/nouvellePartie/MondeNeuf";
+import Choix from "@/components/solo/reglages/Choix";
 import ReglagesDuMonde from "@/components/solo/reglages/ReglagesDuMonde";
 import type { ReglagesDuMonde as Reglages } from "@/src/core/worldgen/reglagesDuMonde";
+import type { PresentDuMonde } from "@/src/core/worldgen/history/histoireDuMonde";
 import { memesReglages, type ReglagesDeCarte } from "@/lib/monde/reglagesDeCarte";
 import { useCarteNeuve } from "@/lib/monde/useCarteNeuve";
 import SectionTemps from "@/components/solo/nouvellePartie/SectionTemps";
@@ -35,6 +37,10 @@ function estUneCarteAzgaar(json: unknown): boolean {
   const pack = json.pack;
   return typeof pack === "object" && pack !== null && "burgs" in pack;
 }
+
+/** V4-266 — d'où vient le présent d'un monde neuf : de son histoire, ou de la carte générée. */
+const PRESENTS = ["histoire", "carte"] as const;
+type PresentVoulu = (typeof PRESENTS)[number];
 
 /**
  * V3.2-91 — L'écran « Nouvelle partie ». Un seul écran, en sections
@@ -81,6 +87,10 @@ export default function NouvellePartie({
   const [reglagesDeCarte, setReglagesDeCarte] = useState<ReglagesDeCarte>({});
   // V4-277 : ce que l'histoire de la carte simule.
   const [reglagesDuMonde, setReglagesDuMonde] = useState<Reglages>({});
+  // V4-266 : le présent d'un monde neuf sort de l'histoire, sauf si la personne préfère celui de la carte. Fixé à la création.
+  const [presentDuMonde, setPresentDuMonde] = useState<PresentVoulu>("histoire");
+  /** Le monde est créé, mais son présent n'est pas celui du premier essai : on le dit avant d'y entrer. */
+  const [cree, setCree] = useState<{ slug: string; present: PresentDuMonde } | null>(null);
   const [nomPropose, setNomPropose] = useState(nom);
 
   const valeurs: ValeursReglagesPartie = {
@@ -162,7 +172,7 @@ export default function NouvellePartie({
   }
 
   async function lancer() {
-    if (!pret || occupe) return;
+    if (!pret || occupe || cree) return;
     setOccupe(true);
     setErreur(null);
     try {
@@ -171,10 +181,10 @@ export default function NouvellePartie({
         // V4-41 : les peuples d'une carte importée suivent le choix de l'écran ; ceux d'un monde neuf, leur nom, comme un import qu'on ne retouche pas.
         const importee = source === "carte" ? carte : null;
         const especes = especesChoisies(importee ? especesDesPeuples : choixDOffice(peuplesDeLaCarte(carteDuMonde.json)), importee ? importee.especes : await chargerLesEspeces());
-        const calcule = await histoire.lancer({ json: carteDuMonde.json, years: ageMonde, ...(especes ? { especes } : {}), reglages: reglagesDuMonde });
+        const calcule = await histoire.lancer({ json: carteDuMonde.json, years: ageMonde, ...(especes ? { especes } : {}), reglages: reglagesDuMonde, ...(source === "neuf" && presentDuMonde === "histoire" ? { presentLibre: true } : {}) });
         // Annulé : rien n'est écrit, l'écran reste tel quel.
         if (!calcule) return;
-        const { data } = calcule;
+        const { data, summary } = calcule;
         // La carte passe par la route d'import (trop lourde pour une action serveur), puis le calendrier et les réglages par leurs routes.
         const res = await fetch("/api/worlds/import", {
           method: "POST",
@@ -193,6 +203,10 @@ export default function NouvellePartie({
         if (Object.keys(patch).length > 0) {
           const r = await fetch(`/api/campaigns/${corps.campaign.id}/table-settings`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
           if (!r.ok) console.error("Réglages de la nouvelle partie non écrits", r.status);
+        }
+        if (summary.present && summary.present.essais > 1) {
+          setCree({ slug: corps.world.slug, present: summary.present });
+          return;
         }
         router.push(`/m/${corps.world.slug}/joueur`);
         return;
@@ -334,6 +348,19 @@ export default function NouvellePartie({
             />
             {(source === "neuf" || source === "carte") && (
               <Section titre={t("histoire.titre")} aide={t("histoire.aideDepart")}>
+                {source === "neuf" && (
+                  <Choix
+                    libelle={t("histoire.present.titre")}
+                    options={PRESENTS.map((x) => ({ valeur: x, texte: t(`histoire.present.${x}`) }))}
+                    actuelle={presentDuMonde}
+                    aide={t(`histoire.present.${presentDuMonde}Aide`)}
+                    occupe={occupe}
+                    onChange={(x) => {
+                      histoire.annuler();
+                      setPresentDuMonde(x);
+                    }}
+                  />
+                )}
                 <ReglagesDuMonde
                   valeurs={reglagesDuMonde}
                   occupe={occupe}
@@ -353,15 +380,24 @@ export default function NouvellePartie({
           {erreur}
         </p>
       )}
-      <button
-        type="button"
-        disabled={!pret}
-        aria-disabled={occupe}
-        onClick={() => void lancer()}
-        className="w-fit rounded-full bg-accent px-6 py-3 text-base font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50"
-      >
-        {occupe ? t("nouvelle.lancement") : t("nouvelle.lancer")}
-      </button>
+      {cree ? (
+        <div role="status" className="flex flex-col items-start gap-3 rounded-md border border-edge bg-panel px-4 py-3 text-sm text-ink">
+          <p>{cree.present.source === "carte" ? t("histoire.present.repli", { essais: cree.present.essais }) : t("histoire.present.rejoue", { essais: cree.present.essais })}</p>
+          <button type="button" onClick={() => router.push(`/m/${cree.slug}/joueur`)} className="w-fit rounded-full bg-accent px-6 py-3 text-base font-semibold text-accent-ink transition-colors hover:bg-accent-hover">
+            {t("histoire.present.entrer")}
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          disabled={!pret}
+          aria-disabled={occupe}
+          onClick={() => void lancer()}
+          className="w-fit rounded-full bg-accent px-6 py-3 text-base font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50"
+        >
+          {occupe ? t("nouvelle.lancement") : t("nouvelle.lancer")}
+        </button>
+      )}
       {histoire.enCours && <FriseDuCalcul avancements={histoire.avancements} onAnnuler={histoire.annuler} />}
     </div>
   );
