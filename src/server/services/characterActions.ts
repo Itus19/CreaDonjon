@@ -388,7 +388,7 @@ export async function resolveCharacterActionContext(
     const label = itemLabel(item, ruleNameByKey);
     const source = `item:${item.id}`;
     const assemble = objetAssemble(item, { source, label, arme: ref?.kind === "rule" ? (weaponByKey[ref.key] ?? null) : null, armure: armor !== null });
-    const lien = charges?.requiresAttunement === true || magie?.requiresAttunement === true;
+    const lien = charges?.requiresAttunement === true || magie?.requiresAttunement === true || assemble?.equipement.requiresAttunement === true;
     return {
       key: item.id,
       label,
@@ -408,6 +408,8 @@ export async function resolveCharacterActionContext(
       ...(armor?.strengthMinimum !== undefined ? { strengthMinimum: armor.strengthMinimum } : {}),
       ...(armor?.stealthDisadvantage ? { stealthDisadvantage: true } : {}),
       ...(charges && charges.resources.length > 0 ? { resources: charges.resources.map((r) => ({ ...r, key: cleChargesObjet(item.id, r.key) })) } : {}),
+      // V4-402 : les sorts enclos et les déclencheurs de ses propriétés.
+      ...(assemble?.equipement ?? {}),
       ...(lien ? { requiresAttunement: true, attuned: item.attuned ?? false } : {}),
       // V4-197 (Carte stellaire) : un objet fabriqué tenu en main garde les sorts qu'il accorde.
       ...fabriqueTenu(item),

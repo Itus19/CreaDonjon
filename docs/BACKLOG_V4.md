@@ -439,7 +439,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-390](backlog-v4/15-la-plume-du-moteur/390-la-violence-dite-sans-fard.md) | ☑ | Opus | sans | La violence dite sans fard : où le coup porte, ce qu'il laisse, les morts que l'on trouve | — |
 | [V4-400](backlog-v4/17-le-butin-assemble/400-concevoir-le-butin-assemble.md) | ☑ | Fable | sans | Concevoir le butin assemblé : base, matière, facture, propriétés, provenance | — |
 | [V4-401](backlog-v4/17-le-butin-assemble/401-la-recette-sur-la-ligne-du-sac.md) | ☑ | Opus | sans | Un objet a une matière et une facture, et ça se sent en jeu | — |
-| [V4-402](backlog-v4/17-le-butin-assemble/402-le-fonds-de-proprietes-et-la-rarete.md) | ☐ | Opus | sans | Un objet porte des propriétés tirées d'un fonds, et sa rareté s'en déduit | — |
+| [V4-402](backlog-v4/17-le-butin-assemble/402-le-fonds-de-proprietes-et-la-rarete.md) | ☑ | Opus | sans | Un objet porte des propriétés tirées d'un fonds, et sa rareté s'en déduit | — |
 | [V4-403](backlog-v4/17-le-butin-assemble/403-la-provenance.md) | ☐ | Opus | sans | Un objet vient de quelque part : un peuple, une ville, une époque | — |
 | [V4-404](backlog-v4/17-le-butin-assemble/404-les-sources-de-butin-et-le-tirage.md) | ☐ | Opus | sans | Ce que portent les gens et ce que gardent les lieux est tiré pièce par pièce | — |
 | [V4-405](backlog-v4/17-le-butin-assemble/405-le-nom-de-l-objet.md) | ☐ | Opus | sans | Un objet se nomme tout seul, et s'accorde | — |

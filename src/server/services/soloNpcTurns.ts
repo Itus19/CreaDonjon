@@ -263,7 +263,8 @@ import { concentrationDeLaLigne, jetsDeConcentration } from "@/src/server/servic
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { dansePnjFinissant } from "@/src/server/services/deplacementExaltantSolo";
 import { vitesseDeDeplacement } from "@/src/core/rules/vitessesCreature";
-import { allongeDesArmesTenues, armesEnMain, ASSOMMER, MARQUE_ASSOMME } from "@/src/core/rules/armesEtArmures";
+import { allongeDesArmesTenues, ASSOMMER, MARQUE_ASSOMME } from "@/src/core/rules/armesEtArmures";
+import { armesEnMain } from "@/src/core/butin/objetAssemble";
 import { profilsDesCompagnonsAFiche } from "@/src/server/services/compagnonsAFiche";
 import { attaqueDeLArme, cleDEmplacement, garderPourSoigner, meilleureVisee, reserveDeSoin, type ActivationDeSoin } from "@/src/core/rules/compagnonAFiche";
 import { activateFeature } from "@/src/server/services/featureActivation";

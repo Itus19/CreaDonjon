@@ -85,6 +85,8 @@ Un fonds fermé, `data/butin/proprietes.json`, validé par Zod. Par propriété 
 
 Poids du premier jet : +1/+2/+3 à l'attaque et aux dégâts ou à la CA : 3/6/10 ; +1d4/+1d6/+2d6 d'un élément par coup : 2/3/6 ; résistance : 6 ; +1/+2 à une compétence : 1/3 ; avantage sur une compétence : 3 ; voir dans le noir / l'invisible : 2/6 ; +3 m / marcher sur l'eau / voler : 2/3/8 ; état sur un coup, léger/lourd : 3/7 ; technique de compétence (ou aptitude) prêtée ou changée : 6. Usage unique : la moitié du coût du sort ; à charges : le coût du sort +1 (jusqu'à 3 charges) ou +2 (jusqu'à 7).
 
+Codé par V4-402 (`data/butin/proprietes.json`), poids réglés par le banc : l'armure +1/+2/+3 pèse 6/10/15 (le SRD la dit rare, très rare, légendaire), la Résistance de 5 à 7 selon le type, un sort enclos 2/3/5/6/7 du niveau 1 au niveau 5, plus 1 (jusqu'à trois charges), 2 (sept) ou 3 (à volonté). Les défauts « vouée », « liée à une terre » et « capricieuse » attendent une brique ; d'autres, jouables, les remplacent.
+
 Les **défauts** (`flaws`) sont au même fonds, avec un poids négatif : voyante, bruyante, vouée, assoiffée (1) ; liée à une terre, capricieuse, vorace, jalouse (la malédiction de V4-95), lourde à l'âme (2).
 
 Le même fonds sert aux traits d'élite des monstres du générateur de créatures (hors de ce thème) : on ne l'écrit qu'une fois.

@@ -3,6 +3,7 @@ import { marquerLaProvenance } from "@/src/core/rules/voyageLointain";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { applyCurrencyDelta, isStandardCoin, type CurrencyDelta, type CurrencySystem } from "@/src/core/rules/currency";
+import { liensDe } from "@/src/core/butin/rarete";
 import { zInventoryBlockData, type InventoryBlockData, type InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { settleTrade, type Trade, type TradeMissing } from "@/src/core/rules/trade";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
@@ -189,11 +190,13 @@ export async function setItemEquipped(
   if (refus) return { error: "cursed", message: refus };
   // V4-125 : trois objets harmonisés au plus (règles 2024), quatre avec Utilisation d'objets magiques (Voleur 13).
   // La fiche n'est lue que pour une harmonisation de plus.
-  const dejaHarmonises = current.data.items.filter((item) => item.attuned && item.id !== params.itemId).length;
-  if (params.attuned === true && dejaHarmonises >= 3) {
+  // V4-402 : un objet lourd à l'âme en compte deux.
+  const liens = (item: InventoryItem) => (item.made ? Math.max(1, liensDe(item.made)) : 1);
+  const dejaHarmonises = current.data.items.filter((item) => item.attuned && item.id !== params.itemId).reduce((n, item) => n + liens(item), 0);
+  if (params.attuned === true && dejaHarmonises + liens(ligne) > 3) {
     const ctx = await resolveCharacterActionContext(supabase, params.entityId, null, "fr");
     const limite = ctx?.sheet.attunementSlots ?? 3;
-    if (dejaHarmonises >= limite) return { error: "attunement_full", limit: limite };
+    if (dejaHarmonises + liens(ligne) > limite) return { error: "attunement_full", limit: limite };
   }
   // AG-19 : l'harmonisation se coche au même endroit que l'équipement.
   const changement = { ...(params.equipped !== undefined ? { equipped: params.equipped } : {}), ...(params.attuned !== undefined ? { attuned: params.attuned } : {}) };

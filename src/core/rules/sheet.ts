@@ -15,6 +15,7 @@
 
 import { BOTTES_EN_PLUS, cibleDeBotteEnPlus, type BotteEnPlus } from "./botteEnPlus";
 import { abriDesModificateurs, cibleDAbriIgnore, CIBLE_ABRI, GENRES_D_ABRI_IGNORE, nomDeLAbri, type AbriIgnore } from "./abri";
+export { resolveDeclaredModifiers } from "./modificateursDeclares";
 import { capacitesDesModificateurs, type WorldCapabilities } from "./capacitesDeMonde";
 import type { SoinsDeLaFiche } from "./clerc";
 import { wieldingAllows, type Aura, type EquipmentCondition, type ModifierCondition, type Patch } from "../schemas/rule-blocks/primitives";
@@ -32,6 +33,7 @@ import { computeSpellSlots } from "./spellSlots";
 import type { Rng } from "../dice/rng";
 import type { ActivationBlockData, RuleResource } from "../schemas/rule-blocks/playable";
 import type { RollOption } from "../schemas/rule-blocks/rollOptions";
+import type { Trigger } from "./triggers";
 import type { ArmeDAptitude, ForcedSaveFailuresBlockData } from "../schemas/rule-blocks/blocks";
 import { evaluate } from "../formula/evaluate";
 import type { FormulaNode } from "../formula/ast";
@@ -164,28 +166,6 @@ export function layerForFeatureSource(source: string): Layer {
   return source.startsWith("class:") ? 3 : 5;
 }
 
-/** Attache source/etiquette/couche a des modificateurs declares (bloc `modifiers` d'une fiche de regle) pour produire de vrais `Modifier[]` consommables par `characterSheet()`. */
-export function resolveDeclaredModifiers(
-  declared: readonly DeclaredModifier[],
-  source: string,
-  label: string,
-  layer: Layer
-): Modifier[] {
-  return declared.map((d) => ({
-    target: d.target,
-    op: d.op,
-    ...(typeof d.value === "number" ? { value: d.value } : d.value !== undefined ? { formula: d.value } : {}),
-    source,
-    label,
-    layer,
-    ...(d.per_level ? { perLevel: true } : {}),
-    ...(d.when ? { when: d.when } : {}),
-    ...(d.cap !== undefined ? { cap: d.cap } : {}),
-    ...(d.if ? { if: d.if } : {}),
-    ...(d.damage_type ? { damageType: d.damage_type } : {}),
-  }));
-}
-
 /** Un sort qu'une aptitude accorde (V3.1-116 : option de lignage, sort choisi d'un don). */
 export interface FeatureSpell {
   key: string;
@@ -202,6 +182,8 @@ export interface FeatureSpell {
   whileHolding?: string;
   /** V4-197 (Orateur animal) : seulement comme rituel. */
   ritualOnly?: true;
+  /** V4-402 (sort enclos) : sans caractéristique choisie, il se lance avec celle des sorts du personnage, sinon sa meilleure caractéristique mentale. */
+  mentalAbility?: true;
 }
 
 export interface ResolvedFeature {
@@ -416,6 +398,8 @@ export interface EquippedItem {
   attuned?: boolean;
   /** AG-19 (ADR 0107) : sorts accordés par l'objet (bloc « Objet équipable » d'un artéfact), comptés équipé, et lié s'il demande un lien. */
   spells?: FeatureSpell[];
+  /** V4-402 : les déclencheurs d'un objet assemblé (abattre un ennemi, le début du tour), comptés équipé, et lié s'il demande un lien. */
+  triggers?: Trigger[];
   /** V3.1-155 : la catégorie d'armure de l'objet (`Shield` pour un bouclier) — la CA sans armure en dépend. */
   armorCategory?: "Light" | "Medium" | "Heavy" | "Shield";
   /** V5-21 : la clé de règle de l'arme, pour lire la compétence de l'arme en main. */
@@ -526,6 +510,8 @@ export interface DerivedSheet {
   };
   /** V3.1-116 : sorts accordés par les aptitudes, au niveau atteint. */
   grantedSpells: GrantedSpell[];
+  /** V4-402 : les déclencheurs que portent les objets actifs. */
+  itemTriggers?: Trigger[];
   /** V4-197 (Carte stellaire) : les sorts accordés tant qu'un objet est tenu, retenus faute de l'avoir en main. Absent : aucun. */
   sortsATenir?: { key: string; featureKey: string; label: string }[];
   /** V3.1-129 : ressources déclarées par les règles du personnage. Seuls les usages consommés vivent dans l'état de jeu. */
@@ -1711,6 +1697,8 @@ export function characterSheet(
       .filter((s) => sortRetenu(s) && s.atLevel <= niveauPourLeSort(f, s))
       .map((s) => ({ key: s.key, featureKey: f.key, label: f.label })),
   );
+  const mentale = spellcasting?.ability ?? (["int", "wis", "cha"] as const).reduce((a, b) => (abilities[b].mod > abilities[a].mod ? b : a));
+  const caracteristiqueDuSort = (s: FeatureSpell): Ability | undefined => s.ability ?? (s.mentalAbility ? mentale : undefined);
   const grantedSpells: GrantedSpell[] = sourcesDeSorts.flatMap((f) =>
     (f.spells ?? [])
       .map((s) => ({ s, niveau: niveauPourLeSort(f, s) }))
@@ -1726,18 +1714,18 @@ export function characterSheet(
         ...(s.ritualOnly ? { ritualOnly: true as const } : {}),
         // V4-167 (Ressourcement) : le lancer gratuit peut venir plus tard que le sort.
         ...(s.freeCast && (s.freeCast.from_level ?? 1) <= niveau ? lancerGratuitResolu(s.freeCast, s.classKey ? progressionAt(ruleset.classes[s.classKey]?.progression, niveau) : {}, Object.fromEntries(ABILITIES.map((a) => [a, abilities[a].mod]))) : {}),
-        ...(s.ability
-          ? { ability: s.ability, ...spellNumbers(abilities[s.ability].mod, proficiencyBonus) }
-          : {}),
+        ...((carac) => (carac ? { ability: carac, ...spellNumbers(abilities[carac].mod, proficiencyBonus) } : {}))(caracteristiqueDuSort(s)),
       }))
   );
+  // V4-402 : les déclencheurs des objets actifs, que le serveur fait partir avec ceux des aptitudes.
+  const itemTriggers = equipment.filter(objetActif).flatMap((e) => e.triggers ?? []);
 
   const resources = computeResources({ build, ruleset, features, equipment, abilities, proficiencyBonus, totalLevel, spellSaveDc: spellcasting?.saveDc, warnings });
 
   return {
     ...(pratique ? { competences: fichesDesCompetences(ruleset.competences!, pratique) } : {}),
     ...(effetsArmureForce?.sansFormation && armureEquipee ? { armureSansFormation: { label: armureEquipee.label } } : {}),
-    abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, ...(sortsATenir.length > 0 ? { sortsATenir } : {}), resources, warnings, encumbrance,
+    abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, ...(itemTriggers.length > 0 ? { itemTriggers } : {}), ...(sortsATenir.length > 0 ? { sortsATenir } : {}), resources, warnings, encumbrance,
     senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(attaquesParCompetence.length > 0 ? { attaquesParCompetence } : {}), ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, retaliation, light, untargetable, immuneSpells,
     evasion, evasionAbilities, columns: colonnesAtteintes(build, ruleset), initiativeSwap, halfDamageOnSpellMiss, ...(tripSecondTarget ? { tripSecondTarget: true as const } : {}), ...(ignoredCover.length > 0 ? { ignoredCover } : {}),
     ...(opportuniteVitesseZero || opportuniteDemiDeplacement ? { opportunityHit: { speedZero: opportuniteVitesseZero, moveHalf: opportuniteDemiDeplacement } } : {}),
