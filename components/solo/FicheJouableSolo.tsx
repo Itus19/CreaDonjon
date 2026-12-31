@@ -47,7 +47,7 @@ import { proposerUnePhrase } from "./phraseProposee";
 import FicheJouableSac, { type LumieresDuSac } from "./FicheJouableSac";
 import BandeFiche from "./BandeFiche";
 import { useSoloContexte } from "./SoloContexte";
-import { ficheAAfficher, jaugesBande } from "@/lib/ui/solo";
+import { ficheAAfficher, ficheDuJeu, jaugesBande } from "@/lib/ui/solo";
 import { relireAuRetour } from "@/lib/ui/relireAuRetour";
 import type { CommandesFiche } from "@/lib/ui/commandesFiche";
 import type { JaugesBande } from "@/lib/ui/solo";
@@ -373,7 +373,7 @@ export default function FicheJouableSolo({
   const sansDescription = Array.isArray(blocks) && !blocks.some((b) => b.blockType === "text" && zTextBlockData.safeParse(b.data).data?.segments.some((seg) => segmentPlainText(seg) !== ""));
 
   const {
-    sheet,
+    sheet: calculee,
     rulesetPret,
     rulesetEchec,
     traits,
@@ -400,6 +400,7 @@ export default function FicheJouableSolo({
     equipment,
     cost,
   } = useCharacterSheetContext(worldSlug, character, inventory, spellcasting);
+  const sheet = ficheDuJeu(calculee, remote?.sheet);
 
   // V4-166 : les jets ciblés de la table (appelés toujours, règle des hooks ; utilisés seulement avec `jetsALaTable`).
   // V4-211 : ce que ses règles proposent de cocher à ses jets.

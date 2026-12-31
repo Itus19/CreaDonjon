@@ -42,6 +42,7 @@ import { useDiceRoll } from "@/components/shell/DiceRollPanel";
 import { chargerFicheCalculee, type SheetApiResponse } from "./ficheCalculee";
 import { ABILITY_LABELS, PASSIVES_COURTS, SORTED_SKILLS } from "./sheetLabels";
 import TuileCaracteristique from "./TuileCaracteristique";
+import { ficheDuJeu } from "@/lib/ui/solo";
 import { commandesDeLaFiche, TOUTES_LES_COMMANDES, type CommandesFiche } from "@/lib/ui/commandesFiche";
 import { useJetsDeLaFiche } from "./useJetsDeLaFiche";
 import { suiteApresSort } from "@/lib/ui/apresSort";
@@ -194,7 +195,7 @@ export default function PlayableCharacterSheet({
     fichesAuJet,
     choixDesFiches,
     isMonk,
-    sheet,
+    sheet: calculee,
     traits,
     traitChips,
     traitSourceLabel,
@@ -212,6 +213,7 @@ export default function PlayableCharacterSheet({
     equippedItems,
     objetsMagiques,
   } = useCharacterSheetContext(worldSlug, character, inventory, spellcasting, effetsPortes);
+  const sheet = ficheDuJeu(calculee, remote?.sheet);
   const t = useTranslations("creation");
   const aRappeler = rulesetPret ? choixOuverts(remainingChoices, openChoices, character.choices) : [];
 
