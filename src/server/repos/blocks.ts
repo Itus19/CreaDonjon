@@ -445,7 +445,7 @@ export async function getFaithsForWorld(supabase: TypedClient, worldId: string):
 /**
  * V4-384 — de quoi déduire les doctrines d'un monde dont le présent n'en garde
  * pas (histoire d'avant ce ticket) : ses religions, ses langues et les mœurs de
- * ses villes. Une ou deux lectures, 150 ko environ pour Anteau : à la création
+ * ses villes. Une ou deux lectures, 75 ko environ pour Anteau : à la création
  * d'un personnage seulement, jamais dans un tour de jeu. `null` sans carte lisible (RLS).
  */
 export async function getOldFaithSourcesForWorld(supabase: TypedClient, worldId: string): Promise<{ seed: Json; religions: Json; tongues: Json; present: Record<string, Json | null> } | null> {
