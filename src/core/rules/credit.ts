@@ -4,6 +4,7 @@ import type { Aisance, Condition } from "../worldgen/condition";
 import { duAuTerme, quiNeRendPas, statutDeLUsure, tauxDuPret, TERMES, type Creancier, type EtapeDuDefaut, type Surete, type Terme, type Usure } from "../worldgen/credit";
 import { valeurDe } from "../worldgen/valeurs";
 import { PRETS_MAX, type Credit, type Pret } from "./creditEtat";
+import { resaleCp } from "./priceList";
 import { SERVICES_SRD } from "./servicesSrd";
 import type { SceneTabLine } from "./scene";
 
@@ -143,6 +144,23 @@ export function cePeutRendre(resteCp: number, d: Debiteur, paroleHaute: boolean)
   if (d.aisance === "destitute") return 0;
   if (d.aisance === "poor") return paroleHaute ? resteCp : d.travail === "none" ? 0 : Math.floor(resteCp / 2);
   return resteCp;
+}
+
+/** Ce que la saisie ouvre à qui juge, aujourd'hui : un prêt sur parole, connu, échu, dans la ville où il est ; le reste ne se saisit pas. */
+export const saisieDuJour = (c: Credit, p: { jour: number; cityId: string | null }): number => c.prets.reduce((s, x) => (x.du && x.surete === "word" && !x.cache && x.cityId === p.cityId && p.jour >= x.terme ? s + x.resteCp : s), 0);
+
+/** Les bêtes qu'on lui prend quand sa bourse ne suffit pas (§5.9), la moins chère qui couvre d'abord, sinon la plus chère ; vendues, elles valent la moitié. */
+export function betesASaisir(betes: readonly { id: string; nom: string; qty: number; prixCp: number }[], manqueCp: number): { id: string; nom: string; cp: number }[] {
+  const libres = betes.flatMap((b) => Array.from({ length: Math.floor(b.qty) }, () => ({ id: b.id, nom: b.nom, cp: resaleCp(b.prixCp) }))).filter((b) => b.cp > 0).sort((a, b) => a.cp - b.cp);
+  const prises: { id: string; nom: string; cp: number }[] = [];
+  let manque = manqueCp;
+  while (manque > 0 && libres.length > 0) {
+    const i = libres.findIndex((b) => b.cp >= manque);
+    const [b] = libres.splice(i === -1 ? libres.length - 1 : i, 1);
+    prises.push(b!);
+    manque -= b!.cp;
+  }
+  return prises;
 }
 
 export function passerLesEcheances(

@@ -6,7 +6,7 @@ import { dettesDeCorpsAdmises, quiNeRendPas, statutDeLUsure, tauxDuPret } from "
 import { FORMES_DE_SERVITUDE } from "../worldgen/servitude";
 import { MORES_AXES } from "../worldgen/moeurs";
 import { NOUVELLES_VALEURS, type Valeur } from "../worldgen/valeurs";
-import { cePeutRendre, creancierNomme, emprunter, enCachette, nouveauCredit, offresDePret, paroleDeCredit, passerLesEcheances, PLAFOND_CP, preter, pretDeLArdoise, rembourser, sommeDite, termeDit, type Demande } from "./credit";
+import { betesASaisir, cePeutRendre, creancierNomme, emprunter, enCachette, nouveauCredit, offresDePret, paroleDeCredit, passerLesEcheances, PLAFOND_CP, preter, pretDeLArdoise, rembourser, saisieDuJour, sommeDite, termeDit, type Demande } from "./credit";
 import { zCredit, type Credit, type Pret } from "./creditEtat";
 
 const dixiemes = (cles: readonly Valeur[], v: Partial<Record<Valeur, number>>) => cles.map((k) => Math.round((v[k] ?? 0) * 10));
@@ -99,6 +99,17 @@ describe("qui ne rend pas : le même ordre pour tout le monde", () => {
     const apres = minuit(avant.credit);
     expect(apres.suites).toMatchObject([{ quoi: "defaut", etape: { quoi: "pledge_lost" } }]);
     expect(apres.credit).toMatchObject({ prets: [], marques: [] });
+  });
+
+  it("quand la bourse ne suffit pas, on prend ses bêtes : celle qui couvre, sinon la plus chère d'abord", () => {
+    const betes = [{ id: "m", nom: "Mule", qty: 2, prixCp: 800 }, { id: "c", nom: "Cheval", qty: 1, prixCp: 7_500 }];
+    expect(betesASaisir(betes, 300).map((b) => b.nom)).toEqual(["Mule"]);
+    expect(betesASaisir(betes, 600)).toEqual([{ id: "c", nom: "Cheval", cp: 3_750 }]);
+    expect(betesASaisir(betes, 4_000).map((b) => b.nom)).toEqual(["Cheval", "Mule"]);
+    expect(betesASaisir(betes, 0)).toEqual([]);
+    const c = avec(doit({ montantCp: 1_000 }, OUVERTE, { ...QUI, parente: true }), doit({ gage: ANNEAU }));
+    expect(saisieDuJour(c, { jour: 190, cityId: "cite" })).toBe(1_000);
+    expect(saisieDuJour(c, { jour: 190, cityId: "ailleurs" })).toBe(0);
   });
 
   it("la caution paie, et il lui doit la somme sans intérêt", () => {

@@ -59,6 +59,7 @@ export const CREDIT_FR = {
   deja: (nom: string) => `${nom} doit déjà quelque chose au personnage.`,
   cautionRefuse: (nom: string) => `${nom} ne connaît pas assez le personnage pour répondre de lui.`,
   rembourse: (p: Pret, cp: number, fini: boolean) => (fini ? `Le personnage rend ${formatCpFr(cp)} : il ne doit plus rien sur ce prêt${p.gage ? `, et reprend son gage, ${p.gage.nom}` : ""}.` : `Le personnage rend ${formatCpFr(cp)} : il doit encore ${formatCpFr(p.resteCp - cp)}.`),
+  betes: (prises: readonly { nom: string; cp: number }[]) => `La bourse du personnage ne suffit pas à payer sa dette : on lui prend et on vend, pour ${formatCpFr(prises.reduce((s, b) => s + b.cp, 0))} : ${prises.map((b) => b.nom).join(", ")}.`,
   rienARendre: "Le personnage ne doit rien à personne d'ici.",
   bourseVide: "Le personnage n'a rien à rendre pour l'instant.",
 } as const;

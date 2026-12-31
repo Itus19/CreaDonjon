@@ -2,13 +2,15 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { npcNomme } from "@/src/core/ai/npcAddressed";
 import { itemCostPrice, priceCp } from "@/src/core/rules/priceList";
+import { BETES_DE_SOMME } from "@/src/core/economie/negoce";
 import { gageDuJour, villeDesServices } from "@/src/core/economie/services";
-import { aInteret, creancierNomme, emprunter, enCachette, nouveauCredit, offresDePret, paroleDeCredit, passerLesEcheances, preter, rembourser, sommeDite, termeDit, type Debiteur, type Demande } from "@/src/core/rules/credit";
+import { aInteret, betesASaisir, creancierNomme, emprunter, enCachette, nouveauCredit, offresDePret, paroleDeCredit, passerLesEcheances, preter, rembourser, saisieDuJour, sommeDite, termeDit, type Debiteur, type Demande } from "@/src/core/rules/credit";
 import type { Credit } from "@/src/core/rules/creditEtat";
 import { SEUIL_D_AMITIE } from "@/src/core/rules/releve";
 import type { SceneState } from "@/src/core/rules/scene";
 import { amitieDansLaScene, villeDeLaScene } from "@/src/core/rules/sceneLife";
 import { presentsIci } from "@/src/core/rules/scenePresence";
+import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { conditionDe, graineDeLaCondition } from "@/src/core/worldgen/condition";
 import { dettesDeCorpsAdmises, statutDeLUsure } from "@/src/core/worldgen/credit";
@@ -71,12 +73,25 @@ async function lesDebiteurs(supabase: TypedClient, ville: SettlementBlockData, i
   );
 }
 
+/** Ce qu'une ligne du sac vaut neuve ; `null` : sans prix connu. */
+function prixNeuf(sac: Sac, ligne: InventoryItem): { key: string; cp: number } | null {
+  const ref = (ligne as { ref?: { kind: string; key?: string } }).ref;
+  const cout = ref?.kind === "rule" && ref.key ? sac.costByKey[ref.key] : null;
+  const prix = cout ? itemCostPrice({ value: cout.quantity, unit: cout.unit }) : null;
+  return prix ? { key: ref!.key!, cp: priceCp(prix) } : null;
+}
+const sesBetes = (sac: Sac) =>
+  (sac.inventoryData?.items ?? []).flatMap((i) => {
+    const prix = prixNeuf(sac, i);
+    return prix && BETES_DE_SOMME[prix.key] !== undefined ? [{ id: i.id, nom: itemLabel(i, sac.ruleNameByKey), qty: i.qty, prixCp: prix.cp }] : [];
+  });
+
 /**
  * Chaque minuit passé : les échéances. Coût (docs/QUOTAS.md) : rien les tours
  * sans minuit, ni pour qui n'a pas de prêt ; sinon la bourse, et le jour d'un
  * terme, une révision du sac ou un souvenir.
  */
-export async function vivreSesPrets(supabase: TypedClient, p: Omit<QuiJoue, "pcName"> & { pcName: string; scene: SceneState }): Promise<Suite> {
+export async function vivreSesPrets(supabase: TypedClient, p: QuiJoue & { scene: SceneState; fiche: Sac }): Promise<Suite> {
   const { scene, pcEntityId: pc } = p;
   const jour = scene.time.day;
   const avant = scene.credits?.[pc];
@@ -84,17 +99,30 @@ export async function vivreSesPrets(supabase: TypedClient, p: Omit<QuiJoue, "pcN
   const ici = pageDIci(scene);
   const doivent = ici ? avant.prets.flatMap((x) => (!x.du && x.avec?.id && x.cityId === ici.cityId && jour >= x.terme ? [x.avec.id] : [])) : [];
   const echu = avant.prets.some((x) => x.du && jour >= x.terme);
+  const bourse = echu ? await lireLaBourse(supabase, p) : 0;
+  // §5.9 : la bourse ne suffit pas, on prend les bêtes ; ce qu'on en tire au-delà de la dette lui reste.
+  const saisies = echu && ici ? betesASaisir(sesBetes(p.fiche), saisieDuJour(avant, { jour, cityId: ici.cityId }) - bourse) : [];
+  const tireCp = saisies.reduce((s, b) => s + b.cp, 0);
   const r = passerLesEcheances(avant, {
     jour,
     cityId: ici?.cityId ?? null,
-    bourseCp: echu ? await lireLaBourse(supabase, p) : 0,
+    bourseCp: bourse + tireCp,
     servitude: ici !== null && dettesDeCorpsAdmises(ici.ville),
     paroleHaute: (valeurDe(ici?.ville.history_present, "oath") ?? 0) >= PAROLE_HAUTE,
     gageDuJourCp: gageDuJour(ici ? villeDesServices(ici.ville) : null, false),
     debiteurs: ici ? await lesDebiteurs(supabase, ici.ville, doivent) : new Map(),
   });
   // La bourse n'a pas pu bouger : rien n'est compté, le prochain minuit rattrapera.
-  if (!(await bouger(supabase, p, r.mouvementCp))) return { scene, faits: [] };
+  if (!(await bouger(supabase, p, r.mouvementCp + tireCp))) return { scene, faits: [] };
+  if (saisies.length > 0) {
+    const pris = (id: string) => saisies.filter((b) => b.id === id).length;
+    const ecrit = await modifierLeSac(supabase, { entityId: pc, actorUserId: p.callerId, changer: (inv) => ({ ...inv, items: inv.items.flatMap((i) => (i.qty > pris(i.id) ? [{ ...i, qty: i.qty - pris(i.id) }] : pris(i.id) > 0 ? [] : [i])) }) });
+    if (!ecrit || "error" in ecrit) {
+      console.error("Bêtes non saisies", pc, ecrit);
+      await bouger(supabase, p, -(r.mouvementCp + tireCp));
+      return { scene, faits: [] };
+    }
+  }
   for (const s of r.suites) {
     if (s.quoi !== "defaut") continue;
     if (s.etape.quoi === "surety_pays" && s.pret.caution) {
@@ -106,7 +134,7 @@ export async function vivreSesPrets(supabase: TypedClient, p: Omit<QuiJoue, "pcN
         { kind: "escroquerie", gravity: "mineur", victimId: null, victimeTemoin: false, phrase: "n'a pas rendu l'argent qu'on lui avait prêté" },
       ]);
   }
-  return { scene: poser(scene, pc, r.credit), faits: r.suites.map((s) => note(phraseDeLaSuiteDuCredit(s))) };
+  return { scene: poser(scene, pc, r.credit), faits: [...(saisies.length > 0 ? [note(CREDIT_FR.betes(saisies))] : []), ...r.suites.map((s) => note(phraseDeLaSuiteDuCredit(s)))] };
 }
 
 const simple = (t: string) => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
@@ -121,10 +149,8 @@ function gageNomme(sac: Sac, texte: string): Demande["gage"] | "sans_valeur" {
     .sort((a, b) => b.nom.length - a.nom.length);
   const objet = vus.find((x) => !x.ligne.conjured && !x.ligne.conjured_by && !x.ligne.crafted);
   if (!objet) return "sans_valeur";
-  const ref = (objet.ligne as { ref?: { kind: string; key?: string } }).ref;
-  const cout = ref?.kind === "rule" && ref.key ? sac.costByKey[ref.key] : null;
-  const prix = cout ? itemCostPrice({ value: cout.quantity, unit: cout.unit }) : null;
-  return prix ? { ligne: objet.ligne, nom: objet.nom, valeurCp: priceCp(prix) } : "sans_valeur";
+  const prix = prixNeuf(sac, objet.ligne);
+  return prix ? { ligne: objet.ligne, nom: objet.nom, valeurCp: prix.cp } : "sans_valeur";
 }
 
 /** La personne présente que la phrase nomme, et ce qu'elle pense du personnage. */

@@ -1661,7 +1661,7 @@ async function appliquerLeTour(
         scene = travail.scene;
         faitsDeLaVie = [...faitsDeLaVie, ...travail.faits];
         // V4-335 — les échéances des prêts, une fois la journée payée.
-        const prets = await vivreSesPrets(supabase, { scene, campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, pcName: ctx.entityName, callerId: params.callerId, sessionEventId: record.eventId ?? null });
+        const prets = await vivreSesPrets(supabase, { scene, campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, pcName: ctx.entityName, callerId: params.callerId, sessionEventId: record.eventId ?? null, fiche: ctx });
         scene = prets.scene;
         faitsDeLaVie = [...faitsDeLaVie, ...prets.faits];
       } catch (e) {

@@ -44,7 +44,8 @@ const scene = (settlement: ReturnType<typeof ville>, plus: object = {}): SceneSt
 const EPEE = { id: "e", ref: { kind: "rule", key: "longsword" }, qty: 1, equipped: true } as unknown as InventoryItem;
 const qui = { campaignId: "c", worldId: "w", pcEntityId: "pj", pcName: "Ilan", callerId: "u", sessionEventId: "ev" };
 const dire = (s: SceneState, texte: string) => repondreAuCredit(client, { ...qui, scene: s, texte, fiche: { inventoryData: { items: base.sac } as never, costByKey: { longsword: { quantity: 15, unit: "gp" } } as never, ruleNameByKey: {} } });
-const auJour = (s: SceneState, jour: number, plus: object = {}) => vivreSesPrets(client, { ...qui, scene: { ...s, time: { ...s.time, day: jour }, ...plus } });
+const sac = () => ({ inventoryData: { items: base.sac } as never, costByKey: { longsword: { quantity: 15, unit: "gp" }, mule: { quantity: 8, unit: "gp" } } as never, ruleNameByKey: {} });
+const auJour = (s: SceneState, jour: number, plus: object = {}) => vivreSesPrets(client, { ...qui, fiche: sac(), scene: { ...s, time: { ...s.time, day: jour }, ...plus } });
 
 beforeEach(() => void Object.assign(base, { bourse: 0, sac: [{ ...EPEE }], amitie: 0, souvenirs: [], faits: [], scene: null, refuse: false }));
 
@@ -105,6 +106,18 @@ describe("emprunter en jeu (V4-335)", () => {
     const carte = await lireCeQueTuDois(client, { campaignId: "c", userId: "u" });
     expect(carte[0]).toMatchObject({ ville: "Nom de cite", gestes: [{ cle: "rendre" }] });
     expect(carte[0]!.texte).toContain("l'on te cherche");
+  });
+});
+
+describe("la saisie (V4-335)", () => {
+  it("sans assez d'argent, on prend sa mule ; ce qu'elle rapporte en plus lui reste", async () => {
+    const r = await dire(scene(OUVERTE, { maisons: { pj: { toits: [{ cityId: "cite" }] } } }), "J'emprunte 3 po à ma famille.");
+    base.bourse = 0;
+    base.sac = [{ ...EPEE }, { id: "m", ref: { kind: "rule", key: "mule" }, qty: 1 } as unknown as InventoryItem];
+    const apres = await auJour(r.scene, 190);
+    expect(base).toMatchObject({ bourse: 100, sac: [{ id: "e" }] });
+    expect(apres.faits[0]).toContain("on lui prend et on vend");
+    expect(apres.scene.credits!.pj).toMatchObject({ prets: [], marques: [] });
   });
 });
 
