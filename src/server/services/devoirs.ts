@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { yearLength } from "@/src/core/calendar/sortKey";
+import type { GenreDeToit } from "@/src/core/economie/logement";
 import { gageDuJour, villeDesServices } from "@/src/core/economie/services";
 import { SUPPLIQUE } from "@/src/core/worldgen/contestation";
 import {
@@ -17,7 +18,7 @@ import { haute, portesDuSoin, soinsOuverts, type PorteDuSoin } from "@/src/core/
 import { appartenanceIci, financesDeLaPage, villeDevantLaLoiDeLaPage, villeQuiSoigneDeLaPage } from "@/src/core/worldgen/financesEnVille";
 import { foiEcrite, lireLaFoi } from "@/src/core/worldgen/lieuxDeCulte";
 import { gardeAchetable, loiDeLaVille } from "@/src/core/worldgen/loi";
-import { droitsDe } from "@/src/core/worldgen/regimeAxes";
+import { droitsDe, type Appartenance } from "@/src/core/worldgen/regimeAxes";
 import { DEVOIRS_FR, lignesDesDevoirs, phraseDeLaSolde, phraseDeLaSuite, phraseDesPortes, phraseDuDelit, phraseDuPercepteur, type LigneDeDevoir } from "@/src/i18n/devoirsFr";
 import { phraseDeLaDepense, phraseDeLImpot, phraseDesArmesIci } from "@/src/i18n/financesFr";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
@@ -70,13 +71,9 @@ const jourDeVieCp = (scene: SceneState, pc: string): number => {
   return SERVICES_SRD.trainDeVieCp[vie?.vecu ?? vie?.palier ?? "modeste"];
 };
 
-/** La ville où il est, si l'on y compte ainsi ; `null` en route, en combat, ou au réglage « simple ». */
-async function laJourneeIci(supabase: TypedClient, scene: SceneState, p: Pick<Qui, "pcEntityId"> & { fiche?: Fiche }): Promise<(JourneeEnVille & { ville: SettlementBlockData }) | null> {
-  const cityId = villeDeLaScene(scene);
-  const ville = cityId ? scene.life?.settlement : undefined;
-  const finances = ville ? financesDeLaPage(ville) : null;
-  if (!cityId || !ville || !finances) return null;
-  const pc = p.pcEntityId;
+/** Ce que le personnage est ici, selon ce que le régime tient pour appartenir, et le toit qu'il y tient. */
+export async function appartenanceDuPersonnage(supabase: TypedClient, scene: SceneState, p: { pc: string; cityId: string; ville: SettlementBlockData }): Promise<{ appartenance: Appartenance; toit: GenreDeToit | null }> {
+  const { pc, cityId, ville } = p;
   const loi = villeDevantLaLoiDeLaPage(ville);
   const toit = scene.logis?.[pc]?.cityId === cityId ? scene.logis[pc]!.toit : null;
   const d = scene.devoirs?.[pc];
@@ -87,6 +84,18 @@ async function laJourneeIci(supabase: TypedClient, scene: SceneState, p: Pick<Qu
     fidele: loi.regime.belonging === "faith" && (await estFidele(supabase, pc, ville)),
     proprietaire: toit === "own",
   });
+  return { appartenance, toit };
+}
+
+/** La ville où il est, si l'on y compte ainsi ; `null` en route, en combat, ou au réglage « simple ». */
+async function laJourneeIci(supabase: TypedClient, scene: SceneState, p: Pick<Qui, "pcEntityId"> & { fiche?: Fiche }): Promise<(JourneeEnVille & { ville: SettlementBlockData }) | null> {
+  const cityId = villeDeLaScene(scene);
+  const ville = cityId ? scene.life?.settlement : undefined;
+  const finances = ville ? financesDeLaPage(ville) : null;
+  if (!cityId || !ville || !finances) return null;
+  const pc = p.pcEntityId;
+  const loi = villeDevantLaLoiDeLaPage(ville);
+  const { appartenance, toit } = await appartenanceDuPersonnage(supabase, scene, { pc, cityId, ville });
   const vie = scene.trainDeVie?.[pc];
   return {
     ville,

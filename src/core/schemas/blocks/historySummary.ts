@@ -233,6 +233,11 @@ export const zHistoryPresent = z.object({
    */
   services: z.array(z.tuple([zId, zCentiemes, zCentiemes, zCentiemes, zCentiemes, z.union([z.literal(1), z.literal(2)]).optional()])).max(5_000).optional(),
   /**
+   * V4-334 (`specs/societes.md` §5.11) — comment on travaille dans chaque ville : `[ville, cinq chiffres par secteur]` (secteur, propriétaire,
+   * lien, qui fixe le prix, droit d'exercer, en rangs), le secteur qui pèse le plus d'abord. Absent au réglage « simple ».
+   */
+  labour: z.array(z.tuple([zId, z.string().regex(/^(?:[0-4][0-6][0-8][0-3][0-2]){0,5}$/)])).max(5_000).optional(),
+  /**
    * V4-342 (`specs/societes.md` §7.8) — ce que chaque État prend et ce qu'il en fait, en rangs : `[État, assiette, forme, percepteur, levée,
    * commandement, les postes payés, les postes coupés, 1 si l'armée attend sa solde]` ; et les villes qu'une garnison tient. Jamais un trésor.
    */

@@ -2,6 +2,7 @@ import { COMMANDS, LEVIES } from "../armes";
 import { POSTES } from "../depense";
 import { ASSIETTES, COLLECTORS, TAX_FORMS } from "../finances";
 import type { FinancesDeVille } from "../financesPresentes";
+import { BONDS, ENTRIES, OWNERS, SECTEURS, WAGE_SETTERS, type SecteurPresent } from "../travail";
 import type { FaitsDeParente } from "../parente";
 import { FAMILLES_DE_DENREES } from "../../economie/familles";
 import type { PolitiquePresente } from "../politiqueEnVille";
@@ -105,6 +106,8 @@ export interface PresentDeVille {
   services: NonNullable<SettlementHistoryPresent["services"]> | null;
   /** V4-342 — ce que son État prend, qui porte ses armes, ce qu'il paie ; `null` au réglage « simple », et pour une ville libre. */
   finances: FinancesDeVille | null;
+  /** V4-334 — comment on y travaille ; `null` au réglage « simple ». */
+  travail: SecteurPresent[] | null;
   /** V4-337 — la règle de l'envers vaut dans ce monde (`envers.ts`). */
   ombre: { graft?: number; raided?: string[] } | null;
   /** V4-217 — les parts de ceux qui consomment et des commerces du vice (0 à 0,4), et le statut légal de chaque commerce de l'ombre (`COMMERCES_DE_L_OMBRE`) ; `null` pour une histoire plus ancienne. */
@@ -294,6 +297,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     parente: parenteDuResume(present.kinship, siteId),
     services: servicesDuResume(present.services, siteId),
     finances: financesDuResume(present.finances, siteId, maitre),
+    travail: travailDuResume(present.labour, siteId),
     ombre: present.shadow === 1 ? ombreDuResume(present.shadows ?? [], siteId, maitre) : null,
     vice: present.vice ? viceDe(present.vice, siteId, maitre) : null,
   };
@@ -303,6 +307,11 @@ function servicesDuResume(villes: NonNullable<HistorySummary["present"]>["servic
   if (!villes) return null;
   const [, wealth, food, labour, skilled, murs] = villes.find((v) => v[0] === siteId) ?? [siteId, 100, 100, 100, 100];
   return { wealth: wealth / 100, food: food / 100, labour: labour / 100, skilled: skilled / 100, ...(murs ? { walls: murs === 1 ? ("commons" as const) : ("crown" as const) } : {}) };
+}
+
+function travailDuResume(villes: NonNullable<HistorySummary["present"]>["labour"], siteId: string): SecteurPresent[] | null {
+  if (!villes) return null;
+  return [...(villes.find((v) => v[0] === siteId)?.[1] ?? "").matchAll(/(\d)(\d)(\d)(\d)(\d)/g)].map(([, s, o, b, w, e]) => ({ sector: SECTEURS[Number(s)]!, owner: OWNERS[Number(o)]!, bond: BONDS[Number(b)]!, wage_setter: WAGE_SETTERS[Number(w)]!, entry: ENTRIES[Number(e)]! }));
 }
 
 function financesDuResume(f: NonNullable<HistorySummary["present"]>["finances"], siteId: string, maitre: string | null): FinancesDeVille | null {
@@ -428,6 +437,7 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.parente ? { kinship: present.parente } : {}),
     ...(present.services ? { services: present.services } : {}),
     ...(present.finances ? { finances: present.finances } : {}),
+    ...(present.travail ? { labour: present.travail } : {}),
     ...(present.ombre ? { shadow: present.ombre } : {}),
     ...(present.vice ? { vice: { users: present.vice.consommateurs, weight: present.vice.poids, laws: [...present.vice.statuts] } } : {}),
   };
