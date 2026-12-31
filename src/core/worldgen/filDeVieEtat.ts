@@ -90,7 +90,7 @@ export type VieSuivie = z.infer<typeof zVieSuivie>;
 
 /** Quarante par ville (§20.2) ; cent vingt par partie, et non quatre cents : la scène se lit et s'écrit à chaque tour (docs/QUOTAS.md). */
 export const VIES_PAR_VILLE = 40;
-export const VIES_PAR_PARTIE = 120;
+export const VIES_PAR_PARTIE = 60;
 export const zViesSuivies = z.object({
   gens: z.array(zVieSuivie).max(VIES_PAR_PARTIE),
   /** Par ville, les malheurs qu'elle a connus depuis la première visite : le genre, la saison où il commence, celle où il finit. */

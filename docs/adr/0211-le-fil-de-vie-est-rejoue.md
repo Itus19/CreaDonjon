@@ -28,3 +28,9 @@ Une personne ordinaire est recalculée d'après sa graine et sa ville : rien ne 
 - Une règle changée change les vies non encore dites ; celles qui ont été dites tiennent.
 - Une longue absence coûte du calcul, pas de la base.
 - Le coût est estimé, non mesuré : le banc V4-262 le dira.
+
+## Précisions du code (V4-274, 31 décembre 2026)
+
+- **Seule l'absence est rejouée.** À chaque retour en ville, ce que chaque personne est devenue devient son nouveau point de départ, dit ou non. Une règle changée ne réécrit donc que les saisons à venir.
+- **Tout vit dans la scène** (`scene.vies`), et non au journal ni dans `life_agenda` : « Annuler ce tour » rend la scène telle quelle, alors qu'une ligne d'agenda ou de journal serait restée. Les états de présence se déduisent de ces vies. Aucune migration, aucune requête de plus au retour.
+- **Soixante vies par partie** au lieu de quatre cents : la scène se relit plusieurs fois par tour, et une vie y pèse environ 600 octets. Quarante par ville, comme prévu.
