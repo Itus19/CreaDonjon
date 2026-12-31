@@ -41,7 +41,8 @@ export const zDette = z.object({
   avec: zId,
   nom: zNom,
   cityId: zId,
-  cause: z.enum(["dowry", "bridewealth"]),
+  /** `reward` : une récompense promise au-delà de ce que son commanditaire pouvait payer (V4-351). */
+  cause: z.enum(["dowry", "bridewealth", "reward"]),
   /** `true` : c'est le personnage qui doit. */
   due: z.boolean(),
   resteCp: z.number().int().min(1),

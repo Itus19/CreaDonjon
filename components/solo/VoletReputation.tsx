@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import TaMaison from "@/components/solo/TaMaison";
+import TonLogis from "@/components/solo/TonLogis";
 import TesMilieux from "@/components/solo/TesMilieux";
 import type { LigneDeMaison } from "@/src/i18n/maisonFr";
+import type { VueDuLogis } from "@/src/i18n/logementFr";
 import type { LigneDeMilieu } from "@/src/i18n/milieuxFr";
 
 /**
@@ -16,6 +18,8 @@ type TaReputation = {
   villes: { cityId: string; nom: string; bande: Bande; rumeurs: { deedId: string; version: string }[]; surnom?: string }[];
   /** V4-331 : vide dans un monde où la parenté est restée simple. */
   maison: LigneDeMaison[];
+  /** V4-351 : absent hors d'une ville, ou là où les prix sont restés ceux des règles. */
+  logis: VueDuLogis | null;
   /** V4-339 : vide tant qu'il n'a rencontré aucun milieu de l'ombre. */
   milieux: LigneDeMilieu[];
 };
@@ -53,12 +57,13 @@ export default function VoletReputation({ campaignId }: { campaignId: string }) 
 
   if (etat.statut === "chargement") return <p className="text-sm text-ink-muted">{t("chargement")}</p>;
   if (etat.statut === "erreur") return <p className="text-sm text-ink-muted">{t("erreur")}</p>;
-  const { villes, maison, milieux } = etat.donnees;
-  if (villes.length === 0 && maison.length === 0 && milieux.length === 0) return <p className="text-sm text-ink-muted">{t("vide")}</p>;
+  const { villes, maison, logis, milieux } = etat.donnees;
+  if (villes.length === 0 && maison.length === 0 && !logis && milieux.length === 0) return <p className="text-sm text-ink-muted">{t("vide")}</p>;
 
   return (
     <div className="flex flex-col gap-4">
       <TaMaison lignes={maison} />
+      {logis && <TonLogis logis={logis} />}
       <TesMilieux lignes={milieux} />
       {villes.length === 0 && <p className="text-sm text-ink-muted">{t("vide")}</p>}
       {villes.map((v) => (

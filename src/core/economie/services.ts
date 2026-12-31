@@ -120,6 +120,13 @@ export function prixDuService(p: { reglesCp: number; ecritCp?: number | null; vi
   return p.ecritCp ?? Math.round(p.reglesCp * facteurDesServices(p.ville, p.service, p.quartier ?? null));
 }
 
+/** La table des règles, le train de vie au prix d'ici (V4-351) ; inchangée au réglage simple. */
+export function tablesDIci(v: VilleDesServices | null, quartier: WardKind | null, tables: TablesDeServices = SERVICES_SRD): TablesDeServices {
+  if (v === null) return tables;
+  const f = facteurDesServices(v, "lifestyle", quartier);
+  return { ...tables, trainDeVieCp: Object.fromEntries(Object.entries(tables.trainDeVieCp).map(([p, cp]) => [p, Math.round(cp * f)])) as TablesDeServices["trainDeVieCp"] };
+}
+
 // ——— Le gage du jour —————————————————————————————————————————————————————————
 
 const facteurDuGage = (v: VilleDesServices | null, qualifie: boolean): number =>

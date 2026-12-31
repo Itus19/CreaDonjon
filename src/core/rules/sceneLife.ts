@@ -26,6 +26,8 @@ import { loiDeLaVille, phraseDeLaGarde, phraseDesPeines } from "../worldgen/loi"
 import { phraseDeLAffaire } from "../reputation/justice";
 import type { Langue } from "../worldgen/langue";
 import { direLaMarque, direLePasse, passeViolent, phraseDeLaViolence, violenceDeLaVille, type ReglagesDeViolence } from "../worldgen/violenceEnVille";
+import { QUARTIERS } from "../economie/logement";
+import type { WardKind } from "../worldgen/ville/quartiers";
 import { bandeQuiRecrute, conditionDe, DANS_LE_BESOIN, estAdulte, graineDeLaCondition, pentesDe, phraseDeLaCondition, pression, psycheCalculee, volerait, type Aisance, type Condition, type PersonneDeCondition, type PsycheDeCondition, personneDeSociete } from "../worldgen/condition";
 import type { InstitutionPresente } from "../worldgen/societe";
 import { classeDeLaPersonne, direLAppartenance, estCachee, institutionDeLaPersonne, phraseDeLaSociete } from "../worldgen/societeEnVille";
@@ -95,6 +97,8 @@ export interface SceneLife {
   cityId?: string;
   /** V4-215 : où tombe l'année au lieu, lu une fois du calendrier, quand la ville a ses passages (foire, pèlerinage). */
   annee?: RepereDeLAnnee;
+  /** V4-351 : le quartier du lieu et ceux de la ville, lus sur son plan ; seulement là où les services suivent la ville. */
+  quartiers?: { ici: WardKind | null; ville: WardKind[] };
   /** Les personnes que le moteur a fait entrer, avec la pièce qu'il leur a donnée. */
   computed: { id: string; room: string | null }[];
   news: SceneNews[];
@@ -112,6 +116,7 @@ export const zSceneLife = z.object({
     .default(null),
   cityId: z.string().min(1).optional(),
   annee: z.object({ longueur: z.number().positive(), decalage: z.number() }).optional(),
+  quartiers: z.object({ ici: z.enum(QUARTIERS).nullable(), ville: z.array(z.enum(QUARTIERS)).max(QUARTIERS.length) }).optional(),
   computed: z.array(z.object({ id: z.string().min(1), room: z.string().min(1).max(80).nullable() })).max(80),
   news: z
     .array(z.object({ id: z.string().min(1), name: z.string().min(1).max(300).nullable(), change: z.enum(["arrive", "leave", "event"]), told: z.boolean() }))
@@ -193,7 +198,7 @@ export function inscrireDansLaVie(scene: SceneState, ligne: LigneAgenda): SceneS
  */
 export function poserLaVie(
   scene: SceneState,
-  entrees: { placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[]; agenda?: LigneAgenda[]; regime?: RegimeValues | null; cityId?: string | null; annee?: RepereDeLAnnee } | null
+  entrees: { placeType: OccupantPlaceType; settlement: SettlementBlockData; workers: WikiWorker[]; agenda?: LigneAgenda[]; regime?: RegimeValues | null; cityId?: string | null; annee?: RepereDeLAnnee; quartiers?: SceneLife["quartiers"] } | null
 ): SceneState {
   const sansVie = { ...scene };
   delete sansVie.life;

@@ -17,6 +17,11 @@ import { natureDuPresent, terreDuPresent } from "@/src/core/worldgen/history/pre
 import type { HistorySummary } from "@/src/core/schemas/blocks/historySummary";
 import { COIN_VALUE_CP } from "@/src/core/rules/currency";
 import { tradeOffersFromPriceList, type TradeOfferEntry } from "@/src/core/rules/tradeIntent";
+import { auxPrixDesServices, ecartDesServices } from "@/src/core/economie/carteDesServices";
+import { villeDesServices } from "@/src/core/economie/services";
+import { phraseDesServicesFr } from "@/src/i18n/logementFr";
+import type { PriceListOffer } from "@/src/core/schemas/blocks/priceList";
+import { servicesDeLaScene } from "@/src/core/economie/servicesDeLaScene";
 import { faitDeLaReserveFr, faitDuPrixFr, portionAltereeFr } from "@/src/i18n/denreesFr";
 import { TRADE_LODGING_TERMS_FR } from "@/src/i18n/fr";
 import { LEXIQUE_DU_PAYS_FR } from "@/src/i18n/platsDuPaysFr";
@@ -154,12 +159,18 @@ export async function carteAuMarche(
   // V4-87 : ce que le MJ a posé sur la page de la ville passe avant ce que son État a édicté.
   const marche = siteId && commerce ? commerce.marche(siteId, politiques) : marcheSousPolitiquesSeules(politiques);
   const pays = suit ? await lePays() : null;
+  // V4-351 : la nuit et la table d'une carte tirée suivent aussi la ville ; écrite à la main, elle garde ses prix.
+  const settlement = suit ? (vie?.settlement ?? (p.scene ? null : (await laVilleDesParents())?.settlement)) : null;
+  const ville = p.scene ? (vie ? servicesDeLaScene(p.scene) : null) : settlement ? villeDesServices(settlement) : null;
+  const quartier = vie?.quartiers?.ici ?? null;
+  const ecart = suit ? ecartDesServices(ville, quartier) : null;
+  const auPrixDIci = (offres: PriceListOffer[]) => auxPrixDesServices(offres, suit ? ville : null, quartier);
   if (!pays) return appliquerLeMarcheSeul();
   const { offers, reserves, horsSaison } = carteDuPays({ carte: p.carte, lieu: p.locationId, pays, lexique: LEXIQUE_DU_PAYS_FR });
   const { raretes, ...prix } = appliquerLeMarche(offers, marche, reserves);
   // V4-103 : la denrée altérée du pays, servie à la portion.
   const alterees = !p.carte.shop && siteId && commerce ? altereesALaCarte({ offres: offers, lieu: p.locationId, semaine: pays.semaine, cote: (cle) => commerce.nommee(siteId, cle), label: portionAltereeFr }) : [];
-  return { ...prix, offers: [...prix.offers, ...alterees], nature: { raretes, horsSaison } };
+  return { ...prix, offers: [...auPrixDIci(prix.offers), ...alterees], nature: { raretes, horsSaison }, ...(ecart ? { services: ecart } : {}) };
 
   function laVilleDesParents() {
     villeLue ??= villeDesParents(supabase, chaine);
@@ -168,7 +179,7 @@ export async function carteAuMarche(
 
   function appliquerLeMarcheSeul(): CarteAuMarche {
     const { offers, ecarts } = appliquerLeMarche(p.carte.offers, marche);
-    return { offers, ecarts };
+    return { offers: auPrixDIci(offers), ecarts, ...(ecart ? { services: ecart } : {}) };
   }
 
   async function lePays(): Promise<PaysDeLaSemaine | null> {
@@ -208,6 +219,7 @@ export function offresAuCatalogue(carte: CarteAuMarche | null): TradeOfferEntry[
     const famille = familleDeLOffre(carte.offers[i]);
     const maigre = carte.nature?.raretes.get(carte.offers[i].id);
     if (maigre) return { ...entree, raisonDuPrix: faitDeLaReserveFr(maigre) };
+    if (carte.services && carte.offers[i].group === "lodging") return { ...entree, raisonDuPrix: phraseDesServicesFr(carte.services) };
     const ecart = famille ? ecarts.get(famille) : undefined;
     if (!famille || !ecart || (ecart.raison === "abonde" && entree.priceCp < COIN_VALUE_CP.gp)) return entree;
     return { ...entree, raisonDuPrix: faitDuPrixFr(famille, ecart.raison, ecart.coupure) };
