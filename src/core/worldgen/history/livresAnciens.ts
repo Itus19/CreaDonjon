@@ -2,6 +2,7 @@ import type { HistorySummary } from "../../schemas/blocks/historySummary";
 import type { Livre, LangueEcrite } from "../../rules/etudesEtat";
 import { estUneLangueDesRegles, parlerDeLEspece } from "../../rules/languesDesRegles";
 import type { AbstractWorld } from "../world";
+import { estUneLangueNee } from "../parlers";
 import { deriveSeed } from "../seed";
 import { deNom, type GenreDeLieu, type LieuDAventure } from "./lieuxAventure";
 
@@ -22,19 +23,24 @@ const GARDE_UN_LIVRE: Readonly<Partial<Record<GenreDeLieu, { chance: number; por
 };
 
 /** Le peuple dont le lieu garde les inscriptions ; `null` : la carte n'en dit rien. */
-function langueDuLieu(lieu: LieuDAventure, world: AbstractWorld): LangueEcrite | null {
+function langueDuLieu(lieu: LieuDAventure, world: AbstractWorld, resume: HistorySummary): LangueEcrite | null {
   const peupleDe = (id: string | null) => (id === null ? null : ((world.freeSites ?? []).find((f) => f.id === id)?.cultureId ?? world.sites.find((s) => s.id === id)?.cultureId ?? null));
   // Une ruine dont la carte ne dit pas le peuple parlait comme la ville la plus proche.
   const cle = peupleDe(lieu.ruinSiteId) ?? peupleDe(lieu.anchorSiteId);
   const peuple = cle === null ? undefined : world.cultures.find((c) => c.id === cle);
   if (world.langues === "rules") return parlerDeLEspece(peuple?.species?.key);
+  // V4-381 : la ruine garde ce qu'on y parlait à sa chute, et l'histoire dit si cette langue vit encore.
+  const l = resume.present?.languages;
+  const rang = l?.ruins?.find(([, villes]) => lieu.ruinSiteId !== null && villes.includes(lieu.ruinSiteId))?.[0];
+  const dite = l?.peoples[rang ?? l.peoples.findIndex((p) => p[0] === cle)];
+  if (dite) return { key: dite[0], name: dite[1], ...(typeof dite[4] === "number" ? { dead: dite[4] } : {}) };
   return peuple ? { key: peuple.id, name: peuple.name } : null;
 }
 
 /** Le livre du lieu, tel qu'on le trouve ; `null` : aucun, ou un monde où le savoir est resté simple. */
 export function livreDuLieu(lieu: LieuDAventure, world: AbstractWorld, resume: HistorySummary): Livre | null {
   const porte = ceQuePorte(lieu, world, resume);
-  const language = porte && langueDuLieu(lieu, world);
+  const language = porte && langueDuLieu(lieu, world, resume);
   return language ? { from: lieu.id, language } : null;
 }
 
@@ -50,4 +56,4 @@ export function ceQuePorte(lieu: LieuDAventure, world: AbstractWorld, resume: Hi
 }
 
 /** Ce qu'on en voit sans savoir le lire. */
-export const nomDuLivre = (l: Pick<Livre, "language">): string => (estUneLangueDesRegles(l.language.key) ? `Livre ancien, en ${l.language.name.toLowerCase()}` : `Livre ancien, dans la langue du peuple ${deNom(l.language.name)}`);
+export const nomDuLivre = (l: Pick<Livre, "language">): string => (estUneLangueDesRegles(l.language.key) ? `Livre ancien, en ${l.language.name.toLowerCase()}` : estUneLangueNee(l.language.key) ? `Livre ancien, dans la langue ${l.language.name}` : `Livre ancien, dans la langue du peuple ${deNom(l.language.name)}`);

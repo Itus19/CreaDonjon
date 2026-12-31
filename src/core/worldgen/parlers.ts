@@ -10,9 +10,25 @@ import { z } from "zod";
 /** `simple` : tout le monde se comprend. `rules` : le commun, et la langue de chaque espèce (`languesDesRegles.ts`). `peoples` : chaque peuple a sa langue. */
 export const CRANS_DE_LANGUES = ["simple", "rules", "peoples"] as const;
 
-/** Une langue : la clé et le nom du peuple qui la parle, et le peuple dont il est né. */
-export const zParler = z.object({ key: z.string().min(1).max(200), name: z.string().min(1).max(200), from: z.string().min(1).max(200).optional() });
+/**
+ * Une langue : la clé et le nom du peuple qui la parle, et le peuple dont il est
+ * né. V4-381 : une langue née dans l'histoire a son propre nom ; `from` est sa
+ * mère, `mix` sa seconde mère si deux langues l'ont faite, `dead` l'année où
+ * plus aucune ville ne la parlait.
+ */
+export const zParler = z.object({
+  key: z.string().min(1).max(200),
+  name: z.string().min(1).max(200),
+  from: z.string().min(1).max(200).optional(),
+  mix: z.string().min(1).max(200).optional(),
+  dead: z.number().int().optional(),
+});
 export type Parler = z.infer<typeof zParler>;
+
+/** V4-381 — la clé d'une langue née dans l'histoire : son rang dans la liste des langues du monde, d'où aucune ne sort. Elle ne nomme aucun peuple. */
+const NEE = "langue:";
+export const cleDeLangueNee = (rang: number): string => `${NEE}${rang}`;
+export const estUneLangueNee = (cle: string): boolean => cle.startsWith(NEE);
 
 /** V4-380 (§1.10 bis) — ce que pèse une langue au présent : première du négoce d'une région et en hausse, tenue, en baisse, sans plus une ville. */
 export const FORCES_DE_LANGUE = ["dominant", "established", "receding", "dead"] as const;
@@ -31,7 +47,7 @@ export const zParlersDeVille = z.object({
   /** Celle de sa première foi : la ville où la religion est née. */
   cult: zParler.optional(),
   /** Les langues de règles liées à une espèce, attachées à son peuple le plus ancien ; les mêmes dans tout le monde. */
-  scholarly: z.array(z.object({ rule: z.string().min(1).max(60), key: z.string().min(1).max(200) })).max(12).optional(),
+  scholarly: z.array(z.object({ rule: z.string().min(1).max(60), key: z.string().min(1).max(200), /** V4-381 : son nom et l'année de sa mort, quand plus aucune ville ne la parle. */ name: z.string().min(1).max(200).optional(), dead: z.number().int().optional() })).max(12).optional(),
   /** V4-376 : ce sont les langues des règles ; le commun y suffit, et la langue des gens d'ici se parle entre soi. */
   rules: z.literal(1).optional(),
   /** V4-376 : un hameau sans route, où le commun ne passe qu'à demi. Au cran des règles seulement. */
@@ -43,8 +59,9 @@ export type ParlersDeVille = z.infer<typeof zParlersDeVille>;
 export const COMPREHENSIONS = ["none", "half", "fluent"] as const;
 export type Comprehension = (typeof COMPREHENSIONS)[number];
 
-/** Une langue fille et sa mère se comprennent à demi ; deux sœurs, non. */
-export const parentes = (a: Parler, b: Parler): boolean => a.from === b.key || b.from === a.key;
+/** Une langue fille et sa mère se comprennent à demi, comme un parler mêlé et chacune des deux siennes ; deux sœurs, non. */
+const meres = (l: Parler): (string | undefined)[] => [l.from, l.mix];
+export const parentes = (a: Parler, b: Parler): boolean => meres(a).includes(b.key) || meres(b).includes(a.key);
 
 /** Ce que comprend d'une langue qui parle celles-ci. */
 export const comprend = (langue: Parler, connues: readonly Parler[]): Comprehension => (connues.some((c) => c.key === langue.key) ? "fluent" : connues.some((c) => parentes(c, langue)) ? "half" : "none");

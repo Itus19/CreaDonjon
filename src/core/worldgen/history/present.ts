@@ -375,10 +375,10 @@ export function parlersDuResume(resume: HistorySummary, siteId: string, regionId
   if (!l) return null;
   const parRang = (k: number | undefined): Parler | undefined => {
     const p = k === undefined ? undefined : l.peoples[k];
-    return p && { key: p[0], name: p[1], ...(p[2] === null ? {} : { from: p[2] }) };
+    return p && { key: p[0], name: p[1], ...(p[2] === null ? {} : { from: p[2] }), ...(p[3] ? { mix: p[3] } : {}), ...(typeof p[4] === "number" ? { dead: p[4] } : {}) };
   };
   const deCle = <T extends string>(liste: readonly (readonly [T, number])[], cle: string | null | undefined) => parRang(liste.find((x) => x[0] === cle)?.[1]);
-  const duFoyer = l.towns ? (l.towns.find(([, villes]) => villes.includes(siteId))?.[0] ?? []) : [...peoples].sort((a, b) => b[1] - a[1]).map(([id]) => l.peoples.findIndex((p) => p[0] === id));
+  const duFoyer = l.towns ? ((l.towns.find(([, villes]) => villes.includes(siteId)) ?? l.towns.find(([, villes]) => villes.length === 0))?.[0] ?? []) : [...peoples].sort((a, b) => b[1] - a[1]).map(([id]) => l.peoples.findIndex((p) => p[0] === id));
   const [people, ...others] = duFoyer.flatMap((k) => parRang(k) ?? []);
   if (!people) return null;
   const foi = resume.present?.faiths?.find((f) => f[0] === siteId)?.[1][0];
@@ -389,7 +389,10 @@ export function parlersDuResume(resume: HistorySummary, siteId: string, regionId
     ...(court ? { court } : {}),
     ...(trade ? { trade } : {}),
     ...(cult ? { cult } : {}),
-    ...(l.scholarly.length > 0 ? { scholarly: l.scholarly.flatMap(([rule, k]) => (l.peoples[k] ? [{ rule, key: l.peoples[k][0] }] : [])) } : {}),
+    ...(l.scholarly.length > 0 ? { scholarly: l.scholarly.flatMap(([rule, k]) => {
+      const p = parRang(k);
+      return p ? [{ rule, key: p.key, ...(p.dead === undefined ? {} : { name: p.name, dead: p.dead }) }] : [];
+    }) } : {}),
   };
 }
 

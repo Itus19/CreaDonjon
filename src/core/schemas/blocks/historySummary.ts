@@ -241,14 +241,17 @@ export const zHistoryPresent = z.object({
    */
   languages: z
     .object({
-      peoples: z.array(z.tuple([zId, z.string().min(1).max(200), zId.nullable()])).max(500),
+      /** `[clé, nom, mère]`, et V4-381 : `[…, seconde mère, année de la mort]` pour une langue née de deux autres, ou morte. */
+      peoples: z.array(z.tuple([zId, z.string().min(1).max(200), zId.nullable(), zId.nullable().optional(), zAnnee.nullable().optional()])).max(500),
       trade: z.array(z.tuple([zId, zRangDePeuple])).max(5_000),
       courts: z.array(z.tuple([zId, zRangDePeuple])).max(2_000),
       cults: z.array(z.tuple([z.string().min(1).max(240), zRangDePeuple])).max(1_000),
       scholarly: z.array(z.tuple([z.string().min(1).max(60), zRangDePeuple])).max(12),
-      /** V4-380 — le rang de la force de chaque langue de `peoples`, et ce qu'on parle dans chaque ville, la première d'abord : `[langues, villes]`. Absents d'un résumé plus ancien : une ville y parle comme ses peuples. */
+      /** V4-380 — le rang de la force de chaque langue de `peoples`, et ce qu'on parle dans chaque ville, la première d'abord : `[langues, villes]` ; le groupe sans ville est celui de toutes les villes que la liste ne nomme pas. Absents d'un résumé plus ancien : une ville y parle comme ses peuples. */
       strength: z.array(zRang(FORCES_DE_LANGUE)).max(500).optional(),
       towns: z.array(z.tuple([z.array(zRangDePeuple).min(1).max(7), z.array(zId).max(5_000)])).max(5_000).optional(),
+      /** V4-381 — les ruines où l'on parlait en dernier autre chose que la langue du peuple que la carte y met : `[langue, villes]`. */
+      ruins: z.array(z.tuple([zRangDePeuple, z.array(zId).max(5_000)])).max(500).optional(),
     })
     .optional(),
   /** V4-338 : `[État, ce que les trafics versent à sa garde (0 à 10), []]` ou `[ville, 0, les interdits qu'une rafle y a visés depuis moins de dix ans]`. */

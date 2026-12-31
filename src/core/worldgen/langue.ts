@@ -189,6 +189,15 @@ export function langueFille(mere: Langue, rng: SeededRng): Langue {
   return { onsets, nuclei: uniques(nuclei), codas: mere.codas, places: renouveler(mere.places, true), people: renouveler(mere.people, false), houses: renouveler(mere.houses, true) };
 }
 
+/** V4-381 — la langue née de deux autres dans une même ville : les consonnes des deux, les voyelles de la première, les fins de syllabe de la seconde. */
+export function langueMelee(mere: Langue, autre: Langue, rng: SeededRng): Langue {
+  const tresser = (xs: readonly string[], ys: readonly string[], n: number) => [...new Set(Array.from({ length: Math.max(xs.length, ys.length) }, (_, k) => [xs[k], ys[k]]).flat())].filter((x) => x !== undefined).slice(0, n);
+  const nuclei = [...mere.nuclei];
+  const codas = [...autre.codas];
+  const fins = (n: number, xs: readonly string[], ys: readonly string[], fermees: boolean) => [...new Set([...tresser(xs, ys, Math.ceil(n / 2)), ...terminaisons(rng, nuclei, codas, Math.floor(n / 2), fermees, new Set([...xs, ...ys]))])];
+  return { onsets: tresser(mere.onsets, autre.onsets, 14), nuclei, codas, places: fins(6, mere.places, autre.places, true), people: fins(8, mere.people, autre.people, false), houses: fins(5, mere.houses, autre.houses, true) };
+}
+
 /** Un élément tiré, les premiers plus souvent que les derniers (une pente douce, pour ne pas toujours redire les mêmes). */
 function enTete(rng: SeededRng, xs: readonly string[]): string {
   const u = rng.nextInt(1_000) / 1_000;

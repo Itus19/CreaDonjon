@@ -27,6 +27,14 @@ describe("ce qu'on comprend d'une langue", () => {
   });
 });
 
+describe("une langue née de deux autres (V4-381)", () => {
+  it("se comprend à demi depuis chacune de ses mères, et inversement", () => {
+    const parler: Parler = { key: "langue:7", name: "Vorane", from: "c-grane", mix: "c-vrie" };
+    for (const mere of [granois, vrien]) expect([comprend(parler, [mere]), comprend(mere, [parler])]).toEqual(["half", "half"]);
+    expect(comprend(parler, [elfe])).toBe("none");
+  });
+});
+
 describe("au réglage simple, rien ne change", () => {
   it("aucune langue, aucun coût, tout parvient", () => {
     const s = scene(undefined);
@@ -50,6 +58,13 @@ describe("ce qu'il parle", () => {
     expect(comprisIci(s, pc)).toBe("fluent");
     expect(languesAChoisir(s.langues![pc]!, page)).toBe(2);
     expect(languesAChoisir({ ...s.langues![pc]!, choisies: [vrien] }, page)).toBe(1);
+  });
+  it("une langue savante morte ne s'entend nulle part : il la sait quand même, et ne l'a pas à choisir (V4-381)", () => {
+    const page: ParlersDeVille = { people: vrien, scholarly: [{ rule: "elvish", key: "c-elfe", name: "Ael'or", dead: 640 }] };
+    const s = scene(page, { regles: ["elvish"] });
+    expect(languesConnues(s, pc)).toEqual([granois, { ...elfe, dead: 640 }]);
+    expect(languesAChoisir(s.langues![pc]!, page)).toBe(0);
+    expect(languesConnues(scene(page, { regles: ["orc"] }), pc)).toEqual([granois]);
   });
   it("en route, on lui sait encore ses langues", () => {
     const s = { ...scene({ people: vrien }), life: undefined } as unknown as SceneState;
