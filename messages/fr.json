@@ -2562,6 +2562,14 @@
       "charge": "Tu portes {portee} kg sur {capacite} kg.",
       "tropCharge": "Tu portes {portee} kg sur {capacite} kg : trop pour prendre la route."
     },
+    "etal": {
+      "aria": "Pièces d'artisans à vendre ici",
+      "pastille": "L'étal",
+      "pastilleAtelier": "L'atelier",
+      "aide": "L'ouvrage des artisans d'ici. Ce qui est vendu ne revient pas ; l'étal se regarnit chaque mois.",
+      "acheter": "Acheter",
+      "ecrire": "Écrire l'achat : {objet}, {prix}"
+    },
     "sansRecit": {
       "bandeau": "Sans récit · faits du moteur",
       "lieu": "Le lieu",

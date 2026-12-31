@@ -14,6 +14,8 @@ import {
   type Cours,
 } from "./negoce";
 import { facteurAuNoir, facteurDeVenteAuNoir, coursAuNoir } from "./marcheNoir";
+import type { DonneesDeLaBase } from "../butin/vue";
+import type { InventoryItem } from "../schemas/blocks/inventory";
 import type { ContactDuMilieu, SensDuMarchandage } from "./memoire";
 
 /**
@@ -47,6 +49,15 @@ export function comptoirOuvert(scene: SceneState, archetypes: ReadonlyMap<string
     const archetype = graine === null ? null : archetypeCalcule(scene, graine);
     return archetype ? MARCHANDS.has(archetype) : /\b(marchande?|negociante?|colporteu(?:r|se))\b/.test(normalizeForMatching(`${s.name} ${s.trait}`));
   });
+}
+
+/** V4-409 — l'étal d'objets ouvert ici : celui d'un marché ou d'un atelier, le jour, hors des fêtes chômées. `null` : aucun. */
+export function etalOuvert(scene: SceneState): "market" | "workshop" | null {
+  const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
+  if (!life || scene.activeCombatId || !marcheOuvertA(scene.time.hour)) return null;
+  const fete = feteDansLaScene(scene);
+  if (fete && echoppesFermees(life.settlement, [fete])) return null;
+  return life.placeType === "market" || life.placeType === "workshop" ? life.placeType : null;
 }
 
 /**
@@ -220,6 +231,12 @@ export interface AuNoirVue {
   offres: { id: string; label: string; poidsLb: number | null; priceCp: number; phrase: string }[];
   /** La part de risque de chaque échange, en mots : la garde veille plus ou moins. */
   risque: "faible" | "reel" | "eleve";
+}
+
+/** V4-409 — ce que l'écran montre de l'étal : chaque pièce telle que qui la vend la dit, et ce qu'il faut de sa base pour en faire une carte. */
+export interface EtalVue {
+  atelier: boolean;
+  pieces: { id: string; label: string; base: string; ligne: InventoryItem; donnees: DonneesDeLaBase; priceCp: number; raison: string | null; phrase: string }[];
 }
 
 /** Ce que l'écran montre du comptoir (esquisse A) : mots et nombres déjà faits par le serveur. `phrase` : ce qu'écrit une ligne touchée. */

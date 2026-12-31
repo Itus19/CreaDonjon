@@ -29,6 +29,11 @@ export const zMarchandage = z.object({
 export type Marchandage = z.infer<typeof zMarchandage>;
 export type SensDuMarchandage = Marchandage["sens"];
 
+/** V4-409 — les pièces d'un étal déjà achetées ce mois-ci : chacune est unique, et l'étal se regarnit le mois d'après. */
+export const zEtalEntame = z.object({ lieu: z.string().min(1).max(80), mois: z.number().int(), pris: z.array(z.number().int().nonnegative()).max(12) });
+export type EtalEntame = z.infer<typeof zEtalEntame>;
+export const ETALS_SUIVIS_MAX = 20;
+
 // ——— V4-102 : le marché des connaisseurs ———
 
 export const GOUTS = ["arms", "relics", "fossils", "curiosities"] as const;

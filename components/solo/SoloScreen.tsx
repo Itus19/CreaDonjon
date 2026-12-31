@@ -12,6 +12,7 @@ import SujetsDeConversation from "@/components/solo/SujetsDeConversation";
 import BandeauDeConduite, { type ConduiteDuPjVue } from "@/components/solo/BandeauDeConduite";
 import BandeauDuTour from "@/components/solo/BandeauDuTour";
 import Comptoir from "@/components/solo/Comptoir";
+import EtalDesObjets from "@/components/solo/EtalDesObjets";
 import ObjetsRares from "@/components/solo/ObjetsRares";
 import ATaireIci from "@/components/solo/ATaireIci";
 import LigneDeVoyage from "@/components/solo/LigneDeVoyage";
@@ -723,6 +724,8 @@ export default function SoloScreen({
           occupe={tourEnCours}
           onProposer={proposer}
         />
+        {/* V4-409 (esquisse B du butin) : à un marché ou dans un atelier, les pièces des artisans, une carte chacune. */}
+        <EtalDesObjets worldSlug={worldSlug} etal={pending !== null || mort ? undefined : donneesBarre.trade.etal} occupe={tourEnCours} onProposer={proposer} />
         <ObjetsRares
           vue={pending !== null || mort ? undefined : donneesBarre.trade.objetsRares}
           occupe={tourEnCours}
