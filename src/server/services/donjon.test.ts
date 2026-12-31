@@ -142,7 +142,7 @@ const supabase = {} as SupabaseClient<Database>;
 
 const monde = { ...profond, enigmes: "nombreuses" as const };
 const deux = lieux.filter((l) => profondeurDe(l, monde, resume) > 1);
-const lieu = deux.find((l) => niveauDe(l, 1, { world: monde, resume })!.descentes.length > 0)!;
+type Lieu = (typeof lieux)[number];
 const ici = { worldId: "w", campaignId: "c", callerId: "u", pcEntityId: "pj", locale: "fr" as const, pcLevel: 3, perceptionPassive: 12, saitLire: () => true };
 const tour = (text: string, detail: unknown = {}) => tourDansLeDonjon(supabase, { ...ici, text, detail, ctx: { inventoryData: { items: base.sac } } as never });
 const jet = (action_id: string, total: number, verdict: "success" | "fail" = "success") => ({ intent: { kind: "skill_check", action_id }, check: { total, dc: 10, verdict } });
@@ -159,7 +159,7 @@ const passer = async (text: string): Promise<string[]> => {
   await finir(base.combats.at(-1)!);
   return r.faits;
 };
-const poser = (l: typeof lieu, world: object = monde) => {
+const poser = (l: Lieu, world: object = monde) => {
   choisi.lieux = [l];
   base.blocs = [
     { id: "carte", entity_id: "frise", block_type: "generated_world", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, display_order: 0, data: { __v: 1, world, places: [], factions: [], history: resume, placePages: [{ placeId: l.id, entity: { kind: "entity", id: "lieu" } }] } },
@@ -167,7 +167,7 @@ const poser = (l: typeof lieu, world: object = monde) => {
   ];
 };
 
-const niveau = (l: typeof lieu, rang: number): Niveau => niveauDe(l, rang, { world: monde, resume })!;
+const niveau = (l: Lieu, rang: number): Niveau => niveauDe(l, rang, { world: monde, resume })!;
 const noms = (n: Niveau) => piecesDuNiveau(n).map((r) => r.name);
 const salle = () => base.scene!.room?.name ?? null;
 const arriver = async () => {
@@ -349,7 +349,7 @@ describe("la porte, l'énigme et ce qu'elle garde (V4-359)", () => {
       const e = enigmeDuNiveau(l, n, { world: monde, resume });
       return e?.mecanisme === mecanisme && route(n, n.salles.findIndex((s) => s.id === e.salle));
     });
-  const devant = async (l: typeof lieu) => {
+  const devant = async (l: Lieu) => {
     poser(l);
     const n = niveau(l, 1);
     const e = enigmeDuNiveau(l, n, { world: monde, resume })!;
@@ -358,7 +358,7 @@ describe("la porte, l'énigme et ce qu'elle garde (V4-359)", () => {
     expect(base.scene!.niveau!.puzzle).toBe(true);
     return { n, e };
   };
-  const ouverte = (l: typeof lieu) => base.scene!.donjons![l.id]![1]!.changes.some((e) => e.kind === "door");
+  const ouverte = (l: Lieu) => base.scene!.donjons![l.id]![1]!.changes.some((e) => e.kind === "door");
 
   it("un mot faux remet à zéro ou déclenche le piège une fois ; le bon ouvre, et la page dit le fait", async () => {
     const l = avec("password") ?? expect.unreachable("aucune porte à mot dans les lieux d'essai");
@@ -509,7 +509,7 @@ describe("la main du MJ sur le lieu (V4-359)", () => {
   });
   it("une profondeur voulue dans un monde plat : on descend, et la porte porte sa question", async () => {
     const plat = { ...monde, profondeur: "plats", enigmes: "aucune" };
-    const accessible = (l: typeof lieu) => route(niveau(l, 1), niveau(l, 1).salles.findIndex((x) => x.role === "trial")) !== null;
+    const accessible = (l: Lieu) => route(niveau(l, 1), niveau(l, 1).salles.findIndex((x) => x.role === "trial")) !== null;
     const choisie = deux.find(accessible)!;
     poser(choisie, plat);
     donjon({ depth: 3, doors: [{ level: 1, question: "Qui dort ici ?", answers: ["Anselme"] }] });

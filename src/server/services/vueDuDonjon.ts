@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { ecartsDe, niveauIci, sallesVisitees } from "@/src/core/rules/donjonsEtat";
+import { ecartsDe, niveauIci } from "@/src/core/rules/donjonsEtat";
 import { lbToKg } from "@/src/core/rules/encumbrance";
 import { enMinutesDuMonde } from "@/src/core/rules/mortsAnimes";
 import type { SceneState } from "@/src/core/rules/scene";
