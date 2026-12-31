@@ -33,7 +33,7 @@ App construite, Banc d'essai, page chargée à froid, tailles décompressées, c
 
 ## Ce qui a été fait
 
-- Libellés en fichier gardé par le navigateur ; l'anglais ne se charge que pour qui l'a choisi (ADR 0223).
+- Libellés en fichier gardé par le navigateur ; l'anglais ne se charge que pour qui l'a choisi (ADR 0224).
 - `src/i18n/fr.ts` tirait l'histoire du monde et les catalogues de nature dans le navigateur, par `splitCp` : déplacé dans `currency.ts`.
 - Préchargement au survol (`components/shared/Lien`), outil de dés, assistant, éditeur, plan de déplacement et blocs de lieux à la demande.
 - `error.tsx` avec « Réessayer » dans six espaces.

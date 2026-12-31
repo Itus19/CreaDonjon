@@ -29,6 +29,7 @@ import { zMaisonDuPersonnage, type MaisonDuPersonnage } from "./maisonDuPersonna
 import { zCoutumesDuPersonnage, type CoutumesDuPersonnage } from "./coutumesEtat";
 import { zDevoirs, type Devoirs } from "./devoirsEtat";
 import { zFonctionsTenues, type FonctionTenue } from "../fonctions/fonction";
+import { zGouvernements, type Gouvernement } from "../fonctions/gouvernement";
 import { zDonjons, zNiveauCourant, type Donjons, type NiveauCourant } from "./donjonsEtat";
 import { zEtudes, type Etudes } from "./etudesEtat";
 import { rangerLesVies, zViesSuivies, type ViesSuivies } from "../worldgen/filDeVieEtat";
@@ -632,6 +633,8 @@ export interface SceneState {
   coutumes?: Record<string, CoutumesDuPersonnage>;
   /** V4-293 (`specs/societes.md` §12.2) : par personnage, ce qu'il tient et ce qu'il y a décidé ; jamais un compte (`fonctions/`). */
   fonctions?: Record<string, FonctionTenue[]>;
+  /** V4-298 (`specs/societes.md` §12.5) : par ville, ce que le personnage y a décidé, la colère qu'il y lève, sa campagne. */
+  gouvernements?: Record<string, Gouvernement>;
   /** V4-97 — les personnes à gages de chaque personnage (`gages.ts`). */
   gages?: Record<string, Engagement[]>;
   /** V4-354 — la compagnie de chaque personnage, quand il en a une (`compagnie.ts`). */
@@ -1084,6 +1087,7 @@ export const zSceneState = z.object({
   credits: z.record(z.string(), zCredit).optional(),
   coutumes: z.record(z.string(), zCoutumesDuPersonnage).optional(),
   fonctions: z.record(z.string(), zFonctionsTenues).optional(),
+  gouvernements: zGouvernements.optional(),
   /** V4-97 : les personnes à gages de chaque personnage. */
   gages: z.record(z.string(), z.array(zEngagement).max(ENGAGES_MAX)).optional(),
   /** V4-354 : la compagnie de chaque personnage, et les autres. */

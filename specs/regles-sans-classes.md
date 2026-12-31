@@ -30,11 +30,11 @@ Tout ce qu'une personne sait faire est une **compétence** avec un niveau entier
 
 ### 2.2 Le coût
 
-Le niveau `n` coûte `10 × 1,5ⁿ` heures. Cumul pour atteindre le niveau `N` : `30 × (1,5ᴺ − 1)` heures.
+Le niveau `n` coûte `10 × 1,5ⁿ` heures. Cumul pour atteindre le niveau `N` : `30 × (1,5ᴺ − 1)` heures, arrondi à deux chiffres significatifs.
 
 | Niveau | 1 | 3 | 5 | 7 | 10 | 12 | 15 | 18 | 20 | 25 | 27 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Heures cumulées | 15 | 70 | 200 | 480 | 1 700 | 3 900 | 13 000 | 44 000 | 100 000 | 760 000 | 1 700 000 |
+| Heures cumulées | 15 | 71 | 200 | 480 | 1 700 | 3 900 | 13 000 | 44 000 | 100 000 | 760 000 | 1 700 000 |
 
 Conséquence voulue : aucun plafond écrit, mais une vie humaine s'arrête vers le niveau 20 dans un seul art. Les espèces à longue vie montent plus haut, **sans correction**. Les dieux ont des niveaux fixés à la main (40 et plus).
 
@@ -85,7 +85,7 @@ Chaque langue du monde est une compétence. Paliers : 1 quelques mots, 3 se déb
 
 Les multiplicateurs **ne se cumulent pas** : le plus fort l'emporte. Ceux des dons s'appliquent ensuite, une seule fois.
 
-**8 heures de pratique comptent par jour** *(à régler)*. Pas de rouille : une compétence délaissée ne baisse pas (sauf la tare Mémoire courte).
+**Un jet vaut une heure** d'usage réel *(à régler)*. **8 heures de pratique comptent par jour** *(à régler)*. Pas de rouille : une compétence délaissée ne baisse pas (sauf la tare Mémoire courte).
 
 L'apprentissage par un rite auprès d'une personne de renom (V4-275) est une cinquième source, décrite dans son ticket.
 
@@ -148,7 +148,9 @@ Les PNJ suivent la même règle : âge × métier × origine donnent leurs heure
 
 - **Attaque** : `d20 + compétence de l'arme`. **DD d'un sort** : `8 + niveau de l'élément` (ou du Lien). **Attaque de sort** : `d20 + niveau de l'intention` (ou du Lien).
 - **Classe d'armure** : `10 + bonus d'armure et de bouclier + moitié de la meilleure compétence parmi Réflexes, Bouclier, arme en main`. Décision de l'auteur : la CA de D&D, qui suit l'entraînement.
-- **Points de vie** : `10 + 6 × Vigueur` *(à régler par V5-24)*.
+- **Points de vie** : `10 + 6 × Vigueur`.
+- **Dégâts d'une arme** : ses dés, plus la moitié de Puissance (ou de Réflexes, pour une arme à distance ou de finesse).
+- **Réglé au banc** (V5-24, `docs/audit/2026-12-31-banc-de-combats.md`) : entre égaux en armes, 45 à 59 % des coups touchent et un duel dure 4 à 6 rounds. Une personne sans armure est touchée bien plus souvent.
 - **Sauvegardes** : `d20 + compétence de fond`.
 - **Port d'armure** : paliers 2, 5, 8 pour porter sans malus l'armure légère, intermédiaire, lourde.
 
@@ -266,7 +268,7 @@ Ils s'inscrivent au **registre** de V4-417, dans les domaines de `specs/debut-de
 
 ## 9. Les créatures
 
-- Les blocs du SRD servent tels quels (§6). Le **danger** d'un bloc se calcule de ses nombres et s'affiche en comparaison du personnage, jamais en niveau.
+- Les blocs du SRD servent tels quels (§6). Le **danger** d'un bloc se calcule de ses nombres (points de vie, CA, attaque, dégâts par round) et s'affiche en comparaison du personnage, jamais en niveau : combien de fois plus longtemps que la créature il tiendrait. Quatre fois : sans danger ; une fois et demie : à portée ; au-delà des deux tiers : à égalité ; au-delà du quart : danger ; en dessous : danger mortel *(à régler)*.
 - **Les créatures apprennent aussi** : l'âge d'une créature lui donne des heures par la même règle.
 - **L'assembleur** fabrique une créature à graine fixe, tous ses nombres venant de tables de règles : une base (bloc du ruleset) × un gabarit (ancien, jeune, mort-vivant, géant, corrompu, sacré) × un à trois traits d'élite (effets déjà connus du moteur) × l'histoire du lieu (faune, menaces, terres marquées).
 - **L'unique** : une grammaire de corps (parties, matière, attaque, faiblesse) tirée une fois, avec un nom ; c'est la pièce la plus lourde.

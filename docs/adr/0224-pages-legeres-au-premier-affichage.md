@@ -1,4 +1,4 @@
-# 0223 — Des pages légères au premier affichage (V6-18)
+# 0224 — Des pages légères au premier affichage (V6-18)
 
 **Contexte.** Chaque page portait tous les libellés (340 Ko), la fiche préchargeait 54 routes et chargeait plus de 3 Mo de JavaScript.
 

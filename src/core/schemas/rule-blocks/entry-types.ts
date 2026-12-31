@@ -21,6 +21,8 @@ export const ENTRY_TYPES = [
   "mount",
   // V4-420 : une langue ajoutée par une variante (`add_entry`). Aucune base n'en importe : la liste du CHECK de `ruleset_entries` ne la connaît pas.
   "language",
+  // V5-20 : une compétence des règles sans classes, ajoutée comme une langue.
+  "skill",
 ] as const;
 export type EntryType = (typeof ENTRY_TYPES)[number];
 
@@ -55,4 +57,5 @@ export const REQUIRED_BLOCKS: Partial<Record<EntryType, string[]>> = {
   magic_item: ["item_properties"],
   mount: ["item_properties"],
   language: ["language"],
+  skill: ["skill"],
 };

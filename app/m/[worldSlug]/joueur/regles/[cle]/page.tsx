@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
-import { getRuleEntryPageData } from "@/src/server/services/rules";
+import { ficheDeRegleAvecDanger } from "@/src/server/services/dangerDesCreatures";
 import type { Locale } from "@/src/i18n/request";
 import RuleEntryView from "@/components/rules/RuleEntryView";
 import EnregistrerRecent from "@/components/shell/EnregistrerRecent";
@@ -15,7 +15,7 @@ export default async function JoueurRuleEntryPage({
   const { worldSlug, cle } = await params;
   const supabase = await createClient();
   const locale = (await getLocale()) as Locale;
-  const entry = await getRuleEntryPageData(supabase, worldSlug, cle, locale);
+  const entry = await ficheDeRegleAvecDanger(supabase, worldSlug, cle, locale);
   if (!entry) notFound();
 
   return (

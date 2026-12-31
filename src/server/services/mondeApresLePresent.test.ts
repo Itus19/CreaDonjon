@@ -170,6 +170,7 @@ describe("faireVivreLAnneeDeJeu (V3.2-196)", () => {
   });
 });
 
+const { zGouvernement } = await import("@/src/core/fonctions/gouvernement");
 describe("ce qui s'est passé en jeu pèse sur le monde (V4-220)", () => {
   const etatDuMonde = async () => depuisInstantane(await decompresserInstantane(zInstantaneGarde.parse((base.get("saison")!.data as { simulation: unknown }).simulation)));
   const passer = (faitsQuiPesent?: FaitQuiPese[]) => faireVivreLAnneeDeJeu(supabase, { campaignId: "c", worldId: "w", userId: "u", jourAvant: AN, scene: { ...scene(AN + 1), ...(faitsQuiPesent ? { faitsQuiPesent } : {}) } });
@@ -226,6 +227,19 @@ describe("ce qui s'est passé en jeu pèse sur le monde (V4-220)", () => {
     const attendu = suivreLHistoire(regime, ville, apres);
     expect((base.get("regime-hornver")!.data as RegimeBlockData).equilibrium).toEqual((attendu ?? regime).equilibrium);
     expect(ecritures.includes("regime-hornver")).toBe(attendu !== null);
+  });
+
+  it("V4-298 : l'édit pris au trône entre dans l'histoire à la fin de l'année ; celui d'un trône quitté depuis longtemps, non", async () => {
+    const taxe = { politique: "tax", famille: "salt" };
+    const avec = async (parti?: number) => {
+      remplir();
+      const gouvernements = { "page-hornver": zGouvernement.parse({ decrets: [{ loi: "edict:tax:salt", posee: true, annee: 354, etat: true }], ...(parti === undefined ? {} : { parti }) }) };
+      await faireVivreLAnneeDeJeu(supabase, { campaignId: "c", worldId: "w", userId: "u", jourAvant: AN, scene: { ...scene(AN + 1), gouvernements } });
+      return ((await etatDuMonde()).edits?.enVigueur ?? []).flat().filter((x) => x.politique === taxe.politique && x.famille === taxe.famille).length;
+    };
+    const sans = await avec(352);
+    expect(await avec()).toBe(sans + 1);
+    expect(await avec(354)).toBe(sans + 1);
   });
 
   it("un fait de la scène passe une seule fois, et les faits d'une année vécue sont jetés", async () => {

@@ -2775,6 +2775,10 @@
       "titre": "What you entrust",
       "gestes": { "confier": "Entrust", "retirer": "Take back", "verifier": "Check the books", "expertiser": "Pay for a second look", "reclamer": "Claim what is missing", "plaider": "Go to court", "tenir": "Order: hold", "etendre": "Order: grow", "epargner": "Order: save" }
     },
+    "gouverne": {
+      "titre": "What you govern",
+      "gestes": { "briguer_council": "The council", "briguer_judge": "Judge", "briguer_guard": "The guard", "briguer_collector": "Taxes", "briguer_fief": "A fief", "briguer_state": "The throne", "usurper": "Seize the throne", "parler": "Speak to the crowd", "offrir": "Buy a round", "promettre": "Promise it", "appui": "Ask for their support", "prendre": "Pass this law", "lever": "Lift this law", "ceder": "Give in", "acheter": "Buy off the leaders", "reprimer": "Send the guard", "quitter": "Leave office", "hand_fair": "Fair", "hand_lenient": "Lenient", "hand_harsh": "Harsh", "favours_refused": "Refuse", "favours_taken": "Accept", "local_tax_usual": "Usual", "local_tax_low": "Low", "local_tax_high": "Heavy", "labour_due_usual": "Usual", "labour_due_none": "None", "labour_due_heavy": "Heavy", "guard_usual": "Usual", "guard_few": "Few", "guard_many": "Many", "tax_usual": "Usual", "tax_low": "Low", "tax_high": "Heavy", "spending_usual": "Usual", "spending_spare": "Tight", "spending_generous": "Generous" }
+    },
     "gens": {
       "titre": "Your people",
       "gestes": { "embaucher": "Hire", "renvoyer": "Dismiss", "accorder": "Grant", "augmenter": "Pay more", "baisser": "Pay less", "menager": "Go easy", "presser": "Push harder" }
