@@ -26,6 +26,8 @@ export const zLanguesDuPersonnage = z.object({
   regles: z.array(z.string().min(1).max(60)).max(20),
   /** V4-420 : le nom de celles de `regles` que son jeu de règles ajoute au SRD. */
   ajoutees: z.array(zParler).max(20).optional(),
+  /** V5-48 : dans un jeu de règles sans classes, les heures de chaque langue (sa clé), relues de sa pratique à chaque tour ; absent avec des classes. */
+  heures: z.record(z.string().min(1).max(200), z.number().min(0)).optional(),
   /** Un sort qui fait tout comprendre, ou tout comprendre et parler. */
   sort: z.enum(SORTS_DES_LANGUES).optional(),
   /** V4-379 : par personne qui le suit (interprète, compagnie). */

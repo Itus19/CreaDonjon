@@ -15,10 +15,14 @@ const ecrits: string[] = [];
 /** V3.2-196 : l'état de la simulation au présent, gardé compressé dans le monde généré. */
 const simulation: InstantaneGarde = await compresserInstantane(simulateHistory(MONDE_ESSAI, { years: 300, instantane: true }).instantane!);
 const monde = { frise: true, graine: 7, world: MONDE_ESSAI as unknown, simulation: simulation as InstantaneGarde | undefined };
+/** V5-28 : les compétences et les heures d'une partie sans classes. */
+const jeu: { sansClasses: unknown; etats: unknown[] } = { sansClasses: null, etats: [] };
 const an = (year: number) => ({ year, month: null, day: null, precision: "year", end: null, label: null });
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/services/worlds", () => ({ getCalendar: async () => DEFAULT_CALENDAR }));
+vi.mock("./competencesDuRuleset", () => ({ jeuDeNaissance: async () => jeu.sansClasses }));
+vi.mock("./memoireDesRegles", () => ({ rulesetDeLaCampagne: async () => "r" }));
 vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => monde.graine }));
 vi.mock("@/src/server/repos/campaigns", () => ({ listPcEntityIdsForWorld: async () => ["defunt", "autre-pj"] }));
 vi.mock("@/src/server/services/traitsDeFamille", () => ({
@@ -51,11 +55,12 @@ vi.mock("@/src/server/repos/blocks", () => ({
     ], groupBy: "none" } },
   ],
 }));
-vi.mock("@/src/server/repos/runtimeState", () => ({ listRuntimeStatesForCampaign: async () => [{ entity_id: "deja-mort", state: { death_saves: { success: 0, fail: 3 } } }] }));
+vi.mock("@/src/server/repos/runtimeState", () => ({ listRuntimeStatesForCampaign: async () => [{ entity_id: "deja-mort", state: { death_saves: { success: 0, fail: 3 } } }, ...jeu.etats] }));
 vi.mock("@/src/core/schemas/runtimeState", () => ({ zRuntimeState: { safeParse: (s: unknown) => ({ success: true, data: s }) } }));
 vi.mock("@/src/server/services/runtimeState", () => ({
-  applyRuntimeStateChange: async (_s: unknown, p: { entityId: string; campaignId: string }) => {
-    ecrits.push(`mort:${p.campaignId}:${p.entityId}`);
+  applyRuntimeStateChange: async (_s: unknown, p: { entityId: string; campaignId: string; patch: { practice?: { hours: Record<string, number>; aged?: unknown } } }) => {
+    if (p.patch.practice) ecrits.push(`heures:${p.entityId}:${JSON.stringify(p.patch.practice)}`);
+    else ecrits.push(`mort:${p.campaignId}:${p.entityId}`);
   },
 }));
 vi.mock("@/src/server/services/blocks", () => ({
@@ -99,12 +104,23 @@ const scene = { ...emptyScene("lieu", { day: 4, hour: 22, minute: 0 }), releve: 
 
 beforeEach(() => {
   ecrits.length = 0;
+  jeu.sansClasses = null;
+  jeu.etats = [];
   monde.frise = true;
   monde.graine = 7;
   monde.simulation = simulation;
 });
 
 describe("laisserPasserLesAnnees (V3.2-158)", () => {
+  it("sans classes, qui a des heures vieillit par ses jets : l'âge épuisé tue, une jeunesse passe sans perte (V5-28)", async () => {
+    jeu.sansClasses = { competences: [{ key: "t-vigueur", name: "Vigueur", family: "fond", core: "vigor" }], dons: [], origines: [], donsDesEspeces: {} };
+    const heures = { death_saves: { success: 0, fail: 0 }, practice: { hours: { "t-vigueur": 480 } } };
+    jeu.etats = [{ entity_id: "vieux", state: heures }, { entity_id: "jeune", state: heures }];
+    await laisserPasserLesAnnees(supabase, { campaignId: "c", worldId: "w", userId: "u", defuntId: "defunt", mois: 120, scene, epargnes: ["fille"] });
+    expect(ecrits).toContain("mort:c:vieux");
+    expect(ecrits.find((e) => e.startsWith("heures:jeune"))).toContain('"t-vigueur":480');
+    expect(ecrits.find((e) => e.startsWith("heures:jeune"))).toContain('"age":30');
+  });
   it("fait mourir les très vieux dans la partie, épargne le défunt, les PJ et l'héritier, puis avance la scène", async () => {
     const apres = await laisserPasserLesAnnees(supabase, { campaignId: "c", worldId: "w", userId: "u", defuntId: "defunt", mois: 300, scene, epargnes: ["fille"] });
     expect(ecrits).toContain("mort:c:vieux");

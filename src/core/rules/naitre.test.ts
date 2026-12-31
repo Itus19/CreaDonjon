@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { zSettlementBlockData, type SettlementHistoryPresent } from "../schemas/blocks/settlement";
 import { originesOffertes, terreDeNaissance } from "../worldgen/terreDeNaissance";
 import { JEU_D_ESSAI as JEU } from "./naissanceEssai";
-import { cleDeLangue, heuresDeDepart, naitre, partageDesHeures, type Naissance, type Ne } from "./naitre";
-import { heuresPour, niveauDe } from "./pratique";
+import { heuresDeDepart, naitre, partageDesHeures, type Naissance, type Ne } from "./naitre";
+import { cleDeLangue, heuresPour, niveauDe } from "./pratique";
 
 const PRESENT: SettlementHistoryPresent = { stability: 0.6, famine: null, epidemic: null, refugees: 0, war: null };
 const ville = (plus: object = {}, present: Partial<SettlementHistoryPresent> | null = {}) =>

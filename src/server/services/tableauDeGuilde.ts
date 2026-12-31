@@ -24,6 +24,9 @@ import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import { nomDeLaMenace } from "@/src/core/threats/contact";
 import type { ThreatState } from "@/src/core/threats/threats";
 import { formeDeLaMaison, maisonPermise } from "@/src/core/worldgen/guilde";
+import { indiceDuNiveau } from "@/src/core/worldgen/history/donjons/danger";
+import { profondeurDe } from "@/src/core/worldgen/history/donjons/profondeur";
+import { puissanceAuFond } from "@/src/core/worldgen/history/grandDonjon";
 import { contenuDuLieu, lieuxDuResume, type Occupant } from "@/src/core/worldgen/history/pagesDesLieux";
 import { natureDuPresent, terreDuPresent } from "@/src/core/worldgen/history/present";
 import { EFFECTIF_MIN, pertesEnAttente, pille } from "@/src/core/worldgen/history/sim/territoires";
@@ -148,6 +151,8 @@ export async function lireLeTableau(supabase: TypedClient, p: QuiLitLeTableau, i
     lesDisparus(supabase, maison.cityId),
     lesConvois(supabase, ville, carte),
   ]);
+  // Après le lieu voisin, pas en même temps : les deux peuvent écrire sur la carte.
+  const donjons = await lesDonjons(supabase, p, carte);
   const plante = laPlante(p.scene, carte, calendrier, graine, tirage("plante"));
   const soigne = gens.ici.find((g) => g.metier === "pretre");
   const pour = soigne ?? gens.ici.find((g) => g.metier === "artisan");
@@ -157,6 +162,7 @@ export async function lireLeTableau(supabase: TypedClient, p: QuiLitLeTableau, i
     jour,
     menaces,
     lieux,
+    donjons,
     intrigues,
     liens,
     disparus,
@@ -352,7 +358,8 @@ const FP_DE_L_OCCUPANT: Readonly<Record<Occupant, number>> = { personne: 0, brig
 async function lesLieux(supabase: TypedClient, p: QuiLitLeTableau, carte: Carte | null): Promise<FaitsDuTableau["lieux"]> {
   const resume = carte?.marches.history;
   if (!carte || !resume) return [];
-  const proche = lieuxDuResume(resume)
+  // V4-360 : un grand donjon a son affiche à lui.
+  const proche = lieuxDuResume(resume).filter((l) => !puissanceAuFond(l, resume))
     .flatMap((lieu) => {
       const ancre = carte.portee(lieu.anchorSiteId);
       return ancre ? [{ lieu, memePays: ancre.memePays, jours: Math.max(1, ancre.jours + Math.ceil(lieu.km / KM_PAR_JOUR)) }] : [];
@@ -363,6 +370,29 @@ async function lesLieux(supabase: TypedClient, p: QuiLitLeTableau, carte: Carte 
   const page = map ? await faireConnaitreLeLieu(supabase, { worldId: p.worldId, campaignId: p.campaignId, userId: p.callerId, carte: map, lieu: proche.lieu }) : null;
   if (!page) return [];
   return [{ id: page, nom: proche.lieu.name, jours: proche.jours, memePays: proche.memePays, fp: FP_DE_L_OCCUPANT[contenuDuLieu(proche.lieu, carte.marches.world, resume).occupant] }];
+}
+
+/** V4-360 — les grands donjons des environs : la ville paie pour qu'on descende, un niveau plus bas que le personnage n'est allé, jusqu'à celle qui les creuse. Rien à lire dans un monde qui n'en a pas. */
+async function lesDonjons(supabase: TypedClient, p: QuiLitLeTableau, carte: Carte | null): Promise<FaitsDuTableau["donjons"]> {
+  const resume = carte?.marches.history;
+  if (!carte || !resume) return [];
+  const grands = lieuxDuResume(resume).flatMap((lieu) => {
+    const ancre = puissanceAuFond(lieu, resume) && carte.portee(lieu.anchorSiteId);
+    if (!ancre) return [];
+    const profondeur = profondeurDe(lieu, carte.marches.world, resume);
+    const niveau = 1 + Math.max(0, ...Object.keys(p.scene.donjons?.[lieu.id] ?? {}).map(Number));
+    return niveau > profondeur ? [] : [{ lieu, niveau, rang: indiceDuNiveau(lieu, niveau, profondeur), memePays: ancre.memePays, jours: Math.max(1, ancre.jours + Math.ceil(lieu.km / KM_PAR_JOUR)) }];
+  });
+  if (grands.length === 0) return [];
+  const map = await lireLaCarte(supabase, p.worldId);
+  if (!map) return [];
+  const out: FaitsDuTableau["donjons"][number][] = [];
+  // L'un après l'autre : faire connaître un lieu écrit sur la carte.
+  for (const { lieu, ...g } of grands) {
+    const page = await faireConnaitreLeLieu(supabase, { worldId: p.worldId, campaignId: p.campaignId, userId: p.callerId, carte: map, lieu });
+    if (page) out.push({ ...g, id: page, lieuId: lieu.id, nom: lieu.name });
+  }
+  return out;
 }
 
 // ——— La nature ———

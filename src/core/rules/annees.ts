@@ -64,6 +64,8 @@ export interface PersonneDuMonde {
   petrifie?: boolean;
   /** V4-167 (Archidruide) : le corps ne vieillit que d'un an par décennie. */
   vieillitLentement?: boolean;
+  /** V5-28 : dans des règles sans classes, ses jets de vieillesse disent quand l'âge la tue ; il ne reste ici que la maladie et l'accident. */
+  sansMortDeLAge?: boolean;
 }
 
 /**
@@ -90,7 +92,7 @@ export function tirerLesMorts(p: { personnes: readonly PersonneDuMonde[]; mois: 
     const facteur = personne.vie;
     for (let debut = 0; debut < p.mois; debut += 12) {
       const duree = Math.min(12, p.mois - debut);
-      const age = personne.age === null ? null : ageDuCorps(personne.age, debut, personne.vieillitLentement) / facteur;
+      const age = personne.sansMortDeLAge ? 0 : personne.age === null ? null : ageDuCorps(personne.age, debut, personne.vieillitLentement) / facteur;
       const chance = 1 - Math.pow(1 - risqueAnnuel(age), duree / 12);
       if (rng.nextInt(1_000_000) < chance * 1_000_000) {
         morts.push({ id: personne.id, moisDeLaMort: debut + 1 + rng.nextInt(duree), age: personne.age ?? 0 });

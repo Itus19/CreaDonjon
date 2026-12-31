@@ -43,6 +43,8 @@ export interface FaitsDuTableau {
   bandes: readonly BandeDeVille[];
   convois: readonly (Portee & { vers: Personne; denree: FamilleNegociee; nomDeLaDenree: string; bande: boolean })[];
   lieux: readonly (Portee & { id: string; nom: string; fp: number })[];
+  /** V4-360 : les grands donjons des environs, et le prochain niveau où le personnage n'est pas descendu ; `lieuId` : le lieu, `id` : sa page. */
+  donjons: readonly (Portee & { id: string; lieuId: string; nom: string; niveau: number; rang: Rang })[];
   /** Une bête d'ici là où les prédateurs ne manquent pas ; `peau` : l'objet que donne son dépeçage. */
   bete: { cle: string; nom: string; peau: string; fp: number } | null;
   plante: { cle: string; nom: string; rare: boolean; pour: Personne } | null;
@@ -55,7 +57,7 @@ export interface FaitsDuTableau {
   /** Une épidémie court ici, et quelqu'un soigne avec cette plante. */
   epidemie: { plante: { cle: string; nom: string }; pour: Personne } | null;
 }
-export const SANS_FAIT: Omit<FaitsDuTableau, "jour"> = { menaces: [], bandes: [], convois: [], lieux: [], bete: null, plante: null, disparus: [], intrigues: [], liens: [], fetes: [], perdues: [], epidemie: null };
+export const SANS_FAIT: Omit<FaitsDuTableau, "jour"> = { menaces: [], bandes: [], convois: [], lieux: [], donjons: [], bete: null, plante: null, disparus: [], intrigues: [], liens: [], fetes: [], perdues: [], epidemie: null };
 
 export interface Affiche {
   genre: GenreDAffiche;
@@ -147,6 +149,10 @@ export function tableauDe(m: MaisonAuTableau, f: FaitsDuTableau): Affiche[] {
   }
   for (const l of f.lieux.filter(aPortee)) {
     out.push(afficher({ genre: "survey", source: l.id, danger: { fp: l.fp }, titre: T.survey.titre(l.nom), fait: T.survey.fait(l.nom, l.jours), etapes: [{ text: T.survey.aller(l.nom), check: { kind: "reach_location", entity_id: l.id } }, auRetour], payeur: "guild", echeance: reclouee + 2 * l.jours + 14 }));
+  }
+  for (const d of f.donjons.filter(aPortee)) {
+    // V4-360 : chaque niveau est une affiche à lui : qu'une autre compagnie en revienne ne décloue pas la suivante.
+    out.push(afficher({ genre: "survey", source: `${d.id}#${d.niveau}`, danger: d.rang, titre: T.descent.titre(d.nom, d.niveau), fait: T.descent.fait(d.nom, d.jours), etapes: [{ text: T.descent.descendre(d.nom, d.niveau), check: { kind: "level_reached", place: d.lieuId, level: d.niveau } }, auRetour], payeur: "town", echeance: reclouee + 2 * d.jours + 14 }));
   }
   if (f.bete) {
     out.push(afficher({ genre: "hunt", source: `bete:${f.bete.cle}`, danger: { fp: f.bete.fp }, titre: T.hunt.titre(f.bete.nom), fait: T.hunt.fait(f.bete.nom), etapes: [{ text: T.hunt.preuve(f.bete.nom), check: { kind: "have_item", name: f.bete.peau } }, auRetour], payeur: "land", echeance: reclouee + 14 }));

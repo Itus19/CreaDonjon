@@ -1,9 +1,10 @@
 import type { AuFond } from "../../../schemas/blocks/dungeon";
 import { SeededRng } from "../../../dice/rng";
 import type { HistorySummary } from "../../../schemas/blocks/historySummary";
-import { GENRES_DE_PUISSANCE, type GenreDePuissance } from "../../puissances";
+import { GENRES_DE_PUISSANCE } from "../../puissances";
 import { deriveSeed } from "../../seed";
 import type { AbstractWorld } from "../../world";
+import { DE_LA_PUISSANCE, puissanceDuLieu } from "../grandDonjon";
 import type { LieuDAventure } from "../lieuxAventure";
 import { occupantsDuGenre, type ContenuDuLieu, type Occupant } from "../pagesDesLieux";
 import { chuteDuFait, type Chute } from "./batisseurs";
@@ -65,7 +66,6 @@ export function besoinDuGroupe(o: OccupantVivant, voisins: readonly OccupantViva
 /** Ce pour quoi le lieu a été scellé. */
 export { AU_FOND, type AuFond } from "../../../schemas/blocks/dungeon";
 
-const DE_LA_PUISSANCE: Readonly<Record<GenreDePuissance, OccupantVivant>> = { dragon: "monstres", archmage: "gardiens", undead_lord: "morts", fiend: "adeptes", guardian: "gardiens" };
 /** Ce qui a vidé une ville y est parfois resté. */
 const DE_LA_CHUTE: Readonly<Partial<Record<Chute, OccupantVivant>>> = { epidemic: "morts", siege: "morts", spell: "vases" };
 
@@ -79,6 +79,9 @@ export function fondDuLieu(lieu: LieuDAventure, contenu: ContenuDuLieu, resume: 
 const QUI_TIENT_CE_FOND: Readonly<Record<AuFond, Occupant>> = { buried_ruler: "morts", flooded_vein: "vases", unearthed_thing: "monstres", plague_pit: "morts", garrison_pay: "morts", sealed_shrine: "gardiens", town_cistern: "monstres", power_lair: "monstres" };
 
 function fondDeLHistoire(lieu: LieuDAventure, contenu: ContenuDuLieu, resume: HistorySummary): { quoi: AuFond; occupant: Occupant } | null {
+  // V4-360 : au fond d'un grand donjon, celle qui le creuse.
+  const creusePar = puissanceDuLieu(lieu);
+  if (creusePar) return { quoi: "power_lair", occupant: DE_LA_PUISSANCE[creusePar] };
   const maudit = resume.present?.hallows?.some(([id, sacree]) => id === (lieu.ruinSiteId ?? lieu.anchorSiteId) && sacree === 0) ?? false;
   switch (lieu.genre) {
     case "camp":

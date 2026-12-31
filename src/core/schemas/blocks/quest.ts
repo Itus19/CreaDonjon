@@ -40,6 +40,8 @@ export const zQuestCheck = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("convoy_arrived"), entity_id: z.string().min(1) }),
   /** V4-353 — il était encore dans cette ville ce jour-là : la garde a tenu. */
   z.object({ kind: z.literal("guard_held"), entity_id: z.string().min(1), day: z.number().int().min(1) }),
+  /** V4-360 — il est descendu jusqu'à ce niveau de ce lieu (`lieu:…`). */
+  z.object({ kind: z.literal("level_reached"), place: z.string().min(1).max(240), level: z.number().int().min(1).max(99) }),
 ]);
 export type QuestCheck = z.infer<typeof zQuestCheck>;
 

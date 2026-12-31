@@ -81,7 +81,7 @@ import { lireLesPresents, quiPeutParler } from "@/src/server/services/lesPresent
 import { revelerNomsDits } from "@/src/server/services/nomPourLaTable";
 import { langueEnvers } from "@/src/server/services/niveauDeLangue";
 import { legendesDeLaVille, vieDeLAbsent, type ParamsDeLaParole, type ParoleDite } from "@/src/server/services/parolesDuTour";
-import { jouerLeMarche, lireLeMarche, sousListe, sujetsDuMarche, type Marche, type MarcheJoue, type MondeDuMarche } from "@/src/server/services/monnaieDuSavoir";
+import { enseigneIci, jouerLeMarche, lireLeMarche, sousListe, sujetsDuMarche, type Marche, type MarcheJoue, type MondeDuMarche } from "@/src/server/services/monnaieDuSavoir";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { addAttitudeEvent } from "@/src/server/services/psyche";
 import { raconterSaReputation } from "@/src/server/services/reputation";
@@ -390,7 +390,7 @@ export async function preparerLaConversation(
   if (cle === "offer" || cle === "ask") {
     // V4-275 : ce qu'on propose et ce qu'on demande se choisit dans une seconde liste, sans passer de tour.
     const pret = await lireSonSavoir(supabase, p, { scene, present, presents, entites, cle: null });
-    const liste = sousListe(cle, await lireLeMarche(supabase, p, mondeDuMarche(p, { scene, present, entites, connues, pret })));
+    const liste = sousListe(cle, await lireLeMarche(supabase, p, mondeDuMarche(p, { scene, present, entites, connues, pret })), cle === "ask" && (await enseigneIci(supabase, p)));
     if (!liste) return tourOrdinaire;
     return { kind: "sujets", message: liste.note, conversation: { npc: { id: present.id, nom: present.name }, sujets: liste.sujets, note: liste.note, sansTour: true } };
   }

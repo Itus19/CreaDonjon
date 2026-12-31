@@ -5,7 +5,7 @@ import { refusDeLOrigine, type TerreDeNaissance } from "../worldgen/terreDeNaiss
 import { competenceApprise, type CatalogueDeCompetences, type CompetenceDuJeu } from "./competences";
 import { donsDeLignee, donsDuSort, donsPortes, pratiqueSousDons, refusDesDons, type CatalogueDeDons, type DonPorte } from "./dons";
 import type { Foyer } from "./foyers";
-import { apprisAvantLeJeu, heuresPour, type PratiqueGardee } from "./pratique";
+import { apprisAvantLeJeu, cleDeLangue, heuresPour, langueDeLaCle, type PratiqueGardee } from "./pratique";
 
 /**
  * V5-25 (`specs/regles-sans-classes.md` §5) — naître : ce qu'une entité sans
@@ -89,10 +89,6 @@ export function partageDesHeures(total: number): { enfance: number; jeunesse: nu
 
 export const NIVEAU_DE_LA_LANGUE_MATERNELLE = 9;
 const NIVEAU_DU_SAVOIR_ANCIEN = 2;
-/** La clé de pratique d'une langue du monde ; elle ne vient d'aucune fiche du ruleset. */
-const LANGUE = "language:";
-export const cleDeLangue = (parler: string): string => `${LANGUE}${parler}`;
-export const langueDeLaCle = (cle: string): string | null => (cle.startsWith(LANGUE) ? cle.slice(LANGUE.length) : null);
 
 const seChoisit = (c: CompetenceDOrigine): c is Extract<CompetenceDOrigine, { choose: unknown }> => "choose" in c;
 /** Les compétences parmi lesquelles une origine laisse choisir, choix par choix. */

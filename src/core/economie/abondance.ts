@@ -82,6 +82,8 @@ export interface PresentDuCommerce {
   maitres?: ReadonlyMap<string, string | null>;
   /** V4-327 — les villes dont la terre a cédé (`present.land`), et depuis quand. */
   terres?: ReadonlyMap<string, { nature: NatureDeRuine; depuis: number }>;
+  /** V4-360 — les villes qui vivent d'un grand donjon : ce qu'on en remonte se vend chez elles. */
+  donjons?: ReadonlySet<string>;
   /** V4-279 — les paires d'États dont un pacte garde les routes ouvertes malgré les guerres des autres ; celles d'un traité de commerce, dont les taxes ne frappent pas l'autre. */
   routesOuvertes?: ReadonlySet<string>;
   sansTaxe?: ReadonlySet<string>;
@@ -125,6 +127,9 @@ export const CE_QUE_RETIENT_LA_TERRE: Readonly<Record<NatureDeRuine, Partial<Rec
   salt: { grain: 2, produce: 1.5 },
   dust: { grain: 2, produce: 1, livestock: 1 },
 };
+
+/** V4-360 — ce qui sort d'un grand donjon, en crans de production (choix maison) : du minerai, des pierres, et ce que donnent les bêtes. */
+export const CE_QUI_SORT_D_UN_DONJON: Partial<Record<FamilleDeDenree, number>> = { iron: 1, precious: 2, remedies: 1 };
 
 export interface BandeQuiPille {
   id: string;
@@ -384,6 +389,7 @@ export function calculerAbondance(world: AbstractWorld, options: OptionsAbondanc
 
   const productions = lieux.map((l) => {
     const p = productionDe(l, world.goodsByBiome);
+    if (present?.donjons?.has(l.site.id)) for (const [f, crans] of Object.entries(CE_QUI_SORT_D_UN_DONJON) as [FamilleDeDenree, number][]) p[f] = Math.min(4, p[f] + crans);
     const terre = present?.terres?.get(l.site.id);
     if (!terre) return p;
     const retenu = CE_QUE_RETIENT_LA_TERRE[terre.nature];
@@ -482,6 +488,8 @@ export function presentDuCommerce(resume: HistorySummary | undefined): PresentDu
     if (dernier) maitres.set(v.siteId, dernier[1]);
   }
   const out: PresentDuCommerce = { famines, maitres };
+  const donjons = new Set((p.powers ?? []).flatMap((x) => x[6] ?? []));
+  if (donjons.size > 0) out.donjons = donjons;
   // V4-327 : un résumé d'avant les terres n'en dit rien ; le commerce y garde son calcul d'avant.
   if (p.land && p.land.length > 0) out.terres = new Map(p.land.map(([siteId, nature, depuis]) => [siteId, { nature: NATURES_DE_RUINE[nature]!, depuis }]));
   // V4-289 : un résumé d'avant ne dit pas ce que les bandes prennent ; le commerce y garde son calcul d'avant.

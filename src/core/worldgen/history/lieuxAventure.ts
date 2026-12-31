@@ -27,8 +27,8 @@ export const LIEUX_PAR_REGION = 2;
 /** Une région sur tant (en pour cent) en reçoit deux quand ses faits le permettent. */
 const CHANCE_D_UN_SECOND = 45;
 /** La distance à la ville la plus proche, en km : une demi-journée de marche au plus. */
-const KM_MIN = 3;
-const KM_MAX = 18;
+export const KM_MIN = 3;
+export const KM_MAX = 18;
 /** À partir de cette altitude, une ville a pu vivre d'une mine. */
 export const ALTITUDE_D_UNE_MINE_M = 500;
 
