@@ -46,6 +46,7 @@ export default function VoletReglages({ campaignId, worldSlug, initial, lecture 
       solo_intrigue_density: patch.solo_intrigue_density ?? valeurs.solo_intrigue_density,
       solo_destiny: patch.solo_destiny ?? valeurs.solo_destiny,
       solo_road_danger: patch.solo_road_danger ?? valeurs.solo_road_danger,
+      harmonisation: patch.harmonisation !== undefined ? patch.harmonisation : valeurs.harmonisation,
     });
     setOccupe(true);
     const echec = await enregistrerReglagesTable(campaignId, patch, t("volet.erreur"));

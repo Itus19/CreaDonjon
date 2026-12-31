@@ -7707,5 +7707,54 @@
     "trouve": "{sort} is found. It enters the spellbook.",
     "manque": "The spell slips away.",
     "melangeAppris": "These two elements give: {nom}."
+  },
+  "liens": {
+    "etats": {
+      "libre": "Not attuned",
+      "attente": "At next rest",
+      "attenteLong": "At next long rest",
+      "lie": "Attuned"
+    },
+    "aide": {
+      "attente": "The bond forms during that rest; until then the item's effects sleep. Click to give up",
+      "lie": "Attuned: its effects count while equipped. Click to end the bond"
+    },
+    "aideLibre": {
+      "instant": "This item requires attunement: click to attune at once",
+      "short_rest": "This item requires attunement: click to attune at the next rest, short or long",
+      "long_rest": "This item requires attunement: click to attune at the next long rest"
+    },
+    "compte": "Bonds: {pris} of {limite}",
+    "trop": "{pris} bonds where {limite} are possible: choose the {trop, plural, one {bond} other {# bonds}} to end. Until then nothing is lost, and nothing new can be attuned.",
+    "reglage": {
+      "titre": "Attunement",
+      "aide": "Some items require a bond before giving their effects. Can be changed at any time: lowering the limit ends no bond, you choose which ones to keep.",
+      "limite": "How many attuned items",
+      "limites": {
+        "rules": "As the rules say",
+        "none": "No limit",
+        "fixed": "A fixed number",
+        "grows": "By Willpower"
+      },
+      "limitesAide": {
+        "rules": "Three items and a short rest in D&D 2024; without classes, Willpower adds a fourth bond at level 8 and a fifth at level 14.",
+        "none": "No item requires a bond: wearing it is enough. Wearing a cursed item is also enough to wake its curse.",
+        "fixed": "The same number for everyone; what a character's rules grant is added to it.",
+        "grows": "Three bonds, four at Willpower 8, five at Willpower 14. Class rules have no Willpower: the fixed number applies there."
+      },
+      "nombre": "Attuned items at most",
+      "nombreAide": "Three in the 2024 rules. An item heavy on the soul counts for two.",
+      "temps": "What a bond takes",
+      "tempsNoms": {
+        "instant": "Nothing, it is immediate",
+        "short_rest": "A short rest",
+        "long_rest": "A long rest"
+      },
+      "tempsAide": {
+        "instant": "The item is attuned on the spot.",
+        "short_rest": "The bond forms during the next rest, short or long.",
+        "long_rest": "The bond forms during the next long rest."
+      }
+    }
   }
 }

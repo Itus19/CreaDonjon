@@ -15,7 +15,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `case` | Case à cocher | components/shared/Checkbox.tsx | 5 |
 | `interrupteur` | Interrupteur | OutilDes.tsx (pas de composant partagé) | 3 |
 
-## Ecrans.dc.html (113 Ko, 13 sections)
+## Ecrans.dc.html (118 Ko, 13 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -29,11 +29,11 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `chargement` | Chargement | WikiFicheSkeleton.tsx · SqueletteEcran.tsx · EntityTree.tsx | 2 |
 | `texte` | Texte d'une fiche | app/globals.css (.rich-text-content, .entity-title, .block-title, .mech) · blocks/TextBlockEditor.tsx | 4 |
 | `regle-centre` | Règle au centre (V3.1-94) | components/rules/RuleEntryView.tsx · LienRegle.tsx · ModifiedBlockBadge.tsx · RuleRefsPanel.tsx · lib/ui/regleEcran.ts | 9 |
-| `nouvelle-partie` | Nouvelle partie et réglages de la partie (V3.2-91, 105, 113) | app/nouvelle-partie/NouvellePartie.tsx · components/solo/nouvellePartie/Lancement.tsx · components/solo/nouvellePartie/MondeNeuf.tsx · components/solo/nouvellePartie/EspecesDuMonde.tsx · components/solo/nouvellePartie/PeuplesDeLaCarte.tsx · ReglerLaCarte.tsx · components/solo/reglages/ReglagesPartie.tsx · ReglagesDuMonde.tsx | 35 |
+| `nouvelle-partie` | Nouvelle partie et réglages de la partie (V3.2-91, 105, 113) | app/nouvelle-partie/NouvellePartie.tsx · components/solo/nouvellePartie/Lancement.tsx · components/solo/nouvellePartie/MondeNeuf.tsx · components/solo/nouvellePartie/EspecesDuMonde.tsx · components/solo/nouvellePartie/PeuplesDeLaCarte.tsx · ReglerLaCarte.tsx · components/solo/reglages/ReglagesPartie.tsx · ReglagesDuMonde.tsx · components/rules/ReglageHarmonisation.tsx | 40 |
 | `ouverture` | Scène d'ouverture | ChoixOuverture.tsx | 2 |
 | `depart-solo` | Départ d'une partie solo : étapes et personnages tirés | PlayerShell.tsx (CoquilleSoloHorsJeu) · ChooseCharacterScreen.tsx · ContenuCartePersonnageTire.tsx · V3.2-205, 206 | 6 |
 
-## Fiche.dc.html (219 Ko, 29 sections)
+## Fiche.dc.html (221 Ko, 29 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -50,7 +50,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `pastilles-du-lieu` | Pastilles du lieu (V4-196) | entities/PastillesDuLieu.tsx · EditEntityForm.tsx (en-tête d'une page de lieu, MJ seul) | 4 |
 | `archetype-vie` | Archétype de vie (V3.2-37) | components/entities/psyche/PersonalityRadar.tsx, components/blocks/PersonalityBlockEditor.tsx | 3 |
 | `emplacements` | Égaliseur : emplacements et ressources | Egaliseur.tsx | 5 |
-| `objet` | Carte d'objet | InventoryPanel.tsx (ItemCard) | 13 |
+| `objet` | Carte d'objet | InventoryPanel.tsx (ItemCard) | 15 |
 | `objet-equipable` | Bloc « Objet équipable » (AG-19) | components/blocks/EquippableBlockEditor.tsx · rules/briques/ContexteBriques.tsx | 9 |
 | `porte-monnaie` | Porte-monnaie | InventoryPanel.tsx · FicheJouableSac.tsx · lib/ui/monnaie.ts | 8 |
 | `pastille-de-flamme` | Pastille de flamme | FicheJouableSac.tsx · lib/ui/lumieresDuSac.ts | 2 |

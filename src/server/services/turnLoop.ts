@@ -2419,6 +2419,7 @@ async function appliquerLeTour(
       // V3.2-218 : Restauration magique d'office, comme tout repos court du récit.
       const repos = await takeShortRest(supabase, { entityId: params.entityId, campaignId: params.campaignId, hitDiceSpent: {}, actorUserId: params.callerId, locale: params.locale, arcaneRecovery: true, ctx });
       if ("error" in repos) console.error("Repos court d'une nuit coupée non appliqué", repos.error);
+      else if (repos.liens) reposChange = `${reposChange} ${repos.liens.join(" ")}`;
     }
   } else if (sommeil?.repos === "applique" && hantise?.tourmente) {
     // V4-184 : le Rêve terrifiant raté : pas de bénéfice du repos, et ses dégâts psychiques au réveil, par le même cœur.
@@ -2457,6 +2458,8 @@ async function appliquerLeTour(
       reposChange = `${reposChange ?? ""} Tu peux changer tes sorts préparés dans l'onglet Magie, jusqu'à ta prochaine action.`.trim();
     }
     if (!("error" in repos)) {
+      // V5-51 : les liens voulus se nouent pendant la nuit.
+      if (repos.liens) reposChange = `${reposChange ?? ""} ${repos.liens.join(" ")}`.trim();
       try {
         const lutte = await afflictionsAuReposLong(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId });
         if (lutte.length > 0) reposChange = `${reposChange ?? ""} ${lutte.join(" ")}`.trim();
@@ -2488,6 +2491,7 @@ async function appliquerLeTour(
       } else {
         const rendus = repos.slotsRecovered ? Object.entries(repos.slotsRecovered).map(([n, c]) => `${c} emplacement${c > 1 ? "s" : ""} du niveau ${n}`).join(", ") : null;
         reposChange = `${phraseReposCourt("applique", repos.hpHealed)}${rendus ? ` ${ctx.sheet.features.some((f) => f.key === "land-natural-recovery") ? "Ressourcement" : "Restauration magique"} : ${rendus} récupéré${rendus.includes("emplacements") ? "s" : ""}.` : ""}${repos.sorceryPointsRecovered ? ` Restauration ensorcelée : ${repos.sorceryPointsRecovered} point${repos.sorceryPointsRecovered > 1 ? "s" : ""} de sorcellerie récupéré${repos.sorceryPointsRecovered > 1 ? "s" : ""}.` : ""}`;
+        if (repos.liens) reposChange = `${reposChange} ${repos.liens.join(" ")}`;
         // V4-129 — Mémorisation de sort : un sort préparé du grimoire peut être échangé, jusqu'à la prochaine action.
         if (ctx.sheet.features.some((f) => f.key === MEMORIZE_SPELL) && hasSpellbook(ctx.spellcastingData)) {
           reposChange = `${reposChange} Mémorisation de sort : tu peux échanger un sort préparé contre un autre du grimoire dans l'onglet Magie, jusqu'à ta prochaine action.`;

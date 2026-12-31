@@ -399,7 +399,8 @@ export default function FicheJouableSolo({
     weight,
     equipment,
     cost,
-  } = useCharacterSheetContext(worldSlug, character, inventory, spellcasting);
+    equippedItems,
+  } = useCharacterSheetContext(worldSlug, character, inventory, spellcasting, undefined, remote?.sheet.attunementSlots === null);
   const sheet = ficheDuJeu(calculee, remote?.sheet);
 
   // V4-166 : les jets ciblés de la table (appelés toujours, règle des hooks ; utilisés seulement avec `jetsALaTable`).
@@ -520,6 +521,24 @@ export default function FicheJouableSolo({
       apresGesteFiche();
       if (moyen === "short_rest") await reloadRemote();
       return corps.fait ?? "";
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** V5-51 : se lier, se délier (ou enfiler, dans une partie sans liens) ; rend le refus, ou la malédiction réveillée. */
+  async function changerUnLien(itemId: string, geste: { attuned: boolean } | { equipped: boolean }): Promise<string | null> {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/entities/${entityId}/actions/equip`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ campaignId, itemId, ...geste }) });
+      const corps = (await res.json().catch(() => null)) as { error?: string; id?: string; version?: number; data?: unknown } | null;
+      if (!res.ok || !corps?.id || corps.version === undefined) return corps?.error ?? "Le lien n'a pas pu changer.";
+      const { id, version, data } = corps;
+      setBlocks((prev) => (Array.isArray(prev) ? prev.map((b) => (b.id === id ? { ...b, data, version } : b)) : prev));
+      apresGesteFiche();
+      await reloadRemote();
+      const malediction = res.headers.get("x-malediction");
+      return malediction ? decodeURIComponent(malediction) : null;
     } finally {
       setBusy(false);
     }
@@ -884,7 +903,7 @@ export default function FicheJouableSolo({
           {tab === "actions" && apresActions}
 
           {tab === "inventaire" && (
-            <FicheJouableSac onPhrase={champDuTour ? proposerUnePhrase : undefined} worldSlug={worldSlug} objetsMagiques={objetsMagiques} inventory={inventory} onUpdateInventory={updateInventory} itemChips={itemChips} encumbrance={sheet.encumbrance} currencySystem={currencySystem} lumieres={lumieresDuSac} identification={{ occupe: busy, onGeste: identifierUnObjet }} donnees={{ armes: weaponByKey, armures: equipment, prix: cost, poids: weight }} force={sheet.abilities.str.score} rangement={{ poidsParCle: weight, onGeste: rangerDansLeSac, occupe: busy }} />
+            <FicheJouableSac onPhrase={champDuTour ? proposerUnePhrase : undefined} worldSlug={worldSlug} objetsMagiques={objetsMagiques} inventory={inventory} onUpdateInventory={updateInventory} itemChips={itemChips} encumbrance={sheet.encumbrance} currencySystem={currencySystem} lumieres={lumieresDuSac} identification={{ occupe: busy, onGeste: identifierUnObjet }} donnees={{ armes: weaponByKey, armures: equipment, prix: cost, poids: weight }} force={sheet.abilities.str.score} rangement={{ poidsParCle: weight, onGeste: rangerDansLeSac, occupe: busy }} liens={remote ? { limite: remote.sheet.attunementSlots, temps: remote.sheet.attunementBond ?? "short_rest", objets: new Set(equippedItems.filter((e) => e.requiresAttunement).map((e) => e.key)), occupe: busy, onGeste: changerUnLien } : undefined} />
           )}
 
           {tab === "atelier" && !jetsALaTable && (

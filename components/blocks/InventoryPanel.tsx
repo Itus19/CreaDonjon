@@ -1,5 +1,7 @@
 "use client";
 
+import type { TempsDuLien } from "@/src/core/rules/harmonisation";
+import { CompteDesLiens, PastilleDuLien, type ReglesDesLiens } from "./LiensDuSac";
 import PlanteDuSac from "@/components/blocks/PlanteDuSac";
 import { armeDuSac, facteurDePoids } from "@/src/core/butin/objetAssemble";
 import NomDeButin from "./CarteDeButin";
@@ -191,6 +193,7 @@ export function ItemCard({
   onExtraAttack,
   onToggleEquipped,
   onToggleAttuned,
+  tempsDuLien = "instant",
   onChangeQty,
   onRemove,
   rollModifiers,
@@ -229,6 +232,8 @@ export function ItemCard({
   onToggleEquipped?: () => void;
   /** AG-19 : lier ou délier un artéfact qui demande une harmonisation ; absent pour tout autre objet. */
   onToggleAttuned?: () => void;
+  /** V5-51 : ce que demande un lien, pour dire quand il se nouera. */
+  tempsDuLien?: TempsDuLien;
   onChangeQty?: (qty: number) => void;
   onRemove?: () => void;
   /** V3.1-157 : les modificateurs d'attaque, de dégâts et de critique de la fiche (`sheet.rollModifiers`) ; absents hors fiche de personnage. */
@@ -444,17 +449,7 @@ export function ItemCard({
                   {etiquette && <span className="rounded-full border border-accent/50 bg-accent/20 px-2 py-0.5 text-xs text-accent">{etiquette}</span>}
                   {aChoisir && onChoisir && <PuceChoixRecu recoit={aChoisir} ouvert={choixOuvert} onBasculer={() => setChoixOuvert((o) => !o)} />}
                   {onToggleAttuned && (
-                    <button
-                      type="button"
-                      onClick={onToggleAttuned}
-                      aria-pressed={item.attuned === true}
-                      title={item.attuned ? "Lié : ses effets comptent s'il est équipé. Cliquer pour délier" : "Harmonisation requise : cliquer pour lier l'objet"}
-                      className={`rounded-full border px-2 py-0.5 text-xs transition-colors ${
-                        item.attuned ? "border-accent/50 bg-accent/20 text-accent" : "border-edge text-ink-muted hover:bg-panel-raised"
-                      }`}
-                    >
-                      {item.attuned ? "Lié" : "Non lié"}
-                    </button>
+                    <PastilleDuLien item={item} temps={tempsDuLien} onBasculer={onToggleAttuned} />
                   )}
                   {weightLb !== null && (
                     <span className="mech w-12 text-right text-ink-muted" style={{ fontSize: "0.625rem" }}>
@@ -690,6 +685,7 @@ export default function InventoryPanel({
   monnaieLectureSeule = false,
   currencySystem = DEFAULT_CURRENCY_SYSTEM,
   harmonisables,
+  liens,
   objetsMagiques,
   mjDe,
   force,
@@ -718,6 +714,8 @@ export default function InventoryPanel({
   monnaieLectureSeule?: boolean;
   /** AG-19 : les objets qui demandent une harmonisation ; chacun reçoit sa bascule « Lié ». */
   harmonisables?: ReadonlySet<string>;
+  /** V5-51 : la limite et le temps d'un lien, lus sur la fiche du serveur ; absents hors d'une partie. */
+  liens?: ReglesDesLiens;
   /** V4-59 : ce que reçoit chaque fiche magique du sac (`receives`), par clé de règle. */
   objetsMagiques?: Readonly<Record<string, { receives?: ItemReceives }>>;
   /** V3.1-219 (ADR 0102) : le système monétaire du monde (défaut : celui du 13 octobre). */
@@ -994,6 +992,8 @@ export default function InventoryPanel({
 
       <AddItemRow worldSlug={worldSlug} onAdd={addInventoryItem} />
 
+      {liens && <CompteDesLiens items={inventory?.items ?? []} limite={liens.limite} />}
+
       <div className="flex flex-col gap-2">
         {(inventory?.items ?? []).map((item, index) => {
           const ref = itemRef(item);
@@ -1031,10 +1031,11 @@ export default function InventoryPanel({
                 harmonisables?.has(item.id)
                   ? () =>
                       server && inventory
-                        ? void postInventoryAction("equip", { itemId: item.id, attuned: !item.attuned })
+                        ? void postInventoryAction("equip", { itemId: item.id, attuned: !(item.attuned || item.bonding) })
                         : updateInventoryItem(index, { attuned: !item.attuned })
                   : undefined
               }
+              tempsDuLien={server?.campaignId ? (liens?.temps ?? "short_rest") : "instant"}
               onChangeQty={(qty) => updateInventoryItem(index, { qty })}
               onRemove={() => removeInventoryItem(index)}
               precision={precisionRef ? (precisionChip?.found ? precisionChip.name : precisionRef.kind === "rule" ? precisionRef.key : undefined) : undefined}

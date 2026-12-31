@@ -1,4 +1,5 @@
 import "server-only";
+import { ligneDeliee } from "@/src/core/rules/harmonisation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { aubesEntre, jetDeDerniereCharge, rechargerALAube, type IssueDerniereCharge } from "@/src/core/rules/chargesObjet";
@@ -108,7 +109,7 @@ export async function jouerLaDerniereCharge(
       items = objet.qty > 1 ? items.map((i) => (i.id === objet.id ? { ...i, qty: objet.qty - 1 } : i)) : items.filter((i) => i.id !== objet.id);
       faits.push(`Dernière charge (${nom}) : ${issue.jet} au d20, l'objet est détruit.`);
     } else {
-      const devenu = { ...objet, ref: { kind: "rule" as const, key: issue.becomes }, attuned: false };
+      const devenu = ligneDeliee({ ...objet, ref: { kind: "rule" as const, key: issue.becomes } });
       items = items.map((i) => (i.id === objet.id ? devenu : i));
       faits.push(`Dernière charge (${nom}) : ${issue.jet} au d20, l'objet perd sa magie.`);
     }

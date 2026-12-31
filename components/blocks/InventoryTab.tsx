@@ -5,6 +5,7 @@ import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import type { WeaponData, ArmorData, ItemCost } from "@/src/core/rules/srdMapping";
 import type { EncumbranceResult } from "@/src/core/rules/encumbrance";
 import type { CurrencySystem } from "@/src/core/rules/currency";
+import type { ReglesDesLiens } from "./LiensDuSac";
 import InventoryPanel from "./InventoryPanel";
 
 /**
@@ -30,6 +31,7 @@ export default function InventoryTab({
   monnaieLectureSeule,
   currencySystem,
   harmonisables,
+  liens,
   objetsMagiques,
   mjDe,
   force,
@@ -54,6 +56,7 @@ export default function InventoryTab({
   currencySystem?: CurrencySystem;
   /** AG-19 : les objets (identifiants du sac) qui demandent une harmonisation. */
   harmonisables?: ReadonlySet<string>;
+  liens?: ReglesDesLiens;
   objetsMagiques?: Readonly<Record<string, { receives?: ItemReceives }>>;
   /** V4-95 : le MJ du monde voit la case « inconnu de <nom> » sur chaque ligne. */
   mjDe?: string;
@@ -80,6 +83,7 @@ export default function InventoryTab({
         monnaieLectureSeule={monnaieLectureSeule}
         currencySystem={currencySystem}
         harmonisables={harmonisables}
+        liens={liens}
         objetsMagiques={objetsMagiques}
         mjDe={mjDe}
         force={force}

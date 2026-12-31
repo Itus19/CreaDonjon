@@ -3,7 +3,9 @@ import { marquerLaProvenance } from "@/src/core/rules/voyageLointain";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { applyCurrencyDelta, isStandardCoin, type CurrencyDelta, type CurrencySystem } from "@/src/core/rules/currency";
-import { liensDe } from "@/src/core/butin/rarete";
+import { poidsDuLien } from "@/src/core/butin/rarete";
+import { LIENS_DU_LIVRE, ligneDeliee, ligneQuiSeLie, resteUnLien } from "@/src/core/rules/harmonisation";
+import { maledictionDeLaLigne } from "@/src/core/rules/maledictions";
 import { zInventoryBlockData, type InventoryBlockData, type InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { settleTrade, type Trade, type TradeMissing } from "@/src/core/rules/trade";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
@@ -188,22 +190,23 @@ export async function setItemEquipped(
   // V4-95 : le lien à un objet maudit ne se rompt pas tant que sa malédiction tient (ni l'Armure démoniaque ne s'ôte).
   const refus = await refusSurObjetMaudit(supabase, { entityId: params.entityId, item: ligne, ...(params.attuned !== undefined ? { attuned: params.attuned } : {}), ...(params.equipped !== undefined ? { equipped: params.equipped } : {}) });
   if (refus) return { error: "cursed", message: refus };
-  // V4-125 : trois objets harmonisés au plus (règles 2024), quatre avec Utilisation d'objets magiques (Voleur 13).
-  // La fiche n'est lue que pour une harmonisation de plus.
-  // V4-402 : un objet lourd à l'âme en compte deux.
-  const liens = (item: InventoryItem) => (item.made ? Math.max(1, liensDe(item.made)) : 1);
-  const dejaHarmonises = current.data.items.filter((item) => item.attuned && item.id !== params.itemId).reduce((n, item) => n + liens(item), 0);
-  if (params.attuned === true && dejaHarmonises + liens(ligne) > 3) {
-    const ctx = await resolveCharacterActionContext(supabase, params.entityId, null, "fr");
-    const limite = ctx?.sheet.attunementSlots ?? 3;
-    if (dejaHarmonises + liens(ligne) > limite) return { error: "attunement_full", limit: limite };
-  }
-  // AG-19 : l'harmonisation se coche au même endroit que l'équipement.
-  const changement = { ...(params.equipped !== undefined ? { equipped: params.equipped } : {}), ...(params.attuned !== undefined ? { attuned: params.attuned } : {}) };
-  let items = current.data.items.map((item) => (item.id === params.itemId ? { ...item, ...changement } : item));
+  // V4-125, V5-51 : le nombre de liens et le temps d'un lien viennent du réglage de la partie. La fiche n'est lue que
+  // pour se lier, ou pour enfiler un objet maudit (sans lien à nouer, c'est le port qui déclenche sa malédiction).
+  const seLie = params.attuned === true && ligne.attuned !== true;
+  const enfileMaudit = params.equipped === true && ligne.equipped !== true && maledictionDeLaLigne(ligne) !== null;
+  const ctx = seLie || enfileMaudit ? await resolveCharacterActionContext(supabase, params.entityId, params.campaignId ?? null, "fr") : null;
+  // V4-402 : un objet lourd à l'âme compte deux liens.
+  const limite = ctx ? ctx.sheet.attunementSlots : LIENS_DU_LIVRE;
+  if (seLie && !resteUnLien(current.data.items, ligne, limite, poidsDuLien)) return { error: "attunement_full", limit: limite ?? 0 };
+  // AG-19 : l'harmonisation se change au même endroit que l'équipement. Hors campagne, aucun repos ne viendrait : le lien se noue aussitôt.
+  const liee = seLie ? ligneQuiSeLie(ligne, params.campaignId ? (ctx?.harmonisation.bond ?? "short_rest") : "instant") : params.attuned === false ? ligneDeliee(ligne) : ligne;
+  const devenue: InventoryItem = { ...liee, ...(params.equipped !== undefined ? { equipped: params.equipped } : {}) };
+  let items = current.data.items.map((item) => (item.id === params.itemId ? devenue : item));
   // V4-95 : se lier (ou enfiler l'Armure démoniaque) déclenche la malédiction de l'objet ; la ligne la connaît alors.
-  const geste = params.attuned === true && ligne.attuned !== true ? "attune" : params.equipped === true && ligne.equipped !== true ? "don" : null;
-  const maudit = geste ? await declencherApresLeGeste(supabase, { entityId: params.entityId, campaignId: params.campaignId ?? null, item: { ...ligne, ...changement }, geste }) : null;
+  const geste = devenue.attuned === true && ligne.attuned !== true ? "attune" : params.equipped === true && ligne.equipped !== true ? (ctx?.harmonisation.limit === "none" ? "attune" : "don") : null;
+  const declencher = (g: "attune" | "don") => declencherApresLeGeste(supabase, { entityId: params.entityId, campaignId: params.campaignId ?? null, item: devenue, geste: g });
+  // Sans lien à nouer, l'enfiler vaut les deux gestes : une malédiction n'en attend qu'un.
+  const maudit = geste === null ? null : ((await declencher(geste)) ?? (params.equipped === true && geste === "attune" && !seLie ? await declencher("don") : null));
   if (maudit) items = items.map((item) => (item.id === params.itemId ? maudit.item : item));
   const ecrit = await writeInventory(supabase, current, { ...current.data, items }, params.actorUserId);
   const faits = [revelation, maudit?.fait ?? null].filter((f): f is string => f !== null);

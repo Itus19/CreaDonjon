@@ -100,6 +100,7 @@ Le même fonds sert aux traits d'élite des monstres du générateur de créatur
   - `limit`, le nombre d'objets liés à la fois : `none` (illimité, aucun lien à nouer), `fixed` avec `count` de 1 à 6 (3 par défaut), ou `grows` (trois, quatre à Volonté 8, cinq à Volonté 14 ; proposé seulement quand les règles de la partie ont la compétence Volonté) ;
   - `bond`, le temps pour se lier : `instant`, `short_rest` (par défaut) ou `long_rest`.
   Par défaut : `fixed` 3 et `short_rest` sous D&D 2024 (la règle du livre), `grows` et `short_rest` sous les règles sans classes. Comme tout réglage, il se change en cours de partie ; si la limite baisse, la personne choisit quels liens elle garde.
+  **Codé par V5-51** (`src/core/rules/harmonisation.ts`, réglage `table_settings.harmonisation`, `null` = ce que disent les règles). Se lier marque la ligne du sac (`bonding`) et compte aussitôt dans la limite ; le repos demandé noue le lien, et c'est alors que se réveille une malédiction. À `none`, porter un objet vaut s'y lier, malédictions comprises. Baisser la limite ne rompt rien : l'écran dit combien de liens rompre, et rien de nouveau ne se lie d'ici là. Ce qui ajoute un emplacement par les règles (Voleur 13) s'ajoute à la limite. Hors d'une partie, le lien est immédiat. Le défaut « vouée » attend la Ferveur.
 
 ## 7. La provenance
 
@@ -191,6 +192,8 @@ Codé par V4-411 :
 | Niveaux tirés de la provenance | ramenés à un bonus d'outil et à un niveau de lanceur | des niveaux de compétence |
 
 Les étapes 1 à 3 ne dépendent pas des règles sans classes.
+
+**Les prérequis sans classes, codés par V5-51** (`src/core/rules/prerequisPratiques.ts`). Le bonus de facture d'une arme demande sa compétence d'arme à 3 (fin), 6 (maître), 9 (chef-d'œuvre) ; en dessous il ne joue pas et la fiche dit pourquoi, mais un malus joue toujours. Une arme lourde demande Puissance 6, ou Réflexes 6 si elle est à distance *(choix maison)*. Une armure ne demande que Port d'armure (2, 5, 8) ; une facture fine ou mieux abaisse ce palier de 1 *(choix maison)*. Activer une propriété à charges demande les Arcanes ou l'élément à la moitié du poids, arrondie au-dessus ; sinon un jet `d20 + niveau` contre `10 + poids`, et l'usage est dépensé même raté *(choix maison)*. Une potion et un sort mineur ne demandent rien ; un parchemin garde son propre jet (`regles-sans-classes.md` §7.5). « Réservé aux magiciens » devient : avoir pratiqué la magie ; « réservé aux guerriers » tombe.
 
 ## 14. Où vit le code
 

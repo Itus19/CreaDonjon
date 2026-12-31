@@ -47,6 +47,8 @@ import { containsDice } from "../formula/inspect";
 export { ABILITIES, ABILITY_LABELS, SKILL_ABILITIES, SKILLS, type Ability, type Skill } from "./abilities";
 import { TAILLES, type Taille } from "./tailles";
 import { puitsInterieur } from "./magie";
+import { harmonisationDeLaPartie, LIENS_DU_LIVRE, limiteDeLiens, type Harmonisation, type TempsDuLien } from "./harmonisation";
+import { epreuveDActivation, factureEnMain, NIVEAU_DE_L_ARME_LOURDE, palierDePort, type EpreuveDActivation } from "./prerequisPratiques";
 import { lectureSousDons, pvParVigueur, type DonsPortes } from "./dons";
 import { bonusDeMaitriseAuNiveau, competencesDemandees, D20_DU_TALENT_FIABLE, lecteurDeCompetences, niveauDeLaTechnique, talentFiable, FOND_DE_LA_CARACTERISTIQUE, fichesDesCompetences, PALIERS_D_ARMURE, PV_DE_DEPART, PV_PAR_VIGUEUR, type CatalogueDeCompetences, type CompetenceDeLaFiche, type LecteurDeCompetences, type NiveauLu } from "./competences";
 import { ABILITIES, ABILITY_LABELS, SKILL_ABILITIES, SKILLS, type Ability, type Skill } from "./abilities";
@@ -96,6 +98,8 @@ export interface Modifier {
   when?: EquipmentCondition;
   /** V4-401 : ce que donne la matière ou la facture d'un objet assemblé, sans magie. Ne rend pas l'arme magique ; un bonus ne se cumule pas avec celui de la magie de l'objet (`leMeilleurSeul`). */
   craft?: true;
+  /** V5-51 : sans classes, le niveau que ce bonus de facture demande dans la compétence de l'arme ; ignoré ailleurs. */
+  demande?: number;
   /** V4-56 : une hausse de caractéristique peut porter le score jusqu'à ce plafond, au-delà de celui du ruleset (faveur épique : 30). */
   cap?: number;
   /** V4-106 (E6, E7) : ne joue que dans cette situation ; la fiche le met de côté (`situationalModifiers`), le jet le lit (`situation.ts`). */
@@ -186,6 +190,8 @@ export interface FeatureSpell {
   ritualOnly?: true;
   /** V4-402 (sort enclos) : sans caractéristique choisie, il se lance avec celle des sorts du personnage, sinon sa meilleure caractéristique mentale. */
   mentalAbility?: true;
+  /** V5-51 (sort enclos) : son poids et son élément ; sans classes, l'activer demande des Arcanes ou cet élément. */
+  enclos?: { poids: number; element: string | null };
 }
 
 export interface ResolvedFeature {
@@ -268,6 +274,8 @@ export interface GrantedSpell {
   inWildShape?: true;
   /** V4-197 (Orateur animal) : seulement comme rituel (sans emplacement, dix minutes de plus). */
   ritualOnly?: true;
+  /** V5-51 : le jet à réussir pour l'activer, faute du niveau demandé (règles sans classes). */
+  epreuve?: EpreuveDActivation;
 }
 
 export type Warning =
@@ -279,7 +287,9 @@ export type Warning =
   /** V3.1-129 : le maximum d'une ressource n'a pas pu se calculer (référence inconnue) ; elle compte pour 0. */
   | { kind: "resource_formula"; message: string; featureKey: string }
   /** V3.1-155 : la valeur d'un modificateur en formule n'a pas pu se calculer ; il compte pour 0. */
-  | { kind: "modifier_formula"; message: string; source: string };
+  | { kind: "modifier_formula"; message: string; source: string }
+  /** V5-51 : sans classes, un objet dont le personnage n'a pas le niveau demandé. */
+  | { kind: "skill_requirement"; message: string; source: string };
 
 /** V3.1-129 (ADR 0060 §1) : une ressource du personnage, calculée depuis ses fiches — jamais stockée. */
 export interface SheetResource {
@@ -351,6 +361,8 @@ export interface ResolvedRuleset {
   dons?: DonsPortes;
   /** V5-30 : la magie de cette partie vient du monde (`sourcesDeLaPartie`) : qui canalise a sa réserve de points. Absent : les sorts et les emplacements du ruleset. */
   magieDuMonde?: true;
+  /** V5-51 : combien d'objets se lient dans cette partie. Absent : trois, la règle du livre. */
+  harmonisation?: Harmonisation;
 }
 
 export interface ClassLevel {
@@ -414,6 +426,8 @@ export interface EquippedItem {
   weaponKey?: string;
   /** V4-93 : la Force minimale de l'armure (vitesse réduite en dessous). */
   strengthMinimum?: number;
+  /** V5-51 : ce que sa facture ôte au palier de Port d'armure (règles sans classes). */
+  allegement?: number;
   /** V4-93 : l'armure donne le désavantage en Discrétion. */
   stealthDisadvantage?: boolean;
 }
@@ -642,8 +656,10 @@ export interface DerivedSheet {
    * de Force avec élan. Monte-en-l'air (cible `jump.dex`) lit la Dextérité.
    */
   jump: { ability: "str" | "dex"; long: number; high: number };
-  /** V4-125 : le nombre d'objets magiques harmonisés à la fois (3 ; Utilisation d'objets magiques : 4, cible `attunement_slots`). */
-  attunementSlots: number;
+  /** V4-125, V5-51 : le nombre d'objets liés à la fois, d'après le réglage de la partie (3 ; Utilisation d'objets magiques : un de plus, cible `attunement_slots`) ; `null` : pas de limite. */
+  attunementSlots: number | null;
+  /** V5-51 : ce que demande un lien ; absent, un repos court. */
+  attunementBond?: TempsDuLien;
   /** V4-167 (Fureur élémentaire améliorée, cible `spell_range.cantrip`) : les mètres ajoutés à la portée d'un sort mineur d'au moins 3 m (`porteeDuSortMineur`). */
   cantripRangeBonusM: number;
   /** V4-130 (Sens du danger, cible `danger_sense`) : l'avantage aux sauvegardes de Dextérité, sauf Neutralisé (`sensDuDangerJoue`). */
@@ -1222,11 +1238,12 @@ export function characterSheet(
   // Connues seulement si le ruleset a lu des maîtrises de classe : une classe maison sans liste ne pénalise personne.
   // V5-21 : sans classe, l'armure se porte sans malus à partir d'un palier ; un ruleset sans compétence d'armure ne pénalise personne.
   const formationsConnues = pratique ? pratique.role("armor").key !== null : build.classes.length > 0 && (ruleset.proficiencyKeys?.length ?? 0) > 0;
-  const formationsDePratique = pratique ? ["prof.armor.shield", ...PALIERS_D_ARMURE.filter((p) => pratique.role("armor").level >= p.level).map((p) => p.cle)] : [];
-  const formationsDArmure = armorTrainingsOf([...clesDeMaitrise, ...(ruleset.proficiencyKeys ?? []), ...formationsDePratique]);
+  // V5-51 : une armure de belle facture se porte un palier plus tôt.
   const armureEquipee = equipment.find((e) => e.equipped && e.armorCategory !== undefined && e.armorCategory !== "Shield");
+  const formationsDePratique = pratique ? ["prof.armor.shield", ...PALIERS_D_ARMURE.filter((p) => pratique.role("armor").level >= palierDePort(p.level, armureEquipee?.allegement)).map((p) => p.cle)] : [];
+  const formationsDArmure = armorTrainingsOf([...clesDeMaitrise, ...(ruleset.proficiencyKeys ?? []), ...formationsDePratique]);
   const effetsArmure = effetsDeLArmure({
-    armure: armureEquipee ? { categorie: categorie as CategorieDArmure, ...(armureEquipee.strengthMinimum !== undefined ? { forceMinimale: armureEquipee.strengthMinimum } : {}), ...(armureEquipee.stealthDisadvantage ? { desavantageDiscretion: true } : {}) } : null,
+    armure: armureEquipee ? { categorie: categorie as CategorieDArmure, ...(armureEquipee.strengthMinimum !== undefined && !pratique ? { forceMinimale: armureEquipee.strengthMinimum } : {}), ...(armureEquipee.stealthDisadvantage ? { desavantageDiscretion: true } : {}) } : null,
     bouclier: avecBouclier,
     formations: formationsDArmure,
     formationsConnues,
@@ -1236,10 +1253,18 @@ export function characterSheet(
     source: armureEquipee ? `item:${armureEquipee.key}` : "armor",
   });
   const sansCaDeBouclier = (e: EquippedItem, m: Modifier) => effetsArmure.bouclierSansFormation && e.armorCategory === "Shield" && m.target === "ac";
+  // V5-51 : sans classes, un bel ouvrage ne sert qu'à qui sait manier cette arme ; la fiche dit pourquoi.
+  const prerequisManques: Warning[] = [];
+  const modificateursDe = (e: EquippedItem): Modifier[] => {
+    if (!pratique || e.weaponKey === undefined) return e.modifiers;
+    const { gardes, manque } = factureEnMain(e.modifiers, e.label, pratique.arme(e.weaponKey));
+    if (manque) prerequisManques.push({ kind: "skill_requirement", source: `item:${e.key}`, message: manque.message });
+    return gardes;
+  };
   const tousLesBruts: Brut[] = [
     ...features.flatMap((f) => f.modifiers.map((m): Brut => ({ m, origin: f.source }))),
     ...savingThrowProficiencyMods.map((m): Brut => ({ m })),
-    ...equipment.filter(objetActif).flatMap((e) => e.modifiers.filter((m) => !sansCaDeBouclier(e, m)).map((m): Brut => ({ m }))),
+    ...equipment.filter(objetActif).flatMap((e) => modificateursDe(e).filter((m) => !sansCaDeBouclier(e, m)).map((m): Brut => ({ m }))),
     ...activeEffects.flatMap((e) => {
       const origin = e.ruleKey ? features.find((f) => f.key === e.ruleKey)?.source : undefined;
       return e.modifiers.map((m): Brut => (origin ? { m, origin } : { m }));
@@ -1322,7 +1347,7 @@ export function characterSheet(
   // V4-93 : l'armure portée (Force minimale, Discrétion, sans formation), après la Force résolue ; et l'arme lourde sous 13.
   const effetsArmureForce = armureEquipee
     ? effetsDeLArmure({
-        armure: { categorie: categorie as CategorieDArmure, ...(armureEquipee.strengthMinimum !== undefined ? { forceMinimale: armureEquipee.strengthMinimum } : {}), ...(armureEquipee.stealthDisadvantage ? { desavantageDiscretion: true } : {}) },
+        armure: { categorie: categorie as CategorieDArmure, ...(armureEquipee.strengthMinimum !== undefined && !pratique ? { forceMinimale: armureEquipee.strengthMinimum } : {}), ...(armureEquipee.stealthDisadvantage ? { desavantageDiscretion: true } : {}) },
         bouclier: false,
         formations: formationsDArmure,
         formationsConnues,
@@ -1332,8 +1357,16 @@ export function characterSheet(
       })
     : null;
   if (effetsArmureForce) allModifiers.push(...effetsArmureForce.modificateurs);
-  if (abilities.str.score < SEUILS_ARME_LOURDE.force) allModifiers.push({ target: "attack.weapon", op: "disadvantage", when: { wielding: "heavy-melee" }, layer: 6, source: "weapon-property-heavy", label: `Arme lourde (Force ${SEUILS_ARME_LOURDE.force} requise)` });
-  if (abilities.dex.score < SEUILS_ARME_LOURDE.dexterite) allModifiers.push({ target: "attack.weapon", op: "disadvantage", when: { wielding: "heavy-ranged" }, layer: 6, source: "weapon-property-heavy", label: `Arme lourde (Dextérité ${SEUILS_ARME_LOURDE.dexterite} requise)` });
+  // V5-51 : sans classes, la Force minimale d'une armure devient un palier de Port d'armure, et l'arme lourde demande Puissance ou Réflexes.
+  const lourde = (portee: "melee" | "ranged") => {
+    const a = portee === "melee" ? ("str" as const) : ("dex" as const);
+    if (pratique) return { manque: abilities[a].mod < NIVEAU_DE_L_ARME_LOURDE, requis: `${pratique.fond(FOND_DE_LA_CARACTERISTIQUE[a]).name} ${NIVEAU_DE_L_ARME_LOURDE}` };
+    return portee === "melee" ? { manque: abilities.str.score < SEUILS_ARME_LOURDE.force, requis: `Force ${SEUILS_ARME_LOURDE.force}` } : { manque: abilities.dex.score < SEUILS_ARME_LOURDE.dexterite, requis: `Dextérité ${SEUILS_ARME_LOURDE.dexterite}` };
+  };
+  for (const portee of ["melee", "ranged"] as const) {
+    const l = lourde(portee);
+    if (l.manque) allModifiers.push({ target: "attack.weapon", op: "disadvantage", when: { wielding: `heavy-${portee}` }, layer: 6, source: "weapon-property-heavy", label: `Arme lourde (${l.requis} requise)` });
+  }
 
   // Classe d'armure : base 10 + Dex, ecrasee par un "set" d'armure lourde le cas echeant.
   // V3.1-155 (ADR 0074) : sans armure, une CA « sans armure » (Barbare, Moine)
@@ -1651,7 +1684,11 @@ export function characterSheet(
       : { faces: naturelles[0].value!, damageType: naturelles[0].target.slice("natural_weapon.".length), label: naturelles[0].label }
     : undefined;
   const cantripRangeBonusM = allModifiers.some((m) => m.target === "spell_range.cantrip") ? resolveTargetStack("spell_range.cantrip", allModifiers, 0, null).value : 0;
-  const attunementSlots = allModifiers.some((m) => m.target === "attunement_slots") ? resolveTargetStack("attunement_slots", allModifiers, 3, null).value : 3;
+  // V5-51 : le réglage de la partie dit la limite ; une règle qui en accorde quatre au lieu de trois en ajoute un.
+  const harmonisation = harmonisationDeLaPartie(ruleset.harmonisation, pratique !== null);
+  const liensDuReglage = limiteDeLiens(harmonisation, pratique ? abilities.wis.mod : 0);
+  const liensEnPlus = allModifiers.some((m) => m.target === "attunement_slots") ? resolveTargetStack("attunement_slots", allModifiers, LIENS_DU_LIVRE, null).value - LIENS_DU_LIVRE : 0;
+  const attunementSlots = liensDuReglage === null ? null : liensDuReglage + liensEnPlus;
 
   // V4-90 : les outils maîtrisés, lus sur les maîtrises du ruleset (classe, historique, choix) et des règles.
   const toolProficiencies = [
@@ -1671,7 +1708,7 @@ export function characterSheet(
     // V4-136 : le niveau dans chaque classe (Manifestations occultes : « Occultiste de niveau 5 ou plus »).
     classLevels: Object.fromEntries(build.classes.map((cl) => [cl.key, cl.level])),
   };
-  const warnings: Warning[] = [...features.flatMap((f) => checkPrerequisites(f, prerequisiteFacts)), ...formulaWarnings];
+  const warnings: Warning[] = [...features.flatMap((f) => checkPrerequisites(f, prerequisiteFacts)), ...formulaWarnings, ...prerequisManques];
   if (!ruleset.characterRules) {
     warnings.push({ kind: "missing_character_rules", message: "Ce ruleset n'a pas de règles de personnage : plafond de caractéristique et charge ne sont pas appliqués." });
   }
@@ -1728,6 +1765,7 @@ export function characterSheet(
         alwaysPrepared: s.alwaysPrepared,
         ...(s.inWildShape ? { inWildShape: true as const } : {}),
         ...(s.ritualOnly ? { ritualOnly: true as const } : {}),
+        ...((e) => (e ? { epreuve: e } : {}))(pratique && s.enclos ? epreuveDActivation(ruleset.competences!, pratique, s.enclos) : null),
         // V4-167 (Ressourcement) : le lancer gratuit peut venir plus tard que le sort.
         ...(s.freeCast && (s.freeCast.from_level ?? 1) <= niveau ? lancerGratuitResolu(s.freeCast, s.classKey ? progressionAt(ruleset.classes[s.classKey]?.progression, niveau) : {}, Object.fromEntries(ABILITIES.map((a) => [a, abilities[a].mod]))) : {}),
         ...((carac) => (carac ? { ability: carac, ...spellNumbers(abilities[carac].mod, proficiencyBonus) } : {}))(caracteristiqueDuSort(s)),
@@ -1746,7 +1784,7 @@ export function characterSheet(
     senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(attaquesParCompetence.length > 0 ? { attaquesParCompetence } : {}), ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, retaliation, light, untargetable, immuneSpells,
     evasion, evasionAbilities, columns: colonnesAtteintes(build, ruleset), initiativeSwap, halfDamageOnSpellMiss, ...(tripSecondTarget ? { tripSecondTarget: true as const } : {}), ...(ignoredCover.length > 0 ? { ignoredCover } : {}),
     ...(opportuniteVitesseZero || opportuniteDemiDeplacement ? { opportunityHit: { speedZero: opportuniteVitesseZero, moveHalf: opportuniteDemiDeplacement } } : {}),
-    ...(hover ? { hover: true as const } : {}), ...(levitationMaxM > 0 ? { levitationMaxM } : {}), ...(doubleTirageDeTable ? { doubleTirageDeTable: true as const } : {}), ...(evasionParLeDeplacement ? { evasionParLeDeplacement: true as const } : {}), ...(unseenByDarkvision ? { unseenByDarkvision: true as const } : {}), ...(Object.keys(teleportCompanions).length > 0 ? { teleportCompanions } : {}), ...(compagnon ? { compagnon } : {}), ...(bottesEnPlus.length > 0 ? { bottesEnPlus } : {}), ...(allongeASonTour > 0 ? { allongeASonTour } : {}), ...(allongeAMainsNues > 0 ? { allongeAMainsNues } : {}), ...(Object.keys(planchersDuD20).length > 0 ? { planchersDuD20 } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
+    ...(hover ? { hover: true as const } : {}), ...(levitationMaxM > 0 ? { levitationMaxM } : {}), ...(doubleTirageDeTable ? { doubleTirageDeTable: true as const } : {}), ...(evasionParLeDeplacement ? { evasionParLeDeplacement: true as const } : {}), ...(unseenByDarkvision ? { unseenByDarkvision: true as const } : {}), ...(Object.keys(teleportCompanions).length > 0 ? { teleportCompanions } : {}), ...(compagnon ? { compagnon } : {}), ...(bottesEnPlus.length > 0 ? { bottesEnPlus } : {}), ...(allongeASonTour > 0 ? { allongeASonTour } : {}), ...(allongeAMainsNues > 0 ? { allongeAMainsNues } : {}), ...(Object.keys(planchersDuD20).length > 0 ? { planchersDuD20 } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, ...(harmonisation.bond !== "short_rest" ? { attunementBond: harmonisation.bond } : {}), cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
     ...(martialArtsDie !== undefined ? { martialArtsDie } : {}),
     ...(armeDeSort ? { armeDeSort } : {}),
     ...(armeNaturelle ? { armeNaturelle } : {}),

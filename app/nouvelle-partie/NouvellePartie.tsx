@@ -114,6 +114,7 @@ export default function NouvellePartie({
     solo_intrigue_density: patch.solo_intrigue_density ?? DEFAULT_TABLE_SETTINGS.solo_intrigue_density,
     solo_destiny: patch.solo_destiny ?? DEFAULT_TABLE_SETTINGS.solo_destiny,
     solo_road_danger: patch.solo_road_danger ?? DEFAULT_TABLE_SETTINGS.solo_road_danger,
+    harmonisation: patch.harmonisation !== undefined ? patch.harmonisation : DEFAULT_TABLE_SETTINGS.harmonisation,
   };
   const graineNombre = Number(graine);
   const graineValable = isGameSeed(graineNombre);

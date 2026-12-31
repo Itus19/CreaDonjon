@@ -100,6 +100,8 @@ Dans la session cloud (Linux), dossier d'essai hors du dépôt, rien d'ajouté a
 
 La voie 1 est la favorite. Elle ne se prouve que sous Windows : la machine Windows de GitHub qui essaie déjà l'installateur à chaque PR (`installateur.yml`) peut servir.
 
+**Le soir même, V5-1 a départagé les deux voies** : la voie 1 tourne sous Windows, l'app inchangée, à 150 Mo de mémoire propre. Mesures, estimation et recommandation dans `docs/backlog-v5/01-la-base-sur-le-poste/01-essayer-la-base-sans-docker.md`.
+
 ## 6. Les images
 
 La génération d'images ne peut pas tourner sur les plans gratuits : l'essai du 30 décembre demande 8 Go de mémoire et 10 à 15 secondes de processeur plein par image (`docs/audit/2026-12-30-generateur-d-images.md`), quand Vercel Hobby donne 4 heures de calcul par mois. **Elle se fait sur le poste, et nulle part ailleurs.** C'est une raison de plus pour B.
