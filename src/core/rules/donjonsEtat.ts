@@ -25,6 +25,8 @@ export const zEcart = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("emptied"), room: zSalle, day: zJour }),
   /** Ce qui vivait là n'y est plus. */
   z.object({ kind: z.literal("occupant"), room: zSalle, how: z.enum(["killed", "left"]), day: zJour }),
+  /** V4-357 : ce qui vivait là a fui devant le personnage, et le sait. */
+  z.object({ kind: z.literal("alerted"), room: zSalle, day: zJour }),
   z.object({ kind: z.literal("puzzle"), room: zSalle, day: zJour }),
   z.object({ kind: z.literal("trap"), room: zSalle, how: z.enum(["sprung", "disarmed"]), day: zJour }),
   /** Une chose qu'on y a laissée, `id` : sa ligne de sac. */
@@ -38,7 +40,9 @@ export const CHOSES_LAISSEES_MAX = 40;
 export const zNiveauVisite = z.object({
   /** Le jour où l'on y est entré pour la dernière fois. */
   seen: zJour,
-  changes: z.array(zEcart).max(CHOSES_LAISSEES_MAX + 80),
+  /** V4-357 : le niveau du personnage à sa première entrée ; au réglage « mesurée », ce qui vit ici et ce qu'on y trouve s'y mesurent, et ne changent plus. */
+  level: z.number().int().min(1).max(20).optional(),
+  changes: z.array(zEcart).max(CHOSES_LAISSEES_MAX + 90),
 });
 export type NiveauVisite = z.infer<typeof zNiveauVisite>;
 
@@ -53,14 +57,18 @@ export const ecartsDe = (d: Donjons | undefined, lieuId: string, rang: number): 
 
 const poser = (d: Donjons | undefined, lieuId: string, rang: number, n: NiveauVisite): Donjons => ({ ...d, [lieuId]: { ...d?.[lieuId], [rang]: n } });
 
-/** On entre dans un niveau : seul le jour est noté. */
-export const noterLEntree = (d: Donjons | undefined, lieuId: string, rang: number, jour: number): Donjons => poser(d, lieuId, rang, { seen: jour, changes: [...ecartsDe(d, lieuId, rang)] });
+/** On entre dans un niveau : le jour est noté, et la première fois le niveau du personnage. */
+export function noterLEntree(d: Donjons | undefined, lieuId: string, rang: number, jour: number, personnage?: number): Donjons {
+  const level = d?.[lieuId]?.[rang]?.level ?? personnage;
+  return poser(d, lieuId, rang, { seen: jour, ...(level === undefined ? {} : { level }), changes: [...ecartsDe(d, lieuId, rang)] });
+}
 
 /** Garde un changement ; `null` : on a déjà laissé trop de choses à ce niveau. */
 export function garderLEcart(d: Donjons | undefined, lieuId: string, rang: number, ecart: Ecart): Donjons | null {
   const autres = ecartsDe(d, lieuId, rang).filter((e) => sujet(e) !== sujet(ecart));
   if (ecart.kind === "left" && autres.filter((e) => e.kind === "left").length >= CHOSES_LAISSEES_MAX) return null;
-  return poser(d, lieuId, rang, { seen: Math.max(ecart.day, d?.[lieuId]?.[rang]?.seen ?? 0), changes: [...autres, ecart] });
+  const avant = d?.[lieuId]?.[rang];
+  return poser(d, lieuId, rang, { ...avant, seen: Math.max(ecart.day, avant?.seen ?? 0), changes: [...autres, ecart] });
 }
 
 /** Une chose laissée qu'on reprend : son écart s'efface. */

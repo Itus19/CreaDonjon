@@ -1627,11 +1627,11 @@ Aucun chiffre n'est écrit ici, comme au §19.2 : un trésor est fait de fiches 
 | l'amas d'une puissance | le fond d'un antre | ce qu'elle a rançonné (§26) |
 | ce qu'une compagnie y a perdu | là où elle est tombée | son équipement, ses plaques |
 
-La valeur totale est bornée par la tranche du niveau le plus dangereux du lieu, d'après les tables de trésor du ruleset **si celui-ci en porte** (à vérifier par le ticket de code ; à défaut, la borne est une somme par tranche, en données). Les trésors cachés passent par les passages dissimulés (V3.2-81). Les artefacts sont ceux de V4-51, à la place que le §19.2 leur donne, et nul autre.
+La valeur totale est bornée par la tranche du niveau le plus dangereux du lieu, en données : cinq primes de guilde de son rang (`RANGS`, V4-353). Le ruleset ne porte pas de table de trésor (vérifié par V4-357). Les trésors cachés passent par les passages dissimulés (V3.2-81). Les artefacts sont ceux de V4-51, à la place que le §19.2 leur donne, et nul autre.
 
 ### 32.7 Le temps
 
-- **Un niveau vidé** reste vide une saison. Ensuite, au retour, le moteur regarde ce qui rôde alentour au jour dit : une menace active, une bande, la faune du biome. S'il y a de quoi, un nouvel occupant s'y est installé, tiré à graine fixe d'après le lieu, le niveau et la saison : rien n'est gardé, le même retour donne le même occupant. Le réglage `repeuplement` règle le délai.
+- **Un niveau vidé** reste vide une saison. Ensuite, au retour, le moteur regarde ce qui rôde alentour au jour dit : une menace active, une bande, la faune du biome. S'il y a de quoi (une menace ou une bande : toujours ; la faune seule : une fois sur deux), un nouvel occupant s'y est installé, tiré à graine fixe d'après le lieu, le niveau et la saison : rien n'est gardé, le même retour donne le même occupant. Le réglage `repeuplement` règle le délai.
 - **Un niveau scellé** (une porte que personne n'a ouverte, une énigme non résolue) ne se repeuple pas.
 - **D'autres compagnies y descendent** (`specs/societes.md` §11.8). L'issue de leur quête est un fait gardé ; à l'entrée, le moteur en déduit les traces : des portes déjà forcées jusqu'au niveau que leur rang permettait, leurs morts avec leurs plaques, parfois des personnes en vie, à bout.
 - **Une créature fuie garde le lieu.** L'écart gardé est « alertée par le personnage, tel jour » : elle ne dort plus au même endroit, tend une embuscade au passage le plus étroit, et sa mémoire du personnage est celle de tout PNJ. Une créature qui pense peut aussi partir en emportant ce qu'elle gardait.
@@ -1718,7 +1718,7 @@ La mine d'Orsène, fermée il y a quatre-vingts ans par une crise après deux si
 - **Aucune couche nouvelle** (V4-261). Rien de gardé qui se recalcule (règle 16).
 - **Le code** : V4-356 (les niveaux et les salles tirés à l'entrée, les écarts), V4-357 (le danger, l'écologie, le temps), V4-358 (les énigmes), V4-359 (le donjon en jeu : descendre, la réglette, les réglages), V4-360 (le grand donjon, qui attend le banc V4-262).
 
-**Les sources.** Le budget de rencontre, les pièges, les sorts et le poids porté sont ceux des règles (SRD 5.2.1) ; la présence de tables de trésor dans le ruleset reste à vérifier. Les jeux et la méthode des cinq salles sont cités de mémoire. Les nombres de niveaux, de salles et les délais de repeuplement sont des **choix maison**, non mesurés.
+**Les sources.** Le budget de rencontre, les pièges, les sorts et le poids porté sont ceux des règles (SRD 5.2.1) ; le ruleset n'a pas de table de trésor (V4-357). Les jeux et la méthode des cinq salles sont cités de mémoire. Les nombres de niveaux, de salles et les délais de repeuplement sont des **choix maison**, non mesurés.
 
 ---
 

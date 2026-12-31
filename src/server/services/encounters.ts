@@ -97,6 +97,8 @@ export interface EncounterMonsterSummary {
   xp: number;
   type: string;
   size: string;
+  /** V4-357 : dit si une créature pense, donc si l'on peut lui parler. */
+  intelligence?: number;
 }
 
 /** AG-1 : un monstre pour l'Initiative, avec ou sans PX (un monstre saisi à la main peut ne pas en avoir). */
@@ -162,6 +164,7 @@ export async function listMonstersForInitiative(
       xp: fields.xp,
       type: fields.type,
       size: fields.size,
+      ...(fields.intelligence === undefined ? {} : { intelligence: fields.intelligence }),
     });
   }
   return summaries.sort((a, b) => a.challengeRating - b.challengeRating || a.name.localeCompare(b.name, "fr"));

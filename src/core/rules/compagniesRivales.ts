@@ -144,7 +144,7 @@ export function issueDeLaQuetePrise(p: { graine: number; compagnie: Rang; quete:
 }
 
 /** Une affiche honorée ne revient pas de la saison. */
-const REPOS_DE_L_AFFICHE = 60;
+export const REPOS_DE_L_AFFICHE = 60;
 /** Au-delà, plus personne ne cherche une compagnie perdue. */
 const RECHERCHES = 90;
 
@@ -153,7 +153,7 @@ export function cellesQuiRentrent(r: Rivales, p: { graine: number; jour: number 
   const issues = r.parties.filter((x) => x.fin <= p.jour).map((partie) => ({ partie, issue: issueDeLaQuetePrise({ graine: deriveSeed(p.graine, partie.compagnie, partie.source, partie.depuis), compagnie: partie.rang, quete: partie.rangDeLaQuete, sansDanger: SANS_DANGER.has(partie.genre) }) }));
   const vieilles = r.perdues.filter((x) => p.jour - x.depuis >= RECHERCHES);
   if (issues.length === 0 && vieilles.length === 0) return { rivales: r, issues };
-  const faites = issues.filter((x) => x.issue === "succeeded").map((x) => ({ source: x.partie.source, jusqua: p.jour + REPOS_DE_L_AFFICHE }));
+  const faites = issues.filter((x) => x.issue === "succeeded").map((x) => ({ source: x.partie.source, jusqua: p.jour + REPOS_DE_L_AFFICHE, par: { nom: x.partie.nom, rang: x.partie.rang } }));
   return {
     rivales: {
       ...r,

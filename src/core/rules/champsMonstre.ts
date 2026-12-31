@@ -18,6 +18,8 @@ export interface ChampsMonstre {
   xp: number | null;
   type: string;
   size: string;
+  /** V4-357 : une créature qui pense a un besoin, et peut parler. */
+  intelligence?: number;
 }
 
 function objet(valeur: unknown): Record<string, unknown> | null {
@@ -31,7 +33,7 @@ function texte(valeur: unknown): string {
 export function champsMonstre(sourceRaw: unknown, statBlock: unknown): ChampsMonstre | null {
   const raw = objet(sourceRaw);
   if (raw && typeof raw.challenge_rating === "number" && typeof raw.xp === "number") {
-    return { challengeRating: raw.challenge_rating, xp: raw.xp, type: texte(raw.type), size: texte(raw.size) };
+    return { challengeRating: raw.challenge_rating, xp: raw.xp, type: texte(raw.type), size: texte(raw.size), ...(typeof raw.intelligence === "number" ? { intelligence: raw.intelligence } : {}) };
   }
   const bloc = objet(statBlock);
   if (bloc && typeof bloc.challenge_rating === "number") {
@@ -40,6 +42,7 @@ export function champsMonstre(sourceRaw: unknown, statBlock: unknown): ChampsMon
       xp: typeof bloc.xp === "number" ? bloc.xp : null,
       type: texte(bloc.creature_type),
       size: texte(bloc.size),
+      ...(typeof objet(bloc.abilities)?.int === "number" ? { intelligence: objet(bloc.abilities)!.int as number } : {}),
     };
   }
   return null;

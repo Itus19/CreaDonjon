@@ -5,27 +5,15 @@ import { piegeSrd } from "../../../rules/piegesSrd";
 import { zRoomsBlockData } from "../../../schemas/blocks/rooms";
 import { SPACE_TEMPLATES } from "../../spaceTemplates";
 import type { AbstractWorld } from "../../world";
-import { grandMonde } from "../grandMondeEssai";
-import { blocDesPieces, contenuDuLieu, lieuxDuResume } from "../pagesDesLieux";
+import { blocDesPieces, contenuDuLieu } from "../pagesDesLieux";
 import { GENRES_DE_LIEU, type LieuDAventure } from "../lieuxAventure";
-import { simulateHistory } from "../simulate";
 import { BATISSEURS, BATISSEURS_DEF, batisseursDuGenre, CHUTES, chuteDuFait } from "./batisseurs";
+import { lieux, monde, profond, resume } from "./essai";
 import { avecLesEcarts, niveauDe, ROLES_DE_SALLE, SALLES_MAX, SALLES_MIN, type Niveau } from "./niveau";
 import { niveauxDeLHistoire, profondeurDe } from "./profondeur";
 
 /** V4-356 (`specs/histoire-du-monde.md` §32.2, §32.3) — les niveaux et les salles, tirés à l'entrée. */
 
-const base = grandMonde();
-const monde: AbstractWorld = { ...base, cultures: [{ id: "c-1", name: "Skips", species: { key: "dwarf" } } as AbstractWorld["cultures"][number]], sites: base.sites.map((s) => ({ ...s, cultureId: "c-1" })) };
-const resume = simulateHistory(monde, { years: 500 }).summary!;
-const vrais = lieuxDuResume(resume);
-/** Le petit monde d'essai n'a presque que des lazarets : chaque genre reçoit aussi six lieux, avec le fait qui le ferait naître. */
-const FAIT: Record<LieuDAventure["genre"], string> = { camp: "uprising", village: "famine", lazaret: "epidemic", forteresse: "war", temple: "schism", tombeau: "state_fall", ville_morte: "ruin", mine: "economic_era", antre: "power_end" };
-const lieux: LieuDAventure[] = [
-  ...vrais,
-  ...GENRES_DE_LIEU.flatMap((genre) => vrais.slice(0, 6).map((l, k): LieuDAventure => ({ ...l, genre, id: `${l.id}:${genre}`, factId: `${FAIT[genre]}:${l.year}:${l.anchorSiteId}${genre === "antre" ? `:${["dragon", "undead_lord", "guardian"][k % 3]}` : ""}` }))),
-];
-const profond: AbstractWorld = { ...monde, profondeur: "profonds", lieuxProfonds: "nombreux" };
 const sources = { world: profond, resume };
 const tous = lieux.flatMap((lieu) => Array.from({ length: profondeurDe(lieu, profond, resume) }, (_, k) => ({ lieu, n: niveauDe(lieu, k + 1, sources)! })));
 const deProfond = tous.filter((x) => x.n.liens.length > 0);

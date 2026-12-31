@@ -14,6 +14,7 @@ import { contenuDuLieu, identifiant, peupleDuLieu, piegesDuGenre, type Piece } f
 import {
   BATISSEURS_DEF, batisseursDuGenre, chuteDuFait, POUR_LA_PRISE, POUR_LE_SOMMET, SIGNES_DE_L_OCCUPANT, traceDeLaChute, type Batisseur, type SigneDeLOccupant, type TraceDeLaChute,
 } from "./batisseurs";
+import { chefDuNiveau } from "./ecologie";
 import { profondeurDe } from "./profondeur";
 
 /**
@@ -44,6 +45,8 @@ export type RoleDeSalle = (typeof ROLES_DE_SALLE)[number];
 /** Ce qu'on a changé dans une salle. */
 export interface EtatDeSalle {
   videe?: true;
+  /** Ce qui vivait là a fui, et sait qui est venu. */
+  alertee?: true;
   occupant?: "killed" | "left";
   enigmeResolue?: true;
   piege?: "sprung" | "disarmed";
@@ -170,8 +173,9 @@ export function niveauDe(lieu: LieuDAventure, rang: number, sources: SourcesDuNi
   const epreuve = passage.find((k) => k !== revers)!;
   const roles = new Map<number, RoleDeSalle>([[0, "threshold"], [epreuve, "trial"], [revers, "setback"], [sommet, "summit"], [prise, "reward"]]);
 
-  const { occupant } = contenu;
-  const monstres = occupant === "monstres";
+  // Ce qui est bâti ne dépend pas de la profondeur du lieu ; ce que montre qui l'occupe, si.
+  const monstres = chefDuNiveau(lieu, rang, false, contenu, sources) === "monstres";
+  const occupant = chefDuNiveau(lieu, rang, fond, contenu, sources);
   const compte = new Map<Batisseur, number>();
   const choisir = (k: number): Batisseur => {
     if (k === 0) return lieu.genre === "mine" ? "shaft" : "stair";
@@ -244,6 +248,9 @@ export function avecLesEcarts(niveau: Niveau, ecarts: readonly Ecart[]): Niveau 
         break;
       case "occupant":
         etat.occupant = e.how;
+        break;
+      case "alerted":
+        etat.alertee = true;
         break;
       case "puzzle":
         etat.enigmeResolue = true;
