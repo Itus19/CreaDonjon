@@ -43,5 +43,6 @@ export const DEFAULT_BLOCK_DISPLAY: Record<BlockType, { label: string; layout: s
   skill: { label: "Compétence", layout: "chips" },
   gift: { label: "Don ou tare", layout: "chips" },
   origin: { label: "Origine", layout: "chips" },
+  creature_template: { label: "Gabarit ou trait de créature", layout: "chips" },
   dependence: { label: "Degrés de dépendance", layout: "table" },
 };

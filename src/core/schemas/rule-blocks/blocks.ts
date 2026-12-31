@@ -7,6 +7,7 @@ import { zChoicesBlockData, zGrantedSpell } from "./choices";
 import { zTrigger } from "../../rules/triggers";
 import { SKILLS } from "../../rules/abilities";
 import { zGiftBlockData, zOriginBlockData } from "./birthBlocks";
+import { zCreatureTemplateBlockData } from "./creatureTemplate";
 import { TAILLES } from "../../rules/tailles";
 import { zMagieDeCompetence } from "./magicBlocks";
 import { zActivationBlockData, zCoverageBlockData, zRuleResourcesBlockData } from "./playable";
@@ -86,6 +87,8 @@ export const BLOCK_TYPES = [
   // V5-25 : un don ou une tare, et l'origine d'une entité sans classe.
   "gift",
   "origin",
+  // V5-44 : ce qu'un gabarit ou un trait d'élite change à une créature.
+  "creature_template",
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 
@@ -915,6 +918,7 @@ const DATA_SCHEMA_BY_BLOCK_TYPE = {
   skill: zSkillBlockData,
   gift: zGiftBlockData,
   origin: zOriginBlockData,
+  creature_template: zCreatureTemplateBlockData,
 } satisfies Record<BlockType, z.ZodTypeAny>;
 
 /** Registre : le moteur demande le schema Zod d'un block_type et recoit une forme garantie. */
