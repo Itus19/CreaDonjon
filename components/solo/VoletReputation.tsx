@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import CarteAGestes from "@/components/solo/CarteAGestes";
 import TonLogis from "@/components/solo/TonLogis";
 import type { LigneDeBruit } from "@/src/i18n/bruitsFr";
+import type { LigneDeLangue } from "@/src/i18n/languesFr";
 import type { LigneDeCoutume } from "@/src/i18n/coutumesFr";
 import OngletGuilde from "@/components/solo/OngletGuilde";
 import Tabs, { TabPanel } from "@/components/shared/Tabs";
@@ -36,6 +37,7 @@ type TaReputation = {
   savoir: LigneDuSavoir[];
   /** V4-348 : vide là où la parole est restée simple. */
   bruits: LigneDeBruit[];
+  langues: LigneDeLangue[];
   /** V4-355 : `null` dans un monde sans guilde : le volet reste d'un seul tenant. */
   guilde: VueDeLaGuilde | null;
   credit: LigneDeCredit[];
@@ -63,6 +65,7 @@ export default function VoletReputation({ campaignId }: { campaignId: string }) 
   const tSavoir = useTranslations("solo.savoir");
   const tGuilde = useTranslations("solo.guilde");
   const tBruits = useTranslations("solo.bruits");
+  const tLangues = useTranslations("solo.langues");
   const [onglet, setOnglet] = useState<"parle" | "guilde">("parle");
   const [etat, setEtat] = useState<Etat>({ statut: "chargement" });
 
@@ -85,8 +88,8 @@ export default function VoletReputation({ campaignId }: { campaignId: string }) 
 
   if (etat.statut === "chargement") return <p className="text-sm text-ink-muted">{t("chargement")}</p>;
   if (etat.statut === "erreur") return <p className="text-sm text-ink-muted">{t("erreur")}</p>;
-  const { villes, tenue, credit, devoirs, travail, maison, logis, milieux, guilde, savoir, bruits } = etat.donnees;
-  const rien = villes.length === 0 && tenue.length === 0 && credit.length === 0 && devoirs.length === 0 && travail.length === 0 && savoir.length === 0 && maison.length === 0 && !logis && milieux.length === 0 && bruits.length === 0;
+  const { villes, tenue, credit, devoirs, travail, maison, logis, milieux, guilde, savoir, bruits, langues } = etat.donnees;
+  const rien = villes.length === 0 && tenue.length === 0 && credit.length === 0 && devoirs.length === 0 && travail.length === 0 && savoir.length === 0 && maison.length === 0 && !logis && milieux.length === 0 && bruits.length === 0 && langues.length === 0;
   const parle = rien ? (
     <p className="text-sm text-ink-muted">{t("vide")}</p>
   ) : (
@@ -95,6 +98,7 @@ export default function VoletReputation({ campaignId }: { campaignId: string }) 
       <CarteAGestes titre={tDevoirs("titre")} lignes={devoirs} geste={(c) => tDevoirs(`gestes.${c}`)} />
       <CarteAGestes titre={tMetier("titre")} lignes={travail} geste={(c) => tMetier(`gestes.${c}`)} />
       <CarteAGestes titre={tSavoir("titre")} lignes={savoir} geste={(c) => tSavoir(`gestes.${c}`)} />
+      <CarteAGestes titre={tLangues("titre")} lignes={langues} geste={(c) => tLangues(`gestes.${c}`)} />
       <CarteAGestes titre={tCredit("titre")} lignes={credit} geste={(c) => tCredit(`gestes.${c}`)} />
       <CarteAGestes titre={tMaison("titre")} lignes={maison} geste={(c) => tMaison(`gestes.${c}`)} />
       {logis && <TonLogis logis={logis} />}

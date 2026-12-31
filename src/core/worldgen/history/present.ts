@@ -25,6 +25,7 @@ import { GENRES_DE_PASSAGE, type PassageDeVille } from "../passages";
 import { CONDUITES, GENRES_DE_PUISSANCE, placeDeLaMagie, type PlaceDeLaMagie, type PuissancePresente, type TerreMarqueePresente } from "../puissances";
 import { CLES_DE_TRACES, CRISES, type TracePresente } from "../reponses";
 import { LIBRE, PART_ORDINAIRE } from "../vice";
+import type { Parler, ParlersDeVille } from "../parlers";
 import { LIGUES } from "../corps";
 
 /** V4-338 — ce que la page garde de l'envers de sa ville : la garde payée, les rafles récentes ; rien d'autre, le reste se déduit. */
@@ -116,6 +117,8 @@ export interface PresentDeVille {
   paroleVivante: boolean;
   /** V4-271 — le réglage `coutumes` vit dans ce monde. */
   coutumesVivantes: boolean;
+  /** V4-375 — les langues qu'on entend ici ; `null` : tout le monde se comprend. */
+  parlers: ParlersDeVille | null;
   /** V4-217 — les parts de ceux qui consomment et des commerces du vice (0 à 0,4), et le statut légal de chaque commerce de l'ombre (`COMMERCES_DE_L_OMBRE`) ; `null` pour une histoire plus ancienne. */
   vice: { consommateurs: number; poids: number; statuts: readonly number[] } | null;
 }
@@ -308,6 +311,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     savoirsVivants: present.knowledge === 1,
     paroleVivante: present.speech === 1,
     coutumesVivantes: present.customs === 1,
+    parlers: parlersDuResume(resume, siteId, regionId ?? siteId, maitre, ville?.peoples ?? []),
     vice: present.vice ? viceDe(present.vice, siteId, maitre) : null,
   };
 }
@@ -362,6 +366,29 @@ function viceDe(v: NonNullable<NonNullable<HistorySummary["present"]>["vice"]>, 
     consommateurs: ville ? ville[1] / 100 : PART_ORDINAIRE.consommateurs,
     poids: ville ? ville[2] / 100 : PART_ORDINAIRE.vice,
     statuts: etat?.[1] ?? [LIBRE, LIBRE, LIBRE, LIBRE],
+  };
+}
+
+/** V4-375 — les langues d'une ville : celle de ses gens (`peoples`, le plus nombreux d'abord), du commerce de sa région, de son trône et de sa foi. */
+export function parlersDuResume(resume: HistorySummary, siteId: string, regionId: string, maitre: string | null, peoples: readonly (readonly [string, number])[]): ParlersDeVille | null {
+  const l = resume.present?.languages;
+  if (!l) return null;
+  const parRang = (k: number | undefined): Parler | undefined => {
+    const p = k === undefined ? undefined : l.peoples[k];
+    return p && { key: p[0], name: p[1], ...(p[2] === null ? {} : { from: p[2] }) };
+  };
+  const deCle = <T extends string>(liste: readonly (readonly [T, number])[], cle: string | null | undefined) => parRang(liste.find((x) => x[0] === cle)?.[1]);
+  const [people, ...others] = [...peoples].sort((a, b) => b[1] - a[1]).flatMap(([id]) => parRang(l.peoples.findIndex((p) => p[0] === id)) ?? []);
+  if (!people) return null;
+  const foi = resume.present?.faiths?.find((f) => f[0] === siteId)?.[1][0];
+  const [trade, court, cult] = [deCle(l.trade, regionId), deCle(l.courts, maitre), deCle(l.cults, foi && resume.present?.creeds?.[foi[0]]?.[0])];
+  return {
+    people,
+    ...(others.length > 0 ? { others: others.slice(0, 6) } : {}),
+    ...(court ? { court } : {}),
+    ...(trade ? { trade } : {}),
+    ...(cult ? { cult } : {}),
+    ...(l.scholarly.length > 0 ? { scholarly: l.scholarly.flatMap(([rule, k]) => (l.peoples[k] ? [{ rule, key: l.peoples[k][0] }] : [])) } : {}),
   };
 }
 
@@ -451,6 +478,7 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.savoirsVivants ? { knowledge: 1 as const } : {}),
     ...(present.paroleVivante ? { speech: 1 as const } : {}),
     ...(present.coutumesVivantes ? { customs: 1 as const } : {}),
+    ...(present.parlers ? { languages: present.parlers } : {}),
     ...(present.vice ? { vice: { users: present.vice.consommateurs, weight: present.vice.poids, laws: [...present.vice.statuts] } } : {}),
   };
 }

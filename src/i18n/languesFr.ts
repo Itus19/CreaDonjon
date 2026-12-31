@@ -1,0 +1,71 @@
+import type { Comprehension, Parler } from "@/src/core/worldgen/parlers";
+import { deNom } from "@/src/core/worldgen/history/lieuxAventure";
+import { formatCpFr } from "@/src/i18n/fr";
+
+/** V4-375 — les langues en jeu, en phrases. */
+
+export const laLangue = (l: Pick<Parler, "name">): string => `la langue du peuple ${deNom(l.name)}`;
+const enumere = (xs: readonly string[]): string => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} et ${xs.at(-1)}`);
+
+const COMPRIS_FR: Readonly<Record<Comprehension, string>> = {
+  fluent: "que le personnage parle",
+  half: "que le personnage ne parle pas : il se fait comprendre à demi, sans rien saisir des nuances",
+  none: "que le personnage ne comprend pas : on ne marchande pas avec lui, il convainc mal, et la moitié de ce qui se dit lui échappe",
+};
+
+export const LANGUES_FR = {
+  depart: (langues: readonly Parler[]) => `Le personnage parle ${enumere(langues.map(laLangue))}.`,
+  ici: (l: Parler, c: Comprehension) => `Ici, on parle ${laLangue(l)}, ${COMPRIS_FR[c]}.`,
+  usage: (phrase: string) => `Une langue d'ailleurs ne passe pas inaperçue. ${phrase}`,
+  interprete: (jours: number, cp: number) => `Le personnage engage un interprète pour ${jours === 1 ? "la journée" : `${jours} jours`}, contre ${formatCpFr(cp)} : ici, il se fait comprendre.`,
+  interpreteInutile: "Le personnage parle la langue d'ici : un interprète ne lui servirait à rien.",
+  interpreteAbsent: "L'endroit est trop petit : personne ici ne fait métier d'interprète.",
+  bourse: (cp: number) => `Il faudrait ${formatCpFr(cp)} pour l'interprète, et la bourse du personnage ne les a pas.`,
+  connait: (l: Parler) => `Le personnage parle ${laLangue(l)} de longue date.`,
+  dejaParlee: (l: Parler) => `Le personnage parle déjà ${laLangue(l)}.`,
+  inconnue: "Personne ici ne parle cette langue-là : c'est en l'entendant que le personnage la reconnaîtra.",
+  plusDeLangue: "Le personnage n'a plus d'autre langue apprise autrefois : celle-ci s'apprend auprès des gens d'ici.",
+  incompris: "Personne ici ne comprend le personnage : on ne marchande pas par gestes. Un interprète, ou une langue commune, y changerait tout.",
+  bruitIncompris: "Personne ici ne comprend le personnage : ce bruit-là ne courrait pas. Il lui faudrait un interprète, ou payer quelqu'un qui le dise à sa place.",
+  coutumesAMoitie: "Le personnage n'en saisit que la moitié.",
+} as const;
+
+// ——— La carte « Tes langues » ——————————————————————————————————————————————————
+
+export type GesteDeLangue = "interprete" | "connait" | "apprendre";
+export interface LigneDeLangue {
+  ville?: string;
+  texte: string;
+  gestes: { cle: GesteDeLangue; phrase: string }[];
+}
+
+const TU_COMPRENDS: Readonly<Record<Comprehension, string>> = {
+  fluent: "Tu la parles.",
+  half: "Tu te fais comprendre à demi : tu peux marchander et convaincre, mais les nuances t'échappent.",
+  none: "Tu ne la comprends pas : pas de marchandage, un désavantage pour convaincre, et la moitié de ce qui se dit t'échappe.",
+};
+
+export function lignesDesLangues(p: {
+  connues: readonly Parler[];
+  aChoisir: number;
+  ici: { nom: string; langue: Parler; compris: Comprehension; inconnues: readonly { langue: Parler; jours: number }[]; interprete: { cp: number } | { jours: number } | null; libre: boolean };
+}): LigneDeLangue[] {
+  const { ici } = p;
+  const uniques = p.connues.filter((x, i) => p.connues.findIndex((y) => y.key === x.key) === i);
+  const loue = ici.interprete && "jours" in ici.interprete ? ` Ton interprète reste encore ${ici.interprete.jours === 0 ? "aujourd'hui" : `${ici.interprete.jours} ${ici.interprete.jours === 1 ? "jour" : "jours"}`}.` : "";
+  return [
+    { texte: `Tu parles ${enumere(uniques.map(laLangue))}.${p.aChoisir > 0 ? ` Tu en as appris ${p.aChoisir === 1 ? "une autre" : `${p.aChoisir} autres`} autrefois : tu ${p.aChoisir === 1 ? "la" : "les"} reconnaîtras en l'entendant.` : ""}`, gestes: [] },
+    {
+      ville: ici.nom,
+      texte: `On parle ici ${laLangue(ici.langue)}. ${TU_COMPRENDS[ici.compris]}${loue}${ici.interprete && "cp" in ici.interprete ? ` Un interprète demande ${formatCpFr(ici.interprete.cp)} par jour.` : ""}`,
+      gestes: ici.interprete && "cp" in ici.interprete ? [{ cle: "interprete", phrase: "J'engage un interprète pour 1 jour." }] : [],
+    },
+    ...ici.inconnues.map(({ langue, jours }): LigneDeLangue => ({
+      texte: `On entend ici ${laLangue(langue)}, que tu ne parles pas. Elle s'apprend en ${jours} journées de leçon.`,
+      gestes: [
+        ...(p.aChoisir > 0 ? [{ cle: "connait" as const, phrase: `Je connais ${laLangue(langue)} depuis l'enfance.` }] : []),
+        ...(ici.libre ? [{ cle: "apprendre" as const, phrase: `Je prends des leçons : je veux apprendre ${laLangue(langue)}.` }] : []),
+      ],
+    })),
+  ];
+}

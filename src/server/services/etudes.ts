@@ -4,9 +4,11 @@ import { gageDuJour } from "@/src/core/economie/services";
 import { servicesDeLaScene } from "@/src/core/economie/servicesDeLaScene";
 import { affaireDuDelit, retenirLAffaire } from "@/src/core/reputation/justice";
 import { REGISTRE_VIDE, retenirLaRecette } from "@/src/core/reputation/savoirVendu";
+import { formeDeSociete, villeDuPresent } from "@/src/core/worldgen/groupes";
+import { joursDeLaLangue, languesConnues, languesDIciAApprendre, nommeLaLangue } from "@/src/core/rules/langues";
 import { canCastSpell } from "@/src/core/rules/castableSpells";
 import {
-  abandonner, apprendreLeSavoir, commencer, enseignantsDe, JOURS_DU_SCRIBE, JOURS_D_UN_LIVRE, JOURS_D_UN_SAVOIR, JOURS_D_UNE_LANGUE, lApprennent, nouvellesEtudes, parLEcole, parleDUneLangue, paroleDuSavoir, passerLesLecons, primeDuSavoir, prixDeLaLecon,
+  abandonner, apprendreLeSavoir, commencer, enseignantsDe, JOURS_DU_SCRIBE, JOURS_D_UN_LIVRE, JOURS_D_UN_SAVOIR, lApprennent, nouvellesEtudes, parLEcole, parleDUneLangue, paroleDuSavoir, passerLesLecons, primeDuSavoir, prixDeLaLecon,
   saitLire, savoirsNommes, type QuiApprend,
 } from "@/src/core/rules/etudes";
 import type { Etudes, LangueEcrite, Livre } from "@/src/core/rules/etudesEtat";
@@ -76,6 +78,14 @@ function savoirsIci(scene: SceneState): Ici | null {
   return cityId && ville && lu ? { cityId, ville, lu } : null;
 }
 
+/** La ville sans ses savoirs, quand on y parle une autre langue que lui ; `null` là où tout le monde se comprend. */
+function gensDIci(scene: SceneState): Ici | null {
+  const cityId = villeDeLaScene(scene);
+  const ville = scene.life?.settlement;
+  if (!cityId || !ville?.history_present?.languages) return null;
+  return { cityId, ville, lu: { forme: formeDeSociete(villeDuPresent(ville)), savoirs: [], ecole: false, lettres: "none", langue: null } };
+}
+
 const CLERCS = new Set(["cleric", "paladin"]);
 /** Ce que le personnage est ici : sa guilde, les siens, son temple (une classe de foi, ou qui connaît les rites). */
 function quiApprend(scene: SceneState, pc: string, cityId: string, fiche: Fiche): QuiApprend {
@@ -132,7 +142,8 @@ export async function repondreSurLeSavoir(supabase: TypedClient, p: Qui & { scen
   if (parole === "arreter") return e.lecon ? { scene: poser(scene, pc, abandonner(e)), faits: [note(ETUDES_FR.abandonne(e.lecon))] } : rien;
   if (parole === "lire" || parole === "scribe") return lireUnLivre(supabase, p, e, parole === "scribe");
   if (parole === "vendre") return vendreUnLivre(supabase, p);
-  const ici = savoirsIci(scene);
+  // V4-375 : une langue s'apprend auprès des gens d'ici, même là où le savoir est resté simple.
+  const ici = savoirsIci(scene) ?? (parole === "apprendre" && parleDUneLangue(p.texte) && savoirsNommes(p.texte).length === 0 ? gensDIci(scene) : null);
   if (!ici) return rien;
   if (parole === "porter" || parole === "remettre") return porterUnSavoir(supabase, p, e, ici, parole === "remettre");
   return parole === "demande" ? { scene, faits: [note(direCeQuiSApprend(ici, quiApprend(scene, pc, ici.cityId, p.fiche)))] } : apprendre(supabase, p, e, ici);
@@ -143,10 +154,16 @@ function direCeQuiSApprend(ici: Ici, qui: QuiApprend): string {
   return [...(savoirs.length > 0 ? savoirs.map((s) => phraseDeCeQuiSApprend(s, JOURS_D_UN_SAVOIR)) : [ETUDES_FR.rienIci]), phraseDesLettres(ici.lu)].join(" ");
 }
 
+/** Sait-il lire cette langue ? Là où chaque peuple a la sienne (V4-375), celles qu'il parle ; ailleurs, celle d'ici et celles qu'il a apprises. */
+function litLaLangue(p: { scene: SceneState; pc: string; ici: Ici | null; comprend: boolean }, langue: LangueEcrite): boolean {
+  const parlees = languesConnues(p.scene, p.pc);
+  return saitLire(p.scene.etudes?.[p.pc], langue, { peupleDIci: p.ici && !parlees ? peupleDIci(p.ici.ville) : null, comprendTout: p.comprend }) || (parlees?.some((x) => x.key === langue.key) ?? false);
+}
+
 /** Les langues que ses livres demandent, et qu'on lit ici. */
-function languesAApprendre(e: Etudes | undefined, ici: Ici, livres: readonly { livre: Livre }[], comprend: boolean): LangueEcrite[] {
+function languesAApprendre(p: { scene: SceneState; pc: string; comprend: boolean }, ici: Ici, livres: readonly { livre: Livre }[]): LangueEcrite[] {
   if (!seTraduitIci(ici.lu)) return [];
-  const vues = new Map(livres.filter((x) => !x.livre.read && !saitLire(e, x.livre.language, { peupleDIci: peupleDIci(ici.ville), comprendTout: comprend })).map((x) => [x.livre.language.key, x.livre.language]));
+  const vues = new Map(livres.filter((x) => !x.livre.read && !litLaLangue({ ...p, ici }, x.livre.language)).map((x) => [x.livre.language.key, x.livre.language]));
   return [...vues.values()];
 }
 
@@ -163,8 +180,10 @@ async function apprendre(supabase: TypedClient, p: Qui & { scene: SceneState; te
   if (e.lecon) return dit(ETUDES_FR.dejaEnLecon);
   if (dejaPris(scene, pc)) return dit(ETUDES_FR.pris);
   if (langue && nomme.length === 0) {
-    const [voulue] = languesAApprendre(e, ici, livresDe((await loadInventory(supabase, pc))?.data), comprendTout(p.fiche));
-    return voulue ? commence({ quoi: { genre: "langue", langue: voulue }, par: ici.lu.ecole ? "school" : "master", cityId: ici.cityId, jours: JOURS_D_UNE_LANGUE, prixCp: prixDeLaLecon(ici.lu.ecole ? "school" : "master", modeste) }) : dit(ETUDES_FR.pasDeCeSavoir);
+    // V4-375 : celles qu'on entend ici s'apprennent aussi, même sans livre.
+    const possibles: LangueEcrite[] = [...languesDIciAApprendre(scene, pc), ...languesAApprendre({ scene, pc, comprend: comprendTout(p.fiche) }, ici, livresDe((await loadInventory(supabase, pc))?.data))];
+    const voulue = possibles.find((x) => nommeLaLangue(p.texte, x)) ?? possibles[0];
+    return voulue ? commence({ quoi: { genre: "langue", langue: voulue }, par: ici.lu.ecole ? "school" : "master", cityId: ici.cityId, jours: joursDeLaLangue(scene, pc, voulue), prixCp: prixDeLaLecon(ici.lu.ecole ? "school" : "master", modeste) }) : dit(ETUDES_FR.pasDeCeSavoir);
   }
   if (!vise) return dit(ETUDES_FR.pasDeCeSavoir);
   if (e.savoirs.some((s) => s.savoir === vise.savoir && s.cityId !== undefined)) return dit(ETUDES_FR.dejaSu);
@@ -186,7 +205,7 @@ async function lireUnLivre(supabase: TypedClient, p: Qui & { scene: SceneState; 
   if (!aLire) return dit(ETUDES_FR.dejaLu);
   const ici = savoirsIci(scene);
   const traduit = ici !== null && seTraduitIci(ici.lu);
-  const seul = saitLire(e, aLire.livre.language, { peupleDIci: ici ? peupleDIci(ici.ville) : null, comprendTout: comprendTout(p.fiche) });
+  const seul = litLaLangue({ scene, pc, ici, comprend: comprendTout(p.fiche) }, aLire.livre.language);
   if (!seul && !scribe) return dit(ETUDES_FR.illisible(aLire.livre.language, traduit));
   if (!seul && !traduit) return dit(ETUDES_FR.scribeInconnu);
   const prix = seul ? 0 : prixDuScribe(scene);
@@ -329,7 +348,7 @@ export async function lireTonSavoir(supabase: TypedClient, p: { campaignId: stri
   const anciens = livresDe(fiche.inventoryData);
   const scribeCp = ici && seTraduitIci(ici.lu) ? prixDuScribe(scene) : null;
   const venteCp = scribeCp === null ? null : prixDUnLivre(scene);
-  const livres = anciens.map(({ item, livre }): LivreDuSac => ({ livre, nom: "label" in item ? item.label : "Livre ancien", lisible: saitLire(etudes, livre.language, { peupleDIci: ici ? peupleDIci(ici.ville) : null, comprendTout: comprend }), scribeCp, venteCp }));
+  const livres = anciens.map(({ item, livre }): LivreDuSac => ({ livre, nom: "label" in item ? item.label : "Livre ancien", lisible: litLaLangue({ scene, pc, ici, comprend }, livre.language), scribeCp, venteCp }));
   const ids = [...new Set([...(ici ? [ici.cityId] : []), ...(etudes?.lecon ? [etudes.lecon.cityId] : [])])];
   const noms = new Map((ids.length > 0 ? await listEntitiesByIds(supabase, ids) : []).map((x) => [x.id, x.name]));
   const villeDe = (id: string) => noms.get(id) ?? "Une ville";
@@ -342,7 +361,7 @@ export async function lireTonSavoir(supabase: TypedClient, p: { campaignId: stri
       savoirs: ceQuiSEnseigne(ici, quiApprend(scene, pc, ici.cityId, fiche)),
       lettres: ici.lu,
       jours: JOURS_D_UN_SAVOIR,
-      langues: languesAApprendre(etudes, ici, anciens, comprend),
+      langues: languesAApprendre({ scene, pc, comprend }, ici, anciens),
       prixLangueCp: prixDeLaLecon(ici.lu.ecole ? "school" : "master", modeste),
     },
   });

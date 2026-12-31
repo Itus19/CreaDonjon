@@ -1,0 +1,106 @@
+import { describe, expect, it } from "vitest";
+import { comprisIci, joursDeLaLangue, languesAChoisir, languesConnues, languesDeDepart, languesDIciAApprendre, langueNommee, paroleDesLangues, parvientIci } from "./langues";
+import type { SceneState } from "./scene";
+import { comprend, parlersDIci, type Parler, type ParlersDeVille } from "../worldgen/parlers";
+import type { SettlementBlockData } from "../schemas/blocks/settlement";
+
+/** V4-375 — qui comprend qui, et ce que coûte une langue qu'on ne parle pas. */
+
+const vrien: Parler = { key: "c-vrie", name: "Vriens" };
+const granois: Parler = { key: "c-grane", name: "Granois" };
+const fille: Parler = { key: "c-fille", name: "Bas-Granois", from: "c-grane" };
+const soeur: Parler = { key: "c-soeur", name: "Haut-Granois", from: "c-grane" };
+const elfe: Parler = { key: "c-elfe", name: "Ael'or" };
+
+const ville = (languages?: ParlersDeVille): SettlementBlockData => ({ population: 5_000, history_present: { ...(languages ? { languages } : {}), ancestry: { seed: 1, peoples: [{ key: "c-vrie", share: 80, climate: null }, { key: "c-elfe", share: 20, climate: null, species: "elf" }] } } }) as unknown as SettlementBlockData;
+const scene = (page: ParlersDeVille | undefined, l: object = {}): SceneState => ({ locationId: "m", time: { day: 10, hour: 9, minute: 0 }, life: { locationId: "m", cityId: "v", settlement: ville(page) }, langues: { pj: { origine: granois, choisies: [], regles: [], dites: [], ...l } } }) as unknown as SceneState;
+const pc = "pj";
+
+describe("ce qu'on comprend d'une langue", () => {
+  it("tout de la sienne, la moitié de la mère ou de la fille, rien d'une sœur ni d'une autre", () => {
+    expect([granois, fille, soeur, vrien].map((x) => comprend(x, [granois]))).toEqual(["fluent", "half", "half", "none"]);
+    expect(comprend(granois, [fille])).toBe("half");
+    expect(comprend(soeur, [fille])).toBe("none");
+  });
+  it("une ville dit chaque langue une fois, celle des gens d'abord", () => {
+    expect(parlersDIci({ people: vrien, trade: granois, court: vrien, others: [granois, elfe] }).map((x) => x.key)).toEqual(["c-vrie", "c-grane", "c-elfe"]);
+  });
+});
+
+describe("au réglage simple, rien ne change", () => {
+  it("aucune langue, aucun coût, tout parvient", () => {
+    const s = scene(undefined);
+    expect(languesConnues(s, pc)).toBeNull();
+    expect(comprisIci(s, pc)).toBeNull();
+    expect(languesDeDepart(ville(), "elf")).toBeNull();
+    expect(languesDIciAApprendre(s, pc)).toEqual([]);
+    for (const voix of ["market", "pedlars", undefined] as const) expect(parvientIci(s, pc, [{ voix: "market", langue: "c-vrie" }], { id: "n", voix, ailleurs: true })).toBe(true);
+  });
+});
+
+describe("ce qu'il parle", () => {
+  it("part de la langue de son espèce, sinon de la plus parlée, et de celle du commerce", () => {
+    const v = ville({ people: vrien, others: [elfe], trade: granois });
+    expect(languesDeDepart(v, "elf")).toMatchObject({ origine: elfe, commerce: granois });
+    expect(languesDeDepart(v, "orc")).toMatchObject({ origine: vrien });
+  });
+  it("une langue de règles liée à une espèce est celle de son peuple ; les autres se choisissent", () => {
+    const page: ParlersDeVille = { people: elfe, scholarly: [{ rule: "elvish", key: "c-elfe" }] };
+    const s = scene(page, { regles: ["elvish", "goblin", "sylvan"] });
+    expect(comprisIci(s, pc)).toBe("fluent");
+    expect(languesAChoisir(s.langues![pc]!, page)).toBe(2);
+    expect(languesAChoisir({ ...s.langues![pc]!, choisies: [vrien] }, page)).toBe(1);
+  });
+  it("en route, on lui sait encore ses langues", () => {
+    const s = { ...scene({ people: vrien }), life: undefined } as unknown as SceneState;
+    expect(languesConnues(s, pc)).toEqual([granois]);
+  });
+});
+
+describe("ce qu'il comprend ici", () => {
+  it("tout, à demi ou rien", () => {
+    expect(comprisIci(scene({ people: granois }), pc)).toBe("fluent");
+    expect(comprisIci(scene({ people: vrien }), pc)).toBe("none");
+    expect(comprisIci(scene({ people: fille }), pc)).toBe("half");
+    expect(comprisIci(scene({ people: vrien, trade: granois }), pc)).toBe("half");
+  });
+  it("un interprète loué le fait comprendre jusqu'à son dernier jour, dans cette ville ; un sort, partout", () => {
+    const loue = (jusqua: number) => scene({ people: vrien }, { interprete: { cityId: "v", jusqua } });
+    expect(comprisIci(loue(10), pc)).toBe("half");
+    expect(comprisIci(loue(9), pc)).toBe("none");
+    expect(comprisIci({ ...loue(10), life: { ...loue(10).life!, cityId: "ailleurs" } }, pc)).toBe("none");
+    expect(comprisIci(scene({ people: vrien }, { sort: "speaks" }), pc)).toBe("fluent");
+    expect(comprisIci(scene({ people: vrien }, { sort: "understands" }), pc)).toBe("none");
+  });
+});
+
+describe("ce qui lui parvient", () => {
+  const VOIX = [{ voix: "market" as const, langue: "c-vrie" }, { voix: "crier" as const, langue: "c-vrie" }, { voix: "pedlars" as const, langue: "c-grane" }];
+  const entendues = (s: SceneState) => VOIX.map((v) => v.voix).filter((voix) => parvientIci(s, pc, VOIX, { id: "n", voix, ailleurs: true }));
+  it("là où il ignore la langue, seules les voix de la langue de commerce", () => {
+    expect(entendues(scene({ people: vrien, trade: granois }))).toEqual(["pedlars"]);
+    expect(entendues(scene({ people: vrien, trade: granois }, { sort: "understands" }))).toHaveLength(3);
+  });
+  it("sans voix, une nouvelle d'ailleurs sur deux, et tout ce qu'il voit", () => {
+    const s = scene({ people: vrien });
+    const n = Array.from({ length: 400 }, (_, i) => parvientIci(s, pc, [], { id: `n${i}`, ailleurs: true })).filter(Boolean).length;
+    expect(n).toBeGreaterThan(150);
+    expect(n).toBeLessThan(250);
+    expect(parvientIci(s, pc, [], { id: "n1" })).toBe(true);
+  });
+});
+
+describe("apprendre et dire", () => {
+  it("une langue parente s'apprend deux fois plus vite", () => {
+    const s = scene({ people: fille, trade: vrien });
+    expect(languesDIciAApprendre(s, pc).map((x) => x.key)).toEqual(["c-fille", "c-vrie"]);
+    expect([joursDeLaLangue(s, pc, { key: "c-fille", name: "Bas-Granois" }), joursDeLaLangue(s, pc, vrien)]).toEqual([25, 50]);
+  });
+  it("lit l'interprète qu'il engage et la langue qu'il connaît", () => {
+    expect(paroleDesLangues("J'engage un interprète pour 3 jours.")).toEqual({ quoi: "interprete", jours: 3 });
+    expect(paroleDesLangues("Je paie l'interprète")).toEqual({ quoi: "interprete", jours: 1 });
+    const p = paroleDesLangues("Je connais la langue du peuple d'Ael'or depuis l'enfance.");
+    expect(p?.quoi === "connait" && langueNommee([vrien, elfe], p.nom)).toEqual(elfe);
+    for (const x of ["Je parle à l'interprète.", "Je parle de la langue des Vriens.", "Je prends une chambre pour 3 jours."]) expect(paroleDesLangues(x), x).toBeNull();
+  });
+});

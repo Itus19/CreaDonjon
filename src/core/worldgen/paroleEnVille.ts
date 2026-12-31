@@ -40,7 +40,9 @@ export function paroleDIci(ville: SettlementBlockData, jour: Pick<RegimeValues, 
   const maitre = formeDeSociete(villeDuPresent(ville)) !== "bands";
   const qui = { ...etat, crieur: maitre };
   const regime = regimeDeLaParole(qui);
-  const peuple = peupleDIci(ville);
+  // V4-375 : là où chaque peuple a sa langue, une voix parle la sienne ; ailleurs, celle des gens d'ici.
+  const l = h?.languages;
+  const peuple = l?.people.key ?? peupleDIci(ville);
   const delais = p.delais?.cityId === p.cityId ? p.delais : undefined;
   return {
     cityId: p.cityId,
@@ -53,7 +55,7 @@ export function paroleDIci(ville: SettlementBlockData, jour: Pick<RegimeValues, 
       lettres: savoirsDeLaPage(ville)?.lettres ?? (ville.population >= AMES_DU_THEATRE ? "trades" : "few"),
       population: ville.population,
       fete: p.fete ?? false,
-      langues: { pouvoir: peuple, foi: peuple, peuple, commerce: null },
+      langues: { pouvoir: l?.court?.key ?? peuple, foi: l?.cult?.key ?? peuple, peuple, commerce: l?.trade?.key ?? null },
     }),
     regime,
     interdits: sujetsInterdits(qui, regime),

@@ -424,6 +424,8 @@ Aujourd'hui une langue ne sert qu'à nommer. On pose qui comprend qui, sans rien
 
 Ce qu'une langue qu'on ne parle pas coûte en ville, en réglage *par peuple* : le désavantage aux actions Influence et à qui « demande » quoi que ce soit, des prix du premier abord (pas de marchandage), les nouvelles et les coutumes apprises à moitié ; une langue fille ou la langue de commerce lèvent le désavantage sans tout rendre. Un interprète se loue (gages, V4-97). Apprendre une langue prend du temps de repos, d'autant moins qu'elle est parente d'une langue connue (choix maison : le SRD n'en dit rien). La pratique `foreign_tongue` dit ce que la ville pense d'entendre une autre langue chez elle.
 
+En jeu depuis V4-375 : `src/core/worldgen/parlers.ts` dit qui comprend qui, `src/core/rules/langues.ts` ce que cela coûte ; les nombres maison sont dans le ticket.
+
 Qui contrôle la parole, ce qu'on a le droit de dire et l'écrit appartiennent à V4-287 et V4-284 : cette section ne pose que la compréhension.
 
 ### 1.11 La mort
@@ -2174,7 +2176,7 @@ La réputation ne change pas (`src/core/reputation/`). Ce qui s'ajoute : **par q
 
 **Précisions du code (V4-347, choix maison).** Une affaire en cours dans cet État (la garde l'attend, le cherche, l'a banni) le fait craindre ; sinon, un service rendu notable dans une de ses villes le fait crier. Craint, son nom met le double du délai ; crié, la moitié, et le fait gagne un cran de gravité.
 
-La version vraie d'une nouvelle dite officiellement se confie dans une conversation, à la couche « réservée ». La barrière de la langue (§9.2) attend le réglage `langues` (V4-375).
+La version vraie d'une nouvelle dite officiellement se confie dans une conversation, à la couche « réservée ». La barrière de la langue (§9.2) vaut au réglage `langues` *par peuple* (V4-375, `src/core/rules/langues.ts`).
 
 ### 9.7 Ce que le personnage peut faire
 

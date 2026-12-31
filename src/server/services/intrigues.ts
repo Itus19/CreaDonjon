@@ -82,6 +82,7 @@ import { distanceEnSauts, rattraperLaVille, rumeursDue } from "@/src/core/worldg
 import { eventPhrase, eventTypeOf, villeDEvenements, type CityEvent } from "@/src/core/worldgen/events";
 import { ajouterLesFaits, faitVuIci, graviteDe, retirerLeFait, type FaitProche } from "@/src/core/rules/tamisDuPresent";
 import { fetesDuJour } from "@/src/core/worldgen/coutumesEnVille";
+import { parvientIci } from "@/src/core/rules/langues";
 import { faitsDesDefaites, voixDeLaVille } from "@/src/core/rules/voixDuLieu";
 import { semaineDesBruits } from "@/src/server/services/bruitsDeLaSemaine";
 import { paroleDeLaScene } from "@/src/core/rules/sceneLife";
@@ -485,7 +486,7 @@ export async function faireVivreLesIntrigues(
     ...voixDeLaVille(sceneDuTour, { cityId: city.cityId, toWeek, fetes: fetesDuJour(settlement, calendar, sceneCalendarDate(scene.time.day, calendar)) }),
     ...enCours.filter((i) => i.siteId === city.cityId).flatMap((i) => faitDeLIntrigue(i, i.wrongId ? chaineDesTorts(out.wrongs, i.wrongId) : [], { ...ici, playerId: player }) ?? []),
   ];
-  const avecRumeurs = await faireVoyagerLesNouvelles(supabase, { worldId: params.worldId, edges, cityId: city.cityId, gameSeed, toWeek, scene: sceneDuTour, locaux, annee: repereDeLaVille(calendar, settlement) });
+  const avecRumeurs = await faireVoyagerLesNouvelles(supabase, { worldId: params.worldId, edges, cityId: city.cityId, gameSeed, toWeek, scene: sceneDuTour, locaux, annee: repereDeLaVille(calendar, settlement), playerId: player });
   const vie = avecRumeurs.life && semaines.regime ? { ...avecRumeurs.life, regime: regimeAt(semaines.regime, toWeek) } : avecRumeurs.life;
   return { ...avecRumeurs, ...(vie ? { life: vie } : {}), intrigueWeeks: { ...(scene.intrigueWeeks ?? {}), [city.cityId]: out.lastWeek }, ...(redThread ? { redThread } : {}) };
 }
@@ -517,9 +518,12 @@ function nouvelleDIci(e: CityEvent, city: { cityId: string; cityName: string }):
  */
 async function faireVoyagerLesNouvelles(
   supabase: TypedClient,
-  p: { worldId: string; edges: PartOfEdge[]; cityId: string; gameSeed: number; toWeek: number; scene: SceneState; locaux: FaitProche[]; annee: RepereDeLAnnee }
+  p: { worldId: string; edges: PartOfEdge[]; cityId: string; gameSeed: number; toWeek: number; scene: SceneState; locaux: FaitProche[]; annee: RepereDeLAnnee; playerId: string | null }
 ): Promise<SceneState> {
   const jour = p.scene.time.day;
+  // V4-375 : une voix n'atteint que qui comprend sa langue.
+  const voixDIci = paroleDeLaScene(p.scene)?.voix ?? [];
+  const parvient = (f: FaitProche) => parvientIci(p.scene, p.playerId, voixDIci, f);
   const fromWeek = p.scene.rumourWeek ?? p.toWeek - 1;
   const rumeurs = fromWeek < p.toWeek ? await rumeursVenuesDAilleurs(supabase, { ...p, fromWeek }) : [];
   // Une correction dont la première version attend encore d'être dite n'a plus rien à corriger : la nouvelle juste prend sa place.
@@ -549,7 +553,7 @@ async function faireVoyagerLesNouvelles(
       ...(type && r.day !== undefined && r.ville ? { nouvelle: { id: evenementDeLaRumeur(r.id), key: r.key!, cityId: r.cityId, ville: r.ville, phrase: type.phrase, heure: r.day * 24 } } : {}),
     };
   });
-  return { ...p.scene, ...(fromWeek < p.toWeek ? { rumourWeek: p.toWeek } : {}), fils: ajouterLesFaits(fils, { villeId: p.cityId, jour, faits: [...p.locaux, ...venues, ...faitsDesDefaites(p.scene)] }) };
+  return { ...p.scene, ...(fromWeek < p.toWeek ? { rumourWeek: p.toWeek } : {}), fils: ajouterLesFaits(fils, { villeId: p.cityId, jour, faits: [...p.locaux, ...venues, ...faitsDesDefaites(p.scene)].filter(parvient) }) };
 }
 
 async function rumeursVenuesDAilleurs(supabase: TypedClient, p: { worldId: string; edges: PartOfEdge[]; cityId: string; gameSeed: number; toWeek: number; fromWeek: number; scene: SceneState; annee: RepereDeLAnnee }) {

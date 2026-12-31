@@ -18,6 +18,7 @@ import { zFinancesDeVille } from "../../worldgen/financesPresentes";
 import { zMores } from "../../worldgen/moeurs";
 import { GENRES_DE_PASSAGE, SEMAINES_PAR_AN } from "../../worldgen/passages";
 import { zLangue } from "../../worldgen/langue";
+import { zParlersDeVille } from "../../worldgen/parlers";
 import { NATURES_DE_RUINE, zRessources } from "../../worldgen/milieu";
 import { TRACES_MAX, zTracePresente } from "../../worldgen/reponses";
 import { BIOMES } from "../../worldgen/biomes";
@@ -161,6 +162,8 @@ export const zSettlementHistoryPresent = z.object({
   speech: z.literal(1).optional(),
   /** V4-271 : le réglage `coutumes` vit dans ce monde : on y voit et on y juge les usages (`societes.md` §1.12). Absent au réglage « discrètes ». */
   customs: z.literal(1).optional(),
+  /** V4-375 : les langues qu'on entend ici (`societes.md` §1.10). Absent au réglage « simple » : tout le monde se comprend. */
+  languages: zParlersDeVille.optional(),
   /** V4-342 : ce que son État prend, qui porte ses armes, ce qu'il paie ; jamais un trésor. Absent au réglage « simple », et d'une ville libre. */
   finances: zFinancesDeVille.optional(),
   /** V4-334 : comment on travaille ici, le secteur qui pèse le plus d'abord (`worldgen/travailEnVille.ts`). Absent au réglage « simple ». */

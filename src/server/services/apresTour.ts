@@ -89,7 +89,7 @@ export interface ParamsApresTour {
   /** V3.2-116 : la marge d'une négociation de quête réussie ou ratée au dé, 0 quand le pire jet atteignait le DD (sans dé) ; `null` sans négociation. */
   negociation: { marge: number } | null;
   /** V4-86 : un marchandage que le pire jet réussissait (sans dé), ou déjà tenté ici aujourd'hui. */
-  marchandage: "automatique" | "deja" | null;
+  marchandage: "automatique" | "deja" | "incompris" | null;
   /** V4-102 : une estimation sans dé (réussite automatique, déjà tentée, ou dite par quelqu'un d'ici). */
   estimation?: EstimationSansDe | null;
   /** V4-88 : une recherche du marché noir sans dé (réussite automatique, déjà tentée aujourd'hui, ou contact déjà connu). */

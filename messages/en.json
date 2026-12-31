@@ -2684,6 +2684,10 @@
       "titre": "Your work",
       "gestes": { "embaucher": "Hire on", "exercer": "Practise your trade", "piece": "Take a piece of work", "commune": "Give your days", "entrer": "Ask to be admitted", "quitter": "Leave", "secours": "Ask for relief" }
     },
+    "langues": {
+      "titre": "Your languages",
+      "gestes": { "interprete": "Hire an interpreter", "connait": "I already speak it", "apprendre": "Learn it" }
+    },
     "bruits": {
       "titre": "Your rumours",
       "gestes": { "courir": "Spread a rumour", "crieur": "Pay a crier", "barde": "Pay a bard", "troupe": "Pay a troupe", "placard": "Put up a notice", "precher": "Have it preached", "dementir": "Deny it", "taire": "Hush it up" }
@@ -6459,6 +6463,13 @@
         "simpleAide": "Each town has its ways and laws, but nobody judges what your character wears or does.",
         "alive": "Alive",
         "aliveAide": "You see how people dress and what they celebrate. Breaking a custom draws looks, a scandal or the guard, depending on the town."
+      },
+      "langues": {
+        "titre": "Languages",
+        "simple": "Simple",
+        "simpleAide": "Everyone understands everyone; languages only colour names and narration.",
+        "peoples": "By people",
+        "peoplesAide": "Each people has its language, each region its trade tongue. Where nobody understands the character: no haggling, disadvantage to persuade, news and customs only half learned. A language can be learned, and an interpreter hired by the day."
       },
       "parole": {
         "titre": "Speech",

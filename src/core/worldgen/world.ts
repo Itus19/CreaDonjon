@@ -13,6 +13,7 @@ import { CRANS_DE_FINANCES } from "./finances";
 import { CRANS_DE_TRAVAIL } from "./travail";
 import { CRANS_DE_SAVOIRS } from "./savoirs";
 import { CRANS_DE_COUTUMES } from "./coutumes";
+import { CRANS_DE_LANGUES } from "./parlers";
 import { CRANS_DE_PAROLE } from "./voix";
 import { zEspeceDePeuple } from "./longevite";
 import { zRessources } from "./milieu";
@@ -183,6 +184,8 @@ export const zAbstractWorld = z
     parole: z.enum(CRANS_DE_PAROLE).optional(),
     /** V4-271 — les coutumes se voient et se jugent en partie ; absent : discrètes. L'histoire ne le lit pas. */
     coutumes: z.enum(CRANS_DE_COUTUMES).optional(),
+    /** V4-375 — chaque peuple a sa langue, et l'on ne se comprend pas partout ; absent : tout le monde se comprend. L'histoire ne le lit pas. */
+    langues: z.enum(CRANS_DE_LANGUES).optional(),
     /** V4-349 — le prix des services et des gages sort de la ville (`economie/services.ts`) ; absent : simple, la table des règles. */
     services: z.enum(CRANS_DES_SERVICES).optional(),
     /** V4-340 — l'impôt, la dépense et la levée lus sur le régime de chaque État ; absent : simple, les comptes d'avant. */
