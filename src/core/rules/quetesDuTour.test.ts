@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aQuiParle, aUnPanneau, demandeDuTravail, litUnPanneau, offreDuTour, tirerQueteLibre, type SituationDOffre } from "./quetesDuTour";
+import { aQuiParle, aUnPanneau, demandeDuTravail, litUnPanneau, offreDuTour, tirerQueteLibre, type SituationDOffre, afficheNommee, veutSInscrire } from "./quetesDuTour";
 import { etapesConstatees, RIEN_A_CONSTATER, type ContexteDEtape } from "./soloQuests";
 
 const mira = { id: "mira", name: "Mira" };
@@ -116,5 +116,19 @@ describe("tirerQueteLibre", () => {
       expect(q.objectives.every((o) => o.check)).toBe(true);
       expect(q.objectives.some((o) => o.text.startsWith("Revenir"))).toBe(false);
     }
+  });
+});
+
+describe("V4-353 — la guilde dans la phrase", () => {
+  it("reconnaît qu'on donne son nom au registre", () => {
+    expect(["Je m'inscris à la guilde", "Je veux m'inscrire au registre", "Je rejoins la guilde", "Je demande une plaque"].map(veutSInscrire)).toEqual([true, true, true, true]);
+    expect(["Je rejoins Mira", "Je lis l'inscription du tombeau", "Je parle de la guilde"].map(veutSInscrire)).toEqual([false, false, false]);
+  });
+
+  it("retrouve l'affiche nommée, par son titre ou un mot qui n'est qu'à elle", () => {
+    const titres = ["Un pli pour Mira", "Mener un convoi à Orsène", "Garder la foire d'Orsène"];
+    expect(afficheNommee("Je décroche l'affiche « Un pli pour Mira »", titres)).toBe(0);
+    expect(afficheNommee("Je regarde l'affiche du convoi", titres)).toBe(1);
+    expect(afficheNommee("Je regarde les affiches d'Orsène", titres)).toBeNull();
   });
 });

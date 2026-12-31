@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CLES_DE_RANG, JEUX_DE_LIBELLES, RANGS, avisDuComptoir, dangerDeLaMenace, droitsDuRang, estUnRefus, rangDeLaCompagnie, rangDeLaQuete, rangDuPnj, type Rang } from "./rangs";
-import { afficheDeLaQuete, auRegistre, type AfficheAuJournal } from "./registreDeGuilde";
+import { afficheDeLaQuete, auRegistre, suiteAuRegistre, type AfficheAuJournal } from "./registreDeGuilde";
 import type { JournalEvent } from "./turnUndo";
 import fr from "@/messages/fr.json";
 import en from "@/messages/en.json";
@@ -79,7 +79,7 @@ describe("ce qu'un rang ouvre", () => {
 
 let seq = 0;
 const ev = (payload: Record<string, unknown>, kind = "world_update"): JournalEvent => ({ id: `e${++seq}`, seq, kind, actor: "system", payload });
-const inscrire = () => ev({ guild_change: { kind: "enrolled", house: "brumeval", name: "Brumeval" } });
+const inscrire = () => ev({ guild_change: { kind: "enrolled", pc: "pj", house: "brumeval", name: "Brumeval" } });
 let quete = 0;
 const jouer = (rank: Rang, to: string, plus: Partial<AfficheAuJournal> = {}) => {
   const block_id = `q${++quete}`;
@@ -89,55 +89,67 @@ const plusieurs = (n: number, rank: Rang, to = "succeeded", plus = {}) => Array.
 
 describe("le registre, relu dans le journal", () => {
   it("sans inscription, aucune plaque et aucun point", () => {
-    expect(auRegistre(plusieurs(12, E))).toMatchObject({ maison: null, rang: E, points: 0 });
+    expect(auRegistre(plusieurs(12, E), "pj")).toMatchObject({ maison: null, rang: E, points: 0 });
   });
   it("dix points font passer au rang D ; une quête ordinaire ne compte pas", () => {
-    expect(auRegistre([inscrire(), ...plusieurs(9, E), ev({ quest_change: { block_id: "x", to: "succeeded" } })])).toMatchObject({ rang: E, points: 9 });
-    expect(auRegistre([inscrire(), ...plusieurs(10, E)])).toMatchObject({ rang: D, points: 10, maison: { cityId: "brumeval" } });
+    expect(auRegistre([inscrire(), ...plusieurs(9, E), ev({ quest_change: { block_id: "x", to: "succeeded" } })], "pj")).toMatchObject({ rang: E, points: 9 });
+    expect(auRegistre([inscrire(), ...plusieurs(10, E)], "pj")).toMatchObject({ rang: D, points: 10, maison: { cityId: "brumeval" } });
   });
   it("annuler un tour fait redescendre", () => {
     const j = [inscrire(), ...plusieurs(10, E)];
     const dernier = j.at(-1)!;
-    expect(auRegistre([...j, ev({ undo_turn: { event_ids: [dernier.id] } }, "system")])).toMatchObject({ rang: E, points: 9 });
+    expect(auRegistre([...j, ev({ undo_turn: { event_ids: [dernier.id] } }, "system")], "pj")).toMatchObject({ rang: E, points: 9 });
   });
   it("le rang C attend son épreuve : une quête de rang C, une fois les points là", () => {
     const j = [inscrire(), ...plusieurs(15, D)];
-    expect(auRegistre(j)).toMatchObject({ rang: D, points: 30, epreuveOuverte: C });
-    expect(auRegistre([...j, ...jouer(D, "succeeded")])).toMatchObject({ rang: D });
-    expect(auRegistre([...j, ...jouer(C, "succeeded")])).toMatchObject({ rang: C, epreuveOuverte: null });
+    expect(auRegistre(j, "pj")).toMatchObject({ rang: D, points: 30, epreuveOuverte: C });
+    expect(auRegistre([...j, ...jouer(D, "succeeded")], "pj")).toMatchObject({ rang: D });
+    expect(auRegistre([...j, ...jouer(C, "succeeded")], "pj")).toMatchObject({ rang: C, epreuveOuverte: null });
   });
   it("le rang A se passe hors de sa ville, et le rang S se reçoit", () => {
     const j = [inscrire(), ...plusieurs(15, D), ...plusieurs(50, C)];
-    expect(auRegistre(j)).toMatchObject({ rang: B, epreuveOuverte: A });
-    expect(auRegistre([...j, ...jouer(A, "succeeded")])).toMatchObject({ rang: B });
-    expect(auRegistre([...j, ...jouer(A, "succeeded", { house: "orsene" })])).toMatchObject({ rang: A });
-    expect(auRegistre([...j, ev({ guild_change: { kind: "named", rank: S } })])).toMatchObject({ rang: S });
+    expect(auRegistre(j, "pj")).toMatchObject({ rang: B, epreuveOuverte: A });
+    expect(auRegistre([...j, ...jouer(A, "succeeded")], "pj")).toMatchObject({ rang: B });
+    expect(auRegistre([...j, ...jouer(A, "succeeded", { house: "orsene" })], "pj")).toMatchObject({ rang: A });
+    expect(auRegistre([...j, ev({ guild_change: { kind: "named", rank: S } })], "pj")).toMatchObject({ rang: S });
   });
   it("deux rangs sous le sien, rien ne se gagne", () => {
     const j = [inscrire(), ...plusieurs(15, D), ...jouer(C, "succeeded")];
-    expect(auRegistre([...j, ...jouer(E, "succeeded")]).points).toBe(auRegistre(j).points);
+    expect(auRegistre([...j, ...jouer(E, "succeeded")], "pj").points).toBe(auRegistre(j, "pj").points);
   });
   it("échouer retire la moitié des points de la quête, abandonner le quart, sans jamais faire perdre le rang", () => {
     const j = [inscrire(), ...plusieurs(5, D)];
-    expect(auRegistre([...j, ...jouer(D, "failed")])).toMatchObject({ rang: D, points: 9 });
-    expect(auRegistre([...j, ...jouer(D, "abandoned")])).toMatchObject({ rang: D, points: 9.5 });
+    expect(auRegistre([...j, ...jouer(D, "failed")], "pj")).toMatchObject({ rang: D, points: 9 });
+    expect(auRegistre([...j, ...jouer(D, "abandoned")], "pj")).toMatchObject({ rang: D, points: 9.5 });
   });
   it("deux échecs de suite à son rang mettent à l'épreuve ; une réussite en sort", () => {
     const j = [inscrire(), ...plusieurs(5, D), ...plusieurs(2, D, "failed")];
-    expect(auRegistre(j).aLEpreuve).toBe(true);
-    expect(auRegistre([...j, ...jouer(E, "succeeded")]).aLEpreuve).toBe(false);
+    expect(auRegistre(j, "pj").aLEpreuve).toBe(true);
+    expect(auRegistre([...j, ...jouer(E, "succeeded")], "pj").aLEpreuve).toBe(false);
   });
   it("une plaque brisée fait tout perdre ; on peut se réinscrire de rien", () => {
     const j = [inscrire(), ...plusieurs(10, E), ev({ guild_change: { kind: "broken", reason: "false_plate" } })];
-    expect(auRegistre(j)).toMatchObject({ maison: null, rang: E, points: 0, brisee: "false_plate" });
-    expect(auRegistre([...j, inscrire()])).toMatchObject({ rang: E, points: 0, brisee: null });
+    expect(auRegistre(j, "pj")).toMatchObject({ maison: null, rang: E, points: 0, brisee: "false_plate" });
+    expect(auRegistre([...j, inscrire()], "pj")).toMatchObject({ rang: E, points: 0, brisee: null });
   });
   it("une affiche d'un simple panneau ne compte pas", () => {
-    expect(auRegistre([inscrire(), ...plusieurs(10, E, "succeeded", { unregistered: true })]).points).toBe(0);
+    expect(auRegistre([inscrire(), ...plusieurs(10, E, "succeeded", { unregistered: true })], "pj").points).toBe(0);
   });
   it("l'affiche d'une quête se retrouve, avec sa caution", () => {
     const j = jouer(D, "succeeded");
     expect(afficheDeLaQuete(j, `q${quete}`)).toMatchObject({ rank: D, deposit_cp: 10 });
     expect(afficheDeLaQuete(j, "autre")).toBeNull();
+  });
+
+  it("ne passe pas à la relève", () => {
+    const j = [inscrire(), ...plusieurs(10, E)];
+    expect(auRegistre(j, "la-releve")).toMatchObject({ maison: null });
+    expect(auRegistre([...j, ev({ guild_change: { kind: "enrolled", pc: "la-releve", house: "brumeval", name: "Brumeval" } })], "la-releve")).toMatchObject({ rang: E, points: 0, maison: { cityId: "brumeval" } });
+  });
+
+  it("dit ce que l'issue d'une quête change", () => {
+    const j = [inscrire(), ...plusieurs(9, E), ...jouer(E, "succeeded").slice(0, 1)];
+    const { avant, apres } = suiteAuRegistre(j, "pj", { blockId: `q${quete}`, to: "succeeded" });
+    expect([avant.rang, apres.rang]).toEqual([E, D]);
   });
 });

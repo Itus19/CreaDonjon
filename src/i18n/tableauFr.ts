@@ -37,6 +37,7 @@ function majuscule(t: string): string {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
+export const DENREE_DU_CONVOI_FR = { grain: "du grain", salt: "du sel", iron: "du fer", timber: "du bois" } as const;
 export const RENDRE_COMPTE_FR = (ville: string) => `Revenir à ${ville} en rendre compte`;
 export const FETES_FR = { foire: "la foire", pelerinage: "le pèlerinage" } as const;
 const LE_LIEU_FR: Readonly<Record<FormeDeMaison, string>> = { board: "au panneau", counter: "au comptoir de la guilde", hall: "à la salle de la guilde" };
@@ -65,5 +66,7 @@ export const GUILDE_FR = {
   cautionPerdue: (somme: string) => `La caution de ${somme} reste à la guilde.`,
   monte: (rang: string) => `La guilde donne au personnage une plaque de rang ${rang}.`,
   epreuve: (rang: string) => `Le personnage a fait assez pour le rang ${rang} ; il lui reste à en passer l'épreuve.`,
+  aLEpreuve: "Après deux échecs, la guilde ne confiera au personnage que des quêtes plus simples, jusqu'à la prochaine réussite.",
+  surLaCarte: (a: { prime: string; rang: string; caution: string | null; reste: number }) => [a.prime, `rang ${a.rang}`, ...(a.caution ? [`caution de ${a.caution}`] : []), a.reste <= 1 ? "à finir avant demain" : `à finir en ${a.reste} jours`].join(" · "),
   pli: (nom: string) => `On remet au personnage l'objet à porter : ${premiere(nom)}.`,
 } as const;

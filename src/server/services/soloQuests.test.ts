@@ -23,6 +23,7 @@ let sac: unknown = null;
 let etats: Record<string, { xp: number; death_saves: { success: number; fail: number } }> = {};
 const patchs: { entityId: string; patch: unknown }[] = [];
 const echanges: unknown[] = [];
+let sansLeSou = false;
 let quetesDuMonde: Record<string, unknown>[] = [];
 let amitie: number | undefined = undefined;
 const metierDeMira = "artisan";
@@ -74,7 +75,7 @@ vi.mock("@/src/server/services/inventoryActions", () => ({
   readInventorySnapshot: async () => sac,
   applyTrade: async (_s: unknown, p: { trade: unknown }) => {
     echanges.push(p.trade);
-    return { block: {} };
+    return sansLeSou && (p.trade as { give: unknown[] }).give.length > 0 ? { status: "short", missing: [] } : { block: {} };
   },
 }));
 vi.mock("@/src/server/services/runtimeState", () => ({
@@ -106,6 +107,7 @@ beforeEach(() => {
   etats = {};
   patchs.length = 0;
   echanges.length = 0;
+  sansLeSou = false;
   amitie = undefined;
   quetesDuMonde = [{ id: "autre", display: { label: "La cave aux rats" }, entity_name: "La cave aux rats", data: { ...questData } }];
 });
@@ -144,13 +146,13 @@ describe("repondreAOffreDeQuete", () => {
   });
 
   it("accepter passe la quête en cours et relève le bloc d'avant pour l'annulation", async () => {
-    expect(await repondreAOffreDeQuete(supabase, { campaignId: "c", sessionId: "s", callerId: "u", decision: "accept", blockId: null })).toEqual({ ok: true, fait: "Le personnage accepte la quête « L'anneau perdu »." });
+    expect(await repondreAOffreDeQuete(supabase, { campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", decision: "accept", blockId: null })).toEqual({ ok: true, fait: "Le personnage accepte la quête « L'anneau perdu »." });
     expect(ecritures).toEqual([{ id: BLOC, data: { ...questData, state: "in_progress" } }]);
     expect(evenements[0]).toMatchObject({ note: "Quête acceptée : L'anneau perdu", quest_change: { decision: "accepted", from: "not_started", to: "in_progress" }, quest_before: { block_id: BLOC, data: questData } });
   });
 
   it("refuser n'écrit pas le bloc", async () => {
-    expect(await repondreAOffreDeQuete(supabase, { campaignId: "c", sessionId: "s", callerId: "u", decision: "refuse", blockId: BLOC })).toMatchObject({ ok: true });
+    expect(await repondreAOffreDeQuete(supabase, { campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", decision: "refuse", blockId: BLOC })).toMatchObject({ ok: true });
     expect(ecritures).toEqual([]);
     expect(evenements[0]).toMatchObject({ quest_change: { decision: "refused" } });
     expect(evenements[0]).not.toHaveProperty("quest_before");
@@ -158,7 +160,7 @@ describe("repondreAOffreDeQuete", () => {
 
   it("sans offre en attente, rien ne se passe", async () => {
     journal = [];
-    expect(await repondreAOffreDeQuete(supabase, { campaignId: "c", sessionId: "s", callerId: "u", decision: "accept", blockId: null })).toEqual({ ok: false, raison: "aucune_offre" });
+    expect(await repondreAOffreDeQuete(supabase, { campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", decision: "accept", blockId: null })).toEqual({ ok: false, raison: "aucune_offre" });
     expect(evenements).toEqual([]);
   });
 });
@@ -230,11 +232,11 @@ describe("cocherDansLaQuete", () => {
 describe("abandonnerQueteParLaPhrase", () => {
   it("abandonne la seule quête en cours", async () => {
     quetesDuMonde = [{ ...bloc!, entity_name: "L'anneau perdu", data: { ...questData, state: "in_progress" } }];
-    expect(await abandonnerQueteParLaPhrase(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u", phrase: "J'abandonne la quête" })).toEqual({ ok: true, fait: "Le personnage abandonne la quête « L'anneau perdu »." });
+    expect(await abandonnerQueteParLaPhrase(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", phrase: "J'abandonne la quête" })).toEqual({ ok: true, fait: "Le personnage abandonne la quête « L'anneau perdu »." });
     expect(evenements[0]).toMatchObject({ quest_change: { to: "abandoned" } });
   });
   it("sans quête en cours, rien", async () => {
-    expect(await abandonnerQueteParLaPhrase(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u", phrase: "J'abandonne la quête" })).toEqual({ ok: false, raison: "aucune_visee" });
+    expect(await abandonnerQueteParLaPhrase(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", phrase: "J'abandonne la quête" })).toEqual({ ok: false, raison: "aucune_visee" });
     expect(ecritures).toEqual([]);
   });
 });
@@ -243,11 +245,11 @@ describe("constaterLesEchecs", () => {
   it("une quête dont le donneur est mort échoue ; les autres continuent", async () => {
     quetesDuMonde = [{ ...bloc!, entity_name: "L'anneau perdu", data: { ...questData, state: "in_progress" } }];
     etats = { [MIRA]: { xp: 0, death_saves: { success: 0, fail: 3 } } };
-    expect(await constaterLesEchecs(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u" })).toEqual(["La quête « L'anneau perdu » échoue : la personne qui l'avait confiée est morte."]);
+    expect(await constaterLesEchecs(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj" })).toEqual(["La quête « L'anneau perdu » échoue : la personne qui l'avait confiée est morte."]);
     expect(evenements[0]).toMatchObject({ quest_change: { to: "failed", reason: "donneur_mort" } });
   });
   it("aucune quête en cours : ni la scène ni les donneurs ne sont lus", async () => {
-    expect(await constaterLesEchecs(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u" })).toEqual([]);
+    expect(await constaterLesEchecs(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj" })).toEqual([]);
     expect(evenements).toEqual([]);
   });
 });
@@ -328,6 +330,63 @@ describe("V3.2-116 — la récompense se négocie", () => {
   it("un donneur sans attitude marquée remercie seulement", async () => {
     bloc = { ...bloc!, data: { ...questData, state: "in_progress", rewards: [] } };
     await cocherDansLaQuete(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", actor: "system", quete: { bloc: bloc as never, data: bloc!.data as never }, objectiveIds: ["o1"] });
+    expect(echanges).toEqual([]);
+  });
+});
+
+describe("V4-353 — une affiche du tableau", () => {
+  const guild = { rank: 0, deposit_cp: 400, house: "ville", until: 12, entrusts: "Pli cacheté pour Mira" };
+  const ev = (seq: number, payload: unknown) => ({ id: `j${seq}`, seq, kind: "world_update", actor: "system", payload });
+  const offerte = () => ev(1, { quest_offer: { block_id: BLOC, entity_id: "quete-1", title: "Un pli pour Mira", guild } });
+  const prise = () => ev(2, { quest_change: { block_id: BLOC, decision: "accepted", to: "in_progress", guild } });
+  const inscrit = () => ev(0, { guild_change: { kind: "enrolled", pc: "pj", house: "ville", name: "Brumeval" } });
+  const repondre = () => repondreAOffreDeQuete(supabase, { campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", decision: "accept", blockId: null });
+  const enCours = () => ({ ...questData, giver: null, state: "in_progress" });
+
+  it("pose sa carte avec la somme affichée, le rang et la caution", async () => {
+    const res = await offrirQuete(supabase, { ...base, offre: { kind: "annonce", quete: { title: "Un pli pour Mira", objectives: [{ text: "Remettre le pli" }], stakes: "modeste" } }, affiche: { guilde: { ...guild, rank: 0 }, primePo: 40, surLaCarte: "40 po · rang E" } });
+    expect(res).toMatchObject({ ok: true });
+    expect(ecritures[0]!.data).toMatchObject({ giver: null, rewards: expect.arrayContaining([expect.objectContaining({ grant: { kind: "coins", coin: "gp", amount: 40 } })]) });
+    expect(evenements[0]).toMatchObject({ quest_offer: { reward_text: "40 po · rang E", guild } });
+  });
+
+  it("acceptée, prend la caution, remet l'objet confié, et pose le délai", async () => {
+    bloc = { ...bloc!, data: { ...questData, giver: null } };
+    journal = [offerte()];
+    expect(await repondre()).toMatchObject({ ok: true, suites: ["Le personnage dépose une caution de 4 po, rendue avec la prime.", "On remet au personnage l'objet à porter : pli cacheté pour Mira."] });
+    expect(echanges).toEqual([{ give: [{ kind: "coins", coin: "gp", amount: 4 }], receive: [{ kind: "item", item: { label: "Pli cacheté pour Mira" }, qty: 1 }] }]);
+    expect(ecritures[0]!.data).toMatchObject({ state: "in_progress", deadline: { day: 12, hour: 23, minute: 59 } });
+    expect(evenements[0]).toMatchObject({ quest_change: { decision: "accepted", guild } });
+  });
+
+  it("sans de quoi payer la caution, n'est pas confiée : rien n'est écrit", async () => {
+    bloc = { ...bloc!, data: { ...questData, giver: null } };
+    journal = [offerte()];
+    sansLeSou = true;
+    expect(await repondre()).toEqual({ ok: true, fait: "La quête n'est pas confiée au personnage : il faut déposer une caution de 4 po, qu'il n'a pas." });
+    expect([ecritures, evenements]).toEqual([[], []]);
+  });
+
+  it("réussie, rend la caution avec la prime", async () => {
+    journal = [inscrit(), prise()];
+    const res = await cocherDansLaQuete(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", actor: "system", quete: { bloc: bloc as never, data: enCours() as never }, objectiveIds: ["o1"] });
+    expect(res).toMatchObject({ ok: true, reussie: true, fait: expect.stringContaining("la caution de 4 po") });
+    expect(echanges).toEqual([{ give: [], receive: [{ kind: "coins", coin: "gp", amount: 4 }] }]);
+  });
+
+  it("dit la plaque gagnée quand les points y sont", async () => {
+    const avant = Array.from({ length: 9 }, (_, i) => [ev(10 + 2 * i, { quest_change: { block_id: `q${i}`, decision: "accepted", to: "in_progress", guild } }), ev(11 + 2 * i, { quest_change: { block_id: `q${i}`, to: "succeeded" } })]).flat();
+    journal = [inscrit(), ...avant, { ...prise(), seq: 50 }];
+    const res = await cocherDansLaQuete(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", actor: "system", quete: { bloc: bloc as never, data: enCours() as never }, objectiveIds: ["o1"] });
+    expect(res).toMatchObject({ suites: ["La guilde donne au personnage une plaque de rang D."] });
+  });
+
+  it("abandonnée ou hors délai, garde la caution", async () => {
+    quetesDuMonde = [{ ...bloc!, entity_name: "Un pli pour Mira", data: { ...enCours(), deadline: { day: 1, hour: 0, minute: 0 } } }];
+    journal = [inscrit(), prise()];
+    expect(await abandonnerQueteParLaPhrase(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", phrase: "J'abandonne la quête" })).toMatchObject({ suites: ["La caution de 4 po reste à la guilde."] });
+    scene = { ...sceneAvec([]), time: { day: 13, hour: 1, minute: 0 } };
+    expect(await constaterLesEchecs(supabase, { worldId: "w", campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj" })).toEqual([expect.stringContaining("le délai est passé"), "La caution de 4 po reste à la guilde."]);
     expect(echanges).toEqual([]);
   });
 });

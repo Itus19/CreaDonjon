@@ -14,6 +14,10 @@ export interface AfficheAuJournal {
   deposit_cp: number;
   /** La ville de la maison qui l'a donnée. */
   house: string;
+  /** Le dernier jour pour la finir. */
+  until?: number;
+  /** L'objet confié avec elle. */
+  entrusts?: string;
   /** Un panneau : personne ne tient de registre, donc aucun point. */
   unregistered?: true;
 }
@@ -23,11 +27,11 @@ export function lireLAffiche(v: unknown): AfficheAuJournal | null {
   const x = v as Record<string, unknown>;
   const rank = lireUnRang(x.rank);
   if (rank === null || typeof x.house !== "string") return null;
-  return { rank, house: x.house, deposit_cp: typeof x.deposit_cp === "number" && x.deposit_cp > 0 ? Math.floor(x.deposit_cp) : 0, ...(x.unregistered === true ? { unregistered: true as const } : {}) };
+  return { rank, house: x.house, deposit_cp: typeof x.deposit_cp === "number" && x.deposit_cp > 0 ? Math.floor(x.deposit_cp) : 0, ...(typeof x.until === "number" ? { until: x.until } : {}), ...(typeof x.entrusts === "string" ? { entrusts: x.entrusts } : {}), ...(x.unregistered === true ? { unregistered: true as const } : {}) };
 }
 
 /** Ce qui arrive à la plaque, hors des quêtes. */
-export type ChangementDePlaque = { kind: "enrolled"; house: string; name: string } | { kind: "named"; rank: Rang } | { kind: "broken"; reason: RaisonDePlaqueBrisee };
+export type ChangementDePlaque = { kind: "enrolled"; /** Qui s'inscrit : la relève d'un personnage mort n'hérite pas de sa plaque. */ pc: string; house: string; name: string } | { kind: "named"; rank: Rang } | { kind: "broken"; reason: RaisonDePlaqueBrisee };
 export const RAISONS_DE_PLAQUE_BRISEE = ["crime", "deserted_company", "false_plate"] as const;
 export type RaisonDePlaqueBrisee = (typeof RAISONS_DE_PLAQUE_BRISEE)[number];
 
@@ -66,13 +70,20 @@ function epreuvePassee(r: AuRegistre, a: AfficheAuJournal): boolean {
   return quelle === "observed" || (quelle === "away" && a.house !== r.maison?.cityId);
 }
 
-export function auRegistre(events: readonly JournalEvent[]): AuRegistre {
+export function auRegistre(events: readonly JournalEvent[], pc: string): AuRegistre {
   let r = PAS_INSCRIT;
   let echecs = 0;
   const prises = new Map<string, AfficheAuJournal>();
   for (const e of vivants(events)) {
     if (e.kind !== "world_update") continue;
     const plaque = objet(e.payload.guild_change);
+    if (plaque?.kind === "enrolled" && plaque.pc !== pc) {
+      // Une autre personne joue désormais, ou jouait alors : ce qui suit est à elle.
+      r = PAS_INSCRIT;
+      echecs = 0;
+      prises.clear();
+      continue;
+    }
     if (plaque?.kind === "enrolled" && typeof plaque.house === "string" && r.maison === null) {
       r = { ...PAS_INSCRIT, maison: { cityId: plaque.house, nom: typeof plaque.name === "string" ? plaque.name : "" } };
       echecs = 0;
@@ -119,4 +130,13 @@ export function afficheDeLOffre(events: readonly JournalEvent[], blockId: string
     if (o?.block_id === blockId) return lireLAffiche(o.guild);
   }
   return null;
+}
+
+/** Le délai d'une quête prise au tableau : jusqu'au soir du dernier jour. */
+export const echeanceDe = (a: Pick<AfficheAuJournal, "until">): { day: number; hour: number; minute: number } | undefined => (a.until === undefined ? undefined : { day: a.until, hour: 23, minute: 59 });
+
+/** Ce qu'une issue change au registre : ce que la guilde en dit tout de suite. */
+export function suiteAuRegistre(events: readonly JournalEvent[], pc: string, issue: { blockId: string; to: "succeeded" | "failed" | "abandoned" }): { avant: AuRegistre; apres: AuRegistre } {
+  const apres: JournalEvent = { id: "issue", seq: (events.at(-1)?.seq ?? 0) + 1, kind: "world_update", actor: "system", payload: { quest_change: { block_id: issue.blockId, to: issue.to } } };
+  return { avant: auRegistre(events, pc), apres: auRegistre([...events, apres], pc) };
 }

@@ -25,9 +25,17 @@ let lectures: string[] = [];
 const cochees: { ids: string[]; actor: string }[] = [];
 const offres: Record<string, unknown>[] = [];
 const dejouees: string[] = [];
+let maison: unknown = null;
+let affiches: unknown[] = [];
+let bourse = 0;
+const ecrits: unknown[] = [];
+const affichees: unknown[] = [];
+const lies: unknown[] = [];
+const depenses: number[] = [];
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/services/soloQuests", () => ({
+  ecrireEvenement: async (_s: unknown, p: { payload: unknown }) => (ecrits.push(p.payload), "ev"),
   estLeMjDeLaPartie: async () => mj,
   lireLesQuetes: async () => quetes,
   journal: (e: unknown) => e,
@@ -35,8 +43,9 @@ vi.mock("@/src/server/services/soloQuests", () => ({
     cochees.push({ ids: [...p.objectiveIds], actor: p.actor });
     return { ok: true, fait: `coché : ${p.objectiveIds.join(",")}`, reussie: p.quete.data.objectives.every((o) => o.done || p.objectiveIds.includes(o.id)) };
   },
-  offrirQuete: async (_s: unknown, p: { offre: Record<string, unknown> & { quete?: { title: string; objectives: { text: string }[] } } }) => {
+  offrirQuete: async (_s: unknown, p: { affiche?: unknown; offre: Record<string, unknown> & { quete?: { title: string; objectives: { text: string }[] } } }) => {
     offres.push(p.offre);
+    if (p.affiche) affichees.push(p.affiche);
     return refus ?? { ok: true, blockId: BLOC, title: p.offre.quete?.title ?? "L'anneau perdu", etapes: p.offre.quete?.objectives.map((o) => o.text) ?? ["Retrouver l'anneau"] };
   },
 }));
@@ -57,11 +66,14 @@ vi.mock("@/src/server/repos/runtimeState", () => ({ listRuntimeStatesForCampaign
 vi.mock("@/src/server/repos/sessions", () => ({ listJournalDesQuetes: async () => (lectures.push("journal"), evenements) }));
 vi.mock("@/src/server/services/absents", () => ({ absentsDontParler: async () => [{ id: GARIN, label: "Garin" }] }));
 vi.mock("@/src/server/services/inventoryActions", () => ({ readInventorySnapshot: async () => (lectures.push("sac"), { __v: 1, items: [], containers: [], currency: {} }) }));
+vi.mock("@/src/server/services/maisonDuPersonnage", () => ({ lireLaBourse: async () => bourse, bouger: async (_s: unknown, _p: unknown, cp: number) => (depenses.push(cp), true) }));
+vi.mock("@/src/server/services/tableauDeGuilde", () => ({ laMaisonIci: async () => maison, lireLeTableau: async () => affiches, pageDeLaVille: (s: SceneState) => (s.voyage ? null : s.locationId) }));
 vi.mock("@/src/server/services/intrigues", () => ({
+  lierLIntrigue: async () => {},
   contrecarrerIntrigueDeQuete: async (_s: unknown, p: { questBlockId: string }) => (dejouees.push(p.questBlockId), true),
   demanderDeLAide: async () => aide,
 }));
-vi.mock("@/src/server/services/menaces", () => ({ demanderDeLAideContreUneMenace: async () => null, lireLaPrime: async () => prime, menacesDesBlocs: () => [] }));
+vi.mock("@/src/server/services/menaces", () => ({ lierLaMenace: async (_s: unknown, p: unknown) => (lies.push(p), undefined), demanderDeLAideContreUneMenace: async () => null, lireLaPrime: async () => prime, menacesDesBlocs: () => [] }));
 vi.mock("@/src/server/services/soloFin", () => ({ personnageDuJoueur: async (_s: unknown, p: { userId: string }) => (p.userId === "u" ? { entityId: PJ, worldId: "w" } : { refus: "interdit" }) }));
 vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: async () => "s" }));
 vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => (lectures.push("graine"), 42) }));
@@ -76,6 +88,10 @@ const jouer = (text: string, plus: Partial<Parameters<typeof quetesDuTour>[1]> =
 const don = (label: string, status = "settled") => ({ trade: { direction: "give", status, label }, intent: { target_id: `entity:${MIRA}` } });
 
 beforeEach(() => {
+  maison = null;
+  affiches = [];
+  bourse = 0;
+  for (const l of [ecrits, affichees, lies, depenses]) l.length = 0;
   mj = true;
   scene = { ...emptyScene("place"), present: [PJ, MIRA].map((entityId) => ({ entityId, zone: "near" as const })) };
   [quetes, evenements, affaires, lectures] = [[], [], [], []];
@@ -255,5 +271,68 @@ describe("quetesDuTour — le tamis du présent (V4-222)", () => {
     quetes = [quete({ state: "not_started" })];
     expect((await jouer("« Bonjour Mira ! »")).faits).toHaveLength(1);
     expect(scene!.fils!.montres).toEqual([]);
+  });
+});
+
+describe("V4-353 — le tableau de la guilde", () => {
+  const VILLE = "55555555-5555-4555-8555-555555555555";
+  const enVille = () => ({ ...emptyScene("lieu"), locationId: VILLE, street: "la place" }) as unknown as SceneState;
+  const affiche = (title: string, rang: number, plus = {}) => ({ genre: "threat", rang, fait: `Le fait de ${title}.`, source: title, quete: { title, stakes: "modeste", objectives: [{ text: "Agir" }] }, primeCp: 1_000, echeance: 20, ...plus });
+  const inscrit = { id: "i", seq: 1, kind: "world_update", actor: "player", payload: { guild_change: { kind: "enrolled", pc: PJ, house: VILLE, name: "Brumeval" } } };
+  const lire = async (forme: string, texte = "Je lis le tableau de la guilde") => {
+    scene = enVille();
+    maison = { maison: { cityId: VILLE, nom: "Brumeval", forme }, ville: {} };
+    return jouer(texte);
+  };
+
+  it("s'inscrire coûte une semaine de vie modeste, une seule fois, et pas à un panneau", async () => {
+    bourse = 10_000;
+    expect((await lire("counter", "Je m'inscris à la guilde")).faits).toEqual([expect.stringContaining("reçoit sa plaque, de rang E")]);
+    expect([ecrits, depenses]).toEqual([[{ note: expect.any(String), guild_change: inscrit.payload.guild_change }], [-700]]);
+    evenements = [inscrit];
+    expect((await lire("counter", "Je m'inscris à la guilde")).faits).toEqual(["Le personnage a déjà sa plaque, de rang E."]);
+    evenements = [];
+    expect((await lire("board", "Je m'inscris à la guilde")).faits).toEqual(["Il n'y a pas de maison de la guilde ici où s'inscrire."]);
+    bourse = 100;
+    expect((await lire("counter", "Je m'inscris à la guilde")).faits).toEqual([expect.stringContaining("ne les a pas")]);
+    expect(depenses).toHaveLength(1);
+  });
+
+  it("sans plaque, le comptoir n'en confie aucune ; il reste une annonce ordinaire", async () => {
+    affiches = [affiche("Le loup", 0)];
+    const { faits } = await lire("counter");
+    expect(faits.slice(0, 2)).toEqual([expect.stringContaining("« Le loup », rang E"), expect.stringContaining("Sans plaque")]);
+    expect(affichees).toEqual([]);
+    expect(offres).toHaveLength(1);
+  });
+
+  it("une quête de rang C n'est pas donnée à une personne de rang E", async () => {
+    evenements = [inscrit];
+    affiches = [affiche("La source", 2), affiche("Le loup", 0)];
+    await lire("counter");
+    expect(offres.map((o) => (o.quete as { title: string }).title)).toEqual(["Le loup"]);
+    expect((await lire("counter", "Je décroche l'affiche « La source »")).faits).toEqual([expect.stringContaining("trop au-dessus de son rang")]);
+    expect(offres).toHaveLength(1);
+  });
+
+  it("un appel à tous les rangs se prend sans attendre d'en avoir un", async () => {
+    evenements = [inscrit];
+    affiches = [affiche("Appel aux armes", 3, { pourTous: true, affaire: { genre: "menace", seed: 7 } })];
+    await lire("counter");
+    expect(affichees).toEqual([expect.objectContaining({ primePo: 10, guilde: { rank: 3, deposit_cp: 100, house: VILLE, until: 20 } })]);
+    // La menace retient la quête qui en est née.
+    expect(lies).toEqual([expect.objectContaining({ seed: 7, questBlockId: BLOC })]);
+  });
+
+  it("à un panneau, ni plaque, ni caution, ni registre", async () => {
+    affiches = [affiche("Le loup", 1)];
+    await lire("board");
+    expect(affichees).toEqual([expect.objectContaining({ guilde: { rank: 1, deposit_cp: 0, house: VILLE, until: 20, unregistered: true } })]);
+  });
+
+  it("un tableau vide le dit, sans rien inventer", async () => {
+    evenements = [inscrit];
+    expect((await lire("hall")).faits).toEqual(["Il n'y a rien d'affiché à la salle de la guilde."]);
+    expect(offres).toEqual([]);
   });
 });

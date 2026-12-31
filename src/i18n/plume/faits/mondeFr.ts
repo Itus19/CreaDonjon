@@ -72,6 +72,9 @@ export const MONDE = {
   negociation_maintenue: (f) => `${qui(f)} ne cède rien : la récompense de la quête « ${quoi(f)} » reste de ${f.mesures?.po} po.`,
   negociation_sans_somme: (f) => `${qui(f)} ne promet aucune somme pour la quête « ${quoi(f)} ».`,
 
+  // --- la guilde d'aventure (V4-353) ---
+  guilde: (f) => texte(f),
+
   // --- ce qu'une histoire du monde fait savoir ---
   fil_rumeur: (f) => FIL_MONTRE_FR.rumeur(texte(f), f.circonstances?.includes("ailleurs") === true),
   fil_evenement: (f) => FIL_MONTRE_FR.evenement(texte(f), false),
