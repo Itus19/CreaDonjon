@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
+import { accueillir, fonder } from "@/src/core/rules/compagnie";
 import { emptyScene, type SceneState } from "@/src/core/rules/scene";
 import type { FaitProche } from "@/src/core/rules/tamisDuPresent";
 import type { QuestBlockData } from "@/src/core/schemas/blocks/quest";
@@ -322,6 +323,31 @@ describe("V4-353 — le tableau de la guilde", () => {
     expect(affichees).toEqual([expect.objectContaining({ primePo: 10, guilde: { rank: 3, deposit_cp: 100, house: VILLE, until: 20 } })]);
     // La menace retient la quête qui en est née.
     expect(lies).toEqual([expect.objectContaining({ seed: 7, questBlockId: BLOC })]);
+  });
+
+  it("V4-354 — à plusieurs, le comptoir lit le rang et la taille de la compagnie, et qui la mène choisit", async () => {
+    evenements = [inscrit];
+    affiches = [affiche("La source", 1), affiche("Le loup", 0)];
+    const c = accueillir(fonder({ nom: "Les Cent Pas", jour: 1, heure: 24 }), { entityId: MIRA, nom: "Mira", rang: 2, jour: 1, amitie: 0 });
+    scene = { ...enVille(), compagnies: { [PJ]: { ...c, mene: MIRA } } };
+    maison = { maison: { cityId: VILLE, nom: "Brumeval", forme: "counter", population: 4_000 }, ville: {} };
+    const { faits } = await jouer("Je décroche l'affiche « Le loup »");
+    expect(faits).toContainEqual(expect.stringContaining("Mira mène la compagnie et choisit"));
+    expect(offres).toHaveLength(1);
+  });
+
+  it("V4-354 — l'épreuve du rang C envoie quelqu'un observer", async () => {
+    const quetesFaites = Array.from({ length: 15 }, (_, i) => [
+      { id: `a${i}`, seq: 2 + 2 * i, kind: "world_update", actor: "system", payload: { quest_change: { block_id: `q${i}`, decision: "accepted", to: "in_progress", guild: { rank: 1, deposit_cp: 0, house: VILLE } } } },
+      { id: `b${i}`, seq: 3 + 2 * i, kind: "world_update", actor: "system", payload: { quest_change: { block_id: `q${i}`, to: "succeeded" } } },
+    ]).flat();
+    evenements = [inscrit, ...quetesFaites];
+    affiches = [affiche("La source", 2)];
+    scene = enVille();
+    maison = { maison: { cityId: VILLE, nom: "Brumeval", forme: "counter", population: 4_000 }, ville: {} };
+    const { faits } = await jouer("Je décroche l'affiche « La source »");
+    expect(affichees).toEqual([expect.objectContaining({ guilde: expect.objectContaining({ observer: expect.any(String) }) })]);
+    expect(faits.join()).toContain("envoie quelqu'un observer");
   });
 
   it("à un panneau, ni plaque, ni caution, ni registre", async () => {

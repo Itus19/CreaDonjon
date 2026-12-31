@@ -146,7 +146,7 @@ describe("repondreAOffreDeQuete", () => {
   });
 
   it("accepter passe la quête en cours et relève le bloc d'avant pour l'annulation", async () => {
-    expect(await repondreAOffreDeQuete(supabase, { campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", decision: "accept", blockId: null })).toEqual({ ok: true, fait: "Le personnage accepte la quête « L'anneau perdu »." });
+    expect(await repondreAOffreDeQuete(supabase, { campaignId: "c", sessionId: "s", callerId: "u", playerEntityId: "pj", decision: "accept", blockId: null })).toEqual({ ok: true, fait: "Le personnage accepte la quête « L'anneau perdu ».", prise: { data: questData, rang: null } });
     expect(ecritures).toEqual([{ id: BLOC, data: { ...questData, state: "in_progress" } }]);
     expect(evenements[0]).toMatchObject({ note: "Quête acceptée : L'anneau perdu", quest_change: { decision: "accepted", from: "not_started", to: "in_progress" }, quest_before: { block_id: BLOC, data: questData } });
   });

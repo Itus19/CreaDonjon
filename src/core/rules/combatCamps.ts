@@ -110,6 +110,14 @@ export function campsDuCombat(params: {
   return camps;
 }
 
+/** V4-354 — qui marche à la suite de la compagnie n'a pas de tour : à l'abri, sauf si le combat commence par cette personne. */
+export function garderLaSuiteDehors(camps: CampsDuCombat, suite: ReadonlySet<string>, premiers: readonly string[]): CampsDuCombat {
+  const dehors = [...camps.agresseurs, ...camps.defenseurs, ...camps.plusTard].filter((id) => suite.has(id) && !premiers.includes(id));
+  if (dehors.length === 0) return camps;
+  const garde = (ids: string[]) => ids.filter((id) => !dehors.includes(id));
+  return { agresseurs: garde(camps.agresseurs), defenseurs: garde(camps.defenseurs), plusTard: garde(camps.plusTard), horsCombat: [...camps.horsCombat, ...dehors.map((id) => ({ id, reaction: "se_cache" as const }))] };
+}
+
 /**
  * ADR 0121, point 4 — Qui est surpris, règle de D&D 2024 : une créature
  * surprise au début du combat lance son initiative avec désavantage, rien de

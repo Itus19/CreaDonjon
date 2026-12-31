@@ -2655,6 +2655,10 @@
       "titre": "Your duties",
       "gestes": { "payer": "Pay", "travailler": "Do the days", "servir": "Report for duty", "remplacant": "Pay someone in your place", "quitter": "Leave", "engager": "Enlist" }
     },
+    "metier": {
+      "titre": "Your work",
+      "gestes": { "embaucher": "Hire on", "exercer": "Practise your trade", "piece": "Take a piece of work", "commune": "Give your days", "entrer": "Ask to be admitted", "quitter": "Leave", "secours": "Ask for relief" }
+    },
     "milieux": {
       "titre": "Your circles",
       "gestes": {
@@ -4377,6 +4381,11 @@
       "marqueDeLaTerre": "Marked land",
       "foiStatuts": { "first": "most followed", "tolerated": "accepted", "hidden": "practised in secret" },
       "peines": "Penalties",
+      "travail": "Work",
+      "travailAQui": "{secteur}: whose",
+      "travailComment": "How people work there",
+      "selonLHistoire": "As history left it ({valeur})",
+      "secours": "Relief",
       "servitude": "Servitude",
       "classes": "Classes",
       "alliances": "Alliances and leagues",

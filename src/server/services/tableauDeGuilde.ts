@@ -14,6 +14,8 @@ import { RESERVE_FAMILIES } from "@/src/core/nature/familles";
 import { avecSesBetesPerdues } from "@/src/core/nature/terresPerdues";
 import { nomDeLaPeau } from "@/src/core/nature/traque";
 import type { SceneState } from "@/src/core/rules/scene";
+import { encoreAffichees } from "@/src/core/rules/compagniesRivales";
+import type { CompagniePerdue } from "@/src/core/rules/rivales";
 import { SANS_FAIT, tableauDe, type Affiche, type FaitsDuTableau, type MaisonAuTableau } from "@/src/core/rules/tableauDeQuetes";
 import type { QuestBlockData } from "@/src/core/schemas/blocks/quest";
 import { zSettlementBlockData, type SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
@@ -132,11 +134,16 @@ export async function lireLeTableau(supabase: TypedClient, p: QuiLitLeTableau, i
     }),
     bete: laBete(p.scene, carte, calendrier, graine, tirage("bete")),
     plante: plante && pour ? { ...plante, pour } : null,
+    perdues: (p.scene.rivales?.perdues ?? []).flatMap((x) => {
+      const portee = porteeDuLieu(x, carte, maison.cityId);
+      return portee ? [{ ...portee, nom: x.nom, titre: x.titre, rang: x.rang, membre: x.membre, depuis: x.depuis }] : [];
+    }),
     epidemie: plante && soigne && present?.epidemic?.end === null ? { plante, pour: soigne } : null,
     fetes: passagesDuJour(present?.passages, jour, p.scene.life?.annee).flatMap((x) => (x.genre === "foire" || x.genre === "pelerinage" ? [{ genre: x.genre, fin: (Math.floor(jour / JOURS_DE_LA_SEMAINE) + 1) * JOURS_DE_LA_SEMAINE }] : [])),
   };
   const prises = new Set(p.quetes.filter((q) => q.data.state !== "not_started").map((q) => q.titre));
-  return tableauDe(maison, faits).filter((a) => !prises.has(a.quete.title));
+  // V4-354 : ce qu'une autre compagnie a pris, ou fait, n'est plus cloué.
+  return encoreAffichees(tableauDe(maison, faits), p.scene.rivales, jour).filter((a) => !prises.has(a.quete.title));
 }
 
 // ——— Où sont les choses, vues de la maison ———
@@ -166,6 +173,12 @@ function situer(marches: MarchesGardes | null, siteId: string | null, cityId: st
     },
     page: new Map([...marches.siteDeLaPage].map(([page, site]) => [site, page])),
   };
+}
+
+/** Une compagnie perdue se cherche depuis la maison qui l'avait envoyée, et depuis celles des environs. */
+function porteeDuLieu(x: CompagniePerdue, carte: Carte | null, cityId: string) {
+  const maison = x.compagnie.slice(0, x.compagnie.lastIndexOf(":"));
+  return porteeDeLaPage(carte, cityId, x.ou) ?? porteeDeLaPage(carte, cityId, maison);
 }
 
 /** Les jours de route jusqu'à la ville d'une page. */

@@ -27,9 +27,12 @@ import { zEtatDuMilieu, zMilieuPose, type EtatDuMilieu, type MilieuPose } from "
 import { zJustice, type Justice } from "../reputation/justice";
 import { zMaisonDuPersonnage, type MaisonDuPersonnage } from "./maisonDuPersonnage";
 import { zDevoirs, type Devoirs } from "./devoirsEtat";
+import { zMetier, type Metier } from "./metierEtat";
 import { zMilieux, type Milieux } from "./milieuxEtat";
 import { zTrainDeVieEtat, type TrainDeVieEtat } from "./trainDeVie";
 import { zLogis, type Logis } from "../economie/logement";
+import { zCompagnie, type Compagnie } from "./compagnie";
+import { zRivales, type Rivales } from "./rivales";
 import { ENGAGES_MAX, zEngagement, type Engagement } from "./gages";
 import { zUsagesDuJour, type UsagesDuJour } from "./sortsPayants";
 import { LIENS_D_HERITAGE, type LienDHeritage } from "./heritage";
@@ -114,6 +117,8 @@ export interface SceneSketch {
   trueName?: string;
   /** V4-215 — ce qu'elle fait dans la vie, quand le moteur le sait (les gens croisés sur la route) : sa fiche en part si elle s'ancre. */
   archetype?: string;
+  /** V4-354 — la fiche de départ, quand son rang la dit mieux que son métier. */
+  fiche?: string;
 }
 
 /** V3.2-11 — une ligne de l'ardoise (`tab.ts`) : ce qui est dû, où, et à qui. */
@@ -594,8 +599,14 @@ export interface SceneState {
   milieux?: Record<string, Milieux>;
   /** V4-342 (`specs/societes.md` §7.8) : par personnage, son impôt, l'appel aux armes, son engagement. */
   devoirs?: Record<string, Devoirs>;
+  /** V4-334 (`specs/societes.md` §5.11) : par personnage, son travail, les métiers et les communes qui l'ont reçu, son dernier secours. */
+  metiers?: Record<string, Metier>;
   /** V4-97 — les personnes à gages de chaque personnage (`gages.ts`). */
   gages?: Record<string, Engagement[]>;
+  /** V4-354 — la compagnie de chaque personnage, quand il en a une (`compagnie.ts`). */
+  compagnies?: Record<string, Compagnie>;
+  /** V4-354 — ce que font les autres compagnies des maisons où l'on est passé (`compagniesRivales.ts`). */
+  rivales?: Rivales;
   /** V4-93 — les munitions tirées pendant le combat en cours, par personnage puis par ligne du sac ; la moitié revient à la fin. */
   munitionsTirees?: Record<string, Record<string, { cle: string; nombre: number; label?: string }>>;
   /** V4-97 — les sorts vendus aujourd'hui par chaque lanceur, hors combat (ses usages par jour). */
@@ -741,6 +752,7 @@ const zSceneSketch = z.object({
   room: z.string().min(1).max(80).nullable().optional(),
   trueName: z.string().min(1).max(160).optional(),
   archetype: z.string().min(1).max(40).optional(),
+  fiche: z.string().min(1).max(40).optional(),
 });
 
 /**
@@ -1024,8 +1036,12 @@ export const zSceneState = z.object({
   logis: z.record(z.string(), zLogis).optional(),
   milieux: z.record(z.string(), zMilieux).optional(),
   devoirs: z.record(z.string(), zDevoirs).optional(),
+  metiers: z.record(z.string(), zMetier).optional(),
   /** V4-97 : les personnes à gages de chaque personnage. */
   gages: z.record(z.string(), z.array(zEngagement).max(ENGAGES_MAX)).optional(),
+  /** V4-354 : la compagnie de chaque personnage, et les autres. */
+  compagnies: z.record(z.string(), zCompagnie).optional(),
+  rivales: zRivales.optional(),
   /** V4-93 : les munitions tirées pendant le combat en cours. */
   munitionsTirees: z.record(z.string(), z.record(z.string(), z.object({ cle: z.string().min(1).max(120), nombre: z.number().int().positive().max(10000), label: z.string().max(200).optional() }))).optional(),
   sortsVendus: z.record(z.string(), zUsagesDuJour).optional(),

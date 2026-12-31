@@ -361,7 +361,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-331](backlog-v4/14-la-simulation-eprouvee/331-la-parente-en-jeu.md) | ☑ | Opus | sans | La parenté en jeu : demander une union, vivre sous un toit, hériter, adopter (lignes directrices : Fable) |
 | [V4-332](backlog-v4/14-la-simulation-eprouvee/332-le-regime-de-travail-deduit.md) | ☑ | Opus | sans | Le régime de travail déduit : qui possède, sur quel lien, les portes du secours (lignes directrices : Fable) |
 | [V4-333](backlog-v4/14-la-simulation-eprouvee/333-le-travail-dans-l-histoire.md) | ☑ | Opus | sans | Le travail dans l'histoire : bras qui manquent, enclosure, guildes, morts au travail (lignes directrices : Fable) |
-| [V4-334](backlog-v4/14-la-simulation-eprouvee/334-le-travail-en-jeu.md) | ☐ | Opus | sans | Le travail en jeu : gagner sa vie selon la ville, être reçu par une guilde, recevoir un secours (lignes directrices : Fable) |
+| [V4-334](backlog-v4/14-la-simulation-eprouvee/334-le-travail-en-jeu.md) | ☑ | Opus | sans | Le travail en jeu : gagner sa vie selon la ville, être reçu par une guilde, recevoir un secours (lignes directrices : Fable) |
 | [V4-335](backlog-v4/14-la-simulation-eprouvee/335-le-credit-entre-les-gens.md) | ☐ | Opus | sans | Le crédit entre les gens : prêter, emprunter, le gage, et qui ne rend pas (lignes directrices : Fable) |
 | [V4-336](backlog-v4/14-la-simulation-eprouvee/336-la-regle-de-l-envers.md) | ☑ | Opus | sans | La règle de l'envers : ce qui reste d'un interdit, et à quel degré de l'ombre (lignes directrices : Fable) |
 | [V4-337](backlog-v4/14-la-simulation-eprouvee/337-les-morceaux-lisent-l-envers.md) | ☑ | Opus | sans | Le marché noir, les lieux du vice et les façades lisent la règle de l'envers (lignes directrices : Fable) |
@@ -381,7 +381,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-351](backlog-v4/14-la-simulation-eprouvee/351-les-prix-le-logis-et-les-recompenses-en-jeu.md) | ☑ | Sonnet | sans | Les prix, le logis et les récompenses en jeu (lignes directrices : Fable) |
 | [V4-352](backlog-v4/14-la-simulation-eprouvee/352-la-maison-d-aventure-et-la-guilde-dans-l-histoire.md) | ☑ | Opus | sans | La maison d'aventure et la guilde dans l'histoire (lignes directrices : Fable) |
 | [V4-353](backlog-v4/14-la-simulation-eprouvee/353-les-rangs-et-le-tableau-de-quetes.md) | ☑ | Opus | sans | Les rangs et le tableau de quêtes (lignes directrices : Fable) |
-| [V4-354](backlog-v4/14-la-simulation-eprouvee/354-les-compagnies-la-sienne-et-les-autres.md) | ☐ | Opus | sans | Les compagnies : la sienne et les autres (lignes directrices : Fable) |
+| [V4-354](backlog-v4/14-la-simulation-eprouvee/354-les-compagnies-la-sienne-et-les-autres.md) | ☑ | Opus | sans | Les compagnies : la sienne et les autres (lignes directrices : Fable) |
 | [V4-355](backlog-v4/14-la-simulation-eprouvee/355-la-guilde-en-jeu.md) | ☐ | Sonnet | sans | La guilde en jeu : la salle, le tableau, la plaque et l'onglet « Guilde » (lignes directrices : Fable) |
 | [V4-356](backlog-v4/14-la-simulation-eprouvee/356-les-niveaux-et-les-salles-tires-a-l-entree.md) | ☐ | Opus | sans | Les niveaux et les salles tirés à l'entrée (lignes directrices : Fable) |
 | [V4-357](backlog-v4/14-la-simulation-eprouvee/357-le-danger-l-ecologie-et-le-temps-du-donjon.md) | ☐ | Opus | sans | Le danger, l'écologie et le temps du donjon (lignes directrices : Fable) |

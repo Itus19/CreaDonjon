@@ -6,7 +6,7 @@ import { nomEnPhrase } from "@/src/i18n/quetesFr";
 import fr from "@/messages/fr.json";
 
 /** V4-353 — Les mots du tableau de quêtes : titres, étapes, et le fait que chaque affiche cite. Épicène. */
-const elider = (nom: string) => (/^[aeiouyàâäéèêëîïôöùûüœæh]/i.test(nom) ? `d'${nom}` : `de ${nom}`);
+export const elider = (nom: string) => (/^[aeiouyàâäéèêëîïôöùûüœæh]/i.test(nom) ? `d'${nom}` : `de ${nom}`);
 const premiere = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 const jours = (n: number) => (n <= 1 ? "une journée de marche" : `${n} jours de marche`);
 

@@ -78,6 +78,10 @@ const zRegimeEcrit = z.object({ owner: z.enum(OWNERS), bond: z.enum(BONDS), wage
 export const zLabourEcrit = z.object(Object.fromEntries(SECTEURS.map((s) => [s, zRegimeEcrit.optional()])) as Record<Secteur, z.ZodOptional<typeof zRegimeEcrit>>).strict();
 export type LabourEcrit = z.infer<typeof zLabourEcrit>;
 
+/** V4-334 — un secteur tel que l'histoire l'a laissé au présent, sur la page de la ville. */
+export const zSecteurPresent = z.object({ sector: z.enum(SECTEURS), owner: z.enum(OWNERS), bond: z.enum(BONDS), wage_setter: z.enum(WAGE_SETTERS), entry: z.enum(ENTRIES) });
+export type SecteurPresent = z.infer<typeof zSecteurPresent>;
+
 // ——— Ce qu'on lit d'une ville ————————————————————————————————————————————————
 
 export interface VilleDuTravail {

@@ -14,7 +14,13 @@ import { aQuiParle, aUnPanneau, confierait, demandeDuTravail, litUnPanneau, offr
 import type { SceneState } from "@/src/core/rules/scene";
 import { COIN_VALUE_CP } from "@/src/core/rules/currency";
 import { auRegistre, type ChangementDePlaque } from "@/src/core/rules/registreDeGuilde";
-import { avisDuComptoir, estUnRefus, PART_DE_LA_CAUTION, rangDeLaCompagnie, RANGS, type AvisDuComptoir, type Rang } from "@/src/core/rules/rangs";
+import { avisDuComptoir, estUnRefus, PART_DE_LA_CAUTION, RANGS, type AvisDuComptoir, type Rang } from "@/src/core/rules/rangs";
+import { pourLeComptoir } from "@/src/core/rules/compagnie";
+import { langueDuLieu } from "@/src/core/rules/sceneLife";
+import { SeededRng } from "@/src/core/dice/rng";
+import { deriveSeed } from "@/src/core/worldgen/seed";
+import { givenName } from "@/src/core/worldgen/history/lineages";
+import { COMPAGNIES_FR } from "@/src/i18n/compagniesFr";
 import { SERVICES_SRD } from "@/src/core/rules/servicesSrd";
 import type { Affiche } from "@/src/core/rules/tableauDeQuetes";
 import { formatCpFr } from "@/src/i18n/fr";
@@ -512,8 +518,10 @@ async function lireLeTableauDeLaGuilde(supabase: TypedClient, p: ParamsQuetesDuT
   const tientUnRegistre = maison.forme !== "board";
   const inscrit = !tientUnRegistre || registre.maison !== null;
   const jour = t.scene.time.day;
-  // V4-354 : le personnage est seul ; sa compagnie, c'est lui.
-  const avisDe = (a: Affiche): AvisDuComptoir => (tientUnRegistre && !a.pourTous ? avisDuComptoir({ quete: a.rang, compagnie: rangDeLaCompagnie([registre.rang]), taille: 1, aLEpreuve: registre.aLEpreuve }) : "ok");
+  // V4-354 : le rang et la taille de ceux et celles qui partent.
+  const compagnie = t.scene.compagnies?.[p.playerEntityId];
+  const troupe = pourLeComptoir(compagnie, registre.rang);
+  const avisDe = (a: Affiche): AvisDuComptoir => (tientUnRegistre && !a.pourTous ? avisDuComptoir({ quete: a.rang, ...troupe, aLEpreuve: registre.aLEpreuve }) : "ok");
   const nommee = afficheNommee(p.text, affiches.map((a) => a.quete.title));
   const visee = nommee === null ? null : affiches[nommee]!;
   const prenables = affiches.filter((a) => !estUnRefus(avisDe(a)));
@@ -525,16 +533,23 @@ async function lireLeTableauDeLaGuilde(supabase: TypedClient, p: ParamsQuetesDuT
   if (!inscrit) return rien(guilde(GUILDE_FR.sansPlaque(formatCpFr(INSCRIPTION_CP))));
 
   const enAttente = new Set(offresEnAttente(events).map((o) => o.title));
-  const choisie = visee ?? prenables.find((a) => !enAttente.has(a.quete.title));
+  // Quand quelqu'un d'autre mène, c'est cette personne qui choisit.
+  const meneur = compagnie?.membres.find((m) => m.entityId === compagnie.mene);
+  const choisie = (meneur ? null : visee) ?? prenables.find((a) => !enAttente.has(a.quete.title));
   if (!choisie) return rien(liste);
   const avis = avisDe(choisie);
   if (estUnRefus(avis)) return rien(guilde(avisEnMots(avis)));
   const { title } = choisie.quete;
+  if (meneur) avant.push(guilde(COMPAGNIES_FR.propose(meneur.nom, title)));
   if (enAttente.has(title)) return rien(dire({ sorte: "quete_en_attente", moyen: { cle: "", nom: title } }));
 
   const caution = tientUnRegistre ? Math.round(choisie.primeCp * PART_DE_LA_CAUTION) : 0;
+  // L'épreuve du rang C se passe sous les yeux de quelqu'un du comptoir.
+  const epreuve = tientUnRegistre && registre.epreuveOuverte !== null && RANGS[registre.epreuveOuverte]!.epreuve === "observed" && choisie.rang >= registre.epreuveOuverte;
+  const observe = epreuve ? givenName(new SeededRng(deriveSeed(maison.population, "observe", maison.cityId, title)), langueDuLieu(t.scene)) : null;
+  if (observe) avant.push(guilde(COMPAGNIES_FR.observe(observe)));
   const offre: OffreAffichee = {
-    guilde: { rank: choisie.rang, deposit_cp: caution, house: maison.cityId, until: choisie.echeance, ...(choisie.confie ? { entrusts: choisie.confie } : {}), ...(tientUnRegistre ? {} : { unregistered: true as const }) },
+    guilde: { ...(observe ? { observer: observe } : {}), rank: choisie.rang, deposit_cp: caution, house: maison.cityId, until: choisie.echeance, ...(choisie.confie ? { entrusts: choisie.confie } : {}), ...(tientUnRegistre ? {} : { unregistered: true as const }) },
     primePo: Math.floor(choisie.primeCp / COIN_VALUE_CP.gp),
     surLaCarte: GUILDE_FR.surLaCarte({ prime: primeEnMots(choisie), rang: rangEnMots(choisie.rang), caution: caution > 0 ? formatCpFr(caution) : null, reste: choisie.echeance - jour }),
   };

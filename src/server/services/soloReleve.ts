@@ -106,7 +106,7 @@ export async function passerLaMain(
   const base = { campaignId: params.campaignId, userId: params.userId };
   if (compagnon) {
     // 2b : on reste dans la scène ; le compagnon était là et garde ce que le défunt savait (aucun oubli).
-    if (scene) await putSceneState(supabase, { ...base, state: sceneDuCompagnon(scene, compagnon), updatedBy: params.userId });
+    if (scene) await putSceneState(supabase, { ...base, state: sceneDuCompagnon(scene, compagnon, qui.entityId), updatedBy: params.userId });
     if (session) await endSession(supabase, session.id);
     await premierFaitDuCompagnon(supabase, { campaignId: params.campaignId, compagnonId: compagnon, defuntNom: (await getEntityById(supabase, qui.entityId))?.name ?? null });
     // Un PJ ouvert, puis le défunt lâché : la création reprend la fiche du compagnon (`?pj=`), le réclame et lui écrit sa fiche complète.

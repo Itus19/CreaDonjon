@@ -1,5 +1,5 @@
 import { zSocietePresente } from "../../worldgen/societe";
-import { zLabourEcrit } from "../../worldgen/travail";
+import { zLabourEcrit, zSecteurPresent } from "../../worldgen/travail";
 import { zValues } from "../../worldgen/valeurs";
 import { zServitudePresente } from "../../worldgen/servitude";
 import { avecLaLoiDesDrogues, zPolitiquesDuLieu, type PolitiqueDuLieu } from "../../economie/politiques";
@@ -160,6 +160,8 @@ export const zSettlementHistoryPresent = z.object({
   speech: z.literal(1).optional(),
   /** V4-342 : ce que son État prend, qui porte ses armes, ce qu'il paie ; jamais un trésor. Absent au réglage « simple », et d'une ville libre. */
   finances: zFinancesDeVille.optional(),
+  /** V4-334 : comment on travaille ici, le secteur qui pèse le plus d'abord (`worldgen/travailEnVille.ts`). Absent au réglage « simple ». */
+  labour: z.array(zSecteurPresent).max(5).optional(),
   /** V4-337 : la règle de l'envers (`envers.ts`) vaut dans ce monde. Absent au réglage « simple ». Jamais un envers : il se déduit. */
   shadow: z
     .object({
