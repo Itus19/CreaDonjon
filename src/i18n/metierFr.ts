@@ -44,7 +44,7 @@ function direLEntree(o: Offre): string {
   return o.entree.par === "guild" ? ` ; la guilde reçoit qui montre un ouvrage et paie ${formatCpFr(o.entree.droitCp)}` : ` ; le permis coûte ${formatCpFr(o.entree.droitCp)}`;
 }
 const majuscule = (t: string) => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
-export const phraseDeLOffre = (o: Offre): string => `${majuscule(OU[o.secteur])} : ${o.genres.length > 0 ? o.genres.map(direLeGenre).join(", ou ") : FERME[o.ferme ?? "skill"]}${direLEntree(o)}.`;
+export const phraseDeLOffre = (o: Offre): string => `${majuscule(OU[o.secteur])} : ${o.genres.length > 0 ? o.genres.map(direLeGenre).join(", ou ") : (o.ferme ? FERME[o.ferme] : "on n'y exerce qu'en en ayant le droit")}${direLEntree(o)}.`;
 
 /** Ce qu'on répond à qui cherche du travail : comment on travaille ici, ce qui s'offre, et sur quoi compter sans travail. */
 export function phraseDuMarcheDuTravail(t: TravailDeLaPage, offres: readonly Offre[]): string {
@@ -95,7 +95,8 @@ export function phraseDeLaSuiteDuMetier(s: SuiteDuMetier): string {
 
 export type CleDeGesteDuMetier = "embaucher" | "exercer" | "piece" | "commune" | "entrer" | "quitter" | "secours";
 export interface LigneDeMetier {
-  ville: string;
+  /** La première ligne seule nomme la ville. */
+  ville?: string;
   texte: string;
   gestes: { cle: CleDeGesteDuMetier; phrase: string }[];
 }
@@ -118,14 +119,14 @@ export function lignesDuMetier(m: Metier, p: { ici: { cityId: string; offres: re
   const ville = p.villeDe(p.ici.cityId);
   const lignes: LigneDeMetier[] = p.ici.offres
     .filter((o) => o.genres.length > 0 || o.entree)
-    .map((o) => ({
-      ville,
-      texte: phraseDeLOffre({ ...o, genres: o.genres.filter((g) => g.genre !== "unlicensed" || o.genres.length === 1) }).replace("son compte", "ton compte"),
+    .map((o, i) => ({
+      ...(i === 0 ? { ville } : {}),
+      texte: phraseDeLOffre({ ...o, genres: o.genres.filter((g) => g.genre !== "unlicensed") }).replace("son compte", "ton compte"),
       gestes: [
         ...o.genres.flatMap((g) => (PRENDRE[g.genre] ? [{ cle: PRENDRE[g.genre]!.cle, phrase: PRENDRE[g.genre]!.phrase(o.secteur) }] : [])),
         ...(o.entree ? [{ cle: "entrer" as const, phrase: o.entree.par === "guild" ? `Je montre mon ouvrage à la guilde, ${OU[o.secteur]}.` : o.entree.par === "permit" ? `Je demande un permis pour exercer ${OU[o.secteur]}.` : "Je demande à l'assemblée de m'accueillir dans la commune." }] : []),
       ],
     }));
-  if (p.ici.secourable) lignes.push({ ville, texte: "Sans travail ni de quoi vivre, tu peux demander du secours.", gestes: [{ cle: "secours", phrase: "Je demande du secours." }] });
+  if (p.ici.secourable) lignes.push({ ...(lignes.length === 0 ? { ville } : {}), texte: "Sans travail ni de quoi vivre, tu peux demander du secours.", gestes: [{ cle: "secours", phrase: "Je demande du secours." }] });
   return lignes;
 }
