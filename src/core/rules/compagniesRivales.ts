@@ -165,7 +165,9 @@ export function prendreDesAffiches(r: Rivales, p: { cityId: string; graine: numb
       ];
     }
   }
-  return { ...r, parties, jours: { ...r.jours, [p.cityId]: p.jour } };
+  // Les maisons vues le plus récemment : un long voyage n'allonge pas la scène.
+  const jours = Object.entries({ ...r.jours, [p.cityId]: p.jour }).sort((a, b) => b[1] - a[1]).slice(0, FAITES_MAX);
+  return { ...r, parties, jours: Object.fromEntries(jours) };
 }
 
 // ——— En revenir, ou pas ———

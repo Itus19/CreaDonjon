@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { accueillir, fonder } from "./compagnie";
 import { emptyScene, zSceneState, type SceneState } from "./scene";
 import { compagnonsPossibles, sceneDuCompagnon, minutesJusquAuLendemain, phraseDuDefunt, sceneDeReleve } from "./releve";
 
@@ -93,5 +94,14 @@ describe("sceneDuCompagnon (2b)", () => {
     expect(s.releve).toBeUndefined();
     expect(s.deferredDiscoveries).toBeUndefined();
     expect(zSceneState.safeParse(s).success).toBe(true);
+  });
+});
+
+describe("V4-354 — la compagnie après la mort", () => {
+  const c = accueillir(accueillir(fonder({ nom: "Les Cent Pas", jour: 1, heure: 24 }), { entityId: "mira", nom: "Mira", rang: 0, jour: 1, amitie: 0 }), { entityId: "orla", nom: "Orla", rang: 0, jour: 1, amitie: 0 });
+  const avecElle = { ...emptyScene("lieu"), compagnies: { pj: c } };
+  it("un membre qui reprend la mène ; une autre personne ne l'hérite pas", () => {
+    expect(sceneDuCompagnon(avecElle, "mira", "pj").compagnies).toMatchObject({ mira: { nom: "Les Cent Pas", mene: null, membres: [{ entityId: "orla" }] } });
+    expect(sceneDeReleve(avecElle).compagnies).toBeUndefined();
   });
 });

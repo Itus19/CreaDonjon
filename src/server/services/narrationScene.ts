@@ -1,5 +1,6 @@
 import "server-only";
 import { compagnonQuiSuit } from "@/src/core/rules/compagnonPrimitif";
+import { enRoute } from "@/src/core/rules/compagnie";
 import { suiveursAvecFamilier } from "@/src/core/rules/familier";
 import { mortsQuiSuivent } from "@/src/core/rules/mortsAnimes";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -55,8 +56,10 @@ export async function moveSceneAfterNarration(
   // V3.2-220 : le familier suit son maître, sauf parti en éclaireur.
   // V4-97 : les personnes à gages suivent qui les paie, sans que le récit ait à le dire.
   const aGages = (scene.gages?.[params.playerEntityId] ?? []).map((e) => e.entityId);
+  // V4-354 : et les membres de sa compagnie, sauf qui est resté à la ville.
+  const siens = enRoute(scene.compagnies?.[params.playerEntityId]).map((m) => m.entityId);
   // V4-195 : les morts-vivants animés qui obéissent encore suivent leur maître.
-  const suivent = new Set([params.playerEntityId, ...suiveursAvecFamilier(params.followers, scene.familiers?.[params.playerEntityId]), ...aGages, ...mortsQuiSuivent(scene, params.playerEntityId), ...[compagnonQuiSuit(scene.compagnons, params.playerEntityId)].filter((x): x is string => x !== null)]);
+  const suivent = new Set([params.playerEntityId, ...suiveursAvecFamilier(params.followers, scene.familiers?.[params.playerEntityId]), ...aGages, ...siens, ...mortsQuiSuivent(scene, params.playerEntityId), ...[compagnonQuiSuit(scene.compagnons, params.playerEntityId)].filter((x): x is string => x !== null)]);
   // V3.2-28 : seuls ceux de la même pièce peuvent suivre.
   const present = presentsIci(scene).map((p) => p.entityId).filter((id) => suivent.has(id));
   await setScene(supabase, { campaignId: params.campaignId, worldId: params.worldId, locationId: params.locationId, present, callerId: params.callerId, sessionId: params.sessionId, pcEntityId: params.playerEntityId });

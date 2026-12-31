@@ -250,6 +250,12 @@ export async function detruireMenaceDeQuete(supabase: TypedClient, p: { campaign
   return appliquerLePas(supabase, { ...p, block: m.block, pas: detruireLaSource(m.state, weekOfDay(scene.time.day)) });
 }
 
+/** V4-354 — une autre compagnie en a détruit la source. Même coût. */
+export async function detruireLaMenace(supabase: TypedClient, p: { campaignId: string; worldId: string; callerId: string; sessionId: string; seed: number; jour: number }): Promise<boolean> {
+  const m = (await lireLesMenaces(supabase, p.worldId)).find((x) => x.state.seed === p.seed && x.state.status === "active");
+  return m ? appliquerLePas(supabase, { ...p, block: m.block, pas: detruireLaSource(m.state, weekOfDay(p.jour)) }) : false;
+}
+
 /**
  * Un combat gagné contre les créatures d'une menace (`scene.menace`) : à sa
  * source, elle est détruite ; ailleurs, elle recule d'une étape. Il faut en

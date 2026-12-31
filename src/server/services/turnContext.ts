@@ -47,6 +47,7 @@ import { type SceneState } from "@/src/core/rules/scene";
 import { jaugesDeSurvie, phraseSurvie } from "@/src/core/rules/survival";
 import { phraseTrainDeVie } from "@/src/core/rules/trainDeVie";
 import { phrasesDesGages } from "@/src/core/rules/gages";
+import { phraseDeLaCompagnie } from "@/src/core/rules/compagnie";
 import { CURRENCY_LABELS_FR, formatCpFr, formatTableEntryPrice } from "@/src/i18n/fr";
 import { listBlocksForEntity, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
 import { intrigueSecrets } from "@/src/core/intrigues/contact";
@@ -1060,6 +1061,8 @@ export async function buildSoloTurnContext(
     survie && scene ? phraseSurvie(jaugesDeSurvie(survie, scene.time.hour)) : null,
     vie ? phraseTrainDeVie(vie) : null,
     ...phrasesDesGages(scene?.gages?.[params.playerEntityId] ?? [], presentsDuTour),
+    // V4-354 : sa compagnie, et qui de ses membres est là.
+    phraseDeLaCompagnie(scene?.compagnies?.[params.playerEntityId], presentsDuTour),
   ].filter((x): x is string => x !== null);
   const joueurSurvie = player && etatsEnPlus.length > 0 ? { ...player, state: [player.state, ...etatsEnPlus].filter(Boolean).join(" ; ") } : player;
   // V3.2-170 : ce que la rue montre de lui dans cette ville, et si elle peut lui donner un surnom. Best-effort : sans elle, le tour continue.

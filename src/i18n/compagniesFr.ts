@@ -1,5 +1,6 @@
 import type { AvisDUnMembre, Depart, Partage, RefusDEnEtre } from "@/src/core/rules/compagnie";
 import type { IssueDeLaPrise, Maniere } from "@/src/core/rules/compagniesRivales";
+import { elider } from "@/src/i18n/tableauFr";
 
 /** V4-354 — Les mots des compagnies : leurs noms, ce qui s'y dit, ce que la guilde en raconte. Épicène. */
 const enumerer = (xs: readonly string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} et ${xs.at(-1)}`);
@@ -52,7 +53,7 @@ export const COMPAGNIES_FR = {
   refuse: (raison: RefusDEnEtre, nom: string) => REFUS_FR[raison](nom),
   nePasMener: (nom: string) => `Ce n'est pas au personnage d'en décider : ${nom} mène la compagnie.`,
   personneIci: "La personne que le personnage voudrait avoir dans sa compagnie n'est pas là.",
-  annonce: (ville: string) => `Le personnage cloue son annonce à la maison de la guilde de ${ville} : qui veut rejoindre sa compagnie s'y présentera dès demain.`,
+  annonce: (ville: string) => `Le personnage cloue son annonce à la maison de la guilde ${elider(ville)} : qui veut rejoindre sa compagnie s'y présentera dès demain.`,
   annonceDejaLa: "L'annonce du personnage est déjà clouée ici.",
   sansMaison: "Il n'y a pas ici de maison de la guilde où l'on tienne un registre.",
   candidats: (gens: readonly { nom: string; rang: string }[]) => `À la maison de la guilde, l'annonce a fait venir du monde : ${enumerer(gens.map((g) => `${g.nom}, de rang ${g.rang}`))}. Il reste à leur proposer d'en être.`,
@@ -82,6 +83,7 @@ export const COMPAGNIES_FR = {
   mort: (nom: string, heritier: string | null, somme: string | null) => `La compagnie a perdu ${nom}. Sa plaque ira au comptoir${somme ? `, et sa part, ${somme}, ${heritier ? `à ${heritier}` : "au coffre de la guilde"}` : ""}.`,
   propose: (meneur: string, titre: string) => `${meneur} mène la compagnie et choisit : « ${titre} ».`,
   retour: (issue: IssueDeLaPrise, nom: string, titre: string) => RETOUR_FR[issue](nom, titre),
+  retrouvee: (qui: string, nom: string) => `Le personnage retrouve ${qui}, qui menait « ${nom} » : à bout de forces, mais en vie.`,
   parties: (xs: readonly { nom: string; titre: string }[]) => `D'autres compagnies sont déjà en chemin : ${xs.map((x) => `« ${x.nom} » pour « ${x.titre} »`).join(" ; ")}.`,
   observe: (nom: string) => `Pour l'épreuve du rang, la guilde envoie quelqu'un observer la quête : ${nom}, qui ne s'en mêlera pas.`,
 } as const;

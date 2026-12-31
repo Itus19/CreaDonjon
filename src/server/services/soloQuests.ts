@@ -2,7 +2,8 @@ import "server-only";
 import { COIN_VALUE_CP } from "@/src/core/rules/currency";
 import { splitCp } from "@/src/core/rules/tradeIntent";
 import { afficheDeLaQuete, afficheDeLOffre, echeanceDe, suiteAuRegistre, type AfficheAuJournal } from "@/src/core/rules/registreDeGuilde";
-import { RANGS } from "@/src/core/rules/rangs";
+import { RANGS, type Rang } from "@/src/core/rules/rangs";
+import { partagerAvecLesSiens } from "@/src/server/services/partageDeCompagnie";
 import { GUILDE_FR, nomDuRang } from "@/src/i18n/tableauFr";
 import { formatCpFr } from "@/src/i18n/fr";
 import { phraseDeLaPromesse } from "@/src/i18n/maisonFr";
@@ -243,7 +244,7 @@ async function poserLaCarte(
   await discoverEntity(supabase, { campaignId: params.campaignId, userId: params.callerId, entityId: params.entityId, level: "known", sourceEventId: params.sessionEventId });
 }
 
-export type ReponseResultat = { ok: true; fait: string; suites?: string[] } | { ok: false; raison: "interdit" | "aucune_offre" | "pas_en_attente" | "conflit" };
+export type ReponseResultat = { ok: true; fait: string; suites?: string[]; /** V4-354 : la quête qui vient d'être prise ; la compagnie en juge. */ prise?: { data: QuestBlockData; rang: Rang | null } } | { ok: false; raison: "interdit" | "aucune_offre" | "pas_en_attente" | "conflit" };
 
 /**
  * La personne qui joue répond à une offre : par le bouton de la carte
@@ -315,7 +316,7 @@ export async function repondreAOffreDeQuete(
       ...(acceptee ? { quest_before: { block_id: bloc.id, data: avant.data } } : {}),
     },
   });
-  return { ok: true, fait: dire({ sorte: acceptee ? "quete_acceptee" : "quete_refusee", moyen: { cle: "", nom: title } }), ...(suites.length > 0 ? { suites } : {}) };
+  return { ok: true, fait: dire({ sorte: acceptee ? "quete_acceptee" : "quete_refusee", moyen: { cle: "", nom: title } }), ...(suites.length > 0 ? { suites } : {}), ...(acceptee ? { prise: { data: avant.data, rang: affiche?.rank ?? null } } : {}) };
 }
 
 const enMonnaie = (cp: number) => splitCp(cp).map((c) => ({ kind: "coins" as const, coin: c.coin, amount: c.amount }));
@@ -443,7 +444,7 @@ async function changerLaQuete(
 }
 
 /** Remet ce que la réussite rapporte : l'XP à l'état de jeu, les pièces et objets au sac. Rend le texte de ce qui a été remis. */
-async function remettreLesRecompenses(supabase: TypedClient, params: { campaignId: string; sessionId: string; callerId: string; playerEntityId: string; data: QuestBlockData; title: string }): Promise<string[]> {
+async function remettreLesRecompenses(supabase: TypedClient, params: { campaignId: string; sessionId: string; callerId: string; playerEntityId: string; data: QuestBlockData; title: string }): Promise<{ remis: string[]; suites: string[] }> {
   const { xp, receive: promis } = remiseDesRecompenses(recompensesARemettre(params.data));
   const remis: string[] = [];
   if (xp > 0) {
@@ -475,7 +476,9 @@ async function remettreLesRecompenses(supabase: TypedClient, params: { campaignI
     else remis.push(...params.data.rewards.filter((r) => r.grant && r.grant.kind !== "xp" && !(regle && r.grant.kind === "coins")).map((r) => r.text), ...(regle && regle.payeCp > 0 ? [formatCpFr(regle.payeCp)] : []));
   }
   if (regle) remis.push(phraseDeLaPromesse(regle.nom, regle.duCp));
-  return remis;
+  // V4-354 : la prime se partage avec sa compagnie, et la réussite resserre les liens.
+  const suites = await partagerAvecLesSiens(supabase, { ...params, sommeCp: receive.reduce((n, l) => n + enPieces(l), 0) });
+  return { remis, suites };
 }
 
 export type EtapeResultat = { ok: true; fait: string; reussie: boolean; /** V4-353 : ce que la guilde en dit. */ suites?: string[] } | { ok: false; raison: "pas_en_cours" | "etape_inconnue" | "conflit" };
@@ -515,11 +518,12 @@ export async function cocherDansLaQuete(
   if (!cochee.reussie) return { ok: true, fait: dire({ sorte: "etape_accomplie", moyen: { cle: "", nom: title }, texte: faites.join(" ; ") }), reussie: false };
 
   const commun = { ...params, blockId: quete.bloc.id, data: cochee.data, title };
-  const remis = await remettreLesRecompenses(supabase, commun);
+  const { remis, suites: parts } = await remettreLesRecompenses(supabase, commun);
   const cadeau = await offrirUnCadeau(supabase, commun);
   if (cadeau) remis.push(cadeau);
-  const { rendu, suites } = await issueAuComptoir(supabase, { ...params, blockId: quete.bloc.id, to: "succeeded", events });
+  const { rendu, suites: auComptoir } = await issueAuComptoir(supabase, { ...params, blockId: quete.bloc.id, to: "succeeded", events });
   if (rendu) remis.push(rendu);
+  const suites = [...parts, ...auComptoir];
   return { ok: true, fait: dire({ sorte: "quete_reussie", moyen: { cle: "", nom: title }, ...(remis.length > 0 ? { texte: remis.join(", ") } : {}) }), reussie: true, ...(suites.length > 0 ? { suites } : {}) };
 }
 

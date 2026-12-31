@@ -60,6 +60,8 @@ export const zCompagnie = z.object({
   /** Une annonce clouée dans une maison, et le jour où l'on y viendra. */
   annonce: z.object({ cityId: z.string().min(1), jour: z.number().int().min(0) }).optional(),
   candidats: z.object({ cityId: z.string().min(1), gens: z.array(zCandidat).max(CANDIDATS_MAX) }).optional(),
+  /** Le dernier jour vécu ensemble : les dettes et les départs se comptent depuis. */
+  vecue: z.number().int().min(0),
   /** Les hauts faits du personnage déjà jugés, jusqu'à cette heure du monde. */
   jugeJusqua: z.number().int().min(0),
 });
@@ -67,7 +69,7 @@ export type Compagnie = z.infer<typeof zCompagnie>;
 
 export const MOIS = 30;
 export function fonder(p: { nom: string; jour: number; heure: number; mene?: string | null; partage?: Partage }): Compagnie {
-  return { nom: p.nom, mene: p.mene ?? null, fondee: p.jour, partage: p.partage ?? "equal", caisseCp: 0, membres: [], cotisation: p.jour + MOIS, jugeJusqua: p.heure };
+  return { nom: p.nom, mene: p.mene ?? null, fondee: p.jour, partage: p.partage ?? "equal", caisseCp: 0, membres: [], cotisation: p.jour + MOIS, vecue: p.jour, jugeJusqua: p.heure };
 }
 
 // ——— Qui en est ———
@@ -309,4 +311,12 @@ export function perdreDesMembres(c: Compagnie, morts: ReadonlySet<string>): { co
 export function compagnieDeLaReleve(c: Compagnie, compagnonId: string): Compagnie {
   const elle = c.mene === compagnonId ? { ...c, mene: null } : c;
   return retirer(elle, compagnonId);
+}
+
+/** Ce que le récit reçoit dans l'état du personnage : sa compagnie, qui la mène, et qui en est là. */
+export function phraseDeLaCompagnie(c: Compagnie | undefined, presents: ReadonlySet<string>): string | null {
+  if (!c) return null;
+  const la = c.membres.filter((m) => presents.has(m.entityId) && m.entityId !== c.mene).map((m) => m.nom);
+  const meneur = c.membres.find((m) => m.entityId === c.mene)?.nom;
+  return `${meneur ? `suit ${meneur}, qui mène la compagnie « ${c.nom} »` : `mène la compagnie « ${c.nom} »`}${la.length > 0 ? `, avec ${la.join(", ")}` : ""}`;
 }
