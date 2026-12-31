@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { usePathname } from "next/navigation";
 
 /** Ce que le badge affiche, lu par le layout joueur (V3.1-62, C1). */

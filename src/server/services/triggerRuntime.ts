@@ -142,7 +142,9 @@ export async function fireTriggersForCharacter(
   }
 ): Promise<TriggerRunResult & { rejected: { entryKey: string; index: number; reason: string }[] }> {
   const featureKeys = entryKeysForFeatures(params.sheet.features);
-  const { triggers, rejected } = await loadTriggersForEntries(supabase, params.rulesetId, featureKeys);
+  const { triggers: desAptitudes, rejected } = await loadTriggersForEntries(supabase, params.rulesetId, featureKeys);
+  // V4-402 : et ceux que portent ses objets assemblés.
+  const triggers = [...desAptitudes, ...(params.sheet.itemTriggers ?? [])];
 
   if (triggers.length === 0) {
     return { effects: [], trace: [], failures: [], rejected };

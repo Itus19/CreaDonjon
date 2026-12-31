@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { useTranslations } from "next-intl";
 import IntimiteQuestions from "@/components/entities/psyche/IntimiteQuestions";
 import { intimacyFromAnswers, withDesire, type IntimacyQuestion } from "@/src/core/psyche/intimacyQuestionnaire";

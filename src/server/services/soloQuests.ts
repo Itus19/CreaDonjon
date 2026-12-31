@@ -13,6 +13,7 @@ import { z } from "zod";
 import { ref } from "@/src/core/plume/fait";
 import { dire } from "@/src/server/services/recueilDesFaits";
 import type { Database, Json } from "@/src/types/database";
+import type { ObjetFait } from "@/src/core/butin/recette";
 import { zQuestBlockData, type QuestBlockData } from "@/src/core/schemas/blocks/quest";
 import {
   abandonnerQuete,
@@ -93,6 +94,8 @@ const graineDeQuete = (campaignId: string, title: string) => deriveSeed(0, campa
 export interface OffreAffichee {
   guilde: AfficheAuJournal;
   primePo: number;
+  /** V4-404 — l'objet assemblé promis avec la somme. */
+  objet?: { name: string; rule: string; made: ObjetFait };
   /** Ce que la carte dit de la récompense : la somme, le rang, la caution, le délai. */
   surLaCarte: string;
 }
@@ -185,7 +188,9 @@ export async function offrirQuete(
   const budget = params.affiche?.primePo ?? budgetDuDonneur({ seed: graineDeQuete(params.campaignId, valide.title), stakes: proposee.stakes, wealth: scene.life?.settlement.wealth ?? DEFAULT_NPC_WEALTH });
   const xp = recompensesSelonEnjeu(proposee.stakes, await niveauDuPersonnage(supabase, params.playerEntityId));
   const brute = construireQueteProposee(valide, { giverId, rewards: xp, newId: () => crypto.randomUUID() });
-  const data = params.offre.kind === "annonce" ? recompenseConvenue(brute, budget > 0 ? budget : null) : brute;
+  const convenue = params.offre.kind === "annonce" ? recompenseConvenue(brute, budget > 0 ? budget : null) : brute;
+  const objet = params.affiche?.objet;
+  const data: QuestBlockData = objet ? { ...convenue, rewards: [...convenue.rewards, { id: "objet-promis", text: objet.name, grant: { kind: "item", ...objet } }] } : convenue;
   const entity = await createEntity(supabase, { worldId: params.worldId, createdBy: params.callerId, name: valide.title, entityKind: "quest", aliases: [] });
   const cree = await createBlock(supabase, { entityId: entity.id, blockType: "quest", label: valide.title, visibilityLevel: "public", visibilityScopeId: null, createdBy: params.callerId });
   if (!cree.ok) return { ok: false, raison: "interdit" };

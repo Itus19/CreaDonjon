@@ -2313,14 +2313,14 @@ export async function resolveTargetedRoll(
       // V4-197 : une arme d'aptitude (Lames psychiques) joue sa botte sans maîtrise choisie.
       const donnee = armeDAptitude(ctx.sheet.features, action.itemId);
       const ref = donnee ? { kind: "rule" as const, key: donnee.id } : refObjet;
-      const duSac = donnee ? donnee.weapon : ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+      const duSac = donnee ? donnee.weapon : armeDuSac(ctx.weaponByKey, objet);
       const brute = duSac && avecSaCompetence(ctx, duSac, ref?.kind === "rule" ? ref.key : null);
       const pacte = brute ? avecLePacte(brute, armeDePacteLiee(ctx.activeEffects, action.itemId)) : null;
       // V4-195 : sous Crosse des druides, le gourdin ou le bâton porte la caractéristique d'incantation.
       const arme = pacte && !donnee && ref?.kind === "rule" ? sousLaCrosse(pacte, ref.key, ctx.sheet.armeDeSort, ctx.sheet.spellcasting?.ability) : pacte;
       const botteJouee =
         ref?.kind === "rule" && arme
-          ? effectiveMastery({ weaponMastery: arme.masteryKey ?? null, mastered: donnee ? donnee.botteLibre : isWeaponMastered(maitrises(ctx), ref.key) || botteParLaPratique(ctx.sheet, arme.properties), override: botteTactique, tacticalMaster: ctx.sheet.features.some((f) => f.key === "fighter-tactical-master") })
+          ? effectiveMastery({ weaponMastery: arme.masteryKey ?? null, mastered: donnee ? donnee.botteLibre : arme.masteryFree === true || isWeaponMastered(maitrises(ctx), ref.key) || botteParLaPratique(ctx.sheet, arme.properties), override: botteTactique, tacticalMaster: ctx.sheet.features.some((f) => f.key === "fighter-tactical-master") })
           : null;
       if (ref?.kind === "rule" && arme && botteJouee) {
         const { abilityMod: mod, proficiencyBonus } = nombresDuCoup(ctx.sheet, arme);

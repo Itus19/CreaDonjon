@@ -1,4 +1,9 @@
 {
+  "erreurDePage": {
+    "titre": "Cette page n'a pas pu s'afficher",
+    "aide": "La connexion a pu être coupée un instant.",
+    "reessayer": "Réessayer"
+  },
   "shell": {
     "enCoursDEcriture": "en cours d'écriture",
     "atelier": "Atelier",
@@ -6769,6 +6774,13 @@
         "scarcity": "Selon la rareté",
         "scarcityAide": "Chaque ville paie cher ce qui y manque et peu ce qui y abonde ; une guerre ou une route coupée se voit sur les étals."
       },
+      "butin": {
+        "titre": "Les armes et les armures",
+        "manual": "Celles des règles",
+        "manualAide": "Une épée longue est la même partout ; les objets magiques sont ceux des fiches.",
+        "assembled": "Assemblées",
+        "assembledAide": "Chaque arme et chaque armure a sa matière, sa facture et parfois sa magie, selon qui la porte et la ville où elle est née. Les objets déjà trouvés ne changent pas."
+      },
       "guilde": {
         "titre": "La guilde d'aventure",
         "none": "Aucune",
@@ -7092,6 +7104,105 @@
     "aAcheter": "À acheter avec les matières",
     "uneAutreArme": "Une autre arme…",
     "uneAutreArmure": "Une autre armure…",
-    "choisisLaBase": "choisis l'arme ou l'armure sur laquelle la poser"
+    "choisisLaBase": "choisis l'arme ou l'armure sur laquelle la poser",
+    "matiere": "Matière",
+    "traits": "Traits voulus",
+    "traitsMax": "{max, plural, one {# trait au plus} other {# traits au plus}}, dans l'ordre où tu y tiens : la facture dit combien l'objet en porte.",
+    "risque": "Métier {metier} : l'ouvrage rate si le dé fait {de} ou moins le dernier jour.",
+    "sansRisque": "Métier {metier} : l'ouvrage ne peut pas rater.",
+    "commandes": "Commander à un atelier",
+    "commandePrete": "Prête, à venir chercher",
+    "commandeAilleurs": "Prête à {ville}",
+    "commandeAilleursSansNom": "Prête, dans une autre ville",
+    "commandeAttente": "{jours, plural, one {Prête dans # jour} other {Prête dans # jours}}",
+    "retirer": "Aller chercher",
+    "commanderQuoi": "Quel objet ?",
+    "devisEnCours": "Demande du devis…",
+    "aucunAtelier": "Aucun atelier ici.",
+    "factureDeLAtelier": "L'atelier d'ici promet : {facture}. Payé d'avance.",
+    "colMatiere": "Matière",
+    "colPrix": "Prix",
+    "colDelai": "Délai",
+    "delai": "{jours, plural, one {# jour} other {# jours}}",
+    "commander": "Commander",
+    "traitsDeLAtelier": "{max, plural, =0 {Cet atelier ne pose aucun trait de facture.} one {Cet atelier pose # trait au plus.} other {Cet atelier pose # traits au plus.}}"
+  },
+  "butin": {
+    "rarete": {
+      "ordinary": "ordinaire",
+      "common": "commun",
+      "uncommon": "peu commun",
+      "rare": "rare",
+      "very_rare": "très rare",
+      "legendary": "légendaire"
+    },
+    "auMoins": "au moins {rarete}",
+    "aReconnaitre": "à reconnaître",
+    "liens": "{n, plural, one {Harmonisation} other {Harmonisation : # liens}}",
+    "harmonise": "harmonisé",
+    "eveille": "éveillé",
+    "peutEtre": "Quelque chose reste à reconnaître",
+    "portee": "Porté",
+    "ouvrir": "Voir la carte de {nom}",
+    "fiche": "D'où vient chaque chiffre",
+    "carte": "Revenir à la carte",
+    "regle": "Voir la fiche de règle : {nom}",
+    "fermer": "Fermer",
+    "force": "Force {n}",
+    "tuAs": "(tu as {n})",
+    "discretion": "désavantage en Discrétion",
+    "provenance": "{ville}, an {annee}",
+    "provenanceSansAnnee": "{ville}",
+    "provenanceSansVille": "an {annee}",
+    "strate": {
+      "base": "Base",
+      "matiere": "Matière",
+      "facture": "Facture",
+      "proprietes": "Propriétés",
+      "prerequis": "Prérequis",
+      "capacite": "Capacité",
+      "provenance": "Provenance",
+      "valeur": "Valeur"
+    },
+    "employee": "{n} sur {total}",
+    "employeeAuMoins": "au moins {n} sur {total}",
+    "plusEveils": "{n, plural, one {plus un éveil} other {plus # éveils}}",
+    "eveil": "Éveil",
+    "accord": "s'accorde avec {elements}",
+    "rien": "Aucune",
+    "faits": {
+      "fragile": "se brise sur un 1",
+      "unbreakable": "ne se brise pas",
+      "light": "ni Force minimale ni gêne en Discrétion",
+      "rusts": "rouille"
+    },
+    "element": {
+      "fire": "le Feu",
+      "water": "l'Eau",
+      "air": "l'Air",
+      "earth": "la Terre",
+      "light": "la Lumière",
+      "shadow": "l'Ombre",
+      "life": "la Vie",
+      "mind": "l'Esprit",
+      "space": "l'Espace",
+      "time": "le Temps"
+    },
+    "intention": {
+      "harm": "Blesser",
+      "heal": "Soigner",
+      "protect": "Protéger",
+      "hinder": "Entraver",
+      "move": "Déplacer",
+      "perceive": "Percevoir",
+      "deceive": "Tromper",
+      "compel": "Contraindre",
+      "transform": "Transformer",
+      "create": "Créer",
+      "undo": "Défaire",
+      "strengthen": "Renforcer"
+    },
+    "points": "{n, plural, one {# point} other {# points}}",
+    "rend": "{n, plural, one {rend # point} other {rend # points}}"
   }
 }

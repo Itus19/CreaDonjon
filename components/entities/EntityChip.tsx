@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 
 /**
  * Renvoi vers une fiche de wiki : violet doux, jamais melange aux deux

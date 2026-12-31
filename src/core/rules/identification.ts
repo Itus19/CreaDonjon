@@ -1,6 +1,7 @@
 import { z } from "zod";
 import donnees from "../../../data/srd/maledictions-2024.json";
 import { CLES_D_ALTERATION, type CleDAlteration } from "../nature/clesDAlteration";
+import { zObjetFait, type ObjetFait } from "../butin/recette";
 import type { InventoryBlockData, InventoryItem } from "../schemas/blocks/inventory";
 
 /**
@@ -64,9 +65,27 @@ export function cleMagique(item: InventoryItem): string | null {
   return "ref" in item && item.ref.kind === "rule" ? item.ref.key : null;
 }
 
+/** V4-404 : un objet assemblé a-t-il une propriété ou un défaut qu'on n'a pas reconnu ? */
+export const aReconnaitre = (made: ObjetFait | undefined): boolean => [...(made?.props ?? []), ...(made?.flaws ?? [])].some((p) => !p.known);
+
+/** Ce qu'on voit d'un objet assemblé : sa matière, sa facture, ce qu'on y a reconnu. Ni le reste, ni son nom, ni d'où il vient, ni sa graine (elle le referait). */
+function recetteVue(made: ObjetFait): ObjetFait {
+  const { material, craft, traits } = made;
+  const [props, flaws] = [made.props?.filter((p) => p.known) ?? [], made.flaws?.filter((p) => p.known) ?? []];
+  return { material, craft, ...(traits ? { traits } : {}), ...(props.length > 0 ? { props } : {}), ...(flaws.length > 0 ? { flaws } : {}), seed: 0 };
+}
+
+/** La recette entière, tout reconnu. */
+export const recetteConnue = (made: ObjetFait): ObjetFait => ({
+  ...made,
+  ...(made.props ? { props: made.props.map((p) => ({ ...p, known: true as const })) } : {}),
+  ...(made.flaws ? { flaws: made.flaws.map((p) => ({ ...p, known: true as const })) } : {}),
+});
+
 /** La ligne telle que la voit qui la porte : sans fiche magique, sans sort, sans clé quand l'objet n'a pas de base. */
 export function ligneVueParLeJoueur(item: InventoryItem, natures: ReadonlyMap<string, NatureDeLObjet>): InventoryItem {
   if (!estNonIdentifie(item)) return item;
+  if (item.made && aReconnaitre(item.made)) return ligneVueParLeJoueur({ ...item, made: recetteVue(item.made) }, natures);
   const { magic, spell, ...reste } = item;
   void spell;
   if (magic) return reste;
@@ -94,6 +113,8 @@ export interface SecretDObjet {
   label?: string;
   magic?: InventoryItem["magic"];
   spell?: InventoryItem["spell"];
+  /** V4-404 : la recette entière d'un objet assemblé, déjà reconnue : c'est ce qu'il devient quand on le révèle. */
+  made?: ObjetFait;
   /** V4-76 : la clé d'une plante cueillie sans la reconnaître (son vrai nom est dans `label`). */
   species?: string;
   /** V4-77 : la ligne porte le nom d'un sosie ; tant de ses portions, sur `total` au moment de l'écriture, sont `species`. */
@@ -106,7 +127,7 @@ export interface SecretDObjet {
 }
 
 const zSecretDObjet = z
-  .object({ ref: z.unknown().optional(), label: z.string().optional(), magic: z.unknown().optional(), spell: z.unknown().optional(), species: z.string().optional(), portions: z.number().int().min(1).optional(), total: z.number().int().min(1).optional(), place: z.string().optional(), altered: z.enum(CLES_D_ALTERATION).optional() })
+  .object({ ref: z.unknown().optional(), label: z.string().optional(), magic: z.unknown().optional(), spell: z.unknown().optional(), made: zObjetFait.optional(), species: z.string().optional(), portions: z.number().int().min(1).optional(), total: z.number().int().min(1).optional(), place: z.string().optional(), altered: z.enum(CLES_D_ALTERATION).optional() })
   .strict();
 
 /** Un secret lu en base, ou `null` s'il ne se lit pas. */
@@ -127,6 +148,7 @@ export function separerLeSecret(item: InventoryItem, natures: ReadonlyMap<string
     ...("ref" in item ? { ref: item.ref } : { label: item.label }),
     ...(item.magic ? { magic: item.magic } : {}),
     ...(item.spell ? { spell: item.spell } : {}),
+    ...(item.made ? { made: recetteConnue(item.made) } : {}),
   };
   return { ligne: vue, secret };
 }
@@ -164,6 +186,7 @@ export function remettreLesSecrets(avant: InventoryBlockData, apres: InventoryBl
         ...identite,
         ...(vraie.magic ? { magic: vraie.magic } : {}),
         ...(vraie.spell ? { spell: vraie.spell } : {}),
+        ...(vraie.made ? { made: vraie.made } : {}),
         ...(vraie.curse_known ? { curse_known: true as const } : {}),
         identified: false,
       } as InventoryItem;
@@ -198,7 +221,7 @@ function cleDe(r: InventoryItem["magic"]): string {
 /** La ligne porte-t-elle la vraie identité (référence, fiche magique, sort) de l'objet ? */
 function memeIdentite(vraie: InventoryItem, ligne: InventoryItem): boolean {
   const ref = (i: InventoryItem) => ("ref" in i ? cleDe(i.ref) : `label:${i.label}`);
-  return ref(vraie) === ref(ligne) && cleDe(vraie.magic) === cleDe(ligne.magic) && cleDe(vraie.spell) === cleDe(ligne.spell);
+  return ref(vraie) === ref(ligne) && cleDe(vraie.magic) === cleDe(ligne.magic) && cleDe(vraie.spell) === cleDe(ligne.spell) && JSON.stringify(vraie.made) === JSON.stringify(ligne.made);
 }
 
 /** Une ligne déguisée en potion (ce que voit la personne qui joue) : on peut la goûter. */
@@ -238,6 +261,13 @@ export function identifier(item: InventoryItem, moyen: MoyenDIdentifier, natures
   if (!estNonIdentifie(item)) return { ok: false, raison: "deja_connu" };
   const cle = cleMagique(item);
   const nature = cle ? natures.get(cle) : undefined;
+  // V4-404 : une arme assemblée n'a pas de fiche magique ; c'est sa recette qu'on lit.
+  if (!nature && item.made && aReconnaitre(item.made)) {
+    if (moyen === "taste") return { ok: false, raison: "pas_une_potion" };
+    const { identified, ...ligne } = item;
+    void identified;
+    return { ok: true, item: { ...ligne, made: recetteConnue(item.made) } as InventoryItem, malediction: false, fait: `${COMMENT[moyen]}.` };
+  }
   if (!cle || !nature) return { ok: false, raison: "inconnu_du_moteur" };
   if (moyen === "taste" && !DONNEES.identification.gouter.includes(nature.categorie ?? "")) return { ok: false, raison: "pas_une_potion" };
   const malediction = maledictionReveleePar(cle, moyen);
@@ -251,7 +281,7 @@ export function identifier(item: InventoryItem, moyen: MoyenDIdentifier, natures
 /** Une ligne qui entre dans le sac venant d'un autre (butin, don) : magique, elle arrive non identifiée. */
 export function recuInconnu(item: InventoryItem, natures: ReadonlyMap<string, NatureDeLObjet>): InventoryItem {
   const cle = cleMagique(item);
-  if (!cle || !natures.has(cle) || item.identified !== undefined) return item;
+  if (item.identified !== undefined || (!aReconnaitre(item.made) && (!cle || !natures.has(cle)))) return item;
   return { ...item, identified: false };
 }
 

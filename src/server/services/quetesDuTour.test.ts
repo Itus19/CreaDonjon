@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { zVueDuTableau } from "@/src/i18n/guildeFr";
+import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { accueillir, fonder } from "@/src/core/rules/compagnie";
@@ -321,6 +322,21 @@ describe("V4-353 — le tableau de la guilde", () => {
     expect(offres.map((o) => (o.quete as { title: string }).title)).toEqual(["Le loup"]);
     expect((await lire("counter", "Je décroche l'affiche « La source »")).faits).toEqual([expect.stringContaining("trop au-dessus de son rang")]);
     expect(offres).toHaveLength(1);
+  });
+
+  it("V4-404 — au réglage des objets assemblés, l'affiche promet la même chose au tableau et sur la carte, dans la limite de la prime", async () => {
+    evenements = [inscrit];
+    affiches = [affiche("Le loup", 0, { primeCp: 6_000 })];
+    scene = enVille();
+    maison = { maison: { cityId: VILLE, nom: "Brumeval", forme: "counter" }, ville: { ...zSettlementBlockData.parse({ __v: 1, seed: 5, population: 5_000, zone: "ville", wealth: "correcte", biome: "temperate_deciduous_forest" }) }, butin: "assembled" };
+    await jouer("Je lis le tableau de la guilde");
+    const lue = zVueDuTableau.parse((ecrits[0] as { guild_board: unknown }).guild_board).affiches[0]!;
+    await jouer(lue.phrase!);
+    const offre = affichees[0] as { primePo: number; objet: { name: string }; surLaCarte: string };
+    expect(offre.primePo).toBeGreaterThanOrEqual(29);
+    expect(offre.primePo).toBeLessThan(60);
+    expect(offre.surLaCarte.startsWith(lue.prime)).toBe(true);
+    expect(lue.prime.toLowerCase()).toContain(offre.objet.name.toLowerCase());
   });
 
   it("un appel à tous les rangs se prend sans attendre d'en avoir un", async () => {

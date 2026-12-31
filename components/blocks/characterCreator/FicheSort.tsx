@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { useTranslations } from "next-intl";
 import type { DescriptionBlockData, SpellCastingBlockData } from "@/src/core/schemas/rule-blocks";
 import { formatCastingTime, formatDuration, formatRange } from "@/src/core/rules/spellText";

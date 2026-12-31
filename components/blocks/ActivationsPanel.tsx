@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { reservoirDesUsages } from "@/src/core/rules/reservoir";
 import { PREFIXE_VALEUR } from "@/src/core/rules/valeursAuRepos";
 import { regagnerRessource } from "@/lib/ui/regainApi";
@@ -51,11 +52,12 @@ import PoseTeleportation from "./PoseTeleportation";
 import RepartirLaReserve from "./RepartirLaReserve";
 import { monParticipant } from "@/lib/ui/combatJoueur";
 import { jetonsDepuisLignes, jetonsDepuisVue, type JetonPlan, type Point } from "@/lib/ui/planCombat";
-import FenetreDeplacement from "@/components/shell/combat/FenetreDeplacement";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import { ABILITY_LABELS } from "./sheetLabels";
 import { CONDITION_LABELS_FR } from "@/src/i18n/fr";
 import type { Ability } from "@/src/core/rules/abilities";
+
+const FenetreDeplacement = dynamic(() => import("@/components/shell/combat/FenetreDeplacement"));
 
 /**
  * V3.1-131 — l'onglet Actions montre ce que les règles rendent jouable (planche

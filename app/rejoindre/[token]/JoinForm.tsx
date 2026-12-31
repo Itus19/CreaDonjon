@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { joinInviteAction, type JoinInviteState } from "./actions";
 import { PANNEAU_VERRE, TITRE_PANNEAU } from "@/components/brand/CadreTitre";
 

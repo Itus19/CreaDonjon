@@ -17,7 +17,7 @@ import { ARCHETYPE_DE_FIGURE, figuresANaitre, histoireDeFigure, infoboxDeFigure,
 import { especesDuMonde } from "@/src/core/worldgen/longevite";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { TRAITS_LABEL, repartitionsDeLaVille } from "@/src/core/worldgen/traits";
-import { DEFAULT_NPC_WEALTH, giveNpcGear, giveNpcSheet } from "@/src/server/services/npcSheet";
+import { giveNpcGear, giveNpcSheet } from "@/src/server/services/npcSheet";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { getEntityById, listEntitiesByKinds } from "@/src/server/repos/entities";
 import { insertImportedBlocks, insertImportedRelations } from "@/src/server/repos/worldExport";
@@ -315,7 +315,7 @@ async function donnerLeursFichesAuxVivantes(
   supabase: TypedClient,
   p: { worldId: string; userId: string; seed: number; map: GeneratedWorldBlockData; figures: ReturnType<typeof figuresANaitre>; pages: string[] }
 ): Promise<void> {
-  const richesse = new Map(p.map.world.sites.map((s) => [s.id, s.settlement.wealth]));
+  const villes = new Map(p.map.world.sites.map((s) => [s.id, s.settlement]));
   for (const [k, f] of p.figures.entries()) {
     if (f.deathYear !== null) continue;
     const entityId = p.pages[k]!;
@@ -323,8 +323,7 @@ async function donnerLeursFichesAuxVivantes(
     const seed = deriveSeed(p.seed, "figure-pnj", f.id);
     const fiche = await giveNpcSheet(supabase, { worldId: p.worldId, entityId, archetype, seed, callerId: p.userId });
     if (!fiche.ok) console.error("Figure de l'histoire : la fiche allégée n'a pas pu naître", p.worldId, f.id, fiche.reason);
-    const wealth = (f.siteId ? richesse.get(f.siteId) : undefined) ?? DEFAULT_NPC_WEALTH;
-    const gear = await giveNpcGear(supabase, { entityId, archetype, seed, wealth, callerId: p.userId });
+    const gear = await giveNpcGear(supabase, { worldId: p.worldId, entityId, archetype, seed, ville: f.siteId ? villes.get(f.siteId) : null, callerId: p.userId, butin: p.map.world.butin ?? "manual" });
     if (!gear.ok) console.error("Figure de l'histoire : l'équipement n'a pas pu naître", p.worldId, f.id);
   }
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/Lien";
 import { useTranslations } from "next-intl";
 import { rafraichirFriseAction, setTimelineEntryScopeAction } from "@/app/m/[worldSlug]/(monde)/chronologie/actions";
 import Dropdown from "@/components/shared/Dropdown";

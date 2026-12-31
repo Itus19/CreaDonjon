@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
-import { ZoneResultatDuJet } from "@/components/shell/OutilDes";
 import { useDiceRoll } from "@/components/shell/DiceRollPanel";
 import { envoyerMonInitiative, ErreurInitiative, lireMesOptionsDInitiative, type OptionDInitiativeVue } from "@/lib/ui/combatJoueur";
 import { demandeDInitiative } from "@/lib/ui/demande";
@@ -10,6 +10,8 @@ import type { JetAffiche } from "@/lib/ui/outilDes";
 import { pileDeLaPage, type DemandeDeTable } from "@/lib/ui/pileDeLaTable";
 import { corpsDInitiative } from "@/lib/ui/reponsesDeDemande";
 import { useDeposer } from "./useDeposer";
+
+const ZoneResultatDuJet = dynamic(() => import("@/components/shell/OutilDes").then((m) => m.ZoneResultatDuJet));
 
 /** Le jet affiché : la valeur vient du SERVEUR ; le dé n'est montré que si la joueuse l'a lu elle-même sur un vrai d20. */
 function jetDepuisInitiative(total: number, natural: number | null, libelle: string): JetAffiche {

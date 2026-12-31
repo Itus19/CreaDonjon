@@ -39,7 +39,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V6-15](backlog-v6/01-la-refonte-graphique/15-accueils-et-ecrans-vides.md) | ☐ | Sonnet | sans | Les accueils et les écrans vides : dire quoi faire ensuite |
 | [V6-16](backlog-v6/01-la-refonte-graphique/16-entree-et-assistants.md) | ☐ | Sonnet | sans | L'entrée et les assistants : connexion, nouvelle partie, création de personnage, questionnaire |
 | [V6-17](backlog-v6/01-la-refonte-graphique/17-le-telephone.md) | ☐ | Sonnet | sans | Le téléphone : chaque écran refait relu à 390 px |
-| [V6-18](backlog-v6/01-la-refonte-graphique/18-la-vitesse.md) | ☐ | Opus | sans | La vitesse : des pages légères avant le premier affichage |
+| [V6-18](backlog-v6/01-la-refonte-graphique/18-la-vitesse.md) | ☑ | Opus | sans | La vitesse : des pages légères avant le premier affichage |
 | [V6-19](backlog-v6/01-la-refonte-graphique/19-petits-defauts.md) | ☑ | Sonnet | sans | Les petits défauts relevés par l'audit |
 | [V6-20](backlog-v6/01-la-refonte-graphique/20-catalogue-et-charte.md) | ☐ | Haiku | sans | Refaire le catalogue et la charte d'après le code final |
 | [V6-21](backlog-v6/01-la-refonte-graphique/21-le-fond-de-scene.md) | ☐ | Fable, puis Sonnet | sans | Le fond de scène : l'image du lieu derrière le récit, lisible partout |

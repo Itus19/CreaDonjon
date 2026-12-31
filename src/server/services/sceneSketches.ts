@@ -15,7 +15,7 @@ import { ancrerPersonneCalculee, archetypeCalcule, graineCalculee, langueDuLieu,
 import { faconDeParler } from "@/src/core/rules/presentsDuTour";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { readGameSeed } from "@/src/server/services/tableSettings";
-import { DEFAULT_NPC_WEALTH, giveNpcGear, giveNpcSheet, giveNpcSpeech } from "@/src/server/services/npcSheet";
+import { giveNpcGear, giveNpcSheet, giveNpcSpeech } from "@/src/server/services/npcSheet";
 import { insertRelation } from "@/src/server/repos/relations";
 import { upsertTrueName } from "@/src/server/repos/entityTrueNames";
 import { isWorldAdmin } from "@/src/server/services/permissions";
@@ -198,10 +198,11 @@ export async function promoteSketch(
   if (!sheet.ok) console.warn(`Pas de fiche allégée pour une personne ancrée (${sheet.reason})`);
   // V3.2-48 : son équipement et sa bourse, selon la richesse de la ville.
   const gear = await giveNpcGear(supabase, {
+    worldId: params.worldId,
     entityId: promoted.entity.id,
     ...(archetype !== undefined ? { archetype } : {}),
     seed: ownSeed,
-    wealth: scene.life?.settlement.wealth ?? DEFAULT_NPC_WEALTH,
+    ville: scene.life?.settlement,
     callerId: params.callerId,
   });
   if (!gear.ok) console.warn("Pas d'équipement pour une personne ancrée");

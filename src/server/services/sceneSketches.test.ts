@@ -89,8 +89,8 @@ vi.mock("@/src/server/services/npcSheet", () => ({
     return { ok: true, templateKey: "commoner", fallback: params.archetype === undefined };
   },
   giveNpcSpeech: async (_s: unknown, params: { entityId: string; parle: unknown }) => (paroles.push(params), { ok: true }),
-  giveNpcGear: async (_s: unknown, params: { entityId: string; wealth: string }) => {
-    npcGears.push({ entityId: params.entityId, wealth: params.wealth });
+  giveNpcGear: async (_s: unknown, params: { entityId: string; ville?: { wealth: string } | null }) => {
+    npcGears.push({ entityId: params.entityId, wealth: params.ville?.wealth ?? "correcte" });
     return { ok: true };
   },
   DEFAULT_NPC_WEALTH: "correcte",
