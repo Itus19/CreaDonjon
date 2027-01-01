@@ -276,6 +276,8 @@ export interface TravailCatastrophes {
   enGuerre: Set<string>;
   /** V4-220 — les fléaux que la partie a portés dans une ville (indice), pour l'année en cours. */
   portes?: ReadonlyMap<number, { virulence: number; fait: string }>;
+  /** V5-41 — la part des gens que la partie a tués d'un coup dans une ville (indice), pour l'année en cours. */
+  desastres?: ReadonlyMap<number, number>;
 }
 
 export function travailCatastrophes(monde: MondeSim): TravailCatastrophes {
@@ -346,6 +348,8 @@ export function stepCatastrophes(state: WorldSimState, year: number, rng: Seeded
     k.malusRecolte[i] = 1;
     travail.infecteeCetteAnnee[i] = 0;
   }
+
+  for (const [i, part] of travail.desastres ?? []) if (fondee[i]) tuer(state, i, part);
 
   // V3.2-201 : les tirages par région et par volcan d'abord, dans l'ordre d'origine (le rattrapage les rejoue).
   const regions = tiragesDeRegion(state, rng, monde);

@@ -153,6 +153,7 @@ export function rattraperLesVilles(p: {
       relierLesGreniers(state, effet.greniers, monde);
       natureDeLaSaison(state, monde, i, saison);
       let morts = coups.morts;
+      if (s === depuis) morts = 1 - (1 - morts) * (1 - (effet.desastres.get(i) ?? 0));
       const porte = s === depuis ? effet.fleaux.get(i) : undefined;
       if (porte && state.catastrophes.maladeJusqua[i] === null) {
         const part = porterUnFleau(state, year, graineCatastrophes, i, porte);

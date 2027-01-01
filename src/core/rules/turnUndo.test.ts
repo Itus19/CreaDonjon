@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lastUndoableTurn, undoneEventIds, type JournalEvent } from "./turnUndo";
+import { lastUndoableTurn, tourDAvant, undoneEventIds, type JournalEvent } from "./turnUndo";
 
 /**
  * V3-F2 — annuler un tour du solo. Un tour commence à une action de la joueuse
@@ -164,5 +164,29 @@ describe("participantsBefore (V3.2-119) — les lignes de combat d'avant le tour
 
   it("un tour qui ne touche aucune ligne n'en relève aucune", () => {
     expect(lastUndoableTurn([ev("t1", 1, "player_action", "player", {})])?.participantsBefore).toBeUndefined();
+  });
+});
+
+describe("tourDAvant (V5-41)", () => {
+  const usage = (combat = "c1") => ({ participant_id: "l1", combat_id: combat, turn_usage: {} });
+  const tour = (id: string, seq: number, plus: Record<string, unknown> = {}, combat = "c1") => ev(id, seq, "roll", "player", { undo_before: { entity_id: "pj", runtime: { hp: seq }, scene: null, turn_usage: usage(combat) }, ...plus });
+  const coup = (id: string, seq: number, ligne: string, hp: number) => ev(id, seq, "combat", "system", { target: "participant", targetId: ligne, combatId: "c1", before: { hp_current: hp } });
+  const p = { combatId: "c1", enCours: false };
+
+  it("rend le tour précédent entier, avec les lignes d'avant", () => {
+    const j = [tour("a", 1), coup("x", 2, "gob", 7), tour("b", 3), coup("y", 4, "gob", 3), coup("z", 5, "chef", 20)];
+    expect(tourDAvant(j, p)).toMatchObject({ startId: "b", eventIds: ["b", "y", "z"], participantsBefore: [{ participantId: "gob", before: { hp_current: 3 } }, { participantId: "chef" }] });
+    // Un geste a déjà ouvert le tour : on reprend celui d'avant, et ce geste avec lui.
+    expect(tourDAvant(j, { ...p, enCours: true })).toMatchObject({ startId: "a", eventIds: ["a", "x", "b", "y", "z"], participantsBefore: [{ participantId: "gob", before: { hp_current: 7 } }, { participantId: "chef" }] });
+  });
+
+  it("refuse le premier round, un autre combat, et un round déjà repris", () => {
+    expect(tourDAvant([], p)).toBeNull();
+    expect(tourDAvant([tour("a", 1)], { ...p, enCours: true })).toBeNull();
+    expect(tourDAvant([tour("a", 1, { combat_opened_id: "c1" })], p)).toBeNull();
+    expect(tourDAvant([tour("a", 1, {}, "c0")], p)).toBeNull();
+    const repris = [tour("a", 1), tour("r", 2, { rewind: { event_ids: ["a"], from_seq: 1 } })];
+    expect(tourDAvant(repris, p)).toBeNull();
+    expect(tourDAvant([...repris, tour("a2", 3)], p)).toMatchObject({ startId: "a2" });
   });
 });

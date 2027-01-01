@@ -45,6 +45,9 @@ export const EFFECT_TARGET_KINDS = ["self", "creature", "ally", "enemy", "point"
 /** V4-55 : `cylinder` (rayon `size`, hauteur `height`) et `emanation` (autour de la source, qui la suit) rejoignent les quatre formes des aptitudes. */
 export const AREA_SHAPES = ["cone", "line", "sphere", "cube", "cylinder", "emanation"] as const;
 
+/** V5-41 : au-delà de quelques centaines de mètres, un sort composé devient une catastrophe (`catastrophe.ts`). */
+export const TAILLE_DE_ZONE_MAX = 3000;
+
 /**
  * La zone géométrique d'une fiche, en mètres (ADR 0152 §4 et §6) : posée sur
  * le plan quand l'espace en a un (ADR 0077), traduite en zones abstraites
@@ -52,7 +55,7 @@ export const AREA_SHAPES = ["cone", "line", "sphere", "cube", "cylinder", "emana
  */
 export const zEffectArea = z.object({
   shape: z.enum(AREA_SHAPES),
-  size: z.number().positive().max(300),
+  size: z.number().positive().max(TAILLE_DE_ZONE_MAX),
   width: z.number().positive().max(60).optional(),
   /** V4-55 : la hauteur d'un cylindre, en mètres, quand la fiche la donne. */
   height: z.number().positive().max(300).optional(),

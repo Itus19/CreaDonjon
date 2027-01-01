@@ -161,6 +161,12 @@ export default function TriggerSandbox() {
         return `${effect.who} crée une illusion (${effect.sense}, ${effect.size_m} m, DD ${effect.dc})`;
       case "set_trap":
         return `${effect.who} pose un piège (${effect.trap}, DD ${effect.dc}, ${effect.dice}d8 ${effect.damage_type})`;
+      case "age":
+        return `${effect.who} prend ${effect.years} ans`;
+      case "rewind_round":
+        return "le combat revient d'un round";
+      case "transmute":
+        return `${effect.who} change ${effect.pounds} livres de matière`;
       case "travel_far":
         return `${effect.who} part au loin (${effect.to}, ${effect.travelers} voyageurs au plus)`;
       case "spend_resource":

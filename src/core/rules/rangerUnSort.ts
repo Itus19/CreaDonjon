@@ -29,7 +29,7 @@ const PAR_NOMBRE: readonly [RegExp, Verbe][] = [
   [/^light/, "create"],
   [/^size/, "transform"],
 ];
-const PAR_GESTE: Readonly<Record<string, Verbe>> = { heal: "heal", raise_dead: "heal", stabilize: "heal", remove_condition: "heal", temp_hp: "protect", teleport: "move", travel_far: "move", move: "move", reveal: "perceive", create_illusion: "deceive", kill: "harm", hp_threshold: "harm" };
+const PAR_GESTE: Readonly<Record<string, Verbe>> = { heal: "heal", raise_dead: "heal", stabilize: "heal", remove_condition: "heal", temp_hp: "protect", teleport: "move", travel_far: "move", move: "move", reveal: "perceive", create_illusion: "deceive", kill: "harm", hp_threshold: "harm", age: "transform", transmute: "transform", rewind_round: "undo" };
 
 function indices({ casting, effects }: SortARanger): Indices {
   const degats: string[] = [];

@@ -44,6 +44,9 @@ vi.mock("@/src/server/services/definitionsDEtats", async () => {
   return { definitionsDEtatsDeLaCampagne: async () => SRD_CONDITION_EFFECTS, definitionsDEtatsDuRuleset: async () => SRD_CONDITION_EFFECTS };
 });
 vi.mock("server-only", () => ({}));
+/** V5-41 : ce que « avant de payer » répond des sorts du temps, de la matière et des villes. */
+const poignees = { avant: {} as Record<string, unknown> };
+vi.mock("@/src/server/services/poigneesEnSolo", async (orig) => ({ ...(await orig<typeof import("./poigneesEnSolo")>()), avantLesPoignees: async () => poignees.avant }));
 vi.mock("@/src/server/repos/runtimeState", () => ({ getRuntimeState: async () => ({ state: { spell_slots_used: {} } }) }));
 /** V3.2-222 : le réglage « Composantes coûteuses » de la partie, et l'inventaire réécrit quand une composante est consumée. */
 let composantesCouteuses = false;
@@ -304,7 +307,7 @@ beforeEach(() => {
 
 describe("la magie payée en points (V5-32)", () => {
   const sort = SORTS.find((s) => s.key === "burning-hands")!;
-  const enPayant = () => castSoloSpell(supabase, { ctx: { ...ctx, sheet: { ...ctx.sheet, spellcasting: undefined } } as CharacterActionContext, spells: [{ ...sort, slots: [], points: { cout: 2, reste: 9 } }], campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId: sort.key, slotLevel: 1, advantage: "normal" }, target: gobelin });
+  const enPayant = (target: IntentTargetDetail | null = gobelin) => castSoloSpell(supabase, { ctx: { ...ctx, sheet: { ...ctx.sheet, spellcasting: undefined } } as CharacterActionContext, spells: [{ ...sort, slots: [], points: { cout: 2, reste: 9 } }], campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId: sort.key, slotLevel: 1, advantage: "normal" }, target });
   beforeEach(() => void (enPoints = { part: true }));
   afterEach(() => void (enPoints = null));
   it("part sans emplacement ni classe, une fois payé, au DD de ses compétences", async () => {
@@ -313,6 +316,39 @@ describe("la magie payée en points (V5-32)", () => {
     if ("error" in r) throw new Error(r.error);
     expect(r.facts[0]).toBe("Deux points de magie.");
     expect(r.facts.join(" ")).toContain("17");
+  });
+  it("V5-41 : un sort composé pose ce que l'effet change, pas seulement ses états", async () => {
+    const { composer, zComposition } = await import("@/src/core/rules/composer");
+    const { MAGIE_D_ESSAI } = await import("@/src/core/rules/magieEssai");
+    const lent = composer(MAGIE_D_ESSAI, zComposition.parse({ intention: "i-hinder", elements: ["e-tout"], pouvoir: "slow", duree: "minute" }), "Lenteur");
+    if (!lent.ok) throw new Error(lent.refus.raison);
+    CHARGES_V2.set("burning-hands", lent.sort.effects);
+    combatEnCours = { id: "combat-1", status: "running", round: 3 };
+    naturelPnj = 2;
+    try {
+      const r = await enPayant();
+      if ("error" in r) throw new Error(r.error);
+      expect(effetsPoses[0]).toMatchObject({ bearer: { participantId: "g1" }, modifiers: [{ target: "speed_halved", op: "set", value: 1 }] });
+    } finally {
+      CHARGES_V2.delete("burning-hands");
+    }
+  });
+  it("V5-41 : un round qu'on ne peut pas reprendre ne se paie pas ; une ville lointaine se frappe sans cible ni jet", async () => {
+    try {
+      poignees.avant = { refus: "nothing_to_rewind" };
+      expect(await enPayant(null)).toEqual({ error: "nothing_to_rewind" });
+      expect(appels).toEqual([]);
+      poignees.avant = {};
+      expect(await enPayant(null)).toEqual({ error: "spell_needs_target" });
+      poignees.avant = { desastre: { siteId: "s1", ville: "Hornver", ici: false, rayon: 1500, type: "fire", tranches: 4 } };
+      const r = await enPayant(null);
+      if ("error" in r) throw new Error(r.error);
+      expect(r.facts).toContain("Ysolde lance Mains brûlantes sur Hornver.");
+      expect(r.detail.disaster).toMatchObject({ siteId: "s1" });
+      expect(r.effects).toEqual([]);
+    } finally {
+      poignees.avant = {};
+    }
   });
   it("hors d'atteinte, il est refusé avant tout paiement ; brisé en le forçant, il ne fait rien", async () => {
     enPoints = { refus: "beyond_mastery" };

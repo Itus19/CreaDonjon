@@ -154,18 +154,18 @@ export const heuresDuPnj = async (supabase: TypedClient, entityId: string): Prom
 /** Le MJ accorde des heures à un PNJ, ou lui fait vivre des années : sa fiche suit. `null` : ce n'est pas un PNJ de ces règles. */
 export async function accorderAUnPnj(
   supabase: TypedClient,
-  p: { worldId: string; entityId: string; callerId: string; graine: number; octrois: readonly Octroi[]; annees?: number },
-): Promise<{ ok: true; competences: { key: string; hours: number; level: number }[]; annees?: string } | { ok: false; reason: "competence_inconnue" | "forbidden" } | null> {
+  p: { worldId: string; entityId: string; callerId: string; graine: number; octrois: readonly Octroi[]; annees?: number; /** V5-41 : des années subies d'un coup, sans les avoir vécues : elles usent, elles n'apprennent rien. */ subies?: true },
+): Promise<{ ok: true; competences: { key: string; hours: number; level: number }[]; annees?: string; /** L'âge où la vieillesse l'emporte. */ mort?: number } | { ok: false; reason: "competence_inconnue" | "forbidden" } | null> {
   const [lu, jeu] = await Promise.all([ficheDe(supabase, p.entityId), jeuDuMonde(supabase, p.worldId)]);
   if (!lu || !jeu) return null;
   if (p.octrois.some((o) => !jeu.competences.some((c) => c.key === o.key))) return { ok: false, reason: "competence_inconnue" };
   const accordee = { ...lu.life, practice: p.octrois.reduce(accorder, lu.life.practice) };
   // À la table, aucune horloge n'avance : le jour compté reste le sien.
   const { age, day } = accordee.practice.aged ?? { age: accordee.age, day: 0 };
-  const r = p.annees ? passerLesAnnees({ ...accordee, practice: { ...accordee.practice, aged: { ...accordee.practice.aged, age, day } } }, { id: p.entityId, graine: p.graine, jour: day + p.annees, joursParAn: 1 }, jeu) : null;
-  const life = r ? { ...r.vie, practice: { ...r.vie.practice, aged: { ...r.vie.practice.aged!, day } } } : accordee;
+  const r = p.annees ? passerLesAnnees({ ...accordee, ...(p.subies ? { work: {} } : {}), practice: { ...accordee.practice, aged: { ...accordee.practice.aged, age, day } } }, { id: p.entityId, graine: p.graine, jour: day + p.annees, joursParAn: 1 }, jeu) : null;
+  const life = r ? { ...r.vie, work: accordee.work, practice: { ...r.vie.practice, aged: { ...r.vie.practice.aged!, day } } } : accordee;
   const ecrit = await ecrire(supabase, lu.b, ficheApres(lu.fiche, life, jeu), p.callerId);
   if (!ecrit.ok) return { ok: false, reason: "forbidden" };
   const { hours } = life.practice;
-  return { ok: true, competences: [...new Set(p.octrois.map((o) => o.key))].map((key) => ({ key, hours: hours[key] ?? 0, level: niveauDe(hours[key] ?? 0) })), ...(r ? { annees: direLesAnnees(r) ?? "" } : {}) };
+  return { ok: true, competences: [...new Set(p.octrois.map((o) => o.key))].map((key) => ({ key, hours: hours[key] ?? 0, level: niveauDe(hours[key] ?? 0) })), ...(r ? { annees: direLesAnnees(r) ?? "", ...(r.mort !== null ? { mort: r.mort } : {}) } : {}) };
 }

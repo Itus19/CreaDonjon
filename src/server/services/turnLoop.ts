@@ -102,6 +102,8 @@ import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
 import { tirageEnAttenteSolo, tirageSansReponseSolo } from "@/src/server/services/tirageAuChoixSolo";
 import { ouvrirQuestionVigilantSolo, trancherVigilantSolo, vigilantEnAttenteSolo } from "@/src/server/services/vigilantSolo";
 import type { RefusVigilant } from "@/src/core/rules/vigilant";
+import { poigneesDuTour } from "@/src/server/services/poigneesEnSolo";
+import { reprendreLeRound } from "@/src/server/services/reprendreLeRound";
 import { depenserGesteSolo, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { conduiteDuTourDuPj, gesteImposeDuPj } from "@/src/server/services/conduiteALaBascule";
 import { deleteFeatureEffect, insertFeatureEffect } from "@/src/server/repos/activeEffects";
@@ -778,6 +780,29 @@ export async function repondreVigilantSolo(
   return { ok: true, faits: [...r.faits, ...pnj], chained };
 }
 
+/** V5-41 — « Remonter le temps » : le combat revient, et le personnage a son tour devant lui. */
+async function leRoundRevient(
+  supabase: TypedClient,
+  p: { ctx: CharacterActionContext; params: { entityId: string; campaignId: string; callerId: string }; record: ResolvedTurnRecord; scene: SceneState }
+): Promise<ServerTurnOutcome & { tourDuPj?: TourDuPj }> {
+  const { ctx, params, record } = p;
+  const revenu = await reprendreLeRound(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, scene: p.scene, eventId: record.eventId });
+  const faits = revenu?.faits ?? ["Le round n'a pas pu revenir : ne raconte aucun retour en arrière."];
+  const lu = await lireTourDuPj(supabase, params);
+  return {
+    record: { kind: record.kind, facts: record.facts, eventId: record.eventId, detail: record.detail },
+    changes: faits,
+    hints: [],
+    ignored: [],
+    time: (revenu?.scene ?? p.scene).time,
+    actorHpMax: ctx.sheet.hitPoints.max,
+    narration: null,
+    duMonde: { faits, types: faitsRecueillis() },
+    ...(revenu ? { sceneARelire: true as const } : {}),
+    ...(lu ? { tourDuPj: { budget: lu.budget, lignes: lu.lignes, ligneId: lu.ligne.id } } : {}),
+  };
+}
+
 /** V4-64 — le compte du tour du personnage relu (après des dégâts chaînés), seulement si un geste y a été joué. */
 async function relireTourDuPj(supabase: TypedClient, params: { entityId: string; campaignId: string }): Promise<TourDuPj | null> {
   const lu = await lireTourDuPj(supabase, params);
@@ -844,6 +869,8 @@ async function appliquerLeTour(
   // 1. Le tour s'ouvre : budget neuf, et la depense de CETTE action — sauf
   //    resolution chainee, qui poursuit le tour deja ouvert par l'attaque.
   const sceneBefore = await getSceneState(supabase, params.campaignId);
+  // V5-41 : le combat revient au tour précédent ; rien d'autre ne se joue, et ce tour-là reste au personnage.
+  if (record.detail.rewind && sceneBefore) return leRoundRevient(supabase, { ctx, params, record, scene: sceneBefore });
   // V4-64 (ADR 0151) : en combat, le geste se paie sur le compte du tour du personnage (le budget de la table) ;
   // le budget de scène (sa réaction) ne repart neuf qu'avec un tour neuf, pas à chaque phrase.
   // V4-66 : Esquiver, Se désengager, Foncer, Aider — une phrase libre en combat, jouée sans modèle sur le même compte.
@@ -1258,11 +1285,27 @@ async function appliquerLeTour(
     }
   }
 
+  // V5-41 — les années d'un sort, la ville qu'il ravage : les hauts faits qui en naissent passent aussi devant la loi du lieu.
+  let faitsDesPoignees: string[] = [];
+  if (scene && record.eventId && (record.detail.age || record.detail.disaster)) {
+    try {
+      const r = await poigneesDuTour(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, eventId: record.eventId, scene, detail: record.detail });
+      scene = r.scene;
+      faitsDesPoignees = r.faits;
+      actesVus.push(...r.actes);
+    } catch (erreur) {
+      // Le tour est déjà payé ; le récit ne doit rien inventer de ce qui n'a pas eu lieu.
+      console.error("Les années ou la catastrophe d'un sort n'ont pas pu se jouer", erreur);
+      faitsDesPoignees = ["Le sort s'éteint avant d'avoir changé autre chose : ne raconte ni années prises ni ville ravagée."];
+    }
+  }
+
   marque("haut fait");
   let elapsedChange: string | null = null;
   let faitsDuVol: string[] = [];
   let faitsQuiPesent: string[] = [];
   let faitsDuPlan: string[] = commune ? [commune.fait] : interaction ? [interaction.fait] : reveil ? [reveil.fait] : prete ? [prete.fait] : [];
+  faitsDuPlan.push(...faitsDesPoignees);
   if (source && !source.geste) faitsDuPlan.push(source.fait);
   if (druide && !druide.geste) faitsDuPlan.push(druide.fait);
   if (rodeur && !rodeur.geste) faitsDuPlan.push(rodeur.fait);

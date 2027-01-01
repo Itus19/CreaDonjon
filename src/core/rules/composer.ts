@@ -1,7 +1,8 @@
 import { z } from "zod";
 import type { FormulaNode } from "../formula/ast";
 import type { EffectsBlockData, SpellCastingBlockData, SpellSchool } from "../schemas/rule-blocks/spellBlocks";
-import type { DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
+import { TAILLE_DE_ZONE_MAX, type DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
+import { seTransmute } from "../economie/transmuter";
 import type { NatureMagique } from "../schemas/rule-blocks/magicBlocks";
 import { SPELL_DAMAGE_TYPES } from "../schemas/rule-blocks/spellBlocks";
 import { CIELS } from "../weather/cielAppele";
@@ -38,10 +39,15 @@ export const zComposition = z
     metres: z.number().int().min(1).max(60).optional(),
     niveau: z.number().int().min(1).max(9).optional(),
     ordre: z.enum(ORDRES_MAGIQUES).optional(),
+    annees: z.number().int().min(1).max(1000).optional(),
+    /** Combien de rounds défaire ; un seul se peut, et le refus se dit. */
+    rounds: z.number().int().min(1).max(100).optional(),
+    matiere: z.object({ de: zCle, vers: zCle }).strict().optional(),
+    livres: z.number().int().min(1).max(10_000).optional(),
     ciel: z.enum(CIELS).optional(),
     /** Soi, ce qu'on touche, ou un nombre de créatures à vue. */
     cible: z.union([z.enum(["self", "touch"]), z.number().int().min(1).max(64)]).default(1),
-    zone: z.object({ forme: z.enum(["cone", "line", "sphere"]), taille: z.number().positive().max(300) }).strict().optional(),
+    zone: z.object({ forme: z.enum(["cone", "line", "sphere"]), taille: z.number().positive().max(TAILLE_DE_ZONE_MAX) }).strict().optional(),
     portee: z.enum(PORTEES).default("near"),
     duree: z.enum(DUREES).default("instant"),
     /** Comment on y échappe : une sauvegarde, un jet d'attaque, ou rien du tout. */
@@ -76,6 +82,9 @@ export type RefusDeComposer =
   | { raison: "brique_absente"; ticket: string }
   | { raison: "il_manque"; quoi: Besoin }
   | { raison: "type_etranger" | "etat_etranger" | "sans_degats" }
+  /** Le temps ne se remonte que d'un round. */
+  | { raison: "trop_loin" }
+  | { raison: "matiere_interdite" }
   | { raison: "sans_duree" | "duree_inutile" | "zone_impossible" | "cible_impossible" | "jet_impossible" };
 
 export interface SortCompose {
@@ -147,6 +156,8 @@ function verifier(c: Composition, { pouvoir: p, nature: n }: Lu): RefusDeCompose
   if (manque) return manque === "type" ? { raison: "sans_degats" } : { raison: "il_manque", quoi: manque };
   if (c.type && !n.damage.includes(c.type)) return { raison: "type_etranger" };
   if (c.etat && !n.conditions?.includes(c.etat)) return { raison: "etat_etranger" };
+  if (c.pouvoir === "rewind" && (c.rounds ?? 1) > 1) return { raison: "trop_loin" };
+  if (c.pouvoir === "transmute" && !seTransmute(c.matiere!)) return { raison: "matiere_interdite" };
   const tenu = tientDansLeTemps(c, p);
   // On tombe d'un coup : À terre est le seul état qui se passe de durée.
   const tombe = tenu && c.etat === "prone";
@@ -190,7 +201,7 @@ function charge(c: Composition, l: Lu, r: ReglagesDuPouvoir, nom: string): Effec
     // On ne reste pas « à terre » le temps d'un sort : on tombe, et l'on se relève en payant son déplacement.
     if (d.conditions.length === 1 && d.conditions[0] === "prone") return void effets.push({ action: "apply_condition", who: "target", key: "prone" });
     // Un état lourd ou pire se combat à chaque tour quand il ne tient que par la concentration.
-    const seCombat = p.sur === "oppose" && c.duree === "minute" && c.etat !== undefined && coutDeLEtat(c.etat) > 1;
+    const seCombat = p.sur === "oppose" && c.duree === "minute" && (p.seCombat === true || (c.etat !== undefined && coutDeLEtat(c.etat) > 1));
     tenus.push({ id: EFFET, label: { fr: nom }, ...d, ends_on: d.ends_on ?? [], duration: dureeDeLEffet(c.duree), concentration: c.duree === "minute", token: null, ...(seCombat ? { repeat_save: { ability: sauvegarde, dc: DD } } : {}) } as DurableEffect);
     effets.push({ action: "apply_effect", who: "target", effect: EFFET });
   };
@@ -240,7 +251,7 @@ export function composer(catalogue: CatalogueMagique, c: Composition, nom: strin
   const refus = verifier(c, l);
   if (refus) return { ok: false, refus };
   const type = c.type ?? l.nature.damage[0];
-  const r: ReglagesDuPouvoir = { tranches: c.tranches ?? 1, metres: c.metres ?? 0, niveau: c.niveau ?? 1, ordre: c.ordre ?? "halt", ciel: c.ciel ?? "rain", dd: DD, ...(type ? { type } : {}), ...(c.etat ? { etat: c.etat } : {}) };
+  const r: ReglagesDuPouvoir = { tranches: c.tranches ?? 1, metres: c.metres ?? 0, niveau: c.niveau ?? 1, ordre: c.ordre ?? "halt", annees: c.annees ?? 1, matiere: c.matiere ?? { de: "", vers: "" }, livres: c.livres ?? 1, ciel: c.ciel ?? "rain", dd: DD, ...(type ? { type } : {}), ...(c.etat ? { etat: c.etat } : {}) };
   const postes = compter(c, l.pouvoir, r);
   const cout = Math.max(1, postes.reduce((n, x) => n + x.points, 0));
   return { ok: true, sort: { casting: incantation(c, l, cout), effects: charge(c, l, r, nom), cout, postes, competences: [c.intention, ...c.elements], ...(l.melange ? { melange: l.melange } : {}) } };
