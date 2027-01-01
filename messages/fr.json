@@ -2281,7 +2281,20 @@
     "fait": "fait",
     "echec": "erreur — {message}",
     "pnjRevenus": "PNJ revenus d'entre les morts : {n, plural, one {un malus baisse} other {# malus baissent}} d'un point.",
-    "echecPnjRevenus": "PNJ revenus d'entre les morts : erreur — {message}"
+    "echecPnjRevenus": "PNJ revenus d'entre les morts : erreur — {message}",
+    "heures": {
+      "bouton": "Heures de pratique",
+      "titre": "Heures de la séance",
+      "message": "Ce que chaque personne a pratiqué pendant la séance, même sans aucun jet dans l'app. Un nombre négatif en retire.",
+      "touteLaTable": "Toute la table",
+      "ajouter": "Ajouter une compétence",
+      "heuresDe": "Heures de {nom}",
+      "retirer": "Retirer {nom}",
+      "octroi": "{nom} : {heures},",
+      "niveaux": "niveau {avant} → {apres}",
+      "encore": "niveau {niveau}, encore {reste} avant le suivant",
+      "rien": "aucune heure"
+    }
   },
   "solo": {
     "donjon": {

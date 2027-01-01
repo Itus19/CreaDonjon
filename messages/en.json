@@ -2281,7 +2281,20 @@
     "fait": "done",
     "echec": "error — {message}",
     "pnjRevenus": "NPCs back from the dead: {n, plural, one {one penalty drops} other {# penalties drop}} by one.",
-    "echecPnjRevenus": "NPCs back from the dead: error — {message}"
+    "echecPnjRevenus": "NPCs back from the dead: error — {message}",
+    "heures": {
+      "bouton": "Practice hours",
+      "titre": "Session hours",
+      "message": "What each character practised during the session, even without a single roll in the app. A negative number removes hours.",
+      "touteLaTable": "The whole table",
+      "ajouter": "Add a skill",
+      "heuresDe": "Hours of {nom}",
+      "retirer": "Remove {nom}",
+      "octroi": "{nom}: {heures},",
+      "niveaux": "level {avant} → {apres}",
+      "encore": "level {niveau}, {reste} to go before the next",
+      "rien": "no hours"
+    }
   },
   "solo": {
     "donjon": {
