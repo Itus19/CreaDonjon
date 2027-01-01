@@ -13,7 +13,7 @@ Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V
 
 **Critères d'acceptation**
 - [x] Spec et ADR proposés, écrits avec V4-265.
-- [ ] Le choix de l'auteur est noté ici : **en attente** (carte posée le 31 décembre). Le défaut écrit est l'option A.
+- [x] Le choix de l'auteur est noté ici : **B, tout de notre main** (1er janvier 2027).
 
 **Dépend de.** V4-264 (un banc qui retient) ; à écrire avec V4-265.
 
@@ -25,7 +25,7 @@ Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V
 - **Aucune esquisse** : aucun écran nouveau, la carte garde ses deux traits (sentier, route).
 - Lignes directrices écrites dans V5-17 et V5-18.
 
-**Le choix de l'auteur.** Trois options (§35.2) : A, les emplacements de la carte, notre mesure, nos routes (recommandée) ; B, tout de notre main ; C, la mesure seule. **En attente.** A est le défaut écrit dans la spec, l'ADR et les deux tickets. Si l'auteur choisit B, un ticket de plus s'écrit avant V5-17 ; s'il choisit C, V5-18 perd ses deux premiers points. Le code de V5-17 et de V5-18 attend son oui.
+**Le choix de l'auteur** (1er janvier 2027, carte de décision du fil). Trois options étaient posées (§35.2) : A, les emplacements de la carte, notre mesure, nos routes (recommandée) ; B, tout de notre main ; C, la mesure seule. **L'auteur a retenu B** : il veut une émergence entière, où rien de la société ne vient d'Azgaar. Suites, le même jour : §35.2 et §35.11 de la spec (la règle de nos emplacements, mesurée sur Anteau : 877 emplacements, neuf villes d'Azgaar sur dix à moins de 45 km d'un des nôtres), ADR 0227 acceptée, ticket **V5-68** écrit, à coder entre V5-17 et V5-18. Le oui vaut pour le code de V5-17, V5-68 et V5-18. Le « départ de rien » (ADR 0214, option B) est une question à part, posée à l'auteur.
 
 **Limites.**
 - Les constantes sont des choix maison, réglés sur une seule carte (Anteau, une carte importée) : les dix cartes du générateur n'ont pas été mesurées, faute d'outil sans le dépôt installé. V5-17 commence par là.

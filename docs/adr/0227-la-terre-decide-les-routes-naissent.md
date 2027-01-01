@@ -1,7 +1,7 @@
 # 0227 — La terre décide des tailles, les routes naissent de l'usage : ce que la simulation sait de la carte lui est résumé à la création du monde
 
 **Date :** 2026-12-31
-**Statut :** proposée (V5-16). Versant spatial de l'ADR 0214 (le présent sort de l'histoire) ; à lire avec l'ADR 0222 (cinq paliers, une règle) et l'ADR 0225 (un fait de la carte facultatif, dont l'absence garde l'ancien calcul). L'option attend le oui de l'auteur ; A est écrite ici comme défaut.
+**Statut :** acceptée le 1er janvier 2027 (l'auteur a retenu l'option B). Écrite par V5-16. Versant spatial de l'ADR 0214 (le présent sort de l'histoire) ; à lire avec l'ADR 0222 (cinq paliers, une règle) et l'ADR 0225 (un fait de la carte facultatif, dont l'absence garde l'ancien calcul).
 
 ## Contexte
 
@@ -13,8 +13,8 @@ Une contrainte pèse sur tout : la simulation ne lit pas la géométrie (470 ko)
 
 Détail et mesures sur Anteau : `specs/histoire-du-monde.md` §35.2.
 
-- **A. Les emplacements de la carte, notre mesure, nos routes.** Les villes de la carte générée deviennent des emplacements candidats ; notre capacité d'accueil dit leur taille ; aucune route à l'an zéro, des liens possibles entre pays voisins que l'usage trace. Retenue par défaut.
-- **B. Tout de notre main** : nos propres emplacements. Un ticket `L` de plus (noms, ports, régions du climat) et le banc à refaire, pour un gain faible : Azgaar place ses villes d'après la terre.
+- **A. Les emplacements de la carte, notre mesure, nos routes.** Les villes de la carte générée deviennent des emplacements candidats ; notre capacité d'accueil dit leur taille ; aucune route à l'an zéro, des liens possibles entre pays voisins que l'usage trace. Recommandée d'abord.
+- **B. Tout de notre main** : nos propres emplacements, tirés de la terre seule. Un ticket `L` de plus (noms, ports, régions du climat) et le banc à refaire. **Retenue par l'auteur** : rien de la société ne doit venir d'Azgaar.
 - **C. La mesure seule** : les liens restent ceux de la carte. Le plus sûr, mais une ville fondée hors carte reste au bout d'un seul sentier.
 
 ## Décision
@@ -28,10 +28,13 @@ Détail et mesures sur Anteau : `specs/histoire-du-monde.md` §35.2.
 7. **Une carte importée garde ses villes, leurs tailles et ses routes au présent** (choix H1). Importée après V5-17, elle lit la nouvelle fertilité, et gagne ses passages comme lieux.
 8. **Le garde-fou du monde raté** (ADR 0214) reçoit trois invariants de plus (§35.8) ; au troisième échec, le monde est livré avec les tailles et les routes de la carte, et le dit.
 
+9. **Les emplacements de villes sont les nôtres** (choix B) : tirés une fois de la terre par une règle sans hasard (attrait de la cellule, écart selon l'accueil), `specs/histoire-du-monde.md` §35.11. Une seule sorte d'emplacement. Le départ de l'histoire (peuples, États, fois de la carte générée) reste lu par cellule, tant que l'auteur n'a pas choisi de partir de rien (ADR 0214, option B).
+
 ## Conséquences
 
 - Les histoires des mondes générés changent : tailles des villes, réseau, commerce. Aucun monde existant ne change.
 - Le monde abstrait grossit d'une centaine de kilo-octets (plus de liens), une fois, à la création. V5-18 mesure et s'arrête au-delà de 150.
 - La géométrie d'un monde où les routes naissent ne garde plus les routes dessinées par Azgaar.
 - Le partage provisoire des ruraux de la contrée (V5-11) est remplacé par la même mesure.
+- Un ticket de plus, V5-68, entre V5-17 et V5-18 ; les bancs du présent libre se rejouent sur les cartes du générateur.
 - Écrire notre propre relief reste hors de portée de cette décision : la question se repose après V5-18.

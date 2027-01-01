@@ -2074,7 +2074,7 @@ La simulation ne lit pas la géométrie : elle reçoit le monde abstrait (`world
 | Ce qu'on gagne | chaque ville a sa taille pour une raison, chaque route aussi ; une ville fondée hors carte se relie à ses voisines | de même, et plus rien d'Azgaar dans la société | la taille seulement ; deux villes que la carte n'a pas reliées ne le seront jamais |
 | Risque | des mondes plus plats ou mal reliés : tenu par le §35.8 | le même, plus des débuts d'histoire jamais réglés | le plus faible |
 
-**Recommandée : A.** Azgaar place ses villes d'après la terre (un indice d'habitabilité et un écart entre elles), pas d'après une société : c'est de la géographie, qu'on lui a laissée. Ce qu'il décidait de la société (la taille, le rang, les routes) disparaît. B reste possible plus tard, comme le B du §34.3 : les deux se feraient ensemble.
+**L'auteur a retenu B le 1er janvier 2027** : rien de la société ne doit venir d'Azgaar, pas même l'endroit des villes. Tout ce que cette section dit de A vaut pour B, sauf l'origine des emplacements : ils se tirent par la règle du §35.11, et il n'y a plus deux sortes d'emplacements (villes de la carte, emplacements libres) mais une seule. A avait été recommandée parce qu'Azgaar place ses villes d'après la terre ; la mesure du §35.11 le confirme (neuf de ses villes sur dix sont à moins de 45 km d'un des nôtres), et dit aussi que B ne coûte rien à la cohérence du monde. Le « départ de rien » du §34.3 reste une question à part.
 
 Une **carte dessinée par l'auteur** (importée) garde ses villes, leurs tailles au présent et ses routes au présent, quelle que soit l'option (§35.9).
 
@@ -2129,7 +2129,7 @@ L'indice d'habitabilité d'Azgaar et cette mesure sont liés à 0,55 : ils disen
 - **Le terroir** : la somme, sur les cellules du pays, de `accueil × aire ÷ (1 + (effort ÷ 45)²)`, l'effort étant celui de la cellule à l'emplacement, en kilomètres d'effort. C'est la forme du partage des ruraux de la contrée. Sur Anteau, 68 % de l'accueil du monde tombe dans un terroir ; le reste est trop loin de tout.
 - **La capacité de la ville** : un sixième du terroir. Cinq personnes aux champs en nourrissent une en ville : c'est déjà la règle de la contrée (§12.3 de `specs/generation-du-monde.md`).
 - **La capitale vit aussi de ses villes.** Avec la terre seule, les villes se ressemblent trop (mesuré : la plus grande à 16 000, pour 56 000 aujourd'hui). Le plafond de la capitale d'un État gagne donc 6 % de la somme des plafonds de ses autres villes vivantes, sans dépasser quatre fois le sien. Un État de trente villes fait une capitale deux à trois fois plus grande que ses voisines ; elle retombe quand l'État se défait. Cette règle ne vaut que là où la terre décide (§35.9).
-- **Où une ville peut naître.** À un emplacement dont la capacité atteint 300 personnes. Les emplacements libres sont choisis par l'accueil de leur cellule (au moins un dixième de la meilleure terre), les meilleurs d'abord, à 40 km au moins de tout autre, un pour trois villes de la carte : la règle d'aujourd'hui, où notre mesure remplace la population rurale d'Azgaar.
+- **Où une ville peut naître.** À un emplacement dont la capacité atteint 300 personnes. Les emplacements sont les nôtres (§35.11, choix B de l'auteur).
 - **Le plan des fondations** (`planPopulation`) ne change pas : seule la capacité qu'il lit change de source. Le classement du §17.2 (« la terre explique le passé, la carte tient le présent ») ne tourne pas là où la terre décide : il n'y a plus de tailles de carte à distribuer.
 
 Mesuré sur Anteau, par emplacement : capacité de 57 à 15 900, médiane 4 600 (4 800 aujourd'hui), un emplacement sur dix sous 2 100, un sur dix au-dessus de 9 300.
@@ -2228,5 +2228,23 @@ Les cibles des §12.8, §13.9 et §34.5 tiennent toujours. S'y ajoutent, pour un
 ### 35.10 Ce qu'on n'a pas retenu, le code, les sources
 
 - **Pas retenu** : un terroir qui s'étend le long de l'eau (les grandes villes de fleuve), un partage des pays qui suit les villes vivantes, un bourg qui naît au pont, la fonte des neiges qui grossit les rivières, notre propre relief. Aucun n'est nécessaire aux critères de V5-17 et V5-18 ; la question du relief se repose après V5-18, comme prévu.
-- **Le code** : V5-17 puis V5-18, d'après les lignes directrices écrites dans ces tickets.
+- **Le code** : V5-17 (la mesure et les tailles), V5-68 (nos emplacements), puis V5-18 (les routes), d'après les lignes directrices écrites dans ces tickets.
 - **Les sources** : la méthode du croisement de champs vient de Dwarf Fortress (la méthode, pas le contenu) ; les allures, du SRD 5.2.1 (« Travel Terrain », CC-BY-4.0) ; le dénivelé, de la règle de Naismith. Toutes les constantes sont des choix maison.
+
+### 35.11 Nos emplacements (choix B, 1er janvier 2027)
+
+Dans un monde où la terre décide (`terreLibre`), les villes de la carte générée ne servent plus : ni leur place, ni leur nom, ni leur port. Les emplacements où une ville peut naître se tirent de la terre seule, une fois, à la création du monde.
+
+- **L'attrait d'une cellule** : `accueil × (1 + 0,25 si fleuve + 0,25 si confluent + 0,35 si havre, ou 0,10 pour une autre côte)`. Un confluent est une cellule où passent deux rivières ; un havre, une cellule de côte qui ne touche la mer que par un ou deux côtés (une baie, pas un cap).
+- **L'écart** autour d'un emplacement : `45 km × √(12,5 ÷ accueil)`, borné de 45 à 160 km. Une bonne terre porte des villes serrées, une steppe des villes lointaines.
+- **Le tirage** : les cellules de terre par attrait décroissant (à égalité, par numéro) ; on prend une cellule si aucun emplacement déjà pris n'est dans son écart. Pas de glacier, ni de cellule sous une personne par km². Aucun hasard : la même carte donne les mêmes emplacements.
+- **Ce que porte un emplacement** : sa cellule (son identifiant est `e-<cellule>`), son biome, son climat lu par `climatDe`, `river`, `land` (§35.5), et **un port** s'il est sur un havre.
+- **Son nom** : tiré à graine fixe (la graine du monde et la cellule) dans la langue du peuple de sa cellule (§16).
+- **Sa région du climat** : la case d'un quadrillage de 300 km où il tombe. Les provinces d'Azgaar, qui suivent ses États, ne servent plus.
+- **Les volcans** : chaque volcan de la carte touche les emplacements à la distance d'aujourd'hui.
+- **Le départ de l'histoire** reste celui du §34.3, option A : les premiers peuples, États et fois sont ceux que la carte générée plaçait, **lus par cellule**. Un emplacement reçoit le peuple, l'État et la foi de sa cellule ; la capitale d'un État est notre emplacement le plus proche de celle que la carte lui donnait. Partir de rien est une autre décision.
+- **Les ressources** d'un emplacement : ce que la carte dit de sa cellule et de ses voisines, sinon le tirage du §17.1, comme aujourd'hui.
+
+Mesuré sur Anteau, avec ces constantes : **877 emplacements** (908 aujourd'hui), dont 215 ports (138 chez Azgaar) et 304 sur un fleuve (185) ; 618 des 681 villes d'Azgaar sont à moins de 45 km d'un des nôtres ; 2 280 liens possibles, 5 voisins en médiane, 4 emplacements sans voisin et 31 avec un seul ; une capacité de 840 à 15 500 par emplacement, médiane 5 500, 5,0 millions au total ; 73 % de l'accueil du monde tombe dans un terroir. Avec un écart de base de 55 km : 625 emplacements, médiane 6 700.
+
+**Ce que cela déplace.** Les pages des villes et la géométrie dessinée lisent ces emplacements ; le banc du §34.5 et celui du §35.8 se rejouent sur les dix cartes du générateur (V5-68 le fait) ; les cartes générées avant gardent leurs villes. Une carte importée n'est pas concernée.
