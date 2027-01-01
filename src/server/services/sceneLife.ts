@@ -9,14 +9,16 @@ import { placeTypeOf, settlementOf, type PlaceFacts } from "@/src/core/worldgen/
 import { settlementForGame } from "@/src/core/worldgen/gameSeed";
 import type { OccupantPlaceType, WikiWorker } from "@/src/core/worldgen/occupants";
 import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
-import type { SceneLife } from "@/src/core/rules/sceneLife";
+import type { SceneState } from "@/src/core/rules/scene";
+import { poserLaVie, type SceneLife } from "@/src/core/rules/sceneLife";
 import { lireLaVille } from "@/src/server/services/villeConnue";
+import { readGameSeed } from "@/src/server/services/tableSettings";
 import { placeChain } from "@/src/server/services/sceneGeneration";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
-import { listWorksAtForPlace } from "@/src/server/repos/relations";
+import { listPartOfRelationsForWorld, listWorksAtForPlace } from "@/src/server/repos/relations";
 import { listActiveAgenda } from "@/src/server/repos/lifeAgenda";
-import type { LigneAgenda } from "@/src/core/worldgen/agenda";
+import { enHeures, type LigneAgenda } from "@/src/core/worldgen/agenda";
 import { repereDeLaVille } from "@/src/core/weather/sceneWeather";
 import type { RepereDeLAnnee } from "@/src/core/worldgen/passages";
 import { getCalendar } from "@/src/server/services/worlds";
@@ -110,4 +112,17 @@ export async function lireLaVieDuLieu(
   const bati = plan && chain.map((id) => plan.batiments.get(id)).find((b) => b !== undefined);
   const quartiers = plan ? { ici: bati ? plan.plan.wards[bati.ward]!.kind : null, ville: [...new Set(plan.plan.wards.map((w) => w.kind))] } : undefined;
   return { placeType, settlement, workers, agenda, regime, cityId, ...(annee ? { annee } : {}), ...(quartiers ? { quartiers } : {}) };
+}
+
+/**
+ * V5-65 — les rues d'une partie posée avant que la ville y réponde : elle y
+ * revient au premier tour, sans attendre un changement de lieu. Coût
+ * (docs/QUOTAS.md) : rien quand la scène la porte déjà, ni hors des rues, ni en
+ * route ; sinon, une seule fois, les lectures d'une arrivée.
+ */
+export async function avecSaVille(supabase: TypedClient, p: { scene: SceneState; worldId: string; campaignId: string }): Promise<SceneState> {
+  const { scene } = p;
+  if (scene.life || scene.voyage || scene.street?.townId !== scene.locationId) return scene;
+  const [edges, gameSeed] = await Promise.all([listPartOfRelationsForWorld(supabase, p.worldId), readGameSeed(supabase, p.campaignId)]);
+  return poserLaVie(scene, await lireLaVieDuLieu(supabase, { worldId: p.worldId, campaignId: p.campaignId, locationId: scene.locationId, edges, gameSeed, now: enHeures(scene.time) }));
 }

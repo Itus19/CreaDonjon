@@ -27,8 +27,8 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 - **Joué en base locale** dans une ville aux réglages vivants : un marchand dit son taux, les métiers se présentent, une chambre se loue, la tenue des gens et l'ordre de mobilisation se remarquent. Puis huit jours et 121 tours, deux fois la même graine : mêmes faits montrés.
 - **Coût mesuré** : une à cinq requêtes de plus par tour dans la rue, et 400 ko lus au lieu de 170, comme dans une taverne.
 - Une ville sans plan dessiné avait pour décor une pièce fermée ; c'est maintenant une place.
+- **Ensuite** : une partie déjà dans la rue y retrouve sa ville à son premier tour, sans changer de lieu ; et une ville sans plan dessiné garde son panneau d'annonces.
 
 **Limites**
 - Personne n'est tiré dans la rue : on n'y croise que qui la scène y met.
-- Une partie en cours dans la rue le reçoit à son prochain changement de lieu.
 - Un quartier qui a sa propre page, sans type, reste muet : sa page ne porte pas la ville.

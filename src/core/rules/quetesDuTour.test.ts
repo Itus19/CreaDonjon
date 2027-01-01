@@ -18,6 +18,7 @@ describe("les phrases", () => {
   it("un panneau se trouve là où passe du monde", () => {
     expect(aUnPanneau({ placeType: "inn", dansLaVille: false })).toBe(true);
     expect(aUnPanneau({ placeType: null, dansLaVille: true })).toBe(true);
+    expect(aUnPanneau({ placeType: "street", dansLaVille: false })).toBe(true);
     expect(aUnPanneau({ placeType: "hermitage", dansLaVille: false })).toBe(false);
     expect(aUnPanneau({ placeType: null, dansLaVille: false })).toBe(false);
   });
