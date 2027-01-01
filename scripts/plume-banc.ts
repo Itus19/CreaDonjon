@@ -16,7 +16,7 @@ import { REGISTRES_DU_RECIT } from "../src/core/campaigns/recit";
 import { jouerLEssai } from "../src/core/plume/partieDEssai";
 import { nuitDEssai } from "../src/core/plume/intimeDEssai";
 import { jouerLesCombats } from "../src/core/plume/combatDEssai";
-import { TOURNURES, TOURNURES_DU_COMBAT } from "../src/i18n/plume";
+import { TOURNURES, TOURNURES_DE_L_INTIME, TOURNURES_DU_COMBAT } from "../src/i18n/plume";
 
 /** V4-390 : le même combat aux trois crans, à lire côte à côte. */
 const CRANS_DE_VIOLENCE = [["modest", "sobre"], ["romantic", "romancé"], ["raw", "cru"]] as const;
@@ -60,6 +60,12 @@ function banc(combien: number) {
   console.log(`Le combat : ${COMBATS} combats de dix rounds à la suite, ${combats.phrases} phrases, ${combats.reditesProches} relues au mot près à moins de ${CIBLES.toursSansRedite} rounds`);
   console.log(`${maigres.length} situations sur ${auCombat.length} sous leur cible, la plus relue d'abord`);
   console.table(maigres.slice(0, combien).map((s) => ({ situation: s.cle, moules: s.moules, cible: s.cible, lectures: s.lectures })));
+
+  // V4-389 : l'intime a son compteur ; la partie d'essai ne le joue pas.
+  const intime = compterLesMoules(TOURNURES_DE_L_INTIME);
+  const aEcrire = lesPlusPauvres(intime, new Map());
+  console.log(`L'intime : ${aEcrire.length} situations sur ${intime.length} sous leur cible`);
+  if (aEcrire.length > 0) console.table(aEcrire.slice(0, combien).map((s) => ({ situation: s.cle, moules: s.moules, cible: s.cible })));
 }
 
 function page(chemin: string, g: number) {

@@ -70,7 +70,7 @@ describe("V4-225, V4-17 : les crans du récit", () => {
       expect(zRecitPatch.safeParse({ cran }).success).toBe(true);
       const regle = mergeRecit(DEFAULT_RECIT, { cran });
       expect(parseRecit(regle)).toEqual(regle);
-      expect(sansRecit(regle)).toBe(cran === "aucun");
+      expect(sansRecit(regle)).toBe(cran === "aucun" || cran === "reformule");
     }
     expect(zRecitPatch.safeParse({ cran: "autre" }).success).toBe(false);
   });

@@ -20,6 +20,8 @@ import { classerSort, zoneDuSort } from "@/lib/ui/initiative";
 import { spellSummary } from "@/src/core/rules/spellCast";
 import { ActionButton, ItemCard, withModifier } from "./InventoryPanel";
 import type { ReglePourFiche } from "@/components/rules/FicheCourte";
+import type { GrimoireAuJeu, SortEnPoints } from "@/lib/ui/grimoireAuJeu";
+import RituelALaTable from "./RituelALaTable";
 import NomDeRegle from "./NomDeRegle";
 import { refIdentity, type ResolvedChipView } from "./useReferenceChips";
 import { useRuleEntryBlocks, type RuleEntryBlockData } from "./useRuleEntryBlocks";
@@ -54,6 +56,13 @@ function resourceMax(tracker: { max: { formula: import("@/src/core/formula/ast")
     console.error("Formule de maximum de ressource illisible", erreur);
     return 0;
   }
+}
+
+/** Qui mène un rituel, et la relecture de sa fiche après. */
+interface RituelDeLaFiche {
+  entityId: string;
+  campaignId: string;
+  apres: () => void;
 }
 
 export interface PreparedSpellView {
@@ -103,6 +112,8 @@ function PreparedSpellCard({
   onCastAttack,
   rollModifiers,
   niveauDuPersonnage,
+  enPoints,
+  rituel,
 }: {
   worldSlug: string;
   spell: PreparedSpellView;
@@ -121,9 +132,17 @@ function PreparedSpellCard({
   rollModifiers: readonly Modifier[];
   /** V4-166 : le niveau du personnage, qui fait monter un sort mineur (axe `character_level`). */
   niveauDuPersonnage: number;
+  /** V5-42 : la magie du monde — son prix, son attaque et son DD ; `null` : le prix n'est pas encore lu. Absent : les emplacements. */
+  enPoints?: SortEnPoints | null | undefined;
+  /** V5-42 : à la table, le sort se lance aussi en rituel. */
+  rituel?: (RituelDeLaFiche & { reste: number }) | undefined;
 }) {
+  const tm = useTranslations("atelierMagie");
   const tv = useTranslations("valeursCalculees");
   const { ref, label, level } = spell;
+  const parPoints = enPoints !== undefined;
+  const bonusDAttaque = enPoints?.attaque ?? spellAttackBonus;
+  const dd = enPoints?.dd ?? spellSaveDc;
   const isCantrip = level === 0;
   const validSlotLevels = isCantrip
     ? []
@@ -132,7 +151,7 @@ function PreparedSpellCard({
         .filter((slotLevel) => slotLevel >= level)
         .sort((a, b) => a - b);
   const [selectedLevel, setSelectedLevel] = useState(isCantrip ? 0 : (validSlotLevels[0] ?? level));
-  const castLevel = isCantrip ? 0 : selectedLevel;
+  const castLevel = isCantrip ? 0 : parPoints ? level : selectedLevel;
 
   const effectsData = findBlock<EffectsBlockData>(blocks, "effects");
   const scalingData = findBlock<ScalingBlockData>(blocks, "scaling");
@@ -154,8 +173,8 @@ function PreparedSpellCard({
   const typeDegats = resume.damageType;
   const bonusDegats = rollBonus(sheetRolls, { roll: "damage", kind: "spell", ...(typeDegats ? { damageType: typeDegats } : {}) });
   const critique = plageCritique(bonusAttaque.critRange);
-  const attackResolved = withModifier("1d20", spellAttackBonus + bonusAttaque.value);
-  const attackDetail = `1d20+${spellAbilityLabel}+maîtrise${critique ? ` · ${tv("critique", { plage: critique })}` : ""}`;
+  const attackResolved = withModifier("1d20", bonusDAttaque + bonusAttaque.value);
+  const attackDetail = `${parPoints ? tm("selonCompetences") : `1d20+${spellAbilityLabel}+maîtrise`}${critique ? ` · ${tv("critique", { plage: critique })}` : ""}`;
   const preview = descriptionPreview(blocks);
   /** V4-164 : la fiche courte du sort, lue à l'ouverture dans la fiche de règle de la table. */
   const regleSort: ReglePourFiche | undefined = ref.kind === "rule" ? { worldSlug, nom: label, cle: ref.key } : undefined;
@@ -172,7 +191,7 @@ function PreparedSpellCard({
     genre: classe.genre,
     ...(classe.geste ? { geste: classe.geste } : {}),
     ...(classe.delaiMinutes !== undefined ? { delaiMinutes: classe.delaiMinutes } : {}),
-    modificateurAttaque: spellAttackBonus,
+    modificateurAttaque: bonusDAttaque,
     ecole: findBlock<{ school?: string }>(blocks, "spell_casting")?.school ?? null,
     listes: findBlock<{ classes?: string[] }>(blocks, "spell_casting")?.classes ?? [],
     parAction: (findBlock<{ casting_time?: { unit?: string } }>(blocks, "spell_casting")?.casting_time?.unit ?? "action") === "action",
@@ -196,11 +215,12 @@ function PreparedSpellCard({
         )}
         <div className="flex flex-wrap gap-1">
           <span className="w-fit rounded-full border border-edge px-1.5 py-0 text-[10px] text-ink-muted">
-            {isCantrip ? "Sort mineur" : `Niv. ${level}`}
+            {parPoints ? (enPoints ? tm("points", { n: enPoints.points }) : "…") : isCantrip ? "Sort mineur" : `Niv. ${level}`}
           </span>
+          {enPoints?.force !== undefined && <span className="w-fit rounded-full border border-accent/60 px-1.5 py-0 text-[10px] text-accent">{tm("aForcer", { dd: enPoints.force })}</span>}
           {hasSave && resume.save && (
             <span className="w-fit rounded-full border border-edge px-1.5 py-0 text-[10px] text-ink-muted">
-              DD {spellSaveDc} ({resume.save.ability.toUpperCase()})
+              DD {dd} ({resume.save.ability.toUpperCase()})
             </span>
           )}
         </div>
@@ -213,16 +233,16 @@ function PreparedSpellCard({
             complement={complementDes(bonusAttaque.dice)}
             titre={sourcesDesTexte(bonusAttaque.dice) || undefined}
             detailFormula={attackDetail}
-            busy={busy}
+            busy={busy || enPoints === null || enPoints?.bloque !== undefined}
             primary
             onClick={() => ref.kind === "rule" && onCastAttack(ref.key, sortFiche(ref.key))}
             regle={regleSort}
           />
         )}
-        {!isCantrip && validSlotLevels.length === 0 && <span className="text-xs text-ink-muted">Aucun emplacement de ce niveau.</span>}
-        {(isCantrip || validSlotLevels.length > 0) && (
+        {!parPoints && !isCantrip && validSlotLevels.length === 0 && <span className="text-xs text-ink-muted">Aucun emplacement de ce niveau.</span>}
+        {(parPoints || isCantrip || validSlotLevels.length > 0) && (
           <div className="flex flex-col gap-1">
-            {!isCantrip && (
+            {!parPoints && !isCantrip && (
               <Dropdown
                 value={String(selectedLevel)}
                 options={validSlotLevels.map((l) => ({ value: String(l), label: `Niv. ${l}` }))}
@@ -233,17 +253,19 @@ function PreparedSpellCard({
             )}
             <ActionButton
               label={resolvedDamage ? "Dégâts" : "Lancer"}
-              resolvedFormula={resolvedDamage ? withModifier(resolvedDamage, bonusDegats.value) : isCantrip ? "Sort mineur" : `${available}/${spellSlots[String(castLevel)] ?? 0}`}
+              resolvedFormula={resolvedDamage ? withModifier(resolvedDamage, bonusDegats.value) : parPoints ? (enPoints ? tm("points", { n: enPoints.points }) : "…") : isCantrip ? "Sort mineur" : `${available}/${spellSlots[String(castLevel)] ?? 0}`}
               complement={resolvedDamage ? complementDes(bonusDegats.dice) : undefined}
               titre={resolvedDamage ? sourcesDesTexte(bonusDegats.dice) || undefined : undefined}
-              detailFormula={resolvedDamage ? "au niveau choisi" : isCantrip ? "sans emplacement" : "emplacements"}
-              busy={busy || (!isCantrip && available === 0)}
+              detailFormula={parPoints ? tm("payeEnPoints") : resolvedDamage ? "au niveau choisi" : isCantrip ? "sans emplacement" : "emplacements"}
+              busy={busy || (parPoints ? !enPoints || enPoints.bloque !== undefined : !isCantrip && available === 0)}
               onClick={() => ref.kind === "rule" && onCast(ref.key, castLevel, sortFiche(ref.key))}
               regle={regleSort}
             />
           </div>
         )}
       </div>
+      {enPoints?.bloque && <p className="text-xs text-danger">{tm(enPoints.bloque === "sans_points" ? "plusDePoints" : "horsDAtteinte")}</p>}
+      {rituel && enPoints && ref.kind === "rule" && <RituelALaTable entityId={rituel.entityId} campaignId={rituel.campaignId} sort={{ key: ref.key, niveau: level, prix: enPoints }} reste={rituel.reste} apres={rituel.apres} />}
       {preview && <p className="text-xs leading-relaxed text-ink-muted">{preview}</p>}
     </div>
   );
@@ -299,6 +321,9 @@ export default function ActionsTab({
   emplacementsDesactives,
   activations,
   inventaire = [],
+  grimoire,
+  sortsAccordes = [],
+  rituel,
 }: {
   worldSlug: string;
   busy: boolean;
@@ -359,7 +384,16 @@ export default function ActionsTab({
   emplacementsDesactives: boolean;
   /** V3.1-131 : ressources calculées, capacités jouables et effets du personnage. `null` tant que la fiche calculée n'est pas arrivée. */
   activations?: ActivationsPanelProps | null;
+  /** V5-42 : la magie vient du monde, les sorts se paient en points ; `null` tant que les prix ne sont pas lus. Absent : la magie des règles. */
+  grimoire?: GrimoireAuJeu | null;
+  /** Les sorts qu'une aptitude accorde (`sheet.grantedSpells`) : ils ne se paient pas en points. */
+  sortsAccordes?: readonly string[];
+  /** V5-42 : présent sur la fiche de la table ; en solo, un rituel se dit dans la phrase. */
+  rituel?: RituelDeLaFiche | undefined;
 }) {
+  const tMagie = useTranslations("atelierMagie");
+  const accordes = new Set(sortsAccordes);
+  const prixDe = (cle: string): SortEnPoints | null | undefined => (grimoire === undefined || accordes.has(cle) ? undefined : (grimoire?.sorts[cle] ?? null));
   const tPacte = useTranslations("fiche.activation.pacte");
   const tMoine = useTranslations("initiative");
   const tAptitude = useTranslations("fiche.armeDAptitude");
@@ -530,13 +564,16 @@ export default function ActionsTab({
 
       {(spellcasting || preparedSpells.length > 0) && (
         <div className="flex flex-col gap-3">
-          <span className="text-[10px] font-bold uppercase tracking-widest text-ink-muted">Sorts préparés</span>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-ink-muted">{grimoire !== undefined ? tMagie("sortsConnus") : "Sorts préparés"}</span>
+            {grimoire && <span className="text-xs text-ink-muted">{grimoire.reserve ? tMagie("reserve", { reste: grimoire.reserve.reste, max: grimoire.reserve.max }) : tMagie("sansReserve")}</span>}
+          </div>
           {preparedSpells.length === 0 && (
-            <p className="text-sm text-ink-muted">Aucun sort préparé — sélectionnez-les dans l&apos;onglet Magie.</p>
+            <p className="text-sm text-ink-muted">{grimoire !== undefined ? tMagie("grimoireVide") : "Aucun sort préparé — sélectionnez-les dans l'onglet Magie."}</p>
           )}
           {cantripSpells.length > 0 && (
             <div className="flex flex-col gap-1.5">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">Sorts mineurs — sans emplacement</span>
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">{grimoire !== undefined ? tMagie("petitsSorts") : "Sorts mineurs — sans emplacement"}</span>
               {cantripSpells.map((spell) => (
                 <PreparedSpellCard
                   key={refIdentity(spell.ref)}
@@ -549,6 +586,8 @@ export default function ActionsTab({
                   spellMod={spellMod}
                   spellSaveDc={spellSaveDc}
                   spellAbilityLabel={spellAbilityLabel}
+                  enPoints={spell.ref.kind === "rule" ? prixDe(spell.ref.key) : undefined}
+                  rituel={rituel && grimoire ? { ...rituel, reste: grimoire.reserve?.reste ?? 0 } : undefined}
                   busy={busy}
                   onCast={onCast}
                   onCastAttack={onCastAttack}
@@ -560,7 +599,7 @@ export default function ActionsTab({
           )}
           {leveledSpells.length > 0 && (
             <div className="flex flex-col gap-1.5">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">Sorts avec emplacement</span>
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">{grimoire !== undefined ? tMagie("grandsSorts") : "Sorts avec emplacement"}</span>
               {leveledSpells.map((spell) => (
                 <PreparedSpellCard
                   key={refIdentity(spell.ref)}
@@ -573,6 +612,8 @@ export default function ActionsTab({
                   spellMod={spellMod}
                   spellSaveDc={spellSaveDc}
                   spellAbilityLabel={spellAbilityLabel}
+                  enPoints={spell.ref.kind === "rule" ? prixDe(spell.ref.key) : undefined}
+                  rituel={rituel && grimoire ? { ...rituel, reste: grimoire.reserve?.reste ?? 0 } : undefined}
                   busy={busy}
                   onCast={onCast}
                   onCastAttack={onCastAttack}

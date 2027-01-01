@@ -1,3 +1,4 @@
+import { compterLesMoules } from "./banc";
 import { describe, expect, it } from "vitest";
 import { cranDeLIntime, joueLesEtapes, MATURE_TONES, parseRecit, RECIT_PERSONNES, REGISTRES_DU_RECIT, type MatureTone } from "../campaigns/recit";
 import { AVANCES, ETAPES_DE_LA_NUIT, estUneEtape, GESTES_DE_LA_COUR, type Avance, type MotifDeLAvance } from "../psyche/avances";
@@ -27,6 +28,10 @@ describe("les tournures de l'intime (V4-388)", () => {
   it("passent le vérificateur, sans chiffre, sans genre ni anatomie supposés", () => {
     expect(verifierLesTournures(TOURNURES_DE_L_INTIME, SYMBOLES_DE_L_INTIME)).toEqual([]);
     for (const t of TOURNURES_DE_L_INTIME.flatMap((l) => l.textes)) expect(t).not.toMatch(/\d|\bsexe\b|\bseins?\b|\bcet? homme\b|\bcette femme\b/);
+  });
+
+  it("aucune situation n'a moins de douze phrases (V4-389)", () => {
+    expect(compterLesMoules(TOURNURES_DE_L_INTIME).filter((s) => s.moules < s.cible).map((s) => s.cle)).toEqual([]);
   });
 
   it("chaque geste, chaque issue, chaque ton a sa phrase, aux trois personnes", () => {

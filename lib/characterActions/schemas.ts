@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { zComposition } from "@/src/core/rules/composer";
+import { HEURES_DE_RITUEL_AU_PLUS } from "@/src/core/rules/lieuxDeMagie";
 import { PREFERENCES_D_ORDRE } from "@/src/core/rules/effetsSimultanes";
 import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
 import { zSpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasting";
@@ -115,6 +116,8 @@ export const castSpellSchema = z.object({
   critical: z.boolean().default(false),
   // V4-197 (Sorts psychiques) : tous les dégâts du sort dans ce type ; le service vérifie qu'une aptitude le permet.
   convertTo: z.string().regex(/^[a-z]{1,20}$/).optional(),
+  /** V5-42 : en rituel (magie du monde) : des heures, et qui prête ses points. */
+  ritual: z.object({ hours: z.number().int().min(1).max(HEURES_DE_RITUEL_AU_PLUS), helpers: z.array(z.string().uuid()).max(12) }).strict().optional(),
 });
 
 export const spellAttackSchema = z.object({

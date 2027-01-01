@@ -67,6 +67,7 @@ const LIBELLE_ETAT_IA = {
   repond: "iaRepond",
   aucun_fournisseur: "iaAucunFournisseur",
   sans_recit: "iaSansRecit",
+  reformule: "iaReformule",
   quota: "iaQuota",
   limite: "iaLimite",
   limite_app: "iaLimiteApp",
@@ -90,6 +91,7 @@ const COULEUR_ETAT_IA = {
   limite_app: "bg-accent",
   aucun_fournisseur: "bg-danger",
   sans_recit: "bg-ink-muted",
+  reformule: "bg-ink-muted",
   cle_refusee: "bg-danger",
   delai: "bg-danger",
   refusee: "bg-danger",
@@ -208,7 +210,7 @@ export default function SoloScreen({
   const [tourEnCours, setTourEnCours] = useState(false);
   const [narrationEtat, setNarrationEtat] = useState<"inconnu" | "repond" | RaisonSansNarration>("inconnu");
   // V4-225 : tant qu'aucun tour n'a répondu, le cran lu avec la page ; ensuite, ce que dit le dernier tour.
-  const sansRecit = narrationEtat === "sans_recit" || (narrationEtat === "inconnu" && sansRecitInitial);
+  const sansRecit = narrationEtat === "sans_recit" || narrationEtat === "reformule" || (narrationEtat === "inconnu" && sansRecitInitial);
   /** La phrase du fournisseur quand il a refusé le dernier tour : de quoi corriger sans ouvrir les journaux du serveur. */
   const [narrationDetail, setNarrationDetail] = useState<string | undefined>(undefined);
   // ADR 0108 : les modèles déclarés au compte, pour en changer à côté du voyant. Lus une fois.
@@ -626,7 +628,7 @@ export default function SoloScreen({
               if (scene) apresChangementDeScene(scene);
             }}
             redemanderRecit={redemanderRecit}
-            tourMuet={!tourEnCours && narrationEtat !== "inconnu" && narrationEtat !== "repond" && narrationEtat !== "sans_recit" && narrationEtat !== "aucun_fournisseur"}
+            tourMuet={!tourEnCours && narrationEtat !== "inconnu" && narrationEtat !== "repond" && !sansRecit && narrationEtat !== "aucun_fournisseur"}
             sansRecit={sansRecit}
             recitAttendu={tourEnCours && !sansRecit}
           />

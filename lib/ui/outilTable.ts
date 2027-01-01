@@ -13,7 +13,7 @@ import { applyCurrencyDelta, CURRENCY_ORDER, type CoinType, type Currency } from
 import { etatMourant, type EtatMourant } from "./etatMourant";
 
 /** Ce que `GET /api/entities/[id]/sheet` renvoie : de quoi relire un PJ après un geste, jamais toute la table. */
-export type EtatPj = Pick<TablePc, "sheet" | "hitDiceTotals" | "runtimeState">;
+export type EtatPj = Pick<TablePc, "sheet" | "hitDiceTotals" | "runtimeState" | "pratique">;
 
 // ---- « Ce qui se dépense » ----
 
@@ -91,6 +91,7 @@ export function fusionnerEtat(pc: TablePc, etat: EtatPj, currency?: Currency): T
     sheet: etat.sheet,
     hitDiceTotals: etat.hitDiceTotals,
     runtimeState: etat.runtimeState,
+    ...(etat.pratique ? { pratique: etat.pratique } : {}),
     resources: pc.resources.map((r) => ({ ...r, used: used[r.id] ?? 0 })),
     currency: currency ?? pc.currency,
   };

@@ -102,7 +102,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `rail` | Rail du joueur | components/shell/PlayerShell.tsx · Rail.tsx | 20 |
 | `palette` | Palette de commandes et radio | CommandPalette.tsx · RadioWidget.tsx | 4 |
 
-## OutilsMJ.dc.html (427 Ko, 33 sections)
+## OutilsMJ.dc.html (433 Ko, 34 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -114,6 +114,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `ecran-de-bataille` | Écran de bataille (V4-158) | combat/EcranDeBataille.tsx · combat/OrdreDuTourCompact.tsx · combat/ZoneAOnglets.tsx · shared/PoigneeVerticale.tsx · shared/Tabs.tsx · initiative/AnneauPv.tsx | 14 |
 | `selecteur-allure` | Allure du jeton (V4-182) | combat/SelecteurDAllure.tsx · lib/ui/allureDuTour.ts · combat/VoletDeCombat.tsx | 8 |
 | `table` | Outil Table | OutilTable.tsx · FeuilleToutelaTable.tsx · RangeeChiffree.tsx | 12 |
+| `heures-de-pratique` | Heures de pratique et rituel | HeuresDeLaTable.tsx · RituelALaTable.tsx | 7 |
 | `afflictions` | Afflictions | afflictions/ExposerAUneAffliction.tsx · afflictions/PanneauDesAfflictions.tsx · combat/VoletDeLaSelection.tsx · V4-94 | 5 |
 | `milieu` | Milieu | milieu/PanneauDuMilieu.tsx · V4-92 | 4 |
 | `table-aleatoire` | Table aléatoire | RandomTableBlockEditor.tsx · shared/DeAnime.tsx · lib/ui/tirageTable.ts · lib/ui/animationDe.ts | 8 |
@@ -140,7 +141,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `calendrier-reel` | Calendrier réel | components/shell/scheduling/ | 8 |
 | `journal` | Journal historique | components/shell/GmJournalPanel.tsx · components/shell/journal/ · DeletedEntitiesPanel.tsx | 7 |
 
-## Solo.dc.html (298 Ko, 28 sections)
+## Solo.dc.html (299 Ko, 28 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -166,7 +167,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `ligne-du-tour` | Ligne du tour et onglet « Changements » | components/solo/Fil.tsx (TurnSummaryRow) · AnnulerTour.tsx · OngletChangements.tsx · V3.2-27, ADR 0114 | 4 |
 | `tableau-du-pouvoir` | Peser les décisions : le tableau d'un pouvoir | components/solo/TableauDuPouvoir.tsx · VoletCharges.tsx · PouvoirMj.tsx · V4-300 (esquisse B) | 37 |
 | `carte-quete` | Carte d'une quête proposée | components/solo/CarteQuete.tsx · Fil.tsx · V3.2-94, ADR 0128 | 3 |
-| `sans-recit` | Le cran du récit, et jouer sans récit | components/solo/LieuSansRecit.tsx · Fil.tsx · components/solo/reglages/CranDuRecit.tsx · ReglagesDeLaPlume.tsx · Choix.tsx · components/solo/CausesDuDetail.tsx · V4-225 (esquisses A et A), V4-17 (esquisse A), V4-309, V4-316 (esquisse A) | 14 |
+| `sans-recit` | Le cran du récit, et jouer sans récit | components/solo/LieuSansRecit.tsx · Fil.tsx · components/solo/reglages/CranDuRecit.tsx · ReglagesDeLaPlume.tsx · Choix.tsx · components/solo/CausesDuDetail.tsx · V4-225 (esquisses A et A), V4-17 (esquisse A), V4-309, V4-316 (esquisse A) | 15 |
 | `sauvegarde-solo` | Onglet « Sauvegarde » d'une partie solo | components/solo/PanneauSauvegarde.tsx · components/shell/HomeScreen.tsx · V3.2-240, ADR 0140 | 6 |
 | `carte-du-monde` | Carte du monde | components/carte/CarteDuMonde.tsx · CarteDuMondeMj.tsx · components/solo/OngletCarte.tsx · components/carte/FilDesPaliers.tsx · components/carte/Contree.tsx · components/carte/PlanDeVille.tsx · components/carte/PiecesDuLieu.tsx · lib/carte/dessinCarte.ts · lib/carte/dessinContree.ts · V3.2-142, V3.2-132, V3.2-163, V5-12, V5-13, ADR 0133, ADR 0222 | 7 |
 | `plan-de-la-piece` | Plan de la pièce | components/plan/PlanDeLaPiece.tsx · components/solo/OngletPlan.tsx · lib/plan/dessinPlan.ts · V3.2-140, V5-12 (dernier cran de l'onglet Carte), ADR 0133 | 3 |

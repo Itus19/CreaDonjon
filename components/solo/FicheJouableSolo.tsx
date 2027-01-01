@@ -36,6 +36,7 @@ import ActionsTab, { type PreparedSpellView } from "@/components/blocks/ActionsT
 import { relireBlocIncantation } from "@/lib/ui/preparerSortsApi";
 import { MEMORIZE_REFRESH_KEY, PREPARED_SPELLS_REFRESH_KEY } from "@/src/core/rules/spellbook";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
+import { useGrimoire } from "@/components/blocks/useGrimoire";
 import MagieDuMonde from "@/components/blocks/MagieDuMonde";
 import MagicTab, { type KnownSpellView } from "@/components/blocks/MagicTab";
 import AtelierTab from "@/components/blocks/AtelierTab";
@@ -406,6 +407,8 @@ export default function FicheJouableSolo({
     equippedItems,
   } = useCharacterSheetContext(worldSlug, character, inventory, spellcasting, undefined, remote?.sheet.attunementSlots === null);
   const sheet = ficheDuJeu(calculee, remote?.sheet);
+  // V5-42 : ce que coûtent ses sorts quand la magie vient du monde, relu après chaque geste, tant qu'Actions est ouvert.
+  const grimoire = useGrimoire({ entityId, campaignId, actif: sheet.magieDuMonde === true && tab === "actions" && (spellcasting?.known.length ?? 0) > 0, relireQuand: remote });
   const pratique = remote?.pratique;
 
   // V4-166 : les jets ciblés de la table (appelés toujours, règle des hooks ; utilisés seulement avec `jetsALaTable`).
@@ -439,7 +442,7 @@ export default function FicheJouableSolo({
   }, [spellcasting, spellChips, spellLevels]);
 
   const preparedSpells: PreparedSpellView[] = sortedKnownSpells
-    .filter((s) => s.known.ref.kind === "rule" && (spellcasting?.prepared ?? []).includes(s.known.ref.key))
+    .filter((s) => s.known.ref.kind === "rule" && (sheet.magieDuMonde || (spellcasting?.prepared ?? []).includes(s.known.ref.key)))
     .map((s) => ({ ref: s.known.ref, label: s.label, level: s.level }));
 
   // V3.2-281 : jamais la fiche calculée sur des règles vides (0/0 PV, aucune arme) ; celle du serveur en attendant, sinon « Chargement… ».
@@ -862,6 +865,7 @@ export default function FicheJouableSolo({
         <TabPanel idPrefix="fiche-solo" value={tab} className="mt-2 min-h-0 flex-1 overflow-y-auto rounded-lg border border-edge bg-panel p-3">
           {tab === "actions" && (
             <ActionsTab
+              {...(sheet.magieDuMonde ? { grimoire, sortsAccordes: sheet.grantedSpells.map((g) => g.key) } : {})}
               worldSlug={worldSlug}
               busy={busy}
               advantage={advantage}
