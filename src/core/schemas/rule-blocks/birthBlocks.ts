@@ -46,6 +46,8 @@ export const zGiftBlockData = z
     channeling_points: z.number().int().min(-5).max(5).optional(),
     /** V5-37 : il laisse canaliser là où le monde réserve la magie à quelques personnes. */
     opens_channeling: z.literal(true).optional(),
+    /** V5-34 : ses fautes de foi comptent moitié (`forgiven`), ou aucun dieu ne lui prête rien (`forsaken`). */
+    faith: z.enum(["forgiven", "forsaken"]).optional(),
     /** Sa longévité, rapportée à celle de son espèce. */
     lifespan: z.number().positive().max(10).optional(),
     /** V5-28 : ce qu'il change à la vieillesse ; `rust` : une compétence laissée un an sans pratique perd un niveau. */

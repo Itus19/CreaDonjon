@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CLES_DE_POUVOIR, ETATS_MAGIQUES, VERBES } from "../../rules/pouvoirsMagiques";
 import { zEffect } from "../../rules/triggers";
+import { DOMAINES } from "../../worldgen/doctrineFaits";
 import { SPELL_DAMAGE_TYPES } from "./spellBlocks";
 
 /**
@@ -41,6 +42,8 @@ export const zMagieDeCompetence = z.discriminatedUnion("kind", [
     /** V5-39 : les sorts qui n'ont ni intention ni élément, et pourquoi : ils n'engagent que cette compétence. */
     apart: z.array(z.object({ spell: z.string().min(1).max(120), why: z.string().min(1).max(300) })).max(60).optional(),
   }),
+  /** V5-34 : les prières que prêtent les dieux, par domaine ; `common` : celles de toute foi qui prie un dieu. */
+  z.object({ kind: z.literal("faith"), common: z.array(z.string().min(1).max(120)).max(60), domains: z.partialRecord(z.enum(DOMAINES), z.array(z.string().min(1).max(120)).max(60)) }),
 ]);
 export type MagieDeCompetence = z.infer<typeof zMagieDeCompetence>;
 export type ElementMagique = Extract<MagieDeCompetence, { kind: "element" }>;

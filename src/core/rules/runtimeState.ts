@@ -46,6 +46,8 @@ export interface RuntimeStatePatch {
   table_choice?: RuntimeState["table_choice"];
   /** V5-20 — la pratique, remplacée entière : `pratique.ts` rend la suivante. */
   practice?: RuntimeState["practice"];
+  /** V5-34 — la foi et sa Faveur, remplacées entières : `foi.ts` rend la suivante. */
+  faith?: RuntimeState["faith"];
 }
 
 export function mergeRuntimeState(current: RuntimeState, patch: RuntimeStatePatch): RuntimeState {
@@ -70,5 +72,6 @@ export function mergeRuntimeState(current: RuntimeState, patch: RuntimeStatePatc
     ...(patch.morts_animes !== undefined ? { morts_animes: patch.morts_animes } : current.morts_animes !== undefined ? { morts_animes: current.morts_animes } : {}),
     ...(patch.table_choice !== undefined ? { table_choice: patch.table_choice } : current.table_choice !== undefined ? { table_choice: current.table_choice } : {}),
     ...((patch.practice ?? current.practice) ? { practice: patch.practice ?? current.practice } : {}),
+    ...((patch.faith ?? current.faith) ? { faith: patch.faith ?? current.faith } : {}),
   };
 }
