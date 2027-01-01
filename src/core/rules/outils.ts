@@ -37,8 +37,30 @@ export function testAvecOutil(p: { bonusDeBase: number; bonusDeMaitrise: number;
   return { bonus: p.bonusDeBase + p.bonusDeMaitrise, avantage: p.competenceMaitrisee, sources: [...sources, { label: "Maîtrise de l'outil", value: p.bonusDeMaitrise }] };
 }
 
+/** Ce qu'un test avec un outil lit de la fiche. `niveauxDOutil` : sans classe (V5-50). */
+export interface FicheQuiOutille {
+  abilities: Readonly<Record<Ability, { mod: number }>>;
+  toolProficiencies: readonly string[];
+  proficiencyBonus: number;
+  niveauxDOutil?: Readonly<Record<string, number>>;
+}
+
+/**
+ * Le test avec cet outil, lu sur la fiche. Sans classe (V5-50), le niveau de la
+ * compétence qui apprend l'outil vaut à lui seul : ni caractéristique, ni bonus
+ * de maîtrise. L'appelant garde le meilleur de ce test et de la compétence seule.
+ */
+export function testAvecOutilDe(fiche: FicheQuiOutille & { skills: Readonly<Record<Skill, { proficiency: string }>> }, p: { outil: string; ability: Ability; skill: Skill | null }): ReturnType<typeof testAvecOutil> {
+  const formation = p.skill ? fiche.skills[p.skill].proficiency : "none";
+  const competenceMaitrisee = formation === "proficient" || formation === "expertise";
+  if (!fiche.niveauxDOutil) return testAvecOutil({ bonusDeBase: fiche.abilities[p.ability].mod, bonusDeMaitrise: fiche.proficiencyBonus, outilMaitrise: fiche.toolProficiencies.includes(p.outil), competenceMaitrisee });
+  const niveau = fiche.niveauxDOutil[p.outil] ?? 0;
+  return { bonus: niveau, avantage: niveau > 0 && competenceMaitrisee, sources: [{ label: "Pratique de l'outil", value: niveau }] };
+}
+
 /** Ce qu'un personnage ajoute à un test avec cet outil : sa caractéristique, et sa maîtrise s'il l'a (V4-408). */
-export function niveauDeMetier(fiche: { abilities: Readonly<Record<Ability, { mod: number }>>; toolProficiencies: readonly string[]; proficiencyBonus: number }, outil: string): number {
+export function niveauDeMetier(fiche: FicheQuiOutille, outil: string): number {
+  if (fiche.niveauxDOutil) return fiche.niveauxDOutil[outil] ?? 0;
   const carac = outilSrd(outil)?.caracteristique;
   return (carac ? fiche.abilities[carac].mod : 0) + (fiche.toolProficiencies.includes(outil) ? fiche.proficiencyBonus : 0);
 }

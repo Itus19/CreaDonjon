@@ -3,7 +3,7 @@ import type { MetierDeCommerce } from "../../src/core/fonctions/fonction";
 import { NOM_DU_METIER } from "../../src/i18n/commerceFr";
 import type { OccupantPlaceType } from "../../src/core/worldgen/occupants";
 import type { Ecran, Partie, TourJoue } from "./ecran";
-import { jouer } from "./ecran";
+import { chercherUnSort, jouer, relire } from "./ecran";
 import { lireLaVilleDuBanc, villesVoisines, type Ville } from "./villes";
 
 /**
@@ -25,6 +25,8 @@ export interface Joueur {
   destination: string | null;
   /** V4-301 : le commerce qu'il ouvre le premier jour ; il ne quitte plus sa ville. */
   commerce?: MetierDeCommerce;
+  /** V5-50 : des règles à lui (`--regles`) ; qui canalise y cherche un sort chaque matin, jusqu'à en savoir un. */
+  chercheUnSort?: boolean;
 }
 
 const COMBAT_TOUS_LES = 7;
@@ -119,12 +121,28 @@ async function dormir(j: Joueur, depart: number): Promise<void> {
   for (let n = 0; n < 3 && j.ecran.scene.time.day === depart && !fini(j); n++) await dire(j, "j'attends huit heures");
 }
 
+/** V5-50 : dans des règles sans classes, un sort que la réserve paie, sans forcer d'abord. Avec des classes, aucun : ses faits ne changent pas. */
+const sortEnPoints = (j: Joueur) =>
+  (j.ecran.barre.spells ?? [])
+    .filter((s) => s.points && s.points.hors === undefined && s.points.cout <= s.points.reste)
+    .sort((a, b) => (a.points!.force ?? 0) - (b.points!.force ?? 0) || b.points!.cout - a.points!.cout || (a.key < b.key ? -1 : 1))[0];
+
+async function apprendreUnSort(j: Joueur): Promise<void> {
+  if (!j.chercheUnSort || fini(j) || sortEnPoints(j)) return;
+  const faits = await chercherUnSort(j.partie);
+  if (!faits) return;
+  j.ecran = await relire(j.partie);
+  j.noter({ phrase: "(atelier) je cherche un sort", faits, refus: "La recherche se fait à l'atelier, sans passer de tour.", conversation: null, requetes: [], ecran: [], ms: 0, apres: j.ecran });
+}
+
 async function seBattre(j: Joueur): Promise<void> {
   const cible = auHasard(j.rng, presents(j));
   if (!cible) return;
   for (let n = 0; n < TOURS_DE_COMBAT && !fini(j); n++) {
     const adversaire = j.ecran.barre.targetDetails.find((t) => t.source === "combat" && (t.hpCurrent ?? 1) > 0);
-    await dire(j, j.ecran.scene.inCombat && adversaire ? `j'attaque ${adversaire.label}` : `j'attaque ${cible.nom}`);
+    const sort = n % 2 === 1 ? sortEnPoints(j) : undefined;
+    const geste = sort ? `je lance ${sort.label} sur` : "j'attaque";
+    await dire(j, j.ecran.scene.inCombat && adversaire ? `${geste} ${adversaire.label}` : `${geste} ${cible.nom}`);
     // Le premier coup peut ne faire que nommer la personne visée ; le deuxième ouvre alors le combat.
     if (!j.ecran.scene.inCombat && n > 0) return;
   }
@@ -163,6 +181,7 @@ export async function jouerUneJournee(j: Joueur, jour: number): Promise<boolean>
   } else {
     const deja = new Set<string>();
     await dire(j, "je me lève et je descends dans la salle commune");
+    await apprendreUnSort(j);
     await parler(j, deja);
     if (await allerA(j, "market")) {
       await parler(j, deja);

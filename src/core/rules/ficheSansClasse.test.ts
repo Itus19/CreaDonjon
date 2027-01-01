@@ -3,6 +3,7 @@ import { parseFormula } from "../formula";
 import { modDeLutte } from "./moine";
 import { attaquesParActionAvec } from "./pacteDeLaLame";
 import { botteParLaPratique, lecteurDeCompetences, nombresDUnSort, nombresDuCoup, plancherDuD20DuTest, proprieteDeCompetence, techniquesAtteintes, type CatalogueDeCompetences } from "./competences";
+import { niveauDeMetier, testAvecOutilDe } from "./outils";
 import { heuresPour } from "./pratique";
 import { characterSheet, rollBonus, type CharacterBuild, type EquippedItem, type Modifier, type ResolvedFeature, type ResolvedRuleset } from "./sheet";
 import { techniqueEnAptitudes } from "./techniques";
@@ -20,6 +21,8 @@ const JEU: CatalogueDeCompetences = [
   { key: "t-mur", name: "Mur", family: "armes", roles: ["shield"] },
   { key: "t-fer", name: "Fer", family: "corps-de-fer", roles: ["armor"] },
   { key: "t-poing", name: "Poings", family: "mains", roles: ["unarmed"] },
+  { key: "t-enclume", name: "Enclume", family: "metiers", tools: ["smiths-tools", "tinkers-tools"] },
+  { key: "t-ficelle", name: "Ficelle", family: "metiers", tools: ["weavers-tools"] },
 ];
 const heures = (niveaux: Record<string, number>) => Object.fromEntries(Object.entries(niveaux).map(([k, n]) => [k, heuresPour(n)]));
 const SANS: ResolvedRuleset = { classes: {}, features: {}, competences: JEU };
@@ -42,6 +45,26 @@ describe("la fiche sans classe (specs/regles-sans-classes.md §2 et §6)", () =>
     expect(f.savingThrows.con.sources[0]).toMatchObject({ value: 9 });
     expect(f.initiative.mod).toBe(4);
     expect(f.proficiencyBonus).toBe(0);
+  });
+  it("V5-50 : un outil se maîtrise par la compétence qui l'apprend, et son niveau fait seul le test", () => {
+    const f = fiche({ "t-enclume": 5, "t-vif": 9, "t-nage": 3 });
+    expect(f.toolProficiencies).toEqual(["smiths-tools", "tinkers-tools"]);
+    expect(niveauDeMetier(f, "smiths-tools")).toBe(5);
+    expect(niveauDeMetier(f, "weavers-tools")).toBe(0);
+    expect(testAvecOutilDe(f, { outil: "tinkers-tools", ability: "dex", skill: null })).toMatchObject({ bonus: 5, avantage: false });
+    expect(testAvecOutilDe(f, { outil: "smiths-tools", ability: "str", skill: "athletics" })).toMatchObject({ bonus: 5, avantage: true });
+    expect(testAvecOutilDe(f, { outil: "weavers-tools", ability: "dex", skill: "athletics" })).toMatchObject({ bonus: 0, avantage: false });
+  });
+  it("V5-50 : un trait d'espèce compte ses usages et ses dés au niveau auquel la personne se compare", () => {
+    const souffle: ResolvedFeature = { key: "souffle", source: "species:t", resources: [{ key: "souffle", label: "Souffle", max: parseFormula("{proficiency}"), recharge: "long_rest" }], modifiers: [{ target: "hp.max", op: "add", value: parseFormula("{level}"), layer: 2, source: "species:t", label: "Trait" }] } as unknown as ResolvedFeature;
+    const f = fiche({ "t-hache": 12, "t-corps": 10 }, [], { ...SANS, features: { souffle } }, ["souffle"]);
+    expect(f.reperes).toEqual({ level: 11, proficiency: 4 });
+    expect(f.resources.find((r) => r.key === "souffle")?.max).toBe(4);
+  });
+  it("V5-50 : au niveau 3 vraiment pratiqué, on compte comme formé ; une voisine n'y suffit pas", () => {
+    expect(fiche({ "t-nage": 3 }).skills.athletics.proficiency).toBe("proficient");
+    expect(fiche({ "t-nage": 2 }).skills.athletics.proficiency).toBe("none");
+    expect(fiche({ "t-ombre": 9 }).skills.athletics.proficiency).toBe("none");
   });
   it("les points de vie : 10 + 6 × Vigueur, plus ce qu'un objet ajoute", () => {
     expect(fiche({}).hitPoints.max).toBe(10);

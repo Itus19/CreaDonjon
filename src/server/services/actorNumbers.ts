@@ -5,6 +5,7 @@ import { bonusDeMaitriseAuNiveau, niveauDeLaTechnique } from "@/src/core/rules/c
 import { ABILITIES } from "@/src/core/rules/abilities";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
+import { niveauDe } from "@/src/server/services/niveauDePersonnage";
 
 /**
  * V3.1-160 — les nombres que lisent les formules d'une règle jouée par un
@@ -12,16 +13,18 @@ import type { CharacterActionContext } from "@/src/server/services/characterActi
  * règle, V3.1-133), maîtrise, Vitesse (mètres), DD de sorts, modificateurs et sauvegardes.
  * Partagé par l'activation au clic et par les réactions.
  */
-export function actorNumbersFor(ctx: Pick<CharacterActionContext, "characterData" | "sheet">, ruleKey: string): Record<string, number> {
+export function actorNumbersFor(ctx: Pick<CharacterActionContext, "characterData" | "sheet"> & Partial<Pick<CharacterActionContext, "competences">>, ruleKey: string): Record<string, number> {
   const sheet = ctx.sheet;
   const classesDuPerso = ctx.characterData.classes.flatMap((c) => (c.class.kind === "rule" ? [{ key: c.class.key, level: c.level }] : []));
   const source = sheet.features.find((f) => f.key === ruleKey)?.source ?? "";
   // V5-22 : une technique lit le niveau de classe que lui donne le palier de sa compétence.
   const technique = niveauDeLaTechnique(source);
+  // V5-50 : ce qui ne vient pas d'une technique (un objet, un sort) lit le niveau auquel la personne se compare.
+  const niveau = niveauDe({ characterData: ctx.characterData, competences: ctx.competences });
   const numbers: Record<string, number> = {
-    level: technique ?? ctx.characterData.classes.reduce((s, c) => s + c.level, 0),
+    level: technique ?? (ctx.competences ? niveau : ctx.characterData.classes.reduce((s, c) => s + c.level, 0)),
     "class.level": grantingClassLevel(source, classesDuPerso),
-    proficiency: technique ? bonusDeMaitriseAuNiveau(technique) : sheet.proficiencyBonus,
+    proficiency: technique || ctx.competences ? bonusDeMaitriseAuNiveau(technique ?? niveau) : sheet.proficiencyBonus,
     // La Vitesse en mètres, celle du plan (Athlète accompli : la moitié après un critique).
     speed: feetToPlanMetres(sheet.speed.value),
     // V4-117 : le bonus d'attaque des sorts aussi (celui de l'effet `attack` d'un sort, et d'une créature convoquée).

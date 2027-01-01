@@ -82,7 +82,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-47](backlog-v5/04-les-regles-sans-classes/47-les-pnj-sans-classe.md) | ☑ | Opus | sans | Les PNJ dans les règles sans classes | V4-459 |
 | [V5-48](backlog-v5/04-les-regles-sans-classes/48-les-langues-en-competences.md) | ☑ | Opus | sans | Les langues comme compétences | V4-460 |
 | [V5-49](backlog-v5/04-les-regles-sans-classes/49-l-entretien-des-esquisses-de-fiches.md) | ☐ | Fable | sans | Montrer les fiches du ruleset à l'auteur, famille par famille | V4-461 |
-| [V5-50](backlog-v5/04-les-regles-sans-classes/50-le-solo-joue-les-regles-sans-classes.md) | ☐ | Opus | sans | Une partie solo entière avec les règles sans classes | V4-462 |
+| [V5-50](backlog-v5/04-les-regles-sans-classes/50-le-solo-joue-les-regles-sans-classes.md) | ☑ | Opus | sans | Une partie solo entière avec les règles sans classes | V4-462 |
 | [V5-51](backlog-v5/04-les-regles-sans-classes/51-prerequis-en-competences-et-harmonisation.md) | ☑ | Opus | sans | Les prérequis d'un objet passent aux compétences | V4-413 |
 | [V5-52](backlog-v5/04-les-regles-sans-classes/52-creer-un-personnage-sans-classe.md) | ☑ | Opus | sans | Créer un personnage quand les règles n'ont pas de classe | V4-424 |
 | [V5-53](backlog-v5/05-les-images-du-monde/53-etudier-un-generateur-d-images-leger.md) | ☑ | Fable | sans | Étudier un générateur d'images léger : ce que ça demande, ce que ça rend, trois propositions | V4-365 |

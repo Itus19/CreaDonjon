@@ -106,6 +106,7 @@ import { placeChain } from "@/src/server/services/sceneGeneration";
 import { readGameSeed, readTableSettings } from "@/src/server/services/tableSettings";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getCalendar } from "@/src/server/services/worlds";
+import { niveauxDes } from "@/src/server/services/niveauDePersonnage";
 
 export { weekOfDay };
 
@@ -397,7 +398,7 @@ export async function faireVivreLesIntrigues(
   // V3.2-114 : le chapitre dû au niveau du personnage s'ouvre ici, comme une intrigue née cette semaine.
   const chapitre =
     redThread && player && redThreadStatus(settings.solo_destiny) === "active"
-      ? await chapitreDu(supabase, { thread: redThread, playerEntityId: player, pool: vivier, intrigues: [...stored.map((s) => s.state), ...out.changed.map((c) => c.state)], week: toWeek, themesDurs: settings.recit.themes_durs })
+      ? await chapitreDu(supabase, { campaignId: params.campaignId, thread: redThread, playerEntityId: player, pool: vivier, intrigues: [...stored.map((s) => s.state), ...out.changed.map((c) => c.state)], week: toWeek, themesDurs: settings.recit.themes_durs })
       : null;
   if (chapitre) out.changed.push(chapitre);
 
@@ -783,18 +784,16 @@ async function personnageDeLaPartie(supabase: TypedClient, campaignId: string): 
  * cours, le niveau n'y est pas, ou aucun gabarit ne trouve preneur ici (il
  * attendra une autre semaine, ou une autre ville).
  *
- * Coût : le bloc `character` du personnage, seulement quand le fil a encore
+ * Coût : ce que coûte `niveauxDes`, seulement quand le fil a encore
  * des chapitres à ouvrir.
  */
 async function chapitreDu(
   supabase: TypedClient,
-  p: { thread: StoredRedThread; playerEntityId: string; pool: Parameters<typeof castChapter>[0]["pool"]; intrigues: readonly IntrigueState[]; week: number; themesDurs: boolean }
+  p: { campaignId: string; thread: StoredRedThread; playerEntityId: string; pool: Parameters<typeof castChapter>[0]["pool"]; intrigues: readonly IntrigueState[]; week: number; themesDurs: boolean }
 ): Promise<CityCatchUp["changed"][number] | null> {
   if ((p.thread.chaptersOpened ?? 0) >= p.thread.chapters.length) return null;
   if (p.intrigues.some((i) => i.status === "active" && i.redThreadChapter !== undefined)) return null;
-  const [bloc] = await listBlocksByTypeForEntities(supabase, [p.playerEntityId], "character");
-  const parsed = bloc ? zCharacterBlockData.safeParse(bloc.data) : null;
-  const level = Math.max(1, parsed?.success ? parsed.data.classes.reduce((sum, c) => sum + c.level, 0) : 1);
+  const level = Math.max(1, (await niveauxDes(supabase, { campaignId: p.campaignId, entityIds: [p.playerEntityId] })).get(p.playerEntityId) ?? 1);
   const chapter = nextChapter(p.thread, level);
   if (chapter === null) return null;
   const casting = castChapter({ thread: p.thread, chapter, templates: INTRIGUE_TEMPLATES, pool: p.pool, playerId: p.playerEntityId, themesDurs: p.themesDurs });

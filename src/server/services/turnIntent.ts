@@ -43,7 +43,6 @@ import type { Locale } from "@/src/i18n/request";
 import {
   ABILITY_LABELS,
   SKILL_ABILITIES,
-  usesProficiency,
   lightExtraAddsAbility,
   rollBonus,
   type Ability,
@@ -137,7 +136,7 @@ import { moineALaPose } from "@/src/server/services/moineSolo";
 import { armeSacreeALaPose } from "@/src/server/services/armeSacree";
 import { refusDeSeCacherSolo, seCacherEnCombatSolo } from "@/src/server/services/seCacherSolo";
 import { etudeALaPose, influenceALaPose } from "@/src/server/services/influenceSolo";
-import { testAvecOutil } from "@/src/core/rules/outils";
+import { testAvecOutilDe } from "@/src/core/rules/outils";
 import { outilSrd } from "@/src/core/rules/actionsSrd";
 import { DD_SE_CACHER } from "@/src/core/rules/cache";
 import { estSourd, perceptionConditions, testDemandeLOuie } from "@/src/core/rules/perception";
@@ -168,6 +167,7 @@ import { getRuntimeState } from "@/src/server/repos/runtimeState";
 import { jouerALInitiative } from "@/src/server/services/aLInitiative";
 import { castSoloSpell, loadSpellBook, spellIntentActions, type SpellErrorReason, type SpellRefusal } from "@/src/server/services/soloSpells";
 import { surPlace } from "@/src/server/services/lieuxDeMagie";
+import { niveauDe } from "@/src/server/services/niveauDePersonnage";
 import type { TargetId, IntentTargetDetail, IntentBarData, TurnRecord } from "@/lib/solo/types";
 
 type TypedClient = SupabaseClient<Database>;
@@ -1391,7 +1391,7 @@ export async function executeIntent(
       if ("error" in damageRoll) return { error: damageRoll.error };
       damage = damageRoll.damage ?? null;
       // V4-195 (Coup au but) : les dés radiants en plus, selon le niveau (doublés sur un critique), à part de ceux de l'arme.
-      const desRadiants = sortDArme ? desRadiantsDuCoupAuBut(ctx.characterData.classes.reduce((s, c) => s + c.level, 0)) * (attack.isCritical ? 2 : 1) : 0;
+      const desRadiants = sortDArme ? desRadiantsDuCoupAuBut(niveauDe(ctx)) * (attack.isCritical ? 2 : 1) : 0;
       if (desRadiants > 0 && target) {
         const radiants = rollDice(desRadiants, 6, serverRng);
         effetsDuSort.push({ action: "deal_damage", who: target.id, amount: radiants.total, damage_type: "radiant" });
@@ -1919,13 +1919,7 @@ export async function proposeIntentRequest(
   // V4-90 : un test qui se sert d'un outil du sac (outils de voleur pour une serrure) suit la règle des outils :
   // maîtrisé, la maîtrise s'ajoute (une fois) ; la compétence maîtrisée aussi, l'avantage.
   if (fin?.outil && choice.kind === "skill_check") {
-    const competence = ctx.sheet.skills[choice.actionId];
-    const outil = testAvecOutil({
-      bonusDeBase: ctx.sheet.abilities[SKILL_ABILITIES[choice.actionId]].mod,
-      bonusDeMaitrise: ctx.sheet.proficiencyBonus,
-      outilMaitrise: ctx.sheet.toolProficiencies.includes(fin.outil),
-      competenceMaitrisee: usesProficiency(competence),
-    });
+    const outil = testAvecOutilDe(ctx.sheet, { outil: fin.outil, ability: SKILL_ABILITIES[choice.actionId], skill: choice.actionId });
     const nom = outilSrd(fin.outil)?.nom ?? fin.outil;
     if (outil.bonus > basis.modifier) {
       basis.chips = [...basis.chips, { label: `Maîtrise : ${nom}`, value: outil.bonus - basis.modifier }];

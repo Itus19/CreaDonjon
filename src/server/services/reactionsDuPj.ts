@@ -7,6 +7,7 @@ import { turnUsageOf } from "@/src/core/rules/rollWindow";
 import { declencheurRepond, type EvenementVu } from "@/src/core/rules/reactionsAuxEvenements";
 import { slotLevelsAvailable, type SlotChoice } from "@/src/core/rules/spellCast";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
+import { lireEnPoints, pointsSansForcer } from "@/src/server/services/magieDuMonde";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { loadSpellActivations } from "@/src/server/services/spellActivations";
@@ -18,7 +19,7 @@ export interface ReactionOfferte {
   regle: string;
   label: string;
   activation: Activation;
-  /** Un sort : le plus bas emplacement libre de son niveau ou plus. */
+  /** Un sort : le plus bas emplacement libre de son niveau ou plus ; absent quand il se paie en points (V5-50). */
   emplacement?: SlotChoice;
 }
 
@@ -49,6 +50,11 @@ export async function reactionsDuPj(
     for (const [cle, bloc] of Object.entries(sorts)) {
       for (const a of bloc.activations) {
         if (!repond(a) || !a.cost.slot) continue;
+        const enPoints = await lireEnPoints(supabase, p.ctx, { campaignId: p.campaignId, cle });
+        if (enPoints) {
+          if (pointsSansForcer(enPoints.ctx, enPoints.prix, etat.resources)) out.push({ regle: cle, label: a.label.fr ?? a.id, activation: a });
+          continue;
+        }
         const [emplacement] = slotLevelsAvailable({
           spellLevel: a.cost.slot.level,
           slots: p.ctx.sheet.spellcasting?.slots ?? {},

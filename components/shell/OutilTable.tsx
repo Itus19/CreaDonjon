@@ -265,7 +265,7 @@ export default function OutilTable({
                 {enReserve.map((pc) => (
                   <li key={pc.entityId} className="flex items-center justify-between gap-3 rounded-md border border-dashed border-edge px-3 py-2">
                     <span className="min-w-0 truncate text-sm text-ink-soft">
-                      {pc.name} <span className="text-ink-muted">{t("niveau", { niveau: pc.level })}</span>
+                      {pc.name}{!pc.pratique && <span className="text-ink-muted"> {t("niveau", { niveau: pc.level })}</span>}
                       {pc.playerName && <span className="text-ink-muted"> · {pc.playerName}</span>}
                     </span>
                     <button type="button" onClick={() => void basculerReserve(pc)} className={PILULE}>
@@ -296,7 +296,7 @@ function EnTetePj({ pc }: { pc: TablePc }) {
     <header className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
       <div className="min-w-0">
         <h2 className="truncate text-sm font-semibold text-ink">
-          {pc.name} <span className="font-normal text-ink-muted">{t("niveau", { niveau: pc.level })}</span>
+          {pc.name}{!pc.pratique && <span className="font-normal text-ink-muted"> {t("niveau", { niveau: pc.level })}</span>}
         </h2>
         {pc.playerName && <p className="truncate text-xs text-ink-muted">{pc.playerName}</p>}
       </div>
