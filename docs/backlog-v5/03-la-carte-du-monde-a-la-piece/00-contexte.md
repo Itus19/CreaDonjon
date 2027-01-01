@@ -25,7 +25,7 @@ Demande de l'auteur (30 décembre 2026, fil « Auditer la génération de carte 
 - **Azgaar pour la terre seule** : il donne les terres, les eaux, le relief, le climat par cellule, les biomes et les emplacements habitables ; notre histoire décide des villes, des populations, des États, des frontières et des routes (avec V4-265 et V4-266). Une carte dessinée par l'auteur garde ses villes et ses États. Écrire notre propre relief n'est pas prévu : la question se repose après V5-18, si le relief d'Azgaar se révèle la limite.
 - **Cinq paliers** (Monde, Contrée, Ville, Lieu, Pièce) avec un sélecteur, pas un zoom continu (recommandation de l'audit, prise par défaut).
 - **La conception des paliers** (V5-10, 31 décembre) : ADR 0222 et `specs/generation-du-monde.md` §12. Esquisses A (fil d'Ariane) et R1 (outil « Carte » de la barre du plan) prises par défaut ; choix de l'auteur du 1er janvier 2027 pour les retouches : une ville retirée devient une ruine datée, une carte réimportée garde le monde et ses retouches.
-- **La terre et les routes** (V5-16, 31 décembre) : ADR 0227 et `specs/histoire-du-monde.md` §35. **L'auteur a retenu B le 1er janvier 2027** (tout de notre main : les emplacements de villes aussi sont tirés de la terre par nous, §35.11), d'où V5-68 entre V5-17 et V5-18.
+- **La terre et les routes** (V5-16, 31 décembre) : ADR 0227 et `specs/histoire-du-monde.md` §35. **L'auteur a retenu B le 1er janvier 2027** (tout de notre main : les emplacements de villes aussi sont tirés de la terre par nous, §35.11), d'où V5-68 entre V5-17 et V5-18. Le même jour, il a choisi de **partir de rien** : ni peuples, ni États, ni fois de la carte au début de l'histoire (ADR 0233, §36, V5-81).
 
 ## Ordre
 
@@ -34,7 +34,7 @@ Tout de suite   V5-8 (une table du climat)        V5-9 (climat et vent par cellu
                 V5-10 (concevoir paliers et retouches, esquisses)
 Ensuite         V5-11 (la contrée) ─▶ V5-12 (l'écran des paliers)
                 V5-13 (le plan de ville)   V5-14 (les retouches du MJ)   V5-15 (la météo qui se déplace)
-Après le banc   V5-16 (concevoir, avec V4-265) ─▶ V5-17 (capacité d'accueil) ─▶ V5-68 (nos emplacements) ─▶ V5-18 (les routes naissent)
+Après le banc   V5-16 (concevoir, avec V4-265) ─▶ V5-17 (capacité d'accueil) ─▶ V5-68 (nos emplacements) ─▶ V5-81 (partir de rien) ─▶ V5-18 (les routes naissent)
 ```
 
 Ce thème ne dépend pas de la base embarquée (V5-1 à 5).
@@ -56,5 +56,6 @@ Ce thème ne dépend pas de la base embarquée (V5-1 à 5).
 | [V5-17](17-une-terre-qui-dit-ce-qu-elle-nourrit.md) | ☐ | Opus | sans | Une terre qui dit ce qu'elle nourrit : la capacité d'accueil par cellule |
 | [V5-18](18-les-routes-naissent-du-commerce.md) | ☐ | Opus | sans | Les routes naissent du commerce, sur le relief |
 | [V5-68](68-nos-emplacements-de-villes.md) | ☐ | Opus | sans | Nos emplacements de villes : tirés de la terre, plus rien d'Azgaar dans la société |
+| [V5-81](81-partir-de-rien.md) | ☐ | Opus | sans | Partir de rien : les peuples naissent de la terre, sans États ni fois de la carte |
 | [V5-63](63-importer-un-donjon-dessine-ailleurs.md) | ☑ | Sonnet | sans | Importer un donjon dessiné ailleurs comme un lieu du wiki |
 | [V5-64](64-regler-l-histoire-sur-les-cartes-generees.md) | ☑ | Opus | sans | Régler les épidémies et la drogue sur les cartes que l'app génère |

@@ -37,6 +37,6 @@ Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V
 
 *À ne pas faire.* Ajouter une couche à `COUCHES`. Garder un tracé, un col ou un pont en base. Créer une ville au pont. Changer un monde sans `terreLibre` : même test à l'octet près que V5-17.
 
-**Dépend de.** V5-16 (fait, oui de l'auteur donné le 1er janvier 2027), V5-17, **V5-68** (nos emplacements : il n'y a plus d'emplacements libres à part, ni de lien unique à retirer), V4-266, et le banc de partie entière (V4-262).
+**Dépend de.** V5-16 (fait, oui de l'auteur donné le 1er janvier 2027), V5-17, **V5-68** et **V5-81** (nos emplacements, puis le départ de rien : un emplacement habité au départ a son sentier vers le voisin par lequel son peuple est venu, §36.5 ; : il n'y a plus d'emplacements libres à part, ni de lien unique à retirer), V4-266, et le banc de partie entière (V4-262).
 
 **Ce qui a été fait** (à remplir à la clôture).

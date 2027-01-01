@@ -33,6 +33,8 @@ Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V
 - [ ] Une carte importée et un monde créé avant rendent le même journal, à l'octet près.
 - [ ] `npm run typecheck && npm run lint && npm run test` passent.
 
-**Dépend de.** V5-16, V5-17. V5-18 vient après.
+*Le 1er janvier 2027, l'auteur a aussi choisi de partir de rien* (V5-81, juste après ce ticket) : la lecture « par cellule » des peuples, des États et des fois (points 2 et 3) ne vivra que le temps d'un ticket. La faire au plus simple, sans la régler finement.
+
+**Dépend de.** V5-16, V5-17. V5-81 puis V5-18 viennent après.
 
 **Ce qui a été fait** (à remplir à la clôture).
