@@ -23,18 +23,38 @@ export function ouvrirCleMachine(dossier: string): string | null {
     noter("coffre de Windows indisponible : la clé de la machine reste dans son fichier");
     return null;
   }
-  const protegee = join(dossier, "cle-machine.protegee");
-  const enClair = join(dossier, "cle-machine");
+  // Perdue, les clés d'IA rangées le sont aussi : la page Compte demandera de les retaper.
+  return ouvrirAuCoffre(dossier, "cle-machine");
+}
+
+/**
+ * V5-67 — le secret de la base de la machine, gardé de la même façon. Perdu,
+ * rien n'est perdu : la base en reçoit un nouveau (`redonnerLeSecret`).
+ */
+export function ouvrirSecretDeLaBase(dossier: string): string {
+  if (safeStorage.isEncryptionAvailable()) return ouvrirAuCoffre(dossier, "secret-de-la-base");
+  noter("coffre de Windows indisponible : le secret de la base reste dans son fichier");
+  const fichier = join(dossier, "secret-de-la-base");
+  const garde = existsSync(fichier) ? readFileSync(fichier, "utf8").trim() : "";
+  if (HEXADECIMALE.test(garde)) return garde;
+  const valeur = randomBytes(32).toString("hex");
+  writeFileSync(fichier, valeur, { mode: 0o600 });
+  return valeur;
+}
+
+/** Un secret confié à Windows sous ce nom, repris de son fichier en clair s'il en vient, tiré au sort sinon. */
+function ouvrirAuCoffre(dossier: string, nom: string): string {
+  const protegee = join(dossier, `${nom}.protegee`);
+  const enClair = join(dossier, nom);
 
   if (existsSync(protegee)) {
     try {
       const cle = safeStorage.decryptString(readFileSync(protegee));
       if (HEXADECIMALE.test(cle)) return cle;
-      noter("clé de la machine abîmée");
+      noter(`${nom} : contenu abîmé`);
     } catch (erreur) {
-      // Mot de passe Windows réinitialisé, dossier venu d'un autre ordinateur :
-      // les clés d'IA rangées sont perdues, la page Compte demandera de les retaper.
-      noterErreur("clé de la machine illisible, une neuve la remplace", erreur);
+      // Mot de passe Windows réinitialisé, dossier venu d'un autre ordinateur.
+      noterErreur(`${nom} illisible, un neuf le remplace`, erreur);
     }
   }
 

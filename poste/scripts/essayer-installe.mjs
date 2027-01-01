@@ -51,7 +51,7 @@ writeFileSync(join(dossier, "cle-machine"), "ab".repeat(32));
 const systeme = `${process.env.SystemRoot}\\System32;${process.env.SystemRoot}`;
 const env = Object.fromEntries(Object.entries(process.env).filter(([nom]) => nom.toUpperCase() !== "PATH"));
 const debut = Date.now();
-const app = spawn(exe, [], { env: { ...env, PATH: systeme, POSTE_DOSSIER: dossier }, stdio: "ignore" });
+const app = spawn(exe, [], { env: { ...env, PATH: systeme, POSTE_DOSSIER: dossier, POSTE_BASE: "1" }, stdio: "ignore" });
 exiger(await jusqua(() => /fenêtre ouverte|écran :/.test(journal()), 90) && journal().includes("fenêtre ouverte"), `l'app s'ouvre sans Git ni Node (${Date.now() - debut} ms)`);
 
 const port = readFileSync(join(dossier, "port"), "utf8");
@@ -60,6 +60,9 @@ exiger(connexion.url.endsWith("/login") && connexion.status === 200, "le serveur
 exiger(existsSync(join(dossier, "cle-machine.protegee")) && !existsSync(join(dossier, "cle-machine")), "la clé de la machine est confiée à Windows, plus de copie en clair");
 const ecoute = execFileSync("netstat", ["-ano", "-p", "TCP"], { encoding: "utf8" }).split("\n").filter((l) => l.includes(`:${port} `) && /LISTENING/.test(l));
 exiger(ecoute.length === 1 && ecoute[0].includes(`127.0.0.1:${port}`), "le serveur n'écoute que la machine");
+
+exiger(await jusqua(() => /base (créée|ouverte) en|base de la machine :/.test(journal()), 60) && journal().includes("base créée"), "la base de la machine s'ouvre avec les pièces installées");
+exiger(existsSync(join(dossier, "secret-de-la-base.protegee")) && !existsSync(join(dossier, "secret-de-la-base")), "son secret est confié à Windows");
 
 // `sharp` sous Electron pour Windows : l'image d'un téléversement passe par lui.
 const image = `const s=require(${JSON.stringify(join(installe, "resources/app/node_modules/sharp"))});s({create:{width:64,height:64,channels:3,background:"red"}}).webp().toBuffer().then(b=>console.log(b.subarray(8,12).toString()))`;

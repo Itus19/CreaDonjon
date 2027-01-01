@@ -25,6 +25,10 @@ extraResources:
   - from: aide
     to: .
     filter: ["ecran-installation.exe"]
+  # La base de la machine (V5-66), assemblée par `npm run pieces`.
+  - from: pieces
+    to: base
+    filter: ["**/*"]
 electronLanguages: [fr, en-US]
 # Les interrupteurs d'Electron, posés dans l'exécutable : on ne peut pas s'en
 # servir comme d'un Node ordinaire, ni lui faire lancer un autre code.

@@ -58,5 +58,6 @@ data/personnel/
 /poste/sortie
 /poste/sortie-suivante
 /poste/aide/*.exe
+/poste/pieces
 /poste/photos
 /poste/reglages-du-paquet.json

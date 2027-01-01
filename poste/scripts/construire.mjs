@@ -5,7 +5,7 @@
  *      seule adresse de la base et sa clé publique ;
  *   2. l'assemblage : fichiers statiques, `sharp` pour Windows, aucun `.env` ;
  *   3. la fenêtre (TypeScript → JavaScript) ;
- *   4. l'installateur, par electron-builder ;
+ *   4. les pièces de la base de la machine, puis l'installateur, par electron-builder ;
  *   5. la recherche de secrets dans ce qui est livré. Un seul constat : échec.
  *
  * Marche sous Windows et sous Linux (avec wine, pour l'étape 4).
@@ -99,6 +99,11 @@ const { releverTemoins } = await import(pathToFileURL(join(POSTE, "dist/noyau/te
 const migrations = join(DEPOT, "supabase/migrations");
 const temoins = releverTemoins(readdirSync(migrations).filter((f) => f.endsWith(".sql")).map((nom) => ({ nom, sql: readFileSync(join(migrations, nom), "utf8") })), 8);
 writeFileSync(join(POSTE, "reglages-du-paquet.json"), JSON.stringify({ base: { url: base.url, clePublique: base.clePublique }, portail: base.portail, temoins }, null, 2));
+
+if (!essai && process.platform === "win32") {
+  etape("Les pièces de la base");
+  lancer(join(POSTE, "scripts/pieces.mjs"), [], POSTE);
+}
 
 if (essai) {
   console.log("\nPrêt pour un essai : npx electron . (dans poste/)");

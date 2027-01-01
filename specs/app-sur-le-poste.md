@@ -71,6 +71,7 @@ Vérification obligatoire de V4-5 : chercher dans le paquet construit les préfi
 - **Les réglages du poste** (fournisseur d'IA, dernière vérification de mise à jour) vivent dans le dossier de données de l'application de la personne, jamais dans le dossier d'installation.
 - **Un écran de démarrage** dit l'étape en cours ; une panne dit en une phrase ce qui manque (pas d'Internet, base injoignable, base plus ancienne que l'app, port indisponible).
 - **Construit par V4-5** (ADR 0188) : `poste/src/noyau` (pur, testé), `poste/src/electron` (le seul endroit qui importe Electron), `poste/scripts/construire.mjs`. Une page de l'app ouverte « dans un nouvel onglet » donne une fenêtre d'appoint, avec les mêmes gardes : la refuser aurait cassé des liens du jeu.
+- **La base de la machine** (V5-66, V5-67, ADR 0232), éteinte jusqu'à V5-72 : `poste/src/base` ouvre Postgres, PostgREST et l'aiguilleur, sans importer Electron ; `npm run essayer:base` l'essaie seule.
 - **Un journal** local, court, sans secret ni contenu de partie, pour diagnostiquer un démarrage raté.
 
 ## 6. Objectifs de performance
