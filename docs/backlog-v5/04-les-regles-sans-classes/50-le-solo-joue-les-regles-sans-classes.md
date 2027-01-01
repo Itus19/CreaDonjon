@@ -24,6 +24,7 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 - **Le niveau auquel on se compare** (`niveauDePersonnage`) remplace la somme des classes, qui valait toujours 1 : rencontres, donjons, quêtes, intrigues, compagnons, et les usages d'un trait d'espèce ou d'un objet, qui valaient 0.
 - **Les outils et les métiers** lisent la compétence qui les apprend (`tools`) ; on compte comme formé au niveau 3.
 - **Les sorts en réaction** et ceux qu'une aptitude lance se paient en points, à la fiche, à la table et en solo.
+- **Tests d'intégration** lancés contre une base locale : 20 fichiers (règles, fiche, parties, combat, réactions), tous passés.
 
 **Ce qui lit encore une classe, sans effet dans ces règles**
 - Aptitudes de druide, de magicien et de sorcellerie qui dépensent un emplacement (`druideSolo`, `sourceDeMagie`, `glypheASort`, `any_slot`) : aucune compétence ne les débloque.
