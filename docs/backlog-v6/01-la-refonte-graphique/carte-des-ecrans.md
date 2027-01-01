@@ -126,7 +126,7 @@ Les réglages d'une partie en cours (volet « Réglages » de la scène) lisent 
 | Nouveau mot de passe | `auth/reset-password` | |
 | Confirmation | `auth/confirm` | |
 | Rejoindre une table | `rejoindre/[token]` | |
-| Les écrans d'attente et d'erreur | `loading`, `error`, premier démarrage de l'app installée (V5-71) | Aucun `error.tsx` au moment de l'audit |
+| Les écrans d'attente et d'erreur | `loading`, `error`, premier démarrage de l'app installée (V5-71) | Six `error.tsx` existent depuis V6-18 ; leur apparence reste à dessiner |
 | Les écrans vides | partout | V6-15 : un écran vide dit quoi faire ensuite |
 
 ## Hors refonte (5 routes)
