@@ -1,5 +1,6 @@
 "use client";
 
+import type { PratiqueVue } from "@/src/core/rules/fichePratique";
 import type { DerivedSheet } from "@/src/core/rules/sheet";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import type { ActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
@@ -18,6 +19,8 @@ export interface SheetApiResponse {
   effects?: ActiveDurableEffect[];
   /** V3.1-166 : les blocs `activation` des sorts connus ou accordés, par clé de sort (lus en une fois par le serveur). */
   spellActivations?: Record<string, ActivationBlockData>;
+  /** V5-27 : les compétences et leurs heures, seulement dans un jeu de règles sans classes. */
+  pratique?: PratiqueVue;
 }
 
 /**

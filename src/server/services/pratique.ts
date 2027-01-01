@@ -7,7 +7,7 @@ import { ABILITIES, SKILLS, type Ability, type Skill } from "@/src/core/rules/ab
 import { competenceDeLArme, FOND_DE_LA_CARACTERISTIQUE, HEURES_D_UN_JET, pratiquer } from "@/src/core/rules/competences";
 import { pratiqueSousDons } from "@/src/core/rules/dons";
 import { sEntrainer } from "@/src/core/rules/entrainement";
-import { accorder, FAMILLE_DES_LANGUES, langueDeLaCle, niveauDe, sourceDuJet, type Octroi, type PratiqueGardee, type PratiqueSousDons, type SourceDHeures } from "@/src/core/rules/pratique";
+import { accorder, FAMILLE_DES_LANGUES, langueDeLaCle, niveauDe, noterLesHeures, provenance, sourceDuJet, type Octroi, type PratiqueGardee, type PratiqueSousDons, type SourceDHeures } from "@/src/core/rules/pratique";
 import { UNARMED_ACTION_ID } from "@/src/core/rules/unarmedStrike";
 import { getEntityById } from "@/src/server/repos/entities";
 import { armeDuPersonnage, getOrInitializeRuntimeState, resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
@@ -60,8 +60,9 @@ export async function apprendre(supabase: TypedClient, qui: CharacterActionConte
   if (!qui.competences || !geste.key) return false;
   const [etat, jour] = await Promise.all([getOrInitializeRuntimeState(supabase, qui, { persist: true }), jourDePratique(supabase, qui)]);
   const dons = await apprentissageDe(supabase, qui, etat.state.practice, geste.key);
-  const practice = pratiquer(qui.competences.catalogue, etat.state.practice, { ...geste, jour, ...(dons ? { dons } : {}) });
-  if (!practice) return false;
+  const gagnee = pratiquer(qui.competences.catalogue, etat.state.practice, { ...geste, jour, ...(dons ? { dons } : {}) });
+  if (!gagnee) return false;
+  const practice = noterLesHeures(etat.state.practice, gagnee, { key: geste.key, from: provenance(geste.sources), day: jour });
   // Le jet est déjà au journal : aucun événement de plus.
   await applyRuntimeStateChange(supabase, { entityId: qui.entityId, campaignId: qui.campaignId, patch: { practice }, note: "", actor: "system" });
   return true;
@@ -73,7 +74,7 @@ export async function apprendreDesJours(supabase: TypedClient, qui: CharacterAct
   const { state } = await getOrInitializeRuntimeState(supabase, qui, { persist: true });
   const dons = (await apprentissageDe(supabase, qui, state.practice, p.key)) ?? {};
   const e = sEntrainer({ catalogue: qui.competences.catalogue, pratique: state.practice, dons, ...p });
-  if (e.heures > 0) await applyRuntimeStateChange(supabase, { entityId: qui.entityId, campaignId: qui.campaignId, patch: { practice: e.pratique }, note: "", actor: "system" });
+  if (e.heures > 0) await applyRuntimeStateChange(supabase, { entityId: qui.entityId, campaignId: qui.campaignId, patch: { practice: noterLesHeures(state.practice, e.pratique, { key: p.key, from: provenance([p.source]), day: `scene:${p.depuis}` }) }, note: "", actor: "system" });
 }
 
 /** Un jet résolu apprend une heure à la compétence qui l'a porté, deux s'il s'est joué de justesse. */
@@ -142,7 +143,8 @@ export async function accorderDesHeures(
   if (p.octrois.some((o) => langueDeLaCle(o.key) === null && !catalogue.some((c) => c.key === o.key))) return { ok: false, reason: "competence_inconnue" };
 
   const { state } = await getOrInitializeRuntimeState(supabase, ctx, { persist: true });
-  const accordee = p.octrois.reduce(accorder, state.practice ?? { hours: {} });
+  const jour = await jourDePratique(supabase, ctx);
+  const accordee = p.octrois.reduce((avant, o) => noterLesHeures(avant, accorder(avant, o), { key: o.key, from: "gm", day: jour }), state.practice ?? { hours: {} });
   const annees = p.annees ? await anneesAccordees(supabase, ctx, { ...state, practice: accordee }, p.annees) : null;
   if (p.annees && !annees) return { ok: false, reason: "age_inconnu" };
   const patch = annees?.patch ?? { practice: accordee };

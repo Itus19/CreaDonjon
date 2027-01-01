@@ -42,6 +42,7 @@ import { useDiceRoll } from "@/components/shell/DiceRollPanel";
 import { chargerFicheCalculee, type SheetApiResponse } from "./ficheCalculee";
 import { ABILITY_LABELS, PASSIVES_COURTS, SORTED_SKILLS } from "./sheetLabels";
 import TuileCaracteristique from "./TuileCaracteristique";
+import CompetencesPratiquees from "./CompetencesPratiquees";
 import { ficheDuJeu } from "@/lib/ui/solo";
 import { commandesDeLaFiche, TOUTES_LES_COMMANDES, type CommandesFiche } from "@/lib/ui/commandesFiche";
 import { useJetsDeLaFiche } from "./useJetsDeLaFiche";
@@ -156,7 +157,7 @@ export default function PlayableCharacterSheet({
   const idCompetences = useId();
 
   /** V2-M11 : jets de test/competence/sauvegarde/initiative depuis cette fiche — alimentent le volet, jamais un second affichage local (voir CLAUDE.md, "resultats de des uniquement dans ce volet"). */
-  const { rollAbility, rollSkill, rollSave, rollInitiative } = useDiceRoll();
+  const { rollAbility, rollSkill, rollSave, rollCompetence, rollInitiative } = useDiceRoll();
 
   /** Onglet Traits (V1-C4 suite) : meme bloc `character` que le reste de la fiche, une seule donnee, plusieurs vues — meme motif que `onUpdateInventory`. */
   function patchCharacter(fields: Partial<CharacterBlockData>) {
@@ -567,6 +568,21 @@ export default function PlayableCharacterSheet({
       */}
       <div className="flex flex-col gap-4 @min-[40rem]:flex-row">
         <fieldset disabled={apercu} className="contents">
+        {remote?.pratique ? (
+          <aside className="flex flex-col gap-3 @min-[40rem]:w-72 @min-[40rem]:shrink-0">
+            <CompetencesPratiquees
+              worldSlug={worldSlug}
+              vue={remote.pratique}
+              onLancer={(jet, nom, valeur) => {
+                const apercuDuJet = { label: `Test : ${nom}`, modifier: jet.kind === "skill" ? sheet.skills[jet.skill].mod : valeur, inspiration, apresRelance: reloadRemote, apresJet: reloadRemote };
+                if (jet.kind === "skill") rollSkill(entityId, jet.skill, advantage, apercuDuJet);
+                else if (jet.kind === "ability") rollAbility(entityId, jet.ability, advantage, apercuDuJet);
+                else rollCompetence(entityId, jet.key, advantage, apercuDuJet);
+              }}
+              onSauvegarde={(ability, nom, valeur) => rollSave(entityId, ability, advantage, { label: `Sauvegarde : ${nom}`, modifier: valeur, inspiration, apresRelance: reloadRemote, apresJet: reloadRemote })}
+            />
+          </aside>
+        ) : (
         <aside className="flex flex-col gap-3 @min-[40rem]:w-48 @min-[40rem]:shrink-0">
           <div className="flex flex-col gap-2">
             <span className="text-[10px] font-bold uppercase tracking-widest text-ink-muted">Caractéristiques</span>
@@ -790,6 +806,7 @@ export default function PlayableCharacterSheet({
             </div>
           </div>
         </aside>
+        )}
         </fieldset>
 
         <div className="min-w-0 flex-1">

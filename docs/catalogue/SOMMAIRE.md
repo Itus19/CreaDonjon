@@ -33,7 +33,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `ouverture` | Scène d'ouverture | ChoixOuverture.tsx | 2 |
 | `depart-solo` | Départ d'une partie solo : étapes et personnages tirés | PlayerShell.tsx (CoquilleSoloHorsJeu) · ChooseCharacterScreen.tsx · ContenuCartePersonnageTire.tsx · V3.2-205, 206 | 6 |
 
-## Fiche.dc.html (221 Ko, 29 sections)
+## Fiche.dc.html (229 Ko, 30 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -44,6 +44,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `fiche-courte` | Fiche courte d'une règle | components/rules/FicheCourte.tsx (BoutonInfo · FicheCourte) · V4-164 | 5 |
 | `source-de-magie` | Source de magie (V4-134) | components/blocks/SourceDeMagie.tsx · MagicTab.tsx · lib/ui/sourceDeMagie.ts | 4 |
 | `atelier-de-sorts` | Atelier de sorts et grimoire (V5-33) | components/blocks/MagieDuMonde.tsx · ComposerUnSort.tsx · lib/ui/atelierDeMagieApi.ts | 3 |
+| `competences-pratiquees` | Compétences pratiquées (V5-27) | components/blocks/CompetencesPratiquees.tsx | 2 |
 | `choix-rouverts` | Choix rouverts par le repos | components/blocks/ChoixRouverts.tsx | 4 |
 | `icones-des` | Icônes de dés | components/shared/DieIcon.tsx | 4 |
 | `nom-table` | Nom pour la table (AG-12) | app/m/…/f/[entitySlug]/EditEntityForm.tsx (en-tête de la fiche, sous les alias) | 3 |
@@ -56,7 +57,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `pastille-de-flamme` | Pastille de flamme | FicheJouableSac.tsx · lib/ui/lumieresDuSac.ts | 2 |
 | `sac-sans-fond` | Sac sans fond dans l'onglet Sac (V4-196) | solo/FicheJouableSac.tsx (prop rangement) · FicheJouableSolo.tsx · /api/entities/[id]/actions/ranger | 5 |
 | `carte-de-butin` | Carte de butin et fiche en strates (V4-406) | blocks/CarteDeButin.tsx · lib/ui/carteDeButin.ts · src/core/butin/vue.ts | 23 |
-| `atelier` | Onglet Atelier : ouvrages et « Fabriquer » (V4-212) | blocks/AtelierTab.tsx · lib/ui/atelierApi.ts · /api/entities/[id]/actions/fabrication | 14 |
+| `atelier` | Onglet Atelier : ouvrages et « Fabriquer » (V4-212) | blocks/AtelierTab.tsx · lib/ui/atelierApi.ts · /api/entities/[id]/actions/fabrication | 20 |
 | `fiche-divers` | États, avertissement, barres PV/XP | CharacterSheetHeader.tsx | 3 |
 | `mourant` | Jets contre la mort (0 PV) | components/blocks/BlocMourant.tsx · lib/ui/etatMourant.ts | 6 |
 | `nom-de-regle` | Nom de règle | components/blocks/NomDeRegle.tsx · components/shared/FeuilleDuBas.tsx | 5 |
@@ -101,7 +102,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `rail` | Rail du joueur | components/shell/PlayerShell.tsx · Rail.tsx | 20 |
 | `palette` | Palette de commandes et radio | CommandPalette.tsx · RadioWidget.tsx | 4 |
 
-## OutilsMJ.dc.html (425 Ko, 32 sections)
+## OutilsMJ.dc.html (427 Ko, 33 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -120,7 +121,8 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `musique` | Musique | MusicBlockEditor.tsx · lib/ui/musique.ts | 15 |
 | `creature` | Fiche de créature | CreatureSheet.tsx · BouclierCA.tsx · EtatsEnCours.tsx · TuileCaracteristique.tsx · lib/ui/creature.ts | 23 |
 | `rencontres` | Rencontres : l'atelier et son budget | components/shell/EncounterBuilder.tsx · lib/ui/atelierRencontres.ts | 3 |
-| `creation` | Assistant de création de personnage | CharacterCreatorWizard.tsx · characterCreator/* · lib/ui/cheminCreation.ts | 67 |
+| `creation` | Assistant de création de personnage | CharacterCreatorWizard.tsx · characterCreator/* · lib/ui/cheminCreation.ts | 69 |
+| `creation-sans-classe` | Liste de sorts | components/blocks/CreationSansClasse.tsx · creationSansClasse/ | 7 |
 | `ecran-titre` | Écran-titre | app/login/EcranTitre.tsx · components/brand/CadreTitre.tsx · components/brand/LogoApp.tsx | 5 |
 | `accueil` | Accueil et personnalisation | HomeShell.tsx · AccueilHaut.tsx · NouveauMonde.tsx · HomeScreen.tsx · BackgroundPicker.tsx · PersonnalisationPanel.tsx | 28 |
 | `compte` | Compte | components/shell/PageCompte.tsx · AppInstalleeSection.tsx | 9 |

@@ -8,6 +8,7 @@ import type { Locale } from "@/src/i18n/request";
 import { entityCampaignQuerySchema, searchParamsToObject } from "@/lib/queryParams/schemas";
 import { canUserEditEntityById } from "@/src/server/services/permissions";
 import { loadSheetControls } from "@/src/server/services/sheetActionAccess";
+import { pratiqueDeLaFiche } from "@/src/server/services/fichePratique";
 import { loadSpellActivations } from "@/src/server/services/spellActivations";
 
 const zEntityIdParams = z.object({ id: z.string().uuid() });
@@ -64,11 +65,14 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   ]);
   const runtimeState = await getOrInitializeRuntimeState(supabase, ctx, { persist: canEdit });
 
+  // V5-27 : sans classes, les compétences et leurs heures.
+  const pratique = await pratiqueDeLaFiche(supabase, ctx, runtimeState.state);
+
   // V3.1-109 : `controls` dit à la fiche quelles commandes montrer à CET appelant.
   return NextResponse.json(
     // V3.1-131 : les effets que porte le personnage (onglet Actions, « Sur la scène ») — déjà lus pour la fiche.
     // V4-94 (règle 5) : un mal ignoré ne part pas tant qu'il dort, puis sans son nom.
-    { sheet: ctx.sheet, hitDiceTotals: ctx.hitDiceTotals, runtimeState, controls, effects: effetsPourLeJoueur(ctx.activeEffects), spellActivations },
+    { sheet: ctx.sheet, hitDiceTotals: ctx.hitDiceTotals, runtimeState, controls, effects: effetsPourLeJoueur(ctx.activeEffects), spellActivations, ...(pratique ? { pratique } : {}) },
     { status: 200 }
   );
 }

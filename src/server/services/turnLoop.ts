@@ -140,6 +140,7 @@ import { AFFLICTIONS_FR } from "@/src/i18n/fr";
 import { avancerLesAfflictionsEnBase } from "@/src/server/services/afflictionsEnBase";
 import { afflictionsAuReposLong, convalescenceEnBase, MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { hautsFaitsDuRepos } from "@/src/server/services/hautsFaitsDObjet";
+import { parleDEnchanter } from "@/src/core/butin/enchanter";
 import { gesteDeSavoirSolo, noterLesManifestations } from "@/src/server/services/savoirDesObjets";
 import { identificationDuTourSolo, sauvegardeDuPj } from "@/src/server/services/identifierUnObjet";
 import { maledictionsAuReposLong } from "@/src/server/services/maledictionsEtIdentification";
@@ -1545,7 +1546,8 @@ async function appliquerLeTour(
       if (!route && !sommeil && !pause && !recolte?.heure && !traque && !depecage && !os && !scene.activeCombatId) {
         // V5-29 — « je m'entraîne à l'arc pendant dix jours » : sans classes, le même temps long que l'ouvrage.
         try {
-          fabrication = await tourDEntrainement(supabase, { ctx, scene, texte: params.text, campaignId: params.campaignId, callerId: params.callerId, minutesEcrites, faim: reglagesDuTour.survie });
+          // V4-412 : étudier un enchantement a son propre geste, plus bas.
+          fabrication = parleDEnchanter(params.text) ? null : await tourDEntrainement(supabase, { ctx, scene, texte: params.text, campaignId: params.campaignId, callerId: params.callerId, minutesEcrites, faim: reglagesDuTour.survie });
           sEntraine = fabrication !== null;
           if (fabrication) faitsDuPlan.push(...fabrication.faits);
         } catch (e) {

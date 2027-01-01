@@ -95,6 +95,13 @@ export function terreDeNaissance(s: SettlementBlockData, naissance: { annee: num
   };
 }
 
+/** Une page lue avec toute sa mémoire : l'écran de création change d'âge sans la relire (V5-26). */
+export const TOUTE_LA_MEMOIRE = { annee: -1e9, adulte: 2e9 } as const;
+/** La même terre, avec les seuls malheurs de cette enfance ; sans année connue, aucun ne lui revient. */
+export function terreALaNaissance(terre: TerreDeNaissance | null, naissance: { annee: number; adulte: number } | null): TerreDeNaissance | null {
+  return terre && { ...terre, malheurs: naissance ? terre.malheurs.filter(([an]) => an >= naissance.annee && an <= naissance.annee + naissance.adulte) : [] };
+}
+
 const dits = <T>(r: Record<BesoinDOrigine, T | undefined>): Partial<Record<BesoinDOrigine, T>> => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined));
 
 const SANS_CELA: Readonly<Record<BesoinDOrigine, string>> = {

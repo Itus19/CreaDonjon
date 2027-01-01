@@ -1,4 +1,5 @@
 import type { FoiProposee } from "@/src/core/worldgen/foisDuMonde";
+import type { NaissanceProposee } from "@/src/server/services/naissanceChoisie";
 import type { CampaignSummaryView } from "./CampaignsPanel";
 import type { PartyMemberProbabilities } from "@/src/server/services/partyProbabilities";
 import type { EncounterBudgetRow } from "@/src/core/rules/encounter";
@@ -67,7 +68,7 @@ export type MjToolWindowData =
       /** V4-124 : les états qui demandent leur source, d'après leur fiche. */
       etatsASource: string[];
     }
-  | { tool: "creation-personnage"; worldId: string; fois: FoiProposee[] }
+  | { tool: "creation-personnage"; worldId: string; fois: FoiProposee[]; naissance: NaissanceProposee | null }
   | { tool: "calendrier"; calendar: CalendarConfigInput }
   | { tool: "personnalisation"; mode: string; contrast: string; backgroundRef: string; backgroundAvailableModes: string[]; bgBlur: number }
   | ({ tool: "regles-actives" } & ReglesActivesData)

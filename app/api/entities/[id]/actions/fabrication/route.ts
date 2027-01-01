@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getLocale } from "next-intl/server";
 import { guardSheetActionRoute } from "@/lib/characterActions/routeGuard";
-import { aidesPossiblesDeLOuvrage, atelierDeLaFiche, autresBasesDeLaFiche, devisDUnObjet, jouerUnGesteDeFabrication, magiquesDeLaFiche, zGesteDeFabrication } from "@/src/server/services/fabrication";
+import { aidesPossiblesDeLOuvrage, atelierDeLaFiche, autresBasesDeLaFiche, devisDUnObjet, enchantableDeLaFiche, jouerUnGesteDeFabrication, magiquesDeLaFiche, zGesteDeFabrication } from "@/src/server/services/fabrication";
 import type { Locale } from "@/src/i18n/request";
 
 const zCorps = z.object({ campaignId: z.string().uuid().nullable(), geste: zGesteDeFabrication }).strict();
@@ -31,6 +31,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const geste = body.geste;
   // V4-408 : le devis d'une commande ; la scène se lit sous la RLS de la personne qui demande.
   if (geste.kind === "devis") return NextResponse.json({ devis: await devisDUnObjet(supabase, { campaignId: body.campaignId, itemKey: geste.itemKey }) }, { status: 200 });
+  // V4-412 : ce qu'un objet choisi peut recevoir ou perdre de magie.
+  if (geste.kind === "enchantable") {
+    const vu = await enchantableDeLaFiche(supabase, { entityId, campaignId: body.campaignId, itemId: geste.itemId, locale });
+    return vu === "not_found" ? NextResponse.json({ error: ERREURS.not_found.message }, { status: 404 }) : NextResponse.json({ enchantable: vu }, { status: 200 });
+  }
   if (geste.kind === "atelier" || geste.kind === "magiques" || geste.kind === "bases" || geste.kind === "aides") {
     const lu =
       geste.kind === "atelier"

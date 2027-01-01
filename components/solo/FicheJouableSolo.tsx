@@ -47,6 +47,8 @@ import { proposerUnePhrase } from "./phraseProposee";
 import FicheJouableSac, { type LumieresDuSac } from "./FicheJouableSac";
 import BandeFiche from "./BandeFiche";
 import { useSoloContexte } from "./SoloContexte";
+import { MEME_FOND, sommeDesNiveaux, type PratiqueVue } from "@/src/core/rules/fichePratique";
+import CompetencesPratiquees from "@/components/blocks/CompetencesPratiquees";
 import { ficheAAfficher, ficheDuJeu, jaugesBande } from "@/lib/ui/solo";
 import { relireAuRetour } from "@/lib/ui/relireAuRetour";
 import type { CommandesFiche } from "@/lib/ui/commandesFiche";
@@ -94,6 +96,8 @@ import OrdreDesEffets from "@/components/shell/combat/OrdreDesEffets";
 
 interface SheetApiResponse {
   sheet: DerivedSheet;
+  /** V5-27 : les compétences et leurs heures, dans un jeu de règles sans classes. */
+  pratique?: PratiqueVue;
   hitDiceTotals: Record<string, number>;
   runtimeState: { state: RuntimeState; hpMax: number; hitDiceTotals: Record<string, number> };
   /** Les commandes que la route accorde à l'appelant (V3.1-109) ; V4-157 les relit pour le volet de combat. */
@@ -220,7 +224,7 @@ export default function FicheJouableSolo({
   const [dernierD20, setDernierD20] = useState<number | null>(null);
 
   const worldCalendar = useWorldCalendarContext();
-  const { rollAbility, rollSkill, rollSave } = useDiceRoll();
+  const { rollAbility, rollSkill, rollSave, rollCompetence } = useDiceRoll();
   // V3.1-36 : repliée (ordinateur), la fiche devient une bande de jauges ; sur téléphone, le Jeu relit les mêmes jauges.
   const { replie, publier, definirDemande, inscrireRecharge, relireFil, envoyerAuJeu, definirConversation, repereFil } = useSoloContexte();
 
@@ -402,6 +406,7 @@ export default function FicheJouableSolo({
     equippedItems,
   } = useCharacterSheetContext(worldSlug, character, inventory, spellcasting, undefined, remote?.sheet.attunementSlots === null);
   const sheet = ficheDuJeu(calculee, remote?.sheet);
+  const pratique = remote?.pratique;
 
   // V4-166 : les jets ciblés de la table (appelés toujours, règle des hooks ; utilisés seulement avec `jetsALaTable`).
   // V4-211 : ce que ses règles proposent de cocher à ses jets.
@@ -452,6 +457,7 @@ export default function FicheJouableSolo({
       capacityLb: ficheBande.encumbrance.capacity,
       encumbered: ficheBande.encumbrance.tier !== "none",
       xp: remote?.runtimeState.state.xp ?? 0,
+      ...(ficheBande.competences ? { pratique: { somme: sommeDesNiveaux(ficheBande.competences), heures: remote?.pratique?.journee.hours ?? 0, max: remote?.pratique?.journee.max ?? 8 } } : {}),
       ...(remote ? { deathSaves: remote.runtimeState.state.death_saves } : {}),
       ...(remote?.runtimeState.state.table_choice ? { tirageAuChoix: remote.runtimeState.state.table_choice } : {}),
     });
@@ -756,7 +762,7 @@ export default function FicheJouableSolo({
           conditions={conditions}
           jauges={jauges}
           speed={`${sheet.speed.value} m`}
-          proficiencyBonus={`${sheet.proficiencyBonus >= 0 ? "+" : ""}${sheet.proficiencyBonus}`}
+          proficiencyBonus={sheet.competences ? null : `${sheet.proficiencyBonus >= 0 ? "+" : ""}${sheet.proficiencyBonus}`}
           inspiration={inspiration}
         />
       )}
@@ -781,6 +787,26 @@ export default function FicheJouableSolo({
         </div>
       )}
 
+      {pratique ? (
+        <div className="zone-defilante max-h-[45%] shrink-0">
+          <CompetencesPratiquees
+            worldSlug={worldSlug}
+            vue={pratique}
+            onLancer={(jet, nom, valeur) => {
+              const apercu = { label: `Test : ${nom}`, modifier: jet.kind === "skill" ? sheet.skills[jet.skill].mod : valeur, inspiration, apresRelance: apresGesteFiche, apresJet: apresGesteFiche };
+              const demande = (jet.kind === "skill" && pending?.kind === "skill_check" && pending.action_id === jet.skill) || (jet.kind === "ability" && pending?.kind === "ability_check" && sheet.abilities[jet.ability].mod === valeur && MEME_FOND[jet.ability].some((a) => a === pending.action_id));
+              if (demande) resolveFromFiche();
+              else if (jet.kind === "skill") rollSkill(entityId, jet.skill, advantage, apercu);
+              else if (jet.kind === "ability") rollAbility(entityId, jet.ability, advantage, apercu);
+              else rollCompetence(entityId, jet.key, advantage, apercu);
+            }}
+            onSauvegarde={(ability, nom, valeur) => {
+              if (pending?.kind === "saving_throw" && MEME_FOND[ability].some((a) => a === pending.action_id)) resolveFromFiche();
+              else rollSave(entityId, ability, advantage, { label: `Sauvegarde : ${nom}`, modifier: valeur, inspiration, apresRelance: apresGesteFiche, apresJet: apresGesteFiche });
+            }}
+          />
+        </div>
+      ) : (
       <CaracteristiquesEtCompetences
         sheet={sheet}
         onRollAbility={(ability) =>
@@ -817,6 +843,7 @@ export default function FicheJouableSolo({
               })
         }
       />
+      )}
 
       <div className="flex min-h-0 flex-1 flex-col">
         <Tabs

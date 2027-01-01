@@ -1,3 +1,5 @@
+import type { GesteDEnchantement } from "@/src/core/butin/enchanter";
+import type { EnchantementVu } from "@/src/server/services/enchantement";
 import type { GesteDeGemme } from "@/src/core/butin/gemmes";
 import { posterActionFiche } from "@/lib/ui/ficheDesApi";
 import type { DevisVus } from "@/src/server/services/commandesDAtelier";
@@ -19,7 +21,9 @@ type Geste =
   | { kind: "jours"; workId: string; jours: number; aides?: string[] }
   | { kind: "corriger"; workId: string; outil?: string | null; maxAides?: number | null; travailFait?: number }
   | { kind: "abandonner"; workId: string }
-  | GesteDeGemme;
+  | { kind: "enchantable"; itemId: string }
+  | GesteDeGemme
+  | GesteDEnchantement;
 
 const corps = (campaignId: string | null, geste: Geste) => ({ campaignId, geste });
 
@@ -39,6 +43,10 @@ export const lireAides = (entityId: string, campaignId: string | null, workId: s
 export const lireDevis = (entityId: string, campaignId: string | null, itemKey: string, parDefaut: string) =>
   posterActionFiche<{ devis: DevisVus | null }>(entityId, "fabrication", corps(campaignId, { kind: "devis", itemKey }), parDefaut).then((r) => r.devis);
 
+/** V4-412 : ce qu'on peut faire de la magie de cet objet du sac. */
+export const lireEnchantable = (entityId: string, campaignId: string | null, itemId: string, parDefaut: string) =>
+  posterActionFiche<{ enchantable: EnchantementVu }>(entityId, "fabrication", corps(campaignId, { kind: "enchantable", itemId }), parDefaut).then((r) => r.enchantable);
+
 /** Un geste d'écriture : rend les faits en mots et les ouvrages relus. */
-export const jouerLaFabrication = (entityId: string, campaignId: string | null, geste: Exclude<Geste, { kind: "atelier" | "magiques" | "aides" | "bases" | "devis" }>, parDefaut: string) =>
+export const jouerLaFabrication = (entityId: string, campaignId: string | null, geste: Exclude<Geste, { kind: "atelier" | "magiques" | "aides" | "bases" | "devis" | "enchantable" }>, parDefaut: string) =>
   posterActionFiche<{ faits: string[]; ouvrages: OuvrageVu[] }>(entityId, "fabrication", corps(campaignId, geste), parDefaut);
