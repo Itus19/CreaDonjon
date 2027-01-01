@@ -1286,11 +1286,13 @@ async function appliquerLeTour(
   }
 
   // V5-41 — les années d'un sort, la ville qu'il ravage : les hauts faits qui en naissent passent aussi devant la loi du lieu.
+  // Sur la scène que les effets du geste ont déjà changée : c'est d'elle que la fin du tour repart.
+  let sceneApresLeGeste = applied.state.scene;
   let faitsDesPoignees: string[] = [];
   if (scene && record.eventId && (record.detail.age || record.detail.disaster)) {
     try {
-      const r = await poigneesDuTour(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, eventId: record.eventId, scene, detail: record.detail });
-      scene = r.scene;
+      const r = await poigneesDuTour(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, eventId: record.eventId, scene: sceneApresLeGeste, detail: record.detail });
+      sceneApresLeGeste = r.scene;
       faitsDesPoignees = r.faits;
       actesVus.push(...r.actes);
     } catch (erreur) {
@@ -1387,7 +1389,7 @@ async function appliquerLeTour(
   //    et les evenements recents. Ecrite en dernier : si tout ce qui
   //    precede a tenu, elle est le resume de ce tour.
   if (scene) {
-    scene = { ...applied.state.scene, budgets: { ...applied.state.scene.budgets, [params.entityId]: applied.state.actors[params.entityId].budget } };
+    scene = { ...sceneApresLeGeste, budgets: { ...sceneApresLeGeste.budgets, [params.entityId]: applied.state.actors[params.entityId].budget } };
     // Meme raison que la depense ci-dessus : une resolution chainee ne fait
     // pas avancer l'horloge une seconde fois pour le meme coup.
     if (params.choiceKind !== null) {

@@ -7,6 +7,7 @@ import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import type { SceneState } from "@/src/core/rules/scene";
 import { getCampaignById, listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { joueCeSolo } from "@/src/server/services/quiJoue";
 import { getCombatById, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { planDeLaPiece } from "@/src/server/services/scenePlan";
@@ -52,7 +53,7 @@ async function repondre(
 ): Promise<{ ok: true; faits: string[]; places?: PlaceOfferte[] } | { ok: false; reason: RefusOpportunite }> {
   const campagne = await getCampaignById(supabase, params.campaignId);
   if (!campagne) return { ok: false, reason: "not_found" };
-  if (campagne.mode !== "solo" || campagne.gm_user_id !== params.callerId) return { ok: false, reason: "forbidden" };
+  if (!(await joueCeSolo(supabase, campagne, params.callerId))) return { ok: false, reason: "forbidden" };
   const scene = await getSceneState(supabase, params.campaignId);
   const pause = scene?.npcEnPause;
   if (!scene?.activeCombatId || !pause?.opportunite || pause.pnjParticipantId !== params.pnjParticipantId) return { ok: false, reason: "plus_en_attente" };

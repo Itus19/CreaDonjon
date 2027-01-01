@@ -9,6 +9,7 @@ import { lastUndoableTurn, type JournalEvent } from "@/src/core/rules/turnUndo";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import { zSceneState } from "@/src/core/rules/scene";
 import { getCampaignById, getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
+import { joueCeSolo } from "@/src/server/services/quiJoue";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOpenSessionForCampaign, insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
@@ -28,7 +29,7 @@ import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { restoreInventory } from "@/src/server/services/inventoryActions";
 import { removeAppliedNote } from "@/src/server/services/aiProposals";
 import { deleteCombatById } from "@/src/server/services/combats";
-import { listCombatParticipants, updateCombatParticipant } from "@/src/server/repos/combats";
+import { listCombatParticipants, updateCombat, updateCombatParticipant } from "@/src/server/repos/combats";
 import { restaurerQuetes } from "@/src/server/services/soloQuests";
 import { defaireEffetsDIntrigue, restaurerIntrigues } from "@/src/server/services/intrigues";
 
@@ -100,7 +101,7 @@ export async function undoLastSoloTurn(supabase: TypedClient, params: { campaign
   const campaign = await getCampaignById(supabase, params.campaignId);
   if (!campaign) return { ok: false, reason: "not_found" };
   if (campaign.mode !== "solo") return { ok: false, reason: "not_solo" };
-  if (campaign.gm_user_id !== params.callerId) return { ok: false, reason: "forbidden" };
+  if (!(await joueCeSolo(supabase, campaign, params.callerId))) return { ok: false, reason: "forbidden" };
   // V3.2-91 : la mort définitive ne se défait pas. Deux lectures, seulement quand le réglage est allumé.
   if (parseTableSettings(campaign.table_settings).solo_permadeath) {
     const pj = await getClaimedCharacterEntityId(supabase, { campaignId: params.campaignId, userId: params.callerId });
@@ -207,6 +208,8 @@ export async function undoLastSoloTurn(supabase: TypedClient, params: { campaign
     const usage = tour.before.turn_usage;
     if (usage && !combatsDuTour.has(usage.combat_id)) {
       await updateCombatParticipant(supabase, usage.participant_id, { turnUsage: (usage.turn_usage ?? {}) as Json });
+      // Le round aussi : le compte du tour se date de lui, et un round repris l'avait fait reculer (V5-41).
+      if (usage.round !== undefined) await updateCombat(supabase, usage.combat_id, { round: usage.round });
     }
     if (usage && tour.before.places && !combatsDuTour.has(usage.combat_id)) await remettreLesPlaces(supabase, usage.combat_id, tour.before.places);
     // V5-41 : ce qu'un round repris avait retiré revient avec lui.

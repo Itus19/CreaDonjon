@@ -66,7 +66,9 @@ vi.mock("@/src/server/repos/sceneStates", () => ({ putSceneState: async () => un
 vi.mock("@/src/server/services/inventoryActions", () => ({ restoreInventory: async () => false }));
 vi.mock("@/src/server/services/aiProposals", () => ({ removeAppliedNote: async () => ({ ok: true }) }));
 vi.mock("@/src/server/services/combats", () => ({ deleteCombatById: async () => undefined }));
+const roundsRemis: unknown[] = [];
 vi.mock("@/src/server/repos/combats", () => ({
+  updateCombat: async (_s: unknown, id: string, patch: unknown) => void roundsRemis.push({ id, patch }),
   updateCombatParticipant: async (_s: unknown, id: string, patch: unknown) => {
     lignesRemises.push({ id, patch });
     return {};
@@ -152,12 +154,14 @@ describe("undoLastSoloTurn — V4-64, le tour en plusieurs gestes", () => {
     const avant = { reaction_at: null, once: {}, budget: { at: "0:0", action: 1, bonus: 1, attacks: 0, extraNotMagic: 0 } };
     const premier = journal[1]!;
     const payloadAvant = premier.payload;
-    premier.payload = { undo_before: { entity_id: "pj", runtime: null, scene: null, turn_usage: { participant_id: "l-pj", combat_id: "k1", turn_usage: avant } } };
+    premier.payload = { undo_before: { entity_id: "pj", runtime: null, scene: null, turn_usage: { participant_id: "l-pj", combat_id: "k1", turn_usage: avant, round: 4 } } };
     journal.push({ id: "a6", seq: 7, kind: "roll", actor: "player", payload: { suite_du_tour: true }, created_at: "2026-11-28T09:00:05Z" });
     try {
       const r = await undoLastSoloTurn(supabase, { campaignId: "c", callerId: "u" });
       expect(r).toMatchObject({ ok: true, undoneEventIds: ["a1", "a2", "a3", "a4", "a5", "a6"] });
       expect(lignesRemises).toContainEqual({ id: "l-pj", patch: { turnUsage: avant } });
+      // V5-41 : le round où le tour a commencé revient avec lui.
+      expect(roundsRemis).toEqual([{ id: "k1", patch: { round: 4 } }]);
     } finally {
       premier.payload = payloadAvant;
       journal.pop();
