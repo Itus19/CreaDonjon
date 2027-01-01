@@ -52,6 +52,7 @@ import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
 import { areaTargetsInScene, type ZoneDeSort } from "@/src/core/rules/npcSpells";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { getCampaignById } from "@/src/server/repos/campaigns";
+import { quiTientLaPartie } from "@/src/server/services/quiJoue";
 import { getCombatById, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { immunitesDesLignesAvecEtats } from "@/src/server/services/combatAuras";
 import { EMPTY_TURN_USAGE, zTurnUsage } from "@/src/core/rules/rollWindow";
@@ -830,7 +831,8 @@ export async function pasDuPjEnCombat(
   if (scene && scene.zones.length > 0 && params.campaignId) {
     try {
       const partie = await getCampaignById(supabase, params.campaignId);
-      if (partie?.gm_user_id) {
+      const tenuePar = partie ? await quiTientLaPartie(supabase, partie) : null;
+      if (partie && tenuePar) {
         const { zonesAuPas } = await import("@/src/server/services/zonesALaTable");
         let arret: Point | null = null;
         frappes.push(
@@ -844,7 +846,7 @@ export async function pasDuPjEnCombat(
             moverId: pj.id,
             avant: at[pj.id]!,
             apres: pas.point,
-            callerId: partie.gm_user_id,
+            callerId: tenuePar,
             callerIsGm: true,
             ...(params.prudent ? { prudent: true } : {}),
             retenu: (pt) => {
@@ -893,7 +895,7 @@ export async function pasDuPjEnCombat(
       const sceneDuJeu = flammesAuPlan && siens.length > 0 ? await getSceneState(supabase, params.campaignId) : null;
       const lu = sceneDuJeu ? await planDeLaPiece(supabase, sceneDuJeu) : null;
       const partie = lu ? await getCampaignById(supabase, params.campaignId) : null;
-      const callerId = partie?.gm_user_id ?? null;
+      const callerId = partie ? await quiTientLaPartie(supabase, partie) : null;
       if (sceneDuJeu && lu && callerId) {
         for (const vent of siens) disperses.push(...(await eteindreLesFlammes(supabase, { locationId: sceneDuJeu.locationId, spaceKey: lu.spaceKey, plan: params.plan, vent, callerId, scene: sceneDuJeu })));
       }

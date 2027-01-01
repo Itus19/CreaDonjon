@@ -77,6 +77,7 @@ import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
 import { aidesDuRituel, surPlace } from "@/src/server/services/lieuxDeMagie";
 import { ressourceQuiCanalise } from "@/src/core/rules/magie";
 import { rituelDemande } from "@/src/core/rules/lieuxDeMagie";
+import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { payerEnPoints, prixPour, refusDePayer, type RefusDePayer, type Rituel } from "@/src/server/services/magieDuMonde";
 import { lireLeSort, type PrixDUnSort, type SortDuRuleset } from "@/src/core/rules/recettes";
 import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
@@ -857,7 +858,7 @@ export async function castSoloSpell(
 
   // V5-32 : les points partent quand le sort part vraiment ; un sort forcé peut encore se briser et se retourner.
   if (enPoints && params.campaignId && params.dejaPaye !== true) {
-    const paye = await payerEnPoints(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, nom: spell.label, prix: enPoints.prix, rituel: enPoints.rituel });
+    const paye = await payerEnPoints(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, nom: spell.label, prix: enPoints.prix, rituel: enPoints.rituel, moteur: MOTEUR_DES_AFFLICTIONS });
     if ("refus" in paye) return { error: paye.refus };
     facts.push(...paye.faits);
     if (!paye.part) {
@@ -1693,8 +1694,7 @@ export async function castSoloSpell(
     // Rien de plus à dire : l'emplacement n'a pas été dépensé.
   } else if (cast.freeCast) facts.push(`${who} lance ${spell.label} sans dépenser d'emplacement (aptitude).`);
   else if (cast.spellRecall?.gratuit) facts.push(cast.spellRecall.fait);
-  // V5-32 : payé en points, aucun emplacement ne part.
-  else if (slotLevel > 0 && !rituel && !enPoints) facts.push(...(cast.spellRecall ? [cast.spellRecall.fait] : []), `Emplacement de niveau ${slotLevel} dépensé (il en reste ${cast.remainingSlots}).`);
+  else if (slotLevel > 0 && !rituel && !spell.points) facts.push(...(cast.spellRecall ? [cast.spellRecall.fait] : []), `Emplacement de niveau ${slotLevel} dépensé (il en reste ${cast.remainingSlots}).`);
   // V4-129 — Surcharge : les dégâts au maximum, puis le contrecoup nécrotique (Résistance et Immunité ignorées).
   if (cast.overchannel) {
     facts.push(`Surcharge magique : les dégâts de ${spell.label} sont au maximum.`);

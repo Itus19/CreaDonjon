@@ -102,7 +102,7 @@ L'apprentissage par un rite auprès d'une personne de renom (V4-275) est une cin
 | Style de jeu | Qui écrit |
 |---|---|
 | Solo | le moteur, à chaque jet et à chaque activité |
-| Table avec MJ humain, jeu à distance | l'app pour les jets faits dans ses écrans ; le MJ accorde le reste à la fin de la séance |
+| Table avec MJ humain, jeu à distance | l'app pour les jets faits dans ses écrans ; le MJ accorde le reste à la fin de la séance, pour toute la table ou par personne (outil Table, V5-42) |
 
 Une seule fiche pour tous les styles. Le MJ peut toujours accorder des heures, un niveau ou une recette, comme il corrige déjà un jet.
 
@@ -279,7 +279,7 @@ Un sort à 1 point est **gratuit** quand ses deux compétences atteignent 5.
 - **Plafond** : le coût ne dépasse pas le niveau de la plus faible compétence engagée.
 - Seul un niveau **vraiment pratiqué** compte ici, jamais la moitié d'une voisine : un élément neuf a un plafond de 0, et se tente en forçant.
 - **Forcer** : jusqu'à 5 points au-dessus, sur un jet de Volonté contre `10 + coût`. Échec : un **contrecoup** tiré sur une table (brique G4), écrite sur la fiche de la Canalisation ; ses dégâts lisent le dépassement (`overcast`).
-- **Rituel** : plusieurs personnes mettent leurs points en commun ; le plafond de qui mène monte de 1 à chaque doublement du nombre de participants ou d'heures.
+- **Rituel** : plusieurs personnes mettent leurs points en commun ; le plafond de qui mène monte de 1 à chaque doublement du nombre de participants ou d'heures. En solo, il se dit dans la phrase ; à la table, il se mène depuis la carte du sort, hors combat, avec les fiches que l'on tient (V5-42).
 
 ### 7.5 Les recettes
 
@@ -341,7 +341,7 @@ Ils s'inscrivent au **registre** de V4-417, dans les domaines de `specs/debut-de
 
 **Où ils vivent** (V5-37) : « qui canalise » dans les réglages du monde (`canalisation` : `none`, `reserved`, `learned`, `common`), que l'histoire lit, et recopié avec le budget et les heures dans `table_settings.birth`, que la fiche et la naissance lisent. Ce que le monde ferme à quelqu'un se lit comme une tare qui plafonne la Canalisation à zéro ; un don la rouvre s'il porte `opens_channeling`. « Les dieux » attend V5-34.
 
-**Les sorts connus au départ suivent la source de la magie** (décision de l'auteur) : avec `regles`, tout le grimoire du ruleset est connu ; avec `monde`, les recettes **naissent de l'histoire**. Pas de cran « aucun sort ».
+**Les sorts connus au départ suivent la source de la magie** (décision de l'auteur) : avec `regles`, tout le grimoire du ruleset est connu ; avec `monde`, les recettes **naissent de l'histoire**. Pas de cran « aucun sort » : qui a canalisé avant la partie naît avec autant de sorts que son niveau, parmi ceux que sa ville natale enseigne, sinon ceux qu'on enseigne quelque part.
 
 ### 8.1 Les recettes naissent de l'histoire
 
@@ -356,7 +356,7 @@ Ils s'inscrivent au **registre** de V4-417, dans les domaines de `specs/debut-de
 - **Le catalogue** se recopie dans le monde à sa création (`world.sorts` : clé, nom, coût), quand la magie vient du monde. Sans lui, l'histoire est celle d'avant, à l'octet près.
 - **Un pas tous les dix ans.** Une ville trouve un sort avec une chance proportionnelle à ses praticiens (un sur dix mille par pas), multipliée par ce qu'elle sait déjà (quinze fois de plus par sort) : un monde jeune en a peu, une école en trouve beaucoup. Elle cherche parmi les soixante plus simples qui restent, les premiers le plus souvent, au plus deux points au-dessus de ce qu'elle sait faire et dans la portée de sa meilleure tête (`3 + 1,5 × log2(praticiens)`).
 - **Elle en apprend** un de ses voisines par route une fois sur deux, et ceux de sa ruine quand on la rebâtit. **Elle en retient** `3 × √praticiens`, soixante au plus ; ce qui dépasse s'oublie par moitié. Un ban de la magie fait donc oublier en quelques décennies.
-- **Une ruine** garde trois sorts. Un sort qu'aucune ville en vie ne tient est perdu ; on ne le retrouve guère que dans une ruine (trois recherches sur cent suivent un sort perdu).
+- **Une ruine** garde trois sorts. Un sort qu'aucune ville en vie ne tient est perdu ; une ville le retrouve rarement (trois recherches sur cent suivent un sort perdu), et le personnage dans un livre : celui d'une ruine qui le gardait, ou d'un lieu sur quatre parmi ceux qui gardent un livre, si le sort fut trouvé avant lui.
 - **Mesuré** sur Anteau, dix graines, avec un catalogue de 414 sorts (le plus bas · la médiane · le plus haut) :
 
 | Années | Sorts connus | Sorts perdus | Le plus cher |
@@ -381,5 +381,4 @@ Ils s'inscrivent au **registre** de V4-417, dans les domaines de `specs/debut-de
 
 - Le nom définitif des règles (« Règles CreaDonjon » en attendant).
 - Tous les chiffres *(à régler)*.
-- Les écrans : la fin de séance du MJ (faits : l'atelier de sorts et le grimoire, V5-33 ; la fiche sans classe, V5-27 ; la création, V5-26). Chacun passe par des esquisses avant tout code.
 - Les listes elles-mêmes, que l'auteur retouche dans son ruleset.

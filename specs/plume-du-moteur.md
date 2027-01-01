@@ -332,7 +332,16 @@ interface TexteDePlume {
 }
 ```
 
-Le fil affiche les segments, puis les chiffres dessous, puis le détail dépliable des faits. Le texte est composé à tous les crans et gardé au journal ; un récit d'IA prend sa place quand il existe. À partir de V4-317, le texte peut être **donné** à un modèle pour reformulation (encadré comme une donnée, règle 10) ; il n'est toujours jamais **relu** par le moteur.
+Le fil affiche les segments, puis les chiffres dessous, puis le détail dépliable des faits. Le texte est composé à tous les crans et gardé au journal ; un récit d'IA prend sa place quand il existe. Le texte peut aussi être **donné** à un modèle pour reformulation (encadré comme une donnée, règle 10) ; il n'est toujours jamais **relu** par le moteur.
+
+**Le cran « reformulé »** (V4-317, `src/core/plume/reformulation.ts`, `src/server/ai/soloReformulation.ts`). Le moteur raconte seul, exactement comme au cran « sans récit » ; son texte s'affiche tout de suite, puis un modèle minuscule le récrit. Un garde compare les deux avant que la version du modèle prenne la place au fil. Il refuse :
+
+- un nom perdu ou ajouté (les mots que les tournures emploient elles-mêmes ne comptent pas pour des noms) ;
+- un nombre perdu, changé ou ajouté, en chiffres ou en lettres ;
+- une parole entre guillemets qui manque, s'ajoute ou change de place ; simplement mal recopiée, elle reprend son texte exact ;
+- une longueur sous 60 % ou au-dessus de 160 % de l'original, une autre personne du récit, un mot d'anglais.
+
+Un refus, une panne ou un fournisseur absent ne se voient pas : le texte de la plume reste. Le garde ne comprend pas le sens : un verbe retourné avec les mêmes noms et les mêmes nombres passerait. Les faits et les chiffres, lisibles sous le récit, restent la référence.
 
 ## 12. L'atelier et les cibles (V4-312)
 

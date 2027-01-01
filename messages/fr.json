@@ -2281,7 +2281,20 @@
     "fait": "fait",
     "echec": "erreur — {message}",
     "pnjRevenus": "PNJ revenus d'entre les morts : {n, plural, one {un malus baisse} other {# malus baissent}} d'un point.",
-    "echecPnjRevenus": "PNJ revenus d'entre les morts : erreur — {message}"
+    "echecPnjRevenus": "PNJ revenus d'entre les morts : erreur — {message}",
+    "heures": {
+      "bouton": "Heures de pratique",
+      "titre": "Heures de la séance",
+      "message": "Ce que chaque personne a pratiqué pendant la séance, même sans aucun jet dans l'app. Un nombre négatif en retire.",
+      "touteLaTable": "Toute la table",
+      "ajouter": "Ajouter une compétence",
+      "heuresDe": "Heures de {nom}",
+      "retirer": "Retirer {nom}",
+      "octroi": "{nom} : {heures},",
+      "niveaux": "niveau {avant} → {apres}",
+      "encore": "niveau {niveau}, encore {reste} avant le suivant",
+      "rien": "aucune heure"
+    }
   },
   "solo": {
     "donjon": {
@@ -2583,7 +2596,7 @@
       "ecrire": "Écrire l'achat : {objet}, {prix}"
     },
     "sansRecit": {
-      "bandeau": "Sans récit · faits du moteur",
+      "bandeau": "Raconté par le moteur",
       "lieu": "Le lieu",
       "presents": "Présents :",
       "inconnus": "{n, plural, one {une personne que tu ne connais pas} other {# personnes que tu ne connais pas}}",
@@ -3057,6 +3070,7 @@
     "iaDelai": "Le fournisseur d'IA a mis trop de temps à répondre : le dernier tour est resté muet",
     "iaRefusee": "Le fournisseur d'IA a refusé la requête (modèle introuvable ou hors de ton offre, sans outils ou qui n'écrit pas de texte, ou adresse incorrecte) : le dernier tour est resté muet",
     "iaInutilisable": "Le modèle a répondu sans récit utilisable (il gère peut-être mal les outils) : le dernier tour est resté muet",
+    "iaReformule": "Récit reformulé : le moteur raconte, puis ton modèle récrit son texte quand il répond. S'il ne répond pas, ou s'il change un nom ou un nombre, le texte du moteur reste",
     "iaSansRecit": "Sans récit : aucune IA n'est appelée, le tour s'affiche en faits du moteur",
     "iaInconnue": "Fournisseur d'IA : aucun tour joué pour l'instant",
     "iaChoixModele": "Modèle d'IA utilisé",
@@ -3067,6 +3081,7 @@
       "inconnu": "IA : aucun tour joué",
       "repond": "IA : dernier tour raconté",
       "sans_recit": "Sans récit",
+      "reformule": "Récit reformulé",
       "aucun_fournisseur": "Aucune IA déclarée",
       "quota": "IA muette : quota atteint",
       "limite": "IA muette : trop d'appels",
@@ -6701,10 +6716,12 @@
       "titre": "Le récit",
       "cran": "Le cran du récit",
       "cran_aucun": "Sans récit",
+      "cran_reformule": "Reformulé",
       "cran_petit": "Petit",
       "cran_moyen": "Moyen",
       "cran_grand": "Grand",
       "cranAide_aucun": "Aucune IA n'est appelée : le tour s'affiche en faits du moteur. Les mêmes règles, les mêmes jets. Tu ne peux pas encore parler aux présents.",
+      "cranAide_reformule": "Le moteur raconte, comme sans récit, et son texte s'affiche tout de suite. Ton modèle le récrit ensuite pour qu'il coule mieux ; s'il change un nom ou un nombre, le texte du moteur reste. Pour un modèle minuscule.",
       "cranAide_petit": "Un récit de {min} à {max} mots. L'IA lit les faits du tour et qui est présent. Pour un petit modèle, sans carte graphique.",
       "cranAide_moyen": "Un récit de {min} à {max} mots. L'IA lit aussi le lieu, le détail des présents et le récit précédent.",
       "cranAide_grand": "Un récit de {min} à {max} mots. L'IA lit aussi les derniers récits, tes quêtes et des passages du wiki.",
@@ -7733,7 +7750,30 @@
     "sansNom": "Donne un nom à ce sort pour le chercher.",
     "trouve": "{sort} est trouvé. Il entre au grimoire.",
     "manque": "Le sort échappe.",
-    "melangeAppris": "Ces deux éléments donnent : {nom}."
+    "melangeAppris": "Ces deux éléments donnent : {nom}.",
+    "selonCompetences": "1d20 + compétences du sort",
+    "aForcer": "à forcer, Volonté {dd}",
+    "payeEnPoints": "payé en points",
+    "plusDePoints": "Plus assez de points de magie : le repos les rend.",
+    "horsDAtteinte": "Ce sort dépasse de trop loin ce que le personnage maîtrise.",
+    "sortsConnus": "Sorts connus",
+    "petitsSorts": "Petits sorts",
+    "grandsSorts": "Autres sorts",
+    "rituel": {
+      "bouton": "En rituel",
+      "heures": "Pendant",
+      "aide": "{nom} prête ses points ({reste})",
+      "personne": "Personne d'autre ne peut prêter ses points depuis cette fiche.",
+      "plafond": "Plafond relevé de {n}.",
+      "libre": "Aucun jet pour le lancer.",
+      "force": "Il reste à forcer : Volonté contre {dd}.",
+      "tropHaut": "Encore trop haut, même en forçant.",
+      "sansPoints": "Pas assez de points, même réunis.",
+      "lancer": "Mener le rituel",
+      "degats": "Dégâts : {n}.",
+      "illisible": "Les personnes qui peuvent aider n'ont pas pu être lues.",
+      "echec": "Le rituel n'a pas abouti."
+    }
   },
   "liens": {
     "etats": {

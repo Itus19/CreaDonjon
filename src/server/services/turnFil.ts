@@ -57,13 +57,13 @@ function mapNarration(base: { id: string; seq: number; createdAt: string }, payl
 }
 
 /** V4-226 — la scène que le moteur a dite de chaque tour, tant qu'aucun récit ne l'a raconté : le récit la remplace. */
-function scenesDites(events: readonly SessionEventRow[], racontes: ReadonlySet<unknown>): Map<string, { scene: string; causes?: string[] }> {
+function scenesDites(events: readonly SessionEventRow[], racontes: ReadonlySet<unknown>, recrits: ReadonlySet<string> = new Set()): Map<string, { scene: string; causes?: string[] }> {
   const out = new Map<string, { scene: string; causes?: string[] }>();
   for (const e of events) {
     const payload = e.kind === "rule_application" ? (e.payload as { du_tour?: unknown; combat_de?: unknown; avant_le_combat?: unknown; scene?: unknown } | null) : null;
     // V4-313 : le combat raconté d'un geste, puis la scène du même tour quand le combat vient de finir.
     const geste = payload?.du_tour ?? payload?.combat_de;
-    if (typeof geste !== "string" || racontes.has(geste)) continue;
+    if (typeof geste !== "string" || racontes.has(geste) || recrits.has(e.id)) continue;
     const dite = payload?.combat_de ? null : lireLaSceneDite(payload?.scene);
     const texte = payload?.combat_de ? texteDuCombat(payload) : dite?.texte;
     const deja = out.get(geste);
@@ -73,6 +73,18 @@ function scenesDites(events: readonly SessionEventRow[], racontes: ReadonlySet<u
     if (texte) out.set(geste, { scene: suite.filter(Boolean).join(" "), ...(causes.length > 0 ? { causes } : {}) });
   }
   return out;
+}
+
+/** V4-317 — ce qu'un texte reformulé remplace : ces passages-là, et pas ce que le moteur a raconté du même geste ensuite. */
+const recritPar = (e: SessionEventRow): string[] => {
+  const ids = e.kind === "narration" ? (e.payload as { reformule?: unknown } | null)?.reformule : undefined;
+  return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+};
+
+/** V4-317 — le texte que le moteur a écrit d'un geste, tel que le fil le montre, et les événements d'où il vient. */
+export function texteDuGeste(events: readonly SessionEventRow[], eventId: string): { texte: string; sources: string[] } | null {
+  const texte = scenesDites(events, new Set()).get(eventId)?.scene;
+  return texte ? { texte, sources: events.map((e) => e.id) } : null;
 }
 
 /** V4-18 — les récits coupés que « Raconter ce tour » a remplacés : seul le dernier d'un même tour se montre. */
@@ -420,14 +432,15 @@ export function withTurnSummaries(events: readonly SessionEventRow[], maintenant
   // Le début du premier tour : avant lui, rien n'est replié.
   const premierTour = events.find((e) => e.id === resumes[0]?.startEventId)?.seq ?? Infinity;
   // V3.2-213 : les événements déjà racontés, pour savoir si l'ouverture l'est.
-  const racontes = new Set(events.filter((e) => e.kind === "narration").map((e) => (e.payload as { from_event?: unknown } | null)?.from_event));
+  const recrits = new Set(events.flatMap(recritPar));
+  const racontes = new Set(events.filter((e) => e.kind === "narration" && recritPar(e).length === 0).map((e) => (e.payload as { from_event?: unknown } | null)?.from_event));
   // V4-65 : les reprises du tour des PNJ, où se lisent les réponses aux attaques d'opportunité.
   const reprises = events.flatMap((e) => {
     const payload = (e.payload as Record<string, unknown> | null) ?? {};
     return e.kind === "rule_application" && (payload.reprise_opportunite || payload.reprise_pret || payload.reprise_reaction) ? [{ seq: e.seq, payload }] : [];
   });
   const remplaces = recitsRemplaces(events);
-  const scenes = scenesDites(events, racontes);
+  const scenes = scenesDites(events, racontes, recrits);
   const items: FilItem[] = [];
   // V4-24 : le moteur pose l'offre avant le récit, qui la raconte ; la carte se lit après lui, quand il y en a un.
   const cartes: FilItem[] = [];

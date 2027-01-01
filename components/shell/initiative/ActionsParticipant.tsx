@@ -40,6 +40,7 @@ import type { PastilleDeJet } from "@/lib/ui/outilDes";
 import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
 import { armesDesAptitudes, bottesEnPlusDesAptitudes, secondeLameOuverte } from "@/lib/ui/armesDAptitudeALaTable";
 import { armesAEnduireALaTable, cleMagiqueDe, objetsALaTable, objetsJetesALaTable, poisonsALaTable, sortsDesObjetsDuSac, type ChoixDeLancer } from "@/lib/ui/objetsALaTable";
+import { useGrimoire } from "@/components/blocks/useGrimoire";
 import RangeeDAction from "./RangeeDAction";
 import RangeesObjetsJetes from "./RangeesObjetsJetes";
 import Dropdown from "@/components/shared/Dropdown";
@@ -325,6 +326,7 @@ function TitreGroupe({ children }: { children: React.ReactNode }) {
 
 function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntiteLu[]; legendaires: LegendairesDeLaLigne | null; contexte: Contexte }) {
   const t = useTranslations("initiative");
+  const tm = useTranslations("atelierMagie");
   const ouvrirAttaque = useOuvrirAttaqueLegendaire(contexte);
   const to = useTranslations("regles.objet");
   const ouvrir = useOuvrirJet(contexte);
@@ -399,12 +401,14 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
         : [],
     [inventaire]
   );
+  // V5-42 : une personne sans classe paie peut-être ses sorts en points (magie du monde) ; lu au dépliage, puis à chaque compte de tour.
+  const grimoire = useGrimoire({ entityId: entityId ?? null, campaignId: contexte.campaignId, actif: personnage.success && classes.length === 0 && sorts.success && sorts.data.known.length > 0, relireQuand: compteDuTour });
   const sortsPrepares = useMemo(
     () =>
       sorts.success
-        ? sorts.data.known.flatMap((k) => (k.ref.kind === "rule" && (sorts.data.prepared.includes(k.ref.key) || gratuits.has(k.ref.key)) ? [{ ref: k.ref, cle: k.ref.key }] : []))
+        ? sorts.data.known.flatMap((k) => (k.ref.kind === "rule" && (grimoire?.sorts[k.ref.key] !== undefined || sorts.data.prepared.includes(k.ref.key) || gratuits.has(k.ref.key)) ? [{ ref: k.ref, cle: k.ref.key }] : []))
         : [],
-    [sorts, gratuits]
+    [sorts, gratuits, grimoire]
   );
   // V4-211 : un sort mineur connu peut porter une option d'attaque d'arme (Coup au but) sans être préparé.
   const sortsConnus = useMemo(() => (sorts.success ? sorts.data.known.flatMap((k) => (k.ref.kind === "rule" ? [k.ref.key] : [])) : []), [sorts]);
@@ -558,17 +562,18 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
         const relanceCiblee = genre === "spell_attack" ? optionsAuJet.relance(sortDuJet) : undefined;
         // V4-151 (esquisse A) : le Verbe de la création coche une seconde cible pour les deux mots de pouvoir qu'il nomme.
         const ciblesMax = ciblesDuMot({ features: regles, spellKey: s.cle });
-        const detail = niveau === 0 ? t("sortMineur") : t("sortNiveau", { niveau });
+        const enPoints = grimoire?.sorts[s.cle];
+        const detail = enPoints ? [tm("points", { n: enPoints.points }), ...(enPoints.bloque ? [tm(enPoints.bloque === "sans_points" ? "plusDePoints" : "horsDAtteinte")] : enPoints.force !== undefined ? [tm("aForcer", { dd: enPoints.force })] : [])].join(" · ") : niveau === 0 ? t("sortMineur") : t("sortNiveau", { niveau });
         const zone = zoneDuSort(blocsDeRegle[s.cle]);
         return (
           <Rangee key={s.cle} nom={nom} detail={detail}>
             {genre === "spell_attack" && (
-              <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("touche")}`, kind: "spell_attack", action, formule: null, touche: true, pastilles, relanceCiblee })} className={BOUTON_JET}>
+              <button type="button" disabled={!contexte.enCours || enPoints?.bloque !== undefined} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("touche")}`, kind: "spell_attack", action, formule: null, touche: true, pastilles, relanceCiblee })} className={BOUTON_JET}>
                 {t("touche")} ▸
               </button>
             )}
             {genre === "spell_save" && (
-              <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("sauvegarde")}`, kind: "spell_save", action, formule: null, touche: false, pastilles, zone })} className={BOUTON_JET}>
+              <button type="button" disabled={!contexte.enCours || enPoints?.bloque !== undefined} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("sauvegarde")}`, kind: "spell_save", action, formule: null, touche: false, pastilles, zone })} className={BOUTON_JET}>
                 {t("sauvegarde")} ▸
               </button>
             )}
@@ -576,7 +581,7 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
               <>
                 <button
                   type="button"
-                  disabled={!contexte.enCours}
+                  disabled={!contexte.enCours || enPoints?.bloque !== undefined}
                   title={indice}
                   onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("sansEmplacement")}`, kind: genre, action: actionGratuite, formule: null, touche: genre === "spell_attack", pastilles, relanceCiblee, zone })}
                   className={BOUTON_JET_OR}
@@ -587,7 +592,7 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
               </>
             )}
             {genre === "heal" && (
-              <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("soin")}`, kind: "heal", action, formule: null, touche: false, pastilles, ciblesMax })} className={BOUTON_JET}>
+              <button type="button" disabled={!contexte.enCours || enPoints?.bloque !== undefined} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("soin")}`, kind: "heal", action, formule: null, touche: false, pastilles, ciblesMax })} className={BOUTON_JET}>
                 {t("soin")} ▸
               </button>
             )}
@@ -595,7 +600,7 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
             {genre === "spell_effect" && (
               <button
                 type="button"
-                disabled={!contexte.enCours}
+                disabled={!contexte.enCours || enPoints?.bloque !== undefined}
                 title={indice}
                 onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t(geste ?? "prononcer")}`, kind: "spell_effect", action, formule: null, touche: false, pastilles, ciblesMax, ...(geste === "dissiper" ? { testDIncantation: true } : {}), ...(geste === "deceler" ? { soiSeul: true } : {}), ...(delaiMinutes !== undefined ? { delaiMinutes } : {}) })}
                 className={BOUTON_JET}

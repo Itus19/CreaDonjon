@@ -154,6 +154,7 @@ import { insertDiceRoll } from "@/src/server/repos/diceRolls";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { COUP_AU_BUT, desRadiantsDuCoupAuBut } from "@/src/core/rules/coupAuBut";
+import { payerALaTable } from "@/src/server/services/magieDuMonde";
 import { payerLancerDObjet, preparerLancerDObjet, refusDObjet, type ItemCastRefusal, type LancerDObjetPrepare } from "@/src/server/services/objetsQuiLancent";
 import { serverRng } from "@/src/server/services/rng";
 import { reduireParLesJetonsALaTable } from "@/src/server/services/jetonsALaTable";
@@ -1028,6 +1029,10 @@ export type TargetedRollErrorReason =
   | "no_save_data"
   | "no_formula"
   | "no_slot_available"
+  /** V5-42 : la magie du monde se paie en points ; pas assez, ou trop loin au-dessus de ce qu'il maîtrise. */
+  | "no_channeling"
+  | "no_magic_points"
+  | "beyond_mastery"
   /** V4-129 : « Sans emplacement » demandé, aucun lancer gratuit ne reste. */
   | "no_free_cast"
   /** V4-134 : une option de Métamagie refusée (non choisie, inapplicable, une de trop, faute de points). */
@@ -2931,6 +2936,35 @@ export async function resolveTargetedRoll(
     }
     // V4-211 (brique A14) : ce que ses règles proposent à ce sort, joué avant lui ; `castSpell` relit la fiche.
     if (action.options?.length && !action.seekingReroll) await jouerLesOptions(ctx, action.options, [input.kind], { key: action.spellKey, level: action.slotLevel, school: mechanics?.school });
+    // V5-42 : la magie du monde se paie en points. Un mur ou un sort sans sauvegarde se voit avant : un refus ne prend rien.
+    const enPoints = ctx.competences?.magie !== undefined && !params.freeCast && !objet && !action.seekingReroll && !ctx.sheet.grantedSpells.some((g) => g.key === action.spellKey);
+    const caAvantDePayer = enPoints && input.kind === "spell_attack" ? await caAvecAbri(undefined, true) : null;
+    if (enPoints && input.kind === "spell_save" && !panVise && !mechanics?.save) return { ok: false, reason: "no_save_data" };
+    if (caAvantDePayer === "total" || (enPoints && input.kind === "spell_save" && !panVise && (input.extraTargetIds ?? []).length === 0 && (await murQuiArreteLeSort()) !== null)) return { ok: false, reason: "total_cover" };
+    const lanceur = ctx;
+    const paiement = enPoints
+      ? await payerALaTable(supabase, {
+          ctx: lanceur,
+          campaignId: params.campaignId,
+          callerId: params.callerId,
+          cle: action.spellKey,
+          locale: params.locale,
+          combat: {
+            combatId: combat.id,
+            participant: (participantsSignes ?? (await listCombatParticipants(supabase, combat.id))).find((l) => l.entity_id === lanceur.entityId) ?? null,
+          },
+          moteur: {
+            ...moteurDesAfflictionsSurPlace(),
+            appliquer: (sb, q) => applyResolvedEffects(sb, { ...q, ...(joueur && participantsSignes ? { signedWrites: { ownEntityIds: new Set([lanceur.entityId]) }, participants: participantsSignes } : {}) }),
+          },
+        })
+      : null;
+    if (paiement && "refus" in paiement) return { ok: false, reason: paiement.refus === "no_campaign" ? "invalid_action" : paiement.refus };
+    const paye = paiement;
+    for (const f of paye?.faits ?? []) fait(f);
+    if (paye?.part === false) {
+      return { ok: true, verdict: null, amount: null, facts, changes: [], hints: [], ignored: [], targetOutOfFight: false, chained: null, rollEventId: null, rollWindowId: null, saveRequestId: null, dice: null };
+    }
     // V4-129 : Surcharge et lancer gratuit choisis au lancer ; `castSpell` vérifie qu'ils s'appliquent.
     const castBase = {
       // V4-159 : les dés de la formule principale saisis à la table.
@@ -2938,10 +2972,10 @@ export async function resolveTargetedRoll(
       entityId: ctx.entityId,
       campaignId: params.campaignId,
       spellKey: action.spellKey,
-      slotLevel: objet ? objet.niveau : action.slotLevel,
+      slotLevel: objet ? objet.niveau : (paye?.niveau ?? action.slotLevel),
       actorUserId: params.callerId,
       locale: params.locale,
-      ...(params.freeCast || objet ? { free: true } : {}),
+      ...(params.freeCast || objet || paye ? { free: true } : {}),
       ...(action.freeCast ? { freeCastMode: action.freeCast } : {}),
       ...(action.overchannel ? { overchannel: true } : {}),
       // V4-171 (esquisse 2A) : l'Intervention divine cochée au lancer ; `castSpell` vérifie le sort et l'usage.
@@ -3028,7 +3062,7 @@ export async function resolveTargetedRoll(
 
     if (input.kind === "spell_attack") {
       // V4-161 : un mur sur la ligne, le sort ne part pas (aucun emplacement dépensé).
-      const caDuSort = await caAvecAbri(undefined, true);
+      const caDuSort = paye ? caAvantDePayer : await caAvecAbri(undefined, true);
       if (caDuSort === "total") return { ok: false, reason: "total_cover" };
       // V4-173 : Chasseur précis, l'Avantage contre la proie marquée vaut aussi pour une attaque de sort.
       const faitsAttaqueDeSort = await faitsDesMarques();
@@ -3154,7 +3188,7 @@ export async function resolveTargetedRoll(
       );
     } else if (input.kind === "spell_save" && (input.extraTargetIds ?? []).some((id) => id !== target.id)) {
       // V4-144 (esquisse A) : plusieurs cibles cochées — les dégâts une fois, chaque sauvegarde lancée par le serveur (exécuteur unique).
-      const dc = objet?.dc ?? ctx.sheet.spellcasting?.saveDc;
+      const dc = objet?.dc ?? paye?.saveDc ?? ctx.sheet.spellcasting?.saveDc;
       if (!mechanics?.save || dc === undefined) return { ok: false, reason: "no_save_data" };
       const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
       const autres = [...new Set(input.extraTargetIds)].filter((id) => id !== target.id).flatMap((id) => lignes.filter((l) => l.id === id && l.combat_id === combat.id && !estObjetDeSort(l)));
@@ -3226,7 +3260,7 @@ export async function resolveTargetedRoll(
       // V3.1-111 (ADR 0044) : la cible RÉSISTE — on lance le sort et ses
       // dégâts, on fige les deux issues, et on DEMANDE la sauvegarde au
       // joueur de la cible (ou au MJ). Rien n'est appliqué ici.
-      const dc = objet?.dc ?? ctx.sheet.spellcasting?.saveDc;
+      const dc = objet?.dc ?? paye?.saveDc ?? ctx.sheet.spellcasting?.saveDc;
       if (!mechanics?.save || dc === undefined) return { ok: false, reason: "no_save_data" };
       // V4-144 : l'exécuteur joue un échec pour la cible, sans dé, seulement pour figer l'effet qui dure qu'elle porterait.
       const ab = abiliteDeSauvegarde(mechanics.save.ability);
@@ -3372,7 +3406,7 @@ export async function resolveTargetedRoll(
             rng: rngAttaque,
             joueuse: joueur,
             // V4-197 (Briseur de sorts) : rien ne finit, l'emplacement payé est gardé (un objet qui lance le sort n'en paie pas).
-            ...(cast.spellRecall?.gratuit || params.freeCast ? {} : emplacementGardePour(ctx, action.spellKey, objet ? 0 : action.slotLevel)),
+            ...(cast.spellRecall?.gratuit || params.freeCast || paye ? {} : emplacementGardePour(ctx, action.spellKey, objet ? 0 : action.slotLevel)),
           });
           for (const f of faits) fait(f);
         } else if (e.action === "reveal" && estUneDetection(e.what)) {

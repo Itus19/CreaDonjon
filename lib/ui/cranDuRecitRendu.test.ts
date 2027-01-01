@@ -19,16 +19,16 @@ function rendre(patch: Partial<RecitSettings>, locale: "fr" | "en" = "fr"): stri
 }
 
 describe("Le cran du récit : rendu (V4-17)", () => {
-  it("quatre pastilles, une seule choisie, et la longueur du cran", () => {
+  it("cinq pastilles, une seule choisie, et la longueur du cran", () => {
     const html = rendre({ cran: "moyen" });
-    expect(html.match(/role="radio"/g)).toHaveLength(4);
+    expect(html.match(/role="radio"/g)).toHaveLength(5);
     expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
     expect(html).toContain("150 à 250 mots");
   });
 
   it("l'interrupteur de l'ancien récit n'existe qu'au cran grand", () => {
     expect(rendre({ cran: "grand" })).toContain('role="switch"');
-    for (const cran of ["aucun", "petit", "moyen"] as const) expect(rendre({ cran })).not.toContain('role="switch"');
+    for (const cran of ["aucun", "reformule", "petit", "moyen"] as const) expect(rendre({ cran })).not.toContain('role="switch"');
   });
 
   it("ce que le texte simple ne sait pas encore faire est dit, et seulement là", () => {
@@ -39,6 +39,6 @@ describe("Le cran du récit : rendu (V4-17)", () => {
   });
 
   it("chaque cran a ses libellés en anglais aussi", () => {
-    for (const cran of ["aucun", "petit", "moyen", "grand"] as const) expect(rendre({ cran }, "en")).not.toContain("partie.recit");
+    for (const cran of ["aucun", "reformule", "petit", "moyen", "grand"] as const) expect(rendre({ cran }, "en")).not.toContain("partie.recit");
   });
 });

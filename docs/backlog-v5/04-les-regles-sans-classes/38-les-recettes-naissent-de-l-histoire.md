@@ -24,4 +24,13 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 - **Qui l'a trouvé** : un nom dans la langue de son peuple, l'année et la ville, sur la page de la ville (bloc du MJ).
 - **En jeu** : quelqu'un d'ici enseigne les sorts de sa ville au prix d'une leçon, sauf au ban ; la carte « Ton savoir » les propose ; un mage du lieu en sait autant que son niveau (il manquait depuis V5-47) ; le livre d'une ruine porte d'abord un sort perdu, qui s'étudie comme un parchemin.
 - **2 500 ans** : l'histoire se calcule sur 2 000 ans au plus à la création ; les 500 suivants passent par la suite du jeu, comme une longue absence.
-- **Limites.** Un monde déjà créé n'a pas de catalogue et ne change pas. Les sorts d'une fiche retouchée bloc par bloc gardent le coût de leur fiche de base. Une trouvaille n'est pas un événement de la frise. Un personnage neuf n'a pas de sorts de naissance : l'écran de création (V5-26) pourra en proposer d'après sa ville. Pas joué en vraie partie.
+- **Limites.** Un monde déjà créé n'a pas de catalogue et ne change pas. Les sorts d'une fiche retouchée bloc par bloc gardent le coût de leur fiche de base. Une trouvaille n'est pas un événement de la frise.
+
+**Joué dans une vraie partie** (1er janvier 2027, base locale, Anteau à 500 et 1 500 ans, les vraies règles sans classes, sans migration). Une personne née dans une école de magie apprend un sort auprès d'un maître, fait lire un grimoire de ruine par un scribe, l'étudie et le lance. Ce que l'essai a corrigé :
+- **Une partie neuve perdait le contenu d'une partie de ses fiches** (plus de cent sur 269 au premier essai) : copier un jeu de règles écrit toutes ses lignes à la même date, et un bloc lu avant sa fiche était ignoré. La fiche passe toujours devant (`sortOverrideRows`). Le mal touchait toute variante copiée, pas seulement ces règles.
+- **Dans la rue, aucun maître** : la scène n'y porte pas la ville, et toute partie commence là. L'entraînement et la carte « Ton savoir » lisent sa page (`dansSaVille`). Les autres services de la ville : V5-64.
+- **« Je demande à un maître de m'enseigner… »** se comprend, sans compter les journées ; « je fais lire mon livre par un scribe » aussi.
+- **S'entraîner à la nage** ne lance plus un jet d'Athlétisme en plus.
+- **Qui a canalisé avant la partie naît avec des sorts** : autant que son niveau, de sa ville natale ou de ce qu'on enseigne ailleurs, comme les mages du lieu. Un compagnon qui reprend garde les siens.
+- **Les sorts perdus se retrouvent** : à 1 500 ans, 141 perdus et aucun livre n'en portait. Un lieu sur quatre qui peut garder un livre (temple, tombeau, lazaret, forteresse, ville morte) tient maintenant un sort oublié, trouvé avant lui : 25 lieux sur 202.
+- **Sans avoir jamais canalisé**, le refus le dit, au lieu de promettre que le repos rendra des points.

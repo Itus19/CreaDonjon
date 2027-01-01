@@ -614,7 +614,7 @@ export async function updateTurnBudgetFor(
 export async function lireTourDuPj(
   supabase: TypedClient,
   params: { campaignId: string; entityId: string },
-): Promise<{ combatId: string; ligne: CombatParticipantRow; lignes: CombatParticipantRow[]; usage: TurnUsage; budget: TurnBudget; stamp: string; /** Sa place dans l'ordre du combat. */ rang: number } | null> {
+): Promise<{ combatId: string; round: number; ligne: CombatParticipantRow; lignes: CombatParticipantRow[]; usage: TurnUsage; budget: TurnBudget; stamp: string; /** Sa place dans l'ordre du combat. */ rang: number } | null> {
   const combat = await getActiveCombatForCampaign(supabase, params.campaignId);
   if (!combat || combat.status !== "running") return null;
   const lignes = await listCombatParticipants(supabase, combat.id);
@@ -628,7 +628,7 @@ export async function lireTourDuPj(
   // V4-188 : au tour neuf, le cavalier d'une monture contrôlée se déplace à la vitesse de sa monture.
   const neuf = usage.budget?.at !== stamp;
   const etats = Array.isArray(ligne.conditions) ? ligne.conditions.filter((c): c is string => typeof c === "string") : [];
-  return { combatId: combat.id, ligne, lignes, usage, budget: mouvementEnSelle(budgetForTurn(usage.budget, stamp), etats, neuf), stamp, rang };
+  return { combatId: combat.id, round: combat.round, ligne, lignes, usage, budget: mouvementEnSelle(budgetForTurn(usage.budget, stamp), etats, neuf), stamp, rang };
 }
 
 /**

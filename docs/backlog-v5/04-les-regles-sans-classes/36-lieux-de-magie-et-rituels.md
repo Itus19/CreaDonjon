@@ -28,4 +28,4 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 **Limites.**
 - Une terre sacrée est reconnue, mais ne refait encore rien : la Faveur arrive avec V5-34, qui attend l'avis de l'auteur sur l'équilibre de la foi.
 - Un personnage non joueur ne prête la main que s'il a des heures de Canalisation : elles lui viennent de V5-47.
-- À la table, le lieu vient de la scène de la campagne ; sans scène, il est ordinaire. Le rituel à la table est dans V5-42.
+- À la table, le lieu vient de la scène de la campagne ; sans scène, il est ordinaire. Le rituel à la table est venu avec V5-42.

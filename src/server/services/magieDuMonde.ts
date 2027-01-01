@@ -1,21 +1,25 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
+import type { Locale } from "@/src/i18n/request";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import { resolveCheckRoll } from "@/src/core/rules/action";
+import { canCastSpell } from "@/src/core/rules/castableSpells";
 import { consequenceVide } from "@/src/core/rules/afflictions";
 import { HEURES_D_UN_JET, type NiveauLu } from "@/src/core/rules/competences";
 import { contrecoup } from "@/src/core/rules/composer";
 import { runEffectList } from "@/src/core/rules/effectList";
-import { lireLeSort, prixDuSort, type PrixDUnSort, type SortDuRuleset } from "@/src/core/rules/recettes";
+import { lireLeSort, nombresDeLaRecette, prixDuSort, type PrixDUnSort, type SortDuRuleset } from "@/src/core/rules/recettes";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { contrecoupDuLieu, partagerLesPoints, renfortDuLieu, renfortDuRituel } from "@/src/core/rules/lieuxDeMagie";
 import { ressourceQuiCanalise } from "@/src/core/rules/magie";
 import { RECETTES_FR } from "@/src/i18n/recettesFr";
-import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
-import { jouerLaConsequence, porteursDeLaCampagne } from "@/src/server/services/afflictionsEnBase";
+import type { CombatParticipantRow } from "@/src/server/repos/combats";
+import { jouerLaConsequence, porteursDeLaCampagne, type MoteurDesAfflictions, type PorteurDAffliction } from "@/src/server/services/afflictionsEnBase";
 import { recordRoll, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { surPlace, type AideAuRituel } from "@/src/server/services/lieuxDeMagie";
+import { lanceurSousSilence } from "@/src/server/services/silenceAuLancer";
+import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { apprendre } from "@/src/server/services/pratique";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { serverRng } from "@/src/server/services/rng";
@@ -67,8 +71,17 @@ export async function jetDeMagie(supabase: TypedClient, ctx: CharacterActionCont
   return { total: jet.total, reussi: jet.total >= dd };
 }
 
-/** La magie se retourne : la table du ruleset, ses dégâts et ses états, sur qui a lancé le sort. */
-export async function subirLeContrecoup(supabase: TypedClient, p: { ctx: CharacterActionContext; campaignId: string; callerId: string; de: number }): Promise<string[]> {
+/** V5-42 : le combat où le sort part, déjà lu par l'appelant. */
+export interface CombatDuLanceur {
+  combatId: string;
+  participant: CombatParticipantRow | null;
+}
+
+/**
+ * La magie se retourne : la table du ruleset, ses dégâts et ses états, sur qui a lancé le sort.
+ * `moteur` : qui les écrit, donné par l'appelant (ADR 0054 : pas de cycle ; une joueuse à la table n'écrit que par changement signé).
+ */
+export async function subirLeContrecoup(supabase: TypedClient, p: { ctx: CharacterActionContext; campaignId: string; callerId: string; de: number; moteur: MoteurDesAfflictions; combat?: CombatDuLanceur | undefined }): Promise<string[]> {
   const { ctx } = p;
   const table = contrecoup(ctx.competences?.catalogue ?? [], p.de + contrecoupDuLieu(ctx.competences?.magie?.lieu));
   if (!table) return [];
@@ -88,8 +101,10 @@ export async function subirLeContrecoup(supabase: TypedClient, p: { ctx: Charact
     console.error("Contrecoup injouable", ctx.rulesetId, joue.detail);
     return [];
   }
-  const { porteurs, combatId } = await porteursDeLaCampagne(supabase, p.campaignId);
-  const porteur = porteurs.find((x) => x.entityId === ctx.entityId) ?? { cle: ctx.entityId, nom: ctx.entityName, entityId: ctx.entityId, participant: null, estPj: true };
+  const { moteur } = p;
+  const seul: PorteurDAffliction = { cle: ctx.entityId, nom: ctx.entityName, entityId: ctx.entityId, participant: p.combat?.participant ?? null, estPj: true };
+  const { porteurs, combatId } = p.combat ? { porteurs: [seul], combatId: p.combat.combatId } : await porteursDeLaCampagne(supabase, p.campaignId);
+  const porteur = porteurs.find((x) => x.entityId === ctx.entityId) ?? seul;
   const degats = joue.effects.flatMap((e) => (e.action === "deal_damage" && e.amount > 0 ? [{ porteur: porteur.cle, montant: e.amount, type: e.damage_type ?? "" }] : []));
   await jouerLaConsequence(supabase, {
     campaignId: p.campaignId,
@@ -99,12 +114,12 @@ export async function subirLeContrecoup(supabase: TypedClient, p: { ctx: Charact
     consequence: { ...consequenceVide(), degats, poser: joue.applied.map((e) => ({ ...e, bearer: porteur.cle, ruleKey: "contrecoup" })) },
     avant: [],
     note: "Contrecoup",
-    moteur: MOTEUR_DES_AFFLICTIONS,
+    moteur,
   });
   // À terre n'a pas de durée : posé tel quel, comme un geste.
   const simples = joue.effects.flatMap((e): ResolvedEffect[] => (e.action === "apply_condition" ? [{ ...e, who: porteur.participant ? `participant:${porteur.participant.id}` : ctx.entityId }] : []));
   if (simples.length > 0) {
-    await MOTEUR_DES_AFFLICTIONS.appliquer(supabase, {
+    await moteur.appliquer(supabase, {
       campaignId: p.campaignId,
       callerId: p.callerId,
       actor: porteur.participant ? null : { entityId: ctx.entityId, name: ctx.entityName, hpMax: ctx.sheet.hitPoints.max, speed: ctx.sheet.speed.value },
@@ -147,7 +162,7 @@ export async function pratiquerLaMagie(supabase: TypedClient, ctx: CharacterActi
 }
 
 /** Payer un sort connu. `part` : faux quand le forcer l'a brisé ; ses points sont alors perdus et le contrecoup subi. */
-export async function payerEnPoints(supabase: TypedClient, p: { ctx: CharacterActionContext; campaignId: string; callerId: string; nom: string; prix: PrixDUnSort; rituel?: Rituel | null }): Promise<{ part: boolean; faits: string[] } | { refus: RefusDePayer }> {
+export async function payerEnPoints(supabase: TypedClient, p: { ctx: CharacterActionContext; campaignId: string; callerId: string; nom: string; prix: PrixDUnSort; moteur: MoteurDesAfflictions; rituel?: Rituel | null; combat?: CombatDuLanceur | undefined }): Promise<{ part: boolean; faits: string[] } | { refus: RefusDePayer }> {
   const { ctx, prix } = p;
   const reserve = await reserveDeMagie(supabase, ctx);
   if (prix.effort.geste === "refus") return { refus: "beyond_mastery" };
@@ -170,17 +185,63 @@ export async function payerEnPoints(supabase: TypedClient, p: { ctx: CharacterAc
     const jet = await jetDeMagie(supabase, ctx, ctx.competences!.lecteur.fond("will"), prix.effort.dd, `Volonté pour forcer ${p.nom}`);
     faits.push(RECETTES_FR.force(ctx.entityName, jet.total, prix.effort.dd, jet.reussi));
     part = jet.reussi;
-    if (!part) faits.push(...(await subirLeContrecoup(supabase, { ctx, campaignId: p.campaignId, callerId: p.callerId, de: prix.effort.de })));
+    if (!part) faits.push(...(await subirLeContrecoup(supabase, { ctx, campaignId: p.campaignId, callerId: p.callerId, de: prix.effort.de, moteur: p.moteur, combat: p.combat })));
   }
   await pratiquerLaMagie(supabase, ctx, prix.skills);
   return { part, faits };
 }
 
 /** Payer un sort de la fiche dont on n'a que la clé (Se tenir prêt). Un refus se dit comme un sort qui ne part pas. */
-export async function payerLeSortConnu(supabase: TypedClient, p: { ctx: CharacterActionContext; campaignId: string; callerId: string; cle: string; nom: string }): Promise<{ part: boolean; faits: string[] }> {
+export async function payerLeSortConnu(supabase: TypedClient, p: { ctx: CharacterActionContext; campaignId: string; callerId: string; cle: string; nom: string; moteur: MoteurDesAfflictions }): Promise<{ part: boolean; faits: string[] }> {
   const sort = lireLeSort(p.cle, (await resolveEntryBlocksInRuleset(supabase, p.ctx.rulesetId, p.cle))?.blocksByType);
   const ctx = await surPlace(supabase, p.ctx, { campaignId: p.campaignId });
   const prix = sort ? prixPour(ctx, sort) : null;
   const paye = prix ? await payerEnPoints(supabase, { ...p, ctx, prix }) : ({ refus: "no_magic_points" } as const);
   return "refus" in paye ? { part: false, faits: [RECETTES_FR.horsDePortee(p.ctx.entityName, p.nom)] } : paye;
 }
+
+export type RefusALaTable = RefusDePayer | "spell_not_known" | "armor_untrained" | "mouth_not_free" | "no_campaign";
+/** Un sort payé à la table : les nombres de ce sort (DD, attaque), et le niveau où il part (le sien, les points n'en achètent pas d'autre). */
+export interface PaiementALaTable {
+  part: boolean;
+  faits: string[];
+  saveDc: number;
+  niveau: number;
+}
+
+/**
+ * V5-42 — payer un sort lancé depuis la fiche ou l'écran de bataille ; `null` :
+ * il ne se paie pas en points (la magie vient des règles, ou une aptitude
+ * l'accorde). Tout ce qui empêcherait le sort de partir se vérifie avant de
+ * prendre un point : l'appelant le lance ensuite sans emplacement (`free`).
+ *
+ * Coût (docs/QUOTAS.md) : rien quand la magie vient des règles ; sinon la fiche
+ * du sort, le lieu, et ce que coûte `payerEnPoints`.
+ */
+export async function payerALaTable(
+  supabase: TypedClient,
+  p: { ctx: CharacterActionContext; campaignId: string | null; callerId: string; cle: string; locale: Locale; moteur: MoteurDesAfflictions; combat?: CombatDuLanceur; rituel?: Rituel | null },
+): Promise<PaiementALaTable | { refus: RefusALaTable } | null> {
+  if (!p.ctx.competences?.magie || p.ctx.sheet.grantedSpells.some((g) => g.key === p.cle)) return null;
+  if (!p.campaignId) return { refus: "no_campaign" };
+  const { campaignId, callerId } = p;
+  if (!canCastSpell(p.ctx.spellcastingData?.known, [], p.cle)) return { refus: "spell_not_known" };
+  if (p.ctx.sheet.armureSansFormation) return { refus: "armor_untrained" };
+  const [fiche, ctx, noms] = await Promise.all([resolveEntryBlocksInRuleset(supabase, p.ctx.rulesetId, p.cle), surPlace(supabase, p.ctx, { campaignId }), resolveRuleNames(supabase, p.ctx.rulesetId, p.locale, [p.cle])]);
+  const sort = lireLeSort(p.cle, fiche?.blocksByType);
+  const prix = sort && prixPour(ctx, sort, p.rituel ?? null);
+  if (!sort || !prix) return { refus: "spell_not_known" };
+  if (sort.casting.components.includes("V") && (await lanceurSousSilence(supabase, { campaignId, entityId: ctx.entityId, callerIsGm: false }))) return { refus: "mouth_not_free" };
+  const paye = await payerEnPoints(supabase, { ctx, campaignId, callerId, nom: noms.get(p.cle) ?? p.cle, prix, rituel: p.rituel ?? null, moteur: p.moteur, combat: p.combat });
+  return "refus" in paye ? paye : { ...paye, saveDc: nombresDeLaRecette(ctx.competences!.lecteur, prix.skills).saveDc, niveau: sort.casting.level };
+}
+
+export const REFUS_DE_PAYER_FR: Readonly<Record<RefusALaTable, string>> = {
+  no_channeling: "Ce sort est connu, mais le personnage n'a jamais canalisé : il lui faut d'abord s'entraîner à la compétence qui canalise.",
+  no_magic_points: "Plus assez de points de magie pour ce sort : le repos les rend.",
+  beyond_mastery: "Ce sort dépasse de trop loin ce que le personnage maîtrise : même en forçant, il ne part pas.",
+  spell_not_known: "Ce sort n'est pas connu par ce personnage.",
+  armor_untrained: "Une armure portée sans formation empêche de lancer des sorts : il faut d'abord la retirer.",
+  mouth_not_free: "Dans une zone de Silence, un sort à composante verbale ne peut pas être lancé.",
+  no_campaign: "Cette magie se lance dans une partie : ouvre la fiche depuis sa campagne.",
+};

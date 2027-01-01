@@ -266,7 +266,7 @@ export function useJetsDeLaFiche(params: {
       ...(conversions.length > 0 ? { pastilles: conversions } : {}),
       lancer: async (_cible, choix) => {
         const convertTo = conversionDesPastilles(choix.pastilles ?? []);
-        const r = await posterActionFiche<{ damage?: DamageRollResult; annonces?: AnnonceDeDeplacement[] }>(
+        const r = await posterActionFiche<{ damage?: DamageRollResult; annonces?: AnnonceDeDeplacement[]; faits?: string[] }>(
           entityId,
           "cast-spell",
           { campaignId, spellKey: sort.spellKey, slotLevel: sort.niveauLance, critical: options.critique, ...(convertTo ? { convertTo } : {}) },
@@ -286,7 +286,8 @@ export function useJetsDeLaFiche(params: {
           return combat ? jetonsDepuisVue(combat.participants) : null;
         };
         const sortie: SortieJet = {
-          ...sortieSort(r.damage, { who: sort.nom, what: titre }, t("sortLance")),
+          // V5-42 : ce que la magie du monde a coûté, et si le sort s'est brisé.
+          ...sortieSort(r.damage, { who: sort.nom, what: [titre, ...(r.faits ?? [])].join(" · ") }, r.faits?.join(" ") ?? t("sortLance")),
           ...(r.annonces && r.annonces.length > 0 ? { annonces: r.annonces } : {}),
           ...(avecPose ? { entiteId: entityId, chargerJetons } : {}),
         };
