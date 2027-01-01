@@ -1,4 +1,4 @@
-# ☐ V5-78 — Une foi jugée à ses rites : méfiance, persécution, réputation des fidèles · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☐ V5-80 — Une foi jugée à ses rites : méfiance, persécution, réputation des fidèles · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
