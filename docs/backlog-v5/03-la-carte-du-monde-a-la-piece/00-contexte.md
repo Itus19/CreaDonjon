@@ -24,7 +24,7 @@ Demande de l'auteur (30 décembre 2026, fil « Auditer la génération de carte 
 
 - **Azgaar pour la terre seule** : il donne les terres, les eaux, le relief, le climat par cellule, les biomes et les emplacements habitables ; notre histoire décide des villes, des populations, des États, des frontières et des routes (avec V4-265 et V4-266). Une carte dessinée par l'auteur garde ses villes et ses États. Écrire notre propre relief n'est pas prévu : la question se repose après V5-18, si le relief d'Azgaar se révèle la limite.
 - **Cinq paliers** (Monde, Contrée, Ville, Lieu, Pièce) avec un sélecteur, pas un zoom continu (recommandation de l'audit, prise par défaut).
-- **La conception des paliers** (V5-10, 31 décembre) : ADR 0222 et `specs/generation-du-monde.md` §12. Esquisses A (fil d'Ariane) et R1 (outil « Carte » de la barre du plan) prises par défaut ; deux points des retouches attendent l'auteur, avec un défaut écrit.
+- **La conception des paliers** (V5-10, 31 décembre) : ADR 0222 et `specs/generation-du-monde.md` §12. Esquisses A (fil d'Ariane) et R1 (outil « Carte » de la barre du plan) prises par défaut ; choix de l'auteur du 1er janvier 2027 pour les retouches : une ville retirée devient une ruine datée, une carte réimportée garde le monde et ses retouches.
 - **La terre et les routes** (V5-16, 31 décembre) : ADR 0227 et `specs/histoire-du-monde.md` §35. **L'auteur a retenu B le 1er janvier 2027** (tout de notre main : les emplacements de villes aussi sont tirés de la terre par nous, §35.11), d'où V5-68 entre V5-17 et V5-18.
 
 ## Ordre
