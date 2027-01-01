@@ -16,8 +16,8 @@ Thème : [15-la-plume-du-moteur](00-contexte.md) · Index : [BACKLOG_V4.md](../.
 **Sous-tâches Haiku** : lancer le compteur et le banc avant et après chaque lot.
 
 **Critères d'acceptation**
-- [ ] Aucune situation du compteur sous les seuils de la spec §12 (12 textes distincts, 40 pour les situations fréquentes).
-- [ ] Le banc de lecture tient la cible de répétition sur trois cents heures.
+- [x] Aucune situation du compteur sous les seuils de la spec §12 (12 textes distincts, 40 pour les situations fréquentes).
+- [x] Le banc de lecture tient la cible de répétition sur trois cents heures.
 - [ ] Chaque lot a été relu par l'auteur sur la page de lecture.
 
 **Dépend de.** V4-312 ; chaque lot attend la brique qu'il nourrit (V4-307, 313, 315).
@@ -137,7 +137,33 @@ Le soutenu reste au-dessus de la cible. Les plus relus y sont encore la lumière
 
 L'auteur a relevé « L'attaque du loup atteint son but et entame un peu » : entame un peu quoi ? Dix-huit fins de phrase de blessure attendaient un complément ou ne nommaient pas leur effet (« entame », « se fait sentir », « porte », « compte », « coûte cher »). Elles sont remplacées, à la même place dans leur lot, par des fins complètes (« laisse une blessure légère », « laisse une douleur sourde »). Les registres âpre et soutenu n'avaient qu'une ou deux fins par gravité, relues sans cesse : 42 de plus. La règle est ajoutée en tête de `combatFr.ts`. Dire qui est blessé et si le coup tranche, perce ou écrase demande une case que le moteur ne donne pas : ticket V4-386.
 
-**Relecture de l'auteur** : à faire sur la page de lecture, lots 1 à 6.
+### Lot 7 — tout le reste du compteur (1er janvier 2027)
+
+740 tournures de plus, toujours en fin de lot (un lot neuf : le coup manqué « net » entre deux créatures, `coup-rate-net`).
+
+- **Le combat**, 586 : chaque marge du coup donné, reçu, évité et entre deux créatures ; le coup parfait, la maladresse, la parade ; le tir et le sort, qui n'avaient que trois ou quatre phrases à eux ; le bouclier, l'armure, l'abri.
+- **La scène**, 53 : le corps d'un mort (connu ou non, récent ou ancien, avec ou sans sa plaie), le rappel d'un lieu et d'une personne, la première neige et la première mort.
+- **Le ton soutenu**, 101 : la lumière faible et le noir, les moments du jour, le temps qui passe, les gestes, le lieu vide.
+
+**Dans le moteur.** Un coup contre une défense que la table ne connaît pas n'avait pas de marge : la plume n'avait alors que trois phrases. Il se dit maintenant « net », ni de justesse ni de loin (`situationDuCoup`). Un coup touché ou manqué a donc toujours sa marge, et le compteur ne compte plus la situation sans marge, qui n'existe pas en jeu : il prend la marge la plus pauvre.
+
+| Mesure | Avant | Après | Cible |
+|---|---|---|---|
+| Situations de la scène sous leur cible | 22 sur 620 | 0 sur 620 | 0 |
+| Situations du combat sous leur cible | 103 sur 356 | 0 sur 357 | 0 |
+| Phrase relue à moins de 20 tours | 0 | 0 | jamais |
+
+Le banc mesure maintenant les trois tons, sur deux parties. Relevé sur quatre parties de trois cents heures (graines 7, 11, 23, 42), phrases relues au mot près en dix heures, pour une cible de 5 % :
+
+| Ton | Avant | Après |
+|---|---|---|
+| Sobre | non mesuré | 3,6 à 4,1 % |
+| Âpre | 4,2 % (une partie) | 3,8 à 4,2 % |
+| Soutenu | 4,7 à 5,3 % | 4,3 à 4,7 % |
+
+**Ce qui reste.** La relecture de l'auteur, qui peut refuser un ton. Au soutenu, une tranche de cent heures dépasse encore un peu la cible sur une des quatre parties (5,4 %), quand la moyenne la tient. Le combat ne se mesure que sur des combats contre des loups, à l'arme : le tir et le sort ont leurs quarante moules, mais aucun combat d'essai ne les joue.
+
+**Relecture de l'auteur** : à faire sur la page de lecture, lots 1 à 7.
 
 **À enrichir après V4-386.** Les lots `blesse-<slashing|piercing|bludgeoning>-<gravité>` ont six textes chacun (trois dans les registres) : en viser douze. Chacun écrit sa cible, `{lui:cible}` ou `{cod:cible}`, et reste dans les mots de son type (test `combat.test.ts`).
 

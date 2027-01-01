@@ -36,6 +36,11 @@ export const RAPPELS: readonly Lot[] = [
       "C'est bien ici. C'était {quand}, et ce n'est pas si loin.",
       "Il y a des lieux où l'on a déjà agi. Celui-ci en est un : c'était {quand}.",
       "Quelque chose s'est décidé ici, {quand}. On y remet les pieds quand même.",
+      "L'endroit réveille un souvenir précis : c'était {quand}.",
+      "On sait déjà ce qui est arrivé ici {quand}.",
+      "Une chose est arrivée ici, {quand}, et l'on était là.",
+      "On retrouve l'endroit, et le souvenir de ce qui s'est joué {quand}.",
+      "Impossible d'arriver ici sans y penser : c'était {quand}.",
     ],
   },
   {
@@ -294,6 +299,11 @@ export const RAPPELS: readonly Lot[] = [
       "Voici quelqu'un à qui l'on a déjà eu affaire, {quand} : {nom}.",
       "{nom} est ici. Ce qui s'est passé {quand} aussi, d'une certaine façon.",
       "Il y a un passé commun, bref mais réel : {nom}, {quand}.",
+      "{nom}, encore. Tout n'a pas été oublié de ce qui s'est passé {quand}.",
+      "On se connaît déjà, {nom} : c'était {quand}, et cela ne s'efface pas.",
+      "{nom} se trouve là, et le souvenir revient : c'était {quand}.",
+      "On n'a pas oublié ce qui s'est joué {quand}. {nom} est ici.",
+      "Une connaissance, pour de bonnes ou de mauvaises raisons : {nom}, {quand}.",
     ],
   },
   {
@@ -539,6 +549,9 @@ export const RAPPELS: readonly Lot[] = [
       "Première neige. Elle tombe sans bruit, comme toujours.",
       "La saison tient parole : les premiers flocons descendent.",
       "On n'avait pas encore vu de neige. C'est chose faite.",
+      "Un flocon, puis un autre, puis tous les autres : la première neige.",
+      "Il neige, pour la première fois depuis que tout a commencé.",
+      "Quelque chose de blanc descend du ciel : c'est la première neige.",
     ],
   },
   {
@@ -556,6 +569,9 @@ export const RAPPELS: readonly Lot[] = [
       "Tuer quelqu'un : c'est fait, et c'était la première fois.",
       "Le compte des morts commence aujourd'hui, par une personne.",
       "Il y a une première fois à tout. Celle-ci a coûté une vie.",
+      "Jusqu'ici, on n'avait pris aucune vie. C'est fini.",
+      "On vient de tuer quelqu'un, pour la première fois.",
+      "Il fallait une première mort pour savoir ce que c'est. La voilà.",
     ],
   },
 ];

@@ -35,6 +35,19 @@ export interface Situation {
   cible: number;
 }
 
+/**
+ * Un coup touché ou manqué a toujours sa marge (`situationDuCoup`) : le compter sans elle décrirait un tour qui n'existe pas.
+ * On prend sa marge la plus pauvre.
+ */
+const A_TOUJOURS_SA_MARGE: ReadonlySet<string> = new Set(["pc_frappe", "pc_recoit", "pc_garde", "coup"]);
+const margesDe = (lots: readonly Lot<string>[], symbole: string, si: readonly string[]): string[] => {
+  if (!A_TOUJOURS_SA_MARGE.has(symbole) || si.some((c) => c.startsWith("marge:"))) return [];
+  const issue = si.find((c) => c.startsWith("issue:"));
+  if (symbole === "pc_garde" ? issue : issue !== "issue:reussite" && issue !== "issue:echec") return [];
+  const marges = lots.filter((l) => l.symbole === symbole && (!issue || l.si?.includes(issue as never))).flatMap((l) => l.si ?? []).filter((c) => c.startsWith("marge:"));
+  return [...new Set<string>(marges)];
+};
+
 const cleDe = (symbole: string, si: readonly string[]) => [symbole, ...[...si].sort()].join(" ");
 
 /**
@@ -62,7 +75,10 @@ export function compterLesMoules(lots: readonly Lot<string>[]): Situation[] {
     // Une touche sensible tire ses mots d'un champ lexical, que ce compte ne voit pas : `sensible.test.ts` veille sur eux.
     if (symbole === "touche") continue;
     const cle = cleDe(symbole, si);
-    if (!situations.has(cle)) situations.set(cle, { cle, symbole, moules: compte(symbole, new Set(si), 1), cible: FREQUENTS.has(symbole) ? CIBLES.frequente : CIBLES.ordinaire });
+    if (situations.has(cle)) continue;
+    const marges = margesDe(lots, symbole, si);
+    const moules = marges.length > 0 ? Math.min(...marges.map((m) => compte(symbole, new Set([...si, m]), 1))) : compte(symbole, new Set(si), 1);
+    situations.set(cle, { cle, symbole, moules, cible: FREQUENTS.has(symbole) ? CIBLES.frequente : CIBLES.ordinaire });
   }
   return [...situations.values()];
 }

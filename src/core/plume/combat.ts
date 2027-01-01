@@ -81,6 +81,8 @@ function situationDuCoup(f: FaitNarrable, part: Situation["part_pv"], c: CombatA
   const arrete = !porte(f);
   return {
     ...lue,
+    // La défense de la cible n'est pas toujours connue : le coup est alors « net », ni de justesse ni de loin (V4-314).
+    marge: lue.marge ?? (f.issue === "reussite" || f.issue === "echec" ? "net" : null),
     // Arrêté par une réaction : ni touché, ni raté.
     ...(a(f, "pare") ? { issue: null, marge: null } : {}),
     part_pv,
