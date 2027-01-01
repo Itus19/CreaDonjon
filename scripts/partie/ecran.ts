@@ -1,3 +1,8 @@
+import { POST as composerUnSort } from "../../app/api/entities/[id]/actions/compose-spell/route";
+import { compositionDeDepart } from "../../src/core/rules/atelierDeMagie";
+import { composer } from "../../src/core/rules/composer";
+import { CLES_DE_POUVOIR } from "../../src/core/rules/pouvoirsMagiques";
+import { atelierDeMagieVu } from "../../src/server/services/atelierDeMagie";
 import type { IntentBarData, TurnOutcome, EncashedTurnOutcome, ConversationVue, SceneView, FilItem } from "../../lib/solo/types";
 import type { PendingRequest } from "../../src/core/schemas/runtimeState";
 import { interpretIntent } from "../../src/core/rules/intent";
@@ -67,6 +72,30 @@ export async function relire(p: Partie): Promise<Ecran> {
   const scene = await loadSceneView(clientDuBanc(), { campaignId: p.campaignId, worldId: p.world.id, perceivedBy: p.entityId });
   if (!barre || !scene) throw new Error("La partie n'a plus de barre ou de scène à montrer.");
   return { barre, scene };
+}
+
+/**
+ * V5-50 — Chercher un sort depuis l'atelier : le moins cher de ce que ses
+ * compétences de magie permettent de composer. Les faits de la recherche, ou
+ * `null` quand la fiche n'a pas d'atelier ou que rien ne se tente.
+ */
+export async function chercherUnSort(p: Partie): Promise<string[] | null> {
+  const atelier = await atelierDeMagieVu(clientDuBanc(), { entityId: p.entityId, campaignId: p.campaignId, userId: p.userId, locale: "fr" });
+  if (!atelier?.peutInscrire) return null;
+  const elements = atelier.catalogue.filter((c) => c.magic?.kind === "element" && c.level > 0).sort((a, b) => b.level - a.level);
+  const tentables = elements.flatMap((e) =>
+    CLES_DE_POUVOIR.flatMap((pouvoir) => {
+      const c = compositionDeDepart(atelier.catalogue, pouvoir, [e.key]);
+      const fait = c && composer(atelier.catalogue, c, "Essai du banc");
+      return c && fait?.ok ? [{ c, cout: fait.sort.cout }] : [];
+    }),
+  );
+  // De quoi se battre d'abord : c'est au combat que le banc lance ses sorts.
+  const auCombat = (pouvoir: string) => Number(["damage", "slow", "hinder", "push"].includes(pouvoir));
+  const voulu = tentables.sort((a, b) => auCombat(b.c.pouvoir) - auCombat(a.c.pouvoir) || a.cout - b.cout)[0];
+  if (!voulu || voulu.cout > (atelier.reserve?.reste ?? 0)) return null;
+  const { status, lu } = await appeler(composerUnSort, { campaignId: p.campaignId, name: "Essai du banc", composition: voulu.c }, { id: p.entityId });
+  return status === 200 ? (lu.faits as string[]) : [`Recherche refusée : ${String(lu.error ?? status)}`];
 }
 
 /** Le choix que la barre d'intention enverrait pour cette phrase (`IntentBar.play`). */

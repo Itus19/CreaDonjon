@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createRulesetVariantSchema, setActiveRulesetSchema } from "@/lib/ruleset/schemas";
-import { createRulesetVariant, listSelectableRulesetsForCurrentUser, setActiveRuleset } from "@/src/server/services/rules";
+import { changerDeRegles } from "@/src/server/services/profilDuRuleset";
+import { createRulesetVariant, listSelectableRulesetsForCurrentUser } from "@/src/server/services/rules";
 import { getWorldBySlug } from "@/src/server/services/worlds";
 import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 
@@ -48,7 +49,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
   }
 
-  const updated = await setActiveRuleset(supabase, worldSlug, parsed.data.rulesetId);
+  const world = await getWorldBySlug(supabase, worldSlug);
+  const updated = world !== null && (await changerDeRegles(supabase, world, parsed.data.rulesetId));
   if (!updated) {
     return NextResponse.json(
       { error: "Monde ou ruleset introuvable, ou vous n'êtes pas propriétaire de ce monde." },

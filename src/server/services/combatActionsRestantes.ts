@@ -4,12 +4,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { resolveCheckRoll } from "@/src/core/rules/action";
-import { SKILL_ABILITIES, usesProficiency, type Skill } from "@/src/core/rules/sheet";
+import { SKILL_ABILITIES, type Skill } from "@/src/core/rules/sheet";
 import { abilityModifier } from "@/src/core/rules/combat";
 import { ACTIONS_SRD, outilSrd } from "@/src/core/rules/actionsSrd";
 import { attitudeDnd, cleDInfluenceRatee, comprendLaPersonne, estUneInfluence, influenceExigeDEtreCompris, testDInfluence, type AttitudeDnd } from "@/src/core/rules/influence";
 import { ceQuOnApprend, competencePourLaCreature } from "@/src/core/rules/etudier";
-import { coutDeLEquipement, testAvecOutil, usageDOutil } from "@/src/core/rules/outils";
+import { coutDeLEquipement, testAvecOutil, testAvecOutilDe, usageDOutil } from "@/src/core/rules/outils";
 import { dcForTier } from "@/src/core/rules/checkDifficulty";
 import { facetsRevealedByCheck } from "@/src/core/rules/facetReveal";
 import { saitReconnaitre } from "@/src/core/rules/competences";
@@ -253,8 +253,7 @@ export async function jouerActionRestante(
     const outil = outilSrd(action.outil);
     if (!usage || !outil) return { ok: false, reason: "bad_tool" };
     const skill = usage.competence ?? null;
-    const base = ctx ? ctx.sheet.abilities[usage.caracteristique].mod : 0;
-    const t = testAvecOutil({ bonusDeBase: base, bonusDeMaitrise: ctx?.sheet.proficiencyBonus ?? 0, outilMaitrise: ctx?.sheet.toolProficiencies.includes(action.outil) ?? false, competenceMaitrisee: skill && ctx ? usesProficiency(ctx.sheet.skills[skill]) : false });
+    const t = ctx ? testAvecOutilDe(ctx.sheet, { outil: action.outil, ability: usage.caracteristique, skill }) : testAvecOutil({ bonusDeBase: 0, bonusDeMaitrise: 0, outilMaitrise: false, competenceMaitrisee: false });
     // La compétence maîtrisée sans l'outil : son bonus vaut mieux que la caractéristique seule.
     const mod = Math.max(t.bonus, skill && ctx ? ctx.sheet.skills[skill].mod : t.bonus);
     const r = await paie();

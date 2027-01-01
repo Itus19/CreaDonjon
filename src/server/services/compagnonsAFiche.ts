@@ -11,6 +11,7 @@ import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { armeDuPersonnage, resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { loadSpellBook } from "@/src/server/services/soloSpells";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
+import { niveauDe } from "@/src/server/services/niveauDePersonnage";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -89,7 +90,7 @@ export async function profilsDesCompagnonsAFiche(
     const sorts: SortPrepare[] = livre
       .filter((s) => !s.objet && !s.intervention)
       .map((s) => ({ key: s.key, label: s.label, level: s.level, cost: s.cost === "long" ? "other" : s.cost }));
-    const niveau = ctx.characterData.classes.reduce((n, c) => n + c.level, 0);
+    const niveau = niveauDe(ctx);
     const capacite = sc ? emplacementsDuPassage({ slots: sc.slots, pacte: sc.pactSlots ?? null, usesFiche, pacteFiche, usesLigne: p.usagesDesLignes.get(id) ?? {} }) : undefined;
     out.set(id, { profil: profilDuCompagnon({ sheet: ctx.sheet, niveau, armes, sorts, ...(capacite ? { capacite } : {}) }), usesFiche, pacteFiche, sheet: ctx.sheet, armes, restantes });
   }

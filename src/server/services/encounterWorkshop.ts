@@ -3,22 +3,18 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { memberBudgetShares, type EncounterBudgetBand, type EncounterBudgetRow } from "@/src/core/rules/encounter";
-import { z } from "zod";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
-import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { getEncounterBudgetTableForRuleset, listMonstersForRuleset, listSavedEncounters } from "@/src/server/services/encounters";
+import { niveauxDes } from "@/src/server/services/niveauDePersonnage";
 
 type TypedClient = SupabaseClient<Database>;
-
-/** Seul ce que l'atelier lit du bloc `character` : les niveaux de classe. Une fiche plus ancienne que le schéma complet garde son niveau. */
-const zClassLevels = z.object({ classes: z.array(z.object({ level: z.number().int().min(0) })) });
 
 /** Un PJ de la campagne, pour le groupe de l'atelier de rencontres (V3.1-44). */
 export interface EncounterPartyMember {
   entityId: string;
   name: string;
-  /** Niveau total (somme des classes) ; 0 pour une fiche sans classe. */
+  /** Niveau total (somme des classes) ; sans classe, celui auquel il se compare (V5-50) ; 0 sans fiche. */
   level: number;
   /** Sa part du budget aux trois paliers, calculée ici ; `null` si son niveau manque à la table : il ne compte pas. */
   shares: Record<EncounterBudgetBand, number> | null;
@@ -34,14 +30,8 @@ export async function listEncounterParty(supabase: TypedClient, campaignId: stri
   const pcs = (await listCampaignCharacters(supabase, campaignId)).filter((c) => c.is_pc);
   if (pcs.length === 0) return [];
   const ids = pcs.map((c) => c.entity_id);
-  const [entities, blocks] = await Promise.all([listEntitiesByIds(supabase, ids), listBlocksByTypeForEntities(supabase, ids, "character")]);
+  const [entities, levelById] = await Promise.all([listEntitiesByIds(supabase, ids), niveauxDes(supabase, { campaignId, entityIds: ids })]);
   const nameById = new Map(entities.map((e) => [e.id, e.name]));
-  const levelById = new Map(
-    blocks.map((b) => {
-      const parsed = zClassLevels.safeParse(b.data);
-      return [b.entity_id, parsed.success ? parsed.data.classes.reduce((sum, c) => sum + c.level, 0) : 0] as const;
-    })
-  );
   return pcs
     .filter((c) => nameById.has(c.entity_id))
     .map((c) => ({ entityId: c.entity_id, name: nameById.get(c.entity_id) ?? "", level: levelById.get(c.entity_id) ?? 0 }))

@@ -6,6 +6,8 @@ import { creerPersonnageTire } from "../../src/server/services/personnagesTires"
 import { ouvrirLaPartie } from "../../src/server/services/ouverture";
 import { listSceneChoices } from "../../src/server/services/soloScene";
 import { POST as importer } from "../../app/api/worlds/import/route";
+import { POST as importerLesRegles } from "../../app/api/rulesets/import/route";
+import { changerDeRegles } from "../../src/server/services/profilDuRuleset";
 import { PATCH as poserLeCalendrier } from "../../app/api/worlds/[worldSlug]/calendar/route";
 import { zReglagesDuMonde } from "../../src/core/worldgen/reglagesDuMonde";
 import { PUT as poserLesReglages } from "../../app/api/campaigns/[campaignId]/table-settings/route";
@@ -24,6 +26,8 @@ export interface DepartDeLaPartie {
   graine: number;
   annees: number;
   classe: string;
+  /** V5-50 — un jeu de règles à importer (le fichier d'un export) et à donner à la partie ; absent : le SRD. Sans classes, `classe` est l'origine. */
+  regles?: unknown;
   /** Mois et jour de départ (calendrier grégorien) : assez tard dans l'année pour que le banc passe le jour de l'an. */
   mois: number;
   jour: number;
@@ -52,6 +56,12 @@ export async function creerLaPartie(d: DepartDeLaPartie, userId: string): Promis
   const campaignId = cree.campaign.id;
   await envoyer(poserLeCalendrier, "PATCH", calendrierDeLaPartie({ calendrier: "gregorian", depart: { mode: "exact", month: d.mois, day: d.jour }, annee: summary.presentYear }, d.graine), { worldSlug: world.slug });
   await envoyer(poserLesReglages, "PUT", { recit: { cran: "aucun" } }, { campaignId });
+
+  if (d.regles !== undefined) {
+    const regles = (await envoyer(importerLesRegles, "POST", d.regles, {})) as { rulesetId: string; errors: readonly unknown[] };
+    if (regles.errors.length > 0) throw new Error(`Des fiches de règles sont refusées : ${JSON.stringify(regles.errors).slice(0, 2_000)}`);
+    if (!(await changerDeRegles(clientDuBanc(), world, regles.rulesetId))) throw new Error("Les règles importées ne se donnent pas à la partie.");
+  }
 
   const personnage = await creerPersonnageTire(clientDuBanc(), { worldId: world.id, worldSlug: world.slug, campaignId, locale: "fr", userId }, d.classe, 0);
   if (!personnage.ok) throw new Error(`Personnage non créé (${personnage.reason}) : les règles du SRD sont-elles dans la base locale (npm run ingest:srd) ?`);

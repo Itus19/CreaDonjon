@@ -1,14 +1,14 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/src/types/database";
+import type { Database, Json } from "@/src/types/database";
 import { parseTableSettings, type CampaignTableSettings } from "@/src/core/campaigns/tableSettings";
 import { contenuDuRuleset, FAMILLES_D_OBJETS, profilDe, sourcesAGarder, type ContenuDuRuleset, type Domaine, type Profil, type RefusDeSource, type SourcesChoisies } from "@/src/core/rules/profil";
 import { ENTRY_TYPES, type EntryType } from "@/src/core/schemas/rule-blocks/entry-types";
 import { zAddEntryPayload } from "@/src/core/schemas/rule-blocks/homebrew";
-import { listCampaignsForWorld } from "@/src/server/repos/campaigns";
+import { listCampaignsForWorld, updateCampaignTableSettings } from "@/src/server/repos/campaigns";
 import { listEntryLevelOverridesForRuleset } from "@/src/server/repos/rules";
 import { retenir, type EnMemoire } from "@/src/server/services/memoireDesRegles";
-import { listChainEntries, walkRulesetChain } from "@/src/server/services/rules";
+import { listChainEntries, setActiveRuleset, walkRulesetChain } from "@/src/server/services/rules";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -85,4 +85,20 @@ export async function departDuMonde(supabase: TypedClient, worldId: string): Pro
   if (!partie) return null;
   const { sources, birth } = parseTableSettings(partie.table_settings);
   return { sources, birth };
+}
+
+/**
+ * V5-50 — donner d'autres règles à un monde déjà né. La source de la magie se
+ * choisit d'ordinaire à la création ; une partie qui passe à des règles sans
+ * classes n'a plus d'emplacements, et n'a jamais pu choisir les points : la
+ * magie du monde s'ouvre alors d'elle-même, sans quoi personne ne lancerait rien.
+ * Revenir à des règles à classes n'y perd rien : elles ne lisent pas ce choix.
+ */
+export async function changerDeRegles(supabase: TypedClient, world: { id: string; slug: string }, rulesetId: string): Promise<boolean> {
+  if (!(await setActiveRuleset(supabase, world.slug, rulesetId))) return false;
+  const [partie] = await listCampaignsForWorld(supabase, world.id);
+  if (!partie || !(await profilDuRuleset(supabase, rulesetId)).contenu.magieComposee) return true;
+  const reglages = parseTableSettings(partie.table_settings);
+  if (reglages.sources?.magie) return true;
+  return updateCampaignTableSettings(supabase, { campaignId: partie.id, settings: { ...reglages, sources: { ...reglages.sources, magie: "monde" } } as unknown as Json });
 }

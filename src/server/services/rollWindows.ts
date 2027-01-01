@@ -30,6 +30,7 @@ import {
 } from "@/src/core/rules/rollWindow";
 import type { TriggerActorState, TriggerContext, TriggerZone } from "@/src/core/rules/triggers";
 import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
+import { lireEnPoints, pointsSansForcer } from "@/src/server/services/magieDuMonde";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { orderParticipants } from "@/src/server/services/combats";
@@ -304,9 +305,12 @@ export async function gatherReactors(
     // autres (Bouclier) au plus petit, le seul qui ait un sens.
     for (const sort of sorts) {
       const base = sort.activation.cost.slot?.level ?? 0;
-      const niveaux = base === 0 ? [0] : JSON.stringify(sort.activation).includes("slot.level") ? freeSlotLevels(ctx, state, base) : [lowestFreeSlot(ctx, state, base)].filter((n): n is number => n !== null);
+      // V5-50 : payé en points, il part à son niveau, et seulement s'il part sans forcer.
+      const enPoints = await lireEnPoints(supabase, ctx, { campaignId: params.campaignId, cle: sort.key });
+      if (enPoints && !pointsSansForcer(enPoints.ctx, enPoints.prix, state.resources)) continue;
+      const niveaux = base === 0 || enPoints ? [base] : JSON.stringify(sort.activation).includes("slot.level") ? freeSlotLevels(ctx, state, base) : [lowestFreeSlot(ctx, state, base)].filter((n): n is number => n !== null);
       for (const libre of niveaux) {
-        numbersByRule[cleDesNombres(sort.key, libre)] = { ...actorNumbersFor(ctx, sort.key), "slot.level": libre };
+        numbersByRule[cleDesNombres(sort.key, libre)] = { ...actorNumbersFor(enPoints?.ctx ?? ctx, sort.key), "slot.level": libre };
         pool.candidates.push({
           actorId: pc.entity_id,
           ruleKey: sort.key,
@@ -744,7 +748,7 @@ async function reactionSpells(supabase: TypedClient, ctx: CharacterActionContext
   const blocs = await loadSpellActivations(supabase, ctx);
   // V3.2-219 : un sort du grimoire non préparé ne se lance pas en réaction.
   return Object.entries(blocs)
-    .filter(([key]) => lancableParEmplacement(ctx.spellcastingData, key))
+    .filter(([key]) => ctx.competences?.magie || lancableParEmplacement(ctx.spellcastingData, key))
     .flatMap(([key, b]) => b.activations.filter((a) => a.trigger?.on === "roll").map((activation) => ({ key, activation })));
 }
 

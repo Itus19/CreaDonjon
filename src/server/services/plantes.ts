@@ -13,10 +13,9 @@ import {
 import { matiereDuSac, poisonDeLaPlante, usagePourLOuvrage } from "@/src/core/nature/usages";
 import { exposerAuPoison, minuteDeJeu, type Poison } from "@/src/core/rules/afflictions";
 import { ligneNommeeDansLaPhrase, lireSecret } from "@/src/core/rules/identification";
-import { testAvecOutil } from "@/src/core/rules/outils";
+import { testAvecOutilDe } from "@/src/core/rules/outils";
 import type { SceneState } from "@/src/core/rules/scene";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
-import { usesProficiency } from "@/src/core/rules/sheet";
 import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
 import { metierDesEntrees } from "@/src/core/worldgen/lifeArchetype";
@@ -87,7 +86,7 @@ export function testDeNature(ctx: Pick<CharacterActionContext, "sheet" | "invent
   const materiel = (ctx.inventoryData?.items ?? []).some((i) => "ref" in i && i.ref.kind === "rule" && i.ref.key === MATERIEL_D_HERBORISTE && i.qty > 0);
   const nature = ctx.sheet.skills.nature;
   if (!materiel) return { total: d20() + nature.mod, materiel };
-  const outil = testAvecOutil({ bonusDeBase: ctx.sheet.abilities.int.mod, bonusDeMaitrise: ctx.sheet.proficiencyBonus, outilMaitrise: ctx.sheet.toolProficiencies.includes(MATERIEL_D_HERBORISTE), competenceMaitrisee: usesProficiency(nature) });
+  const outil = testAvecOutilDe(ctx.sheet, { outil: MATERIEL_D_HERBORISTE, ability: "int", skill: "nature" });
   const jet = outil.avantage ? Math.max(d20(), d20()) : d20();
   return { total: jet + Math.max(nature.mod, outil.bonus), materiel };
 }

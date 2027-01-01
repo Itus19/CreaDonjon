@@ -16,6 +16,7 @@ import { slotLevelsAvailable } from "@/src/core/rules/spellCast";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
+import { lireEnPoints, pointsSansForcer, pratiquerLaMagie } from "@/src/server/services/magieDuMonde";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import { bonusDeFicheAllegee } from "@/src/server/services/npcSpellCasting";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
@@ -80,7 +81,23 @@ export async function contrerLeSortDUnPnj(
   let paye = "";
   /** V4-197 (Briseur de sorts) : l'emplacement payé, à rendre si le sort passe malgré tout. */
   let emplacementPaye: number | null = null;
-  if (parUnSort) {
+  const enPoints = parUnSort ? await lireEnPoints(supabase, p.ctx, { campaignId: p.campaignId, cle: p.regle }) : null;
+  if (enPoints) {
+    // V5-50 : la magie vient du monde, la réaction se paie en points.
+    const pris = pointsSansForcer(enPoints.ctx, enPoints.prix, etat.resources);
+    if (!pris) return nul(`${p.ctx.entityName} ne peut plus lancer ${p.label} (pas assez de points de magie).`);
+    await applyRuntimeStateChange(supabase, {
+      entityId: p.ctx.entityId,
+      campaignId: p.campaignId,
+      patch: { resources: { ...etat.resources, [pris.key]: (etat.resources[pris.key] ?? 0) + pris.points } },
+      note: `${p.label} : ${pris.points} point(s) de magie`,
+      sessionId: await getOrOpenSessionForCampaign(supabase, p.campaignId),
+      actor: "player",
+      actorUserId: p.callerId,
+    });
+    await pratiquerLaMagie(supabase, enPoints.ctx, enPoints.prix.skills);
+    paye = ` (${pris.points} point${pris.points > 1 ? "s" : ""} de magie)`;
+  } else if (parUnSort) {
     const niveau = activation.cost.slot?.level ?? 3;
     const [emplacement] = slotLevelsAvailable({
       spellLevel: niveau,
@@ -128,7 +145,7 @@ export async function contrerLeSortDUnPnj(
         actorUserId: p.callerId,
       });
   }
-  const dd = p.ctx.sheet.spellcasting?.saveDc ?? 10;
+  const dd = (enPoints?.ctx ?? p.ctx).sheet.spellcasting?.saveDc ?? 10;
   let fiche: ReturnType<typeof zStatblockBlockData.safeParse> | null = null;
   if (p.pnj.entity_id && (!p.bonusDuPnj || (op.save?.ability === "spellcasting" && !p.caracIncantation))) {
     const [bloc] = await listBlocksByTypeForEntities(supabase, [p.pnj.entity_id], "statblock");

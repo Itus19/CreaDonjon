@@ -59,6 +59,16 @@ export function metiersDeLaFiche(f: { outils: readonly string[]; competences: Re
   return new Set((Object.keys(sait) as Secteur[]).filter((s) => sait[s]));
 }
 
+/** V5-50 : sans classe, ce qu'elle vaut dans ce métier : sa meilleure pratique parmi les outils et les compétences qui y servent. */
+export function niveauAuMetier(secteur: Secteur, f: { niveauxDOutil: Readonly<Record<string, number>>; skills: Readonly<Record<string, { mod: number }>> }): number {
+  const sert = (x: { outils?: string[]; competences?: string[] }) => metiersDeLaFiche({ outils: x.outils ?? [], competences: new Set(x.competences) }).has(secteur);
+  return Math.max(
+    0,
+    ...Object.entries(f.niveauxDOutil).flatMap(([cle, n]) => (sert({ outils: [cle] }) ? [n] : [])),
+    ...Object.entries(f.skills).flatMap(([cle, s]) => (sert({ competences: [cle] }) ? [s.mod] : [])),
+  );
+}
+
 /** Ce qu'un secteur lui offre ; `ferme` : pourquoi il ne lui offre rien. */
 export interface Offre {
   secteur: Secteur;

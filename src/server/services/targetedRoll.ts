@@ -210,6 +210,7 @@ import type { FrappeDuMoine, TechniqueDuMoine } from "@/src/core/schemas/techniq
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
 import { FAVEUR_DEPLACEMENT_DIMENSIONNEL } from "@/src/core/rules/faveursEpiques";
 import { poisonAuCoupDeLaTable } from "@/src/server/services/poisonALaTable";
+import { niveauDe } from "@/src/server/services/niveauDePersonnage";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -2516,7 +2517,7 @@ export async function resolveTargetedRoll(
       if (caracDuCoupAuBut) {
         // V4-195 (Coup au but) : radiants si la personne l'a pris ; et les dés radiants du niveau, doublés au critique.
         if (action.trueStrikeRadiant) damageType = "radiant";
-        const des = desRadiantsDuCoupAuBut(ctx.characterData.classes.reduce((n, c) => n + c.level, 0));
+        const des = desRadiantsDuCoupAuBut(niveauDe(ctx));
         if (des > 0) {
           const radiants = resolveDamageRoll({ formula: `${des}d6`, critical: critique }, rngDegats);
           shown.push(radiants);

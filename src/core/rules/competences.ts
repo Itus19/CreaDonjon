@@ -41,6 +41,8 @@ export interface LecteurDeCompetences {
   test(skill: Skill): NiveauLu;
   /** Celle de l'arme ; `null` : à mains nues. */
   arme(weaponKey: string | null): NiveauLu;
+  /** V5-50 : la compétence qui apprend cet outil. */
+  outil(cle: string): NiveauLu;
   role(role: RoleDeCompetence): NiveauLu;
   /** Le niveau propre de chacune, voisines écartées. */
   propres: Readonly<Record<string, number>>;
@@ -79,6 +81,7 @@ export function lecteurDeCompetences(catalogue: CatalogueDeCompetences, heures: 
     fond: (core) => meilleure(catalogue.filter((c) => c.core === core)),
     test: (skill) => meilleure(catalogue.filter((c) => c.checks?.includes(skill))),
     arme: (cle) => (cle === null ? role("unarmed") : meilleure(catalogue.filter((c) => c.weapons?.includes(cle)))),
+    outil: (cle) => meilleure(catalogue.filter((c) => c.tools?.includes(cle))),
     role,
     propres,
   };
@@ -172,6 +175,9 @@ export const nombresDUnSort = (l: Pick<LecteurDeCompetences, "lire">, s: { eleme
 
 /** Au niveau 3 d'une arme, on joue sa botte ; au niveau 10 de toute compétence, le d20 d'un test compte au moins 10 (Talent fiable). */
 const NIVEAU_DES_BOTTES = 3;
+/** V5-50 : à ce niveau, vraiment pratiqué, on compte comme formé : ce que les règles réservent à une « compétence maîtrisée » s'ouvre *(choix maison)*. */
+const NIVEAU_FORME = 3;
+export const estForme = (l: Pick<NiveauLu, "level" | "borrowed">): boolean => !l.borrowed && l.level >= NIVEAU_FORME;
 const NIVEAU_DU_TALENT_FIABLE = 10;
 /** V5-46 : à ce niveau d'un savoir, on reconnaît une créature de son domaine à ses faiblesses (§2.6). Une voisine à moitié n'y suffit pas. */
 const NIVEAU_POUR_RECONNAITRE = 5;

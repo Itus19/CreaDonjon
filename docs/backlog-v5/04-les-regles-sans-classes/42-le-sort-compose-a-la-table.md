@@ -27,7 +27,7 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 - Lire un esprit, faire oublier, voir à travers, changer le ciel : l'app prend les points et demande la sauvegarde, le MJ dit ce qui arrive. C'est voulu : à cette table, le récit est le sien.
 - Une personne qui joue ne peut compter que sur les fiches qu'elle tient ; à plusieurs joueuses et joueurs, c'est le MJ qui mène le rituel. Les PNJ présents n'aident pas à la table.
 - Le rituel n'avance pas l'heure de la partie : le MJ passe le temps.
-- Les réactions qui lisent un emplacement (Bouclier, Contresort) ne s'offrent pas en points : V5-50.
+- Les réactions en points (Bouclier, Contresort) sont venues avec V5-50.
 - Seule la personne qui tient les règles y inscrit un sort neuf.
 - Une langue ne se propose au partage des heures que si quelqu'un l'a commencée.
 - Vu avec des données d'essai à 360 et 1000 px ; rien n'a été essayé contre la vraie base.

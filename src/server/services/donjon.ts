@@ -73,6 +73,7 @@ import { isWorldAdmin } from "@/src/server/services/permissions";
 import { frapperAvecLePiege } from "@/src/server/services/pieges";
 import { listRuleEntryBlocksByKeys } from "@/src/server/services/rules";
 import { getCalendar } from "@/src/server/services/worlds";
+import { niveauDe } from "@/src/server/services/niveauDePersonnage";
 
 type TypedClient = SupabaseClient<Database>;
 type Carte = NonNullable<Awaited<ReturnType<typeof lireLaCarte>>>;
@@ -133,7 +134,7 @@ export const quiDescend = (params: { campaignId: string; callerId: string; entit
   callerId: params.callerId,
   pcEntityId: params.entityId,
   locale: params.locale,
-  pcLevel: Math.max(1, ctx.characterData.classes.reduce((n, c) => n + c.level, 0)),
+  pcLevel: niveauDe(ctx),
   perceptionPassive: ctx.sheet.passives.perception.value,
   saitLire: litIci(scene, params.entityId, ctx),
 });

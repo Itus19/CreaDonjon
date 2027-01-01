@@ -13,6 +13,7 @@
  * directement motive par ce critere — pas une extension gratuite.
  */
 
+import { niveauDePersonnage } from "./niveauDePersonnage";
 import { BOTTES_EN_PLUS, cibleDeBotteEnPlus, type BotteEnPlus } from "./botteEnPlus";
 import { abriDesModificateurs, cibleDAbriIgnore, CIBLE_ABRI, GENRES_D_ABRI_IGNORE, nomDeLAbri, type AbriIgnore } from "./abri";
 export { resolveDeclaredModifiers } from "./modificateursDeclares";
@@ -50,7 +51,7 @@ import { puitsInterieur } from "./magie";
 import { harmonisationDeLaPartie, LIENS_DU_LIVRE, limiteDeLiens, type Harmonisation, type TempsDuLien } from "./harmonisation";
 import { epreuveDActivation, factureEnMain, NIVEAU_DE_L_ARME_LOURDE, palierDePort, type EpreuveDActivation } from "./prerequisPratiques";
 import { lectureSousDons, pvParVigueur, type DonsPortes } from "./dons";
-import { bonusDeMaitriseAuNiveau, competencesDemandees, D20_DU_TALENT_FIABLE, lecteurDeCompetences, niveauDeLaTechnique, talentFiable, FOND_DE_LA_CARACTERISTIQUE, fichesDesCompetences, PALIERS_D_ARMURE, PV_DE_DEPART, PV_PAR_VIGUEUR, type CatalogueDeCompetences, type CompetenceDeLaFiche, type LecteurDeCompetences, type NiveauLu } from "./competences";
+import { bonusDeMaitriseAuNiveau, competencesDemandees, estForme, D20_DU_TALENT_FIABLE, lecteurDeCompetences, niveauDeLaTechnique, talentFiable, FOND_DE_LA_CARACTERISTIQUE, fichesDesCompetences, PALIERS_D_ARMURE, PV_DE_DEPART, PV_PAR_VIGUEUR, type CatalogueDeCompetences, type CompetenceDeLaFiche, type LecteurDeCompetences, type NiveauLu } from "./competences";
 import { ABILITIES, ABILITY_LABELS, SKILL_ABILITIES, SKILLS, type Ability, type Skill } from "./abilities";
 
 // --- Modificateurs et empilement (§B4) -----------------------------------
@@ -555,6 +556,10 @@ export interface DerivedSheet {
   grantedProficiencies: { target: string; label: string }[];
   /** V4-90 : les outils maîtrisés, en clés du SRD (`thieves-tools`) : classe, historique, choix, ou règle (`prof.tool.<clé>`). */
   toolProficiencies: string[];
+  /** V5-50 : sans classe, le niveau et la maîtrise que lisent les règles du SRD qui ne viennent pas d'une technique (trait d'espèce, objet, sort gratuit). */
+  reperes?: { level: number; proficiency: number };
+  /** V5-50 : sans classe, le niveau que la pratique donne à chaque outil connu ; il remplace la caractéristique et la maîtrise. */
+  niveauxDOutil?: Record<string, number>;
   /** V3.1-155 : les modificateurs résolus des cibles de jet (attaque, dégâts, critique), lus par `rollBonus`. */
   rollModifiers: Modifier[];
   /**
@@ -1195,6 +1200,9 @@ export function characterSheet(
   const lecture = lectureSousDons(ruleset.dons ?? []);
   const pratique = ruleset.competences ? lecteurDeCompetences(ruleset.competences, build.heures ?? {}, lecture) : null;
   const proficiencyBonus = pratique ? 0 : bonusDeMaitriseAuNiveau(totalLevel);
+  // V5-50 : un trait d'espèce ou un objet compte ses usages et ses dés au niveau auquel la personne se compare.
+  const reperes = pratique ? ((level) => ({ level, proficiency: bonusDeMaitriseAuNiveau(level) }))(niveauDePersonnage([], { catalogue: ruleset.competences!, lecteur: pratique })) : null;
+  const lus = reperes ?? { level: totalLevel, proficiency: proficiencyBonus };
 
   // V3.1-168 (ADR 0077) : les retouches des aptitudes (Aura étendue) s'appliquent avant tout calcul.
   const features = applyPatches(build.featureKeys.map((k) => ruleset.features[k]).filter((f): f is ResolvedFeature => f != null));
@@ -1293,7 +1301,7 @@ export function characterSheet(
   const refsFor = (origin: string | undefined, extra: Refs): Refs => {
     const classLevel = grantingClassLevel(origin ?? "", build.classes);
     const technique = niveauDeLaTechnique(origin);
-    const refs: Refs = { level: technique ?? totalLevel, proficiency: technique ? bonusDeMaitriseAuNiveau(technique) : proficiencyBonus, "class.level": classLevel, ...extra };
+    const refs: Refs = { level: technique ?? lus.level, proficiency: technique ? bonusDeMaitriseAuNiveau(technique) : lus.proficiency, "class.level": classLevel, ...extra };
     if (technique) for (const f of features) if (f.source === origin) for (const [k, v] of Object.entries(f.columns ?? {})) refs[`column.${k}`] = v;
     if (origin?.startsWith("class:")) {
       for (const [k, v] of Object.entries(progressionAt(ruleset.classes[origin.slice("class:".length)]?.progression, classLevel))) refs[`column.${k}`] = v;
@@ -1301,7 +1309,7 @@ export function characterSheet(
     return refs;
   };
   const materialize = (liste: readonly Brut[], extra: Refs): Modifier[] =>
-    liste.map((b) => scaleByLevel(materializeModifier(b.m, refsFor(b.origin, extra), formulaWarnings), totalLevel));
+    liste.map((b) => scaleByLevel(materializeModifier(b.m, refsFor(b.origin, extra), formulaWarnings), lus.level));
   // Temps 1 : les caractéristiques — leurs formules ne lisent pas les caractéristiques.
   const pourCaracteristiques = (b: Brut) => b.m.target.startsWith("ability.");
   const pourVitessesSpeciales = (b: Brut) => b.m.target.startsWith("speed.");
@@ -1462,7 +1470,7 @@ export function characterSheet(
     const { value: mod, sources } = stackOnto(target, [...allModifiers, ...nombresDeTest(governing, target)], base, baseSources);
     skills[skill] = {
       mod,
-      proficiency: expertise ? "expertise" : proficient ? "proficient" : half ? "half" : "none",
+      proficiency: expertise ? "expertise" : proficient || (pratiquee && estForme(pratiquee)) ? "proficient" : half ? "half" : "none",
       // Une compétence est un jet de sa caractéristique : un avantage sur la Force vaut pour l'Athlétisme.
       rollState: resolveRollState([target, `check.${governing}`], allModifiers),
       sources,
@@ -1691,9 +1699,11 @@ export function characterSheet(
   const attunementSlots = liensDuReglage === null ? null : liensDuReglage + liensEnPlus;
 
   // V4-90 : les outils maîtrisés, lus sur les maîtrises du ruleset (classe, historique, choix) et des règles.
+  // V5-50 : sans classe, un outil se maîtrise par la compétence qui l'apprend, dès son premier niveau.
+  const niveauxDOutil = pratique ? Object.fromEntries((ruleset.competences ?? []).flatMap((c) => c.tools ?? []).flatMap((cle) => ((l) => (!l.borrowed && l.level > 0 ? [[cle, l.level]] : []))(pratique.outil(cle)))) : null;
   const toolProficiencies = [
     ...new Set(
-      [...(ruleset.proficiencyKeys ?? []), ...grantedProficiencies.map((g) => g.target.replace(/^prof\.tool\./, ""))].flatMap((k) => {
+      [...Object.keys(niveauxDOutil ?? {}), ...(ruleset.proficiencyKeys ?? []), ...grantedProficiencies.map((g) => g.target.replace(/^prof\.tool\./, ""))].flatMap((k) => {
         const cle = cleDOutil(k);
         return cle ? [cle] : [];
       })
@@ -1774,14 +1784,15 @@ export function characterSheet(
   // V4-402 : les déclencheurs des objets actifs, que le serveur fait partir avec ceux des aptitudes.
   const itemTriggers = equipment.filter(objetActif).flatMap((e) => e.triggers ?? []);
 
-  const resources = computeResources({ build, ruleset, features, equipment, abilities, proficiencyBonus, totalLevel, spellSaveDc: spellcasting?.saveDc, pratique, warnings });
+  const resources = computeResources({ build, ruleset, features, equipment, abilities, proficiencyBonus: lus.proficiency, totalLevel: lus.level, spellSaveDc: spellcasting?.saveDc, pratique, warnings });
 
   return {
     ...(pratique ? { competences: fichesDesCompetences(ruleset.competences!, pratique) } : {}),
     ...(pratique && ruleset.magieDuMonde ? { magieDuMonde: true as const } : {}),
+    ...(reperes ? { reperes } : {}),
     ...(effetsArmureForce?.sansFormation && armureEquipee ? { armureSansFormation: { label: armureEquipee.label } } : {}),
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, ...(itemTriggers.length > 0 ? { itemTriggers } : {}), ...(sortsATenir.length > 0 ? { sortsATenir } : {}), resources, warnings, encumbrance,
-    senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(attaquesParCompetence.length > 0 ? { attaquesParCompetence } : {}), ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, retaliation, light, untargetable, immuneSpells,
+    senses, size, speeds, grantedProficiencies, toolProficiencies, ...(niveauxDOutil ? { niveauxDOutil } : {}), rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(attaquesParCompetence.length > 0 ? { attaquesParCompetence } : {}), ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, retaliation, light, untargetable, immuneSpells,
     evasion, evasionAbilities, columns: colonnesAtteintes(build, ruleset), initiativeSwap, halfDamageOnSpellMiss, ...(tripSecondTarget ? { tripSecondTarget: true as const } : {}), ...(ignoredCover.length > 0 ? { ignoredCover } : {}),
     ...(opportuniteVitesseZero || opportuniteDemiDeplacement ? { opportunityHit: { speedZero: opportuniteVitesseZero, moveHalf: opportuniteDemiDeplacement } } : {}),
     ...(hover ? { hover: true as const } : {}), ...(levitationMaxM > 0 ? { levitationMaxM } : {}), ...(doubleTirageDeTable ? { doubleTirageDeTable: true as const } : {}), ...(evasionParLeDeplacement ? { evasionParLeDeplacement: true as const } : {}), ...(unseenByDarkvision ? { unseenByDarkvision: true as const } : {}), ...(Object.keys(teleportCompanions).length > 0 ? { teleportCompanions } : {}), ...(compagnon ? { compagnon } : {}), ...(bottesEnPlus.length > 0 ? { bottesEnPlus } : {}), ...(allongeASonTour > 0 ? { allongeASonTour } : {}), ...(allongeAMainsNues > 0 ? { allongeAMainsNues } : {}), ...(Object.keys(planchersDuD20).length > 0 ? { planchersDuD20 } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, ...(harmonisation.bond !== "short_rest" ? { attunementBond: harmonisation.bond } : {}), cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
