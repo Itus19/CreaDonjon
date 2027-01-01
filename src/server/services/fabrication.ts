@@ -77,6 +77,7 @@ import { applyTrade } from "@/src/server/services/inventoryActions";
 import { piedPourLOuvrage, resteDeBetePourLOuvrage } from "@/src/server/services/piedsAlteres";
 import { plantesPourLOuvrage } from "@/src/server/services/plantes";
 import { aLesOutilsDeJoaillier, gemmesDeLAtelier, gesteDeLaPhrase, jouerUnGesteDeGemme, type GemmesDeLAtelier } from "@/src/server/services/gestesDeGemme";
+import { enchantementDeLaPhrase, enchantementsPossibles, jouerUnEnchantement, objetsAEnchanter, type EnchantementVu, type ObjetsAEnchanter } from "@/src/server/services/enchantement";
 import { joaillierIci } from "@/src/server/services/etalDesObjets";
 import { loadInventory, writeInventory } from "@/src/server/services/sacEcriture";
 import { itemLabel, resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
@@ -464,6 +465,15 @@ async function tourDeGemme(supabase: TypedClient, p: { ctx: CharacterActionConte
   return { minutes: issue.minutes, jours: geste.kind === "tailler" ? 1 : 0, faits: [note(issue.fait)] };
 }
 
+/** V4-412 — le tour qui enchante, désenchante ou étudie un objet du sac ; `null` : la phrase n'en parle pas (aucune lecture alors). */
+async function tourDEnchantement(supabase: TypedClient, p: { ctx: CharacterActionContext; scene: SceneState; texte: string; campaignId: string; callerId: string }): Promise<TourDeFabrication | null> {
+  const geste = p.ctx.inventoryData ? enchantementDeLaPhrase(p.texte, p.ctx.inventoryData, p.ctx.ruleNameByKey) : null;
+  if (!geste) return null;
+  const issue = await jouerUnEnchantement(supabase, { ctx: p.ctx, geste, campaignId: p.campaignId, userId: p.callerId, scene: p.scene });
+  if ("refus" in issue) return { minutes: null, jours: 0, faits: [note(issue.refus)] };
+  return { minutes: (issue.jours - 1) * 24 * 60 + FABRICATION_SRD.minutesParJour, jours: issue.jours, faits: issue.faits.map(note) };
+}
+
 /**
  * Un tour solo qui fabrique : la phrase lue, l'ouvrage commencé ou repris,
  * les journées jouées une à une jusqu'au premier imprévu (une condition qui
@@ -478,6 +488,8 @@ export async function tourDeFabrication(
   // V4-430 : tailler, sertir ou retirer une gemme du sac.
   const deGemme = params.scene.activeCombatId ? null : await tourDeGemme(supabase, params);
   if (deGemme) return deGemme;
+  const magie = params.scene.activeCombatId ? null : await tourDEnchantement(supabase, params);
+  if (magie) return magie;
   const lue = lireFabrication(params.texte);
   if (!lue) {
     // V4-408 : faire faire l'objet, ou aller le chercher.
@@ -636,6 +648,11 @@ export const zGesteDeFabrication = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("tailler"), gemId: z.string().min(1).max(64) }).strict(),
   z.object({ kind: z.literal("sertir"), gemId: z.string().min(1).max(64), itemId: z.string().min(1).max(64) }).strict(),
   z.object({ kind: z.literal("dessertir"), itemId: z.string().min(1).max(64) }).strict(),
+  /** V4-412 : ce qu'un objet du sac peut recevoir ou perdre de magie, lu quand on le choisit. */
+  z.object({ kind: z.literal("enchantable"), itemId: z.string().min(1).max(64) }).strict(),
+  z.object({ kind: z.literal("enchanter"), itemId: z.string().min(1).max(64), key: z.string().min(1).max(60), set: z.record(z.string().max(60), z.union([z.number(), z.string().max(120)])).optional() }).strict(),
+  z.object({ kind: z.literal("desenchanter"), itemId: z.string().min(1).max(64), key: z.string().min(1).max(60) }).strict(),
+  z.object({ kind: z.literal("etudier_magie"), itemId: z.string().min(1).max(64), key: z.string().min(1).max(60) }).strict(),
 ]);
 export type GesteDeFabrication = z.infer<typeof zGesteDeFabrication>;
 
@@ -713,13 +730,20 @@ export async function jouerUnGesteDeFabrication(
   supabase: TypedClient,
   params: { entityId: string; campaignId: string | null; userId: string; locale: Locale; geste: GesteDeFabrication }
 ): Promise<{ faits: string[]; ouvrages: OuvrageVu[] } | { error: RefusDeGeste } | { refus: string }> {
-  if (params.geste.kind === "atelier" || params.geste.kind === "magiques" || params.geste.kind === "bases" || params.geste.kind === "devis" || params.geste.kind === "aides") return { error: "invalid" };
+  if (params.geste.kind === "atelier" || params.geste.kind === "enchantable" || params.geste.kind === "magiques" || params.geste.kind === "bases" || params.geste.kind === "devis" || params.geste.kind === "aides") return { error: "invalid" };
   if (params.geste.kind === "voir") {
     const vus = await ouvragesDeLaFiche(supabase, params);
     return vus === "not_found" ? { error: "not_found" } : { faits: [], ouvrages: vus };
   }
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) return { error: "not_found" };
+  if (params.geste.kind === "enchanter" || params.geste.kind === "desenchanter" || params.geste.kind === "etudier_magie") {
+    // V4-412 : le geste écrit lui-même le sac et la réserve ; à la table, le MJ compte les journées.
+    const issue = await jouerUnEnchantement(supabase, { ctx, geste: params.geste, campaignId: params.campaignId, userId: params.userId });
+    if ("refus" in issue) return { refus: issue.refus };
+    const vus = await Promise.all((issue.inventaire.crafting?.works ?? []).map((o) => ouvrageVu(supabase, { ...ctx, inventoryData: issue.inventaire }, o)));
+    return { faits: issue.faits.map(note), ouvrages: vus.filter((v): v is OuvrageVu => v !== null) };
+  }
   const charge = await loadInventory(supabase, ctx.entityId);
   let inventaire: InventoryBlockData = charge?.data ?? { __v: 1, items: [], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } };
   const g = params.geste;
@@ -880,6 +904,8 @@ export interface AtelierVu {
   commandes: CommandesVues;
   /** V4-430 : les gemmes du sac, à tailler ou à sertir ; `null` : il n'y en a pas. */
   gemmes: GemmesDeLAtelier | null;
+  /** V4-412 : ce qui peut s'enchanter dans le sac ; `null` : la magie vient des règles, ou la personne n'a jamais canalisé. */
+  aEnchanter: ObjetsAEnchanter;
 }
 
 function ligneDuPlan(plan: PlanDOuvrage, perso: PersoArtisan, extra: { phrase: string; rarete?: string | null; baseCle?: string; baseNom?: string; dansLeSac?: boolean; sortCle?: string }): LigneAFabriquer {
@@ -1002,7 +1028,13 @@ export async function atelierDeLaFiche(supabase: TypedClient, params: { entityId
   const pierres = ctx.inventoryData?.items.some((i) => i.gem || i.made?.gem) === true;
   const joaillier = pierres && scene !== null && !aLesOutilsDeJoaillier(perso) && (await joaillierIci(supabase, { worldId: ctx.worldId, scene }));
   const gemmes = gemmesDeLAtelier({ inventaire: ctx.inventoryData ?? undefined, perso, joaillier, noms: ctx.ruleNameByKey });
-  return { gemmes, ouvrages: vus.filter((v): v is OuvrageVu => v !== null), mj, outilsSrd: ACTIONS_SRD.outils.map((o) => ({ cle: o.cle, nom: libelleDOutil(o.cle) })), groupes, commerce, commandes: commandesVues(ctx.inventoryData, scene, assemble) };
+  return { gemmes, aEnchanter: objetsAEnchanter(ctx), ouvrages: vus.filter((v): v is OuvrageVu => v !== null), mj, outilsSrd: ACTIONS_SRD.outils.map((o) => ({ cle: o.cle, nom: libelleDOutil(o.cle) })), groupes, commerce, commandes: commandesVues(ctx.inventoryData, scene, assemble) };
+}
+
+/** V4-412 : ce qu'on peut faire de la magie d'un objet du sac, lu quand on le choisit. */
+export async function enchantableDeLaFiche(supabase: TypedClient, params: { entityId: string; campaignId: string | null; itemId: string; locale: Locale }): Promise<EnchantementVu | "not_found"> {
+  const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+  return (ctx && (await enchantementsPossibles(supabase, { ctx, campaignId: params.campaignId, itemId: params.itemId }))) ?? "not_found";
 }
 
 /** V4-408 : le devis des ateliers d'ici pour une base, lu quand on la choisit (le réglage du monde et la scène). `null` : aucun atelier ici. */

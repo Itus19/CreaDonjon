@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { lireDefaut, lirePropriete } from "@/src/core/butin/proprietes";
+import { parleDEnchanter } from "@/src/core/butin/enchanter";
 import { BASES } from "@/src/core/butin/bases";
 import type { ObjetFait } from "@/src/core/butin/recette";
 import { deDuJour, etudier, gesteDeSavoir, inconnuesDe, manifester, reconnaitre, savoirDuSac, type Occasion } from "@/src/core/butin/savoir";
@@ -172,7 +173,8 @@ export async function gesteDeSavoirSolo(supabase: TypedClient, p: { ctx: Charact
   const item = assembles.find((i) => i.id === nommee);
   if (!item) return null;
   if (geste === "jauger") return jauger(item, ctx, p.jour);
-  if (!aApprendre(item)) return SAVOIR_FR.rienDInconnu(nomVu(item, ctx.ruleNameByKey));
+  // V4-412 : « j'étudie l'enchantement » d'un objet déjà reconnu en cherche la recette (`enchantement.ts`).
+  if (!aApprendre(item)) return parleDEnchanter(p.texte) ? null : SAVOIR_FR.rienDInconnu(nomVu(item, ctx.ruleNameByKey));
   const sac = await loadInventory(supabase, ctx.entityId);
   if (!sac) return null;
   const qui = { worldId: ctx.worldId, campaignId: p.campaignId, entityId: ctx.entityId, userId: p.userId, ruleNameByKey: ctx.ruleNameByKey };

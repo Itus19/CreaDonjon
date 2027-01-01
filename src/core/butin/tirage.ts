@@ -2,6 +2,7 @@ import { SeededRng, type Rng } from "../dice/rng";
 import { nomPropre } from "../plume/nomDObjet";
 import { deriveSeed } from "../worldgen/seed";
 import { BASES, type BaseDeButin } from "./bases";
+import { poidsAuPlus } from "./enchanter";
 import { traitConvient, traitsDeLaFacture, valeurDe } from "./objetAssemble";
 import { poidsDe, reglagesPossibles, type Reglages } from "./proprietes";
 import { auPoids, penchantPour, tirerUneFacture, tirerUneMatiere, tirerUnArtisan, tirerUnEnchanteur, type Provenance } from "./provenance";
@@ -59,9 +60,6 @@ function artisansDe(s: SourceDeButin): Provenance {
   };
 }
 
-/** Le plus de points de magie qu'on sache mettre dans un objet, à ce niveau : 15 (légendaire) au niveau 20. */
-const pointsDuNiveau = (niveau: number): number => Math.max(1, Math.round(niveau * 0.75));
-
 const avec = (key: string, set: Reglages, connu: boolean) => ({ key, ...(Object.keys(set).length > 0 ? { set: { ...set } } : {}), ...(connu ? { known: true as const } : {}) });
 
 /** Un choix au hasard parmi les traits de facture qui vont à cette base ; jamais deux fois le même. */
@@ -87,7 +85,7 @@ function enchanter(brut: ObjetFait, base: BaseDeButin, s: SourceDeButin, niveau:
     if (defauts.length > 0) made = defauts[rng.nextInt(defauts.length)]!;
   }
   const poses = posesDeBase(base.key, base.arme, base.armure);
-  let reste = s.points ?? 1 + rng.nextInt(pointsDuNiveau(niveau));
+  let reste = s.points ?? 1 + rng.nextInt(poidsAuPlus(niveau));
   while (reste > 0 && (made.props?.length ?? 0) < PROPRIETES_MAX) {
     const possibles = [...tables.proprietes.values()].flatMap((p) => {
       if (!p.tags.some((t) => poses.includes(t))) return [];

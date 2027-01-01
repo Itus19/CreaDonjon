@@ -152,7 +152,14 @@ Tant qu'une propriété n'est pas connue, le navigateur ne reçoit que « une pr
 - Ces deux gestes ne jouent que dans un monde au réglage « assemblés ». Un ouvrage raté se reprend du début, la moitié de la matière rachetée. Une matière qui ne s'achète pas (dépouille, matière altérée) vient du sac.
 - **Acheter à l'étal** (codé par V4-409, en solo) : au marché, des pièces de plusieurs mains ; dans un atelier, celles d'une seule, du métier que dit son enseigne et au niveau que promettent ses commandes. Deux à six pièces selon la taille de la ville, tirées une fois par mois de jeu, chacune unique. L'ouvrage suit le cours de sa matière (V4-85) : le fer renchérit là où il manque, et une matière en pénurie ou interdite quitte l'étal. Une pièce enchantée est reconnue de qui la vend ; elle se paie 1,2 fois son estimation, jamais moins que celle-ci, si bien que la revendre à un connaisseur ne rapporte rien. Ni légendaire, ni ouvrage de maître dans un hameau.
 - **Revendre** : un objet assemblé dont on n'a pas reconnu la magie se reprend au prix de son ouvrage ; reconnu, il entre dans le marché des connaisseurs (V4-102) à sa rareté calculée.
-- **Enchanter, sertir, défaire, étudier** (V4-412) attendent la grammaire des sorts : enchanter, c'est lancer le sort avec la durée permanente (poids + 6 points, sous le plafond de la plus faible compétence engagée ; au-delà, un rituel). Sous D&D 2024, la fabrication d'objets magiques de V4-89 reste la règle.
+- **Enchanter, défaire, étudier** (codé par V4-412, `src/core/butin/enchanter.ts`), quand la magie vient du monde. Sous D&D 2024, la fabrication d'objets magiques de V4-89 reste la règle.
+  - *Le prix* : poids + 6 points, sous le plafond de la plus faible des deux compétences engagées, l'intention et l'élément de la propriété ; sans élément à elle, celui que la personne connaît le mieux. Une journée de travail ; chaque point au-dessus du plafond double les journées, jusqu'à seize (quatre points, comme un rituel de sort). Les points se partagent entre les jours *(choix maison)*.
+  - *Les matières rares* coûtent la moitié de la valeur que la magie ajoute *(choix maison)* : enchanter n'imprime pas d'or.
+  - *Le jet* : la première fois, Arcanes contre 10 + coût. Raté, points et matières sont perdus et l'objet garde un défaut tiré au dé ; une pierre se fêle. Réussi, la recette est sue et se pose désormais sans jet.
+  - *Ce qui se refuse* : dépasser la capacité, deux magies de la même famille, un objet qu'on n'a pas entièrement reconnu, une relique, une pierre brute ou fêlée.
+  - *Défaire* coûte le poids, sans la durée, par l'intention d'annuler. Un éveil appartient à l'objet.
+  - *Étudier* un objet reconnu : 4 heures par point de coût ; on en tire la recette, et le sort de même grammaire quand le moteur sait le lancer.
+  - *Les gens du monde* suivent la même règle : seul·e et en seize jours, une personne pose au plus son niveau moins deux points.
 
 ## 11. L'objet gagne une histoire
 
@@ -222,7 +229,7 @@ Une gemme est un petit objet assemblé : une pierre (la matière), une taille (l
 - **La taille** : `factureDuJet` avec Joaillerie (ou les outils de joaillier) : brute, taillée, fine, parfaite ; une taille ratée fêle la pierre et divise sa valeur.
 - **Le commerce** : les joailliers achètent et vendent ; le prix suit l'abondance (V4-85) ; une gemme est une fortune légère, donc volée (V4-336), taxée aux portes, et acceptée en paiement par les connaisseurs.
 - **Le sertissage** : dans un objet au trait « à chaton » ; la gemme se retire sans perte. Sa propriété compte dans la rareté et la capacité de l'objet qui la porte.
-- **L'enchantement** d'une gemme attend V4-412 ; d'ici là, une gemme trouvée peut déjà porter une propriété tirée.
+- **L'enchantement** d'une gemme taillée : §10 (V4-412). Une gemme trouvée peut déjà porter une propriété tirée.
 
 **Comme c'est codé (V4-430, `src/core/butin/gemmes.ts`, `data/butin/gemmes.json`).**
 
