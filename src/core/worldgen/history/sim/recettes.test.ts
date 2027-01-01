@@ -103,4 +103,19 @@ describe("ce que le présent en dit", () => {
     expect(ceQuePorte(morte, world, avec([]))).toEqual({ kind: "spell", spell: s.found[0]![0] });
     expect(ceQuePorte(morte, world, avec([["b-3", [0]]]))).toBeNull();
   });
+
+  it("un sort oublié de toutes les villes se retrouve aussi ailleurs que dans leurs ruines, s'il a été trouvé avant le lieu", () => {
+    const tombeau = (i: number, year: number) => ({ id: `lieu:t:${i}`, genre: "tombeau" as const, name: "Tombeau", anchorSiteId: "b-3", km: 5, factId: `f:${year}`, year, ruinSiteId: null, stateId: null });
+    const sans = { ...resume, present: { ...resume.present!, spells: { ...s, towns: [], ruins: [] } } };
+    const livres = (year: number) => Array.from({ length: 200 }, (_, i) => ceQuePorte(tombeau(i, year), world, sans)).flatMap((l) => (l?.kind === "spell" ? [l.spell] : []));
+    const [premiere] = s.found.map((f) => f[3]).sort((a, b) => a - b);
+    expect(livres(premiere! - 1)).toEqual([]);
+    const tard = livres(resume.presentYear);
+    // Un lieu sur quatre environ, et pas toujours le même sort.
+    expect(tard.length).toBeGreaterThan(30);
+    expect(tard.length).toBeLessThan(70);
+    expect(new Set(tard).size).toBeGreaterThan(1);
+    const connus = { ...sans, present: { ...sans.present, spells: { ...sans.present.spells, towns: [["b-3", s.found.map((_, n) => n)]] as typeof s.towns } } };
+    expect(ceQuePorte(tombeau(tard.length, resume.presentYear), world, connus)?.kind).not.toBe("spell");
+  });
 });

@@ -664,7 +664,7 @@ export async function buildIntentBarData(
   return {
     // V4-64 : la vitesse en mètres, pour le bandeau du tour en combat (les mètres qui restent).
     actor: { entityId: ctx.entityId, name: ctx.entityName, vitesseMetres: feetToPlanMetres(ctx.sheet.speed.value) },
-    catalog: { actions, targets, verbs: INTENT_VERBS_FR, hypotheticalMarkers: INTENT_HYPOTHETICAL_MARKERS_FR, spellVerbs: SPELL_CAST_VERBS_FR },
+    catalog: { actions, targets, verbs: INTENT_VERBS_FR, hypotheticalMarkers: INTENT_HYPOTHETICAL_MARKERS_FR, spellVerbs: SPELL_CAST_VERBS_FR, ...(ctx.competences ? { entrainement: true as const } : {}) },
     trade: { ...buildTradeCatalog(ctx, commerce, priceList, scene), ...(rares.vue ? { objetsRares: rares.vue } : {}), ...(etal.vue ? { etal: etal.vue } : {}), ...(services ? { hires: services.hires, engages: services.engages, spellServices: services.spellServices } : {}) },
     targetDetails,
     // V3.2-96 : les sorts aussi, pour que l'avertissement « règle non jouable » les nomme avant qu'ils entrent en jeu.

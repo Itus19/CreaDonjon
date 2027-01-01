@@ -179,7 +179,22 @@ export async function listOverridesForRuleset(
   return sortOverrideRows(data);
 }
 
-function sortOverrideRows(rows: { block_type: string | null; action: string; payload: Json; patch: Json | null; created_at: string }[]): RulesetOverrideRow[] {
+/**
+ * L'ordre d'écriture, et la fiche avant ses blocs. Un `add_entry` passe
+ * toujours devant : sans fiche, `applyOverrides` ignore les blocs. Une variante
+ * copiée (une partie qui naît) écrit toutes ses lignes dans la même
+ * transaction, donc à la même date : à date égale, ce qui porte sur la fiche
+ * entière (`block_type` vide) passe devant ce qui porte sur un bloc.
+ */
+type Datee = { block_type: string | null; action: string; created_at: string };
+function ordreDEcriture(a: Datee, b: Datee): number {
+  const ajout = Number(b.action === "add_entry") - Number(a.action === "add_entry");
+  if (ajout !== 0) return ajout;
+  if (a.created_at !== b.created_at) return a.created_at < b.created_at ? -1 : 1;
+  return Number(a.block_type !== null) - Number(b.block_type !== null);
+}
+
+export function sortOverrideRows(rows: { block_type: string | null; action: string; payload: Json; patch: Json | null; created_at: string }[]): RulesetOverrideRow[] {
   return [...rows]
     .sort((a, b) => {
       if (a.action === "add_block" && b.action === "add_block") {
@@ -187,7 +202,7 @@ function sortOverrideRows(rows: { block_type: string | null; action: string; pay
         const orderB = (b.payload as { display_order?: number } | null)?.display_order ?? 0;
         if (orderA !== orderB) return orderA - orderB;
       }
-      return a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0;
+      return ordreDEcriture(a, b);
     })
     .map(({ block_type, action, payload, patch }) => ({ block_type, action, payload, patch }));
 }
@@ -995,7 +1010,7 @@ export async function listOverridesForRulesets(supabase: TypedClient, rulesetIds
     toutes.push(...data);
     if (data.length < LIST_PAGE_SIZE) break;
   }
-  return toutes;
+  return toutes.sort(ordreDEcriture);
 }
 
 /** V3.1-132 — les blocs d'UN type (petit : `coverage`, `resources`, `actions`) des règles d'UN ruleset, avec leurs données. Paginée (plafond PostgREST de 1 000 lignes). */

@@ -123,14 +123,16 @@ export async function subirLeContrecoup(supabase: TypedClient, p: { ctx: Charact
 /** Ce que chacun paie, qui lance d'abord ; `null` : pas assez. */
 const partager = (prix: PrixDUnSort, reserve: { reste: number }, rituel: Rituel | null): number[] | null => partagerLesPoints(prix.points, [reserve.reste, ...(rituel?.aides ?? []).map((a) => a.reste)]);
 
-export type RefusDePayer = "no_magic_points" | "beyond_mastery";
+/** `no_channeling` : qui sait le sort sans avoir jamais canalisé n'a pas de points à rendre par le repos. */
+export type RefusDePayer = "no_channeling" | "no_magic_points" | "beyond_mastery";
 
 /** Avant tout dé : ce sort est-il à sa portée ? */
 export async function refusDePayer(supabase: TypedClient, ctx: CharacterActionContext, prix: PrixDUnSort, rituel: Rituel | null = null): Promise<RefusDePayer | null> {
   if (prix.effort.geste === "refus") return "beyond_mastery";
   // Même un sort devenu gratuit demande de savoir canaliser.
   const reserve = await reserveDeMagie(supabase, ctx);
-  return reserve && partager(prix, reserve, rituel) ? null : "no_magic_points";
+  if (!reserve) return "no_channeling";
+  return partager(prix, reserve, rituel) ? null : "no_magic_points";
 }
 
 /** Une heure de magie, partagée entre ce que le sort engage et la compétence qui canalise. */
@@ -150,7 +152,8 @@ export async function payerEnPoints(supabase: TypedClient, p: { ctx: CharacterAc
   const reserve = await reserveDeMagie(supabase, ctx);
   if (prix.effort.geste === "refus") return { refus: "beyond_mastery" };
   const parts = reserve && partager(prix, reserve, p.rituel ?? null);
-  if (!reserve || !parts) return { refus: "no_magic_points" };
+  if (!reserve) return { refus: "no_channeling" };
+  if (!parts) return { refus: "no_magic_points" };
   const [sienne = 0, ...leurs] = parts;
   if (sienne > 0) {
     await applyRuntimeStateChange(supabase, { entityId: ctx.entityId, campaignId: p.campaignId, patch: { resources: { [reserve.key]: reserve.depenses + sienne } }, note: `${p.nom} : ${sienne} point(s) de magie`, actor: "player", actorUserId: p.callerId });
