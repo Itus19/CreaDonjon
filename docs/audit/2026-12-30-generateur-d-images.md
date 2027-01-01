@@ -203,6 +203,30 @@ Demandes de l'auteur. Planches : `personnages-en-pied.jpg`, `ages-par-espece.jpg
 
 **Dans l'installateur.** Le moteur d'images (bibliothèque OpenVINO) peut être livré dans l'app installée : rien d'autre à installer, ni Python ni programme à part. Le modèle (4,5 Go) ne peut pas être dans le fichier de l'installateur : ce format et les fichiers de publication GitHub s'arrêtent à 2 Go, et chaque mise à jour le retéléchargerait. L'app le télécharge elle-même la première fois qu'on allume les images, avec une barre de progression (V5-58).
 
+## 10. Le format des personnes, et trois espèces reprises (essai du 1er janvier)
+
+Demandes de l'auteur : un réglage de début de partie pour le format des images de personnes, avec un exemple ; un goliath, un tieffelin et un aasimar plus proches des illustrations de D&D. 97 images, en 512×768 pour le pied. Planches : `formats-de-personnage.jpg`, `goliath-tieffelin-aasimar-en-pied.jpg` ; consignes dans `mk3.py` à `mk7.py`.
+
+**Trois formats, un réglage.** Portrait (512×512, 5 à 9 secondes), buste (512×640, 6 à 11 secondes), de la tête aux pieds (512×768, 9 à 15 secondes). Le cadrage tient à quelques mots :
+
+- Portrait : « portrait of…, head and shoulders, face close-up ».
+- Buste : **sans le mot « portrait »**, qui ramène toujours au visage : « …, knee-up shot, standing alone, arms and belt visible ». « half-length » et « three-quarter length » donnent un gros plan.
+- En pied : « full body portrait of…, standing alone, single figure, full body from head to feet ».
+
+Le réglage se choisit au début de la partie, avec la planche d'exemple à côté, et vaut pour toutes les personnes de la partie. Le changer en jeu ne refait pas les images déjà faites.
+
+**Les animaux.** « standing alone, single figure » à la place de « wide shot, boots on the ground » les fait presque disparaître (2 images sur 40 au lieu d'une sur trois). Le mot « tail », même en « devil tail », en ramène un : la queue du tieffelin ne s'écrit pas.
+
+**Ce que montrent les livres.** Le SRD 5.2 décrit le goliath (2,10 à 2,40 m, des traits qui rappellent la lignée de géants : pierre, givre, feu…) et le tieffelin par héritage (abyssal : cornes, fourrure, défenses ; chthonien : air cadavérique ou beauté irréelle ; infernal : cornes, épines, queue, yeux dorés). Les illustrations de 2024 donnent au tieffelin une peau de couleur franche (rouge, bleue, violette) et des yeux unis, au goliath une peau grise ou bleutée marquée de motifs sombres, à l'aasimar un corps humain avec un signe discret (halo, yeux lumineux, taches dorées) et des ailes seulement quand son pouvoir se révèle.
+
+**Tieffelin.** Les cornes viennent à tous les essais. La peau de couleur vient quand la couleur est dite trois fois, en tête (« a blue-skinned tiefling man, entire body deep blue skin, blue face ») ou quand la consigne est très courte (« tiefling, purple skin, horns, white eyes »). Bleu, violet, rose : oui. Rouge : vient pour un homme, mais pour une femme le rouge part dans la robe et les cornes, et la peau reste pâle.
+
+**Goliath.** C'est l'espèce qui résiste le plus. Chauve, très musclé, marques noires : oui. Peau grise : jamais, quelle que soit la tournure (pierre, ardoise, cendre, marbre, « comme un drow », statue). « blue-grey-skinned…, entire body slate blue skin, blue-grey face » donne une peau bleu-gris une fois sur deux pour un homme. La taille ne se lit pas sans repère. Une goliath sort mince et peu vêtue dès qu'on écrit « woman » : écrire « giantess, muscular » et la tenue en entier.
+
+**Aasimar.** Le halo vient une fois sur deux, plus souvent avec « ring halo above the head » et une tenue sobre (cape de voyage, armure d'acier) qu'avec du blanc et de l'or. « wingless » retire les ailes, sauf si la consigne dit aussi « radiant », « metallic », « feathers » ou « saint » : ces mots les ramènent. Les yeux lumineux ne viennent pas en pied.
+
+**Ce qu'il reste.** La peau grise du goliath, la peau rouge d'une tieffeline, les yeux lumineux : la consigne ne suffit pas. Deux leviers pour V5-55 : un complément entraîné par espèce (LoRA), ou tirer deux à quatre images et garder celle qui porte le trait (« Refaire »).
+
 ## Sources
 
 - FastSD CPU, temps publiés sur processeur et mémoire par modèle : https://github.com/rupeshs/fastsdcpu
