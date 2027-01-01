@@ -73,7 +73,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-38](backlog-v5/04-les-regles-sans-classes/38-les-recettes-naissent-de-l-histoire.md) | ☑ | Opus | sans | Les recettes naissent de l'histoire du monde | V4-450 |
 | [V5-39](backlog-v5/04-les-regles-sans-classes/39-les-sorts-du-ruleset-en-recettes.md) | ☑ | Opus | sans | Les sorts du ruleset deviennent des recettes | V4-451 |
 | [V5-40](backlog-v5/04-les-regles-sans-classes/40-les-poignees-de-l-esprit-et-du-ciel.md) | ☑ | Opus | sans | Briques nouvelles : lire les pensées, effacer un souvenir, voir à travers, commander au ciel | V4-452 |
-| [V5-41](backlog-v5/04-les-regles-sans-classes/41-les-poignees-du-temps-et-de-la-matiere.md) | ☐ | Opus | sans | Briques nouvelles : le temps, la transmutation, la catastrophe | V4-453 |
+| [V5-41](backlog-v5/04-les-regles-sans-classes/41-les-poignees-du-temps-et-de-la-matiere.md) | ☑ | Opus | sans | Briques nouvelles : le temps, la transmutation, la catastrophe | V4-453 |
 | [V5-42](backlog-v5/04-les-regles-sans-classes/42-le-sort-compose-a-la-table.md) | ☐ | Fable, puis Sonnet | sans | À la table : les heures accordées par le MJ et le sort composé | V4-454 |
 | [V5-43](backlog-v5/04-les-regles-sans-classes/43-les-monstres-dans-les-regles.md) | ☑ | Opus | sans | Les monstres du SRD dans les règles sans classes | V4-455 |
 | [V5-44](backlog-v5/04-les-regles-sans-classes/44-gabarits-et-traits-d-elite.md) | ☑ | Opus | sans | Fabriquer des créatures : gabarits, traits d'élite, assembleur | V4-456 |

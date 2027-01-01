@@ -162,3 +162,15 @@ Chaque étape écrit ses tests d'abord (`npm run test:core`, puis le fichier con
 12. Une catastrophe lancée sans témoin ne donne ni délit ni réputation. Défaut : oui.
 13. À la table, ces pouvoirs se refusent en mots. Défaut : oui, un ticket les ouvrira.
 14. Le retour d'un round est refusé quand la mort définitive est réglée et que le personnage est mort. Défaut : refus, comme « Annuler ce tour ».
+
+## 8. Ce que le code a changé (1er janvier 2027)
+
+En cas d'écart avec les sections ci-dessus, ceci l'emporte.
+
+- **Figer** : la marque `hors_du_temps` (`horsDuTemps.ts`) voyage avec les états de la cible, au lieu des treize immunités et d'une étiquette `stasis`. Les dégâts, la poussée, les années et le temps qui passe la lisent.
+- **Le retour d'un round** : `undo_before.places` relève les places au début de chaque tour ; les pas ne se journalisaient pas. Les effets retirés partent au journal (`effects_removed`) pour que le sort lui-même s'annule. Le tour reste au personnage : les PNJ ne jouent pas.
+- **Transmuter** ne prend que les lots qu'il faut ; le reste du sac n'est pas gâché.
+- **La catastrophe** se joue une fois le tour écrit (`poigneesDuTour`, `poigneesEnSolo.ts`), pas au lancer. `scene.catastrophes[siteId]` garde le jour, le type, la part, les morts, la population d'avant et les tombes (200 au plus) ; pas la liste des lieux, que leur page dit. Vingt-quatre pages de gens et vingt-quatre de lieux s'écrivent au plus par sort.
+- **Le récit** ne reçoit aucun nom de victime, même connu : il dit que des proches ont pu mourir. Le personnage l'apprend en y allant.
+- **Sur sa propre ville**, sans cible nommée, tous les présents sont pris. Loin, aucun jet.
+- **La loi** ne juge tout de suite que si l'on est dans la ville ; ailleurs, le haut fait part sans témoin sur place.
