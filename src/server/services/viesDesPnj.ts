@@ -37,7 +37,7 @@ type TypedClient = SupabaseClient<Database>;
  */
 
 /** Le jeu du monde, et qui y canalise (V5-37), fixé avec sa partie. */
-type JeuDuMonde = JeuDuRuleset & { canalisation: CranDeCanalisation };
+type JeuDuMonde = JeuDuRuleset & { canalisation: CranDeCanalisation; /** V5-28 : faux, les vies d'avant la partie n'ont rien usé non plus. */ vieillesse: boolean };
 const parMonde = new Map<string, EnMemoire<JeuDuMonde | null>>();
 /** Pour les tests : tout oublier. */
 export const oublierLesJeuxDuMonde = (): void => (parMonde.clear(), annees.clear());
@@ -47,7 +47,9 @@ export const jeuDuMonde = (supabase: TypedClient, worldId: string): Promise<JeuD
   retenir(parMonde, worldId, async () => {
     const rulesetId = await getWorldDefaultRulesetId(supabase, worldId);
     const jeu = rulesetId ? await jeuDeNaissance(supabase, rulesetId) : null;
-    return jeu && { ...jeu, canalisation: (await departDuMonde(supabase, worldId))?.birth.channeling ?? "learned" };
+    if (!jeu) return null;
+    const depart = await departDuMonde(supabase, worldId);
+    return { ...jeu, canalisation: depart?.birth.channeling ?? "learned", vieillesse: depart?.aging ?? true };
   });
 
 const annees = new Map<string, EnMemoire<number>>();
@@ -84,7 +86,7 @@ export async function avecSaVie(supabase: TypedClient, p: { worldId: string; see
   if (!jeu) return fiche;
   const { metier, age, adulte, vie, peuple } = p.vecu ?? {};
   const espece = await especeDuPeuple(supabase, p.worldId, peuple);
-  const life = naitrePnj({ graine: p.seed, archetype: p.archetype, metier, fiche, age, adulte: adulte ?? espece?.adult, vie: vie ?? espece?.lifespan, espece: espece?.key, donsDeLEspece: jeu.donsDesEspeces[espece?.key ?? ""], canalisation: jeu.canalisation }, jeu);
+  const life = naitrePnj({ graine: p.seed, archetype: p.archetype, metier, fiche, age, adulte: adulte ?? espece?.adult, vie: vie ?? espece?.lifespan, espece: espece?.key, donsDeLEspece: jeu.donsDesEspeces[espece?.key ?? ""], canalisation: jeu.canalisation, vieillesse: jeu.vieillesse }, jeu);
   if (!life) return fiche;
   life.practice = { ...life.practice, hours: { ...life.practice.hours, ...recettesDuPraticien(p.seed, life.practice.hours, jeu.competences, p.vecu?.sorts ?? []) } };
   return ficheDUnPnj({ ...fiche, traits: [...fiche.traits, ...traitsDesDons(jeu, life.gifts, donEnTraitFr)] }, life, jeu, LIBELLES_DE_FICHE_FR);
@@ -107,7 +109,7 @@ const ecrire = (supabase: TypedClient, b: BlockRow, data: StatblockBlockData, ca
 /** Des PNJ dont le temps a passé : chacun vit ses années pleines. Rend l'âge d'où il est parti, et celui où la vieillesse l'emporterait. */
 export async function vivreLeursAnnees(
   supabase: TypedClient,
-  p: { worldId: string; callerId: string; graine: number; jour: number; /** Le jour d'où compter pour qui n'a encore jamais été vu. */ depuis?: number; fiches: readonly BlockRow[]; petrifies?: ReadonlySet<string> }
+  p: { worldId: string; callerId: string; graine: number; vieillesse?: boolean; jour: number; /** Le jour d'où compter pour qui n'a encore jamais été vu. */ depuis?: number; fiches: readonly BlockRow[]; petrifies?: ReadonlySet<string> }
 ): Promise<Map<string, { age: number; mort: number | null }>> {
   const vecus = new Map<string, { age: number; mort: number | null }>();
   // Le jour ordinaire s'arrête ici : personne n'a une année de plus.
@@ -124,7 +126,7 @@ export async function vivreLeursAnnees(
   const jeu = await jeuDuMonde(supabase, p.worldId);
   if (!jeu) return vecus;
   for (const { b, fiche, life } of dues) {
-    const r = passerLesAnnees(life, { id: b.entity_id, graine: p.graine, jour: p.jour, joursParAn, suspendu: p.petrifies?.has(b.entity_id) ?? false }, jeu);
+    const r = passerLesAnnees(life, { id: b.entity_id, graine: p.graine, jour: p.jour, joursParAn, suspendu: p.petrifies?.has(b.entity_id) ?? false, ...(p.vieillesse === undefined ? {} : { vieillesse: p.vieillesse }) }, jeu);
     if (!r) continue;
     const ecrit = await ecrire(supabase, b, ficheApres(fiche, r.vie, jeu), p.callerId);
     if (!ecrit.ok) console.error("Les années d'un PNJ n'ont pas pu s'écrire", b.entity_id, ecrit.reason);
@@ -154,7 +156,7 @@ export const heuresDuPnj = async (supabase: TypedClient, entityId: string): Prom
 /** Le MJ accorde des heures à un PNJ, ou lui fait vivre des années : sa fiche suit. `null` : ce n'est pas un PNJ de ces règles. */
 export async function accorderAUnPnj(
   supabase: TypedClient,
-  p: { worldId: string; entityId: string; callerId: string; graine: number; octrois: readonly Octroi[]; annees?: number; /** V5-41 : des années subies d'un coup, sans les avoir vécues : elles usent, elles n'apprennent rien. */ subies?: true },
+  p: { worldId: string; entityId: string; callerId: string; graine: number; /** Faux : l'âge n'use personne dans cette partie. */ vieillesse?: boolean; octrois: readonly Octroi[]; annees?: number; /** V5-41 : des années subies d'un coup, sans les avoir vécues : elles usent, elles n'apprennent rien. */ subies?: true },
 ): Promise<{ ok: true; competences: { key: string; hours: number; level: number }[]; annees?: string; /** L'âge où la vieillesse l'emporte. */ mort?: number } | { ok: false; reason: "competence_inconnue" | "forbidden" } | null> {
   const [lu, jeu] = await Promise.all([ficheDe(supabase, p.entityId), jeuDuMonde(supabase, p.worldId)]);
   if (!lu || !jeu) return null;
@@ -162,7 +164,7 @@ export async function accorderAUnPnj(
   const accordee = { ...lu.life, practice: p.octrois.reduce(accorder, lu.life.practice) };
   // À la table, aucune horloge n'avance : le jour compté reste le sien.
   const { age, day } = accordee.practice.aged ?? { age: accordee.age, day: 0 };
-  const r = p.annees ? passerLesAnnees({ ...accordee, ...(p.subies ? { work: {} } : {}), practice: { ...accordee.practice, aged: { ...accordee.practice.aged, age, day } } }, { id: p.entityId, graine: p.graine, jour: day + p.annees, joursParAn: 1 }, jeu) : null;
+  const r = p.annees ? passerLesAnnees({ ...accordee, ...(p.subies ? { work: {} } : {}), practice: { ...accordee.practice, aged: { ...accordee.practice.aged, age, day } } }, { id: p.entityId, graine: p.graine, jour: day + p.annees, joursParAn: 1, ...(p.vieillesse === undefined ? {} : { vieillesse: p.vieillesse }) }, jeu) : null;
   const life = r ? { ...r.vie, work: accordee.work, practice: { ...r.vie.practice, aged: { ...r.vie.practice.aged!, day } } } : accordee;
   const ecrit = await ecrire(supabase, lu.b, ficheApres(lu.fiche, life, jeu), p.callerId);
   if (!ecrit.ok) return { ok: false, reason: "forbidden" };

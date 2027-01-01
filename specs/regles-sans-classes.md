@@ -142,6 +142,7 @@ Les âges sont des **parts de la longévité de l'espèce** (réglée au début 
 - À la table, le MJ fait passer les années (`years`, sur la même route que les heures) ; le calendrier du monde n'use personne, et la mort reste sa décision.
 - Belle vieillesse, Vieillesse précoce (une tranche plus tôt, sans avancer la mort) et Mémoire courte sont le champ `aging` d'un don.
 - Pendant les années d'absence avant une relève, tous les PNJ qui ont une fiche travaillent et vieillissent ainsi (§5.4) ; les autres gardent le risque de leur âge.
+- **La vieillesse se coupe** (demande de l'auteur, 1er janvier 2027) : le réglage de table `aging`, allumé par défaut, se choisit au début de partie et se change ensuite. Coupée, l'âge se compte toujours mais ne lance aucun jet, n'ôte rien, ne ralentit pas l'apprentissage et n'emporte personne, PNJ compris ; l'enfance apprend toujours vite, la maladie et l'accident tuent toujours. Les années vécues ainsi ne se rattrapent pas quand on la rallume. Un sort qui dessèche use quand même : c'est le sort qui agit, pas l'âge. Les personnes sans nom et les lignées de l'histoire du monde suivent toujours leurs générations.
 
 ## 5. Naître : dons, tares, origine, foyer
 
@@ -338,6 +339,7 @@ Ils s'inscrivent au **registre** de V4-417, dans les domaines de `specs/debut-de
 | Réglage | Domaine | Valeurs | Fixé à la création |
 |---|---|---|---|
 | Longévité de chaque espèce | `longevite` | des années, ou sans âge (V4-419) | oui |
+| La vieillesse | `progression` | allumée (défaut) ou coupée (§4) | non |
 | Qui canalise | `magie` | `aucune`, `reservee` (don Étincelle, une personne sur mille), `savante` (2 % au plus, le monde d'aujourd'hui), `courante` (20 % au plus) | oui |
 | Les dieux | `fois` | `repondent`, `lointains` (seulement en terre sacrée ou lieu de culte), `muets` | non |
 | Budget de dons et de tares | `progression` | 0 à 6, défaut 3 | oui |

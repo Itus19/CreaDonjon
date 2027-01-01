@@ -23,7 +23,7 @@ import { getSceneState } from "@/src/server/repos/sceneStates";
 import type { SceneState } from "@/src/core/rules/scene";
 import { archetypeCalcule } from "@/src/core/rules/sceneLife";
 import { deriveSeed } from "@/src/core/worldgen/seed";
-import { readGameSeed } from "@/src/server/services/tableSettings";
+import { readGameSeed, readReglagesDesAnnees } from "@/src/server/services/tableSettings";
 import { avecSaVie, donnerSaVie, jeuDuMonde, vecuDeLaScene, vivreLeursAnnees, type VecuDUnPnj } from "@/src/server/services/viesDesPnj";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import type { ActionsBlockData, LegendaryActionsBlockData, StatBlockBlockData, TraitsBlockData } from "@/src/core/schemas/rule-blocks";
@@ -226,13 +226,13 @@ export async function ensureNpcSheetsForPresents(
  */
 async function faireVivreLesPresents(supabase: TypedClient, p: { campaignId: string; worldId: string; callerId: string; scene: SceneState; fiches: readonly BlockRow[] }): Promise<void> {
   if (p.fiches.length === 0 || !(await jeuDuMonde(supabase, p.worldId))) return;
-  const gameSeed = await readGameSeed(supabase, p.campaignId);
+  const { graine: gameSeed, vieillesse } = await readReglagesDesAnnees(supabase, p.campaignId);
   for (const b of p.fiches.filter((f) => !(f.data as { life?: unknown } | null)?.life).slice(0, CATCH_UP_PER_TURN)) {
     const seed = p.scene.life?.workers.find((w) => w.entityId === b.entity_id)?.seed;
     const archetype = seed !== undefined ? (archetypeCalcule(p.scene, seed) ?? undefined) : undefined;
     await donnerSaVie(supabase, { worldId: p.worldId, callerId: p.callerId, seed: seed ?? deriveSeed(gameSeed, b.entity_id), archetype, ...(seed !== undefined ? vecuDeLaScene(p.scene, seed) : {}) }, b);
   }
-  await vivreLeursAnnees(supabase, { worldId: p.worldId, callerId: p.callerId, graine: gameSeed, jour: p.scene.time.day, fiches: p.fiches });
+  await vivreLeursAnnees(supabase, { worldId: p.worldId, callerId: p.callerId, graine: gameSeed, vieillesse, jour: p.scene.time.day, fiches: p.fiches });
 }
 
 /**
