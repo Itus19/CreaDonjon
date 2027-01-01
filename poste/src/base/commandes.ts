@@ -9,16 +9,19 @@ const WINDOWS = process.platform === "win32";
 
 export const programme = (pieces: Pieces, nom: string) => join(pieces.dossier, "bin", WINDOWS ? `${nom}.exe` : nom);
 
+/** `NODE_ENV` : Next l'exige dans le type d'un environnement ; les pièces l'ignorent. */
+export type Environnement = Record<string, string> & { readonly NODE_ENV: "production" };
+
 /** L'environnement d'une pièce : ce que le système exige, rien de ce qui traîne sur la machine. */
-export function environnement(pieces: Pieces, ajouts: Readonly<Record<string, string>> = {}): Record<string, string> {
+export function environnement(pieces: Pieces, ajouts: Readonly<Record<string, string>> = {}): Environnement {
   const garder = ["SystemRoot", "SystemDrive", "windir", "TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "HOME"];
   const systeme = Object.fromEntries(garder.flatMap((nom) => (process.env[nom] ? [[nom, process.env[nom]!]] : [])));
   const chemins = [join(pieces.dossier, "bin"), ...(WINDOWS ? [join(process.env.SystemRoot ?? "C:\\Windows", "System32")] : ["/usr/bin", "/bin"])];
-  return { ...systeme, PATH: chemins.join(delimiter), ...ajouts };
+  return { ...systeme, PATH: chemins.join(delimiter), ...ajouts, NODE_ENV: "production" };
 }
 
 /** Lance une commande courte et rend son code. `entree` passe par l'entrée standard. */
-export function executer(fichier: string, args: readonly string[], options: { env: Record<string, string>; entree?: string; muette?: boolean }): Promise<{ code: number; erreurs: string; sortie: string }> {
+export function executer(fichier: string, args: readonly string[], options: { env: Environnement; entree?: string; muette?: boolean }): Promise<{ code: number; erreurs: string; sortie: string }> {
   return new Promise((rendre, refuser) => {
     // `pg_ctl` laisse à Postgres les canaux qu'il reçoit : les écouter attendrait la fin de la base.
     const fils = spawn(fichier, args, { env: options.env, windowsHide: true, stdio: options.muette ? "ignore" : "pipe" });

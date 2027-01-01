@@ -25,7 +25,7 @@ export class AccesAuxDonnees {
   async demarrer(portDeLaBase: number): Promise<void> {
     this.port ||= await portLibre();
     const portDEtat = await portLibre();
-    const fils = spawn(programme(this.pieces, "postgrest"), [], {
+    const fils: ChildProcess = spawn(programme(this.pieces, "postgrest"), [], {
       windowsHide: true,
       stdio: ["ignore", "ignore", "pipe"],
       env: environnement(this.pieces, {
@@ -46,7 +46,7 @@ export class AccesAuxDonnees {
     });
     this.fils = fils;
     let dit = "";
-    fils.stderr.on("data", (m: Buffer) => (dit = (dit + m.toString("utf8")).slice(-800)));
+    fils.stderr?.on("data", (m: Buffer) => (dit = (dit + m.toString("utf8")).slice(-800)));
     const fini = new Promise<number | null>((rendre) => {
       fils.once("error", (e) => {
         dit = e.message;
@@ -88,14 +88,14 @@ export class AccesAuxDonnees {
 }
 
 /** Celui qu'un arrêt brutal a laissé. Le nom est vérifié avec le numéro : le système a pu le redonner à un autre programme. */
-export async function ramasserLAncien(dossier: string): Promise<boolean> {
+export async function ramasserLAncien(pieces: Pieces, dossier: string): Promise<boolean> {
   const fichier = join(dossier, FICHIER);
   if (!existsSync(fichier)) return false;
   const pid = Number(readFileSync(fichier, "utf8"));
   if (Number.isInteger(pid) && pid > 1) {
     if (process.platform === "win32") {
-      const env = { SystemRoot: process.env.SystemRoot ?? "C:\\Windows" };
-      await executer(join(env.SystemRoot, "System32", "taskkill.exe"), ["/F", "/FI", `PID eq ${pid}`, "/FI", `IMAGENAME eq ${NOM}`], { env });
+      const commande = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe");
+      await executer(commande, ["/F", "/FI", `PID eq ${pid}`, "/FI", `IMAGENAME eq ${NOM}`], { env: environnement(pieces) });
     } else if (existsSync(`/proc/${pid}/comm`) && readFileSync(`/proc/${pid}/comm`, "utf8").trim() === NOM) process.kill(pid, "SIGKILL");
   }
   rmSync(fichier, { force: true });

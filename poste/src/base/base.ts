@@ -38,7 +38,7 @@ export const lesPiecesSontLa = (pieces: Pieces) => existsSync(programme(pieces, 
  */
 export async function ramasser(pieces: Pieces, dossier: string): Promise<void> {
   if (!lesPiecesSontLa(pieces)) return;
-  await ramasserLAncien(dossier);
+  await ramasserLAncien(pieces, dossier);
   // Le secret ne sert pas à arrêter : n'importe lequel convient.
   await new Postgres(pieces, dossier, "0".repeat(64)).arreter();
 }

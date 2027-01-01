@@ -68,9 +68,11 @@ jobs:
         with:
           path: poste/pieces
           key: pieces-${{ hashFiles('poste/pieces.json', 'poste/scripts/pieces.mjs', 'poste/licences-des-pieces/**') }}
-      - run: npm run construire
+      - run: npm run pieces
         working-directory: poste
       - run: npm run essayer:base
+        working-directory: poste
+      - run: npm run construire
         working-directory: poste
       - name: La base en ligne a reçu les migrations de cette version
         run: node scripts/verifier-base.mjs

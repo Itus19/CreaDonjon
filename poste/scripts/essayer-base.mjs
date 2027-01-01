@@ -1,7 +1,7 @@
 /**
  * V5-66, V5-67 — essayer la base de la machine pour de vrai (`npm run essayer:base`),
  * avec les pièces données (par défaut celles de `poste/pieces`) : la créer, la
- * lire, la tuer, la rouvrir. Demande `dist/` (la fenêtre construite).
+ * lire, la tuer, la rouvrir..
  *
  *   node scripts/essayer-base.mjs [dossier des pièces]
  */
