@@ -52,6 +52,7 @@ import { normalizeForMatching } from "@/src/core/linker/normalize";
 import { bandTierFor, type BandTier } from "@/src/core/psyche/bands";
 import type { JournalEvent } from "@/src/core/rules/turnUndo";
 import { getCampaignById } from "@/src/server/repos/campaigns";
+import { joueCeSolo } from "@/src/server/services/quiJoue";
 import { getBlockById, listBlocksByTypeForEntities, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
 import { insertAiProposal } from "@/src/server/repos/aiProposals";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
@@ -107,7 +108,7 @@ export const journal = (rows: Awaited<ReturnType<typeof listJournalDesQuetes>>):
 
 export async function estLeMjDeLaPartie(supabase: TypedClient, campaignId: string, userId: string): Promise<boolean> {
   const campaign = await getCampaignById(supabase, campaignId);
-  return campaign !== null && campaign.mode === "solo" && campaign.gm_user_id === userId;
+  return campaign !== null && (await joueCeSolo(supabase, campaign, userId));
 }
 
 /** Le niveau total du personnage joué, 1 au moins (une fiche sans classe compte niveau 1). */
