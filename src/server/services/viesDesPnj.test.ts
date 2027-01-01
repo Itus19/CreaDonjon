@@ -15,7 +15,7 @@ vi.mock("@/src/server/repos/worlds", () => ({ getWorldDefaultRulesetId: async ()
 vi.mock("@/src/server/services/worlds", () => ({ getCalendar: async () => ({ months: [], currentDate: null }) }));
 vi.mock("@/src/core/calendar/sortKey", () => ({ yearLength: () => 365 }));
 vi.mock("@/src/server/services/competencesDuRuleset", () => ({
-  jeuDeNaissance: async () => (classes ? null : { ...JEU_D_ESSAI, competences: JEU_D_ESSAI.competences.map((c) => (c.key === "t-fer" ? { ...c, trades: ["forger"] } : c)), donsDesEspeces: { elf: ["d-main"] } }),
+  jeuDeNaissance: async () => (classes ? null : { ...JEU_D_ESSAI, competences: JEU_D_ESSAI.competences.map((c) => (c.key === "t-fer" ? { ...c, trades: ["forger"] } : c.key === "t-feu" ? { ...c, trades: ["mage"], roles: ["channeling" as const] } : c)), donsDesEspeces: { elf: ["d-main"] } }),
 }));
 vi.mock("@/src/server/repos/blocks", () => ({
   getCulturesForWorld: async () => [{ id: "c1", name: "Sylves", species: { key: "elf", name: "Elfe", lifespan: 750, adult: 100 } }],
@@ -52,6 +52,12 @@ describe("la vie des PNJ d'un monde sans classes", () => {
     expect(elfe.life).toMatchObject({ lifespan: 750, adult: 100 });
     expect(elfe.life!.age).toBeGreaterThanOrEqual(100);
     expect(elfe.traits).toContainEqual({ name: "Mains", text: "Un don de naissance." });
+  });
+  it("V5-38 : qui vit de la magie sait des sorts de sa ville ; une forgeronne, aucun", async () => {
+    const sorts = [["lueur", "Lueur", 1], ["brume", "Brume", 2]] as const;
+    const recettes = async (metier: string) => Object.keys((await avecSaVie(supabase, { ...QUI, vecu: { metier, age: 40, sorts: sorts.map((s) => [...s]) } }, FICHE)).life!.practice.hours).filter((k) => k.startsWith("recipe:"));
+    expect(await recettes("forgeronne")).toEqual([]);
+    expect((await recettes("mage")).length).toBeGreaterThan(0);
   });
   it("une fiche d'avant reçoit sa vie ; une fiche écrite à la main, jamais", async () => {
     expect(await donnerSaVie(supabase, QUI, bloc(FICHE))).toBe(true);

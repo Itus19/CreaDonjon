@@ -750,7 +750,7 @@ export function secretDesPuissances(scene: SceneState | null): { name: string; t
   if (!present) return [];
   const out: { name: string; text: string }[] = [];
   if (present.power) out.push({ name: "Ce qui tient le pays", text: `${direLaPuissance(present.power)}. ${present.power.seat ? "Son repaire est tout près" : "Son repaire est ailleurs dans la région"} ; les gens baissent la voix pour en parler, et chacun vit selon ses règles.` });
-  if (present.magic && present.magic !== "rare") out.push({ name: "La magie ici", text: `${PHRASE_DE_LA_MAGIE[present.magic]}${present.magic === "absent" ? "" : ` : environ ${PRATIQUANTS_POUR_MILLE[present.magic]} personnes sur mille`}. Les gens réagissent à un sort selon cela : avec peur là où l'on n'en voit jamais, sans surprise là où elle est partout.` });
+  if (present.magic && present.magic !== "rare") out.push({ name: "La magie ici", text: `${PHRASE_DE_LA_MAGIE[present.magic]}${present.magic === "absent" ? "" : ` : environ ${PRATIQUANTS_POUR_MILLE[present.magic]} personnes sur mille`}. Les gens réagissent à un sort selon cela : avec peur là où l'on n'en voit jamais, sans surprise là où elle est partout.${present.spells?.known.length ? ` On y connaît ${present.spells.known.length} sorts, dont : ${present.spells.known.slice(-6).map(([, nom]) => nom).join(", ")}.` : ""}` });
   if (present.hallow) out.push({ name: "Une terre marquée", text: `${direLaTerreMarquee(present.hallow)}. ${present.hallow.sacred ? "On y vient de loin, et l'on y parle bas." : "Les bêtes y sont nerveuses, et peu de gens y restent la nuit par choix."}` });
   return out;
 }

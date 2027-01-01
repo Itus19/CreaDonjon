@@ -54,6 +54,7 @@ import { placeDeLaMagie } from "../../puissances";
 import { cranDuRang, jugementsDeLAnnee, PRATIQUES_JUGEES_PAR_LA_SIMULATION } from "./scandales";
 import { oter, reponsesInitiales, savoirsQuiPartent, stepReponses, travailReponses, type TravailReponses } from "./reponses";
 import { puissancesInitiales, stepPuissances, travailPuissances, type TravailPuissances } from "./puissances";
+import { stepRecettes } from "./recettes";
 import { stepViolences, travailViolences, violencesInitiales, type TravailViolences } from "./violences";
 import { societeInitiale, stepSociete, travailSociete, type TravailSociete } from "./societe";
 import { maisonPermise } from "../../guilde";
@@ -331,7 +332,10 @@ const courants: Step = (state, year, { world, monde, travailReligions: t, journa
 // V4-380 : les langues, une fois l'année écrite : elles lisent les gens, la cour, le négoce, la foi et l'école, et rien ne les lit. Sans dé ; rien hors du réglage « nées du monde ».
 const langues: Step = (state, year, { monde, travailEconomie: eco, travailLangues: t, emit }) => stepLangues(state, year, monde, eco, t, emit);
 
-const STEPS: Record<Couche, Step> = { climat, terres, catastrophes, recoltes, population, nature, economie, routes, bandes, monnaie, edits, vice, politique, regnes, guerres, religions, moeurs, puissances, reponses, violences, servitude, societe, courants, langues, convergence };
+// V5-38 : les recettes de sorts, tous les dix ans, sur la magie et les gens de l'année ; rien ne les lit. Rien sans catalogue.
+const recettes: Step = (state, year, { world, monde }) => stepRecettes(state, year, world.seed, monde);
+
+const STEPS: Record<Couche, Step> = { climat, terres, catastrophes, recoltes, population, nature, economie, routes, bandes, monnaie, edits, vice, politique, regnes, guerres, religions, moeurs, puissances, reponses, violences, servitude, societe, courants, langues, recettes, convergence };
 
 /** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
 function ancres(year: number, { world, emit }: Context, startYear: number): void {

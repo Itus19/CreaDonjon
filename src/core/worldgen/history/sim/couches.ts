@@ -7,7 +7,7 @@ import { deriveSeed } from "../../seed";
  * (climat, récoltes, catastrophes, population, économie, politique)
  * s'inséreront à leur place dans cette liste.
  */
-export const COUCHES = ["climat", "terres", "catastrophes", "recoltes", "population", "nature", "economie", "routes", "bandes", "monnaie", "edits", "vice", "politique", "regnes", "guerres", "religions", "moeurs", "puissances", "reponses", "violences", "servitude", "societe", "courants", "langues", "convergence"] as const;
+export const COUCHES = ["climat", "terres", "catastrophes", "recoltes", "population", "nature", "economie", "routes", "bandes", "monnaie", "edits", "vice", "politique", "regnes", "guerres", "religions", "moeurs", "puissances", "reponses", "violences", "servitude", "societe", "courants", "langues", "recettes", "convergence"] as const;
 export type Couche = (typeof COUCHES)[number];
 
 /** Un tirage uniforme dans [0, 1). */

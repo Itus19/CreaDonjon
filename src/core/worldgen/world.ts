@@ -13,6 +13,7 @@ import { CRANS_DE_POLITIQUE } from "./regimeAxes";
 import { CRANS_DE_FINANCES } from "./finances";
 import { CRANS_DE_TRAVAIL } from "./travail";
 import { CRANS_DE_SAVOIRS } from "./savoirs";
+import { zSortDuMonde } from "./sortsDeLaVille";
 import { CRANS_DE_COUTUMES } from "./coutumes";
 import { CRANS_DE_LANGUES } from "./parlers";
 import { CRANS_DES_VIES } from "./filDeVieEtat";
@@ -237,6 +238,8 @@ export const zAbstractWorld = z
     eveils: z.enum(CRANS_DES_EVEILS).optional(),
     /** V5-37 — qui canalise dans ce monde ; absent : deux personnes sur cent au plus, comme avant ce réglage. Fixé à la création ; l'histoire le lit. */
     canalisation: z.enum(CRANS_DE_CANALISATION).optional(),
+    /** V5-38 — les sorts du jeu de règles que l'histoire peut trouver : `[clé, nom, coût en points]`. Recopiés à la création, quand la magie vient du monde ; absents : l'histoire n'en trouve aucun, et elle est celle d'avant. */
+    sorts: z.array(zSortDuMonde).max(3_000).optional(),
     /** V4-375 — chaque peuple a sa langue, et l'on ne se comprend pas partout ; absent : tout le monde se comprend. V4-380 : l'histoire ne le lit que pour sa couche des langues. */
     langues: z.enum(CRANS_DE_LANGUES).optional(),
     /** V4-274 — les personnes rencontrées : `figees` (absent), des photographies ; `vivantes`, leur vie avance à chaque saison. L'histoire ne le lit pas. */

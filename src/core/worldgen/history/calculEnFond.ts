@@ -3,6 +3,7 @@ import { z } from "zod";
 import { zWorldExport, type WorldExport } from "../../schemas/worldExport";
 import { avecLInstantaneGarde, azgaarFileToWorldExportParSiecles, type AzgaarWorldSummary } from "../azgaar/toWorldExport";
 import { zEspeceDePeuple } from "../longevite";
+import { zSortDuMonde } from "../sortsDeLaVille";
 import { ANNEES_PAR_TRANCHE, type AvancementDuCalcul } from "./sim/pas";
 
 /**
@@ -41,6 +42,8 @@ export const zDemandeDeCalcul = z.object({
   reglages: zReglagesDuMonde.optional(),
   /** V4-266 : une carte générée par l'app, dont le présent sort de l'histoire. */
   presentLibre: z.boolean().optional(),
+  /** V5-38 : les sorts du jeu de règles que l'histoire peut trouver. */
+  sorts: z.array(zSortDuMonde).max(3_000).optional(),
 });
 export type DemandeDeCalcul = z.infer<typeof zDemandeDeCalcul>;
 
@@ -97,7 +100,7 @@ export async function menerLeCalcul(demande: unknown, p: { envoyer: (m: MessageD
     return;
   }
   try {
-    const calcul = azgaarFileToWorldExportParSiecles(lue.data.json, { ...(lue.data.years !== undefined ? { years: lue.data.years } : {}), ...(lue.data.especes ? { especes: lue.data.especes } : {}), ...(lue.data.reglages ? { reglages: lue.data.reglages } : {}), ...(lue.data.presentLibre ? { presentLibre: true } : {}), instantane: true });
+    const calcul = azgaarFileToWorldExportParSiecles(lue.data.json, { ...(lue.data.years !== undefined ? { years: lue.data.years } : {}), ...(lue.data.especes ? { especes: lue.data.especes } : {}), ...(lue.data.reglages ? { reglages: lue.data.reglages } : {}), ...(lue.data.sorts ? { sorts: lue.data.sorts } : {}), ...(lue.data.presentLibre ? { presentLibre: true } : {}), instantane: true });
     for (;;) {
       const pas = calcul.next();
       if (pas.done) {

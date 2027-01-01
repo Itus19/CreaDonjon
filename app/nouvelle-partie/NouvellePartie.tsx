@@ -189,7 +189,7 @@ export default function NouvellePartie({
         const { peuplesDeLaCarte } = await import("@/src/core/worldgen/azgaar/peuples");
         // V4-41, V4-419 : sans rien toucher, chaque peuple a l'espèce que dit sa langue, comme un import qu'on ne retouche pas.
         const choisies = especesChoisies(especesDes(source === "carte" && carte ? carte.peuples : peuplesDeLaCarte(carteDuMonde.json)), especes ?? [], especesVoulues.vies);
-        const demande = { json: carteDuMonde.json, years: ageMonde, ...(choisies ? { especes: choisies } : {}), reglages: reglagesDuMonde, ...(source === "neuf" && presentDuMonde === "histoire" ? { presentLibre: true } : {}) };
+        const demande = { json: carteDuMonde.json, years: ageMonde, ...(choisies ? { especes: choisies } : {}), reglages: reglagesDuMonde, ...(regles?.sorts ? { sorts: regles.sorts } : {}), ...(source === "neuf" && presentDuMonde === "histoire" ? { presentLibre: true } : {}) };
         // V4-421 : après un échec de l'écriture, la même demande ne refait pas des siècles d'histoire.
         const cle = JSON.stringify({ ...demande, json: null });
         const garde = dernierCalcul.current;

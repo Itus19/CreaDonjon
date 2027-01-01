@@ -1,3 +1,7 @@
+import { SeededRng } from "../../../dice/rng";
+import { deriveSeed } from "../../seed";
+import { givenName } from "../noms";
+import type { RecettesSim } from "./etat";
 import { enversDuResume } from "./envers";
 import { financesDuPresent } from "./finances";
 import { travailDuPresent } from "./travailDuPresent";
@@ -423,7 +427,25 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       return rang === null ? [] : [[siteId, ...rang] as [string, number, number]];
     });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(intimates ? { intimates } : {}), ...(values ? { values } : {}), ...(ancestry ? { ancestry } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(kinship ? { kinship } : {}), ...(kinship && world.rites && world.rites !== "none" ? { rites: world.rites } : {}), ...(world.services === "alive" ? { services: prixDuTravailDuPresent(state, monde) } : {}), ...(monde.secteurs !== undefined ? { labour: travailDuPresent(state, monde) } : {}), ...(state.finances ? { finances: financesDuPresent(state, monde, present) } : {}), ...(world.ombre === "alive" ? { shadow: 1 as const } : {}), ...(world.savoirs === "alive" ? { knowledge: 1 as const } : {}), ...(world.parole === "alive" ? { speech: 1 as const } : {}), ...(world.coutumes === "alive" ? { customs: 1 as const } : {}), ...(world.langues === "peoples" ? { languages: languesDuPresent(state, monde, world, present) } : {}), ...(shadows && shadows.length > 0 ? { shadows } : {}), ...(thrones ? { thrones } : {}), ...(regimes ? { regimes } : {}), ...(pacts && pacts.length > 0 ? { pacts } : {}), ...(bodies.length > 0 ? { bodies } : {}), ...(supplies.length > 0 ? { supplies } : {}), ...(brokenSupplies.length > 0 ? { brokenSupplies } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(societies ? { societies } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}), ...(vice ? { vice } : {}), ...(state.routes?.foireDepuis ? { passages: ceuxQuiViennent(world, monde, state) } : {}), ...(state.bandes ? { bands: bandesDuPresent(world, monde, state) } : {}), ...(tolls.length > 0 ? { tolls } : {}), ...(embargoes.length > 0 ? { embargoes } : {}) };
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(intimates ? { intimates } : {}), ...(values ? { values } : {}), ...(ancestry ? { ancestry } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(kinship ? { kinship } : {}), ...(kinship && world.rites && world.rites !== "none" ? { rites: world.rites } : {}), ...(world.services === "alive" ? { services: prixDuTravailDuPresent(state, monde) } : {}), ...(monde.secteurs !== undefined ? { labour: travailDuPresent(state, monde) } : {}), ...(state.finances ? { finances: financesDuPresent(state, monde, present) } : {}), ...(world.ombre === "alive" ? { shadow: 1 as const } : {}), ...(world.savoirs === "alive" ? { knowledge: 1 as const } : {}), ...(state.recettes ? { spells: sortsDuPresent(state.recettes, monde, world) } : {}), ...(world.parole === "alive" ? { speech: 1 as const } : {}), ...(world.coutumes === "alive" ? { customs: 1 as const } : {}), ...(world.langues === "peoples" ? { languages: languesDuPresent(state, monde, world, present) } : {}), ...(shadows && shadows.length > 0 ? { shadows } : {}), ...(thrones ? { thrones } : {}), ...(regimes ? { regimes } : {}), ...(pacts && pacts.length > 0 ? { pacts } : {}), ...(bodies.length > 0 ? { bodies } : {}), ...(supplies.length > 0 ? { supplies } : {}), ...(brokenSupplies.length > 0 ? { brokenSupplies } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(societies ? { societies } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}), ...(vice ? { vice } : {}), ...(state.routes?.foireDepuis ? { passages: ceuxQuiViennent(world, monde, state) } : {}), ...(state.bandes ? { bands: bandesDuPresent(world, monde, state) } : {}), ...(tolls.length > 0 ? { tolls } : {}), ...(embargoes.length > 0 ? { embargoes } : {}) };
+}
+
+/** V5-38 — les sorts trouvés, au nom de qui les a trouvés dans la langue de son peuple, et qui les tient aujourd'hui. */
+function sortsDuPresent(r: RecettesSim, monde: MondeSim, world: AbstractWorld): NonNullable<NonNullable<HistorySummary["present"]>["spells"]> {
+  const langues = languesDuMonde(world);
+  const peupleDe = new Map([...world.sites, ...(world.freeSites ?? [])].map((s) => [s.id, s.cultureId]));
+  const rang = new Map(r.trouvees.map(([k], n) => [k, n]));
+  // Du plus simple au plus coûteux : la page les dit dans cet ordre.
+  const rangs = (sorts: readonly number[]) => [...sorts].sort((a, b) => monde.sorts![a]![2] - monde.sorts![b]![2] || a - b).map((k) => rang.get(k)!);
+  return {
+    found: r.trouvees.map(([k, annee, i]) => {
+      const [cle, nom, cout] = monde.sorts![k]!;
+      const siteId = monde.siteIds[i]!;
+      return [cle, nom, cout, annee, siteId, givenName(new SeededRng(deriveSeed(world.seed, "history:recettes:nom", cle)), langues.get(peupleDe.get(siteId) ?? ""))];
+    }),
+    towns: monde.siteIds.flatMap((id, i): Array<[string, number[]]> => (r.villes[i]?.length ? [[id, rangs(r.villes[i]!)]] : [])),
+    ruins: monde.siteIds.flatMap((id, i): Array<[string, number[]]> => (r.ruines[i]?.length ? [[id, rangs(r.ruines[i]!)]] : [])),
+  };
 }
 
 /** V4-52 — les courants encore suivis, et ce que chaque ville pratique : le sien d'abord, puis les autres selon ce que son maître en fait. */

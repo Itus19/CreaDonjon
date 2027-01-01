@@ -50,6 +50,6 @@ export const zLivre = z.object({
   /** Le lieu d'aventure de l'histoire où il dormait. */
   from: z.string().min(1).max(240),
   language: zLangueEcrite,
-  read: z.union([z.object({ kind: z.literal("knowledge"), knowledge: zSavoir }), z.object({ kind: z.enum(["recipe", "fact"]) })]).optional(),
+  read: z.union([z.object({ kind: z.literal("knowledge"), knowledge: zSavoir }), z.object({ kind: z.literal("spell"), spell: z.string().min(1).max(120) }), z.object({ kind: z.enum(["recipe", "fact"]) })]).optional(),
 });
 export type Livre = z.infer<typeof zLivre>;

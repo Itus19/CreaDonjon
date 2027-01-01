@@ -14,6 +14,7 @@ import { SERVICES_SRD } from "@/src/core/rules/servicesSrd";
 import { etudierUnSort, heuresDesRecettes, heuresPourApprendre, lireLeSort, recetteDuSort, type SourceDEtude } from "@/src/core/rules/recettes";
 import { SORT_INSCRIT } from "@/src/core/rules/objetQuiLance";
 import { RECETTES_FR } from "@/src/i18n/recettesFr";
+import { sortsEnseignes } from "@/src/core/worldgen/sortsDeLaVille";
 import { sortsDesObjets } from "@/src/server/services/objetsQuiLancent";
 import { savoirLeSort } from "@/src/server/services/recettes";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
@@ -148,17 +149,23 @@ async function retenir(supabase: TypedClient, p: Params, practice: PratiqueGarde
 
 /**
  * V5-32 (§7.5) — étudier un sort par son nom : auprès d'une personne présente
- * qui le sait, dans un parchemin du sac, ou seul·e pour affiner un sort qu'on
+ * qui le sait, dans un parchemin du sac, auprès d'un maître de la ville si elle
+ * tient ce sort (V5-38), ou seul·e pour affiner un sort qu'on
  * connaît. `null` : la phrase ne nomme aucun sort à portée.
  */
 async function tourDEtudeDUnSort(supabase: TypedClient, p: Params & { faim: boolean }, parole: ParoleDEntrainement): Promise<TourDeFabrication | null> {
   const { ctx } = p;
   if (!ctx.competences?.magie) return null;
   const connus = (ctx.spellcastingData?.known ?? []).flatMap((k) => (k.ref.kind === "rule" ? [k.ref.key] : []));
-  const parchemins = sortsDesObjets(ctx).flatMap((o) => (o.lancer.consomme && o.spellKey !== SORT_INSCRIT ? [o.spellKey] : []));
+  // V5-38 : un grimoire de ruine, une fois lu, s'étudie comme un parchemin, et ne s'use pas.
+  const grimoires = (ctx.inventoryData?.items ?? []).flatMap((i) => (i.book?.read?.kind === "spell" && i.qty > 0 ? [i.book.read.spell] : []));
+  const parchemins = [...grimoires, ...sortsDesObjets(ctx).flatMap((o) => (o.lancer.consomme && o.spellKey !== SORT_INSCRIT ? [o.spellKey] : []))];
+  // V5-38 : ce que la ville tient de son histoire, quelqu'un d'ici l'enseigne.
+  const ici = villeDeLaScene(p.scene) ? sortsEnseignes(p.scene.life?.settlement) : { sorts: [], banni: false };
+  const dIci = new Set(ici.sorts.map(([cle]) => cle));
   const personne = await presentNomme(supabase, { campaignId: p.campaignId, worldId: ctx.worldId, pcEntityId: ctx.entityId, pcName: ctx.entityName, callerId: p.callerId, sessionEventId: null, scene: p.scene, texte: p.texte });
   const siennes = personne ? heuresDesRecettes(await heuresDe(supabase, p, personne.id)) : {};
-  const cles = [...new Set([...connus, ...parchemins, ...Object.keys(siennes)])];
+  const cles = [...new Set([...connus, ...parchemins, ...Object.keys(siennes), ...dIci])];
   if (cles.length === 0) return null;
   const noms = await resolveRuleNames(supabase, ctx.rulesetId, "fr", cles);
   const key = sortNomme(p.texte, [...noms].map(([cle, nom]) => ({ cle, nom })));
@@ -181,7 +188,11 @@ async function tourDEtudeDUnSort(supabase: TypedClient, p: Params & { faim: bool
     prixCp = accord.prixCp;
   } else if (connu) source = { kind: "alone" };
   else if (parchemins.includes(key)) source = { kind: "scroll" };
-  else return rien(RECETTES_FR.source(quoi));
+  else if (dIci.has(key)) {
+    if (ici.banni) return rien(RECETTES_FR.banni(quoi));
+    source = { kind: "teacher", heures: heuresPourApprendre(cost) };
+    prixCp = PRIX_D_UNE_LECON;
+  } else return rien(RECETTES_FR.source(quoi));
 
   const { state } = await getOrInitializeRuntimeState(supabase, ctx, { persist: true });
   const b = await bornesDuTemps(supabase, p, parole.jours, prixCp);
