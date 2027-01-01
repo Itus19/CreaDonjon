@@ -101,6 +101,7 @@ import { sensDe, type ZoneDeCombat } from "@/src/core/rules/deplacementForce";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { aurasMagiquesAPortee } from "@/src/server/services/spellDetection";
 import { finDEffetsSolo, releverSolo, revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
+import { anneesSubies, avantLesPoignees, transmuterLeSac, type RefusDesPoignees } from "@/src/server/services/poigneesEnSolo";
 import { espritsTouches } from "@/src/server/services/sortsSurLEsprit";
 import { leMondeRepondEnSolo } from "@/src/server/services/mondeRepondAuxSortsSolo";
 import { serverRng } from "@/src/server/services/rng";
@@ -287,6 +288,8 @@ export type SpellRefusal =
   | SpellCastRefusal
   | SlotCastRefusal
   | "spell_needs_target"
+  /** V5-41 : aucun round à reprendre, pas assez de matière dans le sac, une cible que les ans ne touchent pas. */
+  | RefusDesPoignees
   | "no_save_data"
   | "spell_too_long_for_combat"
   | "total_cover"
@@ -415,11 +418,13 @@ async function holdByConcentration(
     repeatSave: { ability: Ability; dc: number } | null;
     /** V4-134 : `false` pour un effet tenu par sa seule durée (Compagnon draconique sans Concentration). */
     concentration?: boolean;
+    /** V5-41 : ce que l'effet change chez chaque porteur, en plus de ses états. */
+    modifiers?: ReadonlyMap<string, ActiveDurableEffect["modifiers"]>;
   }
 ): Promise<void> {
   // V4-195 (Terreur) : l'arme lâchée reste au sol quand le sort finit ; seuls les vrais états sont tenus.
   const tenus = etatsTenusParLeSort(params.conditions);
-  if (tenus.length === 0) return;
+  if (tenus.length === 0 && ![...(params.modifiers?.values() ?? [])].some((m) => m.length > 0)) return;
   const running = (await listCombatsForCampaign(supabase, params.campaignId)).find((c) => c.status === "running");
   if (!running) return;
   const lignes = await listCombatParticipants(supabase, running.id);
@@ -436,7 +441,7 @@ async function holdByConcentration(
       bearer: `participant:${ligne.id}`,
       source: params.casterEntityId,
       conditions: tenus,
-      modifiers: [],
+      modifiers: params.modifiers?.get(bearer) ?? [],
       concentration: params.concentration ?? true,
       endsOn: [],
       // V3.2-118 : la durée du sort, décomptée au début de chaque tour du lanceur (`expireEffects`, `turn_start`).
@@ -646,7 +651,15 @@ export async function castSoloSpell(
     const check = checkSpellCast({ castable, spellLevel: spell.level, slotLevel, available: spell.slots });
     if (!check.ok) return { error: check.reason };
   }
-  if (spellNeedsTarget(spell.genre) && !params.target) return { error: "spell_needs_target" };
+  // V5-41 : le temps, la matière, la ville qu'un sort démesuré frappe ; ce qui ne se peut pas ne se paie pas.
+  const poignees = enPoints && params.campaignId && params.dejaPaye !== true
+    ? await avantLesPoignees(supabase, { ctx, campaignId: params.campaignId, spellKey: spell.key, cible: params.target ?? null, text: params.text ?? "" }) : {};
+  if ("refus" in poignees) return { error: poignees.refus };
+  const desastre = poignees.desastre;
+  // Sur la ville où l'on se tient, sans personne nommé : tous les présents sont dedans.
+  const pris = desastre?.ici && !params.target ? (params.presents ?? []).filter((c) => c.id !== `entity:${ctx.entityId}` && c.id !== ctx.entityId) : [];
+  if (pris.length > 0) params = { ...params, target: pris[0], targets: pris };
+  if (spellNeedsTarget(spell.genre) && !params.target && !desastre) return { error: "spell_needs_target" };
 
   const mechanics = spell.genre === "save" ? await readSpellMechanics(supabase, { rulesetId: ctx.rulesetId, spellKey: spell.key }) : null;
   // V3.2-213 : les briques propres à un sort (énergie au choix, rebond, texte décrit), lues seulement quand le genre en a.
@@ -909,7 +922,11 @@ export async function castSoloSpell(
     },
     ...(ouverture ? { combat_opened_id: ouverture.combatId } : {}),
     ...(objet ? { item: objet.sort.itemLabel } : {}),
+    // V5-41 : joués une fois le tour écrit au journal (`reprendreLeRound`, `poigneesDuTour`).
+    ...(poignees.retour ? { rewind: poignees.retour } : {}),
+    ...(desastre ? { disaster: desastre } : {}),
   };
+  let sacChange = false;
 
   let cast: Awaited<ReturnType<typeof castSpell>>;
   let zoneForcee: CastSoloSpellResult["zoneForcee"];
@@ -921,6 +938,11 @@ export async function castSoloSpell(
     if ("error" in cast) return { error: spellError(cast.error) };
     facts.push(`${who} lance ${spell.label} sur ${murVise.label}.`, await murVise.jouer());
     detail.wall = { target: target?.id ?? null };
+  } else if (desastre && !target) {
+    // V5-41 : le sort tombe sur la ville, sans personne nommé ni présent : ni jet ni dégâts, la ville le subit.
+    cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
+    if ("error" in cast) return { error: spellError(cast.error) };
+    facts.push(`${who} lance ${spell.label} sur ${desastre.ville}.`);
   } else if (sanctuaire?.perdue) {
     // V4-195 (Sanctuaire) : ni jet ni dégâts ; le sort est lancé (et payé) sans atteindre sa cible.
     cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
@@ -1161,7 +1183,7 @@ export async function castSoloSpell(
     for (const id of prudents) epargnes.add(id);
     if (prudents.length > 0) facts.push(`Sort prudent : ${listeFr(cibles.filter((c) => prudents.includes(c.id)).map((c) => c.label))} réussi${prudents.length > 1 ? "ssent" : "t"} d'office sa sauvegarde.`);
     const issues: { id: string; label: string; passed: boolean; damage: number }[] = [];
-    const tenus: { id: string; conditions: string[] }[] = [];
+    const tenus: { id: string; conditions: string[]; modifiers: ActiveDurableEffect["modifiers"] }[] = [];
     for (const cible of cibles) {
       if (epargnes.has(cible.id)) {
         issues.push({ id: cible.id, label: cible.label, passed: true, damage: 0 });
@@ -1205,7 +1227,9 @@ export async function castSoloSpell(
         ...poses.filter((a) => a.bearer === cible.id).flatMap((a) => a.conditions),
       ];
       for (const key of new Set(etats)) effects.push({ action: "apply_condition", who: cible.id, key });
-      if (etats.length > 0) tenus.push({ id: cible.id, conditions: [...new Set(etats)] });
+      // V5-41 : un sort composé pose aussi ce que l'effet change (ralentir, affaiblir, figer), pas seulement ses états.
+      const changes = enPoints ? poses.filter((a) => a.bearer === cible.id).flatMap((a) => a.modifiers) : [];
+      if (etats.length > 0 || changes.length > 0) tenus.push({ id: cible.id, conditions: [...new Set(etats)], modifiers: changes });
       // V4-113 (C11) : repoussée ou attirée sur un échec (Vague tonnante), depuis le lanceur, sans attaque d'opportunité.
       if (!jet.passed && mechanics?.push && params.campaignId) {
         const scene = await getSceneState(supabase, params.campaignId);
@@ -1232,6 +1256,9 @@ export async function castSoloSpell(
     // V5-40 : les pensées lues et le souvenir effacé, chez qui a raté sa sauvegarde ; joués une fois le tour écrit (`espritDuTour`).
     const esprits = espritsTouches(resolus, (id) => cibles.find((c) => c.id === id)?.label ?? id);
     if (esprits.length > 0) detail.esprit = esprits;
+    // V5-41 : les années de qui a raté la sienne (`poigneesDuTour`).
+    const vieillis = anneesSubies(resolus, (id) => cibles.find((c) => c.id === id)?.label ?? id);
+    if (vieillis.length > 0) detail.age = vieillis;
     // V4-114 (C18) : l'ordre imposé (Injonction, Suggestion, Confusion) est un effet posé sur la ligne de combat du porteur,
     // que le tour des PNJ lit avant son but de combat. Hors combat, il n'y a pas de tour à prendre : le récit le raconte.
     const conduites = poses.filter((a) => a.conduct);
@@ -1261,9 +1288,9 @@ export async function castSoloSpell(
     // V3.2-97 : un état tenu par la concentration part avec elle (ADR 0060 §3) ; `castSpell` vient de poser la nouvelle.
     // V3.2-118 : la sauvegarde répétée, figée à la pose par l'exécuteur (DD du lanceur).
     const repete = poses.find((a) => a.repeatSave)?.repeatSave;
-    if (spell.concentration && tenus.length > 0 && params.campaignId) {
+    if ((spell.concentration || enPoints) && tenus.length > 0 && params.campaignId) {
       const conditions = [...new Set(tenus.flatMap((t) => t.conditions))];
-      await holdByConcentration(supabase, { campaignId: params.campaignId, casterEntityId: ctx.entityId, spell, conditions, bearers: tenus.map((t) => t.id), round: running?.round ?? null, repeatSave: repete ? { ability: abilityKey(repete.ability) ?? saveAbility, dc: repete.dc } : null });
+      await holdByConcentration(supabase, { campaignId: params.campaignId, casterEntityId: ctx.entityId, spell, conditions, bearers: tenus.map((t) => t.id), modifiers: new Map(tenus.map((t) => [t.id, t.modifiers])), concentration: spell.concentration === true, round: running?.round ?? null, repeatSave: repete ? { ability: abilityKey(repete.ability) ?? saveAbility, dc: repete.dc } : null });
     }
   } else if (spell.genre === "threshold" || (spell.genre === "heal" && (await summaryOf(supabase, ctx.rulesetId, spell.key))?.summary.healFull === true)) {
     // V4-151 : les mots de pouvoir — ni attaque ni sauvegarde ; l'exécuteur lit les PV de chaque cible et suit sa branche
@@ -1404,7 +1431,11 @@ export async function castSoloSpell(
     facts.push(`${who} lance ${spell.label}${visee ? ` sur ${visee.label}` : ""}.`);
     const label = visee?.label ?? who;
     // V5-40 : ce que le sort lit ou efface se joue une fois le tour écrit (`espritDuTour`).
-    if (spell.genre === "probe") detail.esprit = espritsTouches(cast.jeu?.effects ?? [], () => label);
+    if (spell.genre === "probe") {
+      detail.esprit = espritsTouches(cast.jeu?.effects ?? [], () => label);
+      const vieillis = anneesSubies(cast.jeu?.effects ?? [], () => label);
+      if (vieillis.length > 0) detail.age = vieillis;
+    }
     for (const e of cast.jeu?.effects ?? []) {
       if (e.action === "raise_dead") {
         const releve = await releverSolo(supabase, { campaignId: params.campaignId, spellKey: spell.key, casterId: ctx.entityId, spellLabel: spell.label, targetId: cibleId, targetLabel: label, resolu: e });
@@ -1425,6 +1456,13 @@ export async function castSoloSpell(
     cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false, jeu: { casterId: ctx.entityId, cibles: [{ id: ctx.entityId, etat: { conditions: [], features: [], numbers: {} } }] } });
     if ("error" in cast) return { error: spellError(cast.error) };
     facts.push(`${who} lance ${spell.label}.`);
+    // V5-41 : la matière du sac change au lancer ; le round repris, lui, attend que le tour soit écrit.
+    for (const e of cast.jeu?.effects ?? []) {
+      if (e.action !== "transmute") continue;
+      const t = await transmuterLeSac(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, effet: e, sort: spell.label });
+      facts.push(t.fait);
+      sacChange ||= t.change;
+    }
     const monde = await leMondeRepondEnSolo(supabase, {
       campaignId: params.campaignId,
       worldId: params.worldId,
@@ -1840,7 +1878,7 @@ export async function castSoloSpell(
       console.error("V4-195 : toile non enflammée en solo", combatDuSort, e);
     }
   }
-  return { facts, detail, effects, runtimeBefore, ...(zoneForcee ? { zoneForcee } : {}), ...(aConsumer || objet?.sort.lancer.consomme ? { inventoryBefore: ctx.inventoryData ?? null } : {}), ...(Object.keys(zonesForcees).length > 0 ? { zonesForcees } : {}) };
+  return { facts, detail, effects, runtimeBefore, ...(zoneForcee ? { zoneForcee } : {}), ...(aConsumer || sacChange || objet?.sort.lancer.consomme ? { inventoryBefore: ctx.inventoryData ?? null } : {}), ...(Object.keys(zonesForcees).length > 0 ? { zonesForcees } : {}) };
 }
 
 /** V4-134 — ce que la Métamagie a fait, en phrases pour le récit et l'écran. */

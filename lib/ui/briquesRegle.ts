@@ -1265,6 +1265,10 @@ function effetVersBrouillonBrut(e: EffectNode, chemin: string, ctx: CtxLecture):
     case "object_effect":
     case "create_illusion":
     case "travel_far":
+    // V5-41 : le temps et la matière, conservés tels quels.
+    case "age":
+    case "rewind_round":
+    case "transmute":
     // V4-195 (Glyphe de garde) : conservé tel quel (V4-63).
     case "set_trap":
     // V5-40 : conservés tels quels.

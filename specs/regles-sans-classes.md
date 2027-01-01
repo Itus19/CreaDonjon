@@ -305,9 +305,9 @@ Un sort à 1 point est **gratuit** quand ses deux compétences atteignent 5.
 | Attitude, psyché, secrets des PNJ | charmer, apaiser existent ; lire les pensées | existe (V5-40) |
 | Ce que chaque PNJ sait du personnage | effacer un souvenir | existe (V5-40) |
 | Météo | dégager, pluie, brouillard, orage | existe (V5-40) |
-| Horloge et calendrier | figer, vieillir, remonter d'un round ; au-delà, des points de retour du monde | à créer, lourd |
-| Prix et denrées | transmuter, faire pousser | à créer |
-| Population et lieux d'une région | catastrophe | à créer |
+| Horloge et calendrier | figer, vieillir, remonter d'un round (fait, V5-41) ; au-delà, des points de retour du monde | existe pour un round ; au-delà, à créer, lourd |
+| Prix et denrées | transmuter (fait, V5-41), faire pousser | transmuter existe ; faire pousser, à créer |
+| Population et lieux d'une région | catastrophe (V5-41) | existe |
 
 ### 7.7 La foi, le pacte, les lieux
 

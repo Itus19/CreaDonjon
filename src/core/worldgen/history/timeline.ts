@@ -716,11 +716,11 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
       return {
         id: `history:${idOf(event)}`,
         date: yearDate(event.year),
-        kind: event.fact === "reserves_detruites" ? "disaster" : event.fact === "mort_de_notable" ? "death" : "custom",
+        kind: event.fact === "reserves_detruites" || event.fact === "catastrophe" ? "disaster" : event.fact === "mort_de_notable" ? "death" : "custom",
         title: event.title ?? (ville ? `Des greniers ${de(ville)} partent en fumée` : "Un fait marquant"),
         summary: event.title !== null && ville ? `À ${ville}.` : "",
         visibility,
-        scope: event.fact === "haut_fait" ? "notable" : "detail",
+        scope: event.fact === "catastrophe" ? "major" : event.fact === "haut_fait" ? "notable" : "detail",
       };
     }
     // V4-214 — un chemin se fait ou se perd.

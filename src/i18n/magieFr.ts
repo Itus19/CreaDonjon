@@ -10,6 +10,9 @@ const MANQUE: Readonly<Record<Besoin, string>> = {
   metres: "la distance",
   niveau: "la force de la magie à défaire",
   ordre: "l'ordre à donner",
+  annees: "le nombre d'années",
+  matiere: "la matière de départ et celle d'arrivée",
+  livres: "le poids de matière à changer",
   ciel: "le temps à appeler",
 };
 
@@ -35,6 +38,10 @@ export function refusDeComposerFr(r: RefusDeComposer): string {
       return "Cet élément n'agit pas sur cet état.";
     case "sans_degats":
       return "Cet élément n'a pas de quoi blesser, ni de quoi en protéger.";
+    case "trop_loin":
+      return "Le temps ne se remonte que d'un round : plus loin, ce monde ne sait pas encore revenir.";
+    case "matiere_interdite":
+      return "Cette matière ne se laisse pas changer.";
     case "sans_duree":
       return "Cet effet se tient dans le temps : il lui faut une durée.";
     case "duree_inutile":

@@ -24,7 +24,7 @@ import { apresLesPertes, EFFECTIF_MIN, evenementDeBande } from "./territoires";
  * Module PUR et déterministe : les faits passent triés par identifiant.
  */
 
-export const GENRES_DE_FAIT = ["mort_de_notable", "reserves_detruites", "richesse_deplacee", "bande_touchee", "captifs_liberes", "choc_de_regime", "fleau_porte", "haut_fait", "contest_helped", "contest_broken", "fonction_prise", "fonction_perdue", "decision_publique", "fondation", "vie_de_cour", "puissance_vaincue"] as const;
+export const GENRES_DE_FAIT = ["mort_de_notable", "reserves_detruites", "richesse_deplacee", "bande_touchee", "captifs_liberes", "choc_de_regime", "fleau_porte", "haut_fait", "contest_helped", "contest_broken", "fonction_prise", "fonction_perdue", "decision_publique", "fondation", "vie_de_cour", "puissance_vaincue", "catastrophe"] as const;
 export type GenreDeFait = (typeof GENRES_DE_FAIT)[number];
 
 export const RANGS_DE_NOTABLE = ["souverain", "heritier", "poste"] as const;
@@ -52,8 +52,8 @@ export const zFaitQuiPese = z.object({
    * détruite (0 à 1), des pièces d'or (positif : elles entrent en ville), des
    * morts, des personnes, des points d'agrégat, la virulence (0 à 1), les
    * témoins d'un haut fait, les degrés d'une contestation (0 à 2), la portée
-   * d'une fonction (0 la rue, 1 la ville, 2 un fief, 3 un État), ou les villes
-   * qu'une fondation touche.
+   * d'une fonction (0 la rue, 1 la ville, 2 un fief, 3 un État), les villes
+   * qu'une fondation touche, ou la part des gens tués d'un coup (0 à 1).
    */
   force: z.number().finite(),
   source: z.enum(["personnage", "vie_du_monde"]),
@@ -89,13 +89,17 @@ const DE_FONCTION: ReadonlySet<GenreDeFait> = new Set<GenreDeFait>(["fonction_pr
 export const DEGRES_PAR_AN = 2;
 
 /** Ces genres ne regardent qu'une ville : son rattrapage peut les appliquer. */
-const LOCAUX: ReadonlySet<GenreDeFait> = new Set<GenreDeFait>(["reserves_detruites", "richesse_deplacee", "captifs_liberes", "fleau_porte"]);
+const LOCAUX: ReadonlySet<GenreDeFait> = new Set<GenreDeFait>(["reserves_detruites", "richesse_deplacee", "captifs_liberes", "fleau_porte", "catastrophe"]);
+/** Des parts d'un même tout : elles se composent, elles ne s'ajoutent pas. */
+const DES_PARTS: ReadonlySet<GenreDeFait> = new Set<GenreDeFait>(["reserves_detruites", "catastrophe"]);
+/** V5-41 — ce qu'une ville perd de sa richesse quand elle perd tous ses gens. */
+const RICHESSE_SOUS_LES_RUINES = 0.5;
 
 const part = (x: number) => Math.min(1, Math.max(0, x));
 
 /** Deux forces du même fait : des parts d'un même grenier se composent, le pire d'une mort ou d'un fléau reste, le reste s'ajoute. */
 function reunir(genre: GenreDeFait, a: number, b: number): number {
-  if (genre === "reserves_detruites") return 1 - (1 - part(a)) * (1 - part(b));
+  if (DES_PARTS.has(genre)) return 1 - (1 - part(a)) * (1 - part(b));
   if (genre === "mort_de_notable" || genre === "fleau_porte" || genre === "haut_fait" || genre === "puissance_vaincue" || DE_FONCTION.has(genre)) return Math.max(a, b);
   if (genre === "contest_helped" || genre === "contest_broken") return Math.min(DEGRES_PAR_AN, a + b);
   return a + b;
@@ -128,6 +132,7 @@ function poids(f: FaitQuiPese): number {
     case "decision_publique":
       return 0.6;
     case "puissance_vaincue":
+    case "catastrophe":
       return 1;
     case "vie_de_cour":
       return 0.1;
@@ -158,9 +163,11 @@ export interface EffetsDesFaits {
   fleaux: Map<number, { virulence: number; fait: string }>;
   /** Les greniers détruits, par ville : la cause d'une famine de l'année. */
   greniers: Map<number, string>;
+  /** V5-41 — la part des gens tués d'un coup, par ville : la couche des catastrophes la compte avec les autres morts de l'année. */
+  desastres: Map<number, number>;
 }
 
-export const sansEffet = (): EffetsDesFaits => ({ souverains: new Map(), fleaux: new Map(), greniers: new Map() });
+export const sansEffet = (): EffetsDesFaits => ({ souverains: new Map(), fleaux: new Map(), greniers: new Map(), desastres: new Map() });
 
 /** Le fait passe-t-il son seuil dans cette ville ? Une vente ou un petit feu isolé ne change pas l'histoire. */
 export function pese(f: FaitQuiPese, population: number): boolean {
@@ -177,7 +184,7 @@ export function pese(f: FaitQuiPese, population: number): boolean {
 function resteDe(f: FaitQuiPese, deja: number | undefined): number | null {
   if (deja === undefined) return f.force;
   if (f.genre === "fleau_porte") return null;
-  const reste = f.genre === "reserves_detruites" ? (deja >= 1 ? 0 : 1 - (1 - part(f.force)) / (1 - part(deja))) : f.force - deja;
+  const reste = DES_PARTS.has(f.genre) ? (deja >= 1 ? 0 : 1 - (1 - part(f.force)) / (1 - part(deja))) : f.force - deja;
   // L'instantané garde trois chiffres utiles : un reste sous l'arrondi n'en est pas un.
   return Math.abs(reste) <= Math.max(0.002, Math.abs(f.force) * 0.005) ? null : reste;
 }
@@ -220,6 +227,13 @@ export function appliquerLesFaits(state: WorldSimState, year: number, faits: rea
           if (i < 0) continue;
           state.recoltes.stock[i] = state.recoltes.stock[i]! * (1 - part(force));
           effets.greniers.set(i, f.id);
+          break;
+        }
+        // V5-41 : les morts passent par la couche des catastrophes ; les biens brûlent tout de suite.
+        case "catastrophe": {
+          if (i < 0) continue;
+          effets.desastres.set(i, reunir(f.genre, effets.desastres.get(i) ?? 0, force));
+          state.economie.richesse[i] = state.economie.richesse[i]! * (1 - RICHESSE_SOUS_LES_RUINES * part(force));
           break;
         }
         case "richesse_deplacee": {

@@ -90,7 +90,7 @@ export interface SpellSummary {
   raise: Extract<EffectNode, { action: "raise_dead" }> | null;
   endEffect: Extract<EffectNode, { action: "end_effect" }> | null;
   /** V4-116 (G1, G2, G3) : l'effet sur le monde tel que la fiche l'écrit (objet, illusion, voyage lointain). */
-  world: Extract<EffectNode, { action: "object_effect" | "create_illusion" | "travel_far" | "set_trap" | "call_weather" }> | null;
+  world: Extract<EffectNode, { action: "object_effect" | "create_illusion" | "travel_far" | "set_trap" | "rewind_round" | "transmute" | "call_weather" }> | null;
   /**
    * V4-114 (C18) : les ordres fixés que le sort peut imposer, un par variante (Injonction : cinq) ;
    * `variant: null`, l'ordre des effets de base. Vide : le sort n'impose aucun ordre fixé.
@@ -166,6 +166,7 @@ export function spellSummary(effects: EffectsBlockData | undefined): SpellSummar
       if (!estUneDetection(first.what)) return { ...empty, ...common, genre: "probe" };
       return { ...empty, ...common, genre: "detect", reveal: { what: first.what, ...(first.creature_types ? { creature_types: first.creature_types } : {}), range_m: first.range_m } };
     case "forget":
+    case "age":
       return { ...empty, ...common, genre: "probe" };
     case "raise_dead":
       return { ...empty, ...common, genre: "raise", raise: first };
@@ -174,6 +175,8 @@ export function spellSummary(effects: EffectsBlockData | undefined): SpellSummar
     case "object_effect":
     case "create_illusion":
     case "travel_far":
+    case "rewind_round":
+    case "transmute":
     case "set_trap":
     case "call_weather":
       return { ...empty, ...common, genre: "world", world: first };
