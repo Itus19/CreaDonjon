@@ -64,8 +64,8 @@ const ERUPTION_VILLES = 3;
 /** Épidémie : née dans une ville de plus de 5 000 âmes ; malade un ou deux ans, immunisée quinze. */
 const EPIDEMIE_POPULATION = 5_000;
 export const EPIDEMIE_IMMUNITE = 15;
-/** La chance de naissance d'une épidémie, par an et par grande ville, avant densité, famine et guerre (réglée à l'aperçu). */
-const EPIDEMIE_NAISSANCE = 1 / 3_500;
+/** La chance de naissance d'une épidémie, par an et par grande ville, avant densité, famine et guerre (réglée à l'aperçu ; V5-64 : sur Anteau et sur dix cartes générées). */
+const EPIDEMIE_NAISSANCE = 1 / 4_000;
 /**
  * Ce qu'une épidémie tue dans une ville : de 10 % à `VIRULENCE_MIN + VIRULENCE_ECART`.
  * V4-232 : 40 % au plus emportaient à eux seuls la limite d'un tiers du monde en
@@ -75,8 +75,12 @@ const VIRULENCE_MIN = 0.1;
 const VIRULENCE_ECART = 0.15;
 /** La contagion d'une ville à une voisine reliée, avant taille et distance. */
 const CONTAGION_BASE = 5;
-/** Un lien de mer compte pour 300 km. */
-const EPIDEMIE_MER_KM = 300;
+/**
+ * Un lien de mer compte pour 1 500 km : le temps d'une traversée, un équipage
+ * malade guérit, meurt, ou ne débarque pas. V5-64 : à 300 km, une maladie faisait
+ * le tour de toutes les côtes d'une carte à beaucoup de ports.
+ */
+const EPIDEMIE_MER_KM = 1_500;
 /** Une épidémie nomme ses vingt plus grandes villes. */
 const EPIDEMIE_NOMMEES = 20;
 

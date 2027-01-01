@@ -12,6 +12,7 @@ import { idOf, indexDuJournal, type SimEvent } from "./journal";
 import { avancerDesAnnees, runSimulation } from "./pas";
 import { presentDeLaSimulation } from "./resume";
 import { misere } from "./mesures";
+import { rareteDe } from "./monde";
 import { cibleDesConsommateurs, cibleDuVice, cranDuTrafic, facteurDuVice, interditQuiPrive } from "./vice";
 
 const calme = { misere: 0, guerre: false, abondance: 0, interdit: false, garde: 0.5, soin: false };
@@ -23,6 +24,13 @@ describe("les cibles d'une ville (V4-217)", () => {
     expect(cibleDesConsommateurs({ ...calme, misere: 1 })).toBeLessThan(0.06);
     expect(cibleDesConsommateurs({ ...calme, misere: 1, abondance: 0.5 })).toBeGreaterThan(0.15);
     expect(cibleDesConsommateurs({ ...calme, misere: 1, abondance: 1, guerre: true })).toBe(0.4);
+  });
+
+  it("V5-64 : ce qui pousse partout vaut moins ; là où elle est rare, rien ne change", () => {
+    expect(rareteDe([])).toBe(1);
+    expect(rareteDe([0, 0, 0.3, 0])).toBe(1);
+    expect(rareteDe([1, 1, 1, 1])).toBeCloseTo(0.1);
+    expect(rareteDe([0.5, 0.3, 0.2, 0.2])).toBeCloseTo(1 / 3);
   });
 
   it("l'interdit et les soins la font baisser, l'interdit selon la garde", () => {
