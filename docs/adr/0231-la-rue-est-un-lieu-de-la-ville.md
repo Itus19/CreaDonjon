@@ -14,5 +14,5 @@
 **Conséquences.**
 - Rien ne change dans les services : ils lisent le même champ qu'avant.
 - Un tour dans la rue pèse ce qu'il pèse dans une taverne (`docs/QUOTAS.md`) : la scène, relue plusieurs fois par tour, porte la page de la ville.
-- Une partie en cours qui se tient dans la rue le reçoit à son prochain changement de lieu.
+- Une partie en cours qui se tient dans la rue le reçoit à son premier tour (`avecSaVille`).
 - Un type de lieu de plus à traiter partout où une table les liste tous ; TypeScript le réclame.

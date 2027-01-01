@@ -132,6 +132,7 @@ import { compagnonDuTour } from "@/src/server/services/soloCompagnon";
 import { withoutRefresh } from "@/src/core/rules/choiceRefresh";
 import { chargeEnRoute } from "@/src/server/services/comptoir";
 import { sansLeCorpsDe } from "@/src/core/plume/anatomie";
+import { avecSaVille } from "@/src/server/services/sceneLife";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { convalescenceFaite, minuteDeJeu, MINUTES_PAR_JOUR } from "@/src/core/rules/afflictions";
 import { prendreUneSubstanceSolo, soignerSesSevrages } from "@/src/server/services/substances";
@@ -869,7 +870,9 @@ async function appliquerLeTour(
 
   // 1. Le tour s'ouvre : budget neuf, et la depense de CETTE action — sauf
   //    resolution chainee, qui poursuit le tour deja ouvert par l'attaque.
-  const sceneBefore = await getSceneState(supabase, params.campaignId);
+  const sceneLue = await getSceneState(supabase, params.campaignId);
+  // V5-65 : une partie commencée dans la rue avant que la ville y réponde ; rien n'est lu quand la scène la porte déjà.
+  const sceneBefore = sceneLue && (await avecSaVille(supabase, { scene: sceneLue, worldId: ctx.worldId, campaignId: params.campaignId }));
   // V5-41 : le combat revient au tour précédent ; rien d'autre ne se joue, et ce tour-là reste au personnage.
   if (record.detail.rewind && sceneBefore) return leRoundRevient(supabase, { ctx, params, record, scene: sceneBefore });
   // V4-64 (ADR 0151) : en combat, le geste se paie sur le compte du tour du personnage (le budget de la table) ;

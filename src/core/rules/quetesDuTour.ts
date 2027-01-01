@@ -54,8 +54,8 @@ export function afficheNommee(phrase: string, titres: readonly string[]): number
   return vises.length === 1 ? vises[0]! : null;
 }
 
-/** Les lieux où l'on affiche : là où passe du monde. Dehors, dans la ville, il y en a toujours un. */
-const LIEUX_A_PANNEAU = new Set(["inn", "tavern", "market", "barracks", "temple"]);
+/** Les lieux où l'on affiche : là où passe du monde. Dehors, dans la ville, il y en a toujours un, même quand son plan n'est pas dessiné. */
+const LIEUX_A_PANNEAU = new Set(["street", "inn", "tavern", "market", "barracks", "temple"]);
 export const aUnPanneau = (lieu: { placeType: string | null; dansLaVille: boolean }): boolean => lieu.dansLaVille || (lieu.placeType !== null && LIEUX_A_PANNEAU.has(lieu.placeType));
 
 /**
