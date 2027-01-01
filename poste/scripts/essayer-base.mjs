@@ -6,7 +6,7 @@
  *   node scripts/essayer-base.mjs [dossier des pièces]
  */
 import { execFileSync, fork } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -17,6 +17,7 @@ import base from "../dist/base/base.js";
 const POSTE = resolve(import.meta.dirname, "..");
 const WINDOWS = process.platform === "win32";
 const pieces = { dossier: resolve(process.argv[2] ?? join(POSTE, "pieces")) };
+const MIGRATIONS = process.env.MIGRATIONS ?? resolve(POSTE, "../supabase/migrations");
 const journal = [];
 const noter = (texte) => {
   journal.push(texte);
@@ -26,7 +27,7 @@ const noter = (texte) => {
 // Le second processus de l'essai « tuée » : il ouvre la base, puis attend d'être tué.
 if (process.env.ESSAI_A_TUER) {
   const { dossier, secret } = JSON.parse(process.env.ESSAI_A_TUER);
-  const b = await base.ouvrirLaBase({ pieces, dossier, secret, noter });
+  const b = await base.ouvrirLaBase({ pieces, dossier, migrations: MIGRATIONS, secret, noter });
   process.send({ url: b.url });
   await new Promise(() => setInterval(() => undefined, 1000));
 }
@@ -54,18 +55,24 @@ const numeroDuMaitre = () => Number(readFileSync(join(dossier, "donnees", "postm
 const racine = mkdtempSync(join(tmpdir(), "base "));
 const dossier = join(racine, "Léa Été");
 let secret = randomBytes(32).toString("hex");
-const ouvrir = () => base.ouvrirLaBase({ pieces, dossier, secret, noter });
+const ouvrir = (migrations = MIGRATIONS) => base.ouvrirLaBase({ pieces, dossier, migrations, secret, noter });
 const lire = (b, chemin, options = {}) => fetch(`${b.url}/rest/v1/${chemin}`, { ...options, headers: { apikey: b.cles.anon, ...options.headers } });
+
+const TABLE_D_ESSAI = `create table essai (id int primary key, nom text, v vector(3)); alter table essai enable row level security;
+    create policy lecture on essai for select to anon using (id < 10);
+    insert into essai values (1, 'zèbre', '[1,2,3]'), (2, 'Élan', '[1,2,4]'), (3, 'eau', null), (11, 'secret', null);
+    notify pgrst, 'reload schema';`;
 
 try {
   let b = await ouvrir();
   exiger(readdirSync(dossier).every((f) => f !== "creation"), "aucun mot de passe ne reste en clair dans le dossier");
 
-  await b.sql(`create extension pgcrypto; create extension pg_trgm; create extension unaccent; create extension vector;
-    create table essai (id int primary key, nom text, v vector(3)); alter table essai enable row level security;
-    create policy lecture on essai for select to anon using (id < 10);
-    insert into essai values (1, 'zèbre', '[1,2,3]'), (2, 'Élan', '[1,2,4]'), (3, 'eau', null), (11, 'secret', null);
-    notify pgrst, 'reload schema';`);
+  const nombre = readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql")).length;
+  exiger((await b.sql("select count(*) from poste.migrations")).trim() === String(nombre), `une base neuve reçoit les ${nombre} migrations du dépôt`);
+  const mondes = await fetch(`${b.url}/rest/v1/worlds?select=id`, { headers: { apikey: b.cles.service } });
+  exiger(mondes.status === 200 && (await mondes.text()) === "[]", "les tables de l'app se lisent par l'aiguilleur");
+
+  await b.sql(TABLE_D_ESSAI);
   const un = async (sql) => (await b.sql(sql)).trim();
   exiger((await un("select lower('ÉLAN') || unaccent('Œuvre') || encode(digest('a','sha256'),'hex')")).startsWith("élanOEuvreca978112"), "les accents se mettent en minuscules, les extensions répondent");
   exiger((await un("select array_length(show_trgm('été'),1)")) === "4", "la recherche approchée connaît les lettres accentuées");
@@ -101,6 +108,30 @@ try {
   debut = Date.now();
   b = await ouvrir();
   exiger((await trouver()) === noms, `rouverte avec ses données (${Date.now() - debut} ms)`);
+  await b.fermer();
+
+  // Deux versions suivantes de l'app : l'une porte une migration qui échoue, l'autre la même, corrigée.
+  const suivantes = join(racine, "migrations");
+  mkdirSync(suivantes);
+  cpSync(MIGRATIONS, suivantes, { recursive: true });
+  writeFileSync(join(suivantes, "29990101000000_bonne.sql"), "alter table essai add column age int;");
+  writeFileSync(join(suivantes, "29990102000000_ratee.sql"), "update essai set nom = 'perdu'; select 1/0;");
+  const refus = await ouvrir(suivantes).then((autre) => autre.fermer().then(() => null), (e) => String(e));
+  exiger(refus?.includes("division by zero"), "une migration qui échoue le dit");
+  exiger(processus().length === 0, "et ne laisse rien en marche");
+  b = await ouvrir();
+  exiger((await trouver()) === noms && (await un("select count(*) from information_schema.columns where table_name = 'essai' and column_name = 'age'")) === "0", "la base est revenue telle qu'elle était");
+  await b.fermer();
+  writeFileSync(join(suivantes, "29990102000000_ratee.sql"), "update essai set age = 30;");
+  b = await ouvrir(suivantes);
+  exiger((await trouver()) === noms && (await un("select min(age) from essai")) === "30", "la version corrigée met la base à jour, les données restent");
+  await b.fermer();
+  exiger(readdirSync(join(dossier, "copies")).length === 2, "deux copies gardées");
+  exiger((await ouvrir().then(() => "ouverte", (e) => String(e))).includes("plus récente"), "une app plus ancienne n'ouvre pas une base plus récente");
+  // Le reste de l'essai part de la version livrée.
+  rmSync(dossier, { recursive: true, force: true });
+  b = await ouvrir();
+  await b.sql(TABLE_D_ESSAI);
   await b.fermer();
 
   const fils = fork(fileURLToPath(import.meta.url), [pieces.dossier], { env: { ...process.env, ESSAI_A_TUER: JSON.stringify({ dossier, secret }) } });

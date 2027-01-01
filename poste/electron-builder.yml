@@ -29,6 +29,9 @@ extraResources:
   - from: pieces
     to: base
     filter: ["**/*"]
+  - from: ../supabase/migrations
+    to: migrations
+    filter: ["*.sql"]
 electronLanguages: [fr, en-US]
 # Les interrupteurs d'Electron, posés dans l'exécutable : on ne peut pas s'en
 # servir comme d'un Node ordinaire, ni lui faire lancer un autre code.

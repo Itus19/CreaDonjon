@@ -26,7 +26,7 @@ Les règles et la carte avancent en parallèle. Dans chaque thème, l'ordre des 
 
 Décisions du hors ligne : ADR 0140 (la sauvegarde la plus récente gagne), ADR 0141 (le wiki de la table hors ligne), ADR 0142 (l'app sur le poste) ; lignes directrices `specs/app-sur-le-poste.md`. De la carte : `docs/audit/2026-12-30-generation-de-carte.md`. Des règles sans classes : `specs/regles-sans-classes.md`, ADR 0221. Des images : `docs/audit/2026-12-30-generateur-d-images.md`. De la dépendance à Supabase et à Vercel : `docs/audit/2026-12-31-dependance-supabase-vercel.md`.
 
-Même format que les autres backlogs : ce fichier est l'index, chaque ticket a son fichier. Pour lire un ticket : `npm run ticket -- V5-20`. La colonne « Ancien numéro » dit d'où vient un ticket déménagé. Prochain numéro libre : **V5-77**.
+Même format que les autres backlogs : ce fichier est l'index, chaque ticket a son fichier. Pour lire un ticket : `npm run ticket -- V5-20`. La colonne « Ancien numéro » dit d'où vient un ticket déménagé. Prochain numéro libre : **V5-78** (V5-77 est pris par le fil de la vieillesse).
 
 ## Tickets
 

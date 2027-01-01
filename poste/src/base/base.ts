@@ -5,6 +5,7 @@ import { cleDuRole } from "../noyau/baseLocale";
 import { ouvrirLAiguilleur } from "./aiguilleur";
 import { portLibre, programme, type Pieces } from "./commandes";
 import { AccesAuxDonnees, ramasserLAncien } from "./donnees";
+import { finirLaRemise, mettreAuNiveau } from "./migrations";
 import { Postgres } from "./postgres";
 
 /**
@@ -15,6 +16,8 @@ import { Postgres } from "./postgres";
 export type Ouverture = {
   readonly pieces: Pieces;
   readonly dossier: string;
+  /** Le dossier des migrations livrées avec l'app. */
+  readonly migrations: string;
   readonly secret: string;
   readonly noter: (texte: string) => void;
 };
@@ -22,7 +25,7 @@ export type Ouverture = {
 export type Base = {
   readonly url: string;
   readonly cles: { readonly anon: string; readonly service: string };
-  /** Pour les migrations (V5-70) : d'un bloc, avec les droits du propriétaire. */
+  /** Pour l'import des règles (V5-71) : d'un bloc, avec les droits du propriétaire. */
   sql(texte: string): Promise<string>;
   fermer(): Promise<void>;
 };
@@ -43,11 +46,12 @@ export async function ramasser(pieces: Pieces, dossier: string): Promise<void> {
   await new Postgres(pieces, dossier, "0".repeat(64)).arreter();
 }
 
-export async function ouvrirLaBase({ pieces, dossier, secret, noter }: Ouverture): Promise<Base> {
+export async function ouvrirLaBase({ pieces, dossier, migrations, secret, noter }: Ouverture): Promise<Base> {
   const debut = Date.now();
   const postgres = new Postgres(pieces, dossier, secret);
   await ramasser(pieces, dossier);
 
+  await finirLaRemise(postgres.donnees);
   const neuve = !postgres.existe();
   if (neuve) await postgres.creer();
   else postgres.remettreLAcces();
@@ -115,6 +119,7 @@ export async function ouvrirLaBase({ pieces, dossier, secret, noter }: Ouverture
       await postgres.demarrer();
     }
     await postgres.poserLeSocle();
+    await mettreAuNiveau({ postgres, dossier, livrees: migrations, neuve, noter });
     await donnees.demarrer(postgres.port);
     const port = await portLibre();
     serveur = await ouvrirLAiguilleur({ port, donnees: () => secours.then(() => donnees.port), auSecours: relever });

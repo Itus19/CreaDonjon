@@ -34,6 +34,7 @@ app.setPath("userData", dossier);
  */
 const AVEC_LA_BASE = process.env.POSTE_BASE === "1";
 const PIECES_DE_LA_BASE = { dossier: join(RESSOURCES, app.isPackaged ? "base" : "pieces") };
+const MIGRATIONS = app.isPackaged ? join(RESSOURCES, "migrations") : join(RESSOURCES, "..", "supabase", "migrations");
 
 let serveur: Serveur | null = null;
 let base: Promise<Base | null> = Promise.resolve(null);
@@ -86,7 +87,7 @@ async function demarrerLaBase(): Promise<Base | null> {
     return null;
   }
   try {
-    return await ouvrirLaBase({ pieces: PIECES_DE_LA_BASE, dossier: dossierDeLaBase(dossier), secret: ouvrirSecretDeLaBase(dossier), noter });
+    return await ouvrirLaBase({ pieces: PIECES_DE_LA_BASE, dossier: dossierDeLaBase(dossier), migrations: MIGRATIONS, secret: ouvrirSecretDeLaBase(dossier), noter });
   } catch (erreur) {
     noterErreur("base de la machine", erreur);
     return null;
