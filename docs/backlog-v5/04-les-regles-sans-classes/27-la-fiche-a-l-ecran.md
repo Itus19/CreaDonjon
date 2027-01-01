@@ -24,7 +24,7 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 - **Un jet par compétence** (« Test : Nage ») : `POST /actions/competence-check`, son niveau ou la moitié d'une voisine, avec les états, l'avantage, le DD, la relance héroïque ; il apprend à la compétence essayée.
 
 **Limites**
-- Le MJ accorde des heures par la route de V5-20 ; son écran vient avec V5-42.
+- Le MJ accorde des heures depuis l'outil Table (V5-42).
 - Un don qui change un test du SRD ne change pas le jet d'une compétence lancée par son nom.
 - La somme des niveaux ne compte pas les langues.
 - Vu avec des données d'essai, à 300 et 340 px ; jamais dans une vraie partie.

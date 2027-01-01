@@ -102,7 +102,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `rail` | Rail du joueur | components/shell/PlayerShell.tsx · Rail.tsx | 20 |
 | `palette` | Palette de commandes et radio | CommandPalette.tsx · RadioWidget.tsx | 4 |
 
-## OutilsMJ.dc.html (427 Ko, 33 sections)
+## OutilsMJ.dc.html (433 Ko, 34 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -114,6 +114,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `ecran-de-bataille` | Écran de bataille (V4-158) | combat/EcranDeBataille.tsx · combat/OrdreDuTourCompact.tsx · combat/ZoneAOnglets.tsx · shared/PoigneeVerticale.tsx · shared/Tabs.tsx · initiative/AnneauPv.tsx | 14 |
 | `selecteur-allure` | Allure du jeton (V4-182) | combat/SelecteurDAllure.tsx · lib/ui/allureDuTour.ts · combat/VoletDeCombat.tsx | 8 |
 | `table` | Outil Table | OutilTable.tsx · FeuilleToutelaTable.tsx · RangeeChiffree.tsx | 12 |
+| `heures-de-pratique` | Heures de pratique et rituel | HeuresDeLaTable.tsx · RituelALaTable.tsx | 7 |
 | `afflictions` | Afflictions | afflictions/ExposerAUneAffliction.tsx · afflictions/PanneauDesAfflictions.tsx · combat/VoletDeLaSelection.tsx · V4-94 | 5 |
 | `milieu` | Milieu | milieu/PanneauDuMilieu.tsx · V4-92 | 4 |
 | `table-aleatoire` | Table aléatoire | RandomTableBlockEditor.tsx · shared/DeAnime.tsx · lib/ui/tirageTable.ts · lib/ui/animationDe.ts | 8 |

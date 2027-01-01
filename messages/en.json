@@ -7761,7 +7761,22 @@
     "horsDAtteinte": "This spell is too far beyond what the character masters.",
     "sortsConnus": "Known spells",
     "petitsSorts": "Small spells",
-    "grandsSorts": "Other spells"
+    "grandsSorts": "Other spells",
+    "rituel": {
+      "bouton": "As a ritual",
+      "heures": "For",
+      "aide": "{nom} lends their points ({reste})",
+      "personne": "No one else can lend points from this sheet.",
+      "plafond": "Ceiling raised by {n}.",
+      "libre": "No roll needed to cast it.",
+      "force": "Still to be forced: Will against {dd}.",
+      "tropHaut": "Still too far, even when forced.",
+      "sansPoints": "Not enough points between you all.",
+      "lancer": "Perform the ritual",
+      "degats": "Damage: {n}.",
+      "illisible": "The people who can help could not be read.",
+      "echec": "The ritual did not succeed."
+    }
   },
   "liens": {
     "etats": {

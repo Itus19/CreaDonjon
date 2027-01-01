@@ -854,7 +854,7 @@ export default function PlayableCharacterSheet({
 
             {tab === "actions" && (
               <ActionsTab
-                {...(sheet.magieDuMonde ? { grimoire, sortsAccordes: sheet.grantedSpells.map((g) => g.key) } : {})}
+                {...(sheet.magieDuMonde ? { grimoire, sortsAccordes: sheet.grantedSpells.map((g) => g.key), ...(campaignId ? { rituel: { entityId, campaignId, apres: () => void reloadRemote() } } : {}) } : {})}
                 worldSlug={worldSlug}
                 busy={busy}
                 advantage={advantage}

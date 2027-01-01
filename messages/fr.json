@@ -7758,7 +7758,22 @@
     "horsDAtteinte": "Ce sort dépasse de trop loin ce que le personnage maîtrise.",
     "sortsConnus": "Sorts connus",
     "petitsSorts": "Petits sorts",
-    "grandsSorts": "Autres sorts"
+    "grandsSorts": "Autres sorts",
+    "rituel": {
+      "bouton": "En rituel",
+      "heures": "Pendant",
+      "aide": "{nom} prête ses points ({reste})",
+      "personne": "Personne d'autre ne peut prêter ses points depuis cette fiche.",
+      "plafond": "Plafond relevé de {n}.",
+      "libre": "Aucun jet pour le lancer.",
+      "force": "Il reste à forcer : Volonté contre {dd}.",
+      "tropHaut": "Encore trop haut, même en forçant.",
+      "sansPoints": "Pas assez de points, même réunis.",
+      "lancer": "Mener le rituel",
+      "degats": "Dégâts : {n}.",
+      "illisible": "Les personnes qui peuvent aider n'ont pas pu être lues.",
+      "echec": "Le rituel n'a pas abouti."
+    }
   },
   "liens": {
     "etats": {

@@ -102,7 +102,7 @@ L'apprentissage par un rite auprès d'une personne de renom (V4-275) est une cin
 | Style de jeu | Qui écrit |
 |---|---|
 | Solo | le moteur, à chaque jet et à chaque activité |
-| Table avec MJ humain, jeu à distance | l'app pour les jets faits dans ses écrans ; le MJ accorde le reste à la fin de la séance |
+| Table avec MJ humain, jeu à distance | l'app pour les jets faits dans ses écrans ; le MJ accorde le reste à la fin de la séance, pour toute la table ou par personne (outil Table, V5-42) |
 
 Une seule fiche pour tous les styles. Le MJ peut toujours accorder des heures, un niveau ou une recette, comme il corrige déjà un jet.
 
@@ -279,7 +279,7 @@ Un sort à 1 point est **gratuit** quand ses deux compétences atteignent 5.
 - **Plafond** : le coût ne dépasse pas le niveau de la plus faible compétence engagée.
 - Seul un niveau **vraiment pratiqué** compte ici, jamais la moitié d'une voisine : un élément neuf a un plafond de 0, et se tente en forçant.
 - **Forcer** : jusqu'à 5 points au-dessus, sur un jet de Volonté contre `10 + coût`. Échec : un **contrecoup** tiré sur une table (brique G4), écrite sur la fiche de la Canalisation ; ses dégâts lisent le dépassement (`overcast`).
-- **Rituel** : plusieurs personnes mettent leurs points en commun ; le plafond de qui mène monte de 1 à chaque doublement du nombre de participants ou d'heures.
+- **Rituel** : plusieurs personnes mettent leurs points en commun ; le plafond de qui mène monte de 1 à chaque doublement du nombre de participants ou d'heures. En solo, il se dit dans la phrase ; à la table, il se mène depuis la carte du sort, hors combat, avec les fiches que l'on tient (V5-42).
 
 ### 7.5 Les recettes
 
@@ -381,5 +381,4 @@ Ils s'inscrivent au **registre** de V4-417, dans les domaines de `specs/debut-de
 
 - Le nom définitif des règles (« Règles CreaDonjon » en attendant).
 - Tous les chiffres *(à régler)*.
-- Les écrans : la fin de séance du MJ (faits : l'atelier de sorts et le grimoire, V5-33 ; la fiche sans classe, V5-27 ; la création, V5-26). Chacun passe par des esquisses avant tout code.
 - Les listes elles-mêmes, que l'auteur retouche dans son ruleset.

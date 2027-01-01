@@ -21,6 +21,7 @@ import { spellSummary } from "@/src/core/rules/spellCast";
 import { ActionButton, ItemCard, withModifier } from "./InventoryPanel";
 import type { ReglePourFiche } from "@/components/rules/FicheCourte";
 import type { GrimoireAuJeu, SortEnPoints } from "@/lib/ui/grimoireAuJeu";
+import RituelALaTable from "./RituelALaTable";
 import NomDeRegle from "./NomDeRegle";
 import { refIdentity, type ResolvedChipView } from "./useReferenceChips";
 import { useRuleEntryBlocks, type RuleEntryBlockData } from "./useRuleEntryBlocks";
@@ -55,6 +56,13 @@ function resourceMax(tracker: { max: { formula: import("@/src/core/formula/ast")
     console.error("Formule de maximum de ressource illisible", erreur);
     return 0;
   }
+}
+
+/** Qui mène un rituel, et la relecture de sa fiche après. */
+interface RituelDeLaFiche {
+  entityId: string;
+  campaignId: string;
+  apres: () => void;
 }
 
 export interface PreparedSpellView {
@@ -105,6 +113,7 @@ function PreparedSpellCard({
   rollModifiers,
   niveauDuPersonnage,
   enPoints,
+  rituel,
 }: {
   worldSlug: string;
   spell: PreparedSpellView;
@@ -125,6 +134,8 @@ function PreparedSpellCard({
   niveauDuPersonnage: number;
   /** V5-42 : la magie du monde — son prix, son attaque et son DD ; `null` : le prix n'est pas encore lu. Absent : les emplacements. */
   enPoints?: SortEnPoints | null | undefined;
+  /** V5-42 : à la table, le sort se lance aussi en rituel. */
+  rituel?: (RituelDeLaFiche & { reste: number }) | undefined;
 }) {
   const tm = useTranslations("atelierMagie");
   const tv = useTranslations("valeursCalculees");
@@ -254,6 +265,7 @@ function PreparedSpellCard({
         )}
       </div>
       {enPoints?.bloque && <p className="text-xs text-danger">{tm(enPoints.bloque === "sans_points" ? "plusDePoints" : "horsDAtteinte")}</p>}
+      {rituel && enPoints && ref.kind === "rule" && <RituelALaTable entityId={rituel.entityId} campaignId={rituel.campaignId} sort={{ key: ref.key, niveau: level, prix: enPoints }} reste={rituel.reste} apres={rituel.apres} />}
       {preview && <p className="text-xs leading-relaxed text-ink-muted">{preview}</p>}
     </div>
   );
@@ -311,6 +323,7 @@ export default function ActionsTab({
   inventaire = [],
   grimoire,
   sortsAccordes = [],
+  rituel,
 }: {
   worldSlug: string;
   busy: boolean;
@@ -375,6 +388,8 @@ export default function ActionsTab({
   grimoire?: GrimoireAuJeu | null;
   /** Les sorts qu'une aptitude accorde (`sheet.grantedSpells`) : ils ne se paient pas en points. */
   sortsAccordes?: readonly string[];
+  /** V5-42 : présent sur la fiche de la table ; en solo, un rituel se dit dans la phrase. */
+  rituel?: RituelDeLaFiche | undefined;
 }) {
   const tMagie = useTranslations("atelierMagie");
   const accordes = new Set(sortsAccordes);
@@ -572,6 +587,7 @@ export default function ActionsTab({
                   spellSaveDc={spellSaveDc}
                   spellAbilityLabel={spellAbilityLabel}
                   enPoints={spell.ref.kind === "rule" ? prixDe(spell.ref.key) : undefined}
+                  rituel={rituel && grimoire ? { ...rituel, reste: grimoire.reserve?.reste ?? 0 } : undefined}
                   busy={busy}
                   onCast={onCast}
                   onCastAttack={onCastAttack}
@@ -597,6 +613,7 @@ export default function ActionsTab({
                   spellSaveDc={spellSaveDc}
                   spellAbilityLabel={spellAbilityLabel}
                   enPoints={spell.ref.kind === "rule" ? prixDe(spell.ref.key) : undefined}
+                  rituel={rituel && grimoire ? { ...rituel, reste: grimoire.reserve?.reste ?? 0 } : undefined}
                   busy={busy}
                   onCast={onCast}
                   onCastAttack={onCastAttack}

@@ -217,7 +217,7 @@ export interface PaiementALaTable {
  */
 export async function payerALaTable(
   supabase: TypedClient,
-  p: { ctx: CharacterActionContext; campaignId: string | null; callerId: string; cle: string; locale: Locale; moteur: MoteurDesAfflictions; combat?: CombatDuLanceur },
+  p: { ctx: CharacterActionContext; campaignId: string | null; callerId: string; cle: string; locale: Locale; moteur: MoteurDesAfflictions; combat?: CombatDuLanceur; rituel?: Rituel | null },
 ): Promise<PaiementALaTable | { refus: RefusALaTable } | null> {
   if (!p.ctx.competences?.magie || p.ctx.sheet.grantedSpells.some((g) => g.key === p.cle)) return null;
   if (!p.campaignId) return { refus: "no_campaign" };
@@ -226,10 +226,10 @@ export async function payerALaTable(
   if (p.ctx.sheet.armureSansFormation) return { refus: "armor_untrained" };
   const [fiche, ctx, noms] = await Promise.all([resolveEntryBlocksInRuleset(supabase, p.ctx.rulesetId, p.cle), surPlace(supabase, p.ctx, { campaignId }), resolveRuleNames(supabase, p.ctx.rulesetId, p.locale, [p.cle])]);
   const sort = lireLeSort(p.cle, fiche?.blocksByType);
-  const prix = sort && prixPour(ctx, sort);
+  const prix = sort && prixPour(ctx, sort, p.rituel ?? null);
   if (!sort || !prix) return { refus: "spell_not_known" };
   if (sort.casting.components.includes("V") && (await lanceurSousSilence(supabase, { campaignId, entityId: ctx.entityId, callerIsGm: false }))) return { refus: "mouth_not_free" };
-  const paye = await payerEnPoints(supabase, { ctx, campaignId, callerId, nom: noms.get(p.cle) ?? p.cle, prix, moteur: p.moteur, combat: p.combat });
+  const paye = await payerEnPoints(supabase, { ctx, campaignId, callerId, nom: noms.get(p.cle) ?? p.cle, prix, rituel: p.rituel ?? null, moteur: p.moteur, combat: p.combat });
   return "refus" in paye ? paye : { ...paye, saveDc: nombresDeLaRecette(ctx.competences!.lecteur, prix.skills).saveDc, niveau: sort.casting.level };
 }
 
