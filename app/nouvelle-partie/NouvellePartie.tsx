@@ -63,7 +63,8 @@ export default function NouvellePartie({
   rulesets: { id: string; name: string; is_official_base: boolean }[];
   /** V4-418 : le SRD 5.2, ce que recevait déjà toute carte ; sinon le premier de la liste. */
   rulesetParDefaut: string | null;
-  mondes: { id: string; name: string }[];
+  /** V5-28 : `rulesetId`, les règles que la copie garderait. */
+  mondes: { id: string; name: string; rulesetId: string | null }[];
   /** Tirée par la page, côté serveur : un tirage au premier rendu donnerait deux graines (serveur et navigateur). */
   graineInitiale: number;
   /** V3.2-78 (point 8) : « Recommencer à neuf » arrive avec le monde d'origine de la partie finie, déjà choisi. Toujours un des `mondes`. */
@@ -80,7 +81,9 @@ export default function NouvellePartie({
   // V4-419 : la présence et la longévité de chaque espèce, et les peuples d'une carte importée repris à la main (V4-41).
   const [especesVoulues, setEspecesVoulues] = useState<EspecesVoulues>(ESPECES_D_OFFICE);
   const [peuplesRepris, setPeuplesRepris] = useState<Record<string, string>>({});
-  const regles = useReglesDuDepart(rulesetId, source === "neuf" || source === "carte");
+  // V5-28 : sans carte, les règles ne se lisent que pour savoir si elles ont des classes ; une base officielle en a toujours.
+  const reglesDuDepart = source === "monde" ? (mondes.find((m) => m.id === mondeId)?.rulesetId ?? "") : rulesetId;
+  const regles = useReglesDuDepart(reglesDuDepart, source === "neuf" || source === "carte" || !rulesets.some((r) => r.id === reglesDuDepart && r.is_official_base));
   const especes = regles?.especes ?? null;
   const [temps, setTemps] = useState<TempsDeLaPartie>({ calendrier: "gregorian", depart: { mode: "random" }, annee: 1 });
   const [ageMonde, setAgeMonde] = useState(WORLD_AGE_MIN);
@@ -115,6 +118,7 @@ export default function NouvellePartie({
     solo_destiny: patch.solo_destiny ?? DEFAULT_TABLE_SETTINGS.solo_destiny,
     solo_road_danger: patch.solo_road_danger ?? DEFAULT_TABLE_SETTINGS.solo_road_danger,
     harmonisation: patch.harmonisation !== undefined ? patch.harmonisation : DEFAULT_TABLE_SETTINGS.harmonisation,
+    aging: patch.aging ?? DEFAULT_TABLE_SETTINGS.aging,
   };
   const graineNombre = Number(graine);
   const graineValable = isGameSeed(graineNombre);
@@ -344,6 +348,7 @@ export default function NouvellePartie({
         valeurs={valeurs}
         onChange={changer}
         occupe={occupe}
+        sansClasses={regles?.profil === "sans_classes"}
         avant={
           <>
             {sectionMonde}

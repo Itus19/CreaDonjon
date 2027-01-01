@@ -80,11 +80,11 @@ export async function sourcesDuDepart(supabase: TypedClient, rulesetId: string, 
 }
 
 /** Ce que la partie d'un monde a fixé à sa création ; `null` sans partie. */
-export async function departDuMonde(supabase: TypedClient, worldId: string): Promise<Pick<CampaignTableSettings, "sources" | "birth"> | null> {
+export async function departDuMonde(supabase: TypedClient, worldId: string): Promise<Pick<CampaignTableSettings, "sources" | "birth" | "aging"> | null> {
   const [partie] = await listCampaignsForWorld(supabase, worldId);
   if (!partie) return null;
-  const { sources, birth } = parseTableSettings(partie.table_settings);
-  return { sources, birth };
+  const { sources, birth, aging } = parseTableSettings(partie.table_settings);
+  return { sources, birth, aging };
 }
 
 /**

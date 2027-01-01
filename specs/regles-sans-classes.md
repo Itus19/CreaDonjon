@@ -1,6 +1,6 @@
 # Les règles sans classes (« Règles CreaDonjon »)
 
-**État** : conception validée par l'auteur entre le 21 et le 31 décembre 2026 (fil « Concevoir mes règles sans classes »). **Décision** : ADR 0221. **Tickets** : `docs/backlog-v5/04-les-regles-sans-classes/`. **Voisins** : `specs/debut-de-partie.md` (profil `sans_classes`, domaines, registre), `specs/butin-procedural.md` (objets), `specs/histoire-du-monde.md` §25 à §26 (fois, puissances, magie des villes), `specs/societes.md` §8 (savoirs).
+**Nom** : « Règles CreaDonjon » (choix de l'auteur du 1er janvier 2027). **État** : conception validée par l'auteur entre le 21 et le 31 décembre 2026 (fil « Concevoir mes règles sans classes »). **Décision** : ADR 0221. **Tickets** : `docs/backlog-v5/04-les-regles-sans-classes/`. **Voisins** : `specs/debut-de-partie.md` (profil `sans_classes`, domaines, registre), `specs/butin-procedural.md` (objets), `specs/histoire-du-monde.md` §25 à §26 (fois, puissances, magie des villes), `specs/societes.md` §8 (savoirs).
 
 Ce document dit **les mécaniques**. Les listes (compétences, paliers, dons, tares, origines, mélanges, prières) sont **des données du ruleset** de l'auteur, jamais des tables du code ni des fichiers suivis par Git : le moteur lit le ruleset de la partie (ADR 0219). Leur premier jet, validé dans ses grandes lignes, est dans le document de conception du fil ; V5-23 les saisit.
 
@@ -142,6 +142,7 @@ Les âges sont des **parts de la longévité de l'espèce** (réglée au début 
 - À la table, le MJ fait passer les années (`years`, sur la même route que les heures) ; le calendrier du monde n'use personne, et la mort reste sa décision.
 - Belle vieillesse, Vieillesse précoce (une tranche plus tôt, sans avancer la mort) et Mémoire courte sont le champ `aging` d'un don.
 - Pendant les années d'absence avant une relève, tous les PNJ qui ont une fiche travaillent et vieillissent ainsi (§5.4) ; les autres gardent le risque de leur âge.
+- **La vieillesse se coupe** (demande de l'auteur, 1er janvier 2027) : le réglage de table `aging`, allumé par défaut, se choisit au début de partie et se change ensuite. Coupée, l'âge se compte toujours mais ne lance aucun jet, n'ôte rien, ne ralentit pas l'apprentissage et n'emporte personne, PNJ compris ; l'enfance apprend toujours vite, la maladie et l'accident tuent toujours. Les années vécues ainsi ne se rattrapent pas quand on la rallume. Un sort qui dessèche use quand même : c'est le sort qui agit, pas l'âge. Les personnes sans nom et les lignées de l'histoire du monde suivent toujours leurs générations.
 
 ## 5. Naître : dons, tares, origine, foyer
 
@@ -201,6 +202,7 @@ Posé par V5-47 (`src/core/rules/pnjSansClasse.ts`, `src/server/services/viesDes
 - **Points de vie** : `10 + 6 × Vigueur`.
 - **Dégâts d'une arme** : ses dés, plus la moitié de Puissance (ou de Réflexes, pour une arme à distance ou de finesse).
 - **Réglé au banc** (V5-24, `docs/audit/2026-12-31-banc-de-combats.md`) : entre égaux en armes, 45 à 59 % des coups touchent et un duel dure 4 à 6 rounds. Une personne sans armure est touchée bien plus souvent.
+- **Armure magique** (choix de l'auteur, 1er janvier 2027) : tant qu'on ne porte pas d'armure, la base passe de 10 à 13 et le niveau de Protéger compte parmi les défenses ci-dessus (la meilleure seule). Au banc : touché·e 49 % du temps au niveau 3, 60 % au 7, 71 % au 12. Armure du mage, le sort rangé, donne la base de 13 seule ; Réflexes n'y compte qu'une fois, par sa moitié.
 - **Sauvegardes** : `d20 + compétence de fond`.
 - **Port d'armure** : paliers 2, 5, 8 pour porter sans malus l'armure légère, intermédiaire, lourde.
 - **Le niveau auquel on se compare** *(choix maison, V5-50, `niveauDePersonnage`)* : la moyenne de sa meilleure façon de se battre (arme, mains nues, Canalisation) et de sa Vigueur, de 1 à 20. Il dose les rencontres, les points d'une quête, le chapitre d'une intrigue, et sert de niveau et de maîtrise aux règles du SRD qui en lisent un sans venir d'une technique : trait d'espèce, objet, sort gratuit. Il ne débloque rien et ne s'affiche pas.
@@ -240,7 +242,7 @@ Un sort = une **intention** × un **élément** × des **réglages**. Le moteur 
 |---|---|---|---|
 | Blesser | un coup, qui peut porter en plus un état ou une poussée | la force | dégâts, sauvegarde ou attaque |
 | Soigner | rendre des points de vie ; lever un état ; relever qui vient de mourir | la force ; l'état ; 5 | soin, fin d'effet, relever |
-| Protéger | des points de vie temporaires ; résister à un type de dégâts ; +2 à la CA ; verrouiller | la force ; 3 ; 1 ; 3 | PV temporaires, effet qui dure, objet |
+| Protéger | des points de vie temporaires ; résister à un type de dégâts ; +2 à la CA ; une armure magique, sur soi ; verrouiller | la force ; 3 ; 1 ; 1 ; 3 | PV temporaires, effet qui dure, objet |
 | Entraver | un état ; ralentir de moitié | l'état ; 1 | effet qui dure |
 | Déplacer | pousser ou attirer (3 m par point) ; voler ; se téléporter à 10 m, à 150 m, vers un lieu connu, sur un autre plan | — ; 3 ; 2, 5, 9, 10 | déplacement forcé, téléportation, voyage |
 | Percevoir | la magie à 9 m ; le noir ; l'invisible ; *à travers* ; *les pensées* | 1 ; 1 ; 3 | révéler, effet qui dure |
@@ -253,7 +255,7 @@ Un sort = une **intention** × un **élément** × des **réglages**. Le moteur 
 
 **États** : léger, À terre, Assourdi, Empoisonné, Charmé, Effrayé, Empoigné ; lourd, Aveuglé, Entravé, Neutralisé ; extrême, Paralysé, Étourdi, Inconscient, Pétrifié. Un état lourd ou extrême tenu par la concentration se combat à la fin de chaque tour.
 
-**Sorts de référence**, tenus par les tests : Boule de feu 5 (la charge exacte du SRD), Trait de feu 2, Vague qui repousse 2, Soins 2, Bouclier 2, Cécité 4, Paralysie 8, Saut dans la brume 3, Bénédiction sur trois personnes 4, Hâte 4, Invisibilité d'une heure 4, Détection de la magie 1, Dissipation d'un sort de niveau 3 : 5.
+**Sorts de référence**, tenus par les tests : Boule de feu 5 (la charge exacte du SRD), Trait de feu 2, Vague qui repousse 2, Soins 2, Bouclier 2, Armure magique d'une heure 3, Cécité 4, Paralysie 8, Saut dans la brume 3, Bénédiction sur trois personnes 4, Hâte 4, Invisibilité d'une heure 4, Détection de la magie 1, Dissipation d'un sort de niveau 3 : 5.
 
 Un sort composé est une **fiche de sort ordinaire** (`spell_casting` et `effects`) : son niveau, pour qui le contre ou le dissipe, est celui du sort que son coût égale.
 
@@ -317,13 +319,16 @@ Un sort à 1 point est **gratuit** quand ses deux compétences atteignent 5.
 
 **La foi** s'appuie sur la doctrine de V4-384 (dieux, domaines, valeurs, ce que la foi condamne et admet, heure de la prière, offrande).
 
-- La **Ferveur** monte au rythme **des jours** : une heure de rite comptée par jour, quatre pour qui vit dans un lieu de culte. Elle ne prend pas sur les 8 heures de pratique.
-- La **Faveur** se recharge **par la prière** à l'heure de la foi : autant de points que la Ferveur par prière ; le plein en un jour dans un lieu de culte.
+- La **Ferveur** est la compétence du Lien. Elle monte avec les heures passées en rites et en actes que la foi valorise, hors des 8 heures de pratique. Elle fixe la puissance d'une prière et la taille de la réserve (4 points par niveau).
+- **La Faveur se gagne par les actes, jamais par le repos** (décision de l'auteur du 1er janvier 2027). Un rite de la foi ou un acte qu'elle valorise en donne ; un acte qu'elle condamne en retire. La doctrine de chaque foi dit déjà lesquels : pèlerinage, don, soin donné, jeûne, abstinence, ou au contraire meurtre, sacrifice, fête. Rien n'est écrit par religion dans le code.
+- **Barème de départ** *(à régler)* : le rite du jour 1 point ; un acte valorisé 2 à 5 selon son poids ; un grand acte (un pèlerinage) 10. Une faute retire ce qu'un acte du même poids aurait donné ; une faute grave vide la réserve.
+- **Trois garde-fous**, validés par l'auteur : un même acte ne rapporte qu'une fois par jour, un pèlerinage une fois par lieu et par an ; la réserve ne dépasse jamais 4 points par niveau de Ferveur ; **tout acte qui compte est reconnu par le moteur**, dans une liste fermée de genres d'actes. Ceux que le jeu ne constate pas de lui-même (une abstinence, un service rendu sans jet) passent par un geste déclaré, que le moteur date et borne. À la table, le MJ accorde ou retire.
 - On ne lance que les **prières** de la foi : des recettes fixes, tirées des domaines de ses dieux (chaque domaine ouvre des éléments et des intentions, donnée du ruleset). Ni composition libre ni découverte.
-- **Le prix** : les interdits de la doctrine, une offrande d'un dixième des gains, et la **faute** (un geste que la foi condamne) qui ferme la Faveur jusqu'à une pénitence.
 - Une foi qui tient la magie pour une faute interdit la Canalisation à ses fidèles. Une foi sans dieu qui réponde ne prête rien ; sa Ferveur vaut Volonté contre la peur et le charme.
 
-Équilibre voulu par l'auteur : qui canalise a un outil large et quotidien ; qui croit a une réserve lente, étroite et tenue par la doctrine, ouverte même sans canaliser. Qui n'a pas de foi garde son temps, son argent et sa liberté.
+Équilibre voulu par l'auteur : qui canalise a payé des années d'étude et retrouve ses points en dormant ; qui croit n'étudie rien, mais doit agir pour chaque point et peut les perdre par une faute.
+
+**Le monde répond à la foi, pas la règle de magie.** Une foi qui valorise la violence rapporte beaucoup à un personnage violent ; ce qui la borne est ailleurs : la loi de la ville punit l'acte, la réputation suit, et l'histoire sait déjà mépriser ou persécuter une foi (`specs/histoire-du-monde.md` §25 : lieu de culte caché, conversions forcées, guerre de foi), jusqu'à la faire disparaître.
 
 **Le pacte** suit les mêmes règles avec une puissance du monde (§26 de l'histoire) : le Lien relève le plafond dans la nature de la puissance ; le prix est une **dette**, que le générateur d'intrigues réclame comme un service. Refuser rompt le pacte.
 
@@ -338,6 +343,7 @@ Ils s'inscrivent au **registre** de V4-417, dans les domaines de `specs/debut-de
 | Réglage | Domaine | Valeurs | Fixé à la création |
 |---|---|---|---|
 | Longévité de chaque espèce | `longevite` | des années, ou sans âge (V4-419) | oui |
+| La vieillesse | `progression` | allumée (défaut) ou coupée (§4) | non |
 | Qui canalise | `magie` | `aucune`, `reservee` (don Étincelle, une personne sur mille), `savante` (2 % au plus, le monde d'aujourd'hui), `courante` (20 % au plus) | oui |
 | Les dieux | `fois` | `repondent`, `lointains` (seulement en terre sacrée ou lieu de culte), `muets` | non |
 | Budget de dons et de tares | `progression` | 0 à 6, défaut 3 | oui |
@@ -383,6 +389,5 @@ Ils s'inscrivent au **registre** de V4-417, dans les domaines de `specs/debut-de
 
 ## 10. Ce que la spec ne tranche pas
 
-- Le nom définitif des règles (« Règles CreaDonjon » en attendant).
 - Tous les chiffres *(à régler)*.
 - Les listes elles-mêmes, que l'auteur retouche dans son ruleset.

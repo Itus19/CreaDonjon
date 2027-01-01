@@ -18,7 +18,7 @@ const created: { entityId: string; blockType: string; visibilityLevel: string; d
 let butin: "manual" | "assembled" | undefined;
 let lectures = 0;
 vi.mock("@/src/server/services/reglagesDuMonde", () => ({ lireLesReglagesDuMonde: async () => (lectures++, { ...(butin ? { butin } : {}) }) }));
-vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => 0 }));
+vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => 0, readReglagesDesAnnees: async () => ({ graine: 0, vieillesse: true }) }));
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene }));
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => isAdmin }));
 vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypesForEntities: async () => existingSheets }));

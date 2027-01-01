@@ -24,5 +24,5 @@ Le service dans l'aiguilleur. L'app ne change pas d'une ligne, et les droits ne 
 ## Conséquences
 
 - Copier le dossier `base` copie les parties **et** leurs images.
-- Les copies faites avant une mise à niveau (ADR 0233) n'emportent pas les images : une migration ne les touche pas.
+- Les copies faites avant une mise à niveau (ADR 0237) n'emportent pas les images : une migration ne les touche pas.
 - Une coupure au mauvais moment laisse au pire un fichier sans ligne, comme en ligne.

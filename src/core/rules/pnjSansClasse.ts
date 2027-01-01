@@ -12,7 +12,7 @@ import { donsTires, foyerTire } from "./personnageNe";
 import { donPourCanaliser, jeuDansCeMonde } from "./reglagesDeNaissance";
 import type { CranDeCanalisation } from "../worldgen/canalisation";
 import { apprisAvantLeJeu, heuresPour, NIVEAU_MAX_EN_SOLITAIRE, PART_DU_FOND, type PratiqueGardee } from "./pratique";
-import { ageDeLaVie, duCorps, facteurDeLAge, regler, vivreJusqua, type NiveauPerdu } from "./vieillir";
+import { ageDeLaVie, duCorps, facteurDeLAge, regler, vieDansLaPartie, vivreJusqua, type NiveauPerdu } from "./vieillir";
 
 /**
  * V5-47 (`specs/regles-sans-classes.md` §5.2, ADR 0226) — un PNJ dans des
@@ -96,6 +96,8 @@ export interface PnjANaitre {
   donsDeLEspece?: readonly string[] | undefined;
   /** V5-37 : qui canalise dans ce monde ; absent : qui s'y met. */
   canalisation?: CranDeCanalisation | undefined;
+  /** V5-28 : faux dans une partie sans vieillesse : les années déjà vécues n'ont rien pris. */
+  vieillesse?: boolean;
   parents?: readonly { species: string | null; gifts?: readonly DonPorte[] | undefined }[] | undefined;
 }
 
@@ -214,7 +216,7 @@ export function naitrePnj(p: PnjANaitre, regles: JeuDeNaissance): VieDUnPnj | nu
   const portes = donsPortes(jeu.dons, fini.ne.gifts);
   // Après l'enfance et la jeunesse, ses journées ; puis les années déjà vécues prennent leur part, par les mêmes jets que ceux d'un personnage.
   const vecue = travailler(fini.ne.practice, { ...journees, adult, lifespan }, { heures: temps.libres + (enTete === null ? temps.jeunesse : 0) }, portes, jeu.competences);
-  const { pratique } = vivreJusqua(vecue, { id: naissance.id, graine: p.graine, vie: lifespan, dons: portes, catalogue: jeu.competences }, adult, age);
+  const { pratique } = vivreJusqua(vecue, { id: naissance.id, graine: p.graine, vie: vieDansLaPartie(lifespan, p.vieillesse), dons: portes, catalogue: jeu.competences }, adult, age);
   return {
     age, adult, lifespan, practice: pratique, gifts: fini.ne.gifts, ...journees, origin: origine.key,
     ...(enTete ? { craft: enTete } : {}),
@@ -235,26 +237,26 @@ const heuresDUneAnnee = (age: number, adulte: number): number => heuresDeDepart(
  * l'âge en prend sa part. La première fois, on note seulement le jour. `null` :
  * rien n'a changé. `mort` : l'âge où la vieillesse l'emporte.
  */
-export function passerLesAnnees(v: VieDUnPnj, temps: { id: string; graine: number; jour: number; joursParAn: number; suspendu?: boolean }, jeu: JeuDeNaissance): { vie: VieDUnPnj; ans: number; pertes: NiveauPerdu[]; mort: number | null } | null {
+export function passerLesAnnees(v: VieDUnPnj, temps: { id: string; graine: number; jour: number; joursParAn: number; suspendu?: boolean; /** V5-28 : faux, l'âge n'use personne dans cette partie. */ vieillesse?: boolean }, jeu: JeuDeNaissance): { vie: VieDUnPnj; ans: number; pertes: NiveauPerdu[]; mort: number | null } | null {
   const dons = donsPortes(jeu.dons, v.gifts);
-  const qui = { id: temps.id, graine: temps.graine, vie: v.lifespan, dons, catalogue: jeu.competences };
+  const qui = { id: temps.id, graine: temps.graine, vie: vieDansLaPartie(v.lifespan, temps.vieillesse), dons, catalogue: jeu.competences };
   const depuis = v.practice.aged;
   const ans = depuis && !temps.suspendu ? Math.max(0, Math.floor((temps.jour - depuis.day) / temps.joursParAn)) : 0;
   let practice: PratiqueGardee = v.practice;
-  for (let i = 0; i < ans; i++) practice = travailler(practice, v, { heures: heuresDUneAnnee(depuis!.age + i, v.adult), age: depuis!.age + i }, dons, jeu.competences);
+  for (let i = 0; i < ans; i++) practice = travailler(practice, v, { heures: heuresDUneAnnee(depuis!.age + i, v.adult), age: depuis!.age + i, vieillesse: temps.vieillesse }, dons, jeu.competences);
   const r = regler(practice, qui, { ...temps, ageConnu: v.age });
   return r ? { vie: { ...v, practice: r.pratique }, ans, pertes: r.pertes, mort: r.mort } : null;
 }
 
 /** Des heures de sa vie ordinaire, réparties comme ses journées. `age` : ce que l'âge change à l'apprentissage du corps. */
-function travailler(p: PratiqueGardee, v: Pick<VieDUnPnj, "work" | "core_cap" | "adult" | "lifespan">, temps: { heures: number; age?: number }, dons: DonsPortes, catalogue: CatalogueDeCompetences): PratiqueGardee {
+function travailler(p: PratiqueGardee, v: Pick<VieDUnPnj, "work" | "core_cap" | "adult" | "lifespan">, temps: { heures: number; age?: number; vieillesse?: boolean | undefined }, dons: DonsPortes, catalogue: CatalogueDeCompetences): PratiqueGardee {
   const auPlus = (a: number | undefined, b: number | undefined) => Math.min(a ?? Infinity, b ?? Infinity);
   return Object.entries(v.work).reduce((acc, [cle, { share, cap }]) => {
     const c = catalogue.find((x) => x.key === cle);
     const apprise = competenceApprise(catalogue, cle);
     if (!c || !apprise) return acc;
     const sous = pratiqueSousDons(dons, c);
-    const facteur = (sous.facteur ?? 1) * (temps.age === undefined ? 1 : facteurDeLAge(ageDeLaVie(temps.age, v.lifespan, v.adult), { corps: duCorps(c), langue: false }));
+    const facteur = (sous.facteur ?? 1) * (temps.age === undefined ? 1 : facteurDeLAge(ageDeLaVie(temps.age, v.lifespan, v.adult), { corps: duCorps(c), langue: false }, temps.vieillesse));
     const avant = acc.hours[cle] ?? 0;
     const apres = apprisAvantLeJeu(acc, { key: cle }, temps.heures * share, { ...sous, facteur, plafond: auPlus(sous.plafond, c.core ? v.core_cap : cap) });
     // Le quart qui va au fond, sans dépasser ce que ces journées en font.

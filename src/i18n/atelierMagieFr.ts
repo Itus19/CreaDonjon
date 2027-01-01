@@ -5,7 +5,7 @@ import { CONDITION_LABELS_FR, DAMAGE_TYPE_LABELS_FR } from "@/src/i18n/fr";
 /** V5-33 — l'atelier de sorts : le vocabulaire fermé de la magie composée, en français. Les textes de l'écran sont dans `messages/`. */
 export const POUVOIR_FR: Readonly<Record<CleDePouvoir, string>> = {
   damage: "blesser", heal: "rendre des points de vie", cure: "lever un état", revive: "relever un mort récent",
-  ward: "protéger d'une réserve de vie", resist: "résister à des dégâts", shield: "durcir la peau", lock: "verrouiller",
+  ward: "protéger d'une réserve de vie", resist: "résister à des dégâts", shield: "durcir la peau", armor: "se couvrir d'une armure magique", lock: "verrouiller",
   hinder: "imposer un état", freeze: "figer hors du temps", slow: "ralentir", push: "repousser", pull: "attirer", fly: "faire voler", blink: "se déplacer d'un clignement", jump: "se téléporter en vue", journey: "voyager au loin", plane: "changer de plan",
   sense_magic: "sentir la magie", darksight: "voir dans le noir", see_unseen: "voir l'invisible", see_through: "voir à travers", read_mind: "lire les pensées",
   unseen: "rendre invisible", image: "faire apparaître une image", forget: "effacer un souvenir",

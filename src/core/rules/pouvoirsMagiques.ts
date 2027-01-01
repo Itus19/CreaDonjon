@@ -114,6 +114,8 @@ export const POUVOIRS = {
   ward: { verbe: "protect", sur: "consent", besoins: ["tranches"], cout: enForce, pose: (r) => ({ effets: [{ action: "temp_hp", who: SUR, amount: des(r.tranches) }] }) },
   resist: { verbe: "protect", sur: "consent", dure: true, besoins: ["type"], cout: lourd, pose: (r) => ({ dure: { conditions: [], modifiers: [{ target: `resist.${r.type!}`, op: "set", value: 1 }] } }) },
   shield: { verbe: "protect", sur: "consent", dure: true, cout: leger, pose: tenu([{ target: "ac", op: "add", value: 2 }]) },
+  // Sans armure : une CA de base 13, et la maîtrise de l'intention parmi les défenses, sur soi seulement.
+  armor: { verbe: "protect", sur: "soi", dure: true, cout: leger, pose: tenu([{ target: "ac.unarmored", op: "set", value: 13 }, { target: "ac.unarmored_defense", op: "set", value: { op: "ref", name: "intention.protect" } }]) },
   lock: { verbe: "protect", sur: "point", cout: lourd, pose: () => ({ effets: [{ action: "object_effect", who: "self", op: "lock", magic: true }] }) },
   // Entraver
   hinder: { verbe: "hinder", sur: "oppose", dure: true, besoins: ["etat"], cout: (r) => coutDeLEtat(r.etat!), pose: (r) => ({ dure: { conditions: [r.etat!], modifiers: [] } }) },

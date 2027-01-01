@@ -15,7 +15,7 @@ import { isWorldAdmin } from "@/src/server/services/permissions";
 import { applyRuntimeStateChange } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { anneesAccordees, facteurDuTemps } from "@/src/server/services/vieillir";
-import { readGameSeed } from "@/src/server/services/tableSettings";
+import { readReglagesDesAnnees } from "@/src/server/services/tableSettings";
 import { accorderAUnPnj } from "@/src/server/services/viesDesPnj";
 import { getCalendar } from "@/src/server/services/worlds";
 
@@ -135,7 +135,7 @@ export async function accorderDesHeures(
   const ctx = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, p.locale);
   if (!ctx) {
     // V5-47 : un PNJ n'a pas de fiche de personnage ; ses heures sont dans la sienne.
-    const pnj = await accorderAUnPnj(supabase, { worldId: entity.world_id, entityId: p.entityId, callerId: p.callerId, graine: p.campaignId ? await readGameSeed(supabase, p.campaignId) : 0, octrois: p.octrois, ...(p.annees ? { annees: p.annees } : {}) });
+    const pnj = await accorderAUnPnj(supabase, { worldId: entity.world_id, entityId: p.entityId, callerId: p.callerId, ...(p.campaignId ? await readReglagesDesAnnees(supabase, p.campaignId) : { graine: 0 }), octrois: p.octrois, ...(p.annees ? { annees: p.annees } : {}) });
     return pnj ?? { ok: false, reason: "not_found" };
   }
   if (!ctx.competences) return { ok: false, reason: "avec_classes" };
@@ -145,7 +145,7 @@ export async function accorderDesHeures(
   const { state } = await getOrInitializeRuntimeState(supabase, ctx, { persist: true });
   const jour = await jourDePratique(supabase, ctx);
   const accordee = p.octrois.reduce((avant, o) => noterLesHeures(avant, accorder(avant, o), { key: o.key, from: "gm", day: jour }), state.practice ?? { hours: {} });
-  const annees = p.annees ? await anneesAccordees(supabase, ctx, { ...state, practice: accordee }, p.annees) : null;
+  const annees = p.annees ? await anneesAccordees(supabase, ctx, { ...state, practice: accordee }, p.annees, !ctx.sansVieillesse) : null;
   if (p.annees && !annees) return { ok: false, reason: "age_inconnu" };
   const patch = annees?.patch ?? { practice: accordee };
   const noms = p.octrois.map((o) => `${catalogue.find((c) => c.key === o.key)?.name ?? `langue ${langueDeLaCle(o.key)}`} ${"level" in o ? `niveau ${o.level}` : `${o.hours > 0 ? "+" : ""}${o.hours} h`}`);

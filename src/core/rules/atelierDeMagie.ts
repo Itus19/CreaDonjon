@@ -139,6 +139,7 @@ const LEXIQUE: readonly (readonly [CleDePouvoir, RegExp])[] = [
   ["weaken", /\baffaiblir\b/],
   ["bless", /\b(benir|encourager|renforcer)\b/],
   ["resist", /\b(resister|resistance)\b/],
+  ["armor", /\barmure\b/],
   ["shield", /\b(bouclier|armure)\b/],
   ["ward", /\b(proteger|protection|barriere)\b/],
   ["cure", /\b(guerir|soigner|lever|chasser|dissiper) .*\b(poison\w*|paralys\w*|cecite|surdite|peur|charme|petrif\w*|etourdi\w*)/],

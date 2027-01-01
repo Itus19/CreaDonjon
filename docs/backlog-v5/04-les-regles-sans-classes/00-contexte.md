@@ -19,7 +19,7 @@ Spec : `specs/regles-sans-classes.md`. Décision : ADR 0221. Profil et réglages
 2. **Jouer un combat** : V5-43 (les monstres), V5-24 (le banc qui règle les chiffres).
 3. **Naître** : V5-25, puis V5-23 (la saisie du ruleset) et V5-52 (ancien V4-424, né du thème du début de partie). Les écrans V5-26 et V5-27 passent par des esquisses.
 4. **Le temps** : V5-28, V5-29, V5-48.
-5. **La magie** : V5-30, V5-31, V5-32, V5-39 ; puis V5-34 à V5-37 ; V5-38 quand V4-344 est clos ; les briques V5-40 et V5-41 ; l'écran V5-33.
+5. **La magie** : V5-30, V5-31, V5-32, V5-39 ; puis V5-34 à V5-37, et V5-80 (une foi jugée à ses rites) après V5-34 ; V5-38 quand V4-344 est clos ; les briques V5-40 et V5-41 ; l'écran V5-33.
 6. **Le monde vivant** : V5-44 à V5-47.
 7. **Pour finir** : V5-42 (la table) et V5-50 (une partie entière). V5-65 (la ville répond dans la rue) aide V5-50 : toute partie commence là.
 
@@ -27,5 +27,4 @@ Les objets sont le thème 17 du backlog V4 : V4-412 attend V5-31 et V5-32, V5-51
 
 ## Ce qui attend l'auteur
 
-- Le nom définitif des règles (« Règles CreaDonjon » en attendant).
-- Les quatre règles d'équilibre entre qui canalise et qui croit (spec §7.7), proposées le 31 décembre.
+- Rien : le nom (« Règles CreaDonjon ») et l'équilibre de la foi (spec §7.7) sont décidés depuis le 1er janvier 2027.

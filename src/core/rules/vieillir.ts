@@ -26,6 +26,11 @@ const PAS_EN_MATURITE = 5;
 /** Une vie de plus que cela est « sans âge » : l'entité grandit, puis rien ne l'use. */
 export const estSansAge = (vie: number): boolean => vie >= SANS_AGE;
 
+/** La longévité de qui vit dans une partie sans vieillesse (réglage `aging`) : ses dons la multiplient sans jamais la finir. */
+const VIE_SANS_FIN = Infinity;
+/** La longévité que joue la partie : celle de l'espèce, ou une vie que l'âge n'use pas. */
+export const vieDansLaPartie = (vie: number, vieillesse = true): number => (vieillesse ? vie : VIE_SANS_FIN);
+
 /** `vie` : la longévité de cette personne ; `adulte`, l'âge adulte de son espèce, qui clôt l'enfance de qui n'a pas d'âge. */
 export function ageDeLaVie(age: number, vie: number, adulte = 18): AgeDeLaVie {
   if (estSansAge(vie)) return age < adulte ? "childhood" : "prime";
@@ -35,10 +40,10 @@ export function ageDeLaVie(age: number, vie: number, adulte = 18): AgeDeLaVie {
 /** Vigueur, Réflexes et Puissance, les armes et le corps : ce qu'un livre n'enseigne pas loin (`book_max`), hors de la Volonté. */
 export const duCorps = (c: Pick<CompetenceDuJeu, "core" | "book_max">): boolean => (c.core ? c.core !== "will" : c.book_max !== undefined);
 
-/** Ce que l'âge change à l'apprentissage : l'enfance prend vite les langues et le corps, la vieillesse apprend le corps à moitié. */
-export function facteurDeLAge(age: AgeDeLaVie, c: { corps: boolean; langue: boolean }): number {
+/** Ce que l'âge change à l'apprentissage : l'enfance prend vite les langues et le corps, la vieillesse apprend le corps à moitié, sauf dans une partie sans vieillesse. */
+export function facteurDeLAge(age: AgeDeLaVie, c: { corps: boolean; langue: boolean }, vieillesse = true): number {
   if (age === "childhood") return c.corps || c.langue ? 1.5 : 1;
-  return (age === "old" || age === "great") && c.corps ? 0.5 : 1;
+  return vieillesse && (age === "old" || age === "great") && c.corps ? 0.5 : 1;
 }
 
 /** Ce qu'une année a pris : un niveau d'une compétence, et ce qu'il en reste. `rust` : faute de pratique (Mémoire courte). */

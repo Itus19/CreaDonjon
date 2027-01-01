@@ -21,7 +21,7 @@ Thème : [01-la-base-sur-le-poste](00-contexte.md) · Index : [BACKLOG_V5.md](..
 
 **Ce qui a été fait** (1er janvier 2027).
 
-- `poste/src/noyau/migrations.ts` (ce qui manque, et le SQL qui le pose) et `poste/src/base/migrations.ts` (la copie, le retour). ADR 0233.
+- `poste/src/noyau/migrations.ts` (ce qui manque, et le SQL qui le pose) et `poste/src/base/migrations.ts` (la copie, le retour). ADR 0237.
 - Les migrations du dépôt sont dans le paquet (`resources/migrations`). Passées dans une seule session de `psql`, elles prennent 0,7 s sous Linux, contre 4 s une par une.
 - **Essayé** (`npm run essayer:base`) : base neuve, migration ratée, retour à l'identique, version corrigée, app plus ancienne que la base. Une coupure pendant le retour se finit au lancement suivant.
 

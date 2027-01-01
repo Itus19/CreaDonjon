@@ -1,4 +1,4 @@
-# 0233 — La base du poste se met à niveau seule, copiée avant
+# 0237 — La base du poste se met à niveau seule, copiée avant
 
 **Date :** 2027-01-01
 **Statut :** acceptée (V5-70). Suit l'ADR 0232.

@@ -2074,7 +2074,7 @@ La simulation ne lit pas la géométrie : elle reçoit le monde abstrait (`world
 | Ce qu'on gagne | chaque ville a sa taille pour une raison, chaque route aussi ; une ville fondée hors carte se relie à ses voisines | de même, et plus rien d'Azgaar dans la société | la taille seulement ; deux villes que la carte n'a pas reliées ne le seront jamais |
 | Risque | des mondes plus plats ou mal reliés : tenu par le §35.8 | le même, plus des débuts d'histoire jamais réglés | le plus faible |
 
-**L'auteur a retenu B le 1er janvier 2027** : rien de la société ne doit venir d'Azgaar, pas même l'endroit des villes. Tout ce que cette section dit de A vaut pour B, sauf l'origine des emplacements : ils se tirent par la règle du §35.11, et il n'y a plus deux sortes d'emplacements (villes de la carte, emplacements libres) mais une seule. A avait été recommandée parce qu'Azgaar place ses villes d'après la terre ; la mesure du §35.11 le confirme (neuf de ses villes sur dix sont à moins de 45 km d'un des nôtres), et dit aussi que B ne coûte rien à la cohérence du monde. Le « départ de rien » du §34.3 reste une question à part.
+**L'auteur a retenu B le 1er janvier 2027** : rien de la société ne doit venir d'Azgaar, pas même l'endroit des villes. Tout ce que cette section dit de A vaut pour B, sauf l'origine des emplacements : ils se tirent par la règle du §35.11, et il n'y a plus deux sortes d'emplacements (villes de la carte, emplacements libres) mais une seule. A avait été recommandée parce qu'Azgaar place ses villes d'après la terre ; la mesure du §35.11 le confirme (neuf de ses villes sur dix sont à moins de 45 km d'un des nôtres), et dit aussi que B ne coûte rien à la cohérence du monde. Le « départ de rien » du §34.3, choisi le même jour, est au §36.
 
 Une **carte dessinée par l'auteur** (importée) garde ses villes, leurs tailles au présent et ses routes au présent, quelle que soit l'option (§35.9).
 
@@ -2242,9 +2242,66 @@ Dans un monde où la terre décide (`terreLibre`), les villes de la carte géné
 - **Son nom** : tiré à graine fixe (la graine du monde et la cellule) dans la langue du peuple de sa cellule (§16).
 - **Sa région du climat** : la case d'un quadrillage de 300 km où il tombe. Les provinces d'Azgaar, qui suivent ses États, ne servent plus.
 - **Les volcans** : chaque volcan de la carte touche les emplacements à la distance d'aujourd'hui.
-- **Le départ de l'histoire** reste celui du §34.3, option A : les premiers peuples, États et fois sont ceux que la carte générée plaçait, **lus par cellule**. Un emplacement reçoit le peuple, l'État et la foi de sa cellule ; la capitale d'un État est notre emplacement le plus proche de celle que la carte lui donnait. Partir de rien est une autre décision.
+- **Le départ de l'histoire** reste celui du §34.3, option A : les premiers peuples, États et fois sont ceux que la carte générée plaçait, **lus par cellule**. Un emplacement reçoit le peuple, l'État et la foi de sa cellule ; la capitale d'un État est notre emplacement le plus proche de celle que la carte lui donnait. Cette lecture par cellule ne sert que le temps de V5-68 : le §36 (V5-81) la remplace.
 - **Les ressources** d'un emplacement : ce que la carte dit de sa cellule et de ses voisines, sinon le tirage du §17.1, comme aujourd'hui.
 
 Mesuré sur Anteau, avec ces constantes : **877 emplacements** (908 aujourd'hui), dont 215 ports (138 chez Azgaar) et 304 sur un fleuve (185) ; 618 des 681 villes d'Azgaar sont à moins de 45 km d'un des nôtres ; 2 280 liens possibles, 5 voisins en médiane, 4 emplacements sans voisin et 31 avec un seul ; une capacité de 840 à 15 500 par emplacement, médiane 5 500, 5,0 millions au total ; 73 % de l'accueil du monde tombe dans un terroir. Avec un écart de base de 55 km : 625 emplacements, médiane 6 700.
 
 **Ce que cela déplace.** Les pages des villes et la géométrie dessinée lisent ces emplacements ; le banc du §34.5 et celui du §35.8 se rejouent sur les dix cartes du générateur (V5-68 le fait) ; les cartes générées avant gardent leurs villes. Une carte importée n'est pas concernée.
+
+## 36. Partir de rien : les peuples naissent de la terre (V5-81, 1er janvier 2027)
+
+Choix de l'auteur du 1er janvier 2027, après le B du §35.2 : dans un monde généré, l'histoire ne part plus des peuples, des États et des fois que la carte générée avait placés. C'est l'option B du §34.3, que l'auteur avait laissée pour plus tard. **Elle change les histoires des mondes générés.** Décision : ADR 0233. Code : V5-81, après V5-68.
+
+Les chiffres « mesurés » viennent d'un prototype jetable sur Anteau (`carte-routes-et-accueil/prototype-berceaux.mjs`, fichiers du projet, hors dépôt). Les constantes sont des **choix maison**.
+
+### 36.1 Ce que la carte donne encore, et ce qu'on n'y lit plus
+
+| On lit toujours, dans la carte générée | On n'y lit plus rien |
+|---|---|
+| les cellules : hauteur, biome, température, pluie | les villes, leurs noms, leurs ports, leurs routes |
+| les mers, les lacs, les rivières, les volcans | les États, leurs capitales, leurs provinces, leurs guerres datées |
+| les gisements, quand la carte en a | les peuples et leurs terres |
+| les **bases de noms** (des listes de sonorités : de la langue, pas une société) | les religions, leurs centres, leurs dieux |
+| | les marchés, les armées, la population |
+
+### 36.2 Les berceaux
+
+- **Combien de peuples** : un pour soixante emplacements, de 4 à 16. Sur Anteau : 15 (la carte en dessinait 14).
+- **Où** : le premier berceau est l'emplacement le plus attrayant (§35.11). Chacun des suivants est l'emplacement qui rend le plus grand `attrait × distance au berceau le plus proche` (la distance comptée jusqu'à 1 500 km). Les peuples naissent donc sur de bonnes terres, loin les uns des autres. Aucun hasard.
+- **La terre d'un peuple** : une seule propagation par l'effort (§35.6) depuis tous les berceaux ; chaque cellule va au berceau qu'on rejoint au moindre effort. La mer se traverse, quatre fois plus cher que la ligne droite. Une chaîne de montagnes sépare donc deux peuples, un détroit à peine. Sur Anteau : de 40 à 108 emplacements par peuple.
+
+### 36.3 Ce qu'est un peuple au départ
+
+- **Sa langue de noms** : une base de noms tirée à graine fixe, sans remise tant qu'il en reste ; son nom en sort, comme aujourd'hui (§16).
+- **Sa parenté** : un peuple descend du berceau antérieur le plus proche, s'il est à moins de 1 500 km d'effort ; sinon il est une souche. Les familles de langues du §16 en viennent.
+- **Son espèce** : le choix de l'écran « Nouvelle partie » ne change pas (une espèce par peuple, proposée d'après sa langue ou tirée selon la présence voulue, §22.2). La liste montrée est celle de nos peuples.
+- **Ses mœurs** : les penchants du milieu (V4-272), lus sur les cinq emplacements les plus proches de son berceau.
+- **Sa foi** : une foi populaire par peuple, née à son berceau, nommée dans sa langue ; sa forme et ses dieux se tirent par la règle du §25.7, qui sert déjà quand la carte n'en dit rien. Les fois organisées, les cultes et les hérésies ne sont plus donnés : ils naissent des courants (§25).
+
+### 36.4 Avant la chronique : le peuplement
+
+L'histoire simulée dure de 300 à 2 000 ans : partir d'une seule ville par peuple laisserait un monde vide. Avant l'an zéro de la chronique, les peuples se sont donc étendus, sans événement écrit :
+
+- **Un emplacement est habité au départ** si l'effort depuis le berceau de son peuple ne dépasse pas 400 km. Sur Anteau, la moitié des emplacements sont à moins de 331 km : près de six sur dix sont habités au départ, neuf sur dix sont à moins de 600 km.
+- **Sa population de départ** : sa capacité (§35.4) × `0,2 + 0,6 × (1 − effort ÷ 400)`. Le berceau est plein aux quatre cinquièmes, la marche du peuplement au cinquième.
+- **Le reste du monde est vide** : la règle des fondations qui existe (§5.4) le peuple pendant la chronique, par des colons venus des villes voisines, avec leur date et leur cause.
+- Le berceau a pour date de fondation « avant la mémoire » : c'est le premier fait de la frise de son peuple, sans année.
+
+### 36.5 Les États, les fois, les routes
+
+- **Aucun État à l'an zéro.** Les premiers naissent par la règle qui fait déjà les États du passé : une ville libre de plus de 2 000 personnes, loin de toute capitale, devient une cité et prend ses voisines. La carte n'en nomme plus aucun : tous portent le nom que l'histoire leur donne.
+- **Aucune guerre datée**, aucune province : les régions du climat sont celles du §35.11.
+- **Les routes** : comme au §35.7, aucune à l'an zéro. Avec V5-18, un emplacement habité au départ a son sentier vers le voisin par lequel son peuple est venu.
+
+### 36.6 Le banc, le garde-fou, le poids
+
+- Deux invariants du §34.5 perdent leur sens, puisqu'ils comparaient à la carte : « la population sur celle de la carte » (remplacée par la première ligne du §35.8) et « la moitié au moins des États de la carte » (remplacée par : deux États au moins, un pour cinq villes vivantes au plus).
+- S'ajoutent, bornes **proposées** : à la fin, de 50 à 95 % des emplacements ont été habités un jour ; aucun peuple ne tient plus de la moitié des villes vivantes ; trois peuples au moins ont encore une ville.
+- **Le garde-fou** : graine suivante, trois essais, puis le monde est livré avec la société de la carte générée (l'ancien départ), et l'écran le dit.
+- **Le poids** : une propagation de plus à la création (20 ms sur Anteau) ; le monde abstrait perd ses États et ses religions de carte. Rien au pas annuel.
+- **Ce qui choisit** : un peuple qui porte son berceau (`cradleSiteId`) dans le monde abstrait. Sans ce champ, le départ est celui d'aujourd'hui, à l'octet près. Une carte importée par l'auteur ne le reçoit jamais.
+
+### 36.7 Ce qu'on n'a pas retenu
+
+Des peuples sans ville au départ qui se fixent peu à peu, des espèces choisies par le milieu, une préhistoire simulée année par année, une durée du peuplement réglable à l'écran. Rien de cela n'est nécessaire à un monde qui tient ; chacun peut devenir un ticket si le jeu le demande.

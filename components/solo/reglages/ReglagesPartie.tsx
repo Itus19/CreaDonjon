@@ -25,7 +25,7 @@ import type { CampaignTableSettings, CampaignTableSettingsPatch } from "@/src/co
 /** Ce que l'écran règle : tout ce qui se change aussi en cours de partie (V3.2-105). */
 export type ValeursReglagesPartie = Pick<
   CampaignTableSettings,
-  "recit" | "solo_show_outcome" | "solo_permadeath" | "solo_hunger_thirst" | "solo_lifestyle" | "solo_costly_components" | "solo_intrigue_density" | "solo_destiny" | "solo_road_danger" | "harmonisation"
+  "recit" | "solo_show_outcome" | "solo_permadeath" | "solo_hunger_thirst" | "solo_lifestyle" | "solo_costly_components" | "solo_intrigue_density" | "solo_destiny" | "solo_road_danger" | "harmonisation" | "aging"
 >;
 
 /**
@@ -44,12 +44,15 @@ export default function ReglagesPartie({
   valeurs,
   onChange,
   occupe = false,
+  sansClasses = false,
   lectureSeule,
   avant,
 }: {
   valeurs: ValeursReglagesPartie;
   onChange: (patch: CampaignTableSettingsPatch) => void;
   occupe?: boolean;
+  /** V5-28 : la partie joue des règles sans classes, les seules où l'âge use le corps. */
+  sansClasses?: boolean;
   /** Le volet : graine et monde de départ, lus sans se changer. */
   lectureSeule?: ReactNode;
   /** « Nouvelle partie » : la section Le monde, propre à l'écran de départ. */
@@ -112,6 +115,15 @@ export default function ReglagesPartie({
           titre={t("jeu.faim")}
           aide={t("jeu.faimAide")}
         />
+        {sansClasses && (
+          <Interrupteur
+            actif={valeurs.aging}
+            disabled={occupe}
+            onChange={() => onChange({ aging: !valeurs.aging })}
+            titre={t("jeu.vieillesse")}
+            aide={valeurs.aging ? t("jeu.vieillesseActive") : t("jeu.vieillesseCoupee")}
+          />
+        )}
         {/* V4-97 (esquisse A) — le train de vie du SRD, désactivé par défaut ; le prix d'un jour dans l'aide. */}
         <Choix
           libelle={t("jeu.trainDeVie")}

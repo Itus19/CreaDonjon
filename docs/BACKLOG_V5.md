@@ -17,7 +17,7 @@ Trois backlogs, dans cet ordre :
 | Ordre | Thème | Tickets | Quand |
 |---|---|---|---|
 | 1 | [Les règles sans classes](backlog-v5/04-les-regles-sans-classes/00-contexte.md) : les règles de l'auteur, des heures de pratique au lieu d'une classe, une magie composée, des créatures assemblées | V5-19 à 52, V5-65 | Tout de suite ; le socle (V5-20 à 22) d'abord |
-| 1, à côté | [La carte, du monde à la pièce](backlog-v5/03-la-carte-du-monde-a-la-piece/00-contexte.md) : Azgaar pour la terre seule, la contrée, la météo qui suit le relief, les retouches du MJ, les routes nées du commerce | V5-7 à 18, V5-63, V5-64 | Tout de suite ; ne touche pas le même code que les règles |
+| 1, à côté | [La carte, du monde à la pièce](backlog-v5/03-la-carte-du-monde-a-la-piece/00-contexte.md) : Azgaar pour la terre seule, la contrée, la météo qui suit le relief, les retouches du MJ, les routes nées du commerce | V5-7 à 18, V5-63, V5-64, V5-68, V5-78 | Tout de suite ; ne touche pas le même code que les règles |
 | 2 | [Les images du monde](backlog-v5/05-les-images-du-monde/00-contexte.md) : un générateur d'images léger sur le poste | V5-53 à 61 | Après le choix de l'auteur entre les propositions A, B et C ; V5-54 (mesure sur la Surface) peut partir avant |
 | 3 | [La base sur le poste](backlog-v5/01-la-base-sur-le-poste/00-contexte.md) et [le wiki hors ligne](backlog-v5/02-le-wiki-hors-ligne/00-contexte.md) : l'étape C, jouer et préparer sans connexion | V5-1 à 6, V5-66, 67, 69 à 76 | À côté du reste, depuis le choix de l'auteur du 1er janvier 2027 : une migration nouvelle s'applique sur la base du poste comme en ligne, le schéma peut donc continuer à bouger. Le wiki hors ligne (V5-6) reste en dernier |
 | Au fil des demandes | [La table et le wiki](backlog-v5/06-la-table-et-le-wiki/00-contexte.md) : ce que les joueuses lisent, ce que le MJ montre | V5-62 | Quand l'auteur le demande |
@@ -26,7 +26,7 @@ Les règles et la carte avancent en parallèle. Dans chaque thème, l'ordre des 
 
 Décisions du hors ligne : ADR 0140 (la sauvegarde la plus récente gagne), ADR 0141 (le wiki de la table hors ligne), ADR 0142 (l'app sur le poste) ; lignes directrices `specs/app-sur-le-poste.md`. De la carte : `docs/audit/2026-12-30-generation-de-carte.md`. Des règles sans classes : `specs/regles-sans-classes.md`, ADR 0221. Des images : `docs/audit/2026-12-30-generateur-d-images.md`. De la dépendance à Supabase et à Vercel : `docs/audit/2026-12-31-dependance-supabase-vercel.md`.
 
-Même format que les autres backlogs : ce fichier est l'index, chaque ticket a son fichier. Pour lire un ticket : `npm run ticket -- V5-20`. La colonne « Ancien numéro » dit d'où vient un ticket déménagé. Prochain numéro libre : **V5-79** (V5-77 est pris par le fil de la vieillesse, V5-78 par la réimportation de la carte).
+Même format que les autres backlogs : ce fichier est l'index, chaque ticket a son fichier. Pour lire un ticket : `npm run ticket -- V5-20`. La colonne « Ancien numéro » dit d'où vient un ticket déménagé. Prochain numéro libre : **V5-79**.
 
 ## Tickets
 
@@ -61,8 +61,10 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-17](backlog-v5/03-la-carte-du-monde-a-la-piece/17-une-terre-qui-dit-ce-qu-elle-nourrit.md) | ☐ | Opus | sans | Une terre qui dit ce qu'elle nourrit : la capacité d'accueil par cellule | — |
 | [V5-18](backlog-v5/03-la-carte-du-monde-a-la-piece/18-les-routes-naissent-du-commerce.md) | ☐ | Opus | sans | Les routes naissent du commerce, sur le relief | — |
 | [V5-68](backlog-v5/03-la-carte-du-monde-a-la-piece/68-nos-emplacements-de-villes.md) | ☐ | Opus | sans | Nos emplacements de villes : tirés de la terre, plus rien d'Azgaar dans la société | — |
+| [V5-81](backlog-v5/03-la-carte-du-monde-a-la-piece/81-partir-de-rien.md) | ☐ | Opus | sans | Partir de rien : les peuples naissent de la terre, sans États ni fois de la carte | — |
 | [V5-63](backlog-v5/03-la-carte-du-monde-a-la-piece/63-importer-un-donjon-dessine-ailleurs.md) | ☑ | Sonnet | sans | Importer un donjon dessiné ailleurs comme un lieu du wiki | — |
 | [V5-64](backlog-v5/03-la-carte-du-monde-a-la-piece/64-regler-l-histoire-sur-les-cartes-generees.md) | ☑ | Opus | sans | Régler les épidémies et la drogue sur les cartes que l'app génère | — |
+| [V5-78](backlog-v5/03-la-carte-du-monde-a-la-piece/78-reimporter-une-carte-sur-un-monde-existant.md) | ☐ | Opus | sans | Réimporter une carte corrigée sur un monde existant, sans perdre ni l'histoire, ni les pages, ni les retouches | — |
 | [V5-19](backlog-v5/04-les-regles-sans-classes/19-concevoir-les-regles-sans-classes.md) | ☑ | Fable | sans | Concevoir les règles sans classes : la spec, l'ADR et les tickets | V4-431 |
 | [V5-20](backlog-v5/04-les-regles-sans-classes/20-le-journal-de-pratique.md) | ☑ | Opus | sans | Le journal de pratique : des heures gardées, des niveaux recalculés | V4-432 |
 | [V5-21](backlog-v5/04-les-regles-sans-classes/21-la-fiche-sans-classe.md) | ☑ | Opus | sans | La fiche sans classe : compétences, familles, fond, jets | V4-433 |
@@ -78,7 +80,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-31](backlog-v5/04-les-regles-sans-classes/31-composer-un-sort.md) | ☑ | Opus | sans | Composer un sort : intention, élément, réglages | V4-443 |
 | [V5-32](backlog-v5/04-les-regles-sans-classes/32-decouvrir-nommer-affiner.md) | ☑ | Opus | sans | Les recettes : découvrir, nommer, affiner, enseigner | V4-444 |
 | [V5-33](backlog-v5/04-les-regles-sans-classes/33-l-atelier-de-sorts-et-le-grimoire.md) | ☑ | Fable, puis Sonnet | sans | L'atelier de sorts et le grimoire, à l'écran | V4-445 |
-| [V5-34](backlog-v5/04-les-regles-sans-classes/34-la-foi-la-ferveur-et-la-faveur.md) | ☐ | Opus | sans | La foi : Ferveur, Faveur, prières, faute et pénitence | V4-446 |
+| [V5-34](backlog-v5/04-les-regles-sans-classes/34-la-foi-la-ferveur-et-la-faveur.md) | ☐ | Opus | sans | La foi : Ferveur, Faveur gagnée par les actes, prières, faute | V4-446 |
 | [V5-35](backlog-v5/04-les-regles-sans-classes/35-le-pacte-avec-une-puissance.md) | ☐ | Opus | sans | Le pacte avec une puissance, et sa dette | V4-447 |
 | [V5-36](backlog-v5/04-les-regles-sans-classes/36-lieux-de-magie-et-rituels.md) | ☑ | Opus | sans | Les lieux de magie et le rituel à plusieurs | V4-448 |
 | [V5-37](backlog-v5/04-les-regles-sans-classes/37-les-reglages-de-la-magie-et-de-la-naissance.md) | ☑ | Opus | sans | Les réglages des règles sans classes, au registre du début de partie | V4-449 |
@@ -98,6 +100,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-51](backlog-v5/04-les-regles-sans-classes/51-prerequis-en-competences-et-harmonisation.md) | ☑ | Opus | sans | Les prérequis d'un objet passent aux compétences | V4-413 |
 | [V5-52](backlog-v5/04-les-regles-sans-classes/52-creer-un-personnage-sans-classe.md) | ☑ | Opus | sans | Créer un personnage quand les règles n'ont pas de classe | V4-424 |
 | [V5-65](backlog-v5/04-les-regles-sans-classes/65-dans-la-rue-la-ville-repond.md) | ☑ | Opus | sans | Dans la rue, la ville répond aussi : scribe, logis, travail et prêt | — |
+| [V5-80](backlog-v5/04-les-regles-sans-classes/80-une-foi-jugee-a-ses-rites.md) | ☐ | Opus | sans | Une foi jugée à ses rites : méfiance, persécution, réputation des fidèles | — |
 | [V5-53](backlog-v5/05-les-images-du-monde/53-etudier-un-generateur-d-images-leger.md) | ☑ | Fable | sans | Étudier un générateur d'images léger : ce que ça demande, ce que ça rend, trois propositions | V4-365 |
 | [V5-54](backlog-v5/05-les-images-du-monde/54-mesurer-les-images-sur-la-surface.md) | ☐ | Sonnet | **avec** | Mesurer sur la Surface : combien de temps pour une image, et avec quelle mémoire | V4-366 |
 | [V5-55](backlog-v5/05-les-images-du-monde/55-concevoir-le-fournisseur-d-images.md) | ☐ | Fable | sans | Concevoir les images du monde : le moteur d'exécution, la charte d'image, où vivent les fichiers | V4-367 |

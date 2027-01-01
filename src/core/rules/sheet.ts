@@ -1341,7 +1341,12 @@ export function characterSheet(
   for (const a of ABILITIES) abilityRefs[`ability.${a}`] = abilities[a].mod;
   const casterAbility = build.classes.map((cl) => ruleset.classes[cl.key]).find((k) => k?.spellcasting)?.spellcasting?.ability;
   if (casterAbility) abilityRefs.spell_save_dc = spellNumbers(abilities[casterAbility].mod, proficiencyBonus).saveDc;
-  allModifiers.push(...materialize(bruts.filter((b) => !pourCaracteristiques(b) && !pourVitessesSpeciales(b)), abilityRefs));
+  // V5-31 : le niveau de chaque intention, que lit l'armure magique.
+  for (const c of pratique ? ruleset.competences! : []) if (c.magic?.kind === "intention") abilityRefs[`intention.${c.magic.verb}`] = pratique!.lire(c.key).level;
+  // Sans classes, Réflexes compte déjà parmi les défenses : une base sans armure (« 13 + Dex ») ne l'ajoute pas une seconde fois.
+  const pourBaseSansArmure = (b: Brut) => pratique !== null && b.m.target.startsWith("ac.unarmored");
+  const ordinaires = bruts.filter((b) => !pourCaracteristiques(b) && !pourVitessesSpeciales(b));
+  allModifiers.push(...materialize(ordinaires.filter((b) => !pourBaseSansArmure(b)), abilityRefs), ...materialize(ordinaires.filter(pourBaseSansArmure), { ...abilityRefs, "ability.dex": 0 }));
   const situationalModifiers = materialize(brutsEnSituation, abilityRefs);
 
   // Encombrement (couche 6) : depend du score de Force resolu ci-dessus,
@@ -1398,6 +1403,7 @@ export function characterSheet(
       { ...pratique.fond("reflexes"), level: abilities.dex.mod },
       ...(avecBouclier ? [pratique.role("shield")] : []),
       ...armesPratiquees,
+      ...(porteArmure ? [] : allModifiers.filter((m) => m.target === "ac.unarmored_defense").map((m) => ({ key: null, name: m.label, level: m.value ?? 0, borrowed: false }))),
     ];
     const meilleure = parades.reduce((a, b) => (b.level > a.level ? b : a));
     if (meilleure.level > 1) allModifiers.push({ target: "ac", op: "add", value: Math.floor(meilleure.level / 2), source: "practice", label: `${meilleure.name} (moitié)`, layer: 7 });

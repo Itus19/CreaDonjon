@@ -5,7 +5,7 @@ import { comparer, sqlDesMigrations, SQL_DU_REGISTRE } from "../noyau/migrations
 import type { Postgres } from "./postgres";
 
 /**
- * V5-70 (ADR 0233) — mettre la base de la machine au niveau de cette version
+ * V5-70 (ADR 0237) — mettre la base de la machine au niveau de cette version
  * de l'app, avant que quoi que ce soit ne la lise.
  *
  * La copie se fait base arrêtée, fichier par fichier : c'est la seule forme

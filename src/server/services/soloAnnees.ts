@@ -18,7 +18,7 @@ import {
 } from "@/src/core/rules/annees";
 import { anneeDuJourDeJeu, sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
 import { donsPortes } from "@/src/core/rules/dons";
-import { regler } from "@/src/core/rules/vieillir";
+import { regler, vieDansLaPartie } from "@/src/core/rules/vieillir";
 import { archidruide } from "@/src/core/rules/druide";
 import { regnesDeLaFrise, successionsApres } from "@/src/core/worldgen/history/apres";
 import { viesDesEspeces } from "./longevites";
@@ -44,7 +44,7 @@ import { ecrireSurLaPage } from "@/src/server/services/pageDuDefunt";
 import { poserLesTraitsDeFamille } from "@/src/server/services/traitsDeFamille";
 import { vivreLeursAnnees } from "@/src/server/services/viesDesPnj";
 import { applyRuntimeStateChange } from "@/src/server/services/runtimeState";
-import { readGameSeed } from "@/src/server/services/tableSettings";
+import { readReglagesDesAnnees } from "@/src/server/services/tableSettings";
 import { getCalendar } from "@/src/server/services/worlds";
 import { faireVivreLesAnnees, type AnneesDuMonde } from "@/src/server/services/mondeApresLePresent";
 
@@ -81,9 +81,9 @@ export async function laisserPasserLesAnnees(
   supabase: TypedClient,
   p: { campaignId: string; worldId: string; userId: string; defuntId: string; mois: DureeDAbsence; scene: SceneState; epargnes: readonly string[] }
 ): Promise<SceneState> {
-  const [calendrier, graine, gens, pjs, familles] = await Promise.all([
+  const [calendrier, { graine, vieillesse }, gens, pjs, familles] = await Promise.all([
     getCalendar(supabase, p.worldId),
-    readGameSeed(supabase, p.campaignId),
+    readReglagesDesAnnees(supabase, p.campaignId),
     listEntitiesByKinds(supabase, p.worldId, ["character", "npc"]),
     listPcEntityIdsForWorld(supabase, p.worldId),
     listFamilyRelationsForWorld(supabase, p.worldId),
@@ -113,7 +113,7 @@ export async function laisserPasserLesAnnees(
   };
   const [vies, rulesetId] = await Promise.all([viesDesEspeces(supabase, p.worldId, candidats.flatMap((id) => cleDe(id) ?? [])), rulesetDeLaCampagne(supabase, p.campaignId)]);
   const jeu = rulesetId ? await jeuDeNaissance(supabase, rulesetId) : null;
-  // V5-28 : sans classes, qui a des heures vieillit comme le personnage, par ses jets ; les autres gardent le risque de leur âge.
+  // V5-28 : sans classes, qui a des heures vieillit comme le personnage, par ses jets ; les autres gardent le risque de leur âge. Sans vieillesse, plus personne n'en meurt.
   const vecus = jeu
     ? etats.flatMap((e) => {
         const etat = zRuntimeState.safeParse(e.state).data;
@@ -125,14 +125,14 @@ export async function laisserPasserLesAnnees(
         const dons = donsPortes(jeu.dons, [...(jeu.donsDesEspeces[espece] ?? []).map((key) => ({ key })), ...portes]);
         const jour = p.scene.time.day;
         const avant = { ...etat.practice, aged: etat.practice.aged ?? { age: Math.floor(age), day: jour } };
-        const r = regler(avant, { id: e.entity_id, graine, vie: (vies.get(espece) ?? 1) * VIE_DE_REFERENCE, dons, catalogue: jeu.competences }, { ageConnu: age, jour: jour + jours, joursParAn: yearLength(calendrier) || 365 });
+        const r = regler(avant, { id: e.entity_id, graine, vie: vieDansLaPartie((vies.get(espece) ?? 1) * VIE_DE_REFERENCE, vieillesse), dons, catalogue: jeu.competences }, { ageConnu: age, jour: jour + jours, joursParAn: yearLength(calendrier) || 365 });
         return [{ id: e.entity_id, age: avant.aged.age, r }];
       })
     : [];
   const vieillis = new Map(vecus.map((v) => [v.id, v]));
   // V5-47 : un PNJ à la fiche allégée garde ses heures dans cette fiche ; il travaille et vieillit pendant l'absence.
   const auMetier = jeu
-    ? await vivreLeursAnnees(supabase, { worldId: p.worldId, callerId: p.userId, graine, depuis: p.scene.time.day, jour: p.scene.time.day + jours, petrifies, fiches: await listBlocksByTypeForEntities(supabase, candidats.filter((id) => !ficheDe.has(id) && !dejaMorts.has(id)), "statblock") })
+    ? await vivreLeursAnnees(supabase, { worldId: p.worldId, callerId: p.userId, graine, vieillesse, depuis: p.scene.time.day, jour: p.scene.time.day + jours, petrifies, fiches: await listBlocksByTypeForEntities(supabase, candidats.filter((id) => !ficheDe.has(id) && !dejaMorts.has(id)), "statblock") })
     : new Map<string, { age: number; mort: number | null }>();
   const personnes: PersonneDuMonde[] = candidats
     .filter((id) => !dejaMorts.has(id) && !lifeDatesFromCharacter(ficheDe.get(id)?.data).death)
@@ -141,7 +141,7 @@ export async function laisserPasserLesAnnees(
       // V4-167 : l'Archidruide (druide de niveau 20) ne vieillit que d'un an par décennie.
       const classes = (data as { classes?: unknown } | null)?.classes;
       const lent = Array.isArray(classes) && archidruide(classes.filter(estUneClasse));
-      return { id, age: data ? ageFromCharacter(data, aujourdhui) : (auMetier.get(id)?.age ?? null), vie: vies.get(cleDe(id) ?? "") ?? 1, ...(petrifies.has(id) ? { petrifie: true } : {}), ...(lent ? { vieillitLentement: true } : {}), ...(vieillis.has(id) || auMetier.has(id) ? { sansMortDeLAge: true } : {}) };
+      return { id, age: data ? ageFromCharacter(data, aujourdhui) : (auMetier.get(id)?.age ?? null), vie: vies.get(cleDe(id) ?? "") ?? 1, ...(petrifies.has(id) ? { petrifie: true } : {}), ...(lent ? { vieillitLentement: true } : {}), ...((jeu && !vieillesse) || vieillis.has(id) || auMetier.has(id) ? { sansMortDeLAge: true } : {}) };
     });
 
   // 1. Les morts.
