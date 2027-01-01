@@ -54,6 +54,15 @@ describe("Le tour de combat raconté", () => {
     expect(loin.size).toBeGreaterThanOrEqual(6);
   });
 
+  it("un coup contre une défense inconnue a autant de tournures qu'un autre, sans dire de peu ni de loin", () => {
+    const sansDd = (total: number, issue: "reussite" | "echec"): FaitNarrable[] => faits({ sorte: "coup", acteur: AUBE, cible: LOUP, moyen: { cle: "slashing", nom: "Hache" }, issue, texte: "…", mesures: { total } });
+    for (const issue of ["reussite", "echec"] as const) {
+      const lus = Array.from({ length: 200 }, (_, i) => dire(sansDd(12, issue), { tour: `t${i}` })!.tournures[0]!);
+      expect(new Set(lus).size, issue).toBeGreaterThan(20);
+      expect(lus.filter((t) => /-(?:juste|peu|loin)/.test(t))).toEqual([]);
+    }
+  });
+
   it("dit la gravité d'après la part des points de vie", () => {
     const leger = tous(faits(coup(BRAN, AUBE, 17, 15, { mesures: { total: 17, dd: 15, degats: 1, part_pv: 0.03 } })));
     const terrible = tous(faits(coup(BRAN, AUBE, 17, 15, { mesures: { total: 17, dd: 15, degats: 25, part_pv: 0.8 } })));
