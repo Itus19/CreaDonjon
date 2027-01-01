@@ -215,7 +215,7 @@ Demandes de l'auteur : un réglage de début de partie pour le format des images
 
 Le réglage se choisit au début de la partie, avec la planche d'exemple à côté, et vaut pour toutes les personnes de la partie. Le changer en jeu ne refait pas les images déjà faites.
 
-**Les animaux.** « standing alone, single figure » à la place de « wide shot, boots on the ground » les fait presque disparaître (2 images sur 40 au lieu d'une sur trois). Le mot « tail », même en « devil tail », en ramène un : la queue du tieffelin ne s'écrit pas.
+**Les animaux.** « standing alone, single figure » à la place de « wide shot, boots on the ground » les rend plus rares sans les chasser (environ une image sur huit au lieu d'une sur trois, surtout chez le goliath). Le mot « tail », même en « devil tail », en ramène un : la queue du tieffelin ne s'écrit pas.
 
 **Ce que montrent les livres.** Le SRD 5.2 décrit le goliath (2,10 à 2,40 m, des traits qui rappellent la lignée de géants : pierre, givre, feu…) et le tieffelin par héritage (abyssal : cornes, fourrure, défenses ; chthonien : air cadavérique ou beauté irréelle ; infernal : cornes, épines, queue, yeux dorés). Les illustrations de 2024 donnent au tieffelin une peau de couleur franche (rouge, bleue, violette) et des yeux unis, au goliath une peau grise ou bleutée marquée de motifs sombres, à l'aasimar un corps humain avec un signe discret (halo, yeux lumineux, taches dorées) et des ailes seulement quand son pouvoir se révèle.
 
