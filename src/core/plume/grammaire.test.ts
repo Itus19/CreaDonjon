@@ -23,6 +23,8 @@ describe("la grammaire de tournures", () => {
   it("une case qui ouvre une phrase au milieu de la tournure prend sa majuscule (V4-308)", () => {
     const g = grammaireDe([{ lot: "x", symbole: "x", textes: ["Raté. {nom} attend ; {nom} regarde."] }]);
     expect(developper(g, { symbole: "x", vraies: new Set(), cases: { nom: "le loup" }, rng: new SeededRng(1) })?.texte).toBe("Raté. Le loup attend ; le loup regarde.");
+    const parole = grammaireDe([{ lot: "y", symbole: "y", textes: ["« Attends. » {nom} recule. « Oui », dit {nom}."] }]);
+    expect(developper(parole, { symbole: "y", vraies: new Set(), cases: { nom: "le garde" }, rng: new SeededRng(1) })?.texte).toBe("« Attends. » Le garde recule. « Oui », dit le garde.");
   });
 
   it("redonne le même texte à graine égale", () => {
