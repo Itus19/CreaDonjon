@@ -20,8 +20,8 @@ Jouer hors ligne et ne plus consommer la base en ligne en solo demande une base 
 | [V5-3](03-commerce-et-train-de-vie-sur-une-base-neuve.md) | ☑ | Opus | sans | Le commerce et le train de vie s'écrivent aussi sur une base neuve |
 | [V5-4](04-le-lanceur-local-complet.md) | — | Sonnet | sans | Un double-clic lance le jeu en local (**remplacé** par V5-66 à V5-72) |
 | [V5-5](05-la-sauvegarde-la-plus-recente-gagne.md) | ☐ | Opus | sans | Au lancement et à la fermeture, la sauvegarde la plus récente gagne |
-| [V5-66](66-les-pieces-de-la-base-dans-l-installateur.md) | ☐ | Opus | sans | Les pièces de la base dans l'installateur |
-| [V5-67](67-l-app-installee-demarre-et-arrete-sa-base.md) | ☐ | Opus | sans | L'app installée démarre, surveille et arrête sa base |
+| [V5-66](66-les-pieces-de-la-base-dans-l-installateur.md) | ☑ | Opus | sans | Les pièces de la base dans l'installateur |
+| [V5-67](67-l-app-installee-demarre-et-arrete-sa-base.md) | ☑ | Opus | sans | L'app installée démarre, surveille et arrête sa base |
 | [V5-68](68-l-identite-du-poste-hors-ligne.md) | ☐ | Opus | sans | L'identité du poste hors ligne, et la signature du moteur faite sur place |
 | [V5-69](69-les-fichiers-sur-le-disque.md) | ☐ | Opus | sans | Les images et les cartes se rangent sur le disque |
 | [V5-70](70-les-migrations-de-la-base-du-poste.md) | ☐ | Opus | sans | Les migrations s'appliquent à la base du poste à chaque mise à jour |

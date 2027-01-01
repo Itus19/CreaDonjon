@@ -1,4 +1,4 @@
-# ☐ V5-66 — Les pièces de la base dans l'installateur · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V5-66 — Les pièces de la base dans l'installateur · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [01-la-base-sur-le-poste](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
@@ -14,10 +14,15 @@ Thème : [01-la-base-sur-le-poste](00-contexte.md) · Index : [BACKLOG_V5.md](..
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Une base s'ouvre avec les pièces installées et les quatre extensions s'y créent.
-- [ ] L'installateur reste sous les 250 Mo de la spec §6.
-- [ ] Une empreinte fausse arrête la construction.
+- [x] Une base s'ouvre avec les pièces installées et les quatre extensions s'y créent.
+- [x] L'installateur reste sous les 250 Mo de la spec §6.
+- [x] Une empreinte fausse arrête la construction.
 
 **Dépend de.** V5-1, V4-5.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (1er janvier 2027, PR 923, ADR 0232).
+
+- `poste/pieces.json` (versions, adresses, empreintes), `poste/scripts/pieces.mjs` (`npm run pieces`, sous Windows), gardé en cache par l'action « Installateur ». Une empreinte différente arrête tout avant la première extraction.
+- **Postgres vient de la construction d'EnterpriseDB**, et non du paquet `embedded-postgres` de V5-1 : elle apporte `psql` et de quoi compiler `vector` contre la même version.
+- **Les bibliothèques C de Microsoft sont jointes** : un Windows neuf ne les a pas, et la machine de GitHub l'aurait caché.
+- **Mesuré sous Windows** : 130 Mo de pièces, installateur de 173 Mo (140 avant, cible 250), installation silencieuse en 72 s (67 avant). Les pièces se construisent en 40 s.
