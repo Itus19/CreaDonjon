@@ -39,4 +39,5 @@ L'installateur (V5-66, ADR 0232) emporte des programmes libres, non modifiés : 
 
 - Aucune autre attribution à Wizards of the Coast que celle prescrite ci-dessus.
 - « Dungeons & Dragons » et « D&D » ne sont pas utilisés comme nom de produit ni pour suggérer un aval ou une affiliation.
+- `data/srd/traductions-fr.json` porte les traductions françaises des fiches officielles : le texte des SRD français ci-dessus, et quelques textes d'ambiance écrits pour ce projet (marqués `invented_lore`, hors SRD).
 - Le contenu importé est strictement celui du SRD (voir `scripts/ingest-srd.ts`) : aucun élément propre à un univers de campagne officiel (créatures et décors sous marque) n'est inclus.

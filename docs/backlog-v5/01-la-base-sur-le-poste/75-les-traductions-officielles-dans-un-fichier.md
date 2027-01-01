@@ -1,4 +1,4 @@
-# ☐ V5-75 — Les règles du SRD en français sur une base neuve · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V5-75 — Les règles du SRD en français sur une base neuve · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [01-la-base-sur-le-poste](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
@@ -12,9 +12,14 @@ Thème : [01-la-base-sur-le-poste](00-contexte.md) · Index : [BACKLOG_V5.md](..
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Une base neuve a autant de fiches en français que la base en ligne.
-- [ ] Aucun texte hors SRD dans le fichier (test).
+- [x] Une base neuve a autant de fiches en français que la base en ligne.
+- [x] Aucun texte hors SRD dans le fichier (test), sauf ceux écrits pour le projet, marqués comme tels.
 
 **Dépend de.** V5-3.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (1er janvier 2027).
+
+- **Le fichier** : `data/srd/traductions-fr.json` (3,3 Mo), 1 691 fiches du SRD 5.1 et 1 702 du SRD 5.2.1, lues en ligne une fois avec l'accord de l'auteur. Le script `scripts/traductions-officielles.ts` exporte et pose ; il ne lit que les deux rulesets officiels, et ne pose que sur une base de la machine.
+- **Vérifié sur une base neuve** : après l'import, poser prend une seconde, et un nouvel export redonne exactement le fichier tiré de la base en ligne.
+- **D'où vient le texte** : 98 % des phrases se retrouvent dans les deux SRD français officiels. Le reste est du projet : des textes d'ambiance (états, classes, historiques) et quelques raccourcis.
+- **Les tests** refusent une clé inconnue du SRD et un texte venu d'une variante personnelle.

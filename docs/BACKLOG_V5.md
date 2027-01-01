@@ -45,7 +45,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-72](backlog-v5/01-la-base-sur-le-poste/72-la-table-en-ligne-le-solo-sur-la-machine.md) | ☐ | Opus | sans | La table en ligne, le solo sur la machine : deux bases dans une app | — |
 | [V5-73](backlog-v5/01-la-base-sur-le-poste/73-copier-ses-regles-personnelles.md) | ☐ | Opus | sans | Copier ses règles personnelles depuis la table | — |
 | [V5-74](backlog-v5/01-la-base-sur-le-poste/74-descendre-ses-parties-sur-la-machine.md) | ☐ | Sonnet | sans | Descendre ses parties solo sur la machine | — |
-| [V5-75](backlog-v5/01-la-base-sur-le-poste/75-les-traductions-officielles-dans-un-fichier.md) | ☐ | Opus | sans | Les règles du SRD en français sur une base neuve | — |
+| [V5-75](backlog-v5/01-la-base-sur-le-poste/75-les-traductions-officielles-dans-un-fichier.md) | ☑ | Opus | sans | Les règles du SRD en français sur une base neuve | — |
 | [V5-76](backlog-v5/01-la-base-sur-le-poste/76-l-identite-du-poste-hors-ligne.md) | ☑ | Opus | sans | L'identité du poste hors ligne, et la signature du moteur faite sur place | — |
 | [V5-6](backlog-v5/02-le-wiki-hors-ligne/06-concevoir-le-wiki-de-la-table-hors-ligne.md) | ☐ | Fable | sans | Concevoir le wiki de la table hors ligne : spécification et tickets | V4-14 |
 | [V5-7](backlog-v5/03-la-carte-du-monde-a-la-piece/07-auditer-la-generation-de-carte.md) | ☑ | Fable | sans | Auditer la génération de carte : Azgaar, les projets ouverts, le zoom du monde à la pièce, le relief et la météo, les routes, les retouches du MJ | — |
