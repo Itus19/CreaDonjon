@@ -59,6 +59,10 @@ describe("l'atelier de sorts (V5-33)", () => {
     expect(phrase("lui faire oublier mon nom")).toMatchObject({ pouvoir: "forget" });
     expect(phrase("appeler un brouillard épais")).toMatchObject({ pouvoir: "weather", ciel: "fog" });
     expect(phrase("le paralyser")).toMatchObject({ pouvoir: "hinder", etat: "paralyzed" });
+    expect(phrase("le figer hors du temps")).toMatchObject({ pouvoir: "freeze", duree: "minute" });
+    expect(phrase("remonter le temps d'un round")).toMatchObject({ pouvoir: "rewind" });
+    expect(phrase("le faire vieillir")).toMatchObject({ pouvoir: "age", annees: 10 });
+    expect(phrase("transmuter ces planches en fer")).toMatchObject({ pouvoir: "transmute", matiere: { de: "planches", vers: "fer" } });
     expect(phrase("je commande une bière")).toBeNull();
   });
 

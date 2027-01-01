@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
+import { horsDuTemps } from "@/src/core/rules/horsDuTemps";
 import { pousserSurLePlan, tropGrandPourEtreDeplace, zoneApresDeplacementForce, zoneDeLaPoussee, type SensDuDeplacement, type ZoneDeCombat } from "@/src/core/rules/deplacementForce";
 import { tailleDe, type Taille } from "@/src/core/rules/tailles";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
@@ -83,6 +84,7 @@ export async function pousserUnPresent(
     const fiche = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
     if (tropGrandPourEtreDeplace(tailleDe(fiche?.success ? fiche.data.size : null), p.maxSize)) return { fait: `${p.cibleNom} : trop grande taille pour bouger.` };
   }
+  if (cible && Array.isArray(cible.conditions) && horsDuTemps(cible.conditions.filter((c): c is string => typeof c === "string"))) return { fait: `${p.cibleNom} est hors du temps : rien ne l'ébranle.` };
   const recit = (m: number) => (p.fuite ? `${p.cibleNom} s'éloigne de ${metresFr(m)} ${p.fuite}.` : p.sens === "eloigner" ? `${p.cibleNom} recule de ${metresFr(m)} sous le choc, sans attaque d'opportunité.` : `${p.sourceNom} attire ${p.cibleNom} de ${metresFr(m)}, sans attaque d'opportunité.`);
   const source = lignes.find((l) => l.entity_id === p.sourceEntityId);
   // Déjà à 0 PV : rien à repousser, rien à dire.

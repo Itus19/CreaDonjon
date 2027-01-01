@@ -140,6 +140,10 @@
 | G2 | Illusion à percer | une image ou un son posé dans la scène, un test d'Investigation contre le DD (effet `create_illusion`, `illusion.ts` ; Terrain hallucinatoire et bloc « Magie du lieu » de la table, V4-196) | existe | — | 3 | Image silencieuse, Tarot fantasmagorique, Mimique | — |
 | G3 | Voyage lointain | déplacer le groupe vers un lieu connu ou un autre plan (effet `travel_far`, table de familiarité, `voyageLointain.ts` ; V4-196 : plans = pages de lieu marquées, cercles connus, temps en ville, objet lié, Cercle de téléportation, Voie végétale) | existe | — | 1 | Téléportation | — |
 | G4 | Table tirée | « le MJ décide » devenu une table ou un choix contraint en données ; effet `roll_table` (un dé, des plages, des effets par entrée) et table de conduite (`tableTiree.ts`) | existe | — | 8 | Confusion, Sac à malices | — |
+| G5 | Vieillir | des années prises d'un coup (effet `age`) ; règle de tous pour qui a une vie, âge de l'espèce sinon ; en solo | existe | — | — | sorts composés | [V5-41](backlog-v5/04-les-regles-sans-classes/41-les-poignees-du-temps-et-de-la-matiere.md) |
+| G6 | Retour d'un round | le combat revient au tour précédent (effet `rewind_round`, `retourDUnRound.ts`), d'après le journal ; en solo | existe | — | — | sorts composés | [V5-41](backlog-v5/04-les-regles-sans-classes/41-les-poignees-du-temps-et-de-la-matiere.md) |
+| G7 | Transmuter | des lots du sac deviennent d'autres lots (effet `transmute`, `transmuter.ts`), un cinquième perdu ; en solo | existe | — | — | sorts composés | [V5-41](backlog-v5/04-les-regles-sans-classes/41-les-poignees-du-temps-et-de-la-matiere.md) |
+| G8 | Catastrophe | un sort de dégâts de 150 m de rayon et plus sur une ville : morts, lieux, fait daté (`catastrophe.ts`) ; en solo | existe | — | — | sorts composés | [V5-41](backlog-v5/04-les-regles-sans-classes/41-les-poignees-du-temps-et-de-la-matiere.md) |
 
 Hors du compte (contenu composé des règles sans classes, V5-40) : **effacer un souvenir** (effet `forget`, `scene.oublis`) et **commander au ciel** (effet `call_weather`, `cielAppele.ts`), joués en solo.
 

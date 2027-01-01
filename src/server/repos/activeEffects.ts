@@ -159,6 +159,18 @@ export async function deleteFeatureEffectsCreatedSince(supabase: TypedClient, pa
   return (data ?? []).length;
 }
 
+/** V5-41 — les effets posés depuis un moment sur cette fiche et sur les lignes de combat de la campagne : ce qu'un round repris retire. */
+export async function listEffectsCreatedSince(supabase: TypedClient, params: { entityId: string; campaignId: string; since: string }): Promise<ActiveEffectRow[]> {
+  const { data, error } = await supabase
+    .from("entity_active_effects")
+    .select(ACTIVE_EFFECT_COLUMNS)
+    .eq("campaign_id", params.campaignId)
+    .or(`entity_id.eq.${params.entityId},combat_participant_id.not.is.null`)
+    .gte("created_at", params.since);
+  if (error) throw new Error(error.message);
+  return data;
+}
+
 /** V3.2-119 — les effets posés sur des lignes de combat de la campagne depuis le début d'un tour se retirent avec lui. Rend le nombre retiré. */
 export async function deleteParticipantFeatureEffectsCreatedSince(supabase: TypedClient, params: { campaignId: string; since: string }): Promise<number> {
   const { data, error } = await supabase

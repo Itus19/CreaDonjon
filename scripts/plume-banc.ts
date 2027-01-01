@@ -47,6 +47,13 @@ function banc(combien: number) {
   console.log("Les cibles (specs/plume-du-moteur.md §12)");
   console.table(jugerLesCibles(situations, l, msParTour).map((v) => ({ mesure: v.mesure, cible: v.cible, mesurée: v.mesuree, tenue: v.tenue ? "oui" : "non" })));
 
+  // V4-314 : un seul ton ou une seule partie ne dit pas si la cible tient.
+  console.log("Relu au mot près, aux trois tons et sur deux parties");
+  console.table(REGISTRES_DU_RECIT.flatMap((ton) => [7, 42].map((g) => {
+    const lue = ton === "apre" && g === 7 ? l : lireLaPartie(jouerLEssai(g, HEURES * TOURS_PAR_HEURE, ton), TOURNURES);
+    return { ton, graine: g, "au mot près": pourCent(lue.textesRelus), "à moins de 20 tours": lue.reditesProches };
+  })));
+
   const combats = lireLaPartie(jouerLesCombats(7, COMBATS, "apre"), TOURNURES_DU_COMBAT);
   const auCombat = compterLesMoules(TOURNURES_DU_COMBAT);
   const maigres = lesPlusPauvres(auCombat, combats.lectures);

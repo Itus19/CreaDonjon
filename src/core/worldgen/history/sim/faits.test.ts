@@ -59,6 +59,21 @@ describe("appliquer les faits à l'histoire (§13.8)", () => {
     expect(state.states[e]!.stabilite).toBeCloseTo(present.states[e]!.stabilite - (0.2 * present.population.pop[i]!) / total, 9);
   });
 
+  it("V5-41 : une catastrophe tue sa part de la ville une seule fois, avec ou sans rattrapage, et ruine à moitié", () => {
+    const f = fait("catastrophe", 0.7, { titre: "Le feu s'abat sur Hornver : 700 morts" });
+    const pop = (x: WorldSimState) => x.population.pop[i]!;
+    const [sans, avec] = [avancerDUnAn(present, MONDE_ESSAI, AN), avancerDUnAn(present, MONDE_ESSAI, AN, [f])];
+    expect(pop(avec.state) / pop(sans.state)).toBeGreaterThan(0.25);
+    expect(pop(avec.state) / pop(sans.state)).toBeLessThan(0.45);
+    expect(appliquer([f]).state.economie.richesse[i]).toBeCloseTo(present.economie.richesse[i]! * 0.65, 9);
+    expect(avec.events.some((e) => e.kind === "played_fact" && e.fact === "catastrophe")).toBe(true);
+    // La ville rattrapée à l'été l'a déjà vécue ; le pas annuel ne la tue pas une seconde fois.
+    const r = rattraper({ instantane: versInstantane(present), world: MONDE_ESSAI, siteId: VILLE, jusqua: { annee: AN, saison: 2 }, graineDePartie: 0, faits: [f] });
+    const milieu = depuisInstantane(r.instantane);
+    expect(pop(milieu)).toBeLessThan(pop(present) * 0.35);
+    expect(pop(avancerDUnAn(milieu, MONDE_ESSAI, AN, [f]).state)).toBeGreaterThan(pop(milieu) * 0.8);
+  });
+
   it("l'argent change la richesse d'un cinquième au plus, et rien sous 1 % de l'année", () => {
     const an = present.population.pop[i]! * 50;
     const richesse = (po: number) => appliquer([fait("richesse_deplacee", po)]).state.economie.richesse[i]! / present.economie.richesse[i]!;

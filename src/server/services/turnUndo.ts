@@ -21,18 +21,40 @@ import { deleteNpcKnowledgeByFacets, deleteNpcKnowledgeBySourceEvents } from "@/
 import { facetteDeRumeur } from "@/src/core/reputation/rumeur";
 import { deleteAgendaByProposal } from "@/src/server/repos/lifeAgenda";
 import { restorePcConcealments } from "@/src/server/services/pcConcealment";
-import { deleteFeatureEffectsCreatedSince, deleteParticipantFeatureEffectsCreatedSince } from "@/src/server/repos/activeEffects";
+import { deleteFeatureEffectsCreatedSince, deleteParticipantFeatureEffectsCreatedSince, insertFeatureEffect } from "@/src/server/repos/activeEffects";
 import { deleteRuntimeState, putRuntimeState } from "@/src/server/repos/runtimeState";
 import { putSceneState } from "@/src/server/repos/sceneStates";
 import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { restoreInventory } from "@/src/server/services/inventoryActions";
 import { removeAppliedNote } from "@/src/server/services/aiProposals";
 import { deleteCombatById } from "@/src/server/services/combats";
-import { updateCombatParticipant } from "@/src/server/repos/combats";
+import { listCombatParticipants, updateCombatParticipant } from "@/src/server/repos/combats";
 import { restaurerQuetes } from "@/src/server/services/soloQuests";
 import { defaireEffetsDIntrigue, restaurerIntrigues } from "@/src/server/services/intrigues";
 
 type TypedClient = SupabaseClient<Database>;
+
+/** Une ligne de combat relevée avant le tour, telle qu'elle revient (annulation d'un tour, round repris de V5-41). */
+export function patchDeLaLigne(b: Record<string, unknown>): Parameters<typeof updateCombatParticipant>[2] {
+  return {
+    ...(typeof b.hp_current === "number" || b.hp_current === null ? { hpCurrent: b.hp_current as number | null } : {}),
+    ...(typeof b.temp_hp === "number" ? { tempHp: b.temp_hp } : {}),
+    ...(Array.isArray(b.conditions) ? { conditions: b.conditions as Json } : {}),
+    ...("concentration" in b ? { concentration: (b.concentration ?? null) as Json } : {}),
+    ...("resources_used" in b ? { resourcesUsed: b.resources_used as Json } : {}),
+    // V4-65 : une réaction de PNJ dépensée pendant le tour (attaque d'opportunité, Parade) est rendue.
+    ...("turn_usage" in b ? { turnUsage: b.turn_usage as Json } : {}),
+  };
+}
+
+/** Les places du plan au début du tour : seules les lignes qui ont bougé s'écrivent. */
+export async function remettreLesPlaces(supabase: TypedClient, combatId: string, places: Readonly<Record<string, { x: number; y: number } | null>>): Promise<void> {
+  for (const l of await listCombatParticipants(supabase, combatId)) {
+    const p = places[l.id];
+    if (p === undefined || ((p?.x ?? null) === l.pos_x && (p?.y ?? null) === l.pos_y)) continue;
+    await updateCombatParticipant(supabase, l.id, { position: p });
+  }
+}
 
 export type UndoTurnResult =
   | {
@@ -154,16 +176,7 @@ export async function undoLastSoloTurn(supabase: TypedClient, params: { campaign
   let participants = 0;
   for (const ligne of tour.participantsBefore ?? []) {
     if (combatsDuTour.has(ligne.combatId)) continue;
-    const b = ligne.before;
-    await updateCombatParticipant(supabase, ligne.participantId, {
-      ...(typeof b.hp_current === "number" || b.hp_current === null ? { hpCurrent: b.hp_current as number | null } : {}),
-      ...(typeof b.temp_hp === "number" ? { tempHp: b.temp_hp } : {}),
-      ...(Array.isArray(b.conditions) ? { conditions: b.conditions as Json } : {}),
-      ...("concentration" in b ? { concentration: (b.concentration ?? null) as Json } : {}),
-      ...("resources_used" in b ? { resourcesUsed: b.resources_used as Json } : {}),
-      // V4-65 : une réaction de PNJ dépensée pendant le tour (attaque d'opportunité, Parade) est rendue.
-      ...("turn_usage" in b ? { turnUsage: b.turn_usage as Json } : {}),
-    });
+    await updateCombatParticipant(supabase, ligne.participantId, patchDeLaLigne(ligne.before));
     participants += 1;
   }
 
@@ -194,6 +207,12 @@ export async function undoLastSoloTurn(supabase: TypedClient, params: { campaign
     const usage = tour.before.turn_usage;
     if (usage && !combatsDuTour.has(usage.combat_id)) {
       await updateCombatParticipant(supabase, usage.participant_id, { turnUsage: (usage.turn_usage ?? {}) as Json });
+    }
+    if (usage && tour.before.places && !combatsDuTour.has(usage.combat_id)) await remettreLesPlaces(supabase, usage.combat_id, tour.before.places);
+    // V5-41 : ce qu'un round repris avait retiré revient avec lui.
+    for (const e of tour.effetsRetires ?? []) {
+      const porteur = typeof e.entity_id === "string" ? { entityId: e.entity_id } : typeof e.combat_participant_id === "string" ? { participantId: e.combat_participant_id } : null;
+      if (porteur) await insertFeatureEffect(supabase, { campaignId: params.campaignId, bearer: porteur, label: String(e.label ?? ""), sourceKey: String(e.source_key ?? ""), modifiers: (e.modifiers ?? []) as Json, duration: (e.duration ?? {}) as Json, payload: (e.payload ?? {}) as Json });
     }
     const sceneAvant = zSceneState.safeParse(tour.before.scene);
     if (sceneAvant.success) {

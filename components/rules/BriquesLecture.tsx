@@ -143,6 +143,12 @@ function decrire(e: EffectNode, durables: ReadonlyMap<string, DurableEffect>, t:
     // V4-195 (Glyphe de garde) : un piège posé dans le lieu, avec les chiffres du lanceur.
     case "set_trap":
       return { titre: t("lecture.poserPiege"), detail: t("lecture.poserPiegeDetail", { dd: formatFormulaNode(e.dc), des: formatFormulaNode(e.dice), type: e.damage_type }) };
+    case "age":
+      return { titre: t("lecture.vieillit", { n: e.years }) };
+    case "rewind_round":
+      return { titre: t("lecture.retourDUnRound") };
+    case "transmute":
+      return { titre: t("lecture.transmute", { n: e.pounds }) };
     case "travel_far":
       return { titre: t(`lecture.voyage_${e.to}`, { n: e.travelers }), ...(e.familiarity ? { detail: t("lecture.voyageFamiliarite") } : {}) };
     case "transfer_effect":

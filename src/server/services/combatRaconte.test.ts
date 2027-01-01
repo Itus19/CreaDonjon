@@ -45,8 +45,16 @@ describe("raconterLeCombat (V4-313)", () => {
     await raconter();
     expect(dits()).toHaveLength(1);
     expect(dits()[0]!.combat_de).toBe("e1");
-    expect(dits()[0]!.texte).toMatch(/vous|votre/i);
-    expect(dits()[0]!.texte).not.toMatch(/\d|[{}[\]]/);
+    // Une tournure seule peut ne s'adresser à personne (« Le coup part bien trop large. ») : on en lit huit.
+    for (let tour = 1; tour < 8; tour++) {
+      evenement("roll", AUBE, LOUP);
+      evenement("rule_application", LOUP, AUBE, { source: "npc_turns" });
+      await raconter();
+    }
+    const lus = dits().map((d) => d.texte);
+    expect(lus).toHaveLength(8);
+    expect(lus.join(" ")).toMatch(/vous|votre/i);
+    for (const texte of lus) expect(texte).not.toMatch(/\d|[{}[\]]|(?<!\p{L})(?:tu|ton|ta)(?!\p{L})/iu);
   });
 
   it("au cran cru, un coup qui abat se dit là où il porte ; les fiches ne se lisent que là (V4-390)", async () => {

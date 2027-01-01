@@ -12,6 +12,7 @@ import { ageDeLaVie, duCorps, facteurDeLAge, regler, vivreJusqua, type NiveauPer
 import type { RuntimeState } from "@/src/core/schemas/runtimeState";
 import { VIE_DE_REFERENCE } from "@/src/core/worldgen/longevite";
 import { direLesAnnees } from "@/src/i18n/vieillirFr";
+import { horsDuTemps } from "@/src/core/rules/horsDuTemps";
 import { getOrInitializeRuntimeState, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { viesDesEspeces } from "@/src/server/services/longevites";
 import { retenir, type EnMemoire } from "@/src/server/services/memoireDesRegles";
@@ -69,7 +70,7 @@ export async function vieillirAuFilDesJours(supabase: TypedClient, ctx: Characte
   if (avant.aged && jour >= avant.aged.day && jour - avant.aged.day < joursParAn) return [];
   const [vie, graine] = await Promise.all([vieDeLEspece(supabase, ctx.worldId, ctx.speciesKey), readGameSeed(supabase, ctx.campaignId)]);
   const { catalogue, dons } = ctx.competences;
-  const r = regler(avant, { id: ctx.entityId, graine, vie, dons, catalogue }, { ageConnu: ageFromCharacter(ctx.characterData, sceneCalendarDate(jour, calendrier)), jour, joursParAn, suspendu: state.conditions.includes("petrified") });
+  const r = regler(avant, { id: ctx.entityId, graine, vie, dons, catalogue }, { ageConnu: ageFromCharacter(ctx.characterData, sceneCalendarDate(jour, calendrier)), jour, joursParAn, suspendu: state.conditions.includes("petrified") || horsDuTemps(state.conditions) });
   if (!r) return [];
   const dit = direLesAnnees({ ans: (r.pratique.aged?.age ?? 0) - (avant.aged?.age ?? 0), pertes: r.pertes, mort: r.mort });
   await applyRuntimeStateChange(supabase, {
@@ -86,7 +87,7 @@ export async function vieillirAuFilDesJours(supabase: TypedClient, ctx: Characte
 export const joursDUnAn = (calendrier: CalendarConfig): number => yearLength(calendrier) || 365;
 
 /** Le MJ fait passer des années à la table. Le jour compté reste le sien : aucune horloge n'y avance. La mort se dit, le MJ la décide. */
-export async function anneesAccordees(supabase: TypedClient, ctx: CharacterActionContext, etat: RuntimeState, ans: number): Promise<{ patch: { practice: PratiqueGardee; hp?: { current: number } }; dit: string } | null> {
+export async function anneesAccordees(supabase: TypedClient, ctx: CharacterActionContext, etat: RuntimeState, ans: number): Promise<{ patch: { practice: PratiqueGardee; hp?: { current: number } }; dit: string; /** L'âge où la vieillesse l'emporte. */ mort?: number } | null> {
   const [calendrier, vie, graine] = await Promise.all([
     getCalendar(supabase, ctx.worldId),
     vieDeLEspece(supabase, ctx.worldId, ctx.speciesKey),
@@ -99,5 +100,5 @@ export async function anneesAccordees(supabase: TypedClient, ctx: CharacterActio
   const aged = avant.aged ?? { age: Math.floor(age), day: 0 };
   const r = vivreJusqua({ ...avant, aged }, { id: ctx.entityId, graine, vie, dons, catalogue }, aged.age, aged.age + ans);
   const dit = direLesAnnees({ ans, pertes: r.pertes, mort: r.mort }) ?? "";
-  return { patch: { practice: { ...r.pratique, aged: { ...(r.pratique.aged ?? aged), age: aged.age + ans } }, ...pvApres(ctx, etat, r.pertes) }, dit };
+  return { patch: { practice: { ...r.pratique, aged: { ...(r.pratique.aged ?? aged), age: aged.age + ans } }, ...pvApres(ctx, etat, r.pertes) }, dit, ...(r.mort !== null ? { mort: r.mort } : {}) };
 }

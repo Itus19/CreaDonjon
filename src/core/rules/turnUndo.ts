@@ -23,6 +23,8 @@ export interface TurnBefore {
   inventory?: unknown;
   /** V4-64 (ADR 0151) : en combat, le compte du tour de la ligne du personnage (`turn_usage`), tel qu'avant le premier geste. Absent : hors combat. */
   turn_usage?: { participant_id: string; combat_id: string; turn_usage: unknown };
+  /** V5-41 : en combat, la place de chaque ligne sur le plan au début du tour (les pas ne se journalisent pas un à un). Absent d'un tour d'avant. */
+  places?: Record<string, { x: number; y: number } | null>;
 }
 
 export interface UndoableTurn {
@@ -42,6 +44,8 @@ export interface UndoableTurn {
   intrigueEffects?: IntrigueSideEffect[];
   /** V3.2-119 : les lignes de combat que le tour a changées (dégâts, états), telles qu'avant le tour. Absent : aucune. */
   participantsBefore?: { combatId: string; participantId: string; before: Record<string, unknown> }[];
+  /** V5-41 : les effets qui duraient et qu'un round repris a retirés : annuler le sort les remet. Absent : aucun. */
+  effetsRetires?: Record<string, unknown>[];
 }
 
 /**
@@ -83,22 +87,42 @@ function avantDe(e: JournalEvent): TurnBefore | null {
   const turnUsage = estObjet(usage) && typeof usage.participant_id === "string" && typeof usage.combat_id === "string" && "turn_usage" in usage
       ? { turn_usage: { participant_id: usage.participant_id, combat_id: usage.combat_id, turn_usage: usage.turn_usage } }
       : {};
-  return { entity_id: b.entity_id, runtime: b.runtime ?? null, scene: b.scene ?? null, ...("inventory" in b ? { inventory: b.inventory ?? null } : {}), ...turnUsage };
+  const places = estObjet(b.places) ? { places: Object.fromEntries(Object.entries(b.places).flatMap(([id, p]) => (p === null || (estObjet(p) && typeof p.x === "number" && typeof p.y === "number") ? [[id, p as { x: number; y: number } | null]] : []))) } : {};
+  return { entity_id: b.entity_id, runtime: b.runtime ?? null, scene: b.scene ?? null, ...("inventory" in b ? { inventory: b.inventory ?? null } : {}), ...turnUsage, ...places };
+}
+
+/** Le journal encore vivant, dans l'ordre, et le rang de l'action qui ouvre chaque tour. */
+function toursVivants(events: readonly JournalEvent[]): { vivants: JournalEvent[]; debuts: number[] } {
+  const defaits = undoneEventIds(events);
+  const vivants = [...events].sort((a, b) => a.seq - b.seq).filter((e) => !defaits.has(e.id) && !estAnnulation(e));
+  return { vivants, debuts: vivants.flatMap((e, i) => (commenceUnTour(e) ? [i] : [])) };
 }
 
 /** Le dernier tour encore annulable, ou `null`. Un second appel, après annulation, remonte d'un tour. */
 export function lastUndoableTurn(events: readonly JournalEvent[]): UndoableTurn | null {
-  const defaits = undoneEventIds(events);
-  const vivants = [...events].sort((a, b) => a.seq - b.seq).filter((e) => !defaits.has(e.id) && !estAnnulation(e));
-  let debut = -1;
-  for (let i = vivants.length - 1; i >= 0; i--) {
-    if (commenceUnTour(vivants[i]!)) {
-      debut = i;
-      break;
-    }
-  }
-  if (debut < 0) return null;
+  const { vivants, debuts } = toursVivants(events);
+  const debut = debuts.at(-1);
+  return debut === undefined ? null : releverLeTour(vivants.slice(debut));
+}
+
+/**
+ * V5-41 — le round que « Remonter le temps » reprend : du début du tour
+ * précédent de qui lance jusqu'à maintenant. `enCours` : son tour est déjà
+ * ouvert par un geste, le précédent est donc celui d'avant. `null` quand rien
+ * ne se reprend : aucun tour d'avant, un tour sans relevé ou d'un autre combat,
+ * un combat qui s'y ouvre, ou un round déjà repris (pas de chaîne vers le passé).
+ */
+export function tourDAvant(events: readonly JournalEvent[], p: { combatId: string; enCours: boolean }): UndoableTurn | null {
+  const { vivants, debuts } = toursVivants(events);
+  const debut = debuts.at(p.enCours ? -2 : -1);
+  if (debut === undefined) return null;
   const tour = vivants.slice(debut);
+  if (tour.some((e) => e.payload.rewind !== undefined || e.payload.combat_opened_id !== undefined)) return null;
+  const r = releverLeTour(tour);
+  return r.before?.turn_usage?.combat_id === p.combatId ? r : null;
+}
+
+function releverLeTour(tour: readonly JournalEvent[]): UndoableTurn {
   const premier = tour[0]!;
   const before = avantDe(premier);
   // V4-24 : la récompense d'une quête relève le sac du personnage ; un échange du même tour l'a relevé avant, et c'est celui-là qui compte.
@@ -107,6 +131,7 @@ export function lastUndoableTurn(events: readonly JournalEvent[]): UndoableTurn 
   const intrigues = relevesAvant(tour, "intrigue_before");
   const effets = effetsDIntrigue(tour);
   const lignes = lignesAvant(tour);
+  const retires = tour.flatMap((e) => (Array.isArray(e.payload.effects_removed) ? e.payload.effects_removed.filter(estObjet) : []));
   return {
     startId: premier.id,
     startSeq: premier.seq,
@@ -117,6 +142,7 @@ export function lastUndoableTurn(events: readonly JournalEvent[]): UndoableTurn 
     ...(intrigues.length > 0 ? { intriguesBefore: intrigues } : {}),
     ...(effets.length > 0 ? { intrigueEffects: effets } : {}),
     ...(lignes.length > 0 ? { participantsBefore: lignes } : {}),
+    ...(retires.length > 0 ? { effetsRetires: retires } : {}),
   };
 }
 

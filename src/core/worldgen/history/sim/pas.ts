@@ -581,6 +581,7 @@ function unAn(state: WorldSimState, year: number, ctx: Context, actives: Readonl
   const vecus = present ? vivreLesSaisons(state, present, year, ctx.faits) : [];
   ctx.effets = appliquerLesFaits(state, year, vecus.length > 0 ? [...ctx.faits, ...vecus] : ctx.faits, ctx.monde, ctx.emit);
   ctx.travailCatastrophes.portes = ctx.effets.fleaux;
+  ctx.travailCatastrophes.desastres = ctx.effets.desastres;
   for (const couche of COUCHES) {
     if (!actives.has(couche)) continue;
     if (chrono === undefined) {

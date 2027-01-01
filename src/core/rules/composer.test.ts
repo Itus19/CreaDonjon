@@ -54,7 +54,7 @@ describe("V5-31 — composer", () => {
   it("chaque pouvoir qui se joue donne une fiche de sort valide, sur chaque forme qu'il admet", () => {
     for (const pouvoir of CLES_DE_POUVOIR) {
       const p = pouvoirDe(pouvoir);
-      const base = { intention: `i-${p.verbe}`, elements: ["e-tout"], pouvoir, tranches: 2, etat: p.besoins?.includes("etat") ? ETAT_D_ESSAI : undefined, metres: p.besoins?.includes("metres") ? 6 : undefined, niveau: 3, ordre: "flee", ciel: "storm" };
+      const base = { intention: `i-${p.verbe}`, elements: ["e-tout"], pouvoir, tranches: 2, etat: p.besoins?.includes("etat") ? ETAT_D_ESSAI : undefined, metres: p.besoins?.includes("metres") ? 6 : undefined, niveau: 3, ordre: "flee", ciel: "storm", annees: 10, matiere: { de: "planches", vers: "fer" }, livres: 250 };
       if (p.manque) {
         expect(refus(base)).toEqual({ raison: "brique_absente", ticket: p.manque });
         continue;
@@ -84,6 +84,25 @@ describe("V5-31 — composer", () => {
     expect(spellSummary(zEffectsBlockData.parse(sort("see_through").effects)).genre).toBe("probe");
     expect(spellSummary(zEffectsBlockData.parse(sort("weather", { ciel: "fog" }).effects)).genre).toBe("world");
     expect(spellSummary(zEffectsBlockData.parse(sort("forget").effects)).genre).toBe("save");
+  });
+
+  it("figer, vieillir, reprendre un round, transmuter : les coûts et les refus (V5-41)", () => {
+    const temps = (pouvoir: string, plus: Record<string, unknown>) => ({ intention: `i-${pouvoirDe(pouvoir as Parameters<typeof pouvoirDe>[0]).verbe}`, elements: ["e-tout"], pouvoir, ...plus });
+    const fige = faire(temps("freeze", { duree: "minute" }));
+    expect(fige.cout).toBe(8);
+    expect(fige.effects.durable_effects[0]).toMatchObject({ conditions: ["incapacitated", "hors_du_temps"], concentration: true, repeat_save: {} });
+    expect(faire(temps("rewind", {})).cout).toBe(9);
+    expect([1, 10, 50, 100].map((annees) => faire(temps("age", { annees })).cout)).toEqual([3, 7, 9, 10]);
+    const M = { de: "planches", vers: "fer" };
+    expect(faire(temps("transmute", { matiere: M, livres: 1000 })).cout).toBe(10);
+    expect(refus(temps("rewind", { rounds: 2 }))).toEqual({ raison: "trop_loin" });
+    expect(refus(temps("age", {}))).toEqual({ raison: "il_manque", quoi: "annees" });
+    expect(refus(temps("transmute", { matiere: { de: "fer", vers: "fer" }, livres: 50 }))).toEqual({ raison: "matiere_interdite" });
+    for (const p of ["rewind", "transmute"]) expect(spellSummary(zEffectsBlockData.parse(faire(temps(p, p === "transmute" ? { matiere: M, livres: 50 } : {})).effects)).genre).toBe("world");
+  });
+
+  it("une boule de feu de 1 500 m lancée de l'horizon : 23 points", () => {
+    expect(faire({ ...BLESSER_FEU, zone: { forme: "sphere", taille: 1500 }, portee: "horizon" }).cout).toBe(23);
   });
 
   it("chaque réglage se paie, et le détail le dit", () => {
