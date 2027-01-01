@@ -57,6 +57,10 @@ describe("la phrase", () => {
     expect(paroleDEntrainement("Je prends des leçons de forge avec un maître pendant un mois")).toEqual({ jours: 30, comment: "maitre" });
     expect(paroleDEntrainement("Je m'exerce à la masse")).toEqual({ jours: null, comment: "seul" });
   });
+  it("demander qu'on enseigne se dit sans compter les journées", () => {
+    expect(paroleDEntrainement("Je demande à un maître de m'enseigner la forge")).toEqual({ jours: null, comment: "maitre", demande: true });
+    expect(paroleDEntrainement("Je demande à la doyenne de m'apprendre Lumière pendant trois jours")).toEqual({ jours: 3, comment: "maitre", demande: true });
+  });
   it("une phrase ordinaire n'en parle pas", () => {
     for (const t of ["J'étudie la serrure", "Je travaille la foule", "J'apprends la nouvelle", "J'attends trois jours", "Je lis le livre"]) expect(paroleDEntrainement(t), t).toBeNull();
   });

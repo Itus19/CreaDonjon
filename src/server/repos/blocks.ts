@@ -469,6 +469,19 @@ export async function listSettlementNames(supabase: TypedClient, worldId: string
   return (data as unknown as { population: number | null; entities: { id: string; name: string } }[]).map((l) => ({ id: l.entities.id, name: l.entities.name, population: l.population ?? 0 }));
 }
 
+/** V5-38 — les sorts que chaque ville d'un monde enseigne, sans le reste de sa page (un ko par ville qui en tient, une douzaine sur Anteau). */
+export async function listTownSpells(supabase: TypedClient, worldId: string): Promise<Json[]> {
+  const { data, error } = await supabase
+    .from("blocks")
+    .select("known:data->history_present->spells->known, entities!inner(world_id, deleted_at)")
+    .eq("block_type", "settlement")
+    .eq("entities.world_id", worldId)
+    .is("entities.deleted_at", null)
+    .not("data->history_present->spells", "is", null);
+  if (error) throw new Error(error.message);
+  return (data as unknown as { known: Json }[]).map((l) => l.known);
+}
+
 /**
  * V4-384 — de quoi déduire les doctrines d'un monde dont le présent n'en garde
  * pas (histoire d'avant ce ticket) : ses religions, ses langues et les mœurs de

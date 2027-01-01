@@ -1,5 +1,6 @@
 import { detectEntityReferences, type LinkableEntity } from "../linker/detect";
 import { normalizeForMatching } from "../linker/normalize";
+import { paroleDEntrainement } from "./entrainement";
 
 /**
  * V3-B1 — Lire une intention ecrite en francais, et n'en rien resoudre.
@@ -75,6 +76,8 @@ export interface IntentCatalog {
   /** Les presents de la scene, l'acteur exclu — on ne se prend jamais soi-meme pour cible. */
   targets: IntentTarget[];
   verbs: IntentVerb[];
+  /** V5-29 — ce personnage progresse par la pratique : « je m'entraîne à la nage » est une journée de travail, jamais un test. */
+  entrainement?: true;
   /**
    * V3.2-46 — ce qui ouvre une hypothèse (« si je », « au cas où »). Un
    * verbe placé après l'un d'eux, dans la même proposition, est ignoré :
@@ -280,6 +283,7 @@ export function interpretIntent(rawText: string, catalog: IntentCatalog): Intent
       targets: allTargetsNamed(text, catalog.targets),
     };
   }
+  if (catalog.entrainement && paroleDEntrainement(text)) return free("aucun_verbe_reconnu");
   // Au-delà, un sort ne se lit plus : `readSpell` a déjà dit non (hypothèse, nom au milieu d'une phrase).
   const actions = catalog.actions.filter((a) => a.kind !== "cast_spell");
 

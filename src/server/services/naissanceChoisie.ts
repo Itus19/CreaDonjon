@@ -5,8 +5,10 @@ import { SeededRng } from "@/src/core/dice/rng";
 import type { ParagrapheDescription } from "@/src/core/entities/descriptionPersonnage";
 import { idDeNaissance, personneChoisie, type Berceau, type NaissanceChoisie } from "@/src/core/rules/naissanceChoisie";
 import type { JeuDeNaissance } from "@/src/core/rules/naitre";
+import { zSpellcastingBlockData, type SpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasting";
 import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { deriveSeed } from "@/src/core/worldgen/seed";
+import { sortsEnseignes, type SortDuMonde } from "@/src/core/worldgen/sortsDeLaVille";
 import { terreDeNaissance, TOUTE_LA_MEMOIRE, type TerreDeNaissance } from "@/src/core/worldgen/terreDeNaissance";
 import { listBlocksByTypeForEntities, listSettlementNames } from "@/src/server/repos/blocks";
 import { getEntityById } from "@/src/server/repos/entities";
@@ -68,7 +70,7 @@ async function berceauDe(supabase: TypedClient, p: { worldId: string; campaignId
 }
 
 /** Ce que la page d'une ville dit d'une naissance ; `null` : ville d'un autre monde, ou que cette personne ne lit pas. */
-export async function terreDeLaVille(supabase: TypedClient, p: { worldId: string; villeId: string; canalisation: Berceau["reglages"]["channeling"] }): Promise<{ nom: string; terre: TerreDeNaissance } | null> {
+export async function terreDeLaVille(supabase: TypedClient, p: { worldId: string; villeId: string; canalisation: Berceau["reglages"]["channeling"] }): Promise<{ nom: string; terre: TerreDeNaissance; /** V5-38 : ce qu'on y enseigne. */ sorts: readonly SortDuMonde[] } | null> {
   const [page, blocs] = await Promise.all([getEntityById(supabase, p.villeId), listBlocksByTypeForEntities(supabase, [p.villeId], "settlement")]);
   if (!page || page.world_id !== p.worldId || !blocs[0]) return null;
   const lu = zSettlementBlockData.safeParse(blocs[0].data);
@@ -76,7 +78,7 @@ export async function terreDeLaVille(supabase: TypedClient, p: { worldId: string
     console.error("Page de ville mal formée : aucune naissance ne s'y choisit", p.villeId, lu.error.issues[0]?.message);
     return null;
   }
-  return { nom: page.name, terre: terreDeNaissance(lu.data, TOUTE_LA_MEMOIRE, p.canalisation) };
+  return { nom: page.name, terre: terreDeNaissance(lu.data, TOUTE_LA_MEMOIRE, p.canalisation), sorts: sortsEnseignes(lu.data).sorts };
 }
 
 /** La même lecture, pour le navigateur qui ne connaît que le monde : le réglage de la magie se relit ici. */
@@ -86,6 +88,15 @@ export async function terrePourLEcran(supabase: TypedClient, p: { worldId: strin
 }
 
 export type CreationResult = { ok: true; entityId: string } | { ok: false; refus: string[] } | Extract<ReclamerAvecFicheResult, { ok: false }>;
+
+/** Les sorts d'un compagnon qui reprend, et ceux de sa naissance choisie ; un bloc illisible laisse la place aux nouveaux. */
+function avecSesSorts(bloc: unknown, appris: SpellcastingBlockData | undefined): SpellcastingBlockData | undefined {
+  const siens = bloc === undefined ? null : zSpellcastingBlockData.safeParse(bloc);
+  if (siens && !siens.success) console.error("Bloc d'incantation mal formé, remplacé", siens.error.issues[0]?.message);
+  if (!siens?.success) return appris;
+  const cles = new Set(siens.data.known.map((k) => (k.ref.kind === "rule" ? k.ref.key : "")));
+  return { ...siens.data, known: [...siens.data.known, ...(appris?.known ?? []).filter((k) => k.ref.kind !== "rule" || !cles.has(k.ref.key))] };
+}
 
 /** Refait la naissance, et écrit la fiche si rien ne s'y oppose. `ouvert` : un personnage ouvert sans fiche, réclamé à cette occasion. */
 export async function creerNaissanceChoisie(
@@ -102,10 +113,10 @@ export async function creerNaissanceChoisie(
   if ("refus" in ne) return { ok: false, refus: ne.refus };
 
   const rng = new SeededRng(deriveSeed(reste.graine, idDeNaissance(reste.graine, p.naissance), "choix"));
-  return faireNaitre<Exclude<CreationResult, { ok: true }>>(supabase, ctx, { rulesetId, jeu, rng }, ne.personne, async (f) => {
+  return faireNaitre<Exclude<CreationResult, { ok: true }>>(supabase, ctx, { rulesetId, jeu, rng, sorts: lieu?.sorts }, ne.personne, async (f) => {
     if (p.ouvert) {
-      // Un compagnon qui reprend garde les affaires qu'il a déjà.
-      const affaires = await listBlocksByTypeForEntities(supabase, [p.ouvert.entityId], "inventory");
+      // Un compagnon qui reprend garde les affaires et les sorts qu'il a déjà.
+      const [affaires, siens] = await Promise.all([listBlocksByTypeForEntities(supabase, [p.ouvert.entityId], "inventory"), listBlocksByTypeForEntities(supabase, [p.ouvert.entityId], "spellcasting")]);
       const r = await reclamerEtCreerFiche(supabase, {
         campaignId: ctx.campaignId,
         userId: ctx.userId,
@@ -114,7 +125,7 @@ export async function creerNaissanceChoisie(
         name: f.name,
         character: f.character,
         inventory: affaires.length > 0 ? undefined : f.inventory,
-        spellcasting: undefined,
+        spellcasting: avecSesSorts(siens[0]?.data, f.spellcasting),
         ...(p.foi !== undefined ? { faith: p.foi } : {}),
       });
       return r.ok ? { ok: true, entityId: p.ouvert.entityId } : r;
@@ -125,7 +136,7 @@ export async function creerNaissanceChoisie(
       name: f.name,
       character: f.character,
       inventory: f.inventory,
-      spellcasting: undefined,
+      spellcasting: f.spellcasting,
       ...(p.reclamer ? { claimInCampaignId: ctx.campaignId } : {}),
       description: [...p.description, { text: f.description, concealedDc: null }],
       ...(p.foi !== undefined ? { faith: p.foi } : {}),

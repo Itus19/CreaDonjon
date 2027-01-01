@@ -49,6 +49,7 @@ import { lieuDUneChronique, pageConnue } from "@/src/server/services/lieuxAventu
 import { preuveDuLieu } from "@/src/server/services/pagesDesRecits";
 import { bouger, lireLaBourse, type QuiJoue } from "@/src/server/services/maisonDuPersonnage";
 import { apprendreDesJours } from "@/src/server/services/pratique";
+import { villeOuLOnEst } from "@/src/server/services/sceneLife";
 import { dire } from "@/src/server/services/recueilDesFaits";
 import { loadInventory, writeInventory } from "@/src/server/services/sacEcriture";
 import { personnageDuJoueur } from "@/src/server/services/soloFin";
@@ -428,8 +429,8 @@ export async function lireTonSavoir(supabase: TypedClient, p: { campaignId: stri
   const pc = qui.entityId;
   const ici = savoirsIci(scene);
   const etudes = scene.etudes?.[pc];
-  // V5-38 : ce que la ville tient de son histoire. Rien de plus à lire : c'est sur sa page, déjà dans la scène.
-  const sorts = villeDeLaScene(scene) ? sortsEnseignes(scene.life?.settlement) : { sorts: [], banni: false };
+  // V5-38 : ce que la ville tient de son histoire. C'est sur sa page, que la scène porte déjà sauf dans la rue (un bloc de plus).
+  const sorts = sortsEnseignes(await villeOuLOnEst(supabase, scene));
   if (!ici && !etudes && sorts.sorts.length === 0) return [];
   const fiche = await resolveCharacterActionContext(supabase, pc, p.campaignId, p.locale);
   if (!fiche) return [];
@@ -437,7 +438,7 @@ export async function lireTonSavoir(supabase: TypedClient, p: { campaignId: stri
   const anciens = livresDe(fiche.inventoryData);
   const venteCp = ici && seTraduitIci(ici.lu) ? prixDUnLivre(scene) : null;
   const livres = anciens.map(({ item, livre }): LivreDuSac => ({ livre, nom: "label" in item ? item.label : "Livre ancien", lisible: litLaLangue({ scene, pc, ici, comprend }, livre.language), scribeCp: ici && lisibleIci(ici, livre.language) ? prixDuScribe(scene) : null, venteCp }));
-  const cityId = villeDeLaScene(scene);
+  const cityId = villeDeLaScene(scene) ?? (sorts.sorts.length > 0 ? scene.locationId : null);
   const ids = [...new Set([...(cityId ? [cityId] : []), ...(etudes?.lecon ? [etudes.lecon.cityId] : [])])];
   const noms = new Map((ids.length > 0 ? await listEntitiesByIds(supabase, ids) : []).map((x) => [x.id, x.name]));
   const villeDe = (id: string) => noms.get(id) ?? "Une ville";

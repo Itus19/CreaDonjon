@@ -345,7 +345,7 @@ Ils s'inscrivent au **registre** de V4-417, dans les domaines de `specs/debut-de
 
 **Où ils vivent** (V5-37) : « qui canalise » dans les réglages du monde (`canalisation` : `none`, `reserved`, `learned`, `common`), que l'histoire lit, et recopié avec le budget et les heures dans `table_settings.birth`, que la fiche et la naissance lisent. Ce que le monde ferme à quelqu'un se lit comme une tare qui plafonne la Canalisation à zéro ; un don la rouvre s'il porte `opens_channeling`. « Les dieux » attend V5-34.
 
-**Les sorts connus au départ suivent la source de la magie** (décision de l'auteur) : avec `regles`, tout le grimoire du ruleset est connu ; avec `monde`, les recettes **naissent de l'histoire**. Pas de cran « aucun sort ».
+**Les sorts connus au départ suivent la source de la magie** (décision de l'auteur) : avec `regles`, tout le grimoire du ruleset est connu ; avec `monde`, les recettes **naissent de l'histoire**. Pas de cran « aucun sort » : qui a canalisé avant la partie naît avec autant de sorts que son niveau, parmi ceux que sa ville natale enseigne, sinon ceux qu'on enseigne quelque part.
 
 ### 8.1 Les recettes naissent de l'histoire
 
@@ -360,7 +360,7 @@ Ils s'inscrivent au **registre** de V4-417, dans les domaines de `specs/debut-de
 - **Le catalogue** se recopie dans le monde à sa création (`world.sorts` : clé, nom, coût), quand la magie vient du monde. Sans lui, l'histoire est celle d'avant, à l'octet près.
 - **Un pas tous les dix ans.** Une ville trouve un sort avec une chance proportionnelle à ses praticiens (un sur dix mille par pas), multipliée par ce qu'elle sait déjà (quinze fois de plus par sort) : un monde jeune en a peu, une école en trouve beaucoup. Elle cherche parmi les soixante plus simples qui restent, les premiers le plus souvent, au plus deux points au-dessus de ce qu'elle sait faire et dans la portée de sa meilleure tête (`3 + 1,5 × log2(praticiens)`).
 - **Elle en apprend** un de ses voisines par route une fois sur deux, et ceux de sa ruine quand on la rebâtit. **Elle en retient** `3 × √praticiens`, soixante au plus ; ce qui dépasse s'oublie par moitié. Un ban de la magie fait donc oublier en quelques décennies.
-- **Une ruine** garde trois sorts. Un sort qu'aucune ville en vie ne tient est perdu ; on ne le retrouve guère que dans une ruine (trois recherches sur cent suivent un sort perdu).
+- **Une ruine** garde trois sorts. Un sort qu'aucune ville en vie ne tient est perdu ; une ville le retrouve rarement (trois recherches sur cent suivent un sort perdu), et le personnage dans un livre : celui d'une ruine qui le gardait, ou d'un lieu sur quatre parmi ceux qui gardent un livre, si le sort fut trouvé avant lui.
 - **Mesuré** sur Anteau, dix graines, avec un catalogue de 414 sorts (le plus bas · la médiane · le plus haut) :
 
 | Années | Sorts connus | Sorts perdus | Le plus cher |

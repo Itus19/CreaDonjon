@@ -344,6 +344,14 @@ describe("les sorts (V3.2-96)", () => {
   });
 });
 
+describe("V5-29 — s'entraîner n'est pas un test", () => {
+  const nage = (plus: Partial<IntentCatalog>) => interpretIntent("je nage, je m'entraîne à la nage avec un maître", { actions: [{ id: "athletics", kind: "skill_check", label: "Athlétisme", terms: ["athlétisme"] }], targets: [], verbs: [{ kind: "skill_check", actionId: "athletics", terms: ["nage"] }], ...plus } as IntentCatalog);
+  it("là où l'on progresse par la pratique, c'est une journée de travail ; avec des classes, rien ne change", () => {
+    expect(nage({}).kind).toBe("mechanical");
+    expect(nage({ entrainement: true }).kind).toBe("free");
+  });
+});
+
 describe("V3.2-97 — un sort désigne tous les présents nommés", () => {
   const AVEC_GOBELINS: IntentCatalog = {
     ...SPELL_CATALOG,
