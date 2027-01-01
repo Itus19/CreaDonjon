@@ -78,7 +78,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-31](backlog-v5/04-les-regles-sans-classes/31-composer-un-sort.md) | ☑ | Opus | sans | Composer un sort : intention, élément, réglages | V4-443 |
 | [V5-32](backlog-v5/04-les-regles-sans-classes/32-decouvrir-nommer-affiner.md) | ☑ | Opus | sans | Les recettes : découvrir, nommer, affiner, enseigner | V4-444 |
 | [V5-33](backlog-v5/04-les-regles-sans-classes/33-l-atelier-de-sorts-et-le-grimoire.md) | ☑ | Fable, puis Sonnet | sans | L'atelier de sorts et le grimoire, à l'écran | V4-445 |
-| [V5-34](backlog-v5/04-les-regles-sans-classes/34-la-foi-la-ferveur-et-la-faveur.md) | ☐ | Opus | sans | La foi : Ferveur, Faveur, prières, faute et pénitence | V4-446 |
+| [V5-34](backlog-v5/04-les-regles-sans-classes/34-la-foi-la-ferveur-et-la-faveur.md) | ☐ | Opus | sans | La foi : Ferveur, Faveur gagnée par les actes, prières, faute | V4-446 |
 | [V5-35](backlog-v5/04-les-regles-sans-classes/35-le-pacte-avec-une-puissance.md) | ☐ | Opus | sans | Le pacte avec une puissance, et sa dette | V4-447 |
 | [V5-36](backlog-v5/04-les-regles-sans-classes/36-lieux-de-magie-et-rituels.md) | ☑ | Opus | sans | Les lieux de magie et le rituel à plusieurs | V4-448 |
 | [V5-37](backlog-v5/04-les-regles-sans-classes/37-les-reglages-de-la-magie-et-de-la-naissance.md) | ☑ | Opus | sans | Les réglages des règles sans classes, au registre du début de partie | V4-449 |
