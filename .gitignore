@@ -59,5 +59,6 @@ data/personnel/
 /poste/sortie-suivante
 /poste/aide/*.exe
 /poste/pieces
+/poste/regles
 /poste/photos
 /poste/reglages-du-paquet.json

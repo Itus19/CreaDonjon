@@ -20,10 +20,10 @@ export class BasePlusRecente extends Error {
   }
 }
 
-type Contexte = { readonly postgres: Postgres; readonly dossier: string; readonly livrees: string; readonly neuve: boolean; readonly noter: (texte: string) => void };
+type Contexte = { readonly postgres: Postgres; readonly dossier: string; readonly livrees: string; readonly neuve: boolean; readonly noter: (texte: string) => void; readonly avant: () => void };
 
 /** Attend une base démarrée, la rend démarrée. */
-export async function mettreAuNiveau({ postgres, dossier, livrees, neuve, noter }: Contexte): Promise<void> {
+export async function mettreAuNiveau({ postgres, dossier, livrees, neuve, noter, avant }: Contexte): Promise<void> {
   const noms = (await readdir(livrees)).filter((f) => f.endsWith(".sql"));
   await postgres.sql(SQL_DU_REGISTRE);
   const posees = (await postgres.sql("select nom from poste.migrations")).split("\n").filter(Boolean).map((l) => l.trim());
@@ -31,6 +31,7 @@ export async function mettreAuNiveau({ postgres, dossier, livrees, neuve, noter 
   if (ecart.etat === "a-jour") return;
   if (ecart.etat === "base-plus-recente") throw new BasePlusRecente(ecart.inconnues);
 
+  avant();
   const debut = Date.now();
   const sql = sqlDesMigrations(await Promise.all(ecart.manquantes.map(async (nom) => ({ nom, sql: await readFile(join(livrees, nom), "utf8") }))));
   let copie: string | null = null;

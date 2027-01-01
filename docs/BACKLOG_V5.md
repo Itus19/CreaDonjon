@@ -41,7 +41,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-67](backlog-v5/01-la-base-sur-le-poste/67-l-app-installee-demarre-et-arrete-sa-base.md) | ☑ | Opus | sans | L'app installée démarre, surveille et arrête sa base | — |
 | [V5-69](backlog-v5/01-la-base-sur-le-poste/69-les-fichiers-sur-le-disque.md) | ☑ | Opus | sans | Les images et les cartes se rangent sur le disque | — |
 | [V5-70](backlog-v5/01-la-base-sur-le-poste/70-les-migrations-de-la-base-du-poste.md) | ☑ | Opus | sans | Les migrations s'appliquent à la base du poste à chaque mise à jour | — |
-| [V5-71](backlog-v5/01-la-base-sur-le-poste/71-le-premier-demarrage-de-la-base.md) | ☐ | Sonnet | sans | Le premier démarrage : les règles et l'écran d'attente | — |
+| [V5-71](backlog-v5/01-la-base-sur-le-poste/71-le-premier-demarrage-de-la-base.md) | ☑ | Sonnet | sans | Le premier démarrage : les règles et l'écran d'attente | — |
 | [V5-72](backlog-v5/01-la-base-sur-le-poste/72-la-table-en-ligne-le-solo-sur-la-machine.md) | ☐ | Opus | sans | La table en ligne, le solo sur la machine : deux bases dans une app | — |
 | [V5-73](backlog-v5/01-la-base-sur-le-poste/73-copier-ses-regles-personnelles.md) | ☐ | Opus | sans | Copier ses règles personnelles depuis la table | — |
 | [V5-74](backlog-v5/01-la-base-sur-le-poste/74-descendre-ses-parties-sur-la-machine.md) | ☐ | Sonnet | sans | Descendre ses parties solo sur la machine | — |

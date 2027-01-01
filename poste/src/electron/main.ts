@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { app, BrowserWindow, net, shell } from "electron";
 import { dossierDeLaBase, lesPiecesSontLa, ouvrirLaBase, ramasser, type Base } from "../base/base";
 import { MESSAGES, verifierLaBase, type Panne } from "../noyau/diagnostic";
-import { CONNEXION, DEMARRAGE, OUVERTURE, RETARD, type Ecran } from "../noyau/ecran";
+import { BASE_DU_POSTE, CONNEXION, DEMARRAGE, OUVERTURE, RETARD, type Ecran } from "../noyau/ecran";
 import { environnementDuServeur } from "../noyau/environnement";
 import type { Temoin } from "../noyau/temoins";
 import { ouvrirCleMachine, ouvrirSecretDeLaBase } from "./cleMachine";
@@ -35,6 +35,7 @@ app.setPath("userData", dossier);
 const AVEC_LA_BASE = process.env.POSTE_BASE === "1";
 const PIECES_DE_LA_BASE = { dossier: join(RESSOURCES, app.isPackaged ? "base" : "pieces") };
 const MIGRATIONS = app.isPackaged ? join(RESSOURCES, "migrations") : join(RESSOURCES, "..", "supabase", "migrations");
+const REGLES = join(RESSOURCES, "regles", "regles-officielles.copie");
 
 let serveur: Serveur | null = null;
 let base: Promise<Base | null> = Promise.resolve(null);
@@ -87,7 +88,7 @@ async function demarrerLaBase(): Promise<Base | null> {
     return null;
   }
   try {
-    return await ouvrirLaBase({ pieces: PIECES_DE_LA_BASE, dossier: dossierDeLaBase(dossier), migrations: MIGRATIONS, secret: ouvrirSecretDeLaBase(dossier), noter });
+    return await ouvrirLaBase({ pieces: PIECES_DE_LA_BASE, dossier: dossierDeLaBase(dossier), migrations: MIGRATIONS, regles: REGLES, secret: ouvrirSecretDeLaBase(dossier), noter, dire: (travail) => void (enDemarrage && etape(BASE_DU_POSTE[travail])) });
   } catch (erreur) {
     noterErreur("base de la machine", erreur);
     return null;

@@ -14,6 +14,7 @@ import { join, resolve } from "node:path";
 import { setTimeout as attendre } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import base from "../dist/base/base.js";
+import regles from "../dist/noyau/regles.js";
 
 // Celui de l'app, pas une copie : c'est lui que la base doit contenter.
 const { createClient } = createRequire(import.meta.url)("@supabase/supabase-js");
@@ -22,6 +23,7 @@ const POSTE = resolve(import.meta.dirname, "..");
 const WINDOWS = process.platform === "win32";
 const pieces = { dossier: resolve(process.argv[2] ?? join(POSTE, "pieces")) };
 const MIGRATIONS = process.env.MIGRATIONS ?? resolve(POSTE, "../supabase/migrations");
+const REGLES = process.env.REGLES ?? join(POSTE, "regles", "regles-officielles.copie");
 const journal = [];
 const noter = (texte) => {
   journal.push(texte);
@@ -31,7 +33,7 @@ const noter = (texte) => {
 // Le second processus de l'essai « tuée » : il ouvre la base, puis attend d'être tué.
 if (process.env.ESSAI_A_TUER) {
   const { dossier, secret } = JSON.parse(process.env.ESSAI_A_TUER);
-  const b = await base.ouvrirLaBase({ pieces, dossier, migrations: MIGRATIONS, secret, noter });
+  const b = await base.ouvrirLaBase({ pieces, dossier, migrations: MIGRATIONS, regles: REGLES, secret, noter });
   process.send({ url: b.url });
   await new Promise(() => setInterval(() => undefined, 1000));
 }
@@ -59,7 +61,9 @@ const numeroDuMaitre = () => Number(readFileSync(join(dossier, "donnees", "postm
 const racine = mkdtempSync(join(tmpdir(), "base "));
 const dossier = join(racine, "Léa Été");
 let secret = randomBytes(32).toString("hex");
-const ouvrir = (migrations = MIGRATIONS) => base.ouvrirLaBase({ pieces, dossier, migrations, secret, noter });
+const ouvrir = (migrations = MIGRATIONS, regles = REGLES, dire = undefined) => base.ouvrirLaBase({ pieces, dossier, migrations, regles, secret, noter, dire });
+/** Ce que le fichier livré porte : combien de lignes de chaque sorte. */
+const compter = (copie, genre) => copie.split("\n").filter((l) => l.startsWith(`${genre}\t`)).length;
 const lire = (b, chemin, options = {}) => fetch(`${b.url}/rest/v1/${chemin}`, { ...options, headers: { apikey: b.cles.anon, ...options.headers } });
 
 const TABLE_D_ESSAI = `create table essai (id int primary key, nom text, v vector(3)); alter table essai enable row level security;
@@ -68,7 +72,15 @@ const TABLE_D_ESSAI = `create table essai (id int primary key, nom text, v vecto
     notify pgrst, 'reload schema';`;
 
 try {
+  // V5-71 : Postgres tué pendant que les règles se posent, puis une seconde ouverture.
+  const coupee = await ouvrir(MIGRATIONS, REGLES, (travail) => travail === "regles" && setTimeout(() => tuer(numeroDuMaitre()), 200)).then(() => "ouverte", () => "coupée");
+  exiger(coupee === "coupée", "une coupure pendant la pose des règles n'ouvre pas une base à moitié remplie");
   let b = await ouvrir();
+  const livrees = readFileSync(REGLES, "utf8");
+  const posees = async (base) => (await base.sql("select (select count(*) from ruleset_entries), (select count(*) from ruleset_entry_blocks), (select count(*) from ruleset_entry_translations), (select count(*) from ruleset_entry_refs)")).trim();
+  const attendues = ["fiche", "bloc", "traduction", "renvoi"].map((g) => compter(livrees, g)).join("|");
+  exiger((await posees(b)) === attendues && compter(livrees, "fiche") > 3400, `l'ouverture suivante finit la pose, sans doublon (fiches, blocs, traductions, renvois : ${attendues})`);
+  exiger(regles.empreinteDesRegles(await b.sql(regles.SQL_POUR_TIRER_LES_REGLES)) === regles.empreinteDesRegles(livrees), "ce que la base a reçu redonne le fichier, à l'octet près");
   exiger(readdirSync(dossier).every((f) => f !== "creation"), "aucun mot de passe ne reste en clair dans le dossier");
 
   const nombre = readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql")).length;
@@ -195,6 +207,18 @@ try {
   await base.ramasser(pieces, dossier);
   await attendre(300);
   exiger(processus().length === 0, "après un arrêt brutal, le lancement suivant ramasse tout");
+
+  // Une version de l'app dont les règles ont changé : une fiche retouchée, une fiche retirée.
+  const boule = async () => (await b.sql("select e.id, t.name from ruleset_entries e join rulesets r on r.id = e.ruleset_id join ruleset_entry_translations t on t.entry_id = e.id where r.base_system = 'dnd_srd_52' and e.entry_key = 'fireball'")).trim();
+  b = await ouvrir();
+  const avant = await boule();
+  await b.fermer();
+  const changees = join(racine, "changees.copie");
+  writeFileSync(changees, livrees.split("\n").filter((l) => !/^\w+\tdnd_srd_52\tbless\t/.test(l)).map((l) => (l.startsWith("traduction\tdnd_srd_52\tfireball\t") ? l.replace("Boule de feu", "Grosse boule de feu") : l)).join("\n"));
+  b = await ouvrir(MIGRATIONS, changees);
+  exiger(avant.endsWith("|Boule de feu") && (await boule()) === avant.replace("|", "|Grosse ").replace("Boule", "boule"), "des règles changées se posent, et la fiche garde son identifiant");
+  exiger((await b.sql("select count(*) from ruleset_entries e join rulesets r on r.id = e.ruleset_id where r.base_system = 'dnd_srd_52' and e.entry_key = 'bless'")).trim() === "0", "une fiche retirée du SRD s'en va");
+  await b.fermer();
 
   secret = randomBytes(32).toString("hex");
   b = await ouvrir();

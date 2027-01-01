@@ -229,3 +229,4 @@ Une ligne par décision : numéro, titre, statut. **Cherche ici avant d'ouvrir u
 | [0233](0233-la-base-du-poste-se-met-a-niveau-seule.md) | La base du poste reçoit les migrations à l'ouverture, chacune dans sa transaction ; une copie des fichiers avant, remise si l'une échoue | acceptée |
 | [0234](0234-l-identite-sur-la-base-du-poste.md) | Sur la base du poste, le même identifiant de compte qu'en ligne, sans mot de passe ; un petit service de comptes à nous, et le moteur signe sur place | acceptée |
 | [0235](0235-les-fichiers-du-poste-dans-un-dossier.md) | Les images du poste dans un dossier : l'aiguilleur répond comme le stockage de Supabase, et les droits restent ceux de `storage.objects` | acceptée |
+| [0236](0236-les-regles-officielles-dans-un-seul-fichier.md) | Les règles officielles du poste : le résultat de l'import dans un fichier, posé d'un bloc quand il change | acceptée |

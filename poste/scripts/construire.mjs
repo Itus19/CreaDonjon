@@ -5,7 +5,7 @@
  *      seule adresse de la base et sa clé publique ;
  *   2. l'assemblage : fichiers statiques, `sharp` pour Windows, aucun `.env` ;
  *   3. la fenêtre (TypeScript → JavaScript) ;
- *   4. les pièces de la base de la machine, puis l'installateur, par electron-builder ;
+ *   4. les pièces de la base de la machine, les règles officielles, puis l'installateur, par electron-builder ;
  *   5. la recherche de secrets dans ce qui est livré. Un seul constat : échec.
  *
  * Marche sous Windows et sous Linux (avec wine, pour l'étape 4).
@@ -103,6 +103,9 @@ writeFileSync(join(POSTE, "reglages-du-paquet.json"), JSON.stringify({ base: { u
 if (!essai && process.platform === "win32") {
   etape("Les pièces de la base");
   lancer(join(POSTE, "scripts/pieces.mjs"), [], POSTE);
+
+  etape("Les règles officielles");
+  lancer(join(POSTE, "scripts/regles.mjs"), [], POSTE);
 }
 
 if (essai) {

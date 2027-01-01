@@ -9,6 +9,7 @@ import { AccesAuxDonnees, ramasserLAncien } from "./donnees";
 import { Fichiers, type Compartiment } from "./fichiers";
 import { finirLaRemise, mettreAuNiveau } from "./migrations";
 import { Postgres } from "./postgres";
+import { poserLesRegles } from "./regles";
 
 /**
  * V5-67 (ADR 0232) — la base installée avec l'app : Postgres, l'accès aux
@@ -20,15 +21,19 @@ export type Ouverture = {
   readonly dossier: string;
   /** Le dossier des migrations livrées avec l'app. */
   readonly migrations: string;
+  /** Le fichier des règles officielles livré avec l'app ; `null` pour la base d'où on le tire. */
+  readonly regles: string | null;
   readonly secret: string;
   readonly noter: (texte: string) => void;
+  /** Ce qui prend du temps, pour l'écran de démarrage. */
+  readonly dire?: (travail: "mise-a-niveau" | "regles") => void;
 };
 
 export type Base = {
   readonly url: string;
   /** `comptes` et `moteur` vont au serveur de l'app, jamais à la page. */
   readonly cles: { readonly anon: string; readonly service: string; readonly comptes: string; readonly moteur: string };
-  /** Pour l'import des règles (V5-71) : d'un bloc, avec les droits du propriétaire. */
+  /** Pour les scripts : d'un bloc, avec les droits du propriétaire. */
   sql(texte: string): Promise<string>;
   fermer(): Promise<void>;
 };
@@ -49,7 +54,7 @@ export async function ramasser(pieces: Pieces, dossier: string): Promise<void> {
   await new Postgres(pieces, dossier, "0".repeat(64)).arreter();
 }
 
-export async function ouvrirLaBase({ pieces, dossier, migrations, secret, noter }: Ouverture): Promise<Base> {
+export async function ouvrirLaBase({ pieces, dossier, migrations, regles, secret, noter, dire = () => undefined }: Ouverture): Promise<Base> {
   const debut = Date.now();
   const postgres = new Postgres(pieces, dossier, secret);
   const clefs = clefsDe(secret);
@@ -123,7 +128,9 @@ export async function ouvrirLaBase({ pieces, dossier, migrations, secret, noter 
       await postgres.demarrer();
     }
     await postgres.poserLeSocle();
-    await mettreAuNiveau({ postgres, dossier, livrees: migrations, neuve, noter });
+    await mettreAuNiveau({ postgres, dossier, livrees: migrations, neuve, noter, avant: () => dire("mise-a-niveau") });
+    const avantLesRegles = Date.now();
+    if (regles && (await poserLesRegles(postgres, regles, () => dire("regles")))) noter(`règles officielles posées en ${Date.now() - avantLesRegles} ms`);
     await postgres.sql(sqlDeLaCleDuMoteur(clefs.moteur));
     await donnees.demarrer(postgres.port);
     const port = await portLibre();
