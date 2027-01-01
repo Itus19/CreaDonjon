@@ -1,4 +1,5 @@
 import { Agent, createServer, request, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { Demande, Reponse } from "../noyau/comptes";
 import { aiguiller } from "../noyau/baseLocale";
 
 /**
@@ -12,12 +13,24 @@ type Options = {
   /** Le port de l'accès aux données, une fois la base debout : une demande faite pendant une panne attend son tour. */
   readonly donnees: () => Promise<number>;
   readonly auSecours: () => void;
+  readonly comptes: (demande: Demande) => Promise<Reponse>;
 };
 
 /** PostgREST : 503 quand il n'a pas pu joindre la base ; la demande n'a alors rien fait. */
 const BASE_MUETTE = 503;
 
-export function ouvrirLAiguilleur({ port, donnees, auSecours }: Options): Promise<Server> {
+/** Un corps de demande de compte : court, toujours. */
+async function lireLeCorps(req: IncomingMessage): Promise<string> {
+  const morceaux: Buffer[] = [];
+  let taille = 0;
+  for await (const morceau of req as AsyncIterable<Buffer>) {
+    if ((taille += morceau.length) > 16_384) throw new Error("Demande trop longue.");
+    morceaux.push(morceau);
+  }
+  return Buffer.concat(morceaux).toString("utf8");
+}
+
+export function ouvrirLAiguilleur({ port, donnees, comptes, auSecours }: Options): Promise<Server> {
   const agent = new Agent({ keepAlive: true });
   const dire = (res: ServerResponse, code: number, message: string) => {
     if (res.headersSent) return res.destroy();
@@ -30,6 +43,12 @@ export function ouvrirLAiguilleur({ port, donnees, auSecours }: Options): Promis
     if (ou.vers === "refus") {
       req.resume();
       return void dire(res, ou.code, ou.code === 403 ? "Adresse refusée." : "Ce service n'existe pas sur cet ordinateur.");
+    }
+    if (ou.vers === "comptes") {
+      const cle = req.headers["x-cle-des-comptes"];
+      const { code, corps } = await comptes({ methode: req.method ?? "GET", chemin: ou.chemin, autorisation: req.headers.authorization, cleDesComptes: typeof cle === "string" ? cle : undefined, corps: await lireLeCorps(req) });
+      res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store" });
+      return void res.end(corps === null ? undefined : JSON.stringify(corps));
     }
     const cle = req.headers.apikey;
     const headers = { ...req.headers, host: "127.0.0.1", ...(!req.headers.authorization && typeof cle === "string" ? { authorization: `Bearer ${cle}` } : {}) };

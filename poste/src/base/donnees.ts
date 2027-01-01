@@ -19,6 +19,7 @@ export class AccesAuxDonnees {
     private readonly pieces: Pieces,
     private readonly dossier: string,
     private readonly secret: string,
+    private readonly cleDesJetons: string,
     private readonly tombe: (code: number | null) => void,
   ) {}
 
@@ -36,7 +37,7 @@ export class AccesAuxDonnees {
         PGRST_DB_ANON_ROLE: "anon",
         PGRST_DB_MAX_ROWS: "1000",
         PGRST_DB_POOL: "4",
-        PGRST_JWT_SECRET: this.secret,
+        PGRST_JWT_SECRET: this.cleDesJetons,
         PGRST_SERVER_HOST: "127.0.0.1",
         PGRST_SERVER_PORT: String(this.port),
         PGRST_ADMIN_SERVER_HOST: "127.0.0.1",

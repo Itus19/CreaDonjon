@@ -23,13 +23,13 @@ Jouer hors ligne et ne plus consommer la base en ligne en solo demande une base 
 | [V5-66](66-les-pieces-de-la-base-dans-l-installateur.md) | ☑ | Opus | sans | Les pièces de la base dans l'installateur |
 | [V5-67](67-l-app-installee-demarre-et-arrete-sa-base.md) | ☑ | Opus | sans | L'app installée démarre, surveille et arrête sa base |
 | [V5-69](69-les-fichiers-sur-le-disque.md) | ☐ | Opus | sans | Les images et les cartes se rangent sur le disque |
-| [V5-70](70-les-migrations-de-la-base-du-poste.md) | ☐ | Opus | sans | Les migrations s'appliquent à la base du poste à chaque mise à jour |
+| [V5-70](70-les-migrations-de-la-base-du-poste.md) | ☑ | Opus | sans | Les migrations s'appliquent à la base du poste à chaque mise à jour |
 | [V5-71](71-le-premier-demarrage-de-la-base.md) | ☐ | Sonnet | sans | Le premier démarrage : les règles et l'écran d'attente |
 | [V5-72](72-la-table-en-ligne-le-solo-sur-la-machine.md) | ☐ | Opus | sans | La table en ligne, le solo sur la machine : deux bases dans une app |
 | [V5-73](73-copier-ses-regles-personnelles.md) | ☐ | Opus | sans | Copier ses règles personnelles depuis la table |
 | [V5-74](74-descendre-ses-parties-sur-la-machine.md) | ☐ | Sonnet | sans | Descendre ses parties solo sur la machine |
 | [V5-75](75-les-traductions-officielles-dans-un-fichier.md) | ☐ | Opus | sans | Les règles du SRD en français sur une base neuve |
-| [V5-76](76-l-identite-du-poste-hors-ligne.md) | ☐ | Opus | sans | L'identité du poste hors ligne, et la signature du moteur faite sur place |
+| [V5-76](76-l-identite-du-poste-hors-ligne.md) | ☑ | Opus | sans | L'identité du poste hors ligne, et la signature du moteur faite sur place |
 
 ## L'ordre
 

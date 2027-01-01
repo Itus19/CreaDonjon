@@ -7,12 +7,16 @@
  */
 import { execFileSync, fork } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { randomBytes } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as attendre } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import base from "../dist/base/base.js";
+
+// Celui de l'app, pas une copie : c'est lui que la base doit contenter.
+const { createClient } = createRequire(import.meta.url)("@supabase/supabase-js");
 
 const POSTE = resolve(import.meta.dirname, "..");
 const WINDOWS = process.platform === "win32";
@@ -71,6 +75,34 @@ try {
   exiger((await b.sql("select count(*) from poste.migrations")).trim() === String(nombre), `une base neuve reçoit les ${nombre} migrations du dépôt`);
   const mondes = await fetch(`${b.url}/rest/v1/worlds?select=id`, { headers: { apikey: b.cles.service } });
   exiger(mondes.status === 200 && (await mondes.text()) === "[]", "les tables de l'app se lisent par l'aiguilleur");
+
+  // V5-76 : une session ouverte sans Internet, par le client de l'app.
+  const lea = { id: randomUUID(), email: "lea@exemple.fr", nom: "Léa d'Été" };
+  const seConnecter = (cle) => fetch(`${b.url}/auth/v1/poste/session`, { method: "POST", headers: { "x-cle-des-comptes": cle }, body: JSON.stringify(lea) });
+  exiger((await seConnecter(b.cles.anon)).status === 403, "sans la clé des comptes, aucune session ne s'ouvre");
+  await seConnecter(b.cles.comptes);
+  const session = await (await seConnecter(b.cles.comptes)).json();
+  const client = createClient(b.url, b.cles.anon, { auth: { persistSession: false, autoRefreshToken: false } });
+  const posee = await client.auth.setSession(session);
+  exiger(posee.error === null && posee.data.user.id === lea.id, "le client de l'app ouvre la session, avec l'identifiant du compte en ligne");
+  const monde = await client.from("worlds").insert({ name: "Monde d'essai", slug: "essai", owner_id: lea.id });
+  const vus = await client.from("worlds").select("owner_id");
+  exiger(monde.error === null && vus.data?.length === 1, `elle crée un monde et le relit (${monde.error?.message ?? "sans erreur"})`);
+  const sansSession = await createClient(b.url, b.cles.anon, { auth: { persistSession: false } }).from("worlds").select("id");
+  exiger(sansSession.data?.length === 0, "sans session, ce monde ne se voit pas");
+  const suite = await client.auth.refreshSession();
+  const lue = await client.auth.getClaims();
+  exiger(suite.error === null && lue.data?.claims.sub === lea.id, "la session se renouvelle et se relit");
+  const fausse = await client.auth.signInWithPassword({ email: lea.email, password: "x" });
+  exiger(fausse.error !== null, "aucun mot de passe n'ouvre la base de la machine");
+
+  const signe = (cle) => {
+    const p_payload = JSON.stringify({ key_id: "poste", nonce: randomUUID(), issued_at: new Date().toISOString(), campaign_id: randomUUID(), changes: [] });
+    return client.rpc("apply_engine_change", { p_payload, p_signature: createHmac("sha256", Buffer.from(cle, "hex")).update(p_payload).digest("hex") });
+  };
+  const bonne = (await signe(b.cles.moteur)).error?.message;
+  const mauvaise = (await signe("00".repeat(32))).error?.message;
+  exiger(mauvaise === "signature invalide" && bonne !== mauvaise, `la base vérifie la signature faite sur place (ensuite : ${bonne})`);
 
   await b.sql(TABLE_D_ESSAI);
   const un = async (sql) => (await b.sql(sql)).trim();

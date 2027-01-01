@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { EMETTEUR, signerUnJeton } from "./comptes";
 
 /**
  * V5-67 (ADR 0232) — ce que la base de la machine doit dire pour que l'app la
@@ -70,6 +70,8 @@ grant anon, authenticated, service_role to authenticator;
 
 alter database postgres set search_path = public, extensions;
 create schema extensions;
+-- Supabase la pose là d'avance ; les fonctions signées l'y cherchent par son nom entier.
+create extension pgcrypto with schema extensions;
 grant usage on schema public, extensions to anon, authenticated, service_role;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
@@ -114,25 +116,20 @@ create function storage.foldername(name text) returns text[] language sql immuta
 `;
 }
 
-const enBase64 = (objet: object) => Buffer.from(JSON.stringify(objet)).toString("base64url");
-
-/** Les deux clés qu'un client Supabase présente. Elles n'ouvrent que la base de cette machine. */
-export function cleDuRole(role: "anon" | "service_role", secret: string): string {
-  const tete = `${enBase64({ alg: "HS256", typ: "JWT" })}.${enBase64({ iss: "creadonjon-poste", role, iat: 1_767_225_600, exp: 4_891_363_200 })}`;
-  return `${tete}.${createHmac("sha256", secret).update(tete).digest("base64url")}`;
-}
+/** La clé qu'un client Supabase présente d'abord. Elle n'ouvre que la base de cette machine. */
+export const cleDuRole = (role: "anon" | "service_role", cleDesJetons: string): string => signerUnJeton({ iss: EMETTEUR, role, iat: 1_767_225_600, exp: 4_891_363_200 }, cleDesJetons);
 
 /**
  * Où mène une adresse demandée à l'aiguilleur. Un nom d'hôte étranger est
  * refusé : une page web peut faire pointer son propre nom vers la machine.
  */
-export type Destination = { readonly vers: "donnees"; readonly chemin: string } | { readonly vers: "refus"; readonly code: 403 | 501 };
+export type Destination = { readonly vers: "donnees" | "comptes"; readonly chemin: string } | { readonly vers: "refus"; readonly code: 403 | 501 };
 
 export function aiguiller(url: string, hote: string | undefined, origine: string | undefined): Destination {
   if (!estLaMachine(hote) || (origine !== undefined && !estLaMachine(origine.replace(/^https?:\/\//, "")))) return { vers: "refus", code: 403 };
-  const suite = /^\/rest\/v1(\/.*|\?.*|)$/.exec(url)?.[1];
+  const [, service, suite] = /^\/(rest|auth)\/v1(\/.*|\?.*|)$/.exec(url) ?? [];
   if (suite === undefined) return { vers: "refus", code: 501 };
-  return { vers: "donnees", chemin: suite.startsWith("/") ? suite : `/${suite}` };
+  return { vers: service === "rest" ? "donnees" : "comptes", chemin: suite.startsWith("/") ? suite : `/${suite}` };
 }
 
 function estLaMachine(hote: string | undefined): boolean {

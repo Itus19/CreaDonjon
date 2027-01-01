@@ -2,6 +2,7 @@ import type { Server } from "node:http";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { cleDuRole } from "../noyau/baseLocale";
+import { clefsDe, repondreAuxComptes, sqlDeLaCleDuMoteur, sqlDInscription } from "../noyau/comptes";
 import { ouvrirLAiguilleur } from "./aiguilleur";
 import { portLibre, programme, type Pieces } from "./commandes";
 import { AccesAuxDonnees, ramasserLAncien } from "./donnees";
@@ -24,7 +25,8 @@ export type Ouverture = {
 
 export type Base = {
   readonly url: string;
-  readonly cles: { readonly anon: string; readonly service: string };
+  /** `comptes` et `moteur` vont au serveur de l'app, jamais à la page. */
+  readonly cles: { readonly anon: string; readonly service: string; readonly comptes: string; readonly moteur: string };
   /** Pour l'import des règles (V5-71) : d'un bloc, avec les droits du propriétaire. */
   sql(texte: string): Promise<string>;
   fermer(): Promise<void>;
@@ -49,6 +51,7 @@ export async function ramasser(pieces: Pieces, dossier: string): Promise<void> {
 export async function ouvrirLaBase({ pieces, dossier, migrations, secret, noter }: Ouverture): Promise<Base> {
   const debut = Date.now();
   const postgres = new Postgres(pieces, dossier, secret);
+  const clefs = clefsDe(secret);
   await ramasser(pieces, dossier);
 
   await finirLaRemise(postgres.donnees);
@@ -61,7 +64,7 @@ export async function ouvrirLaBase({ pieces, dossier, migrations, secret, noter 
   let abandonnee = false;
   let secours: Promise<void> = Promise.resolve();
   const chutes: number[] = [];
-  const donnees = new AccesAuxDonnees(pieces, dossier, secret, (code) => {
+  const donnees = new AccesAuxDonnees(pieces, dossier, secret, clefs.jetons, (code) => {
     noter(`l'accès aux données s'est arrêté (code ${code})`);
     relever();
   });
@@ -120,13 +123,14 @@ export async function ouvrirLaBase({ pieces, dossier, migrations, secret, noter 
     }
     await postgres.poserLeSocle();
     await mettreAuNiveau({ postgres, dossier, livrees: migrations, neuve, noter });
+    await postgres.sql(sqlDeLaCleDuMoteur(clefs.moteur));
     await donnees.demarrer(postgres.port);
     const port = await portLibre();
-    serveur = await ouvrirLAiguilleur({ port, donnees: () => secours.then(() => donnees.port), auSecours: relever });
+    serveur = await ouvrirLAiguilleur({ port, donnees: () => secours.then(() => donnees.port), auSecours: relever, comptes: (demande) => repondreAuxComptes(demande, clefs, async (personne) => void (await postgres.sql(sqlDInscription(personne)))) });
     noter(`base ${neuve ? "créée" : "ouverte"} en ${Date.now() - debut} ms`);
     return {
       url: `http://127.0.0.1:${port}`,
-      cles: { anon: cleDuRole("anon", secret), service: cleDuRole("service_role", secret) },
+      cles: { anon: cleDuRole("anon", clefs.jetons), service: cleDuRole("service_role", clefs.jetons), comptes: clefs.comptes, moteur: clefs.moteur },
       sql: (texte) => postgres.sql(texte),
       fermer,
     };
