@@ -46,8 +46,9 @@ describe("les personnes en place décident (V4-268)", () => {
   });
 
   it("chaque fait décidé cite un siège, un rang et une à trois raisons, et personne ne décide deux fois l'an", () => {
+    // Un pacte rompu par décision est rare : la graine 3 en a trois (V5-64).
     const genres = new Set<string>();
-    for (const h of [...histoires, runSimulation(mondeCroyant(1), { years: 1_000 })]) {
+    for (const h of [...histoires, runSimulation(mondeCroyant(3), { years: 1_000 })]) {
       const vues = new Set<string>();
       for (const e of h.journal.filter(seDecide)) {
         const par = e.cause?.par;
