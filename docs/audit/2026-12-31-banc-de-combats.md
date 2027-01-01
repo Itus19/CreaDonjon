@@ -74,4 +74,4 @@ Les nombres viennent de la vraie fiche et des vrais blocs du SRD 5.2.1. Il n'y a
 
 ## Proposé à l'auteur
 
-Un sort de protection qui donne une base de 13 et compte **son intention parmi les défenses** : le dernier tableau le montre, le ou la mage revient à 49 % au niveau 3 et 60 % au niveau 7, et reste fragile (71 %) au niveau 12. À décider avec V5-31.
+Un sort de protection qui donne une base de 13 et compte **son intention parmi les défenses** : le dernier tableau le montre, le ou la mage revient à 49 % au niveau 3 et 60 % au niveau 7, et reste fragile (71 %) au niveau 12. **Accepté par l'auteur le 1er janvier 2027** : pouvoir `armor` (V5-31).

@@ -25,8 +25,10 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 - `src/core/rules/pouvoirsMagiques.ts` : la table fermée intention × pouvoir × briques, reprise au §7.2 de la spécification avec treize sorts de référence. Elle tient lieu des lignes directrices.
 - Éléments, intentions, mélanges et contrecoup sont des données de la fiche de compétence (`skill.magic`).
 
+- **L'armure magique** (choix de l'auteur, 1er janvier 2027) : pouvoir `armor` de Protéger, sur soi, 3 points pour une heure. Base 13 sans armure, et Protéger compte parmi les défenses. Corrigé au passage : Armure du mage ajoutait tout le niveau de Réflexes à la base, puis encore sa moitié.
+
 **Limites**
-- La protection des mages (CA de base 13) attend le choix de l'auteur : elle n'est pas dans la table.
+- Les éléments qui ouvrent l'armure magique sont dans le fichier de règles de l'auteur : il faut le réimporter pour la voir dans l'atelier.
 - Un sort a un seul pouvoir ; seul un coup porte en plus un état et une poussée.
 - Sept pouvoirs attendent leur brique, faite par V5-40 et V5-41 : le temps, l’esprit, la matière et le ciel. Agir sur un lieu qu'on ne voit pas (+4) n'a pas de brique non plus.
 - Les murs, les zones qui restent et les créatures appelées existent en briques mais n'ont pas encore de pouvoir : à ajouter à la table quand l'usage le demandera.

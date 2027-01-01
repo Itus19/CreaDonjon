@@ -129,6 +129,8 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "prof.armor.shield", category: "prof" },
   { target: "ac.unarmored", category: "ac_unarmored" },
   { target: "ac.unarmored_no_shield", category: "ac_unarmored" },
+  // V5-31 : sans classes, un niveau qui compte parmi les défenses tant qu'on ne porte pas d'armure.
+  { target: "ac.unarmored_defense", category: "ac_unarmored" },
   ...PASSIVE_SKILLS.map((s): ModifierTargetOption => ({ target: `passive.${s}`, category: "passive", skill: s })),
   { target: "attacks_per_action", category: "attacks" },
   // V4-137 : Lame assoiffée, Lame dévorante — avec l'arme de pacte seulement.
