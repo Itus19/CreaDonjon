@@ -27,5 +27,4 @@ Les objets sont le thème 17 du backlog V4 : V4-412 attend V5-31 et V5-32, V5-51
 
 ## Ce qui attend l'auteur
 
-- Le nom définitif des règles (« Règles CreaDonjon » en attendant).
-- Les quatre règles d'équilibre entre qui canalise et qui croit (spec §7.7), proposées le 31 décembre.
+- Rien : le nom (« Règles CreaDonjon ») et l'équilibre de la foi (spec §7.7) sont décidés depuis le 1er janvier 2027.
