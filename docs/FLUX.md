@@ -204,6 +204,9 @@ sequenceDiagram
             IA-->>M: le texte au fil de l'eau (V4-18)
             M-->>N: des lignes « morceau », montrées sous les yeux
             Note over M: le texte entier est journalisé une fois, jamais relu comme une donnée
+        else Texte du moteur reformulé (cran reformulé, V4-317)
+            M->>IA: appel 2 : la reformulation (solo_rephrase) du texte déjà à l'écran
+            IA-->>M: le texte récrit, journalisé seulement si le garde l'accepte
         else Ancien récit (cran grand, l'IA propose encore)
             M->>IA: appel 2 : la narration (solo_turn)
             IA-->>M: récit + propositions structurées
