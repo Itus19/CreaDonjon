@@ -62,6 +62,14 @@ const metier = (s: SceneState): Metier => zSceneState.shape.metiers.parse(s.meti
 beforeEach(() => void Object.assign(base, { bourse: 0, de: 10, pris: [], scene: null, appartenance: "outsider", refuse: false, fiche: null }));
 
 describe("les quatre villes du §5.12, de bout en bout (V4-334)", () => {
+  it("V5-65 : dans la rue, on cherche du travail comme sur le marché", async () => {
+    const marche = scene(ville(PORT_CENDRE), 100);
+    const rue: SceneState = { ...marche, life: { ...marche.life!, placeType: "street" } };
+    const dits = (await dire(marche, fiche(), "Je cherche du travail.")).faits;
+    expect(dits.length).toBeGreaterThan(0);
+    expect((await dire(rue, fiche(), "Je cherche du travail.")).faits).toEqual(dits);
+  });
+
   it("Port-Cendre : à qui est libre, on dit que la main asservie fait l'ouvrage ; qui se fait obéir y garde les autres, et en vit", async () => {
     const s = scene(ville(PORT_CENDRE), 100);
     const sans = await dire(s, fiche(), "Je cherche du travail.");

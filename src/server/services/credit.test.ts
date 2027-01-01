@@ -64,6 +64,14 @@ describe("emprunter en jeu (V4-335)", () => {
     expect(rendu.faits[0]).toContain("reprend son gage");
   });
 
+  it("V5-65 : dans la rue, on prête aux mêmes conditions que sur le marché", async () => {
+    const marche = scene(OUVERTE);
+    const rue = scene(OUVERTE, { life: { ...marche.life!, placeType: "street" } });
+    const offre = (await dire(marche, "Qui prête de l'argent, ici ?")).faits;
+    expect(offre[0]).toContain("20 % par an");
+    expect((await dire(rue, "Qui prête de l'argent, ici ?")).faits).toEqual(offre);
+  });
+
   it("si la bourse ne bouge pas, le gage revient et rien n'est dû", async () => {
     base.refuse = true;
     const s = scene(OUVERTE);

@@ -53,6 +53,7 @@ const QUARTIERS_VOULUS: Record<OccupantPlaceType | "maison", readonly (readonly 
   hermitage: [["farm", "countryside"]],
   bathhouse: [["craftsmen", "merchant"], ["gate"]],
   burial_ground: [["farm", "countryside"], ["gate", "temple"]],
+  street: [],
   embassy: [["patriciate", "administration"], ["castle", "merchant"]],
   smoking_den: [["slum", "gate"], ["craftsmen"]],
   gambling_house: [["merchant", "gate"], ["slum", "craftsmen"]],

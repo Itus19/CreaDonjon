@@ -33,6 +33,7 @@ export const GABARIT_PRINCIPAL: Record<OccupantPlaceType, SpaceKind> = {
   embassy: "piece",
   bathhouse: "salle-commune",
   burial_ground: "place",
+  street: "place",
   smoking_den: "salle-commune",
   gambling_house: "salle-commune",
   brothel: "salle-commune",

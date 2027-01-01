@@ -53,6 +53,13 @@ describe("employer, en jeu (V4-296)", () => {
     expect(r.faits[0]).toContain("renvoie");
   });
 
+  it("V5-65 : dans la rue, on embauche comme sur le marché", async () => {
+    const marche = enVille();
+    const rue = enVille({ life: { ...marche.life!, placeType: "street" } });
+    const [ligne] = await carte(rue);
+    expect(equipe((await dire(rue, ligne!.gestes[0]!.phrase)).scene)!.employes).toHaveLength(1);
+  });
+
   it("une saison passe : l'équipe rapporte, et mal payée trois saisons elle s'en va", async () => {
     let scene = (await dire(enVille(), "J'embauche quelqu'un pour mon échoppe.")).scene;
     const avant = base.bourse;

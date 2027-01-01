@@ -132,6 +132,14 @@ describe("les trois histoires du §8.9, avec un personnage (V4-345)", () => {
     expect((await dire(retour, "J'enseigne aux gens d'ici la charpente navale.")).faits.join()).toContain("On sait déjà ici");
   });
 
+  it("V5-65 : dans la rue d'une ville qui écrit, un scribe lit le livre", async () => {
+    base.sac = sac([{ ...TRAITE(), concealed: undefined }]);
+    base.bourse = 100_000;
+    const port = enVille(null, "port", PORT, 110);
+    const lu = await dire({ ...port, life: { ...port.life!, placeType: "street" } }, "Je fais traduire le livre par un scribe.");
+    expect(lu.faits.join()).toContain("traité de la charpente navale");
+  });
+
   it("un savoir tenu par un clergé : le temple n'enseigne la médecine qu'aux siens", async () => {
     const s = enVille(null, "temple", TEMPLE, 100);
     expect((await dire(s, "Je veux apprendre la médecine.")).faits.join()).toContain("le temple n'enseigne qu'aux siens");

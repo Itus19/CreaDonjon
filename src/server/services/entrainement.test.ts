@@ -18,9 +18,6 @@ vi.mock("./characterActions", () => ({ getOrInitializeRuntimeState: async () => 
 vi.mock("./runtimeState", () => ({ applyRuntimeStateChange: async (_s: unknown, p: { patch: Partial<RuntimeState> }) => void (etat = { ...etat, ...p.patch }) }));
 /** V5-32 : les sorts que le personnage vient d'apprendre, et la fiche de Boule d'Ael (5 points). */
 const appris: string[] = [];
-/** La ville dont on foule les rues, quand la scène ne la porte pas. */
-let rue: unknown = null;
-vi.mock("./sceneLife", () => ({ dansSaVille: async (_s: unknown, s: SceneState) => (rue ? { ...s, life: { locationId: s.locationId, cityId: s.locationId, settlement: rue } } : s) }));
 vi.mock("./recettes", () => ({ savoirLeSort: async (_s: unknown, _c: unknown, cle: string) => (appris.push(cle), true) }));
 vi.mock("./objetsQuiLancent", () => ({ sortsDesObjets: (c: { parchemins?: string[] }) => (c.parchemins ?? []).map((spellKey) => ({ spellKey, lancer: { consomme: true } })) }));
 vi.mock("./referenceChips", () => ({ resolveRuleNames: async (_s: unknown, _r: string, _l: string, cles: string[]) => new Map(cles.map((c) => [c, "Boule d'Ael"])) }));
@@ -53,7 +50,6 @@ beforeEach(() => {
   etat = defaultRuntimeState();
   maitresse = { ...defaultRuntimeState(), practice: { hours: { "t-forge": heuresPour(9) } } };
   amitie = null;
-  rue = null;
   bourse = 100_000;
   present = { id: "pnj", nom: "Odile" };
 });
@@ -164,12 +160,8 @@ describe("étudier un sort (V5-32)", () => {
     expect(appris).toEqual(["boule"]);
     expect(bourse).toBe(100_000 - 2 * 100);
   });
-  it("V5-38 : dans la rue, où la scène ne porte pas la ville, on trouve les mêmes maîtres", async () => {
+  it("V5-38 : une demande qui ne nomme rien de connu parle d'autre chose, sans être un entraînement raté", async () => {
     present = null;
-    rue = { population: 500, history_present: { spells: { known: [["boule", "Boule d'Ael", 5]] }, traces: [] } };
-    expect(await jouer("Je demande à un maître de m'enseigner Boule d'Ael", { ctx: mage() })).toMatchObject({ jours: 1 });
-    expect(bourse).toBe(100_000 - 100);
-    // Une demande qui ne nomme rien de connu parle d'autre chose : elle n'est pas un entraînement raté.
     expect(await jouer("Je demande à Jean de m'apprendre la nouvelle", { ctx: mage() })).toBeNull();
   });
   it("V5-38 : un grimoire de ruine déjà lu s'étudie comme un parchemin", async () => {

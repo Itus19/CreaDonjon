@@ -51,6 +51,15 @@ describe("le logis en jeu", () => {
     expect((await lireTonLogis(supabase, { campaignId: "c", userId: "u" }))!.actuel).toContain("quartier du marché");
   });
 
+  it("V5-65 : dans la rue, on trouve une chambre comme à l'auberge", async () => {
+    const auberge = scene(true);
+    const rue: SceneState = { ...auberge, life: { ...auberge.life!, placeType: "street", quartiers: { ici: null, ville: ["castle", "gate", "market"] } } };
+    enBase = rue;
+    const vue = (await lireTonLogis(supabase, { campaignId: "c", userId: "u" }))!;
+    const r = await repondrePourLeLogis(supabase, { ...qui, scene: rue, texte: vue.quartiers[1]!.cases.find((x) => x.toit === "lodger")!.phrase });
+    expect(r.scene.logis!.pj).toMatchObject({ toit: "lodger", quartier: "market" });
+  });
+
   it("le logis se garde à la ville, pas au site de la carte ; une partie d'avant y revient (V4-294)", async () => {
     const r = await repondrePourLeLogis(supabase, { ...qui, scene: scene(true), texte: "Je m'installe chez l'habitant, quartier du marché." });
     expect(r.scene.logis!.pj!.cityId).toBe("cite");

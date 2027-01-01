@@ -41,7 +41,7 @@ export const ENTENDUS_PAR_JOUR = 3;
 /** Une chance sur trois à chaque tour où l'on peut entendre quelque chose. */
 const CHANCES = 3;
 /** Un ermitage n'a pas de voisins de table. */
-const SANS_VOISINS: ReadonlySet<OccupantPlaceType> = new Set(["hermitage"]);
+const SANS_VOISINS: ReadonlySet<OccupantPlaceType> = new Set(["hermitage", "street"]);
 
 const PREFIXE = "entendu:";
 const idDansLesNouvelles = (jour: number, id: string) => `${PREFIXE}${jour}:${id}`;
