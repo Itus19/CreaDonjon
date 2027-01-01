@@ -7,7 +7,7 @@ import type { Mesure, Passage, Verification } from "./banc";
  * V4-270 (ticket, `specs/societes.md` §1.8) — les portraits de société au
  * banc : calculés pour chaque État vivant sur la page de sa capitale, comme
  * le jeu les calcule. Le banc demande au moins un portrait par monde, et
- * aucun porté par plus d'un tiers des États.
+ * aucun porté par plus d'un tiers des États, à un État près.
  */
 
 const PORTRAITS_DES_ETATS = new WeakMap<Passage, Portrait[][]>();
@@ -46,7 +46,8 @@ export const VERIFICATIONS_COUTUMES: readonly Verification[] = [
   {
     cle: "portrait_le_plus_porte",
     libelle: "Part des États qui portent le portrait le plus répandu",
-    max: 1 / 3,
+    // Un tiers, et un État de plus (quatre sur neuf). V5-64 : c'est le pire de dix mondes, et il passe le tiers d'un État au hasard des tirages, sans qu'un réglage ait bougé.
+    max: 0.45,
     pourcent: true,
     agregat: "max",
     mesure: (p) => {

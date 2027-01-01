@@ -89,8 +89,8 @@ const PIETE = MORES_AXES.indexOf("piety");
 const ENTRAIDE = MORES_AXES.indexOf("mutual_aid");
 
 const vit = (state: WorldSimState, e: number): boolean => state.states[e].founded && state.states[e].mort === null;
-/** L'abondance des drogues dans une ville : celles de sa terre, ou celles que ses routes ouvertes lui apportent. */
-const abondanceDe = (state: WorldSimState, monde: MondeSim, i: number): number => Math.max(monde.drogueLocale[i], monde.drogueVenue[i] * state.economie.ouverture[i]);
+/** L'abondance des drogues dans une ville : celles de sa terre, ou celles que ses routes ouvertes lui apportent, pesée par leur rareté dans ce monde. */
+const abondanceDe = (state: WorldSimState, monde: MondeSim, i: number): number => Math.max(monde.drogueLocale[i], monde.drogueVenue[i] * state.economie.ouverture[i]) * monde.rareteDesDrogues;
 
 type Emit = (event: HistoryEvent, cause?: Cause) => void;
 

@@ -151,6 +151,8 @@ export interface MondeSim {
   /** V4-217 — l'abondance des drogues, de 0 à 1 : celles de sa terre, et celles que les routes ouvertes lui apportent. */
   drogueLocale: Float64Array;
   drogueVenue: Float64Array;
+  /** V5-64 — ce que vaut ici la drogue, de 0 à 1 (`rareteDe`). */
+  rareteDesDrogues: number;
   /** V4-279 — par famille de `FAMILLES_NEGOCIEES`, ce que chaque ville a de reste ou ce qui lui manque, en crans (0 hors de la carte). */
   soldes: readonly Float64Array[];
   /** V3.2-190 — ce que sa terre produit (1 = ordinaire) : les biens de la carte ou la table par biome, plus la côte, le fleuve, et (V4-40) la croisée des routes et les ressources. */
@@ -233,6 +235,21 @@ function repandreLaDrogue(locale: Float64Array, voisins: readonly (readonly numb
     }
   }
   return venue;
+}
+
+/** L'abondance moyenne sous laquelle la drogue garde toute sa valeur. */
+const ABONDANCE_ORDINAIRE = 0.1;
+
+/**
+ * V5-64 — ce qui pousse partout ne rapporte rien : personne ne fait métier de
+ * le pousser. Sans cela, sur une carte tropicale, près d'une ville sur deux
+ * était une ville droguée. Propre au monde, et fixe : elle ne dépend que des
+ * terres et des routes.
+ */
+export function rareteDe(venue: ArrayLike<number>): number {
+  let total = 0;
+  for (let i = 0; i < venue.length; i++) total += venue[i]!;
+  return total <= ABONDANCE_ORDINAIRE * venue.length ? 1 : (ABONDANCE_ORDINAIRE * venue.length) / total;
 }
 
 /**
@@ -385,6 +402,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
   const menaceVolcan = new Uint8Array(n);
   for (const v of volcans) for (const i of v.villes) menaceVolcan[i] = 1;
 
+  const drogueVenue = repandreLaDrogue(drogueLocale, voisins, voisinsKm, voisinsMer);
   return {
     siteIds,
     horsCarte,
@@ -434,7 +452,8 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     alteree,
     soldes,
     drogueLocale,
-    drogueVenue: repandreLaDrogue(drogueLocale, voisins, voisinsKm, voisinsMer),
+    drogueVenue,
+    rareteDesDrogues: rareteDe(drogueVenue),
     productivite,
     fertilite,
     acces,

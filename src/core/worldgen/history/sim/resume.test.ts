@@ -48,8 +48,10 @@ describe("le résumé compact de l'histoire (V3.2-193)", () => {
   });
 
   it("V4-289 : dit ce que prend chaque bande qui pille, et jamais un embargo entre deux États en guerre", () => {
-    // Une graine dont l'histoire laisse une bande en route (V4-264 : elles sont plus rares).
-    const present = simulateHistory({ ...MONDE_ESSAI, seed: 16 }, { years: 1_500 }).summary!.present!;
+    // La première graine dont l'histoire laisse une bande en route : cherchée, parce qu'un réglage de l'histoire la change (V5-64).
+    const presentDe = (seed: number) => simulateHistory({ ...MONDE_ESSAI, seed }, { years: 1_500 }).summary!.present!;
+    let present = presentDe(1);
+    for (let seed = 2; seed <= 60 && !present.bands?.length; seed++) present = presentDe(seed);
     const parts = new Map(present.tolls ?? []);
     for (const [id, genre] of present.bands ?? []) {
       expect(parts.has(id)).toBe(GENRES_DE_BANDE[genre] !== "mercenaires");

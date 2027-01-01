@@ -86,8 +86,8 @@ describe("vivreLAbsence (V3.2-196) : l'absence par le pas de l'histoire", () => 
   it("une absence de dix ans sur un grand monde : catastrophes, migrations, guerres avec effets, frise triée et visibilité", () => {
     const monde = grandMonde();
     const snap = versInstantane(runSimulation(monde, { years: 300, instantane: true }).instantane!);
-    // V4-87 : la graine 3 vit désormais dix ans de paix ; sept graines sur huit ont leur guerre.
-    const r = vivreLAbsence({ world: monde, instantane: snap, jusquA: monde.presentYear + 10, graineDePartie: 4, ici: nulle });
+    // Sept graines sur huit ont leur guerre en dix ans ; la 4 vit en paix depuis V5-64, comme la 3 depuis V4-87.
+    const r = vivreLAbsence({ world: monde, instantane: snap, jusquA: monde.presentYear + 10, graineDePartie: 1, ici: nulle });
     const sortes = new Set(r.events.map((e) => e.kind));
     expect([...sortes].some((k) => ["epidemic", "flood", "fire", "earthquake", "storm", "locusts", "eruption", "famine", "drought"].includes(k))).toBe(true);
     expect(r.populations.some((p) => p.apres !== p.avant)).toBe(true);
@@ -97,7 +97,7 @@ describe("vivreLAbsence (V3.2-196) : l'absence par le pas de l'histoire", () => 
     expect(r.entrees.some((e) => e.id.includes("ruler_death"))).toBe(false);
     // Personne nulle part : seul ce qui vaut 8 et plus est public.
     const ici = { etat: monde.states[0]!.id, villesConnuesProches: new Set<string>() };
-    const vu = vivreLAbsence({ world: monde, instantane: snap, jusquA: monde.presentYear + 10, graineDePartie: 4, ici });
+    const vu = vivreLAbsence({ world: monde, instantane: snap, jusquA: monde.presentYear + 10, graineDePartie: 1, ici });
     const publiques = (es: TimelineEntry[]) => es.filter((e) => e.visibility.level === "public").length;
     expect(publiques(vu.entrees)).toBeGreaterThanOrEqual(publiques(r.entrees));
   });

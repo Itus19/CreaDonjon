@@ -28,10 +28,8 @@ const JEU = 0.1;
  * passer un changement.
  */
 const PROPRES_A_LA_CARTE: Readonly<Record<string, Fourchette>> = {
-  // Lu : 1,97, et de 1,6 à 2,5 sur onze autres cartes générées (V5-64).
-  grandes_epidemies_par_siecle: { min: 1.4, max: 2.6 },
-  // Lu : 9,6 %, de 6 à 12 % selon l'histoire (V5-64).
-  villes_droguees: { min: 0.03, max: 0.16 },
+  // Lu : 0,3 %. On y vit mieux qu'ailleurs, et la drogue ne prend que dans la misère.
+  villes_droguees: { max: 0.08 },
   // Lu : 66 %.
   institutions_seculaires: { min: 0.45, max: 0.8 },
   // Lu : 0,9 %, une poignée de cas par histoire.

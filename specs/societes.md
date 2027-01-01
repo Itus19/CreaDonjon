@@ -358,7 +358,7 @@ Une ligne dont la source manque ne s'écrit pas. Deux villes voisines du même p
 
 ### 1.8 Les portraits
 
-Le nom qu'on donne à une société quand quelques valeurs et jugements passent ensemble un seuil. Déduit, jamais gardé ; calculé pour une ville, et pour un État sur sa capitale. Au plus deux portraits par ville, les plus nets d'abord. Les seuils sont exigeants exprès : le banc de V4-270 demande au moins un portrait par monde, et aucun porté par plus d'un tiers des États.
+Le nom qu'on donne à une société quand quelques valeurs et jugements passent ensemble un seuil. Déduit, jamais gardé ; calculé pour une ville, et pour un État sur sa capitale. Au plus deux portraits par ville, les plus nets d'abord. Les seuils sont exigeants exprès : le banc de V4-270 demande au moins un portrait par monde, et aucun porté par plus d'un tiers des États (à un État près depuis V5-64 : le pire de dix mondes passe le tiers au hasard des tirages).
 
 Liste à valider par l'auteur. « Haut » veut dire au moins 0,5 ; « bas », au plus −0,5. *Réglé au banc (V4-270, lot 3) : 0,7 pour les mœurs et l'intime, 0,3 pour les valeurs nouvelles, qui s'écartent moins.*
 

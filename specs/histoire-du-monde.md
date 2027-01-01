@@ -402,7 +402,7 @@ Une **bande** est un objet gardé : identifiant, genre (brigands, pirates, merce
 **Tel que codé** (V4-217, 28 décembre 2026, `src/core/worldgen/history/sim/vice.ts` ; à relire par Fable). Le code s'écarte des formules ci-dessous là où le réglage l'a demandé, et ce paragraphe l'emporte :
 
 - La cible des consommateurs est `0,01 + 0,04 × misere + 0,02 si guerre depuis moins de dix ans + 2 × abondance × misere²`, multipliée par `1 − 0,5 × garde` sous un interdit, moins 0,03 pendant des soins. Avec la somme d'origine, toutes les villes d'Anteau se ressemblaient (de 5 à 13 %) et aucune ne passait 15 % : la drogue prend désormais là où elle arrive **et** où la vie est dure. La guerre pèse peu, parce qu'un État d'Anteau en a presque toujours une de moins de dix ans. Le réglage d'origine (`0,5 × abondance × misere³`) a été relevé quand les guerres rouvertes sans fin ont disparu (§25) : les villes étaient moins misérables, et la drogue ne prenait plus que dans une ville sur deux cents. Le plafond de 0,4 se pose avant l'interdit et les soins, pour qu'ils se voient même là où tout le monde consomme.
-- L'abondance (0 à 1) est celle du présent (`specs/economie-des-denrees.md` §4) sans les guerres : le surplus de la terre, ou celui des voisines moins la route ; la part venue suit l'ouverture des liens de l'année.
+- L'abondance (0 à 1) est celle du présent (`specs/economie-des-denrees.md` §4) sans les guerres : le surplus de la terre, ou celui des voisines moins la route ; la part venue suit l'ouverture des liens de l'année. V5-64 la multiplie par la rareté des drogues dans ce monde (§13.9).
 - La couche passe tous les cinq ans, un cinquième des États chaque année.
 - La crise est celle d'un État : elle commence quand trois de ses villes sur dix sont au-dessus de 0,15 depuis cinq ans, finit quand moins de trois sur dix passent 0,12, et s'écrit à sa fin (`drug_crisis`). L'État répond au début, puis tous les dix ans, jamais deux fois de suite pareil (`vice_policy`). Un État qui s'endette peut aussi taxer ou prendre en régie un commerce, une fois en quarante ans.
 - Le statut de départ se tire d'après les mœurs de la capitale ; une ville libre laisse tout libre. Un interdit coûte au trésor `0,1 × part`.
@@ -517,6 +517,13 @@ Sur vingt graines du monde d'essai et sur Anteau, à l'aperçu et au banc de coh
 | Abolitions, sur 2 000 ans | au moins une dans trois mondes sur quatre |
 
 **Mesuré par V4-264** (dix graines d'Anteau, 2 000 ans, aucun réglage en écart) : liens peu fréquentés 28 % ; 4,6 bandes vivantes pour cent villes (de 2,9 à 6,1), dix ans de vie médiane, 59 % dispersées, 31 % détruites, 1,4 % devenues seigneurs ; 3,3 fois plus de naissances chez les vaincus. `npm run test:lent` rejoue ces fourchettes sur une carte suivie par Git.
+
+**Sur les cartes que l'app génère** (V5-64, dix cartes, deux histoires de 2 000 ans chacune). Elles ont deux fois plus de ports qu'Anteau, des villes plus proches et plus peuplées, et la drogue y pousse presque partout. Trois choses ont changé :
+- une épidémie passe par mer comme par 1 500 km de route, au lieu de 300, et naît un peu moins souvent (une chance sur 4 000 par an et par grande ville, au lieu de 3 500) ;
+- l'abondance des drogues se pèse par leur **rareté** dans ce monde : `min(1, 0,1 / abondance moyenne)`. Ce qui pousse partout ne rapporte rien, et personne ne fait métier de le pousser ;
+- mesuré : 1,35 grande épidémie par siècle (de 0,9 à 1,9 selon la carte), 3,8 % de villes droguées (de 0,4 à 7,9). Anteau reste dans ses fourchettes.
+
+**Les liens par cran** ne se jugent que sur une carte de la densité d'Anteau. Sur les cartes générées, 15 % des liens sont peu fréquentés et 11 % sont de grands axes, parce qu'il y passe vraiment plus de monde. Les seuils restent fixes (§13.2) : les rapporter à la carte rendrait toute route ordinaire. V5-18, qui trace les routes d'après le commerce, reprendra cette cible.
 
 Les cibles du §12.8 tiennent toujours, couches nouvelles allumées. **Budget** sur Anteau, 2 000 ans : chaque couche nouvelle sous 40 ms (la servitude : 150 ms, §13.6), les autres ensemble sous 120 ms ; un an de jeu reste sous 5 ms, étape `faits` comprise ; `traficDuLien` au présent, moins d'une milliseconde par lien.
 
