@@ -40,6 +40,7 @@ let base: Promise<Base | null> = Promise.resolve(null);
 let fenetre: BrowserWindow | null = null;
 let enDemarrage = false;
 let onFerme = false;
+let toutEstArrete = false;
 /** Une mise à jour qui n'a pas abouti se dit sous les étapes suivantes, sans arrêter l'ouverture. */
 let avis: string | undefined;
 let passer: () => void = () => undefined;
@@ -204,13 +205,15 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on("window-all-closed", () => app.quit());
   app.on("before-quit", (evenement) => {
+    if (toutEstArrete) return;
+    // La dernière fenêtre fermée redemande de quitter : on attend quand même la fin de l'arrêt.
+    evenement.preventDefault();
     if (onFerme) return;
     onFerme = true;
-    if (!serveur && !AVEC_LA_BASE) return;
-    evenement.preventDefault();
     noterMemoire("à la fermeture");
     void Promise.allSettled([arreterServeur(), arreterLaBase()]).finally(() => {
       noter("fermée");
+      toutEstArrete = true;
       app.quit();
     });
   });

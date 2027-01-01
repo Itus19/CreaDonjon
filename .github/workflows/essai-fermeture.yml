@@ -1,5 +1,5 @@
 name: Essai fermeture (jetable)
-on: { push: { branches: ["claude/project-thread-a4csed"], paths: [".github/workflows/essai-fermeture.yml", "poste/src/base/**"] } }
+on: { push: { branches: ["claude/project-thread-a4csed"], paths: [".github/workflows/essai-fermeture.yml", "poste/src/**"] } }
 permissions: { contents: read }
 jobs:
   w:
@@ -26,9 +26,9 @@ jobs:
         working-directory: poste
         run: |
           $env:POSTE_DOSSIER="C:\essai"; $env:POSTE_BASE="1"
-          foreach ($tour in 1,2) {
+          foreach ($tour in 1) {
             $p = Start-Process node_modules\electron\dist\electron.exe -ArgumentList "." -PassThru
-            Start-Sleep 20
+            Start-Sleep 12
             taskkill /PID $p.Id
             foreach ($i in 1..15) { Start-Sleep 1; $r = @(Get-Process | ? { $_.Path -like "$pwd\*" } | % { $_.ProcessName }); "$i s : $r"; if (-not $r) { break } }
             Get-CimInstance Win32_Process | ? { $_.Name -match 'pg_ctl|postgres|cmd|electron' } | select ProcessId,ParentProcessId,CommandLine | fl
