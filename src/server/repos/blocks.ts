@@ -455,6 +455,20 @@ export async function getFaithsForWorld(supabase: TypedClient, worldId: string):
   return lu ? { creeds: lu.creeds, faiths: lu.faiths, doctrines: lu.doctrines } : null;
 }
 
+/** V5-26 — les lieux habités d'un monde, le plus peuplé d'abord : leur page, leur nom et leur population, rien d'autre. Vide pour qui ne lit pas ces blocs (RLS). */
+export async function listSettlementNames(supabase: TypedClient, worldId: string, limit: number): Promise<{ id: string; name: string; population: number }[]> {
+  const { data, error } = await supabase
+    .from("blocks")
+    .select("population:data->population, entities!inner(id, name, world_id, deleted_at)")
+    .eq("block_type", "settlement")
+    .eq("entities.world_id", worldId)
+    .is("entities.deleted_at", null)
+    .order("data->population", { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(error.message);
+  return (data as unknown as { population: number | null; entities: { id: string; name: string } }[]).map((l) => ({ id: l.entities.id, name: l.entities.name, population: l.population ?? 0 }));
+}
+
 /**
  * V4-384 — de quoi déduire les doctrines d'un monde dont le présent n'en garde
  * pas (histoire d'avant ce ticket) : ses religions, ses langues et les mœurs de

@@ -1,10 +1,15 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { getLocale } from "next-intl/server";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { createCharacterFromWizardSchema } from "@/lib/characterCreator/schemas";
+import { createCharacterFromWizardSchema, zCreerNaissance, type CreerNaissanceInput } from "@/lib/characterCreator/schemas";
 import { createCharacterFromWizard } from "@/src/server/services/characterCreator";
+import { listCampaigns } from "@/src/server/services/campaigns";
+import { creerNaissanceChoisie } from "@/src/server/services/naissanceChoisie";
+import { getWorldBySlug } from "@/src/server/services/worlds";
+import type { Locale } from "@/src/i18n/request";
 
 export interface CreateCharacterFromWizardInput {
   worldId: string;
@@ -56,4 +61,30 @@ export async function createCharacterFromWizardAction(
   revalidatePath(`/m/${worldSlug}`, "layout");
   // V3.2-133 : le questionnaire de psyché d'abord, passable, puis la fiche.
   redirect(`/m/${worldSlug}/questionnaire/${entity.id}?suite=fiche`);
+}
+
+/** V5-26 : la même création dans des règles sans classes ; la fiche reste à attribuer. Le droit d'écrire est celui de la base (RLS). */
+export async function creerNaissanceAction(worldSlug: string, input: CreerNaissanceInput): Promise<{ error: string } | void> {
+  const parsed = zCreerNaissance.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Données invalides." };
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Non authentifié." };
+  const world = await getWorldBySlug(supabase, worldSlug);
+  if (!world) return { error: "Monde introuvable." };
+  const campaign = (await listCampaigns(supabase, world.id))[0];
+  if (!campaign) return { error: "Aucune campagne pour ce monde." };
+
+  const { naissance, description, faith } = parsed.data;
+  const cree = await creerNaissanceChoisie(
+    supabase,
+    { worldId: world.id, worldSlug, campaignId: campaign.id, locale: (await getLocale()) as Locale, userId: user.id },
+    { naissance, foi: faith, description, reclamer: false },
+  );
+  if (!cree.ok) return { error: "refus" in cree ? cree.refus.join(" ") : "La fiche n'a pas pu s'écrire." };
+  revalidatePath(`/m/${worldSlug}`, "layout");
+  redirect(`/m/${worldSlug}/questionnaire/${cree.entityId}?suite=fiche`);
 }

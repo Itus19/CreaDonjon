@@ -40,6 +40,17 @@ export const skillCheckSchema = z.object({
   cible: z.string().regex(/^(participant|entity):[0-9a-f-]{36}$/).optional(),
 });
 
+/** V5-27 : le jet d'une compétence d'un jeu de règles sans classes, par sa clé ; le serveur vérifie qu'elle existe. */
+const competenceField = z.string().min(1).max(240);
+export const competenceCheckSchema = z.object({
+  campaignId: campaignIdField,
+  competence: competenceField,
+  advantage: advantageField,
+  dc: dcField,
+  hidden: z.boolean(),
+  dcPrivate: dcPrivateField,
+});
+
 export const savingThrowSchema = z.object({
   campaignId: campaignIdField,
   ability: abilityField,
@@ -69,6 +80,7 @@ export const heroicRerollSchema = z.object({
     z.object({ kind: z.literal("ability"), ability: abilityField }),
     z.object({ kind: z.literal("skill"), skill: skillField }),
     z.object({ kind: z.literal("save"), ability: abilityField }),
+    z.object({ kind: z.literal("competence"), competence: competenceField }),
   ]),
   advantage: advantageField,
   dc: z.number().int().min(1).max(50),

@@ -58,6 +58,8 @@ export interface JaugesBande {
   xpDansNiveau: number;
   xpVersSuivant: number;
   pctXp: number;
+  /** V5-27 : sans classes, la somme des niveaux et les heures de la dernière journée remplacent le niveau et l'expérience. */
+  pratique?: { somme: number; heures: number; max: number };
   /** À 0 PV, ni stabilisé ni mort : la barre du tour propose le jet contre la mort. */
   aTerre: boolean;
   /** Mort (trois échecs aux jets contre la mort) : en solo, la partie est terminée. */
@@ -76,6 +78,7 @@ export function jaugesBande(entree: {
   capacityLb: number;
   encumbered: boolean;
   xp: number;
+  pratique?: JaugesBande["pratique"];
   /** Les jets contre la mort de l'état de jeu ; absents, on ne le dit pas à terre. */
   deathSaves?: { success: number; fail: number };
   /** V4-197 : le double tirage en attente, lu dans l'état de jeu. */
@@ -99,6 +102,7 @@ export function jaugesBande(entree: {
     xpDansNiveau: xp.dansNiveau,
     xpVersSuivant: xp.versSuivant,
     pctXp: Math.round(xp.pourcentage),
+    ...(entree.pratique ? { pratique: entree.pratique } : {}),
     ...(entree.tirageAuChoix ? { tirageAuChoix: entree.tirageAuChoix } : {}),
   };
 }
@@ -131,7 +135,7 @@ const CLES_JAUGES: (keyof JaugesBande)[] = [
 
 export function jaugesEgales(a: JaugesBande | null, b: JaugesBande | null): boolean {
   if (a === null || b === null) return a === b;
-  return CLES_JAUGES.every((cle) => a[cle] === b[cle]) && JSON.stringify(a.tirageAuChoix ?? null) === JSON.stringify(b.tirageAuChoix ?? null);
+  return CLES_JAUGES.every((cle) => a[cle] === b[cle]) && JSON.stringify(a.pratique ?? null) === JSON.stringify(b.pratique ?? null) && JSON.stringify(a.tirageAuChoix ?? null) === JSON.stringify(b.tirageAuChoix ?? null);
 }
 
 /**

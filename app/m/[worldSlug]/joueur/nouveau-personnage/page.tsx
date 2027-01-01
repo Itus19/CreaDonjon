@@ -5,6 +5,7 @@ import { getWorldBySlug } from "@/src/server/services/worlds";
 import { listCampaigns } from "@/src/server/services/campaigns";
 import { listCartesPersonnage } from "@/src/server/services/choixPersonnage";
 import { lireLaFoiDeLaPage, listerLesFoisEtLeurDoctrine } from "@/src/server/services/foiDuPersonnage";
+import { naissanceProposee } from "@/src/server/services/naissanceChoisie";
 import { getEntityById } from "@/src/server/repos/entities";
 import type { Locale } from "@/src/i18n/request";
 import AssistantNouveauPersonnage from "./AssistantNouveauPersonnage";
@@ -41,12 +42,14 @@ export default async function JoueurNouveauPersonnagePage({
 
   const [[campaign = null], fois] = await Promise.all([listCampaigns(supabase, world.id), listerLesFoisEtLeurDoctrine(supabase, world.id)]);
 
+  const naissance = await naissanceProposee(supabase, { worldId: world.id, campaignId: campaign?.id ?? null });
+
   if (!pj) {
     // V3.2-88 / 104 : en solo, c'est ici qu'on arrive après « Jouer en solo » ; la description y est exigée.
     return (
       <div className="mx-auto flex max-w-3xl flex-col gap-4">
         <h1 className="block-title text-base">{t("nouveauNom")}</h1>
-        <AssistantNouveauPersonnage worldSlug={worldSlug} worldId={world.id} pj={null} solo={campaign?.mode === "solo"} foi={{ fois }} />
+        <AssistantNouveauPersonnage worldSlug={worldSlug} worldId={world.id} pj={null} solo={campaign?.mode === "solo"} foi={{ fois }} naissance={naissance} />
       </div>
     );
   }
@@ -87,6 +90,7 @@ export default async function JoueurNouveauPersonnagePage({
         pj={{ entityId: entity.id, name: entity.name, version: entity.version }}
         solo={campaign.mode === "solo"}
         foi={{ fois, initiale: foiEcrite }}
+        naissance={naissance}
       />
     </div>
   );

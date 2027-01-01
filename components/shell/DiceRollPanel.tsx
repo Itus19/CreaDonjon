@@ -54,6 +54,8 @@ interface DiceRollContextValue {
   rollAbility: (entityId: string, ability: Ability, advantage: AdvantageState, apercu: ApercuFiche) => void;
   rollSkill: (entityId: string, skill: Skill, advantage: AdvantageState, apercu: ApercuFiche) => void;
   rollSave: (entityId: string, ability: Ability, advantage: AdvantageState, apercu: ApercuFiche) => void;
+  /** V5-27 : une compétence d'un jeu de règles sans classes, par sa clé. */
+  rollCompetence: (entityId: string, competence: string, advantage: AdvantageState, apercu: ApercuFiche) => void;
   rollInitiative: (entityId: string, advantage: AdvantageState, apercu: ApercuFiche) => void;
   /** Ouvre l'outil en « Jet libre » (1d20, 0) : le dé de la dalle « Outils » du rail n'a pas de volet propre. */
   ouvrirVolet: () => void;
@@ -345,6 +347,11 @@ export default function DiceRollProvider({
       ouvrir(preReglageDepuisFiche({ kind: "save", entityId, ability }, advantage, apercu)),
     [ouvrir]
   );
+  const rollCompetence = useCallback(
+    (entityId: string, competence: string, advantage: AdvantageState, apercu: ApercuFiche) =>
+      ouvrir(preReglageDepuisFiche({ kind: "competence", entityId, competence }, advantage, apercu)),
+    [ouvrir]
+  );
   const rollInitiative = useCallback(
     (entityId: string, advantage: AdvantageState, apercu: ApercuFiche) =>
       ouvrir(preReglageDepuisFiche({ kind: "initiative", entityId }, advantage, apercu)),
@@ -378,8 +385,8 @@ export default function DiceRollProvider({
           : "";
 
   const contextValue = useMemo<DiceRollContextValue>(
-    () => ({ isGm, openDiceTool, rollAbility, rollSkill, rollSave, rollInitiative, ouvrirVolet, enregistrerDalle, retenirJetsEnDirect }),
-    [isGm, openDiceTool, rollAbility, rollSkill, rollSave, rollInitiative, ouvrirVolet, enregistrerDalle, retenirJetsEnDirect]
+    () => ({ isGm, openDiceTool, rollAbility, rollSkill, rollSave, rollCompetence, rollInitiative, ouvrirVolet, enregistrerDalle, retenirJetsEnDirect }),
+    [isGm, openDiceTool, rollAbility, rollSkill, rollSave, rollCompetence, rollInitiative, ouvrirVolet, enregistrerDalle, retenirJetsEnDirect]
   );
 
   const fermer = useCallback(() => setOpen(false), []);
