@@ -38,6 +38,14 @@ const INTEGRATION_GLOBS = ["src/**/*.integration.test.ts", "lib/**/*.integration
  */
 const INTEGRATION_TIMEOUT_MS = 30_000;
 
+/**
+ * V4-264 — les tests lents : `*.lent.test.ts`, des simulations entieres sur
+ * une vraie carte. A part des tests purs, pour que `test:core` et `test:unit`
+ * restent rapides et gardent leurs 5 s : `npm run test:lent`.
+ */
+const LENT_GLOBS = ["src/**/*.lent.test.ts"];
+const LENT_TIMEOUT_MS = 180_000;
+
 export default defineConfig({
   resolve: {
     alias: {
@@ -81,7 +89,7 @@ export default defineConfig({
       include: ["src/core/**/*.ts"],
       exclude: ["src/core/**/*.test.ts"],
     },
-    // Deux projets pour une seule raison : le delai d'attente. Les tests
+    // Trois projets pour une seule raison : le delai d'attente. Les tests
     // purs (`src/core` en tete) s'executent en millisecondes — leur laisser
     // 30 s serait perdre le filet qui compte le plus la-bas, ou un test qui
     // depasse son delai signale une boucle infinie, pas une latence reseau.
@@ -105,7 +113,7 @@ export default defineConfig({
         test: {
           name: "unit",
           include: ALL_TEST_GLOBS,
-          exclude: [...defaultExclude, ...INTEGRATION_GLOBS],
+          exclude: [...defaultExclude, ...INTEGRATION_GLOBS, ...LENT_GLOBS],
         },
       },
       {
@@ -115,6 +123,15 @@ export default defineConfig({
           include: INTEGRATION_GLOBS,
           testTimeout: INTEGRATION_TIMEOUT_MS,
           hookTimeout: INTEGRATION_TIMEOUT_MS,
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "lent",
+          include: LENT_GLOBS,
+          testTimeout: LENT_TIMEOUT_MS,
+          hookTimeout: LENT_TIMEOUT_MS,
         },
       },
     ],

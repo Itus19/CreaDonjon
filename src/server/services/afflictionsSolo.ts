@@ -17,8 +17,7 @@ import {
   type Consequence,
 } from "@/src/core/rules/afflictions";
 import { premiereTournure } from "@/src/core/rules/actionsCommunes";
-import { testAvecOutil } from "@/src/core/rules/outils";
-import { usesProficiency } from "@/src/core/rules/sheet";
+import { testAvecOutilDe } from "@/src/core/rules/outils";
 import type { PendingRequest } from "@/src/core/schemas/runtimeState";
 import { AFFLICTIONS_FR } from "@/src/i18n/fr";
 import { getCombatParticipantById, listCombatParticipants, listCombatsForCampaign, updateCombatParticipant } from "@/src/server/repos/combats";
@@ -116,7 +115,7 @@ export async function afflictionsSolo(supabase: TypedClient, p: { ctx: Character
   if ("raison" in possible) return { geste: null, fait: `${nom} ne peut pas recueillir de poison sur ${cible.label} : ${possible.raison}.` };
   // Intelligence (Nature) avec le matériel d'empoisonneur : la règle des outils (maîtrisé, sa maîtrise ; la compétence aussi, l'Avantage).
   const nature = p.ctx.sheet.skills.nature;
-  const outil = testAvecOutil({ bonusDeBase: p.ctx.sheet.abilities.int.mod, bonusDeMaitrise: p.ctx.sheet.proficiencyBonus, outilMaitrise: p.ctx.sheet.toolProficiencies.includes(AFFLICTIONS_SRD.recolte.outil), competenceMaitrisee: usesProficiency(nature) });
+  const outil = testAvecOutilDe(p.ctx.sheet, { outil: AFFLICTIONS_SRD.recolte.outil, ability: "int", skill: "nature" });
   const bonus = Math.max(nature.mod, outil.bonus);
   const d20 = () => serverRng.nextInt(20) + 1;
   const de = outil.avantage ? Math.max(d20(), d20()) : d20();

@@ -217,6 +217,7 @@ import { suivreLesVies } from "@/src/server/services/viesDesGens";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
 import { lotsDuTrafic } from "@/src/core/economie/marcheNoir";
 import { jouerFrappes } from "@/src/server/services/frappeMalicieuseSolo";
+import { niveauDe } from "@/src/server/services/niveauDePersonnage";
 
 /** V3.2-229 — l'heure de jeu en minutes, pour comparer deux instants. */
 const enMinutesDeJeu = (t: { day: number; hour: number; minute: number }) => t.day * 1440 + t.hour * 60 + t.minute;
@@ -1485,7 +1486,7 @@ async function appliquerLeTour(
           // V4-78 — « je traque un cerf » : quatre heures, Survie pour la piste ; l'approche se joue une fois la scène écrite.
           traque = depecage ? null : await tenterUneTraque(supabase, {
             scene, texte: params.text, worldId: ctx.worldId, campaignId: params.campaignId, contexte: dangersDuTour.contexte, motsDuLieu: dangersDuTour.motsDuLieu,
-            jetDeSurvie: () => jetDeCompetenceDuServeur(ctx.sheet.skills)("survival", "normal"), niveau: Math.max(1, ctx.characterData.classes.reduce((n, c) => n + c.level, 0)),
+            jetDeSurvie: () => jetDeCompetenceDuServeur(ctx.sheet.skills)("survival", "normal"), niveau: niveauDe(ctx),
           });
           if (traque) faitsDeLaTraque.push(traque.fait);
         } catch (e) {
@@ -2299,7 +2300,7 @@ async function appliquerLeTour(
           pcEntityId: params.entityId,
           locale: params.locale,
           ...route.rencontre,
-          pcLevel: Math.max(1, ctx.characterData.classes.reduce((n, c) => n + c.level, 0)),
+          pcLevel: niveauDe(ctx),
           perceptionPassive: ctx.sheet.passives.perception.value,
           attaque: humeur === null || premierGeste(humeur) === "attaque",
         });
@@ -2327,7 +2328,7 @@ async function appliquerLeTour(
         callerId: params.callerId,
         pcEntityId: params.entityId,
         locale: params.locale,
-        pcLevel: Math.max(1, ctx.characterData.classes.reduce((n, c) => n + c.level, 0)),
+        pcLevel: niveauDe(ctx),
         perceptionPassive: ctx.sheet.passives.perception.value,
         locationId: scene.locationId,
         day: scene.time.day,
@@ -2412,7 +2413,7 @@ async function appliquerLeTour(
         pcEntityId: params.entityId,
         locale: params.locale,
         ...nuit.rencontre,
-        pcLevel: Math.max(1, ctx.characterData.classes.reduce((n, c) => n + c.level, 0)),
+        pcLevel: niveauDe(ctx),
         // V4-97 : la garde à gages voit venir l'attaque ; la meilleure Perception passive des deux contre la surprise.
         perceptionPassive: Math.max(ctx.sheet.passives.perception.value, veilleDeLaGarde(scene?.gages?.[params.entityId] ?? []) ?? 0),
         attaque: true,
@@ -2456,7 +2457,7 @@ async function appliquerLeTour(
   // Le repos lui-même : exactement celui du bouton de la fiche, sans avancer
   // l'horloge une seconde fois (elle vient d'avancer ci-dessus).
   let reposApplique = true;
-  let reposChange: string | null = sommeil ? phraseRepos(sommeil.repos, dureeDuRepos) : null;
+  let reposChange: string | null = sommeil ? phraseRepos(sommeil.repos, dureeDuRepos, !!ctx.competences) : null;
   // V3.2-229 — une nuit coupée : jamais un repos long ; un repos court si l'on a dormi une heure (règles 2024).
   if (sommeil && nuit) {
     const heures = Math.floor(nuit.minutesDormies / 60);

@@ -50,6 +50,8 @@ describe("V4-110 — la Transe (rest.trance) : un repos long en quatre heures", 
   it("« j'entre en transe » est un repos demandé ; la phrase dit la durée de la règle", () => {
     expect(sommeilDemande("J'entre en transe près du feu.")).toBe(true);
     expect(phraseRepos("trop_court", TRANCE_REST_MINUTES)).toMatch(/4 heures de transe/);
+    // V5-50 : sans classes, ni dés de vie ni emplacements.
+    expect(phraseRepos("applique", undefined, true)).not.toMatch(/dés de vie|emplacement/);
     expect(phraseRepos("trop_court")).toMatch(/8 heures/);
   });
 });

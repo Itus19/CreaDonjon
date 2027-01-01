@@ -73,7 +73,7 @@ export function buildActorState(
     "ac": sheet.ac.value,
     "hp.max": sheet.hitPoints.max,
     "speed": sheet.speed.value,
-    "proficiency": sheet.proficiencyBonus,
+    "proficiency": sheet.reperes?.proficiency ?? sheet.proficiencyBonus,
   };
   for (const ability of ABILITIES) {
     numbers[`ability.${ability}`] = sheet.abilities[ability].mod;
@@ -83,7 +83,7 @@ export function buildActorState(
   // Une fiche partielle (un test, une fiche de monstre) peut ne pas les porter : les noms restent alors absents.
   const faits = sheet.prerequisiteFacts as DerivedSheet["prerequisiteFacts"] | undefined;
   if (faits) {
-    numbers["level"] = faits.level;
+    numbers["level"] = sheet.reperes?.level ?? faits.level;
     for (const [cle, niveau] of Object.entries(faits.classLevels ?? {})) numbers[`class.${cle}.level`] = niveau;
   }
   if (runtime) {

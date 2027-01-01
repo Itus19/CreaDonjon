@@ -21,7 +21,7 @@ Spec : `specs/regles-sans-classes.md`. Décision : ADR 0221. Profil et réglages
 4. **Le temps** : V5-28, V5-29, V5-48.
 5. **La magie** : V5-30, V5-31, V5-32, V5-39 ; puis V5-34 à V5-37 ; V5-38 quand V4-344 est clos ; les briques V5-40 et V5-41 ; l'écran V5-33.
 6. **Le monde vivant** : V5-44 à V5-47.
-7. **Pour finir** : V5-42 (la table) et V5-50 (une partie entière). V5-64 (la ville répond dans la rue) aide V5-50 : toute partie commence là.
+7. **Pour finir** : V5-42 (la table) et V5-50 (une partie entière). V5-65 (la ville répond dans la rue) aide V5-50 : toute partie commence là.
 
 Les objets sont le thème 17 du backlog V4 : V4-412 attend V5-31 et V5-32, V5-51 attend V5-21.
 

@@ -39,6 +39,8 @@ const LIENS_MAX = 4;
 const NAISSANCE = 0.0018;
 const CHANCE_MAX = 0.05;
 const POIDS: Readonly<Record<Exclude<CauseDeBande, "mode_de_vie" | "fuite">, number>> = { licenciement: 6, famine: 3, route_mal_gardee: 3, ruine: 2 };
+/** V4-264 : qui n'a pas perdu rend ses soldats en ordre, et les paie. */
+const LICENCIEMENT_SANS_DEFAITE = 2;
 const APRES_LA_GUERRE_ANS = 5;
 const APRES_LA_RUINE_ANS = 10;
 const GARDE_FAIBLE = 0.4;
@@ -51,10 +53,16 @@ const PRISE = 0.02;
 const CROISSANCE = 1.1;
 const FONTE = 0.8;
 
+/**
+ * La chance par an d'être battue, là où la garde est forte ; moindre garde,
+ * moindre chance. V4-264 : sous un seuil sec, un pays gardé à moitié ne
+ * chassait jamais personne, et ses bandes vivaient des siècles.
+ */
 const GARDE_FORTE = 0.6;
 const REPRESSION = 0.2;
 
-const EFFECTIF_DE_SEIGNEUR = 150;
+/** V4-264 : 150 tant que plus personne ne chassait les bandes ; celles qu'on chasse grossissent moins. */
+const EFFECTIF_DE_SEIGNEUR = 100;
 const VILLE_PRENABLE = 1_500;
 const ETAT_VACILLANT = 0.3;
 
@@ -146,8 +154,8 @@ function vivre(state: WorldSimState, b: BandeSim, year: number, graine: number, 
   b.effectifMax = Math.max(b.effectifMax, b.effectif);
   if (b.effectif < EFFECTIF_MIN) return finir(state, b, monde, "dispersee", year, emit);
 
-  // La répression : le mieux gardé des États du territoire, s'il a de quoi payer ses soldats.
-  if (garde0 > GARDE_FORTE && tirage(graine, b.origine, 1) < REPRESSION) {
+  // La répression : le mieux gardé des États du territoire, s'il a de quoi payer ses soldats (sinon `garde0` est nul).
+  if (tirage(graine, b.origine, 1) < REPRESSION * Math.min(1, garde0 / GARDE_FORTE)) {
     b.effectif = Math.round(b.effectif / 2);
     if (b.effectif < EFFECTIF_MIN) return finir(state, b, monde, "detruite", year, emit);
     // Les soldats lui reprennent son butin et le lien qui la nourrissait le mieux (ils sont rangés du meilleur au moindre).
@@ -189,8 +197,10 @@ function dernierePaix(state: WorldSimState, e: number): number | null {
   return derniere;
 }
 
+const poids = (x: Condition): number => (x.cause === "licenciement" && !x.vaincu ? LICENCIEMENT_SANS_DEFAITE : POIDS[x.cause]);
+
 /** La chance de l'année : chaque condition multiplie. */
-const chance = (conditions: readonly Condition[]): number => NAISSANCE * conditions.reduce((p, x) => p * POIDS[x.cause], 1);
+const chance = (conditions: readonly Condition[]): number => NAISSANCE * conditions.reduce((p, x) => p * poids(x), 1);
 
 /** Les conditions de la région `r`, la plus lourde d'abord. `u` : le tirage de l'année, pour ne pas lire ce qui n'y changerait rien. */
 export function conditionsDeLaRegion(state: WorldSimState, year: number, r: number, c: Flux, u = 0): Condition[] {
@@ -222,7 +232,7 @@ export function conditionsDeLaRegion(state: WorldSimState, year: number, r: numb
     }),
   );
   if (exposees.length > 0) out.push({ cause: "route_mal_gardee", because: [], villes: exposees });
-  return out.sort((a, b) => POIDS[b.cause] - POIDS[a.cause]);
+  return out.sort((a, b) => poids(b) - poids(a));
 }
 
 function naissance(state: WorldSimState, year: number, graine: number, r: number, c: ContexteDesBandes): void {

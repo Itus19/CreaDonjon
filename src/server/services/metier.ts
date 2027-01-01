@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { servicesDeLaScene } from "@/src/core/economie/servicesDeLaScene";
-import { choisirLOffre, demanderLEntree, demanderSecours, DEMUNI_CP, JOURS_ENTRE_DEUX_SECOURS, metiersDeLaFiche, nouveauMetier, offresDeTravail, paroleDeMetier, passerLesJournees, prendre, quitterLEmploi, secteurNomme, type Offre, type QuiTravaille } from "@/src/core/rules/metier";
+import { choisirLOffre, demanderLEntree, demanderSecours, DEMUNI_CP, JOURS_ENTRE_DEUX_SECOURS, metiersDeLaFiche, niveauAuMetier, nouveauMetier, offresDeTravail, paroleDeMetier, passerLesJournees, prendre, quitterLEmploi, secteurNomme, type Offre, type QuiTravaille } from "@/src/core/rules/metier";
 import type { Metier } from "@/src/core/rules/metierEtat";
 import type { SceneState } from "@/src/core/rules/scene";
 import { regimeDeLaVie, villeDeLaScene } from "@/src/core/rules/sceneLife";
@@ -104,8 +104,8 @@ export async function vivreDeSonTravail(supabase: TypedClient, p: Omit<Qui, "fic
 
 /** Le jet de l'ouvrage montré : l'outil et la main (ou l'esprit), ou la parole pour qui fait du négoce. */
 function jetDeLOuvrage(fiche: Fiche, o: Offre): number {
-  const { abilities, proficiencyBonus, skills } = fiche.sheet;
-  const mod = o.secteur === "trade" ? skills.persuasion.mod : Math.max(abilities.dex.mod, abilities.int.mod) + proficiencyBonus;
+  const { abilities, proficiencyBonus, skills, niveauxDOutil } = fiche.sheet;
+  const mod = o.secteur === "trade" ? skills.persuasion.mod : niveauxDOutil ? niveauAuMetier(o.secteur, { niveauxDOutil, skills }) : Math.max(abilities.dex.mod, abilities.int.mod) + proficiencyBonus;
   return 1 + serverRng.nextInt(20) + mod;
 }
 

@@ -755,6 +755,8 @@ export const zSkillBlockData = z.object({
   techniques: z.array(zTechnique).max(40).optional(),
   /** V5-47 : les débuts des métiers qui en vivent (« forger »), comme sur une origine. */
   trades: z.array(z.string().min(2).max(40)).max(40).optional(),
+  /** V5-50 : les outils (clés du SRD) qu'elle apprend à employer : son niveau s'ajoute au test, et elle permet de fabriquer avec. */
+  tools: z.array(zCle).max(40).optional(),
   /** V5-31 : ce qu'elle apporte à la magie composée : un élément, une intention, ou le puits. */
   magic: zMagieDeCompetence.optional(),
 });

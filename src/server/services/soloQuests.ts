@@ -9,7 +9,6 @@ import { formatCpFr } from "@/src/i18n/fr";
 import { phraseDeLaPromesse } from "@/src/i18n/maisonFr";
 import { lireLaBourseDuDonneur, payerOuDevoir } from "@/src/server/services/recompenseDue";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { z } from "zod";
 import { ref } from "@/src/core/plume/fait";
 import { dire } from "@/src/server/services/recueilDesFaits";
 import type { Database, Json } from "@/src/types/database";
@@ -53,7 +52,7 @@ import { bandTierFor, type BandTier } from "@/src/core/psyche/bands";
 import type { JournalEvent } from "@/src/core/rules/turnUndo";
 import { getCampaignById } from "@/src/server/repos/campaigns";
 import { joueCeSolo } from "@/src/server/services/quiJoue";
-import { getBlockById, listBlocksByTypeForEntities, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
+import { getBlockById, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
 import { insertAiProposal } from "@/src/server/repos/aiProposals";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { getSceneState } from "@/src/server/repos/sceneStates";
@@ -68,11 +67,11 @@ import { readCurrencySystemForEntity } from "@/src/server/services/currencySyste
 import { DEFAULT_NPC_WEALTH } from "@/src/server/services/npcSheet";
 import { lireLesReglagesDuMonde } from "@/src/server/services/reglagesDuMonde";
 import { getCurrentAttitude } from "@/src/server/services/psyche";
+import { niveauxDes } from "@/src/server/services/niveauDePersonnage";
 
 type TypedClient = SupabaseClient<Database>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const zClassLevels = z.object({ classes: z.array(z.object({ level: z.number().int().min(0) })) });
 
 /**
  * V3.2-94 (ADR 0128) — Les quêtes du solo, côté serveur : le moteur en
@@ -111,11 +110,9 @@ export async function estLeMjDeLaPartie(supabase: TypedClient, campaignId: strin
   return campaign !== null && (await joueCeSolo(supabase, campaign, userId));
 }
 
-/** Le niveau total du personnage joué, 1 au moins (une fiche sans classe compte niveau 1). */
-async function niveauDuPersonnage(supabase: TypedClient, entityId: string): Promise<number> {
-  const [bloc] = await listBlocksByTypeForEntities(supabase, [entityId], "character");
-  const parsed = bloc ? zClassLevels.safeParse(bloc.data) : null;
-  return Math.max(1, parsed?.success ? parsed.data.classes.reduce((s, c) => s + c.level, 0) : 1);
+/** Le niveau total du personnage joué, 1 au moins ; sans classe, le niveau auquel il se compare (V5-50). */
+async function niveauDuPersonnage(supabase: TypedClient, campaignId: string, entityId: string): Promise<number> {
+  return Math.max(1, (await niveauxDes(supabase, { campaignId, entityIds: [entityId] })).get(entityId) ?? 1);
 }
 
 export async function ecrireEvenement(supabase: TypedClient, params: { sessionId: string; callerId: string; actor: "system" | "player"; payload: Record<string, unknown> }): Promise<string> {
@@ -187,7 +184,7 @@ export async function offrirQuete(
 
   // V3.2-116 : le budget du donneur, tiré une fois. Une annonce affiche sa somme ; un donneur la garde secrète, à négocier.
   const budget = params.affiche?.primePo ?? budgetDuDonneur({ seed: graineDeQuete(params.campaignId, valide.title), stakes: proposee.stakes, wealth: scene.life?.settlement.wealth ?? DEFAULT_NPC_WEALTH });
-  const xp = recompensesSelonEnjeu(proposee.stakes, await niveauDuPersonnage(supabase, params.playerEntityId));
+  const xp = recompensesSelonEnjeu(proposee.stakes, await niveauDuPersonnage(supabase, params.campaignId, params.playerEntityId));
   const brute = construireQueteProposee(valide, { giverId, rewards: xp, newId: () => crypto.randomUUID() });
   const convenue = params.offre.kind === "annonce" ? recompenseConvenue(brute, budget > 0 ? budget : null) : brute;
   const objet = params.affiche?.objet;

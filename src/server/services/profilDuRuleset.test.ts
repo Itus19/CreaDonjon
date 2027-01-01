@@ -10,16 +10,18 @@ const SRD = { rulesetId: "srd", isOfficialBase: true };
 let chaine: { rulesetId: string; isOfficialBase: boolean }[] = [];
 let fiches: { entry_key: string; entry_type: string }[] = [];
 let surcharges: { entry_key: string; action: string; payload: unknown }[] = [];
-let partie: { table_settings: unknown }[] = [];
+let partie: { id?: string; table_settings: unknown }[] = [];
+let ecrits: unknown[] = [];
 let lectures = 0;
-vi.mock("@/src/server/repos/campaigns", () => ({ listCampaignsForWorld: async () => partie }));
+vi.mock("@/src/server/repos/campaigns", () => ({ listCampaignsForWorld: async () => partie, updateCampaignTableSettings: async (_s: unknown, p: { settings: unknown }) => (ecrits.push(p.settings), true) }));
 vi.mock("@/src/server/repos/rules", () => ({ listEntryLevelOverridesForRuleset: async () => (lectures++, surcharges) }));
 vi.mock("@/src/server/services/rules", () => ({
+  setActiveRuleset: async () => true,
   walkRulesetChain: async () => chaine,
   listChainEntries: async (_s: unknown, _r: string, types: string[]) => (lectures++, fiches.filter((f) => types.includes(f.entry_type))),
 }));
 
-const { oublierLesProfils, profilDuRuleset, sourcesDuDepart, departDuMonde } = await import("./profilDuRuleset");
+const { oublierLesProfils, profilDuRuleset, sourcesDuDepart, departDuMonde, changerDeRegles } = await import("./profilDuRuleset");
 const supabase = {} as SupabaseClient<Database>;
 const profil = async () => (oublierLesProfils(), profilDuRuleset(supabase, "perso"));
 
@@ -30,6 +32,7 @@ beforeEach(() => {
   surcharges = [];
   partie = [];
   lectures = 0;
+  ecrits = [];
 });
 
 describe("le profil d'un ruleset", () => {
@@ -74,5 +77,18 @@ describe("les sources d'un monde que l'on copie", () => {
     expect((await departDuMonde(supabase, "m"))?.sources ?? null).toBeNull();
     partie = [{ table_settings: { sources: { longevite: "monde" } } }];
     expect((await departDuMonde(supabase, "m"))?.sources).toEqual({ longevite: "monde" });
+  });
+  it("V5-50 : un monde qui passe à des règles sans classes ouvre la magie du monde, une seule fois ; avec des classes, rien ne s'écrit", async () => {
+    const monde = { id: "m", slug: "m" };
+    partie = [{ id: "c", table_settings: {} }];
+    await changerDeRegles(supabase, monde, "perso");
+    expect(ecrits).toEqual([]);
+    oublierLesProfils();
+    surcharges = [{ entry_key: "fighter", action: "disable_entry", payload: null }, { entry_key: "nage", action: "add_entry", payload: { name: "Nage", entry_type: "skill" } }];
+    await changerDeRegles(supabase, monde, "perso");
+    expect(ecrits).toEqual([expect.objectContaining({ sources: { magie: "monde" } })]);
+    partie = [{ id: "c", table_settings: ecrits[0] }];
+    await changerDeRegles(supabase, monde, "perso");
+    expect(ecrits).toHaveLength(1);
   });
 });

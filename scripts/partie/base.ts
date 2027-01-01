@@ -148,6 +148,9 @@ export async function connecter(graine: number): Promise<{ admin: SupabaseClient
   // Les mondes du passage d'avant : mêmes identifiants (choisis plus haut), ils bloqueraient celui-ci. Seulement ceux de ce compte, dans la base locale.
   const efface = await admin.from("worlds").delete().eq("owner_id", userId);
   if (efface.error) throw new Error(`Mondes du passage précédent non effacés : ${efface.error.message}`);
+  // V5-50 : de même pour les règles importées (`--regles`), une fois leurs mondes partis.
+  const regles = await admin.from("rulesets").delete().eq("created_by", userId).eq("is_official_base", false);
+  if (regles.error) throw new Error(`Règles du passage précédent non effacées : ${regles.error.message}`);
   return { admin, userId };
 }
 

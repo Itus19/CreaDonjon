@@ -29,7 +29,8 @@ const AIDE = `Joue une partie solo entière, sans IA, contre la base LOCALE, et 
     --jours 100            jours de jeu (1 à 400)
     --graine 262           la graine : même graine, mêmes faits
     --annees 2000          années d'histoire simulées avant la partie
-    --classe fighter       la classe du personnage
+    --classe fighter       la classe du personnage (avec des règles sans classes, son origine)
+    --regles regles.json   un jeu de règles exporté, importé dans la base locale et donné à la partie
     --reglages vies=vivantes   les réglages du monde à changer, séparés par des virgules
     --debut 12-28          mois et jour où la partie commence (sinon 11-8)
     --ville Hornver        la ville où commencer (sinon la première par ordre alphabétique)
@@ -63,13 +64,14 @@ interface Passage {
   debut: { mois: number; jour: number };
   commerce: MetierDeCommerce | null;
   ville: string | undefined;
+  regles: unknown;
 }
 
 async function jouerLaPartie(p: Passage): Promise<RelevePartie> {
   semer(p.graine);
   oublierLeFil();
   const { admin, userId } = await connecter(p.graine);
-  let partie = await creerLaPartie({ carte: p.carteJson, graine: p.graine, annees: p.annees, classe: p.classe, ...p.debut, ...(p.ville ? { ville: p.ville } : {}), especes: [], reglages: p.reglages }, userId);
+  let partie = await creerLaPartie({ carte: p.carteJson, graine: p.graine, annees: p.annees, classe: p.classe, ...p.debut, ...(p.ville ? { ville: p.ville } : {}), especes: [], reglages: p.reglages, ...(p.regles !== undefined ? { regles: p.regles } : {}) }, userId);
   const calendrier = await getCalendar(clientDuBanc(), partie.world.id);
   suivreLesPhrases(p.suivre);
   if (p.commerce) {
@@ -127,7 +129,7 @@ async function jouerLaPartie(p: Passage): Promise<RelevePartie> {
     avant = t.apres.scene;
   };
 
-  const joueur: Joueur = { partie, ecran, ville, rng: new SeededRng(p.graine), noter, destination: null, ...(p.commerce ? { commerce: p.commerce } : {}) };
+  const joueur: Joueur = { partie, ecran, ville, rng: new SeededRng(p.graine), noter, destination: null, ...(p.commerce ? { commerce: p.commerce } : {}), ...(p.regles !== undefined ? { chercheUnSort: true } : {}) };
   const debut = performance.now();
   for (let n = 1; n <= p.jours; n++) {
     const { scene } = joueur.ecran;
@@ -173,6 +175,7 @@ async function main(): Promise<void> {
     debut: { mois: Number(debut[1]), jour: Number(debut[2]) },
     commerce,
     ville: option("ville"),
+    regles: option("regles") ? JSON.parse(readFileSync(option("regles")!, "utf8")) : undefined,
     reglages: Object.fromEntries((option("reglages") ?? "").split(",").filter(Boolean).map((r) => r.split("=") as [string, string])),
   };
   const passages = entier("passages", 2, 1, 2);
@@ -196,9 +199,18 @@ async function main(): Promise<void> {
   for (const l of coutsParGenre(releve.tours)) console.log(`${l.genre.padEnd(22)} ${n(l.tours).padStart(7)} ${n(l.requetes).padStart(9)} ${n(l.vagues).padStart(7)} ${n(l.octetsLus / 1024).padStart(8)} ${n(l.octetsEcrits / 1024).padStart(9)} ${n(l.msMoteur).padStart(10)}`);
   const total = (f: (t: CoutDeTour) => number) => releve.tours.reduce((s, t) => s + f(t), 0);
   console.log(`\nConsommé (base locale, rien en ligne) : ${n(total((t) => t.requetes + t.ecranRequetes))} requêtes, ${n(total((t) => t.octetsLus + t.ecranOctets) / 1_048_576)} Mo lus par passage.`);
+  // V5-50 : avec des règles sans classes, aucun fait ne doit parler de classe, de niveau, de caractéristique ni d'emplacement.
+  if (passage.regles !== undefined) {
+    const fautifs = [...new Set(releve.jours.flatMap((j) => j.tours.flatMap((t) => t.faits.map((f) => f.texte).filter((x) => MOTS_DE_CLASSE.test(x)))))];
+    console.log(`\nFaits qui parlent de classe, de niveau, de caractéristique ou d'emplacement : ${fautifs.length === 0 ? "aucun" : fautifs.length}.`);
+    for (const x of fautifs.slice(0, 20)) console.log(`  ${x}`);
+  }
   const { sortie, avec } = lireLesOptions(args.filter((a, i) => ["--sortie", "--avec"].includes(a) || ["--sortie", "--avec"].includes(args[i - 1] ?? "")));
   ecrireLeReleve("apercu-partie", { __v: 1, titre: `${passage.jours} jours joués sur « ${passage.carte} », graine ${passage.graine}, ${passage.annees} ans d'histoire`, quand: new Date().toLocaleDateString("fr-FR", { dateStyle: "long" }), courbes: courbesDe(histoire), temps: tempsDe(histoire), partie: releve }, { sortie, avec });
 }
+
+/** Le Charisme et la Sagesse ne se cherchent qu'avec leur majuscule ; « niveau » seulement suivi d'un nombre (le niveau d'une rivière se dit). */
+const MOTS_DE_CLASSE = /(^|[^\p{L}])(Force|Dextérité|Constitution|Intelligence|Sagesse|Charisme)([^\p{L}]|$)|niveau \d|emplacements? de sort|dés? de vie|bonus de maîtrise|points? d.expérience/u;
 
 main().catch((e: unknown) => {
   console.error(e instanceof Error ? e.message : e);

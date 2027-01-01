@@ -86,10 +86,11 @@ export function decideLongRest(input: {
   return { minutes, repos: "applique" };
 }
 
-/** La phrase qui part dans les changements du tour (vue à l'écran, lue par la narration). */
-export function phraseRepos(issue: IssueRepos, requis: number = LONG_REST_MIN_MINUTES): string {
+/** La phrase qui part dans les changements du tour (vue à l'écran, lue par la narration). `sansClasse` (V5-50) : ni dés de vie ni emplacements dans ces règles. */
+export function phraseRepos(issue: IssueRepos, requis: number = LONG_REST_MIN_MINUTES, sansClasse = false): string {
   switch (issue) {
     case "applique":
+      if (sansClasse) return "Repos long : points de vie au maximum, les points de magie et les autres ressources sont refaits, épuisement −1.";
       return "Repos long : points de vie au maximum, la moitié des dés de vie, les emplacements de sort et les ressources sont restaurés, épuisement −1.";
     case "trop_court":
       return requis === TRANCE_REST_MINUTES

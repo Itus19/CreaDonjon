@@ -1189,7 +1189,7 @@ export async function castSpell(
         niveauDuSort,
         niveauEmplacement: params.slotLevel,
         emplacementDemande: params.freeCastMode === "never",
-        maitrise: ctx.sheet.proficiencyBonus,
+        maitrise: ctx.sheet.reperes?.proficiency ?? ctx.sheet.proficiencyBonus,
         // V4-110 (Maître des ombres) : la lumière à sa place, lue seulement quand le lancer gratuit en dépend.
         ...(accorde?.freeCast?.in_lighting ? { lumiere: params.lireLumiere ? await params.lireLumiere(ctx) : await lumiereDuLanceur(supabase, { campaignId: params.campaignId, ctx }) } : {}),
       })

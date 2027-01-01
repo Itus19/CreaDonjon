@@ -9,7 +9,7 @@
  */
 export const CRANS_DU_TRAFIC = ["desert", "peu_frequente", "ordinaire", "frequente", "grand_axe"] as const;
 export type CranDuTrafic = (typeof CRANS_DU_TRAFIC)[number];
-const SEUILS = [50, 800, 2_200, 4_500] as const;
+const SEUILS = [50, 1_000, 2_200, 4_500] as const;
 
 export function cranDuTrafic(valeur: number): CranDuTrafic {
   return CRANS_DU_TRAFIC[SEUILS.filter((s) => valeur >= s).length];

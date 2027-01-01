@@ -1,4 +1,4 @@
-# ☐ V5-64 — Dans la rue, la ville répond aussi · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☐ V5-65 — Dans la rue, la ville répond aussi · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 

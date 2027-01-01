@@ -65,6 +65,7 @@ import { jouerOuRendre, valeursDAvant, type Paiement } from "@/src/server/servic
 import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { CLE_DE_DE_VIE, deDeVieADepenser, desDeVieApresDepense } from "@/src/core/rules/pacteDeLaLame";
 import { ressourcesDesLancersGratuits } from "@/src/core/rules/magicien";
+import { lireEnPoints, pointsSansForcer, pratiquerLaMagie } from "@/src/server/services/magieDuMonde";
 import { readSpellMechanics, resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { getCampaign } from "@/src/server/services/campaigns";
@@ -356,8 +357,11 @@ async function jouerLActivation(
   },
   paiement: Paiement,
 ): Promise<ActivateFeatureSuccess | { ok: false; reason: ActivateFeatureFailure; detail?: string }> {
-  const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
-  if (!ctx) return { ok: false, reason: "not_found" };
+  const lue = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+  if (!lue) return { ok: false, reason: "not_found" };
+  // V5-50 : quand la magie vient du monde, un sort lit le DD et l'attaque de ses compétences, et se paie en points.
+  const enPoints = params.spell ? await lireEnPoints(supabase, lue, { campaignId: params.campaignId, cle: params.ruleKey }) : null;
+  const ctx = enPoints?.ctx ?? lue;
   // Une règle ne se joue que si le personnage la possède : jamais par sa seule clé. Un sort : connu, ou accordé par une aptitude.
   // Un sort lancé par un effet gratuit (`cast_spell`) n'a pas à être connu : c'est l'aptitude qui l'accorde.
   const possede = ctx.sheet.features.some((f) => f.key === params.ruleKey);
@@ -1241,8 +1245,10 @@ async function jouerLActivation(
   let slotPatch: { spell_slots_used?: Record<string, number>; pact_slots_used?: number } = {};
   const niveau = params.spell?.slotLevel ?? 0;
   // V4-133 — Mémoire magique : 1d4 du serveur pour un emplacement du 1er au 4e niveau ; égal au niveau, il n'est pas dépensé.
-  const souvenir = params.spell && !params.spell.free && !possede && activation.cost.slot && niveau > 0 ? memoireMagique(ctx.characterData.choices, niveau, serverRng) : null;
-  if (params.spell && !params.spell.free && activation.cost.slot && niveau > 0 && !souvenir?.gratuit) {
+  const souvenir = !enPoints && params.spell && !params.spell.free && !possede && activation.cost.slot && niveau > 0 ? memoireMagique(ctx.characterData.choices, niveau, serverRng) : null;
+  const pointsPris = enPoints && !params.spell?.free ? pointsSansForcer(ctx, enPoints.prix, state.resources) : null;
+  if (enPoints && !params.spell?.free && !pointsPris) return { ok: false, reason: "no_slot_available" };
+  if (!enPoints && params.spell && !params.spell.free && activation.cost.slot && niveau > 0 && !souvenir?.gratuit) {
     const used = state.spell_slots_used[String(niveau)] ?? 0;
     const pact = sheet.spellcasting?.pactSlots;
     if (!activation.cost.slot.pact && used < (sheet.spellcasting?.slots[niveau] ?? 0)) slotPatch = { spell_slots_used: { ...state.spell_slots_used, [String(niveau)]: used + 1 } };
@@ -1276,6 +1282,7 @@ async function jouerLActivation(
   // V4-137 : le dé de vie ne se compte pas dans les ressources, mais dans `hit_dice` (le dé choisi, un de moins).
   const deDeVieDepense = deDeVie && plan.plan.spend.some((s) => s.key === CLE_DE_DE_VIE) ? deDeVie : null;
   delete usesApres[CLE_DE_DE_VIE];
+  if (pointsPris) usesApres[pointsPris.key] = (usesApres[pointsPris.key] ?? state.resources[pointsPris.key] ?? 0) + pointsPris.points;
   // V4-247 (Vigueur arcanique) : autant de dés que le montant du coût, les plus gros d'abord.
   const nombreDeDesDeVie = plan.plan.spend.filter((x) => x.key === CLE_DE_DE_VIE).reduce((t, x) => t + x.amount, 0);
   const desDeVieApres = deDeVieDepense ? { hit_dice: desDeVieApresDepense({ ...ctx.hitDiceTotals, ...state.hit_dice }, nombreDeDesDeVie) } : {};
@@ -1323,14 +1330,14 @@ async function jouerLActivation(
 
   // 1. Les usages (et l'emplacement d'un sort) : l'état de jeu du personnage, le sien (droit vérifié par la route), en une écriture.
   const tableTiree = plan.plan.effects.some((e) => e.action === "roll_table" && e.drawn);
-  if (plan.plan.spend.length > 0 || regain || tableTiree || Object.keys(slotPatch).length > 0 || pactePatch.pact_slots_used !== undefined) {
-    const paye = { ...(plan.plan.spend.length > 0 || regain || tableTiree ? { resources: usesApres } : {}), ...slotPatch, ...pactePatch, ...desDeVieApres };
+  if (plan.plan.spend.length > 0 || pointsPris || regain || tableTiree || Object.keys(slotPatch).length > 0 || pactePatch.pact_slots_used !== undefined) {
+    const paye = { ...(plan.plan.spend.length > 0 || pointsPris || regain || tableTiree ? { resources: usesApres } : {}), ...slotPatch, ...pactePatch, ...desDeVieApres };
     await applyRuntimeStateChange(supabase, {
       entityId: params.entityId,
       campaignId: params.campaignId,
       // V4-118 (H13) : une table sans remise a tiré une entrée ; ce qui est tiré s'écrit dans les usages, avec eux.
       patch: paye,
-      note: `${note} : ${[...plan.plan.spend.map((s) => `${s.key} −${s.amount}`), ...(Object.keys(slotPatch).length > 0 ? [`emplacement niveau ${emplacementAuChoix?.niveau ?? niveau}`] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s)`] : [])].join(", ")}`,
+      note: `${note} : ${[...plan.plan.spend.map((s) => `${s.key} −${s.amount}`), ...(pointsPris ? [`${pointsPris.points} point(s) de magie`] : []), ...(Object.keys(slotPatch).length > 0 ? [`emplacement niveau ${emplacementAuChoix?.niveau ?? niveau}`] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s)`] : [])].join(", ")}`,
       sessionId,
       actor: "player",
       actorUserId: params.callerId,
@@ -1340,6 +1347,8 @@ async function jouerLActivation(
       await applyRuntimeStateChange(supabase, { entityId: params.entityId, campaignId: params.campaignId, patch: avant, note: `${note} : échec, ce qui a été dépensé est rendu`, sessionId, actor: "player", actorUserId: params.callerId });
     });
   }
+
+  if (pointsPris && enPoints) await pratiquerLaMagie(supabase, ctx, enPoints.prix.skills);
 
   // 2. Les effets immédiats, et les états que posent les effets qui durent.
   const etats: ResolvedEffect[] = plan.plan.applied.flatMap((a) => a.conditions.map((key) => ({ action: "apply_condition" as const, who: a.bearer, key })));

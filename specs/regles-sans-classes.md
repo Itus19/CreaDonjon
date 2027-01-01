@@ -203,13 +203,15 @@ Posé par V5-47 (`src/core/rules/pnjSansClasse.ts`, `src/server/services/viesDes
 - **Réglé au banc** (V5-24, `docs/audit/2026-12-31-banc-de-combats.md`) : entre égaux en armes, 45 à 59 % des coups touchent et un duel dure 4 à 6 rounds. Une personne sans armure est touchée bien plus souvent.
 - **Sauvegardes** : `d20 + compétence de fond`.
 - **Port d'armure** : paliers 2, 5, 8 pour porter sans malus l'armure légère, intermédiaire, lourde.
+- **Le niveau auquel on se compare** *(choix maison, V5-50, `niveauDePersonnage`)* : la moyenne de sa meilleure façon de se battre (arme, mains nues, Canalisation) et de sa Vigueur, de 1 à 20. Il dose les rencontres, les points d'une quête, le chapitre d'une intrigue, et sert de niveau et de maîtrise aux règles du SRD qui en lisent un sans venir d'une technique : trait d'espèce, objet, sort gratuit. Il ne débloque rien et ne s'affiche pas.
+- **Les outils** (V5-50) : une compétence dit les outils qu'elle apprend (`tools`) ; son niveau fait seul le test, sans caractéristique ni maîtrise. Dès le **niveau 3** vraiment pratiqué, on compte comme formé là où une règle demande d'être « maître » d'une compétence ou d'un outil.
 - **Les prérequis d'un objet** (facture, arme lourde, charges, classe réservée) se lisent sur les compétences : `butin-procedural.md` §13.
 
 **Les monstres du SRD servent tels quels.** Leurs sauvegardes se rabattent à la lecture : Force sur Puissance, Dextérité sur Réflexes, Constitution sur Vigueur, la meilleure d'Intelligence, Sagesse, Charisme sur Volonté.
 
 ## 7. La magie composée
 
-Vaut quand le domaine `magie` a la source `monde`. Avec la source `regles`, la partie joue les sorts et les emplacements du ruleset, sans rien de ce chapitre.
+Vaut quand le domaine `magie` a la source `monde`. Avec la source `regles`, la partie joue les sorts et les emplacements du ruleset, sans rien de ce chapitre. Un monde déjà né qui passe à des règles sans classes prend la source `monde` de lui-même (V5-50, `changerDeRegles`) : sans classe il n'y a pas d'emplacements, personne n'y lancerait rien.
 
 ### 7.1 Deux puits
 
@@ -280,6 +282,8 @@ Un sort à 1 point est **gratuit** quand ses deux compétences atteignent 5.
 - Seul un niveau **vraiment pratiqué** compte ici, jamais la moitié d'une voisine : un élément neuf a un plafond de 0, et se tente en forçant.
 - **Forcer** : jusqu'à 5 points au-dessus, sur un jet de Volonté contre `10 + coût`. Échec : un **contrecoup** tiré sur une table (brique G4), écrite sur la fiche de la Canalisation ; ses dégâts lisent le dépassement (`overcast`).
 - **Rituel** : plusieurs personnes mettent leurs points en commun ; le plafond de qui mène monte de 1 à chaque doublement du nombre de participants ou d'heures. En solo, il se dit dans la phrase ; à la table, il se mène depuis la carte du sort, hors combat, avec les fiches que l'on tient (V5-42).
+
+**En réaction** (V5-50, *choix maison*) : un sort lancé en réaction (Bouclier, Contresort) ou par une aptitude se paie en points comme les autres, mais ne se force pas : la fenêtre ne s'ouvre que si le plafond et la réserve suffisent.
 
 ### 7.5 Les recettes
 

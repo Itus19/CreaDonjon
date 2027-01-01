@@ -10,6 +10,7 @@ import { resolveCharacterActionContext, getOrInitializeRuntimeState, type Runtim
 import type { PratiqueVue } from "@/src/core/rules/fichePratique";
 import { pratiqueDeLaFiche } from "@/src/server/services/fichePratique";
 import { listWorldPlayerCharacters } from "@/src/server/services/worldPlayerCharacters";
+import { niveauDe } from "@/src/server/services/niveauDePersonnage";
 import { getDisplayNamesForUsers } from "@/src/server/repos/activityJournal";
 import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
 import { estEnReserve, parseTableSettings } from "@/src/core/campaigns/tableSettings";
@@ -114,7 +115,7 @@ export async function getTableParty(
       playerName: pc.claimedByUserId ? names.get(pc.claimedByUserId) || null : null,
       speciesLabel: pc.speciesLabel,
       classesLabel: pc.classesLabel,
-      level: Math.max(1, ctx.characterData.classes.reduce((sum, c) => sum + c.level, 0)),
+      level: niveauDe(ctx),
       sheet: ctx.sheet,
       hitDiceTotals: ctx.hitDiceTotals,
       runtimeState,

@@ -16,8 +16,8 @@ Trois backlogs, dans cet ordre :
 
 | Ordre | Thème | Tickets | Quand |
 |---|---|---|---|
-| 1 | [Les règles sans classes](backlog-v5/04-les-regles-sans-classes/00-contexte.md) : les règles de l'auteur, des heures de pratique au lieu d'une classe, une magie composée, des créatures assemblées | V5-19 à 52, V5-64 | Tout de suite ; le socle (V5-20 à 22) d'abord |
-| 1, à côté | [La carte, du monde à la pièce](backlog-v5/03-la-carte-du-monde-a-la-piece/00-contexte.md) : Azgaar pour la terre seule, la contrée, la météo qui suit le relief, les retouches du MJ, les routes nées du commerce | V5-7 à 18, V5-63 | Tout de suite ; ne touche pas le même code que les règles |
+| 1 | [Les règles sans classes](backlog-v5/04-les-regles-sans-classes/00-contexte.md) : les règles de l'auteur, des heures de pratique au lieu d'une classe, une magie composée, des créatures assemblées | V5-19 à 52, V5-65 | Tout de suite ; le socle (V5-20 à 22) d'abord |
+| 1, à côté | [La carte, du monde à la pièce](backlog-v5/03-la-carte-du-monde-a-la-piece/00-contexte.md) : Azgaar pour la terre seule, la contrée, la météo qui suit le relief, les retouches du MJ, les routes nées du commerce | V5-7 à 18, V5-63, V5-64 | Tout de suite ; ne touche pas le même code que les règles |
 | 2 | [Les images du monde](backlog-v5/05-les-images-du-monde/00-contexte.md) : un générateur d'images léger sur le poste | V5-53 à 61 | Après le choix de l'auteur entre les propositions A, B et C ; V5-54 (mesure sur la Surface) peut partir avant |
 | 3 | [La base sur le poste](backlog-v5/01-la-base-sur-le-poste/00-contexte.md) et [le wiki hors ligne](backlog-v5/02-le-wiki-hors-ligne/00-contexte.md) : l'étape C, jouer et préparer sans connexion | V5-1 à 6 | En dernier : on embarque la base quand son schéma a cessé de bouger, et les règles sans classes le changent encore. V5-1 (l'essai sans Docker) ne coûte rien et peut partir plus tôt |
 | Au fil des demandes | [La table et le wiki](backlog-v5/06-la-table-et-le-wiki/00-contexte.md) : ce que les joueuses lisent, ce que le MJ montre | V5-62 | Quand l'auteur le demande |
@@ -51,6 +51,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-17](backlog-v5/03-la-carte-du-monde-a-la-piece/17-une-terre-qui-dit-ce-qu-elle-nourrit.md) | ☐ | Opus | sans | Une terre qui dit ce qu'elle nourrit : la capacité d'accueil par cellule | — |
 | [V5-18](backlog-v5/03-la-carte-du-monde-a-la-piece/18-les-routes-naissent-du-commerce.md) | ☐ | Opus | sans | Les routes naissent du commerce, sur le relief | — |
 | [V5-63](backlog-v5/03-la-carte-du-monde-a-la-piece/63-importer-un-donjon-dessine-ailleurs.md) | ☑ | Sonnet | sans | Importer un donjon dessiné ailleurs comme un lieu du wiki | — |
+| [V5-64](backlog-v5/03-la-carte-du-monde-a-la-piece/64-regler-l-histoire-sur-les-cartes-generees.md) | ☐ | Opus | sans | Régler les épidémies et la drogue sur les cartes que l'app génère | — |
 | [V5-19](backlog-v5/04-les-regles-sans-classes/19-concevoir-les-regles-sans-classes.md) | ☑ | Fable | sans | Concevoir les règles sans classes : la spec, l'ADR et les tickets | V4-431 |
 | [V5-20](backlog-v5/04-les-regles-sans-classes/20-le-journal-de-pratique.md) | ☑ | Opus | sans | Le journal de pratique : des heures gardées, des niveaux recalculés | V4-432 |
 | [V5-21](backlog-v5/04-les-regles-sans-classes/21-la-fiche-sans-classe.md) | ☑ | Opus | sans | La fiche sans classe : compétences, familles, fond, jets | V4-433 |
@@ -82,10 +83,10 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-47](backlog-v5/04-les-regles-sans-classes/47-les-pnj-sans-classe.md) | ☑ | Opus | sans | Les PNJ dans les règles sans classes | V4-459 |
 | [V5-48](backlog-v5/04-les-regles-sans-classes/48-les-langues-en-competences.md) | ☑ | Opus | sans | Les langues comme compétences | V4-460 |
 | [V5-49](backlog-v5/04-les-regles-sans-classes/49-l-entretien-des-esquisses-de-fiches.md) | ☐ | Fable | sans | Montrer les fiches du ruleset à l'auteur, famille par famille | V4-461 |
-| [V5-50](backlog-v5/04-les-regles-sans-classes/50-le-solo-joue-les-regles-sans-classes.md) | ☐ | Opus | sans | Une partie solo entière avec les règles sans classes | V4-462 |
+| [V5-50](backlog-v5/04-les-regles-sans-classes/50-le-solo-joue-les-regles-sans-classes.md) | ☑ | Opus | sans | Une partie solo entière avec les règles sans classes | V4-462 |
 | [V5-51](backlog-v5/04-les-regles-sans-classes/51-prerequis-en-competences-et-harmonisation.md) | ☑ | Opus | sans | Les prérequis d'un objet passent aux compétences | V4-413 |
 | [V5-52](backlog-v5/04-les-regles-sans-classes/52-creer-un-personnage-sans-classe.md) | ☑ | Opus | sans | Créer un personnage quand les règles n'ont pas de classe | V4-424 |
-| [V5-64](backlog-v5/04-les-regles-sans-classes/64-dans-la-rue-la-ville-repond.md) | ☐ | Opus | sans | Dans la rue, la ville répond aussi : scribe, logis, travail et prêt | — |
+| [V5-65](backlog-v5/04-les-regles-sans-classes/65-dans-la-rue-la-ville-repond.md) | ☐ | Opus | sans | Dans la rue, la ville répond aussi : scribe, logis, travail et prêt | — |
 | [V5-53](backlog-v5/05-les-images-du-monde/53-etudier-un-generateur-d-images-leger.md) | ☑ | Fable | sans | Étudier un générateur d'images léger : ce que ça demande, ce que ça rend, trois propositions | V4-365 |
 | [V5-54](backlog-v5/05-les-images-du-monde/54-mesurer-les-images-sur-la-surface.md) | ☐ | Sonnet | **avec** | Mesurer sur la Surface : combien de temps pour une image, et avec quelle mémoire | V4-366 |
 | [V5-55](backlog-v5/05-les-images-du-monde/55-concevoir-le-fournisseur-d-images.md) | ☐ | Fable | sans | Concevoir les images du monde : le moteur d'exécution, la charte d'image, où vivent les fichiers | V4-367 |

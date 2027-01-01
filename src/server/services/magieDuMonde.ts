@@ -16,7 +16,7 @@ import { ressourceQuiCanalise } from "@/src/core/rules/magie";
 import { RECETTES_FR } from "@/src/i18n/recettesFr";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { jouerLaConsequence, porteursDeLaCampagne, type MoteurDesAfflictions, type PorteurDAffliction } from "@/src/server/services/afflictionsEnBase";
-import { recordRoll, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { avecLesNombresDuSort, recordRoll, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { surPlace, type AideAuRituel } from "@/src/server/services/lieuxDeMagie";
 import { lanceurSousSilence } from "@/src/server/services/silenceAuLancer";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
@@ -55,6 +55,26 @@ export async function reserveDeMagie(supabase: TypedClient, ctx: CharacterAction
   if (!r) return null;
   const depenses = (await getEntityRuntimeState(supabase, ctx.entityId, ctx.campaignId)).resources[r.key] ?? 0;
   return { key: r.key, max: r.max, reste: Math.max(0, r.max - depenses), depenses };
+}
+
+/**
+ * V5-50 — un sort joué par son bloc d'activation ou en réaction : la fiche aux
+ * nombres de ce sort, là où la personne se trouve, et son prix. `null` : il ne
+ * se paie pas en points (la magie vient des règles, ou une aptitude l'accorde).
+ * Coût (docs/QUOTAS.md) : rien dans un jeu à classes ; sinon la fiche du sort et le lieu.
+ */
+export async function lireEnPoints(supabase: TypedClient, lue: CharacterActionContext, p: { campaignId: string; cle: string }): Promise<{ ctx: CharacterActionContext; prix: PrixDUnSort } | null> {
+  if (!lue.competences?.magie || lue.sheet.grantedSpells.some((g) => g.key === p.cle)) return null;
+  const sort = lireLeSort(p.cle, (await resolveEntryBlocksInRuleset(supabase, lue.rulesetId, p.cle))?.blocksByType);
+  const ctx = await surPlace(supabase, lue, { campaignId: p.campaignId });
+  const prix = sort && prixPour(ctx, sort);
+  return sort && prix ? { ctx: avecLesNombresDuSort(ctx, sort), prix } : null;
+}
+
+/** Ce que ce sort prend à la réserve, s'il part sans jet : en réaction, on n'a pas le temps de forcer *(choix maison)*. `null` : hors de portée, ou plus assez de points. */
+export function pointsSansForcer(ctx: CharacterActionContext, prix: PrixDUnSort, depenses: Readonly<Record<string, number>>): { key: string; points: number } | null {
+  const r = ressourceQuiCanalise(ctx.competences?.catalogue ?? [], ctx.sheet.resources);
+  return r && prix.effort.geste === "libre" && prix.points <= r.max - (depenses[r.key] ?? 0) ? { key: r.key, points: prix.points } : null;
 }
 
 /** Un d20 de la magie, lancé par le serveur et gardé au journal. */

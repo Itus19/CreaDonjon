@@ -6,15 +6,16 @@ Seule exception : quand c'est la **création de compte elle-même** qu'on teste 
 
 ---
 
-## 1. Les trois niveaux de test
+## 1. Les quatre niveaux de test
 
 | Niveau | Quoi | Commande | Base ? |
 |---|---|---|---|
 | **Noyau** | Les fonctions pures de `src/core` : règles, formules, visibilité, permissions. Tests écrits *avant* le code. | `npm run test:core` (quelques secondes) | non |
+| **Lent** | Les fourchettes de réglage de l'histoire du monde, sur trois histoires d'une carte suivie par Git (`*.lent.test.ts`, V4-264). | `npm run test:lent` (40 secondes) | non |
 | **Intégration** | Services, repos, RLS contre une vraie base (`*.integration.test.ts`). | `npm run test` | oui, sinon **sautés** |
 | **À la main** | L'app dans un navigateur, avec les comptes du Banc d'essai (§3). | `npm run dev` | oui |
 
-**Le banc de partie entière** (V4-262) joue des jours de jeu entiers sans IA, par les vraies routes de l'app, contre une base **locale** seulement (`supabase start`, puis les adresses et clés de `supabase status` dans l'environnement) : `npm run apercu:partie -- --carte <export Azgaar> --jours 100` (`--aide` dit le reste). Il compte ce que coûte chaque tour, range ce qui s'est montré, et écrit une page HTML qui s'ouvre d'un double-clic ; `--avec ancien.json` compare deux relevés. À relancer après un changement du moteur ou des lectures d'un tour ; dix jours suffisent souvent (4 min). `apercu:coherence` et `apercu:budget` écrivent la même page pour l'histoire seule.
+**Le banc de partie entière** (V4-262) joue des jours de jeu entiers sans IA, par les vraies routes de l'app, contre une base **locale** seulement (`supabase start`, puis les adresses et clés de `supabase status` dans l'environnement) : `npm run apercu:partie -- --carte <export Azgaar> --jours 100` (`--aide` dit le reste). Il compte ce que coûte chaque tour, range ce qui s'est montré, et écrit une page HTML qui s'ouvre d'un double-clic ; `--avec ancien.json` compare deux relevés. `--regles fichier.json` joue un jeu de règles exporté : sans classes, `--classe` est une origine, un personnage qui canalise cherche un sort puis le lance au combat, et le banc dit si un fait parle encore de classe (V5-50). **Attention** : si l'environnement porte déjà `NEXT_PUBLIC_SUPABASE_URL` et les clés de la base en ligne, `--env-file` ne les remplace pas ; les retirer d'abord (`env -u`), surtout pour les scripts d'ingestion, qui n'ont pas le refus du banc. À relancer après un changement du moteur ou des lectures d'un tour ; dix jours suffisent souvent (4 min). `apercu:coherence` et `apercu:budget` écrivent la même page pour l'histoire seule.
 
 **Le banc court du présent décidé** (V4-364) : `npm run apercu:present -- carte.json` joue dix années après l'histoire, sur dix graines, deux fois (les personnes proches décident, ou penchent un tirage) et compare les guerres, les règnes, les trônes disputés et les conquêtes. Une minute et demie, sans base. À relancer quand on touche à `sim/vivants.ts`, `sim/decideurs.ts` ou aux taux des guerres et des successions.
 

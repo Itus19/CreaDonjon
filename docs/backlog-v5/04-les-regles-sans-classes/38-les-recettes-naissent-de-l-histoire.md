@@ -28,7 +28,7 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 
 **Joué dans une vraie partie** (1er janvier 2027, base locale, Anteau à 500 et 1 500 ans, les vraies règles sans classes, sans migration). Une personne née dans une école de magie apprend un sort auprès d'un maître, fait lire un grimoire de ruine par un scribe, l'étudie et le lance. Ce que l'essai a corrigé :
 - **Une partie neuve perdait le contenu d'une partie de ses fiches** (plus de cent sur 269 au premier essai) : copier un jeu de règles écrit toutes ses lignes à la même date, et un bloc lu avant sa fiche était ignoré. La fiche passe toujours devant (`sortOverrideRows`). Le mal touchait toute variante copiée, pas seulement ces règles.
-- **Dans la rue, aucun maître** : la scène n'y porte pas la ville, et toute partie commence là. L'entraînement et la carte « Ton savoir » lisent sa page (`dansSaVille`). Les autres services de la ville : V5-64.
+- **Dans la rue, aucun maître** : la scène n'y porte pas la ville, et toute partie commence là. L'entraînement et la carte « Ton savoir » lisent sa page (`dansSaVille`). Les autres services de la ville : V5-65.
 - **« Je demande à un maître de m'enseigner… »** se comprend, sans compter les journées ; « je fais lire mon livre par un scribe » aussi.
 - **S'entraîner à la nage** ne lance plus un jet d'Athlétisme en plus.
 - **Qui a canalisé avant la partie naît avec des sorts** : autant que son niveau, de sa ville natale ou de ce qu'on enseigne ailleurs, comme les mages du lieu. Un compagnon qui reprend garde les siens.
