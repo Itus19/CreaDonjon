@@ -149,8 +149,8 @@ function remplir<S extends string>(g: Grammaire<S>, d: Demande<S>, t: Tournure<S
   // Un seul passage : une accolade venue d'un nom écrit à la main n'est jamais développée.
   let texte = "";
   let lu = 0;
-  // Un nom qui ouvre une phrase au milieu de la tournure : « Raté. {nom:cible} n'a rien. »
-  const ouvrir = (valeur: string) => (/[.!?] $/.test(texte) ? valeur.charAt(0).toLocaleUpperCase("fr") + valeur.slice(1) : valeur);
+  // Un nom qui ouvre une phrase au milieu de la tournure : « Raté. {nom:cible} n'a rien. », ou après une parole finie.
+  const ouvrir = (valeur: string) => (/[.!?](?:\s»)? $/.test(texte) ? valeur.charAt(0).toLocaleUpperCase("fr") + valeur.slice(1) : valeur);
   for (const m of t.texte.matchAll(CASE)) {
     texte += t.texte.slice(lu, m.index);
     lu = m.index + m[0].length;
