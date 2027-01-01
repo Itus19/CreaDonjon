@@ -9,6 +9,7 @@ import { getRulesetCopyInfo, listOverrideDigests, type SelectableRulesetRow } fr
 import { lireReference, miseAJourCopie, type RegleAMettreAJour } from "@/src/core/rules/copieRuleset";
 import { listSelectableRulesetsForCurrentUser } from "@/src/server/services/rules";
 import { listVisibleBlocks, type VisibleBlock } from "@/src/server/services/blocks";
+import { profilDuRuleset } from "@/src/server/services/profilDuRuleset";
 import { readTableSettings } from "@/src/server/services/tableSettings";
 
 type TypedClient = SupabaseClient<Database>;
@@ -24,6 +25,8 @@ export interface ReglesActivesData {
   apercu: { entityId: string; entityName: string; blocks: VisibleBlock[] } | null;
   /** AG-18 : le ruleset actif est une copie dont la source a changé ; `null` sinon. */
   miseAJour: MiseAJourRuleset | null;
+  /** V5-28 : les règles actives n'ont pas de classes : l'âge peut y user le corps. */
+  sansClasses: boolean;
 }
 
 export interface MiseAJourRuleset {
@@ -66,8 +69,9 @@ export async function chargerReglesActives(
     listCampaignsForWorld(supabase, world.id),
   ]);
   const campaignRow = campaigns[0] ?? null;
+  const sansClasses = current !== null && (await profilDuRuleset(supabase, current)).profil === "sans_classes";
   const miseAJourPromise = chargerMiseAJour(supabase, options ?? [], current);
-  if (!campaignRow) return { options: options ?? [], current, campaign: null, apercu: null, miseAJour: await miseAJourPromise };
+  if (!campaignRow) return { options: options ?? [], current, campaign: null, apercu: null, miseAJour: await miseAJourPromise, sansClasses };
 
   const [settings, characters, miseAJour] = await Promise.all([
     readTableSettings(supabase, campaignRow.id),
@@ -86,5 +90,6 @@ export async function chargerReglesActives(
     campaign: settings === "not_found" ? null : { id: campaignRow.id, tableSettings: settings },
     apercu: entity ? { entityId: entity.id, entityName: entity.name, blocks } : null,
     miseAJour,
+    sansClasses,
   };
 }

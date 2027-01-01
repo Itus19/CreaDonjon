@@ -61,6 +61,7 @@ const eslintConfig = defineConfig([
     // V4-5 : ce que la construction de l'installateur produit, jamais suivi par Git.
     "poste/dist/**",
     "poste/app-construite/**",
+    "poste/pieces/**",
     "poste/sortie/**",
     "poste/sortie-suivante/**",
   ]),

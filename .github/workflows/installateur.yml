@@ -63,6 +63,15 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: npm version "$VERSION" --no-git-tag-version --allow-same-version
         working-directory: poste
+      # Postgres se télécharge et `vector` se compile : une fois par changement de la liste.
+      - uses: actions/cache@v4
+        with:
+          path: poste/pieces
+          key: pieces-${{ hashFiles('poste/pieces.json', 'poste/scripts/pieces.mjs', 'poste/licences-des-pieces/**') }}
+      - run: npm run pieces
+        working-directory: poste
+      - run: npm run essayer:base
+        working-directory: poste
       - run: npm run construire
         working-directory: poste
       - name: La base en ligne a reçu les migrations de cette version

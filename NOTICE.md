@@ -31,6 +31,10 @@ Les identifiants et les noms latins des plantes de `data/nature/flore.json` vien
 
 La règle de la dépendance (`src/core/rules/dependance.ts`, V4-218) reprend des mécaniques de *Drugs and Addiction*, contenu de jeu ouvert du *Pathfinder Roleplaying Game GameMastery Guide*, sous Open Game License 1.0a. **Contenu de jeu ouvert** dans ce projet : les trois degrés de dépendance, le DD qui monte à chaque prise rapprochée et baisse chaque jour sans prise, la suite de réussites qui guérit et la rechute. Le texte de la licence et les avis de droit d'auteur sont dans `docs/licences/OGL-1.0a.md`. Aucun texte ni nom propre n'est repris.
 
+## La base installée avec l'app
+
+L'installateur (V5-66, ADR 0232) emporte des programmes libres, non modifiés : PostgreSQL 17 (licence PostgreSQL) dans la construction d'EnterpriseDB, avec ses bibliothèques (ICU, OpenSSL, libxml2, gettext et libiconv sous LGPL, zlib, LZ4, Zstandard), pgvector (licence PostgreSQL) et PostgREST (MIT), ainsi que les bibliothèques C redistribuables de Microsoft. Leurs licences sont dans le paquet, dossier `resources/base/licences`.
+
 ## Rappels
 
 - Aucune autre attribution à Wizards of the Coast que celle prescrite ci-dessus.

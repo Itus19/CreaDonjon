@@ -1,11 +1,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { app, BrowserWindow, net, shell } from "electron";
+import { dossierDeLaBase, lesPiecesSontLa, ouvrirLaBase, ramasser, type Base } from "../base/base";
 import { MESSAGES, verifierLaBase, type Panne } from "../noyau/diagnostic";
 import { CONNEXION, DEMARRAGE, OUVERTURE, RETARD, type Ecran } from "../noyau/ecran";
 import { environnementDuServeur } from "../noyau/environnement";
 import type { Temoin } from "../noyau/temoins";
-import { ouvrirCleMachine } from "./cleMachine";
+import { ouvrirCleMachine, ouvrirSecretDeLaBase } from "./cleMachine";
 import { garderLEcran, lacherLEcran } from "./ecranDInstallation";
 import { brancher, creerFenetre, montrerDemarrage, montrerLApp, preparerSession, type Geste } from "./fenetre";
 import { noter, noterErreur, ouvrirJournal } from "./journal";
@@ -27,10 +28,19 @@ const DOSSIER_DE_LAPP = join(RESSOURCES, app.isPackaged ? "app" : "app-construit
 const dossier = process.env.POSTE_DOSSIER ?? join(app.getPath("appData"), "CreaDonjon");
 app.setPath("userData", dossier);
 
+/**
+ * V5-67 — la base de la machine reste éteinte : rien ne la lit encore (V5-72
+ * l'allumera). Seul l'essai de l'installateur pose cette variable.
+ */
+const AVEC_LA_BASE = process.env.POSTE_BASE === "1";
+const PIECES_DE_LA_BASE = { dossier: join(RESSOURCES, app.isPackaged ? "base" : "pieces") };
+
 let serveur: Serveur | null = null;
+let base: Promise<Base | null> = Promise.resolve(null);
 let fenetre: BrowserWindow | null = null;
 let enDemarrage = false;
 let onFerme = false;
+let toutEstArrete = false;
 /** Une mise à jour qui n'a pas abouti se dit sous les étapes suivantes, sans arrêter l'ouverture. */
 let avis: string | undefined;
 let passer: () => void = () => undefined;
@@ -69,6 +79,26 @@ async function arreterServeur(): Promise<void> {
   await ancien?.arreter();
 }
 
+/** Une base qui ne s'ouvre pas se dit au journal, et n'empêche pas l'app de s'ouvrir. */
+async function demarrerLaBase(): Promise<Base | null> {
+  if (!lesPiecesSontLa(PIECES_DE_LA_BASE)) {
+    noter("base de la machine : ses pièces manquent");
+    return null;
+  }
+  try {
+    return await ouvrirLaBase({ pieces: PIECES_DE_LA_BASE, dossier: dossierDeLaBase(dossier), secret: ouvrirSecretDeLaBase(dossier), noter });
+  } catch (erreur) {
+    noterErreur("base de la machine", erreur);
+    return null;
+  }
+}
+
+async function arreterLaBase(): Promise<void> {
+  const ouverte = await base;
+  base = Promise.resolve(null);
+  await ouverte?.fermer();
+}
+
 async function demarrer(malgreLaBase = false): Promise<void> {
   if (enDemarrage || !fenetre) return;
   enDemarrage = true;
@@ -79,7 +109,7 @@ async function demarrer(malgreLaBase = false): Promise<void> {
     // Les deux ensemble : la base répond pendant que le serveur démarre.
     // `net.fetch` suit les réglages de proxy de Windows, que Node ignore.
     const lireLaBase = () => verifierLaBase((adresse, options) => net.fetch(adresse, options), reglages.base, reglages.portail, reglages.temoins);
-    const base = malgreLaBase ? Promise.resolve({ etat: "prete" as const, manquants: [] }) : lireLaBase();
+    const enLigne = malgreLaBase ? Promise.resolve({ etat: "prete" as const, manquants: [] }) : lireLaBase();
     if (!serveur) {
       const port = await choisirPort(portPrecedent());
       writeFileSync(fichierPort(), String(port));
@@ -99,7 +129,7 @@ async function demarrer(malgreLaBase = false): Promise<void> {
     }
     if (onFerme) return await arreterServeur();
     await etape(CONNEXION);
-    let { etat, manquants } = await base;
+    let { etat, manquants } = await enLigne;
     // Demandée pendant que la machine peinait à démarrer le serveur : un silence se vérifie une seconde fois.
     if (etat === "sans-internet" || etat === "base-injoignable") ({ etat, manquants } = await lireLaBase());
     if (etat !== "prete") {
@@ -125,6 +155,8 @@ async function lancer(): Promise<void> {
   try {
     await etape(DEMARRAGE);
     lacherLEcran();
+    // Avant toute mise à jour : Windows ne remplace pas un programme encore en marche.
+    await ramasser(PIECES_DE_LA_BASE, dossierDeLaBase(dossier)).catch((erreur: unknown) => noterErreur("base de la machine, reste d'un arrêt brutal", erreur));
     const issue = await mettreAJourAvantDOuvrir(dossier, etape, new Promise((rendre) => (passer = rendre)), async () => {
       if (fenetre) await garderLEcran(fenetre);
     });
@@ -133,7 +165,9 @@ async function lancer(): Promise<void> {
   } catch (erreur) {
     noterErreur("mise à jour", erreur);
   }
-  if (!onFerme) await demarrer();
+  if (onFerme) return;
+  if (AVEC_LA_BASE) base = demarrerLaBase();
+  await demarrer();
 }
 
 function geste(quoi: Geste): void {
@@ -171,13 +205,15 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on("window-all-closed", () => app.quit());
   app.on("before-quit", (evenement) => {
+    if (toutEstArrete) return;
+    // La dernière fenêtre fermée redemande de quitter : on attend quand même la fin de l'arrêt.
+    evenement.preventDefault();
     if (onFerme) return;
     onFerme = true;
-    if (!serveur) return;
-    evenement.preventDefault();
     noterMemoire("à la fermeture");
-    void arreterServeur().finally(() => {
+    void Promise.allSettled([arreterServeur(), arreterLaBase()]).finally(() => {
       noter("fermée");
+      toutEstArrete = true;
       app.quit();
     });
   });

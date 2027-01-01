@@ -16,6 +16,8 @@ export interface LectureReglages {
   copie: boolean;
   /** V4-277 : ce que l'histoire du monde simule ; `null` pour un monde sans carte. */
   histoire: Reglages | null;
+  /** V5-28 : des règles sans classes, où l'âge peut user le corps. */
+  sansClasses: boolean;
 }
 
 /**
@@ -47,6 +49,7 @@ export default function VoletReglages({ campaignId, worldSlug, initial, lecture 
       solo_destiny: patch.solo_destiny ?? valeurs.solo_destiny,
       solo_road_danger: patch.solo_road_danger ?? valeurs.solo_road_danger,
       harmonisation: patch.harmonisation !== undefined ? patch.harmonisation : valeurs.harmonisation,
+      aging: patch.aging ?? valeurs.aging,
     });
     setOccupe(true);
     const echec = await enregistrerReglagesTable(campaignId, patch, t("volet.erreur"));
@@ -103,6 +106,7 @@ export default function VoletReglages({ campaignId, worldSlug, initial, lecture 
         valeurs={valeurs}
         onChange={(p) => void changer(p)}
         occupe={occupe}
+        sansClasses={lecture.sansClasses}
         avant={
           histoire && (
             <Section titre={t("histoire.titre")} aide={t("histoire.aideEnCours")}>

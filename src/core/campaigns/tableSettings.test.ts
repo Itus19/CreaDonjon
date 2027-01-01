@@ -29,8 +29,16 @@ describe("réglages de table (V3.1-108, ADR 0036 §5 et 0043)", () => {
       remote_plan_shown: false,
       player_can_end_turn: true,
       harmonisation: null,
+      aging: true,
     });
     expect(DEFAULT_TABLE_SETTINGS.player_can_edit.hp).toBe(true);
+  });
+
+  it("la vieillesse joue par défaut, se coupe et se rallume (V5-28)", () => {
+    expect(parseTableSettings({ aging: "non" }).aging).toBe(true);
+    const coupee = mergeTableSettings(DEFAULT_TABLE_SETTINGS, { aging: false });
+    expect(parseTableSettings(coupee).aging).toBe(false);
+    expect(mergeTableSettings(coupee, {}).aging).toBe(false);
   });
 
   it("complète un réglage partiel champ par champ", () => {

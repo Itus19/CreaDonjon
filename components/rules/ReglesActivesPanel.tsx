@@ -36,6 +36,7 @@ export default function ReglesActivesPanel({
 }) {
   const t = useTranslations("regles");
   const tl = useTranslations("liens.reglage");
+  const tp = useTranslations("partie.jeu");
   const { campaign, apercu } = data;
 
   const [reglages, setReglages] = useState<CampaignTableSettings | null>(campaign?.tableSettings ?? null);
@@ -137,6 +138,12 @@ export default function ReglesActivesPanel({
                     </button>
                   </span>
                 </div>
+                {/* V5-28 : la vieillesse, le même réglage qu'en solo ; sans objet avec des classes. */}
+                {data.sansClasses && (
+                  <div className="flex flex-col border-t border-edge/60 pt-3">
+                    <Interrupteur actif={reglages.aging} onChange={() => void appliquer({ aging: !reglages.aging })} titre={tp("vieillesse")} aide={reglages.aging ? tp("vieillesseActive") : tp("vieillesseCoupee")} />
+                  </div>
+                )}
                 {/* V5-51 : l'harmonisation, le même réglage qu'en solo. */}
                 <div className="flex flex-col gap-3 border-t border-edge/60 pt-3">
                   <span className="flex flex-col text-sm text-ink">

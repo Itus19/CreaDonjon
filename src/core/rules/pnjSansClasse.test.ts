@@ -115,6 +115,16 @@ describe("ses années (V5-28)", () => {
     const vue = passerLesAnnees(vieux, { ...temps, jour: 0 }, JEU)!.vie;
     expect(passerLesAnnees(vue, { ...temps, jour: 365 * 200 }, JEU)!.mort).not.toBeNull();
   });
+  it("sans vieillesse, le grand âge n'emporte personne, le travail instruit toujours, et on naît sans rien avoir perdu", () => {
+    const ne = { graine: 9, metier: "forgeron", age: 80, fiche: ROTURIER };
+    const vieux = naitrePnj({ ...ne, vieillesse: false }, JEU)!;
+    const somme = (v: typeof vieux) => Object.values(v.practice.hours).reduce((s, h) => s + h, 0);
+    expect(somme(vieux)).toBeGreaterThan(somme(naitrePnj(ne, JEU)!));
+    const vue = passerLesAnnees(vieux, { ...temps, jour: 0 }, JEU)!.vie;
+    const apres = passerLesAnnees(vue, { ...temps, jour: 365 * 200, vieillesse: false }, JEU)!;
+    expect([apres.mort, apres.pertes, ageDuPnj(apres.vie)]).toEqual([null, [], 280]);
+    expect(somme(apres.vie)).toBeGreaterThan(somme(vue));
+  });
   it("une personne pétrifiée n'apprend ni ne vieillit", () => {
     const vue = passerLesAnnees(nee, { ...temps, jour: 0 }, JEU)!.vie;
     const figee = passerLesAnnees(vue, { ...temps, jour: 3650, suspendu: true }, JEU)!;

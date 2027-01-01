@@ -30,5 +30,5 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", "poste/node_modules", "poste/dist", "poste/app-construite", "poste/sortie", "poste/sortie-suivante", "poste/src/electron"]
+  "exclude": ["node_modules", "poste/node_modules", "poste/dist", "poste/app-construite", "poste/sortie", "poste/sortie-suivante", "poste/src/electron", "poste/pieces"]
 }

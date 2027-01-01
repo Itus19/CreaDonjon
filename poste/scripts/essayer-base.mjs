@@ -1,0 +1,123 @@
+/**
+ * V5-66, V5-67 — essayer la base de la machine pour de vrai (`npm run essayer:base`),
+ * avec les pièces données (par défaut celles de `poste/pieces`) : la créer, la
+ * lire, la tuer, la rouvrir..
+ *
+ *   node scripts/essayer-base.mjs [dossier des pièces]
+ */
+import { execFileSync, fork } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { setTimeout as attendre } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import base from "../dist/base/base.js";
+
+const POSTE = resolve(import.meta.dirname, "..");
+const WINDOWS = process.platform === "win32";
+const pieces = { dossier: resolve(process.argv[2] ?? join(POSTE, "pieces")) };
+const journal = [];
+const noter = (texte) => {
+  journal.push(texte);
+  console.log(`  · ${texte}`);
+};
+
+// Le second processus de l'essai « tuée » : il ouvre la base, puis attend d'être tué.
+if (process.env.ESSAI_A_TUER) {
+  const { dossier, secret } = JSON.parse(process.env.ESSAI_A_TUER);
+  const b = await base.ouvrirLaBase({ pieces, dossier, secret, noter });
+  process.send({ url: b.url });
+  await new Promise(() => setInterval(() => undefined, 1000));
+}
+
+function exiger(vrai, quoi) {
+  console.log(`${vrai ? "✓" : "✗"} ${quoi}`);
+  if (vrai) return;
+  for (const f of ["postgres.log"]) if (existsSync(join(dossier, f))) console.log(readFileSync(join(dossier, f), "utf8").slice(-3000));
+  process.exitCode = 1;
+  throw new Error(quoi);
+}
+
+/** Les processus des pièces : numéro et nom. */
+function processus() {
+  if (WINDOWS) {
+    const commande = `Get-Process | Where-Object { $_.Path -like '${pieces.dossier}\\*' } | ForEach-Object { "$($_.Id) $($_.ProcessName) $([math]::Round($_.PrivateMemorySize64/1MB))" }`;
+    return execFileSync("powershell", ["-NoProfile", "-Command", commande], { encoding: "utf8" }).split(/\r?\n/).filter(Boolean);
+  }
+  return execFileSync("ps", ["-eo", "pid,comm,rss"], { encoding: "utf8" }).split("\n").map((l) => l.trim()).filter((l) => /^\d+ (postgres|postgrest) /.test(l));
+}
+const tuer = (pid) => process.kill(Number(pid), "SIGKILL");
+const numeroDuMaitre = () => Number(readFileSync(join(dossier, "donnees", "postmaster.pid"), "utf8").split("\n")[0]);
+
+// Un nom accentué et une espace : un compte Windows peut s'appeler « Léa Été ».
+const racine = mkdtempSync(join(tmpdir(), "base "));
+const dossier = join(racine, "Léa Été");
+let secret = randomBytes(32).toString("hex");
+const ouvrir = () => base.ouvrirLaBase({ pieces, dossier, secret, noter });
+const lire = (b, chemin, options = {}) => fetch(`${b.url}/rest/v1/${chemin}`, { ...options, headers: { apikey: b.cles.anon, ...options.headers } });
+
+try {
+  let b = await ouvrir();
+  exiger(readdirSync(dossier).every((f) => f !== "creation"), "aucun mot de passe ne reste en clair dans le dossier");
+
+  await b.sql(`create extension pgcrypto; create extension pg_trgm; create extension unaccent; create extension vector;
+    create table essai (id int primary key, nom text, v vector(3)); alter table essai enable row level security;
+    create policy lecture on essai for select to anon using (id < 10);
+    insert into essai values (1, 'zèbre', '[1,2,3]'), (2, 'Élan', '[1,2,4]'), (3, 'eau', null), (11, 'secret', null);
+    notify pgrst, 'reload schema';`);
+  const un = async (sql) => (await b.sql(sql)).trim();
+  exiger((await un("select lower('ÉLAN') || unaccent('Œuvre') || encode(digest('a','sha256'),'hex')")).startsWith("élanOEuvreca978112"), "les accents se mettent en minuscules, les extensions répondent");
+  exiger((await un("select array_length(show_trgm('été'),1)")) === "4", "la recherche approchée connaît les lettres accentuées");
+  exiger((await un("select id from essai order by v <-> '[1,2,4]' limit 1")) === "2", "la recherche par vecteur répond");
+
+  const trouver = async () => {
+    for (let i = 0; i < 50; i++, await attendre(100)) {
+      const r = await lire(b, "essai?select=nom&order=nom");
+      if (r.ok) return (await r.json()).map((l) => l.nom).join(" ");
+    }
+    return "rien";
+  };
+  const noms = await trouver();
+  exiger(noms === "eau Élan zèbre", `l'aiguilleur lit la base, trie en français et cache la ligne interdite (${noms})`);
+  exiger((await lire(b, "essai", { headers: { origin: "https://pirate.example" } })).status === 403, "une page web étrangère est refusée");
+  exiger((await lire(b, "essai", { method: "POST", body: '{"id":4}', headers: { "content-type": "application/json" } })).status === 401, "la clé publique n'écrit pas");
+  const memoire = processus().reduce((n, l) => n + Number(l.split(" ").pop()) / (WINDOWS ? 1 : 1024), 0);
+  console.log(`  · mémoire des pièces, base presque vide : ${Math.round(memoire)} Mo`);
+
+  tuer(numeroDuMaitre());
+  await attendre(500);
+  await lire(b, "essai").catch(() => null);
+  exiger((await trouver()) === noms && journal.some((l) => l.startsWith("base relevée")), "Postgres tué en pleine marche : la base revient seule");
+
+  tuer(processus().find((l) => l.includes("postgrest")).split(" ")[0]);
+  await attendre(300);
+  exiger((await trouver()) === noms, "l'accès aux données tué : il revient seul");
+
+  let debut = Date.now();
+  await b.fermer();
+  exiger(processus().length === 0, `fermée : aucun processus (${Date.now() - debut} ms)`);
+
+  debut = Date.now();
+  b = await ouvrir();
+  exiger((await trouver()) === noms, `rouverte avec ses données (${Date.now() - debut} ms)`);
+  await b.fermer();
+
+  const fils = fork(fileURLToPath(import.meta.url), [pieces.dossier], { env: { ...process.env, ESSAI_A_TUER: JSON.stringify({ dossier, secret }) } });
+  await new Promise((rendre) => fils.once("message", rendre));
+  fils.kill("SIGKILL");
+  await attendre(300);
+  console.log(`  · l'app tuée laisse ${processus().length} processus`);
+  await base.ramasser(pieces, dossier);
+  await attendre(300);
+  exiger(processus().length === 0, "après un arrêt brutal, le lancement suivant ramasse tout");
+
+  secret = randomBytes(32).toString("hex");
+  b = await ouvrir();
+  exiger((await trouver()) === noms, "le secret perdu, les données restent");
+  exiger(!/^host.*trust/m.test(readFileSync(join(dossier, "donnees", "pg_hba.conf"), "utf8")), "la base redemande son mot de passe");
+  await b.fermer();
+} finally {
+  await base.ramasser(pieces, dossier);
+  rmSync(racine, { recursive: true, force: true, maxRetries: 5 });
+}

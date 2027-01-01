@@ -1,0 +1,17 @@
+{
+  "postgres": {
+    "version": "17.12",
+    "adresse": "https://get.enterprisedb.com/postgresql/postgresql-17.12-1-windows-x64-binaries.zip",
+    "sha256": "a2cd8a774389347b70be7748ac4a37ef43cb6ee539c5fc3e85ae264b15e4a04c"
+  },
+  "postgrest": {
+    "version": "14.18",
+    "adresse": "https://github.com/PostgREST/postgrest/releases/download/v14.18/postgrest-v14.18-windows-x86-64.zip",
+    "sha256": "f24ca175b34d1ec0f3fc6d4c778f279f70577f6b3784b19aaa321e22bc3959b9"
+  },
+  "pgvector": {
+    "version": "0.8.1",
+    "adresse": "https://codeload.github.com/pgvector/pgvector/tar.gz/refs/tags/v0.8.1",
+    "sha256": "a9094dfb85ccdde3cbb295f1086d4c71a20db1d26bf1d6c39f07a7d164033eb4"
+  }
+}
