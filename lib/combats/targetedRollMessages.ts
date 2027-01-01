@@ -11,6 +11,8 @@ export const TARGETED_ROLL_MESSAGES: Record<TargetedRollErrorReason, { status: n
   no_save_data: { status: 400, error: "Ce sort ne déclare pas de sauvegarde." },
   no_formula: { status: 400, error: "Cette action n'a pas de formule de dés." },
   no_slot_available: { status: 409, error: "Plus d'emplacement de ce niveau." },
+  no_magic_points: { status: 409, error: "Plus assez de points de magie pour ce sort : le repos les rend." },
+  beyond_mastery: { status: 409, error: "Ce sort dépasse de trop loin ce que le personnage maîtrise : même en forçant, il ne part pas." },
   no_free_cast: { status: 409, error: "Plus de lancer sans emplacement pour ce sort : un repos le rend." },
   metamagic_refused: { status: 409, error: "Cette Métamagie ne joue pas : option non choisie, sort qui ne s’y prête pas, une option de trop, ou plus assez de points de sorcellerie." },
   wild_shape_no_spell: { status: 409, error: "Sous Forme sauvage, pas de sort : il faut d'abord reprendre sa forme." },

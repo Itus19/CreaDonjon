@@ -12,6 +12,7 @@ import { listCombatsForCampaign } from "@/src/server/repos/combats";
 import { createBlockWithData, updateBlockContent } from "@/src/server/services/blocks";
 import { getOrInitializeRuntimeState, resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { surPlace } from "@/src/server/services/lieuxDeMagie";
+import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { jetDeMagie, pratiquerLaMagie, reserveDeMagie, subirLeContrecoup } from "@/src/server/services/magieDuMonde";
 import { importRulesetEntries } from "@/src/server/services/rules";
 import { applyRuntimeStateChange } from "@/src/server/services/runtimeState";
@@ -125,7 +126,7 @@ export async function decouvrirUnSort(supabase: TypedClient, p: { entityId: stri
     actorUserId: p.callerId,
   });
   faits.push(RECETTES_FR.perdus(sort.cout, reserve.reste - sort.cout));
-  if (!trouve) faits.push(...(await subirLeContrecoup(supabase, { ctx, campaignId: p.campaignId, callerId: p.callerId, de: prix.effort.geste === "forcer" ? prix.effort.de : 1 })));
+  if (!trouve) faits.push(...(await subirLeContrecoup(supabase, { ctx, campaignId: p.campaignId, callerId: p.callerId, de: prix.effort.geste === "forcer" ? prix.effort.de : 1, moteur: MOTEUR_DES_AFFLICTIONS })));
   await pratiquerLaMagie(supabase, ctx, sort.competences);
   return { ok: true, trouve, faits, cout: sort.cout, ...(cle ? { sort: { key: cle, nom: p.nom } } : {}), ...(sort.melange ? { melange: sort.melange } : {}) };
 }

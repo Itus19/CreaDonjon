@@ -215,6 +215,11 @@ export default function OutilTable({
             <button type="button" onClick={() => setFeuille("reposLong")} className={PILULE}>
               {t("reposLong")}
             </button>
+            {pcs.some((pc) => pc.pratique) && (
+              <button type="button" onClick={() => setFeuille("heures")} className={PILULE}>
+                {t("heures.bouton")}
+              </button>
+            )}
           </div>
 
           {estTelephone ? (
@@ -279,7 +284,7 @@ export default function OutilTable({
         </>
       )}
 
-      {feuille && <FeuilleToutelaTable mode={feuille} pcs={pcs} geste={geste} reposDesPnj={() => reposLongDesPnj(campaignId)} onFermer={() => setFeuille(null)} />}
+      {feuille && <FeuilleToutelaTable mode={feuille} pcs={feuille === "heures" ? pcs.filter((pc) => pc.pratique) : pcs} geste={geste} reposDesPnj={() => reposLongDesPnj(campaignId)} onFermer={() => setFeuille(null)} />}
     </div>
   );
 }

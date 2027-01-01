@@ -2281,7 +2281,20 @@
     "fait": "fait",
     "echec": "erreur — {message}",
     "pnjRevenus": "PNJ revenus d'entre les morts : {n, plural, one {un malus baisse} other {# malus baissent}} d'un point.",
-    "echecPnjRevenus": "PNJ revenus d'entre les morts : erreur — {message}"
+    "echecPnjRevenus": "PNJ revenus d'entre les morts : erreur — {message}",
+    "heures": {
+      "bouton": "Heures de pratique",
+      "titre": "Heures de la séance",
+      "message": "Ce que chaque personne a pratiqué pendant la séance, même sans aucun jet dans l'app. Un nombre négatif en retire.",
+      "touteLaTable": "Toute la table",
+      "ajouter": "Ajouter une compétence",
+      "heuresDe": "Heures de {nom}",
+      "retirer": "Retirer {nom}",
+      "octroi": "{nom} : {heures},",
+      "niveaux": "niveau {avant} → {apres}",
+      "encore": "niveau {niveau}, encore {reste} avant le suivant",
+      "rien": "aucune heure"
+    }
   },
   "solo": {
     "donjon": {
@@ -7737,7 +7750,30 @@
     "sansNom": "Donne un nom à ce sort pour le chercher.",
     "trouve": "{sort} est trouvé. Il entre au grimoire.",
     "manque": "Le sort échappe.",
-    "melangeAppris": "Ces deux éléments donnent : {nom}."
+    "melangeAppris": "Ces deux éléments donnent : {nom}.",
+    "selonCompetences": "1d20 + compétences du sort",
+    "aForcer": "à forcer, Volonté {dd}",
+    "payeEnPoints": "payé en points",
+    "plusDePoints": "Plus assez de points de magie : le repos les rend.",
+    "horsDAtteinte": "Ce sort dépasse de trop loin ce que le personnage maîtrise.",
+    "sortsConnus": "Sorts connus",
+    "petitsSorts": "Petits sorts",
+    "grandsSorts": "Autres sorts",
+    "rituel": {
+      "bouton": "En rituel",
+      "heures": "Pendant",
+      "aide": "{nom} prête ses points ({reste})",
+      "personne": "Personne d'autre ne peut prêter ses points depuis cette fiche.",
+      "plafond": "Plafond relevé de {n}.",
+      "libre": "Aucun jet pour le lancer.",
+      "force": "Il reste à forcer : Volonté contre {dd}.",
+      "tropHaut": "Encore trop haut, même en forçant.",
+      "sansPoints": "Pas assez de points, même réunis.",
+      "lancer": "Mener le rituel",
+      "degats": "Dégâts : {n}.",
+      "illisible": "Les personnes qui peuvent aider n'ont pas pu être lues.",
+      "echec": "Le rituel n'a pas abouti."
+    }
   },
   "liens": {
     "etats": {

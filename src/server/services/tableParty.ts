@@ -7,6 +7,8 @@ import type { Currency } from "@/src/core/rules/currency";
 import type { RechargeKind } from "@/src/core/rules/resourceRecharge";
 import { evaluate } from "@/src/core/formula/evaluate";
 import { resolveCharacterActionContext, getOrInitializeRuntimeState, type RuntimeStateView } from "@/src/server/services/characterActions";
+import type { PratiqueVue } from "@/src/core/rules/fichePratique";
+import { pratiqueDeLaFiche } from "@/src/server/services/fichePratique";
 import { listWorldPlayerCharacters } from "@/src/server/services/worldPlayerCharacters";
 import { getDisplayNamesForUsers } from "@/src/server/repos/activityJournal";
 import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
@@ -42,6 +44,8 @@ export interface TablePc {
   runtimeState: RuntimeStateView;
   resources: TableResource[];
   currency: Currency;
+  /** V5-42 : sans classes, ses compétences et leurs heures. */
+  pratique?: PratiqueVue;
   /** AG-14 : le PJ est « en réserve » (réglages de la campagne). */
   enReserve: boolean;
 }
@@ -89,7 +93,9 @@ export async function getTableParty(
         const ctx = await resolveCharacterActionContext(supabase, pc.entityId, params.campaignId, params.locale);
         if (!ctx) return null;
         const runtimeState = await getOrInitializeRuntimeState(supabase, ctx, { persist: true });
-        return { pc, ctx, runtimeState };
+        // Rien de plus à lire avec un jeu de règles à classes.
+        const pratique = await pratiqueDeLaFiche(supabase, ctx, runtimeState.state);
+        return { pc, ctx, runtimeState, pratique };
       })
     ),
     getCampaignTableSettingsRaw(supabase, params.campaignId),
@@ -99,7 +105,7 @@ export async function getTableParty(
   const table: TablePc[] = [];
   for (const resolu of resolus) {
     if (!resolu) continue;
-    const { pc, ctx, runtimeState } = resolu;
+    const { pc, ctx, runtimeState, pratique } = resolu;
     const used = runtimeState.state.resources;
     table.push({
       entityId: pc.entityId,
@@ -120,6 +126,7 @@ export async function getTableParty(
         used: used[t.id] ?? 0,
       })),
       currency: ctx.inventoryData?.currency ?? { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 },
+      ...(pratique ? { pratique } : {}),
       enReserve: estEnReserve(reglages, pc.entityId),
     });
   }

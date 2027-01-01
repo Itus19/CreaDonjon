@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
+import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { payerLeSortConnu } from "@/src/server/services/magieDuMonde";
 import { DECLENCHEUR_FR, lireSeTenirPret, poserPreparation, type Preparation, type SeTenirPretLu } from "@/src/core/rules/actionPreparee";
 import type { SceneState } from "@/src/core/rules/scene";
@@ -109,7 +110,7 @@ export async function preparerSolo(
     slotLevel = sort.level === 0 ? 0 : (sort.slots.filter((c) => c.remaining > 0 && c.level >= sort.level).map((c) => c.level).sort((a, b) => a - b)[0] ?? sort.level);
     const niveau = slotLevel;
     // V5-32 : la magie du monde se paie en points, à la préparation comme au lancer ; forcée, elle peut se briser là.
-    const enPoints = sort.points ? await payerLeSortConnu(supabase, { ctx: params.ctx, campaignId: params.campaignId, callerId: params.callerId, cle: sort.key, nom: sort.label }) : null;
+    const enPoints = sort.points ? await payerLeSortConnu(supabase, { ctx: params.ctx, campaignId: params.campaignId, callerId: params.callerId, cle: sort.key, nom: sort.label, moteur: MOTEUR_DES_AFFLICTIONS }) : null;
     if (enPoints && !enPoints.part) return { geste, fait: enPoints.faits.join(" "), scene: params.scene };
     if (enPoints) avant = `${enPoints.faits.join(" ")} `;
     const paye = enPoints ? {} : await castSpell(supabase, { entityId: params.entityId, campaignId: params.campaignId, spellKey: sort.key, slotLevel: niveau, critical: false, rollDamage: false, actorUserId: params.callerId, locale: params.locale });

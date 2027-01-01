@@ -10,9 +10,11 @@ import { CURRENCY_ORDER, type CoinType } from "@/src/core/rules/currency";
 import { apercuPieces, apercuXp, lireMontant, type Apercu, type DeltaPieces, type ModePartage } from "@/lib/ui/outilTable";
 import type { Resultat } from "@/lib/ui/tableApi";
 import type { TablePc } from "@/src/server/services/tableParty";
+import { octroisDe, saisieLisible, type SaisieDHeures } from "@/lib/ui/heuresALaTable";
+import HeuresDeLaTable from "./HeuresDeLaTable";
 import { useMatchMedia, WINDOWS_MOBILE_QUERY } from "./useMatchMedia";
 
-export type ModeToutelaTable = "xp" | "pieces" | "reposCourt" | "reposLong";
+export type ModeToutelaTable = "xp" | "pieces" | "reposCourt" | "reposLong" | "heures";
 
 type Issue = { entityId: string; ok: boolean; message: string | null };
 
@@ -55,6 +57,9 @@ export default function FeuilleToutelaTable({
   /** V4-175 : ce que la nuit a fait aux PNJ revenus d'entre les morts (`null` : rien à dire). */
   const [issuePnj, setIssuePnj] = useState<{ ok: boolean; baisses: number; message: string | null } | null>(null);
 
+  /** V5-42 : les heures de pratique que le MJ répartit. */
+  const [heures, setHeures] = useState<SaisieDHeures>({});
+
   const cibles = pcs.filter((pc) => coches.has(pc.entityId));
   const avecMontant = mode === "xp" || mode === "pieces";
   const montant = avecMontant ? lireMontant(texte) : null;
@@ -62,8 +67,10 @@ export default function FeuilleToutelaTable({
     montant === null ? null : mode === "xp" ? apercuXp(cibles, montant, partage) : mode === "pieces" ? apercuPieces(cibles, montant, partage, piece) : null;
   const unite = mode === "xp" ? t("unitePx") : t(`piece.${piece}`);
 
-  const titre = { xp: t("titreXp"), pieces: t("titrePieces"), reposCourt: t("titreReposCourt"), reposLong: t("titreReposLong") }[mode];
-  const peutValider = phase === "saisie" && cibles.length > 0 && (!avecMontant || (apercu !== null && apercu.parPersonne !== 0));
+  const titre = { xp: t("titreXp"), pieces: t("titrePieces"), reposCourt: t("titreReposCourt"), reposLong: t("titreReposLong"), heures: t("heures.titre") }[mode];
+  const personnes = mode === "heures" ? cibles.flatMap((pc) => (pc.pratique ? [{ entityId: pc.entityId, name: pc.name, pratique: pc.pratique }] : [])) : [];
+  const heuresPretes = mode !== "heures" || (saisieLisible(heures, personnes.map((p) => p.entityId)) && personnes.some((p) => octroisDe(p.pratique, heures, p.entityId).length > 0));
+  const peutValider = phase === "saisie" && heuresPretes && cibles.length > 0 && (!avecMontant || (apercu !== null && apercu.parPersonne !== 0));
 
   function basculer(entityId: string) {
     setCoches((prev) => {
@@ -86,6 +93,11 @@ export default function FeuilleToutelaTable({
       } else if (mode === "pieces" && apercu) {
         const delta = { [piece]: apercu.parPersonne };
         resultat = await geste(pc, "currency", { delta }, delta);
+      } else if (mode === "heures") {
+        const octrois = pc.pratique ? octroisDe(pc.pratique, heures, pc.entityId) : [];
+        // Rien pour cette personne : rien n'est écrit, et sa ligne n'annonce pas un geste qui n'a pas eu lieu.
+        if (octrois.length === 0) continue;
+        resultat = await geste(pc, "practice", { grants: octrois.map((o) => ({ key: o.key, hours: o.hours })) });
       } else if (mode === "reposCourt") {
         resultat = await geste(pc, "short-rest", { hitDiceSpent: {} });
       } else {
@@ -175,6 +187,8 @@ export default function FeuilleToutelaTable({
         </div>
       )}
 
+      {mode === "heures" && phase === "saisie" && personnes.length > 0 && <HeuresDeLaTable personnes={personnes} saisie={heures} onChange={setHeures} fige={false} />}
+
       {!avecMontant && cibles.length === 0 && <p className="text-xs text-ink-muted">{t("aucunCoche")}</p>}
 
       {phase !== "saisie" && (
@@ -183,7 +197,7 @@ export default function FeuilleToutelaTable({
             const issue = issues.find((i) => i.entityId === pc.entityId);
             return (
               <li key={pc.entityId} className={`text-sm ${issue && !issue.ok ? "text-danger" : "text-ink"}`}>
-                {pc.name} : {issue === undefined ? t("enCours") : issue.ok ? t("fait") : t("echec", { message: issue.message ?? "" })}
+                {pc.name} : {issue === undefined ? (phase === "fini" ? t("heures.rien") : t("enCours")) : issue.ok ? t("fait") : t("echec", { message: issue.message ?? "" })}
               </li>
             );
           })}
@@ -225,7 +239,7 @@ export default function FeuilleToutelaTable({
     <ConfirmDialog
       open
       title={titre}
-      message={t(mode === "xp" ? "messageXp" : mode === "pieces" ? "messagePieces" : "messageRepos")}
+      message={t(mode === "xp" ? "messageXp" : mode === "pieces" ? "messagePieces" : mode === "heures" ? "heures.message" : "messageRepos")}
       confirmLabel={phase === "fini" ? t("fermer") : phase === "encours" ? t("enCours") : t("valider")}
       cancelLabel={phase === "fini" ? t("fermer") : t("annuler")}
       onConfirm={phase === "fini" ? onFermer : valider}

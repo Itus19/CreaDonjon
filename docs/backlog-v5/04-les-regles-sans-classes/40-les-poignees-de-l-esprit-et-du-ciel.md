@@ -26,7 +26,7 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 - Les quatre pouvoirs se composent (V5-31) et se jouent en solo ; « Annuler ce tour » défait les quatre. Aucune migration.
 
 **Limites**
-- À la table, ces effets ne se jouent pas encore : c'est V5-42. L'atelier qui les compose est V5-33.
+- À la table, l'app prend les points et demande la sauvegarde ; le MJ dit l'effet (V5-42). L'atelier qui les compose est V5-33.
 - L'attitude du PNJ ne change pas quand il oublie : il garde l'impression sans en savoir la cause.
 - Une créature sans page n'a ni pensée ni souvenir à lire.
 - La foudre d'un orage appelé ne frappe personne : c'est du temps qu'il fait, pas une attaque.
