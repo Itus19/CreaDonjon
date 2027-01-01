@@ -351,6 +351,18 @@ export async function findEventDuTour(supabase: TypedClient, sessionId: string, 
   return data;
 }
 
+/** V4-317 — Ce que la plume a écrit d'un geste : la scène du tour, et le combat qu'il a ouvert ou joué. Deux ou trois lignes au plus. */
+export async function listPassagesDuGeste(supabase: TypedClient, sessionId: string, eventId: string): Promise<SessionEventRow[]> {
+  const lire = (cle: "du_tour" | "combat_de") => supabase.from("session_events").select("*").eq("session_id", sessionId).eq("kind", "rule_application").eq(`payload->>${cle}`, eventId);
+  const lus = await Promise.all([lire("du_tour"), lire("combat_de")]);
+  return lus
+    .flatMap(({ data, error }) => {
+      if (error) throw new Error(error.message);
+      return data;
+    })
+    .sort((a, b) => a.seq - b.seq);
+}
+
 /** V4-242 — L'événement qui garde les faits des suites d'un tour (`payload.suites_de`) : un au plus. */
 export async function findEventSuitesDuTour(supabase: TypedClient, sessionId: string, eventId: string): Promise<{ payload: Json } | null> {
   const { data, error } = await supabase.from("session_events").select("payload").eq("session_id", sessionId).eq("kind", "rule_application").eq("payload->>suites_de", eventId).maybeSingle();

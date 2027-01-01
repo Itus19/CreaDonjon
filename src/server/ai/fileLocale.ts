@@ -27,6 +27,7 @@ const ORDRE: Record<RangDAppel, number> = { recit: 0, attendu: 1, fond: 2 };
 
 const RANG_PAR_MOTIF: Record<AiUsagePurpose, RangDAppel> = {
   solo_turn: "recit",
+  solo_rephrase: "recit",
   solo_classify: "recit",
   solo_gm_question: "attendu",
   solo_epilogue: "attendu",

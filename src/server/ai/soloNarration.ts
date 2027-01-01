@@ -23,7 +23,8 @@ import type { SceneView } from "@/lib/solo/types";
 import { findEventByFromEvent, getSessionEventById, insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { buildViewerForWorld } from "@/src/server/services/visibility";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
-import { partieSansRecit, resolveProviderForUser } from "./resolveProvider";
+import { leMoteurRaconte, resolveProviderForUser, roleDeLIa } from "./resolveProvider";
+import { reformulerLeTour } from "./soloReformulation";
 import { indexWorldStep } from "./wikiSearch";
 import { after } from "next/server";
 import type { RaisonSansNarration } from "@/src/core/ai/providerError";
@@ -226,8 +227,8 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   // V3.2-5 : le réglage « Récit » (une lecture de la ligne de campagne). V4-17 : avant le contexte, que le cran règle.
   const reglages = parseTableSettings(await getCampaignTableSettingsRaw(supabase, params.campaignId));
   const { cran } = reglages.recit;
-  // `aucun` est arrêté par les appelants (`partieSansRecit`) ; s'il arrive ici, le réglage a changé entre-temps : on ne conte pas.
-  if (cran === "aucun") return { ok: false, invalidReason: "partie sans récit", inputTokens: 0, outputTokens: 0 };
+  // `aucun` et `reformule` sont arrêtés par les appelants ; s'ils arrivent ici, le réglage a changé entre-temps : on ne conte pas.
+  if (cran === "aucun" || cran === "reformule") return { ok: false, invalidReason: "partie sans récit", inputTokens: 0, outputTokens: 0 };
   if (!iaPropose(reglages.recit)) return conterLeTour(supabase, provider, params, reglages, cran);
 
   // L'ancien récit structuré (ADR 0148, point 8) : une transition, jusqu'à V4-24.
@@ -501,7 +502,9 @@ export async function narrerTourSoloSansFaillir(
     // V3.1-224 (ADR 0103) : le fournisseur du COMPTE qui joue, sinon celui de
     // l'environnement, sinon aucun — et le tour reste joué, muet (V3.1-223).
     // V4-225 : au cran « sans récit », rien ne part, et ce n'est pas une panne.
-    if (await partieSansRecit(supabase, params.campaignId)) return { ok: false, raison: "sans_recit" };
+    const role = await roleDeLIa(supabase, params.campaignId);
+    if (role === "reformule") await reformulerLeTour(supabase, { userId: params.userId, campaignId: params.campaignId, sessionId: await getOrOpenSessionForCampaign(supabase, params.campaignId), eventId: params.fromEventId });
+    if (leMoteurRaconte(role)) return { ok: false, raison: role === "aucun" ? "sans_recit" : "reformule" };
     const provider = await resolveProviderForUser(supabase, params.userId);
     if (!provider) return { ok: false, raison: "aucun_fournisseur" };
     const [viewer, sessionId] = await Promise.all([

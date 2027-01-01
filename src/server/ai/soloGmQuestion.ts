@@ -66,7 +66,7 @@ export async function askSoloGm(supabase: TypedClient, provider: AiProvider, par
     viewer: params.viewer,
     sessionId: params.sessionId,
     question: params.question,
-    cran: recit.cran === "aucun" ? "petit" : recit.cran,
+    cran: recit.cran === "aucun" || recit.cran === "reformule" ? "petit" : recit.cran,
     scenesIntimes: recit.scenes_intimes,
   });
 

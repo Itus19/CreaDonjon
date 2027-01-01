@@ -26,13 +26,15 @@ import { VOIX_ECRITES, type VoixEcrites } from "../plume/voix";
  * machine. `aucun` : « sans récit », aucun appel d'IA ne part (ni récit, ni
  * classement, ni portrait), le fil montre les faits du moteur. `petit`, `moyen`,
  * `grand` : l'IA conte, plus ou moins longuement et avec plus ou moins de
- * matière (`src/core/ai/cransDuRecit.ts`). Le jeu est le même à tous les crans :
+ * matière (`src/core/ai/cransDuRecit.ts`). `reformule` (V4-317) : le moteur
+ * raconte, comme à `aucun`, et un modèle minuscule récrit son texte quand il
+ * répond (`src/core/plume/reformulation.ts`). Le jeu est le même à tous les crans :
  * le cran ne change que ce qui est raconté.
  */
-export const RECIT_CRANS = ["aucun", "petit", "moyen", "grand"] as const;
+export const RECIT_CRANS = ["aucun", "reformule", "petit", "moyen", "grand"] as const;
 export type RecitCran = (typeof RECIT_CRANS)[number];
 /** Les crans où l'IA raconte. */
-export type CranConte = Exclude<RecitCran, "aucun">;
+export type CranConte = Exclude<RecitCran, "aucun" | "reformule">;
 export const DEFAULT_RECIT_CRAN: RecitCran = "grand";
 
 export const RECIT_PERSONNES = ["tu", "vous", "il"] as const;
@@ -77,7 +79,7 @@ export const cranDeLIntime = (r: Pick<RecitSettings, "scenes_intimes" | "ton_int
 export const joueLesEtapes = (r: Pick<RecitSettings, "scenes_intimes" | "ton_intime">): boolean => r.scenes_intimes && r.ton_intime !== "modest";
 
 export interface RecitSettings {
-  /** V4-225 — `aucun` : le moteur seul, aucune IA appelée. */
+  /** V4-225 — `aucun` : le moteur seul, aucune IA appelée. V4-317 — `reformule` : le moteur seul, son texte récrit ensuite. */
   cran: RecitCran;
   /**
    * V4-17 — au cran `grand` seulement, l'ancien récit structuré, qui propose
@@ -229,9 +231,12 @@ export function mergeRecit(current: RecitSettings, patch: RecitPatch | undefined
   };
 }
 
-/** V4-225 — Vrai quand la partie se joue sans récit : aucun appel d'IA ne doit partir. */
-export function sansRecit(recit: Pick<RecitSettings, "cran">): boolean {
-  return recit.cran === "aucun";
+/**
+ * V4-225 — Vrai quand le moteur raconte seul : rien du jeu n'attend une IA. Au cran `reformule` aussi (V4-317),
+ * où le seul appel qui part récrit un texte déjà à l'écran (`src/server/ai/soloReformulation.ts`).
+ */
+export function sansRecit(recit: Pick<RecitSettings, "cran">): recit is { cran: "aucun" | "reformule" } {
+  return recit.cran === "aucun" || recit.cran === "reformule";
 }
 
 /** V4-17 — Vrai quand le tour passe encore par l'ancien récit structuré ; sinon l'IA conte en texte simple. */

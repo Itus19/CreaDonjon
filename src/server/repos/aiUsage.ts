@@ -19,6 +19,8 @@ type TypedClient = SupabaseClient<Database>;
  */
 export type AiUsagePurpose =
   | "solo_turn"
+  // V4-317 : un petit modèle récrit le texte de la plume, au cran `reformule`.
+  | "solo_rephrase"
   | "solo_gm_question"
   // V3.2-23 (ADR 0113) : faut-il un jet ? Un appel court avant chaque tour libre.
   | "solo_classify"

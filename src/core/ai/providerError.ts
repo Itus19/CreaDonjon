@@ -12,6 +12,8 @@ export type RaisonSansNarration =
   | "aucun_fournisseur"
   /** V4-225 : la partie est réglée « sans récit » : aucun appel n'est parti, c'est voulu. */
   | "sans_recit"
+  /** V4-317 : le moteur raconte ; un petit modèle a récrit son texte, ou pas : rien ne manque. */
+  | "reformule"
   /** Crédit épuisé, quota du jour ou du mois atteint. */
   | "quota"
   /** Trop d'appels d'un coup chez le fournisseur : réessayer plus tard suffit. */
@@ -43,7 +45,7 @@ const HORS_OFFRE = /tier_not_allowed|subscription tier|not available in your (pl
  * Classe une réponse HTTP en échec. Pure : les corps d'erreur ne suivent
  * aucune norme commune, on reconnaît donc des mots, pas une structure.
  */
-export function classerReponseFournisseur(status: number, corps: string): Exclude<RaisonSansNarration, "aucun_fournisseur" | "sans_recit" | "delai" | "inutilisable" | "limite_app"> {
+export function classerReponseFournisseur(status: number, corps: string): Exclude<RaisonSansNarration, "aucun_fournisseur" | "sans_recit" | "reformule" | "delai" | "inutilisable" | "limite_app"> {
   if (status === 402) return "quota";
   if (status === 429) return QUOTA.test(corps) ? "quota" : "limite";
   // Un 403 peut aussi dire « ce modèle n'est pas dans ton offre » (Mistral,

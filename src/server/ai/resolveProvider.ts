@@ -108,27 +108,29 @@ export async function resolveProviderForUser(supabase: TypedClient, userId: stri
 
 /**
  * V4-26 (ADR 0148) — À quoi l'IA sert dans une partie : à rien (cran `aucun`),
+ * à récrire le texte du moteur (`reformule`, V4-317),
  * à conter seulement (`conteuse`), ou aussi à proposer (`complet`, l'ancien
  * récit). Une lecture de `campaigns.table_settings` (docs/QUOTAS.md : une
  * ligne, par tour, seulement en solo). Une partie introuvable est `complet`.
  */
-export type RoleDeLIa = "aucun" | "conteuse" | "complet";
+export type RoleDeLIa = "aucun" | "reformule" | "conteuse" | "complet";
+export const leMoteurRaconte = (role: RoleDeLIa): role is "aucun" | "reformule" => role === "aucun" || role === "reformule";
 export async function roleDeLIa(supabase: TypedClient, campaignId: string): Promise<RoleDeLIa> {
   const raw = await getCampaignTableSettingsRaw(supabase, campaignId);
   if (raw === undefined) return "complet";
   const { recit } = parseTableSettings(raw);
-  if (sansRecit(recit)) return "aucun";
+  if (sansRecit(recit)) return recit.cran;
   return iaPropose(recit) ? "complet" : "conteuse";
 }
 
-/** V4-225 — La partie se joue-t-elle sans récit (cran `aucun`) ? */
+/** V4-225 — Le moteur raconte-t-il seul dans cette partie (crans `aucun` et `reformule`) ? */
 export async function partieSansRecit(supabase: TypedClient, campaignId: string): Promise<boolean> {
-  return (await roleDeLIa(supabase, campaignId)) === "aucun";
+  return leMoteurRaconte(await roleDeLIa(supabase, campaignId));
 }
 
 /**
  * V4-225 — Le fournisseur d'une PARTIE : `null` au cran « sans récit », même si
- * le compte en déclare un. Tout appel d'IA d'un tour solo passe ici (récit,
+ * le compte en déclare un, et au cran `reformule`, dont le petit modèle ne sait que récrire. Tout appel d'IA d'un tour solo passe ici (récit,
  * épilogue), ainsi aucun appel ne part
  * et `ai_usage_log` ne reçoit rien (règle 13 : il n'y a pas d'appel).
  */

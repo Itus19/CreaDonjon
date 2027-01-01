@@ -50,7 +50,7 @@ export default function CranDuRecit({ recit, occupe, onChange }: { recit: RecitS
           </button>
         ))}
       </div>
-      <p className="text-xs text-accent">{recit.cran === "aucun" ? t("cranAide_aucun") : t(iaPropose(recit) ? "cranAide_ancien" : `cranAide_${recit.cran}`, CRANS_DU_RECIT[recit.cran].mots)}</p>
+      <p className="text-xs text-accent">{recit.cran === "aucun" ? t("cranAide_aucun") : recit.cran === "reformule" ? t("cranAide_reformule") : t(iaPropose(recit) ? "cranAide_ancien" : `cranAide_${recit.cran}`, CRANS_DU_RECIT[recit.cran].mots)}</p>
       {conseil && (
         <p className="text-xs text-ink-muted">
           {conseil.motsParSeconde === null
