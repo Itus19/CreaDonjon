@@ -27,7 +27,8 @@ import type { Locale } from "@/src/i18n/request";
 // La narration n'est appelee QU'APRES que playTurn a rendu son resultat,
 // jamais avant (garde-fou de turnIntent.noAi.test.ts, desormais reecrit
 // pour verifier cet ORDRE plutot que l'absence totale de ces imports).
-import { resolveProviderForUser, roleDeLIa } from "@/src/server/ai/resolveProvider";
+import { leMoteurRaconte, resolveProviderForUser, roleDeLIa } from "@/src/server/ai/resolveProvider";
+import { reformulerLeTour } from "@/src/server/ai/soloReformulation";
 import { narrateSoloTurn, raisonSansNarration, detailSansNarration } from "@/src/server/ai/soloNarration";
 import { jouerApresTour } from "@/src/server/services/apresTour";
 import { gesteDePiege } from "@/src/core/rules/pieges";
@@ -311,7 +312,7 @@ export async function POST(request: NextRequest) {
   // V4-225 : au cran « sans récit », il n'y a pas de fournisseur pour ce tour (ni classement, ni récit, ni portrait).
   const campaignId = parsed.data.campaignId;
   const roleIa = campaignId ? await roleDeLIa(supabase, campaignId) : "complet";
-  const sansRecit = roleIa === "aucun";
+  const sansRecit = leMoteurRaconte(roleIa);
   // V4-25 : quand l'IA ne fait que conter, elle ne classe rien non plus ; la barre a posé la question à la personne.
   const propose = campaignId !== undefined && roleIa === "complet";
   let provider: AiProvider | null | undefined;
@@ -654,6 +655,13 @@ export async function POST(request: NextRequest) {
         console.error("Portrait d'un PNJ impossible", erreur);
       }
     });
+    // V4-317 : le texte de la plume part tout de suite ; un petit modèle le récrit ensuite, et le fil relu montre sa version si elle est gardée.
+    if (roleIa === "reformule") {
+      return reponseEnDeuxTemps(result, async () => {
+        await reformulerLeTour(supabase, { userId: user.id, campaignId: campagne, sessionId, eventId });
+        return recitManque("reformule");
+      });
+    }
     if (!provider) return NextResponse.json({ ...result, sansNarration: sansRecit ? "sans_recit" : "aucun_fournisseur" }, { status: 200 });
     const fournisseurDuTour = provider;
 

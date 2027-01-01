@@ -20,19 +20,19 @@ export function lignesDuBlocHistoire(bloc: TextBlockData): string[] {
 }
 
 /** Minuscules sans accents : « Écroulé » et « ecroule » sont le même mot. */
-function normaliser(mot: string): string {
+export function normaliser(mot: string): string {
   return mot.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 }
 
 /** Les mots d'un texte ; un trait d'union garde le nom composé entier (« Vieille-Tour »), l'apostrophe coupe (« d'Aldmar »). */
-function mots(texte: string): { mot: string; index: number }[] {
+export function mots(texte: string): { mot: string; index: number }[] {
   const out: { mot: string; index: number }[] = [];
   for (const m of texte.matchAll(/\p{L}+(?:-\p{L}+)*/gu)) out.push({ mot: m[0], index: m.index ?? 0 });
   return out;
 }
 
 /** Les mots qui ouvrent couramment une phrase française : en tête de phrase, une majuscule n'en fait pas un nom. */
-const OUVERTURES = new Set(
+export const OUVERTURES = new Set(
   [
     "a", "alors", "ainsi", "apres", "au", "aucun", "aucune", "aujourd", "aussi", "aux", "avant", "bientot", "ce", "cela", "celle", "celui", "ces",
     "cet", "cette", "chaque", "d", "dans", "de", "depuis", "des", "du", "elle", "elles", "en", "enfin", "ensuite", "entre", "et", "il", "ils",
@@ -43,7 +43,7 @@ const OUVERTURES = new Set(
 );
 
 /** Un mot est-il en tête de phrase : début du texte, ou après . ! ? … : « ou un saut de ligne. */
-function enTeteDePhrase(texte: string, index: number): boolean {
+export function enTeteDePhrase(texte: string, index: number): boolean {
   const avant = texte.slice(0, index).replace(/[\s'’"«»(—–-]+$/u, "");
   return avant.length === 0 || /[.!?…:\n]$/u.test(avant);
 }
