@@ -32,7 +32,8 @@ export class AccesAuxDonnees {
       env: environnement(this.pieces, {
         // Le mot de passe passe par l'environnement du seul processus fils, jamais par sa ligne de commande.
         PGRST_DB_URI: `postgres://authenticator:${this.secret}@127.0.0.1:${portDeLaBase}/postgres`,
-        PGRST_DB_SCHEMAS: "public",
+        // `storage` : le service des fichiers y vérifie les droits, sous les mêmes politiques (V5-69).
+        PGRST_DB_SCHEMAS: "public,storage",
         PGRST_DB_EXTRA_SEARCH_PATH: "public,extensions",
         PGRST_DB_ANON_ROLE: "anon",
         PGRST_DB_MAX_ROWS: "1000",

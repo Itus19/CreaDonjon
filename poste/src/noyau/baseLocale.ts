@@ -106,7 +106,8 @@ create table storage.buckets (
 create table storage.objects (
   id uuid primary key default gen_random_uuid(),
   bucket_id text references storage.buckets (id), name text, owner uuid,
-  metadata jsonb, created_at timestamptz default now()
+  metadata jsonb, created_at timestamptz default now(),
+  unique (bucket_id, name)
 );
 alter table storage.buckets enable row level security;
 alter table storage.objects enable row level security;
@@ -123,13 +124,13 @@ export const cleDuRole = (role: "anon" | "service_role", cleDesJetons: string): 
  * Où mène une adresse demandée à l'aiguilleur. Un nom d'hôte étranger est
  * refusé : une page web peut faire pointer son propre nom vers la machine.
  */
-export type Destination = { readonly vers: "donnees" | "comptes"; readonly chemin: string } | { readonly vers: "refus"; readonly code: 403 | 501 };
+export type Destination = { readonly vers: "donnees" | "comptes" | "fichiers"; readonly chemin: string } | { readonly vers: "refus"; readonly code: 403 | 501 };
 
 export function aiguiller(url: string, hote: string | undefined, origine: string | undefined): Destination {
   if (!estLaMachine(hote) || (origine !== undefined && !estLaMachine(origine.replace(/^https?:\/\//, "")))) return { vers: "refus", code: 403 };
-  const [, service, suite] = /^\/(rest|auth)\/v1(\/.*|\?.*|)$/.exec(url) ?? [];
+  const [, service, suite] = /^\/(rest|auth|storage)\/v1(\/.*|\?.*|)$/.exec(url) ?? [];
   if (suite === undefined) return { vers: "refus", code: 501 };
-  return { vers: service === "rest" ? "donnees" : "comptes", chemin: suite.startsWith("/") ? suite : `/${suite}` };
+  return { vers: service === "rest" ? "donnees" : service === "auth" ? "comptes" : "fichiers", chemin: suite.startsWith("/") ? suite : `/${suite}` };
 }
 
 function estLaMachine(hote: string | undefined): boolean {

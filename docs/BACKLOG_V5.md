@@ -39,7 +39,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-5](backlog-v5/01-la-base-sur-le-poste/05-la-sauvegarde-la-plus-recente-gagne.md) | ☐ | Opus | sans | Au lancement et à la fermeture, la sauvegarde la plus récente gagne | V4-13 |
 | [V5-66](backlog-v5/01-la-base-sur-le-poste/66-les-pieces-de-la-base-dans-l-installateur.md) | ☑ | Opus | sans | Les pièces de la base dans l'installateur | — |
 | [V5-67](backlog-v5/01-la-base-sur-le-poste/67-l-app-installee-demarre-et-arrete-sa-base.md) | ☑ | Opus | sans | L'app installée démarre, surveille et arrête sa base | — |
-| [V5-69](backlog-v5/01-la-base-sur-le-poste/69-les-fichiers-sur-le-disque.md) | ☐ | Opus | sans | Les images et les cartes se rangent sur le disque | — |
+| [V5-69](backlog-v5/01-la-base-sur-le-poste/69-les-fichiers-sur-le-disque.md) | ☑ | Opus | sans | Les images et les cartes se rangent sur le disque | — |
 | [V5-70](backlog-v5/01-la-base-sur-le-poste/70-les-migrations-de-la-base-du-poste.md) | ☑ | Opus | sans | Les migrations s'appliquent à la base du poste à chaque mise à jour | — |
 | [V5-71](backlog-v5/01-la-base-sur-le-poste/71-le-premier-demarrage-de-la-base.md) | ☐ | Sonnet | sans | Le premier démarrage : les règles et l'écran d'attente | — |
 | [V5-72](backlog-v5/01-la-base-sur-le-poste/72-la-table-en-ligne-le-solo-sur-la-machine.md) | ☐ | Opus | sans | La table en ligne, le solo sur la machine : deux bases dans une app | — |

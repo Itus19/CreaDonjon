@@ -13,6 +13,7 @@ type Options = {
   /** Le port de l'accès aux données, une fois la base debout : une demande faite pendant une panne attend son tour. */
   readonly donnees: () => Promise<number>;
   readonly auSecours: () => void;
+  readonly fichiers: (req: IncomingMessage, res: ServerResponse, adresse: string) => Promise<void>;
   readonly comptes: (demande: Demande) => Promise<Reponse>;
 };
 
@@ -30,7 +31,7 @@ async function lireLeCorps(req: IncomingMessage): Promise<string> {
   return Buffer.concat(morceaux).toString("utf8");
 }
 
-export function ouvrirLAiguilleur({ port, donnees, comptes, auSecours }: Options): Promise<Server> {
+export function ouvrirLAiguilleur({ port, donnees, comptes, fichiers, auSecours }: Options): Promise<Server> {
   const agent = new Agent({ keepAlive: true });
   const dire = (res: ServerResponse, code: number, message: string) => {
     if (res.headersSent) return res.destroy();
@@ -44,6 +45,7 @@ export function ouvrirLAiguilleur({ port, donnees, comptes, auSecours }: Options
       req.resume();
       return void dire(res, ou.code, ou.code === 403 ? "Adresse refusée." : "Ce service n'existe pas sur cet ordinateur.");
     }
+    if (ou.vers === "fichiers") return fichiers(req, res, ou.chemin);
     if (ou.vers === "comptes") {
       const cle = req.headers["x-cle-des-comptes"];
       const { code, corps } = await comptes({ methode: req.method ?? "GET", chemin: ou.chemin, autorisation: req.headers.authorization, cleDesComptes: typeof cle === "string" ? cle : undefined, corps: await lireLeCorps(req) });

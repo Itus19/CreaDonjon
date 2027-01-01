@@ -18,12 +18,14 @@ export type Clefs = {
   readonly comptes: string;
   /** Signe les changements du moteur : la base la connaît (`app_private.engine_signing_keys`). */
   readonly moteur: string;
+  /** Signe l'adresse d'un fichier, le temps d'une page (V5-69). */
+  readonly fichiers: string;
 };
 
-/** Trois clés tirées du secret de la machine : en connaître une n'apprend pas les autres. */
+/** Des clés tirées du secret de la machine : en connaître une n'apprend pas les autres. */
 export function clefsDe(secret: string): Clefs {
   const tirer = (usage: string) => createHmac("sha256", Buffer.from(secret, "hex")).update(`creadonjon-poste/${usage}`).digest("hex");
-  return { jetons: tirer("jetons"), comptes: tirer("comptes"), moteur: tirer("moteur") };
+  return { jetons: tirer("jetons"), comptes: tirer("comptes"), moteur: tirer("moteur"), fichiers: tirer("fichiers") };
 }
 
 /** L'émetteur des sessions de la machine : le serveur y reconnaît une base qui n'est pas celle en ligne. */
@@ -42,15 +44,20 @@ export function signerUnJeton(contenu: object, cle: string): string {
   return `${texte}.${sceau(texte, cle).toString("base64url")}`;
 }
 
-/** Le contenu d'un jeton de la machine encore valable, du genre attendu ; sinon `null`. */
-function lireUnJeton(jeton: string, genre: Contenu["typ"], cle: string, maintenant: number): Contenu | null {
+/** Le contenu d'un jeton signé par cette clé, quel qu'il soit ; sinon `null`. */
+export function lireUnSceau(jeton: string, cle: string): object | null {
   const [tete, corps, signature] = jeton.split(".");
   if (!tete || !corps || !signature) return null;
   const attendue = sceau(`${tete}.${corps}`, cle);
   const recue = Buffer.from(signature, "base64url");
   if (recue.length !== attendue.length || !timingSafeEqual(recue, attendue)) return null;
-  const contenu = JSON.parse(Buffer.from(corps, "base64url").toString("utf8")) as Partial<Contenu>;
-  return contenu.iss === EMETTEUR && contenu.typ === genre && typeof contenu.exp === "number" && contenu.exp > maintenant ? (contenu as Contenu) : null;
+  return JSON.parse(Buffer.from(corps, "base64url").toString("utf8")) as object;
+}
+
+/** Le contenu d'une session de la machine encore valable, du genre attendu ; sinon `null`. */
+function lireUnJeton(jeton: string, genre: Contenu["typ"], cle: string, maintenant: number): Contenu | null {
+  const contenu = lireUnSceau(jeton, cle) as Partial<Contenu> | null;
+  return contenu?.iss === EMETTEUR && contenu.typ === genre && typeof contenu.exp === "number" && contenu.exp > maintenant ? (contenu as Contenu) : null;
 }
 
 const utilisateur = (p: Personne) => ({

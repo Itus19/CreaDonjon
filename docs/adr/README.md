@@ -228,3 +228,4 @@ Une ligne par décision : numéro, titre, statut. **Cherche ici avant d'ouvrir u
 | [0232](0232-une-base-installee-avec-l-app.md) | Jouer sans connexion : un Postgres réduit et PostgREST dans l'installateur, sans Docker ni dépendance npm ; un aiguilleur qui n'écoute que la machine, un secret gardé par Windows ; éteint jusqu'à V5-72 | acceptée |
 | [0233](0233-la-base-du-poste-se-met-a-niveau-seule.md) | La base du poste reçoit les migrations à l'ouverture, chacune dans sa transaction ; une copie des fichiers avant, remise si l'une échoue | acceptée |
 | [0234](0234-l-identite-sur-la-base-du-poste.md) | Sur la base du poste, le même identifiant de compte qu'en ligne, sans mot de passe ; un petit service de comptes à nous, et le moteur signe sur place | acceptée |
+| [0235](0235-les-fichiers-du-poste-dans-un-dossier.md) | Les images du poste dans un dossier : l'aiguilleur répond comme le stockage de Supabase, et les droits restent ceux de `storage.objects` | acceptée |

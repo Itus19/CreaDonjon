@@ -96,6 +96,27 @@ try {
   const fausse = await client.auth.signInWithPassword({ email: lea.email, password: "x" });
   exiger(fausse.error !== null, "aucun mot de passe n'ouvre la base de la machine");
 
+  // V5-69 : les gestes de `src/server/services/storage.ts`, par le même client.
+  const mondeId = (await client.from("worlds").select("id").single()).data.id;
+  const image = Buffer.concat([Buffer.from("RIFF0000WEBP"), randomBytes(50_000)]);
+  const assets = client.storage.from("assets");
+  const nom = `${mondeId}/${randomUUID()}.webp`;
+  const depot = await assets.upload(nom, image, { contentType: "image/webp" });
+  exiger(depot.error === null && existsSync(join(dossier, "fichiers", "assets", ...nom.split("/"))), `une image se range sur le disque (${depot.error?.message ?? "sans erreur"})`);
+  exiger((await assets.upload(nom, image, { contentType: "image/webp" })).error !== null, "la même ne s'écrase pas");
+  exiger((await assets.upload(`${mondeId}/x.txt`, image, { contentType: "text/plain" })).error !== null, "un type interdit est refusé");
+  exiger((await assets.upload(`${randomUUID()}/x.webp`, image, { contentType: "image/webp" })).error !== null, "rien ne se range dans le monde d'une autre personne");
+  exiger((await assets.createSignedUrl(nom, 60)).error !== null, "sans sa ligne dans le wiki, l'image ne se lit pas");
+  await b.sql(`insert into assets (id, world_id, storage_path, mime_type, byte_size, visibility_level, uploaded_by) values (gen_random_uuid(), '${mondeId}', '${nom}', 'image/webp', 1, 'gm', '${lea.id}')`);
+  const signee = await assets.createSignedUrl(nom, 60);
+  const recue = await fetch(signee.data.signedUrl);
+  exiger(recue.headers.get("content-type") === "image/webp" && image.equals(Buffer.from(await recue.arrayBuffer())), "elle se relit à l'octet près par son adresse signée");
+  exiger((await fetch(signee.data.signedUrl.replace("token=e", "token=f"))).status !== 200 && (await fetch(`${b.url}/storage/v1/object/assets/${nom}`, { headers: { apikey: b.cles.anon } })).status === 404, "une adresse retouchée, ou personne de connecté : rien");
+  const copie = await assets.copy(nom, `${mondeId}/copie.webp`);
+  exiger(copie.error === null && existsSync(join(dossier, "fichiers", "assets", mondeId, "copie.webp")), "elle se copie");
+  const retrait = await assets.remove([nom]);
+  exiger(retrait.data?.length === 1 && !existsSync(join(dossier, "fichiers", "assets", ...nom.split("/"))), "elle s'efface du disque");
+
   const signe = (cle) => {
     const p_payload = JSON.stringify({ key_id: "poste", nonce: randomUUID(), issued_at: new Date().toISOString(), campaign_id: randomUUID(), changes: [] });
     return client.rpc("apply_engine_change", { p_payload, p_signature: createHmac("sha256", Buffer.from(cle, "hex")).update(p_payload).digest("hex") });

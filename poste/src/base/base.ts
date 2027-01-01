@@ -6,6 +6,7 @@ import { clefsDe, repondreAuxComptes, sqlDeLaCleDuMoteur, sqlDInscription } from
 import { ouvrirLAiguilleur } from "./aiguilleur";
 import { portLibre, programme, type Pieces } from "./commandes";
 import { AccesAuxDonnees, ramasserLAncien } from "./donnees";
+import { Fichiers, type Compartiment } from "./fichiers";
 import { finirLaRemise, mettreAuNiveau } from "./migrations";
 import { Postgres } from "./postgres";
 
@@ -126,7 +127,10 @@ export async function ouvrirLaBase({ pieces, dossier, migrations, secret, noter 
     await postgres.sql(sqlDeLaCleDuMoteur(clefs.moteur));
     await donnees.demarrer(postgres.port);
     const port = await portLibre();
-    serveur = await ouvrirLAiguilleur({ port, donnees: () => secours.then(() => donnees.port), auSecours: relever, comptes: (demande) => repondreAuxComptes(demande, clefs, async (personne) => void (await postgres.sql(sqlDInscription(personne)))) });
+    const portDesDonnees = () => secours.then(() => donnees.port);
+    const compartiments = JSON.parse(await postgres.sql("select coalesce(json_agg(b), '[]') from (select id, file_size_limit, allowed_mime_types from storage.buckets) b")) as Compartiment[];
+    const fichiers = new Fichiers({ dossier: join(dossier, "fichiers"), cle: clefs.fichiers, compartiments, donnees: portDesDonnees });
+    serveur = await ouvrirLAiguilleur({ port, donnees: portDesDonnees, fichiers: (req, res, adresse) => fichiers.repondre(req, res, adresse), auSecours: relever, comptes: (demande) => repondreAuxComptes(demande, clefs, async (personne) => void (await postgres.sql(sqlDInscription(personne)))) });
     noter(`base ${neuve ? "créée" : "ouverte"} en ${Date.now() - debut} ms`);
     return {
       url: `http://127.0.0.1:${port}`,
