@@ -94,13 +94,16 @@ export async function ouvrirLaBase({ pieces, dossier, secret, noter }: Ouverture
   }
 
   const fermer = async () => {
+    const depuis = Date.now();
     fermee = true;
     serveur?.closeAllConnections();
     serveur?.close();
     // Un secours en cours rouvrirait derrière nous.
     await secours;
     await donnees.arreter();
+    const sansDonnees = Date.now();
     await postgres.arreter();
+    noter(`base fermée en ${Date.now() - depuis} ms, dont ${sansDonnees - depuis} pour l'accès aux données`);
   };
 
   try {
