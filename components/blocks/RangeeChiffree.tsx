@@ -5,6 +5,7 @@ import { ftToM } from "@/src/core/rules/encumbrance";
 import { jaugeXp } from "@/src/core/rules/experience";
 import { lignesSensVitesses } from "@/lib/ui/valeursCalculees";
 import { squaresFromMeters } from "@/src/core/rules/gridSquares";
+import { sommeDesNiveaux } from "@/src/core/rules/fichePratique";
 import type { DerivedSheet } from "@/src/core/rules/sheet";
 import type { DeathSaves } from "@/src/core/rules/deathSaves";
 import type { Concentration } from "@/src/core/schemas/runtimeState";
@@ -345,6 +346,8 @@ export default function RangeeChiffree({
             ) : (
               <BlocMourant etat={etatMourant} deathSaves={deathSaves} desactive={busy} dernierD20={dernierD20} onJetDeMort={onJetDeMort} onSoigner={commandes.hp ? onChangeHp : undefined} />
             )}
+            {/* V5-27 : sans classes, ni niveau de classe ni expérience ; la somme des niveaux est aux constantes. */}
+            {!sheet.competences && (
             <CommandeE
               libelle={`Niveau ${totalLevel}`}
               valeur={xp.niveauSuivant === null ? xp.total : xp.dansNiveau}
@@ -354,6 +357,7 @@ export default function RangeeChiffree({
               desactive={busy}
               onDelta={onChangeXp}
             />
+            )}
             <CommandeE
               libelle="Épuisement"
               nomVisible={
@@ -395,12 +399,12 @@ export default function RangeeChiffree({
             sub={`${speedSquares} case${speedSquares > 1 ? "s" : ""}`}
             chargement={!pret}
           />
-          <StatBadge label="Maîtrise" value={`+${sheet.proficiencyBonus}`} chargement={!pret} />
+          {sheet.competences ? <StatBadge label={t("niveaux")} value={String(sommeDesNiveaux(sheet.competences))} chargement={!pret} /> : <StatBadge label="Maîtrise" value={`+${sheet.proficiencyBonus}`} chargement={!pret} />}
           {pret && onChangeHitDice && desDeVie && desDeVie.length > 0 ? (
             desDeVie.map((de) => (
               <DesDeVieBadge key={de.die} de={de} desactive={busy} onChange={(delta) => onChangeHitDice(de.die, delta)} />
             ))
-          ) : (
+          ) : sheet.competences ? null : (
             <StatBadge label="Dés de vie" value={sheet.hitPoints.hitDice} chargement={!pret} />
           )}
           <InspirationBadge

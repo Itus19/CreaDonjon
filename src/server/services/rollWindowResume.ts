@@ -25,7 +25,7 @@ import { activateFeature } from "@/src/server/services/featureActivation";
 import { resolveTargetedRoll, type TargetedRollResult } from "@/src/server/services/targetedRoll";
 import { jouerLesAttaquesEnRetour } from "@/src/server/services/attaquesEnRetour";
 import { answerSaveRequest, type AnswerSaveRequestResult } from "@/src/server/services/saveRequests";
-import { rollAbilityCheck, rollSavingThrow, rollSkillCheck, type CheckRollResult } from "@/src/server/services/checkRolls";
+import { rollAbilityCheck, rollCompetenceCheck, rollSavingThrow, rollSkillCheck, type CheckRollResult } from "@/src/server/services/checkRolls";
 import { playResumedSoloTurn, type EncashedTurn } from "@/src/server/services/turnLoop";
 import { answerSaveRequestSchema } from "@/lib/saveRequests/schemas";
 import { ABILITIES } from "@/src/core/rules/abilities";
@@ -120,6 +120,7 @@ const zResumeCheck = z.object({
     z.object({ fn: z.literal("ability"), ability: z.enum(ABILITIES) }),
     z.object({ fn: z.literal("skill"), skill: z.enum(SKILLS) }),
     z.object({ fn: z.literal("save"), ability: z.enum(ABILITIES) }),
+    z.object({ fn: z.literal("competence"), competence: z.string().min(1).max(240) }),
   ]),
   params: z.object({
     entityId: z.string().uuid(),
@@ -518,7 +519,9 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
         ? await rollAbilityCheck(supabase, { ...base, ability: r.replay.ability })
         : r.replay.fn === "skill"
           ? await rollSkillCheck(supabase, { ...base, skill: r.replay.skill })
-          : await rollSavingThrow(supabase, { ...base, ability: r.replay.ability });
+          : r.replay.fn === "competence"
+            ? await rollCompetenceCheck(supabase, { ...base, competence: r.replay.competence })
+            : await rollSavingThrow(supabase, { ...base, ability: r.replay.ability });
     return { origin: "sheet_check", result };
   }
 
