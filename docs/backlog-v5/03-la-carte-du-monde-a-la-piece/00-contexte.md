@@ -56,3 +56,4 @@ Ce thème ne dépend pas de la base embarquée (V5-1 à 5).
 | [V5-17](17-une-terre-qui-dit-ce-qu-elle-nourrit.md) | ☐ | Opus | sans | Une terre qui dit ce qu'elle nourrit : la capacité d'accueil par cellule |
 | [V5-18](18-les-routes-naissent-du-commerce.md) | ☐ | Opus | sans | Les routes naissent du commerce, sur le relief |
 | [V5-63](63-importer-un-donjon-dessine-ailleurs.md) | ☑ | Sonnet | sans | Importer un donjon dessiné ailleurs comme un lieu du wiki |
+| [V5-64](64-regler-l-histoire-sur-les-cartes-generees.md) | ☐ | Opus | sans | Régler les épidémies et la drogue sur les cartes que l'app génère |

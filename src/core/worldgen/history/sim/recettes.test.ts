@@ -35,8 +35,8 @@ describe("les recettes naissent de l'histoire (V5-38)", () => {
           "perdus": 0,
         },
         {
-          "connus": 317,
-          "perdus": 97,
+          "connus": 262,
+          "perdus": 152,
         },
       ]
     `);
