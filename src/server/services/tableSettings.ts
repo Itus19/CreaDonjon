@@ -26,6 +26,12 @@ export async function readGameSeed(supabase: TypedClient, campaignId: string): P
   return parseTableSettings(await getCampaignTableSettingsRaw(supabase, campaignId)).world_seed;
 }
 
+/** V5-28 — ce que lisent les années qui passent : la graine de la partie, et si l'âge use le corps, en une lecture. */
+export async function readReglagesDesAnnees(supabase: TypedClient, campaignId: string): Promise<{ graine: number; vieillesse: boolean }> {
+  const lus = parseTableSettings(await getCampaignTableSettingsRaw(supabase, campaignId));
+  return { graine: lus.world_seed, vieillesse: lus.aging };
+}
+
 /** V4-308 — ce que lit la scène du tour : la graine de la partie et le réglage du récit, en une lecture. */
 export async function readReglagesDuRecit(supabase: TypedClient, campaignId: string): Promise<{ graine: number; recit: RecitSettings }> {
   const lus = parseTableSettings(await getCampaignTableSettingsRaw(supabase, campaignId));

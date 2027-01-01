@@ -279,6 +279,8 @@ export interface CharacterActionContext {
   competences?: { catalogue: CatalogueDeCompetences; lecteur: LecteurDeCompetences; /** V5-25 : ses dons et ses tares. */ dons: DonsPortes; /** V5-48 : les heures de ses langues, par clé de langue. */ langues?: Record<string, number>; /** V5-32 : la magie vient du monde, elle se paie en points ; et ses heures d'étude, par clé de sort. */ magie?: { recettes: Record<string, number>; /** V5-36 : le lieu où elle se trouve, une fois lu (`surPlace`) ; `null` : un lieu ordinaire. */ lieu?: LieuDeMagie | null } };
   /** V5-51 : l'harmonisation que joue la partie (son réglage, sinon le défaut des règles) ; hors campagne, un lien se noue aussitôt. */
   harmonisation: Harmonisation;
+  /** V5-28 : la partie a coupé la vieillesse : l'âge n'use pas le corps. */
+  sansVieillesse?: true;
   /** V5-20 : le jour de l'horloge de la scène, en solo : la journée où comptent les heures de pratique. */
   jourDeJeu?: number;
   /** V4-183 : les langues du personnage (clés du SRD : espèce, règle générale, choix), pour l'Influence. */
@@ -582,7 +584,7 @@ export async function resolveCharacterActionContext(
     resolveChoicesWith: (choices) => resolveCharacterChoices(supabase, rulesetId, assembled, choices, characterLevel, classLevels, autresAptitudes, spellbookKeys(spellcastingData)),
     remainingChoices: assembled.remainingChoices,
     ...(speciesKey ? { speciesKey } : {}),
-    ...(catalogue ? { competences: { catalogue, lecteur: lecteurDeCompetences(catalogue, heures, lectureSousDons(dons)), dons, langues: heuresDesLangues(heures), ...(magie ? { magie: { recettes: heuresDesRecettes(heures) } } : {}) } } : {}),
+    ...(catalogue ? { competences: { catalogue, lecteur: lecteurDeCompetences(catalogue, heures, lectureSousDons(dons)), dons, langues: heuresDesLangues(heures), ...(magie ? { magie: { recettes: heuresDesRecettes(heures) } } : {}) }, ...(reglages?.aging === false ? { sansVieillesse: true as const } : {}) } : {}),
     ...(scene ? { jourDeJeu: scene.time.day } : {}),
     activeEffects,
     formeSauvage,

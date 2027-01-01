@@ -742,6 +742,8 @@ Lecture par tout membre du monde, écriture par le MJ (`campaigns_write` : `is_w
 
 `harmonisation` (objet `{ limit, count, bond }` ou `null`, défaut `null`, V5-51) : combien d'objets se lient à la fois (`none`, `fixed` de 1 à 6, `grows` selon la Volonté) et ce que demande un lien (`instant`, `short_rest`, `long_rest`) ; `null` suit les règles de la partie (`src/core/rules/harmonisation.ts`). Dans le bloc `inventory`, `items[].bonding: true` marque un lien voulu, noué au prochain repos ; `attuned` reste le lien noué.
 
+`aging` (booléen, défaut `true`, V5-28) : dans des règles sans classes, l'âge use-t-il le corps ? Seul un `false` écrit le coupe ; les années se comptent toujours, sans jet, sans perte et sans mort. Sans effet avec des règles à classes.
+
 `solo_show_outcome` (booléen, défaut `false`, V3.2-20) : le mode solo affiche-t-il le DD (ou la CA) et l'issue des jets ? Réglage d'affichage seulement : le moteur calcule l'issue et la transmet au narrateur dans tous les cas.
 
 `world_seed` (entier de 1 à 2^32 - 1, défaut `0` = aucune, V3.2-90, ADR 0126) : la graine du monde d'une partie solo, mêlée aux tirages des gens, des esquisses et de la météo (`src/core/worldgen/gameSeed.ts`). `source_world_id` (uuid ou `null`, V3.2-89, ADR 0126) : le monde dont celui de la partie est la copie, une trace sans propagation ni clé étrangère. Les deux se posent à la création de la partie (`createCampaign`) et sont **absents du schéma d'écriture** : ils ne changent plus ensuite.

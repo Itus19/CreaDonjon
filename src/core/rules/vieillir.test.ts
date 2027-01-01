@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CatalogueDeCompetences } from "./competences";
 import { donsPortes, type DonDuJeu } from "./dons";
 import { heuresPour, niveauDe } from "./pratique";
-import { ageDeLaVie, facteurDeLAge, regler, vivreJusqua, type VieQuiPasse } from "./vieillir";
+import { ageDeLaVie, facteurDeLAge, regler, vieDansLaPartie, vivreJusqua, type VieQuiPasse } from "./vieillir";
 
 const catalogue: CatalogueDeCompetences = [
   { key: "t-vigueur", name: "Vigueur", family: "fond", core: "vigor", book_max: 3 },
@@ -89,6 +89,13 @@ describe("régler les années passées", () => {
     const fige = regler(p, qui(), { ...temps(1 + 3_650), suspendu: true })!;
     expect([fige.jets, fige.pratique.aged]).toEqual([0, { age: 60, day: 3_651 }]);
     expect(regler({ ...p, aged: { age: 60, day: 500 } }, qui(), temps(200))!.pratique.aged).toEqual({ age: 60, day: 200 });
+  });
+  it("une partie sans vieillesse : aucun jet sur mille ans, même avec un don qui raccourcit la vie ; l'âge se compte", () => {
+    const p = { ...tous(5), aged: { age: 60, day: 0 } };
+    const courte = { ...qui({ vie: vieDansLaPartie(80, false) }), dons: [{ don: { key: "t-breve", name: "Vie brève", kind: "flaw" as const, cost: -1, lifespan: 0.5 } }] };
+    const r = regler(p, courte, temps(365_000))!;
+    expect([r.jets, r.pertes, r.mort, r.pratique.aged?.age]).toEqual([0, [], null, 1060]);
+    expect(vieDansLaPartie(80)).toBe(80);
   });
   it("Mémoire courte : ce qu'on n'a pas pratiqué de l'année perd un niveau", () => {
     const jeune = qui({}, "oubli");

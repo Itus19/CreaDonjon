@@ -33,10 +33,10 @@ export async function listWorldsForCurrentUser(supabase: TypedClient): Promise<W
  * partie solo peut copier : copier le monde d'un autre ferait passer ses
  * secrets de MJ dans un monde à soi. Une lecture, triée par nom.
  */
-export async function listOwnedWorlds(supabase: TypedClient, ownerId: string): Promise<{ id: string; name: string }[]> {
-  const { data, error } = await supabase.from("worlds").select("id, name").eq("owner_id", ownerId).order("name");
+export async function listOwnedWorlds(supabase: TypedClient, ownerId: string): Promise<{ id: string; name: string; rulesetId: string | null }[]> {
+  const { data, error } = await supabase.from("worlds").select("id, name, default_ruleset_id").eq("owner_id", ownerId).order("name");
   if (error) throw new Error(error.message);
-  return data;
+  return data.map((w) => ({ id: w.id, name: w.name, rulesetId: w.default_ruleset_id }));
 }
 
 /**

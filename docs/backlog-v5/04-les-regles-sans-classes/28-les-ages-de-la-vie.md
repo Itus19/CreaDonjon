@@ -14,6 +14,7 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 **Critères d'acceptation**
 - [x] Une humaine de 60 ans fait un jet par an, un elfe de 60 ans aucun (test).
 - [x] Un échec ne touche jamais un savoir ni la Volonté (test).
+- [x] La vieillesse coupée, aucun jet, aucune perte, aucune mort de l'âge ; rallumée, elle ne rattrape rien (test).
 - [x] Une espèce sans âge ne fait aucun jet sur mille ans (test).
 
 **Dépend de.** V5-20, V4-419.
@@ -23,6 +24,10 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 - L'enfance et la vieillesse changent la vitesse d'apprentissage du corps.
 - Trois dons de la liste de l'auteur jouent désormais : Belle vieillesse, Vieillesse précoce, Mémoire courte.
 - À la table, le MJ fait passer des années par la route des heures accordées. Aucune migration : `practice.aged` vit dans l'état de jeu.
+
+**Suite : la vieillesse se coupe** (1er janvier 2027, demande de l'auteur)
+- Un réglage de table, `aging`, allumé par défaut : dans « Nouvelle partie », dans le volet « Réglages » du solo et dans « Règles actives » à la table. Il ne se montre qu'avec des règles sans classes.
+- Coupée : l'âge se compte, mais aucun jet, aucune perte, aucune mort de vieillesse, pour le personnage comme pour les PNJ ; aucune migration.
 
 **Limites**
 - Le bouton du MJ attend l'écran de la fiche (V5-27) ; les langues de l'enfance, V5-48.

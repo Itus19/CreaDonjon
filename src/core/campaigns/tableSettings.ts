@@ -125,6 +125,8 @@ export interface CampaignTableSettings {
   player_can_end_turn: boolean;
   /** V5-51 : combien d'objets se lient et en combien de temps ; `null` : le défaut des règles (`harmonisationDeLaPartie`). */
   harmonisation: Harmonisation | null;
+  /** V5-28 : dans des règles sans classes, l'âge use le corps et finit par tuer (`vieillir.ts`) ; sans effet avec des classes. */
+  aging: boolean;
   /** V5-62 : ce que la table voit de chaque monstre (clé de la fiche) ; absent : caché. */
   monstres_devoiles: Record<string, Devoilement>;
 }
@@ -154,6 +156,7 @@ export const DEFAULT_TABLE_SETTINGS: CampaignTableSettings = {
   remote_plan_shown: false,
   player_can_end_turn: true,
   harmonisation: null,
+  aging: true,
   monstres_devoiles: {},
 };
 
@@ -195,6 +198,8 @@ export const zCampaignTableSettings = z
     solo_destiny: z.enum(DESTINIES).optional(),
     /** V5-51 : l'harmonisation, réglable en cours de partie ; `null` revient au défaut des règles. */
     harmonisation: zHarmonisation.nullable().optional(),
+    /** V5-28 : la vieillesse, réglable en cours de partie ; vaut pour les années à venir. */
+    aging: z.boolean().optional(),
   })
   .strict();
 export type CampaignTableSettingsPatch = z.infer<typeof zCampaignTableSettings>;
@@ -236,6 +241,7 @@ export function parseTableSettings(raw: unknown): CampaignTableSettings {
     // Seul un « false » écrit coupe le droit (même lecture que `end_own_turn`).
     player_can_end_turn: source.player_can_end_turn !== false,
     harmonisation: zHarmonisation.safeParse(source.harmonisation).data ?? null,
+    aging: source.aging !== false,
     monstres_devoiles: lireDevoilements(source.monstres_devoiles),
   };
 }
@@ -275,6 +281,7 @@ export function mergeTableSettings(current: CampaignTableSettings, patch: Campai
     solo_nature_names: patch.solo_nature_names ?? current.solo_nature_names,
     solo_destiny: patch.solo_destiny ?? current.solo_destiny,
     harmonisation: patch.harmonisation !== undefined ? patch.harmonisation : current.harmonisation,
+    aging: patch.aging ?? current.aging,
     world_seed: current.world_seed,
     source_world_id: current.source_world_id,
     save_base: current.save_base,

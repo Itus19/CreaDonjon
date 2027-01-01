@@ -14,7 +14,7 @@ import { compresserInstantane, type InstantaneGarde } from "@/src/core/worldgen/
 const ecrits: string[] = [];
 /** V3.2-196 : l'état de la simulation au présent, gardé compressé dans le monde généré. */
 const simulation: InstantaneGarde = await compresserInstantane(simulateHistory(MONDE_ESSAI, { years: 300, instantane: true }).instantane!);
-const monde = { frise: true, graine: 7, world: MONDE_ESSAI as unknown, simulation: simulation as InstantaneGarde | undefined };
+const monde = { frise: true, graine: 7, vieillesse: true, world: MONDE_ESSAI as unknown, simulation: simulation as InstantaneGarde | undefined };
 /** V5-28 : les compétences et les heures d'une partie sans classes. */
 const jeu: { sansClasses: unknown; etats: unknown[] } = { sansClasses: null, etats: [] };
 const an = (year: number) => ({ year, month: null, day: null, precision: "year", end: null, label: null });
@@ -25,7 +25,7 @@ vi.mock("./competencesDuRuleset", () => ({ jeuDeNaissance: async () => jeu.sansC
 const auMetier = vi.hoisted(() => ({ vecus: new Map<string, { age: number; mort: number | null }>() }));
 vi.mock("@/src/server/services/viesDesPnj", () => ({ vivreLeursAnnees: async () => auMetier.vecus }));
 vi.mock("./memoireDesRegles", () => ({ rulesetDeLaCampagne: async () => "r" }));
-vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => monde.graine }));
+vi.mock("@/src/server/services/tableSettings", () => ({ readReglagesDesAnnees: async () => ({ graine: monde.graine, vieillesse: monde.vieillesse }) }));
 vi.mock("@/src/server/repos/campaigns", () => ({ listPcEntityIdsForWorld: async () => ["defunt", "autre-pj"] }));
 vi.mock("@/src/server/services/traitsDeFamille", () => ({
   poserLesTraitsDeFamille: async (_s: unknown, p: { ids: string[]; traits: string[] }) => {
@@ -110,6 +110,7 @@ beforeEach(() => {
   jeu.etats = [];
   monde.frise = true;
   monde.graine = 7;
+  monde.vieillesse = true;
   monde.simulation = simulation;
 });
 
@@ -122,6 +123,20 @@ describe("laisserPasserLesAnnees (V3.2-158)", () => {
     expect(ecrits).toContain("mort:c:vieux");
     expect(ecrits.find((e) => e.startsWith("heures:jeune"))).toContain('"t-vigueur":480');
     expect(ecrits.find((e) => e.startsWith("heures:jeune"))).toContain('"age":30');
+  });
+  it("vieillesse coupée : personne ne meurt de l'âge, avec ou sans heures, et les années se comptent", async () => {
+    monde.vieillesse = false;
+    jeu.sansClasses = { competences: [{ key: "t-vigueur", name: "Vigueur", family: "fond", core: "vigor" }], dons: [], origines: [], donsDesEspeces: {} };
+    const heures = { death_saves: { success: 0, fail: 0 }, practice: { hours: { "t-vigueur": 480 } } };
+    jeu.etats = [{ entity_id: "vieux", state: heures }];
+    await laisserPasserLesAnnees(supabase, { campaignId: "c", worldId: "w", userId: "u", defuntId: "defunt", mois: 120, scene, epargnes: ["fille"] });
+    expect(ecrits).not.toContain("mort:c:vieux");
+    expect(ecrits.find((e) => e.startsWith("heures:vieux"))).toContain('"t-vigueur":480');
+    // Le même vieillard, sans une heure notée : l'âge ne l'emporte pas non plus.
+    ecrits.length = 0;
+    jeu.etats = [];
+    await laisserPasserLesAnnees(supabase, { campaignId: "c", worldId: "w", userId: "u", defuntId: "defunt", mois: 120, scene, epargnes: ["fille"] });
+    expect(ecrits).not.toContain("mort:c:vieux");
   });
   it("V5-47 : un PNJ à la fiche allégée meurt quand ses jets de vieillesse le disent", async () => {
     jeu.sansClasses = { competences: [], dons: [], origines: [], donsDesEspeces: {} };
