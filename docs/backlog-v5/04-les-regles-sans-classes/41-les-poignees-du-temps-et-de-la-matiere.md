@@ -29,3 +29,5 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 **Limites.** Solo seulement, comme toute la magie composée jusqu'à V5-42. Un effet expiré pendant le round repris ne revient pas. Une quête ou une page changée pendant ce round non plus. Jamais essayé sur la vraie base ni dans une vraie partie.
 
 **Choix à confirmer par l'auteur** : `specs/poignees-du-temps-et-de-la-matiere.md` §7, les défauts ont été pris.
+
+**Essai en partie (2027-01-01).** Une partie solo sans classe, jouée par les vraies routes sur une base locale neuve : arrêter le temps, vieillir, reprendre un round, transmuter, ravager une ville proche puis la sienne, et « Annuler ce tour » après coup. Réparé à cette occasion : la scène de la ville ravagée se perdait à la fin du tour ; annuler un tour ne remettait pas le compte des rounds ; un sort en points disait avoir dépensé un emplacement ; et, hors de ce ticket, tout ce qui demandait « la personne qui joue » lisait `gm_user_id`, vide dans une partie solo (`services/quiJoue.ts` le lit désormais parmi les membres) : annuler, quêtes, plan, réactions et attaques d'opportunité étaient refusés.

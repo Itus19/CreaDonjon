@@ -869,7 +869,7 @@ async function journalTurn(
   // geste qui continue son tour est marqué : il ne commence pas un tour à annuler. Deux lectures, en combat seulement.
   const tourPj = scene?.activeCombatId ? await lireTourDuPj(supabase, { campaignId: params.campaignId, entityId: params.entityId }) : null;
   const suite = tourPj !== null && suiteDuTour(tourPj.budget, tourPj.stamp);
-  const releveDuTour = tourPj && !suite ? { turn_usage: { participant_id: tourPj.ligne.id, combat_id: tourPj.combatId, turn_usage: tourPj.ligne.turn_usage }, places: Object.fromEntries(tourPj.lignes.map((l) => [l.id, l.pos_x !== null && l.pos_y !== null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null])) } : {};
+  const releveDuTour = tourPj && !suite ? { turn_usage: { participant_id: tourPj.ligne.id, combat_id: tourPj.combatId, turn_usage: tourPj.ligne.turn_usage, round: tourPj.round }, places: Object.fromEntries(tourPj.lignes.map((l) => [l.id, l.pos_x !== null && l.pos_y !== null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null])) } : {};
   const seq = await nextEventSeq(supabase, sessionId);
   const event = await insertSessionEvent(supabase, {
     sessionId,

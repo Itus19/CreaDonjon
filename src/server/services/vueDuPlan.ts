@@ -18,6 +18,7 @@ import type { VueDuDonjon } from "@/src/i18n/vueDuDonjonFr";
 import { lireLeDonjon } from "@/src/server/services/vueDuDonjon";
 import type { Point } from "@/src/core/rules/geometry";
 import { getCampaignById, getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
+import { joueCeSolo } from "@/src/server/services/quiJoue";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { listCombatParticipants } from "@/src/server/repos/combats";
@@ -92,7 +93,7 @@ async function lireLeContexte(
   const campaign = await getCampaignById(supabase, params.campaignId);
   if (!campaign) return { ok: false, reason: "not_found" };
   if (campaign.mode !== "solo") return { ok: false, reason: "not_solo" };
-  if (campaign.gm_user_id !== params.userId) return { ok: false, reason: "forbidden" };
+  if (!(await joueCeSolo(supabase, campaign, params.userId))) return { ok: false, reason: "forbidden" };
   const [pcId, sceneLue] = await Promise.all([
     getClaimedCharacterEntityId(supabase, { campaignId: params.campaignId, userId: params.userId }),
     getSceneState(supabase, params.campaignId),

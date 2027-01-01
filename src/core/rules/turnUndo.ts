@@ -22,7 +22,7 @@ export interface TurnBefore {
   /** V3.2-8 : l'inventaire du personnage (`null` : il n'en avait pas). Absent d'un tour journalisé avant : rien à restaurer. */
   inventory?: unknown;
   /** V4-64 (ADR 0151) : en combat, le compte du tour de la ligne du personnage (`turn_usage`), tel qu'avant le premier geste. Absent : hors combat. */
-  turn_usage?: { participant_id: string; combat_id: string; turn_usage: unknown };
+  turn_usage?: { participant_id: string; combat_id: string; turn_usage: unknown; /** Le round où ce tour a commencé. Absent d'un tour d'avant : le round ne revient pas. */ round?: number };
   /** V5-41 : en combat, la place de chaque ligne sur le plan au début du tour (les pas ne se journalisent pas un à un). Absent d'un tour d'avant. */
   places?: Record<string, { x: number; y: number } | null>;
 }
@@ -85,7 +85,7 @@ function avantDe(e: JournalEvent): TurnBefore | null {
   if (!estObjet(b) || typeof b.entity_id !== "string") return null;
   const usage = b.turn_usage;
   const turnUsage = estObjet(usage) && typeof usage.participant_id === "string" && typeof usage.combat_id === "string" && "turn_usage" in usage
-      ? { turn_usage: { participant_id: usage.participant_id, combat_id: usage.combat_id, turn_usage: usage.turn_usage } }
+      ? { turn_usage: { participant_id: usage.participant_id, combat_id: usage.combat_id, turn_usage: usage.turn_usage, ...(typeof usage.round === "number" ? { round: usage.round } : {}) } }
       : {};
   const places = estObjet(b.places) ? { places: Object.fromEntries(Object.entries(b.places).flatMap(([id, p]) => (p === null || (estObjet(p) && typeof p.x === "number" && typeof p.y === "number") ? [[id, p as { x: number; y: number } | null]] : []))) } : {};
   return { entity_id: b.entity_id, runtime: b.runtime ?? null, scene: b.scene ?? null, ...("inventory" in b ? { inventory: b.inventory ?? null } : {}), ...turnUsage, ...places };

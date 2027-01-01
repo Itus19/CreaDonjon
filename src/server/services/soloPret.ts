@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { getCampaignById, listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { joueCeSolo } from "@/src/server/services/quiJoue";
 import { listCombatParticipants } from "@/src/server/repos/combats";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
@@ -30,7 +31,7 @@ async function repondre(
 ): Promise<{ ok: true; faits: string[] } | { ok: false; reason: RefusPret }> {
   const campagne = await getCampaignById(supabase, params.campaignId);
   if (!campagne) return { ok: false, reason: "not_found" };
-  if (campagne.mode !== "solo" || campagne.gm_user_id !== params.callerId) return { ok: false, reason: "forbidden" };
+  if (!(await joueCeSolo(supabase, campagne, params.callerId))) return { ok: false, reason: "forbidden" };
   const scene = await getSceneState(supabase, params.campaignId);
   const pause = scene?.npcEnPause;
   if (!scene?.activeCombatId || !pause?.pret || pause.pnjParticipantId !== params.pnjParticipantId) return { ok: false, reason: "plus_en_attente" };
