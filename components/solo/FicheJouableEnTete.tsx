@@ -126,12 +126,22 @@ export function CinqJauges({ jauges }: { jauges: JaugesBande }) {
       <Bouclier valeur={jauges.ac} />
       <JaugeCirculaire libelle={t("bandePv")} valeur={pv} pct={jauges.pctPv} titre={t("bandePvTitre", { pv: jauges.hpCurrent, max: jauges.hpMax })} />
       {/* Comme dans le bandeau de la fiche : sous la jauge le niveau ATTEINT, dedans la marche vers le suivant. */}
-      <JaugeCirculaire
-        libelle={t("bandeNiveauCourt", { niveau: jauges.level })}
-        valeur={jauges.xpDansNiveau.toLocaleString(locale)}
-        pct={jauges.pctXp}
-        titre={t("bandeXpTitre", { xp: jauges.xpDansNiveau.toLocaleString(locale), plafond: jauges.xpVersSuivant.toLocaleString(locale), niveau: jauges.level + 1 })}
-      />
+      {jauges.pratique ? (
+        // V5-27 : sans classes, la somme des niveaux ; l'anneau se remplit des heures de la journée.
+        <JaugeCirculaire
+          libelle={t("bandeNiveaux")}
+          valeur={jauges.pratique.somme}
+          pct={Math.round((jauges.pratique.heures / jauges.pratique.max) * 100)}
+          titre={t("bandeNiveauxTitre", { somme: jauges.pratique.somme, heures: jauges.pratique.heures.toLocaleString(locale), max: jauges.pratique.max })}
+        />
+      ) : (
+        <JaugeCirculaire
+          libelle={t("bandeNiveauCourt", { niveau: jauges.level })}
+          valeur={jauges.xpDansNiveau.toLocaleString(locale)}
+          pct={jauges.pctXp}
+          titre={t("bandeXpTitre", { xp: jauges.xpDansNiveau.toLocaleString(locale), plafond: jauges.xpVersSuivant.toLocaleString(locale), niveau: jauges.level + 1 })}
+        />
+      )}
       <JaugeCirculaire
         libelle={t("bandeCharge")}
         valeur={kg(Math.round(jauges.chargeKg))}
@@ -157,15 +167,17 @@ export function CinqJauges({ jauges }: { jauges: JaugesBande }) {
  * des compteurs qui bougent en jouant — jamais une jauge de plus, qui leur
  * promettrait un mouvement qu'elles n'ont pas.
  */
-function TroisFaits({ vitesse, maitrise, inspiration }: { vitesse: string; maitrise: string; inspiration: number }) {
+function TroisFaits({ vitesse, maitrise, inspiration }: { vitesse: string; maitrise: string | null; inspiration: number }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-edge pt-1 text-xs">
       <span>
         <span className="text-ink-muted">VIT</span> <span className="text-ink">{vitesse}</span>
       </span>
-      <span>
-        <span className="text-ink-muted">MAÎT</span> <span className="text-ink">{maitrise}</span>
-      </span>
+      {maitrise !== null && (
+        <span>
+          <span className="text-ink-muted">MAÎT</span> <span className="text-ink">{maitrise}</span>
+        </span>
+      )}
       <span>
         <span className="text-ink-muted">INSP</span>{" "}
         <span className={inspiration > 0 ? "text-accent" : "text-ink-muted"}>{inspiration > 0 ? "✦".repeat(inspiration) : "—"}</span>
@@ -194,7 +206,8 @@ export default function FicheJouableEnTete({
   conditions: string[];
   jauges: JaugesBande;
   speed: string;
-  proficiencyBonus: string;
+  /** `null` sans classes : aucun bonus de maîtrise. */
+  proficiencyBonus: string | null;
   inspiration: number;
 }) {
   return (

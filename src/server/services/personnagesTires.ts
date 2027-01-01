@@ -71,7 +71,7 @@ interface Contexte {
 }
 
 /** La graine de la partie (V3.2-90) ; une partie d'avant, sans graine, prend une graine tirée de sa campagne. */
-async function departDeLaPartie(supabase: TypedClient, campaignId: string): Promise<{ graine: number; reglages: ReglagesDeNaissance }> {
+export async function departDeLaPartie(supabase: TypedClient, campaignId: string): Promise<{ graine: number; reglages: ReglagesDeNaissance }> {
   const brut = await getCampaignTableSettingsRaw(supabase, campaignId);
   const { world_seed, birth } = parseTableSettings(brut);
   return { graine: world_seed !== GAME_SEED_NONE ? world_seed : deriveSeed(0, "campagne", campaignId), reglages: birth };

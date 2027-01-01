@@ -2,6 +2,7 @@ import { z } from "zod";
 import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
 import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { zSpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasting";
+import { zNaissanceChoisie } from "@/src/core/rules/naissanceChoisie";
 
 /**
  * Sortie de l'assistant de creation de personnage (specs/wiki-liens-et-
@@ -52,3 +53,16 @@ export const overwriteCharacterFromWizardSchema = z.object({
   spellcasting: zSpellcastingBlockData.optional(),
   faith: zFoi,
 });
+
+/** V5-26 — un personnage sans classe : sa naissance, jamais ses niveaux ; le serveur en tire tout. `ouvert` : un personnage sans fiche, réclamé à la création. */
+export const zCreerNaissance = z
+  .object({
+    naissance: zNaissanceChoisie,
+    description: zWizardDescription.default([]),
+    faith: zFoi,
+    ouvert: z.object({ entityId: z.guid(), version: z.number().int().nonnegative() }).strict().optional(),
+  })
+  .strict();
+export type CreerNaissanceInput = z.input<typeof zCreerNaissance>;
+
+export const zVilleDeNaissance = z.object({ ville: z.guid() });

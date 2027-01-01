@@ -503,6 +503,7 @@ export default function CharacterSheetHeader({
           <PronomsField value={character.pronouns} onChange={(pronouns) => patchCharacter({ pronouns })} />
           <NameFields character={character} patchCharacter={patchCharacter} className="w-28" />
           <BirthFields character={character} patchCharacter={patchCharacter} className="w-16" />
+          {!sheet.competences && (
           <div className="flex flex-col gap-1 text-xs uppercase tracking-wide text-ink-muted">
             Classes
             <div className="flex flex-wrap items-center gap-2">
@@ -555,6 +556,7 @@ export default function CharacterSheetHeader({
               </button>
             </div>
           </div>
+          )}
         </div>
         <div className="flex gap-2">
           <button type="button" disabled={busy} onClick={() => onRest("short")} className="rounded-full border border-edge px-2.5 py-1 text-xs text-ink hover:bg-panel disabled:opacity-50">

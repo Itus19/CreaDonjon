@@ -137,6 +137,8 @@ export type ActionFiche =
   | { kind: "ability"; entityId: string; ability: Ability }
   | { kind: "skill"; entityId: string; skill: Skill }
   | { kind: "save"; entityId: string; ability: Ability }
+  /** V5-27 : une compétence d'un jeu de règles sans classes, par sa clé. */
+  | { kind: "competence"; entityId: string; competence: string }
   | { kind: "initiative"; entityId: string };
 
 /** Réponse du serveur à un jet (`RollOutcome`, checkRolls.ts) — la partie que l'écran lit. */
@@ -362,12 +364,14 @@ export function preReglageDepuisFiche(action: ActionFiche, advantage: AdvantageS
 }
 
 /** La route de la fiche pour un test (`app/api/entities/[id]/actions/...`). */
-export function cheminAction(action: ActionFiche): "ability-check" | "skill-check" | "saving-throw" | "initiative-check" {
+export function cheminAction(action: ActionFiche): "ability-check" | "skill-check" | "competence-check" | "saving-throw" | "initiative-check" {
   switch (action.kind) {
     case "ability":
       return "ability-check";
     case "skill":
       return "skill-check";
+    case "competence":
+      return "competence-check";
     case "save":
       return "saving-throw";
     case "initiative":
@@ -376,8 +380,9 @@ export function cheminAction(action: ActionFiche): "ability-check" | "skill-chec
 }
 
 /** La partie propre au test dans le corps de la requête (`ability`, `skill`, ou rien pour l'initiative). */
-export function corpsAction(action: ActionFiche, cibleId?: string | null): { ability: Ability } | { skill: Skill; cible?: string } | Record<string, never> {
+export function corpsAction(action: ActionFiche, cibleId?: string | null): { ability: Ability } | { skill: Skill; cible?: string } | { competence: string } | Record<string, never> {
   if (action.kind === "ability" || action.kind === "save") return { ability: action.ability };
+  if (action.kind === "competence") return { competence: action.competence };
   // V4-195 : une cible déjà préfixée (`entity:<id>`, hors combat) part telle quelle ; sinon, c'est une ligne du combat.
   if (action.kind === "skill") return { skill: action.skill, ...(cibleId ? { cible: cibleId.includes(":") ? cibleId : `participant:${cibleId}` } : {}) };
   return {};
@@ -393,12 +398,13 @@ export function cherchePeutViser(action: ActionFiche | undefined): boolean {
   return action?.kind === "skill" && (action.skill === "perception" || action.skill === "survival");
 }
 
-export type TestRelancable = { kind: "ability"; ability: Ability } | { kind: "skill"; skill: Skill } | { kind: "save"; ability: Ability };
+export type TestRelancable = { kind: "ability"; ability: Ability } | { kind: "skill"; skill: Skill } | { kind: "save"; ability: Ability } | { kind: "competence"; competence: string };
 
 /** Le champ `check` de `heroic-reroll` ; `null` pour une initiative (qui ne se relance pas). */
 export function testARelancer(action: ActionFiche | undefined): TestRelancable | null {
   if (!action || action.kind === "initiative") return null;
   if (action.kind === "skill") return { kind: "skill", skill: action.skill };
+  if (action.kind === "competence") return { kind: "competence", competence: action.competence };
   return { kind: action.kind, ability: action.ability };
 }
 

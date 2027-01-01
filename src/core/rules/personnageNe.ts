@@ -32,9 +32,11 @@ export interface PersonnageNe {
   especeKey: string | null;
   givenName: string;
   familyName: string;
-  gender: GenreTire;
+  gender: GenreTire | "unspecified";
   age: number;
   home: Foyer;
+  /** V5-26 : les foyers d'une enfance choisie, dans leur ordre ; absents : `home` et `origine` seuls. */
+  homes?: { home: Foyer; origin: string }[];
   ne: Ne;
   description: string;
 }
@@ -53,6 +55,9 @@ const PASSES: Readonly<Record<Foyer, string>> = {
   institution: "{p} a grandi entre les murs d'une institution",
   none: "{p} a grandi sans personne",
 };
+
+/** Qui a élevé cette personne, et dans quel milieu. */
+export const direLePasse = (home: Foyer, prenom: string, origine: string): string => `${PASSES[home].replace("{p}", prenom)} (${origine}).`;
 
 const pick = <T>(rng: SeededRng, l: readonly T[]): T => l[rng.nextInt(l.length)]!;
 function melange<T>(rng: SeededRng, l: readonly T[]): T[] {
@@ -153,7 +158,7 @@ export function tirerNaissance(regles: JeuDeNaissance, especes: readonly EspeceA
   const appris = jeunesse ? jeu.competences.find((c) => c.key === jeunesse)?.name : undefined;
   const portes = fini.ne.gifts.flatMap((g) => jeu.dons.find((d) => d.key === g.key && !donsDeLEspece.includes(d.key))?.name ?? []);
   const description = [
-    `${PASSES[home].replace("{p}", prenom)} (${origine.name}).`,
+    direLePasse(home, prenom, origine.name),
     ...(appris ? [`Ses années de jeunesse sont allées à ceci : ${appris}.`] : []),
     ...(portes.length > 0 ? [`De naissance : ${portes.join(", ")}.`] : []),
   ].join(" ");
@@ -186,7 +191,7 @@ export function blocDeNaissance(p: PersonnageNe): CharacterBlockData {
     given_name: p.givenName,
     family_name: p.familyName,
     gifts: p.ne.gifts,
-    upbringing: { homes: [{ home: p.home, origin: p.origine }], literate: p.ne.literate },
+    upbringing: { homes: p.homes ?? [{ home: p.home, origin: p.origine }], literate: p.ne.literate },
   };
 }
 

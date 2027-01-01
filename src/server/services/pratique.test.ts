@@ -57,7 +57,7 @@ beforeEach(() => {
 describe("un jet du solo apprend", () => {
   it("une attaque crédite la compétence de l'arme et un quart à son fond, dans la journée de la scène", async () => {
     await apprendreDuTour(supabase, sansClasses(), attaque(20, 12));
-    expect(etat.practice).toEqual({ hours: { "t-hache": 1, "t-vif": 0.25 }, day: { key: "scene:3", hours: 1 } });
+    expect(etat.practice).toEqual({ hours: { "t-hache": 1, "t-vif": 0.25 }, day: { key: "scene:3", hours: 1 }, last: [{ key: "t-hache", hours: 1, from: "stake", day: "scene:3" }] });
   });
   it("à deux points de la CA, le coup apprend double ; la neuvième heure du jour n'apprend plus rien", async () => {
     await apprendreDuTour(supabase, sansClasses(), attaque(13, 12));
