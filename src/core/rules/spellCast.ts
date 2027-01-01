@@ -166,6 +166,7 @@ export function spellSummary(effects: EffectsBlockData | undefined): SpellSummar
       if (!estUneDetection(first.what)) return { ...empty, ...common, genre: "probe" };
       return { ...empty, ...common, genre: "detect", reveal: { what: first.what, ...(first.creature_types ? { creature_types: first.creature_types } : {}), range_m: first.range_m } };
     case "forget":
+    case "age":
       return { ...empty, ...common, genre: "probe" };
     case "raise_dead":
       return { ...empty, ...common, genre: "raise", raise: first };

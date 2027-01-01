@@ -1,3 +1,4 @@
+import { villeApresLaCatastrophe } from "./catastrophe";
 import { villeGouvernee } from "../fonctions/gouvernement";
 import { doctrineEnBref } from "@/src/i18n/doctrineFr";
 import { phraseDeLaDepense, phraseDeLImpot, phraseDesArmesIci } from "../../i18n/financesFr";
@@ -221,6 +222,12 @@ export function poserLaVie(
   const { cityId, ...reste } = entrees;
   // V4-298 : ses lois y sont en vigueur ; tout ce qui lit la ville les lit.
   if (cityId) reste.settlement = villeGouvernee(reste.settlement, scene.gouvernements?.[cityId]);
+  // V5-41 : la ville frappée a perdu des gens, et ceux qu'on y connaissait n'ouvrent plus leur porte.
+  const frappee = reste.settlement.siteId ? scene.catastrophes?.[reste.settlement.siteId] : undefined;
+  if (frappee) {
+    reste.settlement = villeApresLaCatastrophe(reste.settlement, frappee);
+    reste.workers = reste.workers.filter((w) => !frappee.tombes.includes(w.entityId));
+  }
   const life = avecLesVies({ locationId: scene.locationId, ...reste, ...(cityId ? { cityId } : {}), agenda: agendaUtile(entrees.agenda ?? [], scene.time), regime: entrees.regime ?? null, computed: [], news: [] }, scene);
   return appliquer({ ...sansVie, life }, life, { nouvelles: false });
 }

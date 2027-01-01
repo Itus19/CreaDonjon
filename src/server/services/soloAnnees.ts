@@ -38,6 +38,7 @@ import { listBlocksByTypeForEntities, type BlockRow } from "@/src/server/repos/b
 import { listPcEntityIdsForWorld } from "@/src/server/repos/campaigns";
 import { listEntitiesByKinds } from "@/src/server/repos/entities";
 import { listRuntimeStatesForCampaign } from "@/src/server/repos/runtimeState";
+import { horsDuTemps } from "@/src/core/rules/horsDuTemps";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import { ecrireSurLaPage } from "@/src/server/services/pageDuDefunt";
 import { poserLesTraitsDeFamille } from "@/src/server/services/traitsDeFamille";
@@ -101,7 +102,10 @@ export async function laisserPasserLesAnnees(
   const ficheDe = new Map(fiches.map((b) => [b.entity_id, b]));
   const dejaMorts = new Set(etats.filter((e) => zRuntimeState.safeParse(e.state).data?.death_saves.fail === 3).map((e) => e.entity_id));
   // V4-110 : une personne pétrifiée ne vieillit pas (ni mort de l'âge, ni enfant pendant l'absence).
-  const petrifies = new Set(etats.filter((e) => zRuntimeState.safeParse(e.state).data?.conditions?.includes("petrified") === true).map((e) => e.entity_id));
+  const petrifies = new Set(etats.filter((e) => {
+    const conditions = zRuntimeState.safeParse(e.state).data?.conditions ?? [];
+    return conditions.includes("petrified") || horsDuTemps(conditions);
+  }).map((e) => e.entity_id));
   // V4-41 : la longévité vient de la fiche de l'espèce, pas d'une table.
   const cleDe = (id: string): string | null => {
     const espece = (ficheDe.get(id)?.data as { species?: { kind?: string; key?: string } | null } | null | undefined)?.species;
@@ -181,10 +185,10 @@ export async function laisserPasserLesAnnees(
 }
 
 /** La date de mort sur la fiche (bloc `character`) : c'est elle que lisent l'âge, l'arbre et les intrigues. */
-async function dater(supabase: TypedClient, p: { fiche: BlockRow; date: NonNullable<ReturnType<typeof sceneCalendarDate>>; userId: string }): Promise<void> {
+export async function dater(supabase: TypedClient, p: { fiche: BlockRow; date: NonNullable<ReturnType<typeof sceneCalendarDate>>; userId: string }): Promise<void> {
   const data = { ...((p.fiche.data ?? {}) as Record<string, unknown>), death: p.date };
   const r = await updateBlockContent(supabase, { id: p.fiche.id, expectedVersion: p.fiche.version, display: p.fiche.display, data, visibilityLevel: p.fiche.visibility_level, visibilityScopeId: p.fiche.visibility_scope_id, changedBy: p.userId });
-  if (!r.ok) console.error("Années d'absence : date de mort non écrite sur la fiche", p.fiche.entity_id, r.reason);
+  if (!r.ok) console.error("Date de mort non écrite sur la fiche", p.fiche.entity_id, r.reason);
 }
 
 /**

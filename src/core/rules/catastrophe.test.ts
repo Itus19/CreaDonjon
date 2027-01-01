@@ -25,12 +25,12 @@ describe("un sort démesuré sur une ville (V5-41)", () => {
   });
   it("la ville perd ses morts tant que sa page ne les compte pas ; deux sorts se composent", () => {
     const page = { population: 20_000 } as SettlementBlockData;
-    const une = noterLaCatastrophe(undefined, { jour: 3, type: "fire", population: 20_000, desastre: desastreDuSort(boule)! });
+    const une = noterLaCatastrophe(undefined, { jour: 3, type: "fire", population: 20_000, desastre: desastreDuSort(boule)!, tombes: ["pnj-1"] });
     const vue = villeApresLaCatastrophe(page, une);
     expect(vue.population).toBe(6000);
     expect(villeApresLaCatastrophe(vue, une)).toBe(vue);
-    const deux = noterLaCatastrophe(une, { jour: 4, type: "fire", population: 6000, desastre: desastreDuSort({ ...boule, population: 6000 })! });
-    expect(deux).toMatchObject({ avant: 20_000, nombre: 18_200 });
+    const deux = noterLaCatastrophe(une, { jour: 4, type: "fire", population: 6000, desastre: desastreDuSort({ ...boule, population: 6000 })!, tombes: ["pnj-2"] });
+    expect(deux).toMatchObject({ avant: 20_000, nombre: 18_200, tombes: ["pnj-1", "pnj-2"] });
     expect(villeApresLaCatastrophe(page, deux).population).toBe(1800);
     // L'histoire a récrit la page : ses morts y sont déjà.
     expect(villeApresLaCatastrophe({ population: 6400 } as SettlementBlockData, une).population).toBe(6400);

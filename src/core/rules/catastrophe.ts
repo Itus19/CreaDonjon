@@ -3,7 +3,8 @@ import { titreDeLaCatastrophe } from "@/src/i18n/poigneesFr";
 import { SeededRng } from "../dice/rng";
 import { deriveSeed } from "../worldgen/seed";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
-import type { SPELL_DAMAGE_TYPES } from "../schemas/rule-blocks/spellBlocks";
+import type { EffectsBlockData, SPELL_DAMAGE_TYPES } from "../schemas/rule-blocks/spellBlocks";
+import type { EffectNode } from "./triggers";
 import { idDeFait } from "../worldgen/history/sim/idDeFait";
 import type { FaitQuiPese } from "../worldgen/history/sim/faits";
 import type { QuandDuFait } from "./faitsDuTour";
@@ -49,6 +50,19 @@ export function desastreDuSort(p: { rayon: number; tranches: number; type: strin
   return { touchee, morts, nombre: Math.round(p.population * morts), reserves: touchee * (p.type === "fire" ? 0.8 : 0.3), lieux: touchee * (ABAT_LES_MURS.has(p.type) ? 0.8 : 0.2) };
 }
 
+/** Les dégâts qu'un sort verse sur toute sa zone : leur type, et combien de fois 2d6. `null` : il ne blesse pas. */
+export function degatsDeLaZone(effects: Pick<EffectsBlockData, "effects">): { type: string; tranches: number } | null {
+  const lire = (nodes: readonly EffectNode[]): { type: string; tranches: number } | null => {
+    for (const n of nodes) {
+      if (n.action === "deal_damage" && n.amount.op === "dice" && typeof n.amount.count === "number") return { type: n.damage_type ?? "force", tranches: n.amount.count / 2 };
+      const r = n.action === "saving_throw" ? lire(n.on_fail ?? []) : null;
+      if (r) return r;
+    }
+    return null;
+  };
+  return lire(effects.effects as readonly EffectNode[]);
+}
+
 /** Le sort tombe-t-il sur cette personne, sur ce lieu ? Le même tirage à chaque relecture. */
 export const estFrappe = (graine: string, id: string, chance: number): boolean => new SeededRng(deriveSeed(0, "catastrophe", graine, id)).nextInt(1000) < chance * 1000;
 
@@ -66,6 +80,8 @@ export function faitsDUneCatastrophe(p: { quand: QuandDuFait; siteId: string; vi
   ];
 }
 
+/** Au-delà, les plus anciennes tombes s'oublient. */
+const TOMBES_GARDEES = 200;
 /** Ce que la scène en garde, par ville : des faits résolus, que l'annulation du tour défait. */
 export const zCatastropheVecue = z.object({
   jour: z.number().int(),
@@ -75,15 +91,17 @@ export const zCatastropheVecue = z.object({
   nombre: z.number().int().min(0),
   /** La population de la page quand le sort est tombé : tant que la page dit ce nombre, les morts n'y sont pas comptés. */
   avant: z.number().int().min(0),
+  /** Les gens de la ville qu'on connaissait et qui n'en sont plus. */
+  tombes: z.array(z.string().min(1).max(64)).max(TOMBES_GARDEES),
 });
 export type CatastropheVecue = z.infer<typeof zCatastropheVecue>;
 
 const restants = (c: CatastropheVecue): number => Math.round(c.avant * (1 - c.morts));
 
 /** La ville frappée une fois de plus : `population`, celle qu'on y voit aujourd'hui, les morts d'avant déjà comptés. */
-export function noterLaCatastrophe(deja: CatastropheVecue | undefined, p: { jour: number; type: string; population: number; desastre: Desastre }): CatastropheVecue {
+export function noterLaCatastrophe(deja: CatastropheVecue | undefined, p: { jour: number; type: string; population: number; desastre: Desastre; tombes: readonly string[] }): CatastropheVecue {
   const suite = deja && restants(deja) === p.population ? deja : null;
-  return { jour: p.jour, type: p.type, morts: 1 - (1 - (suite?.morts ?? 0)) * (1 - p.desastre.morts), nombre: (suite?.nombre ?? 0) + p.desastre.nombre, avant: suite?.avant ?? p.population };
+  return { jour: p.jour, type: p.type, morts: 1 - (1 - (suite?.morts ?? 0)) * (1 - p.desastre.morts), nombre: (suite?.nombre ?? 0) + p.desastre.nombre, avant: suite?.avant ?? p.population, tombes: [...new Set([...(deja?.tombes ?? []), ...p.tombes])].slice(-TOMBES_GARDEES) };
 }
 
 /**
