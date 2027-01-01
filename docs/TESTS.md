@@ -6,11 +6,12 @@ Seule exception : quand c'est la **création de compte elle-même** qu'on teste 
 
 ---
 
-## 1. Les trois niveaux de test
+## 1. Les quatre niveaux de test
 
 | Niveau | Quoi | Commande | Base ? |
 |---|---|---|---|
 | **Noyau** | Les fonctions pures de `src/core` : règles, formules, visibilité, permissions. Tests écrits *avant* le code. | `npm run test:core` (quelques secondes) | non |
+| **Lent** | Les fourchettes de réglage de l'histoire du monde, sur trois histoires d'une carte suivie par Git (`*.lent.test.ts`, V4-264). | `npm run test:lent` (40 secondes) | non |
 | **Intégration** | Services, repos, RLS contre une vraie base (`*.integration.test.ts`). | `npm run test` | oui, sinon **sautés** |
 | **À la main** | L'app dans un navigateur, avec les comptes du Banc d'essai (§3). | `npm run dev` | oui |
 

@@ -56,6 +56,7 @@ npm run typecheck
 npm run lint
 npm run test
 npm run test:core          # noyau pur, rapide
+npm run test:lent          # les réglages de l'histoire du monde, 40 s, avant de fusionner une couche
 npm run test:unit          # tout sauf l'intégration contre la base, sortie courte
 npm run ticket -- V3.2-147 # affiche un seul ticket du backlog
 npm run test:coverage

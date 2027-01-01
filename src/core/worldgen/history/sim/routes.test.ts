@@ -16,9 +16,11 @@ const graine = (seed: number): AbstractWorld => ({ ...MONDE_ESSAI, seed });
 const vingt = Array.from({ length: 20 }, (_, k) => runSimulation(graine(k + 1), { years: 800 }));
 
 describe("les mesures communes (V4-214, spec §13.1)", () => {
-  it("les trois repères de la spécification tombent dans leur cran", () => {
+  it("les repères de la spécification tombent dans leur cran", () => {
     expect(cranDuTrafic(volumeDuLien(200, 300, 30, 1))).toBe("peu_frequente");
-    expect(cranDuTrafic(volumeDuLien(3_000, 500, 40, 1))).toBe("ordinaire");
+    // V4-264 : 820, sous le cran « ordinaire » depuis qu'il commence à 1 000.
+    expect(cranDuTrafic(volumeDuLien(3_000, 500, 40, 1))).toBe("peu_frequente");
+    expect(cranDuTrafic(volumeDuLien(3_000, 2_000, 40, 1))).toBe("ordinaire");
     expect(cranDuTrafic(volumeDuLien(20_000, 15_000, 120, 1))).toBe("grand_axe");
     expect(cranDuTrafic(0)).toBe("desert");
     expect(cranDuTrafic(2_200)).toBe("frequente");
