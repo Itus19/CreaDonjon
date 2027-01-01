@@ -77,6 +77,8 @@ describe("ce que dit la personne qui joue (V4-345)", () => {
     expect(paroleDuSavoir("Qui peut m'apprendre un métier ici ?")).toBe("demande");
     expect(paroleDuSavoir("Je voudrais apprendre la médecine")).toBe("apprendre");
     expect(paroleDuSavoir("Je confie le livre aux maîtres de la guilde")).toBe("remettre");
+    for (const t of ["Je paie un scribe", "Je fais lire mon livre ancien par un scribe", "Je demande à un scribe de me lire mon livre"]) expect(paroleDuSavoir(t), t).toBe("scribe");
+    expect(paroleDuSavoir("Je vends mon livre à un scribe")).toBe("vendre");
     expect(paroleDuSavoir("J’abandonne mon apprentissage")).toBe("arreter");
     expect(savoirsNommes("l'art des routes")).toEqual(["road_building"]);
     expect(SAVOIRS).toHaveLength(16);

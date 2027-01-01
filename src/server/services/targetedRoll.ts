@@ -1031,6 +1031,7 @@ export type TargetedRollErrorReason =
   | "no_formula"
   | "no_slot_available"
   /** V5-42 : la magie du monde se paie en points ; pas assez, ou trop loin au-dessus de ce qu'il maîtrise. */
+  | "no_channeling"
   | "no_magic_points"
   | "beyond_mastery"
   /** V4-129 : « Sans emplacement » demandé, aucun lancer gratuit ne reste. */

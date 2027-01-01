@@ -138,7 +138,7 @@ const PAROLES: readonly (readonly [ParoleDuSavoir, RegExp])[] = [
   ["vendre", new RegExp(`\\b(?:vend\\w*|ced\\w*) (?:le |ce |mon |un )${LIVRE}\\b`)],
   ["remettre", new RegExp(`\\b(?:remet\\w*|confi\\w*|laiss\\w*) (?:le |ce |mon |un )${LIVRE}\\b.{0,60}\\b(?:gens|ville|maitres|ecole|temple|guilde)\\b`)],
   ["porter", /\b(?:(?:enseigne|transmets|apprends) (?:aux (?:gens|maitres)|a la ville)|partage\w* (?:mon|ce) savoir)\b/],
-  ["scribe", new RegExp(`\\b(?:(?:traduire|dechiffrer) (?:le |ce |mon )?${LIVRE}|(?:pai|paye|engag)\\w* (?:un |une |le |la )?scribe)\\b`)],
+  ["scribe", new RegExp(`\\b(?:(?:traduire|dechiffrer) (?:le |ce |mon )?${LIVRE}|(?:pai|paye|engag)\\w* (?:un |une |le |la )?scribe|lire (?:le |ce |mon )?${LIVRE}\\b.{0,40}\\b(?:a|au|par|chez) (?:un |une |le |la )?scribe|scribe de (?:me )?(?:lire|traduire|dechiffrer) (?:le |ce |mon )?${LIVRE})\\b`)],
   ["lire", new RegExp(`\\b(?:lis|lire|ouvre|parcours|etudie|feuillette)\\b (?:le |ce |mon |un )${LIVRE}\\b`)],
   ["arreter", /\b(?:abandonn\w*|arret\w*|laiss\w*|quitt\w*) (?:mon |mes |cet? |ces )(?:apprentissage|lecons?|etudes?)\b/],
   ["apprendre", /\b(?:me mets? en apprentissage|entre en apprentissage|prends? des lecons|suis (?:les|des) lecons|apprends? (?:le|la|les|l')|(?:veux|voudrais|souhaite) apprendre (?:le |la |les |l'))/],

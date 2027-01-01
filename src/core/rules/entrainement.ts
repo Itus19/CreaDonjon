@@ -37,11 +37,15 @@ export interface ParoleDEntrainement {
   /** `null` : la phrase ne le dit pas. */
   jours: number | null;
   comment: CommentSEntrainer;
+  /** On demande à quelqu'un d'enseigner : si la phrase ne nomme rien de connu, elle parle d'autre chose. */
+  demande?: true;
 }
 
 const NET = / (?:m entraine|m entrainer|m exerce|m exercer|poursuis mon entrainement|reprends mon entrainement) /;
 /** Ces verbes ne parlent d'un entraînement que si la phrase compte des journées. */
 const AVEC_DES_JOURS = / (?:etudie|etudier|pratique|travaille|travailler|apprends|apprendre|perfectionne|prends des lecons|suis des lecons|suis les lecons) /;
+/** « Je demande à un maître de m'enseigner la forge » : se dit sans compter les journées. */
+const DEMANDE = / (?:m enseigner|m enseigne|m apprendre|m apprenne) /;
 
 function joursEcrits(t: string): number | null {
   const unite = (mot: string) => (mot.startsWith("mois") ? 30 : 7);
@@ -60,9 +64,10 @@ function joursEcrits(t: string): number | null {
 export function paroleDEntrainement(texte: string): ParoleDEntrainement | null {
   const t = motsDe(texte);
   const jours = joursEcrits(t);
-  if (!NET.test(t) && (jours === null || !AVEC_DES_JOURS.test(t))) return null;
-  const comment = / (?:livres?|traites?|manuels?|bibliotheque|grimoires?|ouvrages?) /.test(t) ? "livre" : / (?:maitre|maitresse|professeure?|lecons|instructeur|instructrice) /.test(t) ? "maitre" : "seul";
-  return { jours, comment };
+  const demande = DEMANDE.test(t);
+  if (!demande && !NET.test(t) && (jours === null || !AVEC_DES_JOURS.test(t))) return null;
+  const comment = / (?:livres?|traites?|manuels?|bibliotheque|grimoires?|ouvrages?) /.test(t) ? "livre" : / (?:maitre|maitresse|professeure?|lecons|instructeur|instructrice) /.test(t) || demande ? "maitre" : "seul";
+  return { jours, comment, ...(demande ? { demande } : {}) };
 }
 
 /** Le sort que nomme la phrase, son nom entier et le plus long d'abord. */

@@ -44,14 +44,24 @@ export function livreDuLieu(lieu: LieuDAventure, world: AbstractWorld, resume: H
   return language ? { from: lieu.id, language } : null;
 }
 
-/** Un sort perdu que garde cette ruine ; `null` : elle n'en a pas, ou une ville le sait encore. */
+/** La chance, en centièmes, qu'un autre lieu qui a pu garder un livre tienne un sort perdu trouvé avant lui (choix maison). */
+const GARDE_UN_SORT_PERDU = 25;
+
+/**
+ * Un sort perdu que garde ce lieu ; `null` : il n'en a pas, ou une ville le
+ * sait encore. La ruine d'une ville savante d'abord. Les autres lieux ensuite :
+ * presque tous les sorts se perdent parce qu'on les oublie, pas parce qu'une
+ * ville tombe (sur Anteau à 1 500 ans, 141 perdus, un seul gardé par une ruine).
+ */
 function sortPerduDuLieu(lieu: LieuDAventure, world: AbstractWorld, resume: HistorySummary): string | null {
   const s = resume.present?.spells;
-  const gardes = lieu.ruinSiteId === null ? undefined : s?.ruins.find(([id]) => id === lieu.ruinSiteId)?.[1];
-  if (!s || !gardes) return null;
+  if (!s) return null;
   const tenus = new Set(s.towns.flatMap(([, siens]) => siens));
-  const perdus = gardes.filter((n) => !tenus.has(n) && s.found[n]);
-  return perdus.length === 0 ? null : s.found[perdus[deriveSeed(world.seed, "history:livre:sort", lieu.id) % perdus.length]!]![0];
+  const graine = deriveSeed(world.seed, "history:livre:sort", lieu.id);
+  const un = (perdus: readonly number[]) => (perdus.length === 0 ? null : s.found[perdus[graine % perdus.length]!]![0]);
+  const siens = un((s.ruins.find(([id]) => lieu.ruinSiteId !== null && id === lieu.ruinSiteId)?.[1] ?? []).filter((n) => !tenus.has(n) && s.found[n]));
+  if (siens !== null || !GARDE_UN_LIVRE[lieu.genre] || deriveSeed(world.seed, "history:livre:oublie", lieu.id) % 100 >= GARDE_UN_SORT_PERDU) return siens;
+  return un(s.found.flatMap(([, , , annee], n) => (!tenus.has(n) && annee <= lieu.year ? [n] : [])));
 }
 
 /** Ce que porte le livre de ce lieu : le même à chaque lecture. */

@@ -9,6 +9,7 @@ import { placeTypeOf, settlementOf, type PlaceFacts } from "@/src/core/worldgen/
 import { settlementForGame } from "@/src/core/worldgen/gameSeed";
 import type { OccupantPlaceType, WikiWorker } from "@/src/core/worldgen/occupants";
 import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
+import type { SceneState } from "@/src/core/rules/scene";
 import type { SceneLife } from "@/src/core/rules/sceneLife";
 import { lireLaVille } from "@/src/server/services/villeConnue";
 import { placeChain } from "@/src/server/services/sceneGeneration";
@@ -105,4 +106,23 @@ export async function lireLaVieDuLieu(
   const bati = plan && chain.map((id) => plan.batiments.get(id)).find((b) => b !== undefined);
   const quartiers = plan ? { ici: bati ? plan.plan.wards[bati.ward]!.kind : null, ville: [...new Set(plan.plan.wards.map((w) => w.kind))] } : undefined;
   return { placeType, settlement, workers, agenda, regime, cityId, ...(annee ? { annee } : {}), ...(quartiers ? { quartiers } : {}) };
+}
+
+/** La ville dont on foule les rues, lue sur sa page ; `null` en route ou ailleurs. Coût (docs/QUOTAS.md) : un bloc, et rien quand la scène la porte déjà. */
+export async function villeOuLOnEst(supabase: TypedClient, scene: SceneState): Promise<SettlementBlockData | null> {
+  if (scene.voyage) return null;
+  if (scene.life && scene.life.locationId === scene.locationId) return scene.life.settlement;
+  return zSettlementBlockData.safeParse((await listBlocksByTypesForEntities(supabase, [scene.locationId], ["settlement"]))[0]?.data).data ?? null;
+}
+
+/**
+ * La scène, avec la ville quand on est dans ses rues. Une partie commence là,
+ * et la scène n'y porte pas la ville : sa vie calculée demande un type de lieu
+ * (taverne, temple…). Pour LIRE ce que la ville offre, jamais pour
+ * l'enregistrer : personne n'y est calculé.
+ */
+export async function dansSaVille(supabase: TypedClient, scene: SceneState): Promise<SceneState> {
+  if (scene.life && scene.life.locationId === scene.locationId) return scene;
+  const settlement = await villeOuLOnEst(supabase, scene);
+  return settlement ? { ...scene, life: { locationId: scene.locationId, cityId: scene.locationId, placeType: "market", settlement, workers: [], agenda: [], regime: null, computed: [], news: [] } } : scene;
 }

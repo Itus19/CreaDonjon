@@ -11,6 +11,7 @@ export const TARGETED_ROLL_MESSAGES: Record<TargetedRollErrorReason, { status: n
   no_save_data: { status: 400, error: "Ce sort ne déclare pas de sauvegarde." },
   no_formula: { status: 400, error: "Cette action n'a pas de formule de dés." },
   no_slot_available: { status: 409, error: "Plus d'emplacement de ce niveau." },
+  no_channeling: { status: 409, error: "Ce sort est connu, mais le personnage n'a jamais canalisé : il lui faut d'abord s'entraîner à la compétence qui canalise." },
   no_magic_points: { status: 409, error: "Plus assez de points de magie pour ce sort : le repos les rend." },
   beyond_mastery: { status: 409, error: "Ce sort dépasse de trop loin ce que le personnage maîtrise : même en forçant, il ne part pas." },
   no_free_cast: { status: 409, error: "Plus de lancer sans emplacement pour ce sort : un repos le rend." },

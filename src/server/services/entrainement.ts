@@ -15,6 +15,7 @@ import { etudierUnSort, heuresDesRecettes, heuresPourApprendre, lireLeSort, rece
 import { SORT_INSCRIT } from "@/src/core/rules/objetQuiLance";
 import { RECETTES_FR } from "@/src/i18n/recettesFr";
 import { sortsEnseignes } from "@/src/core/worldgen/sortsDeLaVille";
+import { dansSaVille } from "@/src/server/services/sceneLife";
 import { sortsDesObjets } from "@/src/server/services/objetsQuiLancent";
 import { savoirLeSort } from "@/src/server/services/recettes";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
@@ -217,12 +218,16 @@ async function tourDEtudeDUnSort(supabase: TypedClient, p: Params & { faim: bool
  * règles ont des classes. `minutesEcrites` : une séance plus courte qu'une
  * journée. Appelé AVANT que l'horloge avance.
  */
-export async function tourDEntrainement(supabase: TypedClient, p: Params & { minutesEcrites: number | null; faim: boolean }): Promise<TourDeFabrication | null> {
-  const { ctx, scene } = p;
-  const parole = ctx.competences ? paroleDEntrainement(p.texte) : null;
+export async function tourDEntrainement(supabase: TypedClient, tour: Params & { minutesEcrites: number | null; faim: boolean }): Promise<TourDeFabrication | null> {
+  const { ctx } = tour;
+  const parole = ctx.competences ? paroleDEntrainement(tour.texte) : null;
   if (!parole || !ctx.competences) return null;
-  if (scene.activeCombatId) return rien(ENTRAINEMENT_FR.combat);
-  if (scene.voyage) return rien(ENTRAINEMENT_FR.route);
+  // Une demande peut parler d'autre chose : en combat ou en route, elle suit son cours.
+  if (tour.scene.activeCombatId) return parole.demande ? null : rien(ENTRAINEMENT_FR.combat);
+  if (tour.scene.voyage) return parole.demande ? null : rien(ENTRAINEMENT_FR.route);
+  // Dans la rue, la scène ne porte pas la ville : maîtres, écoles et langues du pays y sont pourtant à portée.
+  const scene = await dansSaVille(supabase, tour.scene);
+  const p = { ...tour, scene };
   const { catalogue } = ctx.competences;
   // V5-32 : un sort nommé s'étudie, avant toute compétence dont son nom porterait le mot.
   const sort = await tourDEtudeDUnSort(supabase, p, parole);
@@ -231,7 +236,7 @@ export async function tourDEntrainement(supabase: TypedClient, p: Params & { min
   // V5-48 : la langue nommée passe devant une compétence du même nom ; elle s'apprend là où on l'entend.
   const langue = page ? langueNommee(parlersDIci(page), p.texte) : null;
   const key = langue ? cleDeLangue(langue.key) : competenceDite(p.texte, catalogue, armesDuSac(ctx));
-  if (!key) return rien(ENTRAINEMENT_FR.quoi);
+  if (!key) return parole.demande ? null : rien(ENTRAINEMENT_FR.quoi);
   const quoi = langue ? langue.name : catalogue.find((c) => c.key === key)!.name;
   if (dejaPris(scene, ctx.entityId)) return rien(ENTRAINEMENT_FR.pris);
 
