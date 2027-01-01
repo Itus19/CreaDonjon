@@ -729,6 +729,7 @@ const MODIFIER_TARGET_DETAIL_FR: Record<string, string> = {
   "prof.armor.shield": "Maîtrise — boucliers",
   "ac.unarmored": "CA sans armure (bouclier permis)",
   "ac.unarmored_no_shield": "CA sans armure ni bouclier",
+  "ac.unarmored_defense": "Niveau de défense sans armure",
   "light.bright": "Lumière vive émise (m)",
   "light.dim": "Lumière faible au-delà (m)",
   "untargetable.divination": "Hors d'atteinte de la divination",

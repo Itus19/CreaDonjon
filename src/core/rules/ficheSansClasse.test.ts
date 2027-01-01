@@ -3,6 +3,10 @@ import { parseFormula } from "../formula";
 import { modDeLutte } from "./moine";
 import { attaquesParActionAvec } from "./pacteDeLaLame";
 import { botteParLaPratique, lecteurDeCompetences, nombresDUnSort, nombresDuCoup, plancherDuD20DuTest, proprieteDeCompetence, techniquesAtteintes, type CatalogueDeCompetences } from "./competences";
+import type { DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
+import { composer, zComposition } from "./composer";
+import { resolveDeclaredModifiers } from "./modificateursDeclares";
+import { MAGIE_D_ESSAI } from "./magieEssai";
 import { niveauDeMetier, testAvecOutilDe } from "./outils";
 import { heuresPour } from "./pratique";
 import { characterSheet, rollBonus, type CharacterBuild, type EquippedItem, type Modifier, type ResolvedFeature, type ResolvedRuleset } from "./sheet";
@@ -33,6 +37,21 @@ const hache: EquippedItem = { key: "h", label: "Hache", equipped: true, requires
 const fiche = (niveaux: Record<string, number>, equipement: EquippedItem[] = [], ruleset = SANS, featureKeys: string[] = []) => characterSheet(build(niveaux, featureKeys), ruleset, equipement, []);
 
 describe("la fiche sans classe (specs/regles-sans-classes.md §2 et §6)", () => {
+  it("V5-31 : l'armure magique donne une base de 13 et compte la maîtrise de Protéger, jamais sous une armure", () => {
+    const jeu = { ...SANS, competences: [...JEU, ...MAGIE_D_ESSAI] };
+    const sort = composer(MAGIE_D_ESSAI, zComposition.parse({ intention: "i-protect", elements: ["e-tout"], pouvoir: "armor", duree: "hour" }), "Essai");
+    if (!sort.ok) throw new Error("refusé");
+    const pose = (m: DurableEffect["modifiers"]) => [{ key: "essai", label: "Armure magique", modifiers: resolveDeclaredModifiers(m, "effect:essai", "Armure magique", 7) }];
+    const sous = (n: Record<string, number>, mods: ReturnType<typeof pose> | [], equipement: EquippedItem[] = []) => characterSheet(build(n), jeu, equipement, mods).ac.value;
+    const armure = pose(sort.sort.effects.durable_effects![0]!.modifiers);
+    expect([3, 7, 12].map((n) => sous({ "i-protect": n }, armure))).toEqual([14, 16, 19]);
+    // La meilleure défense seule compte : Réflexes 8 l'emporte sur Protéger 3.
+    expect(sous({ "i-protect": 3, "t-vif": 8 }, armure)).toBe(17);
+    expect(sous({ "i-protect": 12 }, [])).toBe(10);
+    expect(sous({ "i-protect": 12 }, armure, [harnois])).toBe(18);
+    // Armure du mage (« 13 + Dex ») : Réflexes ne compte qu'une fois.
+    expect(sous({ "t-vif": 12 }, pose([{ target: "ac.unarmored", op: "set", value: parseFormula("13 + {ability.dex}") }]))).toBe(19);
+  });
   it("sans Nage mais avec Ombre 8, on nage à +4", () => {
     const f = fiche({ "t-ombre": 8 });
     expect(f.skills.athletics).toMatchObject({ mod: 4, sources: [{ label: "Ombre (moitié)", value: 4 }] });

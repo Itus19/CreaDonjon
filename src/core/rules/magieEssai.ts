@@ -20,6 +20,7 @@ export const SORTS_DE_REFERENCE: readonly { nom: string; cout: number; compositi
   { nom: "Vague qui repousse", cout: 2, composition: { intention: "i-harm", elements: ["e-tout"], pouvoir: "damage", tranches: 1, metres: 3, zone: { forme: "cone", taille: 5 } } },
   { nom: "Soins", cout: 2, composition: { intention: "i-heal", elements: ["e-eau"], pouvoir: "heal", tranches: 3, cible: "touch" } },
   { nom: "Bouclier", cout: 2, composition: { intention: "i-protect", elements: ["e-tout"], pouvoir: "shield", duree: "minute" } },
+  { nom: "Armure magique", cout: 3, composition: { intention: "i-protect", elements: ["e-tout"], pouvoir: "armor", duree: "hour" } },
   { nom: "Cécité", cout: 4, composition: { intention: "i-hinder", elements: ["e-tout"], pouvoir: "hinder", etat: "blinded", duree: "minute" } },
   { nom: "Paralysie", cout: 8, composition: { intention: "i-hinder", elements: ["e-tout"], pouvoir: "hinder", etat: "paralyzed", duree: "minute" } },
   { nom: "Saut dans la brume", cout: 3, composition: { intention: "i-move", elements: ["e-tout"], pouvoir: "blink", vitesse: "bonus_action" } },

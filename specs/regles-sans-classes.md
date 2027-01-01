@@ -201,6 +201,7 @@ Posé par V5-47 (`src/core/rules/pnjSansClasse.ts`, `src/server/services/viesDes
 - **Points de vie** : `10 + 6 × Vigueur`.
 - **Dégâts d'une arme** : ses dés, plus la moitié de Puissance (ou de Réflexes, pour une arme à distance ou de finesse).
 - **Réglé au banc** (V5-24, `docs/audit/2026-12-31-banc-de-combats.md`) : entre égaux en armes, 45 à 59 % des coups touchent et un duel dure 4 à 6 rounds. Une personne sans armure est touchée bien plus souvent.
+- **Armure magique** (choix de l'auteur, 1er janvier 2027) : tant qu'on ne porte pas d'armure, la base passe de 10 à 13 et le niveau de Protéger compte parmi les défenses ci-dessus (la meilleure seule). Au banc : touché·e 49 % du temps au niveau 3, 60 % au 7, 71 % au 12. Armure du mage, le sort rangé, donne la base de 13 seule ; Réflexes n'y compte qu'une fois, par sa moitié.
 - **Sauvegardes** : `d20 + compétence de fond`.
 - **Port d'armure** : paliers 2, 5, 8 pour porter sans malus l'armure légère, intermédiaire, lourde.
 - **Le niveau auquel on se compare** *(choix maison, V5-50, `niveauDePersonnage`)* : la moyenne de sa meilleure façon de se battre (arme, mains nues, Canalisation) et de sa Vigueur, de 1 à 20. Il dose les rencontres, les points d'une quête, le chapitre d'une intrigue, et sert de niveau et de maîtrise aux règles du SRD qui en lisent un sans venir d'une technique : trait d'espèce, objet, sort gratuit. Il ne débloque rien et ne s'affiche pas.
@@ -240,7 +241,7 @@ Un sort = une **intention** × un **élément** × des **réglages**. Le moteur 
 |---|---|---|---|
 | Blesser | un coup, qui peut porter en plus un état ou une poussée | la force | dégâts, sauvegarde ou attaque |
 | Soigner | rendre des points de vie ; lever un état ; relever qui vient de mourir | la force ; l'état ; 5 | soin, fin d'effet, relever |
-| Protéger | des points de vie temporaires ; résister à un type de dégâts ; +2 à la CA ; verrouiller | la force ; 3 ; 1 ; 3 | PV temporaires, effet qui dure, objet |
+| Protéger | des points de vie temporaires ; résister à un type de dégâts ; +2 à la CA ; une armure magique, sur soi ; verrouiller | la force ; 3 ; 1 ; 1 ; 3 | PV temporaires, effet qui dure, objet |
 | Entraver | un état ; ralentir de moitié | l'état ; 1 | effet qui dure |
 | Déplacer | pousser ou attirer (3 m par point) ; voler ; se téléporter à 10 m, à 150 m, vers un lieu connu, sur un autre plan | — ; 3 ; 2, 5, 9, 10 | déplacement forcé, téléportation, voyage |
 | Percevoir | la magie à 9 m ; le noir ; l'invisible ; *à travers* ; *les pensées* | 1 ; 1 ; 3 | révéler, effet qui dure |
@@ -253,7 +254,7 @@ Un sort = une **intention** × un **élément** × des **réglages**. Le moteur 
 
 **États** : léger, À terre, Assourdi, Empoisonné, Charmé, Effrayé, Empoigné ; lourd, Aveuglé, Entravé, Neutralisé ; extrême, Paralysé, Étourdi, Inconscient, Pétrifié. Un état lourd ou extrême tenu par la concentration se combat à la fin de chaque tour.
 
-**Sorts de référence**, tenus par les tests : Boule de feu 5 (la charge exacte du SRD), Trait de feu 2, Vague qui repousse 2, Soins 2, Bouclier 2, Cécité 4, Paralysie 8, Saut dans la brume 3, Bénédiction sur trois personnes 4, Hâte 4, Invisibilité d'une heure 4, Détection de la magie 1, Dissipation d'un sort de niveau 3 : 5.
+**Sorts de référence**, tenus par les tests : Boule de feu 5 (la charge exacte du SRD), Trait de feu 2, Vague qui repousse 2, Soins 2, Bouclier 2, Armure magique d'une heure 3, Cécité 4, Paralysie 8, Saut dans la brume 3, Bénédiction sur trois personnes 4, Hâte 4, Invisibilité d'une heure 4, Détection de la magie 1, Dissipation d'un sort de niveau 3 : 5.
 
 Un sort composé est une **fiche de sort ordinaire** (`spell_casting` et `effects`) : son niveau, pour qui le contre ou le dissipe, est celui du sort que son coût égale.
 
