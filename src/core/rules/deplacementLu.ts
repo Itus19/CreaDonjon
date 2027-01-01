@@ -242,6 +242,7 @@ const PIECES_PAR_TYPE: Record<OccupantPlaceType, readonly PieceDuPlan[]> = {
   embassy: [CHAMBRE, CUISINE, COUR],
   bathhouse: [CHAMBRE, COUR],
   burial_ground: [],
+  street: [],
   smoking_den: [CHAMBRE, CAVE],
   gambling_house: [CAVE, COUR],
   brothel: [CHAMBRE, CUISINE, COUR],

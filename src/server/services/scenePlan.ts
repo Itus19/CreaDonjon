@@ -174,7 +174,7 @@ export function planDepuisBlocs(
     rooms,
     spaceKey,
     spaces: [MAIN_SPACE_KEY, ...rooms.map((r) => r.id)],
-    exposure: exposureHere({ roomBlocks: parsedRooms, roomName: name, buildingHint: life !== null }),
+    exposure: exposureHere({ roomBlocks: parsedRooms, roomName: name, buildingHint: life !== null && life.placeType !== "street" }),
     seed,
     marks,
   };

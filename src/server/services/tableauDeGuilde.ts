@@ -19,7 +19,7 @@ import { encoreAffichees } from "@/src/core/rules/compagniesRivales";
 import type { CompagniePerdue } from "@/src/core/rules/rivales";
 import { SANS_FAIT, tableauDe, type Affiche, type FaitsDuTableau, type MaisonAuTableau } from "@/src/core/rules/tableauDeQuetes";
 import type { QuestBlockData } from "@/src/core/schemas/blocks/quest";
-import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
+import { zSettlementBlockData, type SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import { nomDeLaMenace } from "@/src/core/threats/contact";
 import type { ThreatState } from "@/src/core/threats/threats";
@@ -45,7 +45,6 @@ import { guildeDuMonde, maisonDeLaVille } from "@/src/server/services/droitsDeGu
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
 import { marchesDe, type MarchesGardes } from "@/src/server/services/marche";
 import { lireLaBourseDuDonneur } from "@/src/server/services/recompenseDue";
-import { villeOuLOnEst } from "@/src/server/services/sceneLife";
 import { readGameSeed } from "@/src/server/services/tableSettings";
 import { getCalendar } from "@/src/server/services/worlds";
 import type { Database } from "@/src/types/database";
@@ -79,7 +78,12 @@ export async function laMaisonIci(supabase: TypedClient, scene: SceneState, worl
   return { maison: enMaison(cityId, page.name, ville, guilde.force), ville, rangs: monde.rangs, butin: monde.butin };
 }
 
-const villeDIci = async (supabase: TypedClient, scene: SceneState): Promise<{ cityId: string | null; ville: SettlementBlockData | null }> => ({ cityId: pageDeLaVille(scene), ville: await villeOuLOnEst(supabase, scene) });
+async function villeDIci(supabase: TypedClient, scene: SceneState): Promise<{ cityId: string | null; ville: SettlementBlockData | null }> {
+  const cityId = pageDeLaVille(scene);
+  if (!cityId) return { cityId, ville: null };
+  if (scene.life && scene.life.locationId === scene.locationId) return { cityId, ville: scene.life.settlement };
+  return { cityId, ville: zSettlementBlockData.safeParse((await listBlocksByTypesForEntities(supabase, [cityId], ["settlement"]))[0]?.data).data ?? null };
+}
 const enMaison = (cityId: string, nom: string, ville: SettlementBlockData, force: number): MaisonAuTableau => ({ cityId, nom, forme: formeDeLaMaison(ville, force), force, population: ville.population, richesse: ville.wealth });
 
 /** Un panneau que personne ne tient : `cache`, celui d'une guilde interdite, qui passe sous le manteau ; `louage`, là où l'on se loue à qui paie. */

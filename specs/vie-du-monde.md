@@ -331,6 +331,8 @@ Même mécanique que l'attitude perçue (ADR 0111) : chaque centre d'intérêt a
 
 **Jamais stocké** : la position d'une personne, la présence d'un lieu, les clients d'un soir, les événements à l'heure qui n'ont touché personne. Tout cela se recalcule.
 
+**Dans la rue** (V5-65, ADR 0231) : la page d'une ville est un lieu de type `street`. La scène y porte la ville, donc ses services et ses événements y répondent ; le moteur n'y tire personne.
+
 Coût par tour : un calcul pur sur les gens attachés au lieu (quelques dizaines), une lecture de l'agenda du lieu (une requête). Coût d'un rattrapage : un calcul pur par semaine écoulée, et l'écriture des seuls événements gardés.
 
 ## 12. La chronique figée et le monde qui vit

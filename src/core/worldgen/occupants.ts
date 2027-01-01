@@ -29,7 +29,7 @@ import { deriveSeed } from "./seed";
  * tirés du personnel, dans l'ordre (décision 4 de la spec).
  */
 
-export const OCCUPANT_PLACE_TYPES = ["inn", "tavern", "temple", "market", "barracks", "workshop", "hermitage", "smoking_den", "gambling_house", "brothel", "fighting_pit", "embassy", "bathhouse", "burial_ground"] as const;
+export const OCCUPANT_PLACE_TYPES = ["inn", "tavern", "temple", "market", "barracks", "workshop", "hermitage", "smoking_den", "gambling_house", "brothel", "fighting_pit", "embassy", "bathhouse", "burial_ground", "street"] as const;
 export type OccupantPlaceType = (typeof OCCUPANT_PLACE_TYPES)[number];
 
 export interface OccupantPlace {
@@ -222,6 +222,15 @@ const TEMPLATES: Record<OccupantPlaceType, PlaceTemplate> = {
   burial_ground: {
     kind: "work",
     head: { trade: "gravekeeper", archetype: "personnel_de_lieu", lives: true },
+    staff: null,
+    regulars: { count: NONE, pool: NO_POOL },
+    lodgers: NONE,
+    passing: { count: NONE, pool: NO_POOL },
+  },
+  // V5-65 — les rues d'une ville, sa page : on y croise qui la scène y met, le moteur n'y tire personne.
+  street: {
+    kind: "street",
+    head: null,
     staff: null,
     regulars: { count: NONE, pool: NO_POOL },
     lodgers: NONE,
