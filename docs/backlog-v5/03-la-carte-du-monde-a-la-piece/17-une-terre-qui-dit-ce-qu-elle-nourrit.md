@@ -30,6 +30,8 @@ Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V
 
 *S'arrêter et demander* si une fourchette du §12.8 ou du §34.5 ne tient plus après deux réglages, ou si la règle de la capitale ne suffit pas à tenir « 4 à 25 fois la médiane ».
 
-**Dépend de.** V5-9, V5-16 **et le oui de l'auteur sur sa carte**, et le banc de partie entière (V4-262).
+*Choix de l'auteur (1er janvier 2027) : B.* Les emplacements seront les nôtres (V5-68, juste après ce ticket). Ce ticket se fait sur les emplacements d'aujourd'hui, sans toucher au choix des emplacements libres (le point 4 n'écrit que `land` et le drapeau) : V5-68 remplace leur source et règle le banc. Ne pas passer de temps à régler ici ce que V5-68 rejouera : tenir les fourchettes, dire les écarts.
+
+**Dépend de.** V5-9, V5-16 (fait, oui de l'auteur donné le 1er janvier 2027), et le banc de partie entière (V4-262).
 
 **Ce qui a été fait** (à remplir à la clôture).

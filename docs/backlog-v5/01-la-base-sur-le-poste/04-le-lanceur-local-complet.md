@@ -2,7 +2,7 @@
 
 Thème : [01-la-base-sur-le-poste](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md) · Ancien numéro : V3.2-250, puis V4-12
 
-**Remplacé le 1er janvier 2027** par V5-66 à V5-72 : l'auteur a choisi la base embarquée dans l'installateur, sans Docker.
+**Remplacé le 1er janvier 2027** par V5-66 et la suite du thème : l'auteur a choisi la base embarquée dans l'installateur, sans Docker.
 
 **Objectif.** Aujourd'hui `lancer-en-local.bat` lance l'app en mode développement contre la base en ligne, dans le navigateur habituel. Une fois le ticket fait, un double-clic démarre tout ce qu'il faut pour jouer sur la machine, dans une fenêtre seule, le navigateur fermé.
 

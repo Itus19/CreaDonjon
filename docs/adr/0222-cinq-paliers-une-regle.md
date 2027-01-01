@@ -1,7 +1,7 @@
 # 0222 — Cinq paliers, une seule règle : la carte se tire à la demande, du monde à la pièce, et seules les retouches sont gardées
 
 **Date :** 2026-12-31
-**Statut :** proposée (V5-10). Étend l'ADR 0132 (un plan par espace, tiré à la demande) à toutes les échelles ; à lire avec l'ADR 0133 (la géométrie dessinée), l'ADR 0210 (le donjon) et l'ADR 0214 (le présent sort de l'histoire). Deux points attendent l'auteur (§ Décision, 9) ; le défaut recommandé est écrit ici et sert tant qu'il n'a pas répondu.
+**Statut :** proposée (V5-10). Étend l'ADR 0132 (un plan par espace, tiré à la demande) à toutes les échelles ; à lire avec l'ADR 0133 (la géométrie dessinée), l'ADR 0210 (le donjon) et l'ADR 0214 (le présent sort de l'histoire). Les deux points du § Décision, 9 ont été tranchés par l'auteur le 1er janvier 2027 : il a pris le défaut recommandé.
 
 ## Contexte
 
@@ -25,7 +25,7 @@ L'ADR 0132 a posé la bonne règle pour une pièce. Il faut dire qu'elle vaut pa
 6. **Seules les retouches sont gardées**, dans **un** type de bloc nouveau, `map_edits`, réservé au MJ (`GM_ONLY_BLOCK_TYPES`), écarté des liens de partage, hors palette : sur la fiche du monde pour le palier Monde, sur la page de la ville pour sa contrée et son plan. Le Lieu et la Pièce gardent `rooms` et `space_plan`, inchangés. Une retouche est une ligne d'une liste ordonnée ; la retirer rend le tirage d'origine. `block_type` n'étant pas contraint en base (`docs/SCHEMA.md`), aucune migration n'est attendue ; V5-14 le vérifie.
 7. **Une retouche s'ancre à un endroit, jamais à un rang.** Un point du quadrillage pour la contrée, un point en mètres depuis le centre pour la ville, l'identifiant d'une ville ou d'une cellule pour le monde. Jamais « le troisième bâtiment du quartier 4 », qui change dès que le générateur change.
 8. **Chaque palier a une version de tirage.** Un changement de générateur qui change les cartes monte cette version. Un bloc de retouches note la version sous laquelle il a été écrit. Une retouche qui ne trouve plus son ancre n'est jamais perdue en silence : elle est listée au MJ comme **orpheline**, à reposer ou à retirer. Les pièces qui ont des retouches écrites sous l'ancien tirage gardent l'ancien tirage.
-9. **Ce que la simulation fait d'une retouche**, à trancher par l'auteur ; défaut recommandé :
+9. **Ce que la simulation fait d'une retouche** (choix de l'auteur, 1er janvier 2027 : « ruine datée, le réimport garde tout ») :
    - **la retouche vaut à partir d'aujourd'hui.** Le passé n'est pas rejoué. Une ville retirée devient une ruine datée du jour de la retouche (un lieu d'aventure du genre « ville morte ») : sa chronique reste, rien ne pointe dans le vide. Une ville ajoutée est fondée aujourd'hui, sauf année donnée par le MJ, auquel cas la chronique gagne une ligne et rien d'autre. Les pas suivants de la simulation lisent le monde retouché.
    - **une carte réimportée garde le monde.** Pour un monde mené par une personne, réimporter remplace la géométrie, garde les pages et rejoue les retouches ; celles qui ne s'ancrent plus sont orphelines. Une partie solo en cours ne se réimporte pas : elle a sa copie du monde (ADR 0126) et une histoire déjà écrite.
 10. **Le serveur n'envoie que le connu** (règle 5), à chaque palier. Pour la contrée : ce qui est à portée de vue d'un trajet fait (une route parcourue, une marche hors des routes dont la scène garde la trace), plus les lieux connus par ailleurs, montrés comme des points. La connaissance se déduit des traces ; aucune « case vue » n'est stockée.

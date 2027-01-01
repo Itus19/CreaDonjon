@@ -156,7 +156,7 @@ Le thème a grandi de 15 à 33 tickets en un jour. Il se lit en six blocs ; les 
 | [V4-341](341-la-depense-et-la-levee-dans-l-histoire.md) | ☑ | Opus | sans | La dépense et la levée dans l'histoire : postes, coupes, mutineries, occupation (lignes directrices : Fable) |
 | [V4-342](342-l-impot-l-appel-et-le-soin-en-jeu.md) | ☑ | Opus | sans | L'impôt, l'appel aux armes et le soin en jeu (lignes directrices : Fable) |
 | [V4-343](343-seize-savoirs-et-qui-les-tient.md) | ☐ | Opus | sans | Seize savoirs : ce qu'ils exigent, qui les tient, qui lit (lignes directrices : Fable) |
-| [V4-344](344-les-savoirs-voyagent-et-se-perdent.md) | ☐ | Opus | sans | Les savoirs voyagent et se perdent : porteurs, ruines, magie courante (lignes directrices : Fable) |
+| [V4-344](344-les-savoirs-voyagent-et-se-perdent.md) | ☑ | Opus | sans | Les savoirs voyagent et se perdent : porteurs, ruines, magie courante (lignes directrices : Fable) |
 | [V4-345](345-le-savoir-en-jeu.md) | ☑ | Opus | sans | Le savoir en jeu : apprendre, lire, fabriquer ici, porter un savoir (lignes directrices : Fable) |
 | [V4-346](346-les-voix-et-les-versions.md) | ☑ | Opus | sans | Les voix d'une ville, le régime de la parole et les versions d'un fait (lignes directrices : Fable) |
 | [V4-347](347-la-parole-au-present.md) | ☑ | Opus | sans | La parole au présent : ce qui arrive au personnage, par quelle voix, et ce qu'il risque à dire (lignes directrices : Fable) |

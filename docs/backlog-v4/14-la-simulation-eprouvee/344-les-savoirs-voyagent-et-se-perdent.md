@@ -1,4 +1,4 @@
-# ☐ V4-344 — Les savoirs voyagent et se perdent : porteurs, ruines, magie courante (lignes directrices : Fable) · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-344 — Les savoirs voyagent et se perdent : porteurs, ruines, magie courante (lignes directrices : Fable) · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -45,4 +45,4 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - *Écarté* : l'héritage qui attend sept jours. Ce que possède un personnage se compte en jeu par saison (V4-294) : une semaine n'y change aucun compte.
 - *Le livre* reste un porteur du jeu seul (V4-345).
 
-*Reste pour cocher le ticket* : le troisième critère (le coût du pas de `reponses`, 65 ms de plus sur mille ans au réglage vivant) : à Gab de l'accepter ou de demander qu'on le réduise.
+*Coût accepté par l'auteur (1er janvier 2027)* : le troisième critère (le pas de `reponses` à 5 % près) n'est pas tenu, 65 ms de plus sur mille ans au réglage vivant ; l'auteur accepte ce coût et clôt le ticket.

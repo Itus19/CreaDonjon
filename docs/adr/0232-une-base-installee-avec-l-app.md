@@ -1,7 +1,7 @@
 # 0232 — Une base installée avec l'app, sans Docker
 
 **Date :** 2027-01-01
-**Statut :** acceptée (choix de l'auteur, « Oui, à côté du reste », après l'essai V5-1). Réalise le point 7 de l'ADR 0142. Tickets V5-66 à V5-75.
+**Statut :** acceptée (choix de l'auteur, « Oui, à côté du reste », après l'essai V5-1). Réalise le point 7 de l'ADR 0142. Tickets V5-66, V5-67 et V5-69 à V5-76.
 
 ## Contexte
 
@@ -16,7 +16,7 @@ Jouer en solo sans connexion demande une base sur la machine. Docker ne laisse p
 
 ## Décision
 
-La dernière. Trois programmes de plus dans le paquet : Postgres 17 réduit à ce que l'app emploie (licence PostgreSQL), `vector` compilé contre lui (même licence), PostgREST (MIT). Aucune dépendance npm : le SQL passe par `psql`, livré avec Postgres, les comptes viendront d'un service à nous (V5-68).
+La dernière. Trois programmes de plus dans le paquet : Postgres 17 réduit à ce que l'app emploie (licence PostgreSQL), `vector` compilé contre lui (même licence), PostgREST (MIT). Aucune dépendance npm : le SQL passe par `psql`, livré avec Postgres, les comptes viendront d'un service à nous (V5-76).
 
 - Chaque pièce a sa version et son empreinte dans `poste/pieces.json`. Une empreinte fausse arrête la construction.
 - `poste/src/base` crée, démarre, relève et arrête la base ; il n'importe pas Electron et s'essaie seul (`npm run essayer:base`).

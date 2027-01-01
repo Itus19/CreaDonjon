@@ -17,6 +17,6 @@ Thème : [01-la-base-sur-le-poste](00-contexte.md) · Index : [BACKLOG_V5.md](..
 - [ ] La table en ligne marche comme avant.
 - [ ] Un test échoue si une requête part vers la mauvaise base.
 
-**Dépend de.** V5-68 à V5-71.
+**Dépend de.** V5-69 à V5-71, V5-76.
 
 **Ce qui a été fait** (à remplir à la clôture).

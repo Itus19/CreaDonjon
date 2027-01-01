@@ -337,7 +337,7 @@ Un seul type de bloc, `map_edits`, réservé au MJ, pour les trois paliers du ha
 
 **La version de tirage.** Une constante par palier dans le code. Quand elle monte, une retouche qui ne trouve plus son ancre (un bâtiment à moins de 15 m du point, une case qui existe encore) est rendue comme **orpheline** : la liste des retouches la montre au MJ, qui la repose ou la retire. Elle n'est jamais effacée par le moteur.
 
-**Deux points à l'auteur** (ADR 0222, point 9), avec le défaut pris en attendant : la retouche vaut à partir d'aujourd'hui (une ville retirée devient une ruine datée) ; une carte réimportée garde le monde, ses pages et ses retouches.
+**Choix de l'auteur** (1er janvier 2027, ADR 0222, point 9) : la retouche vaut à partir d'aujourd'hui (une ville retirée devient une ruine datée) ; une carte réimportée garde le monde, ses pages et ses retouches.
 
 ### 12.6 Du bâtiment aux pièces : l'emboîtement
 

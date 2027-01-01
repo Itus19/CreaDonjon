@@ -1,4 +1,4 @@
-# ☐ V5-68 — L'identité du poste hors ligne, et la signature du moteur faite sur place · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☐ V5-76 — L'identité du poste hors ligne, et la signature du moteur faite sur place · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [01-la-base-sur-le-poste](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
