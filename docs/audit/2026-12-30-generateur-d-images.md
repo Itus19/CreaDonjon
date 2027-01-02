@@ -249,6 +249,34 @@ Résultats : goliath gris net pour les hommes torse ou bras nus (4 images sur 4)
 - **Une personne qui n'est pas adulte est toujours écrite habillée**, quel que soit le réglage : une règle du code, testée, pas un mot de consigne.
 - Aucune consigne de scène sexuelle : l'image montre une personne ou un lieu, jamais un acte.
 
+## 12. Ce qui manque encore, un autre modèle, et le contenu adulte (essai du 2 janvier, suite)
+
+Demandes de l'auteur : continuer à chercher pour ce qui manque ; savoir si un modèle permet le contenu sexuel entre adultes. 60 images. Planche : `autre-modele-et-manques.jpg` ; consignes `mk13.py` à `mk16.py`, script `gen_ds.py`.
+
+**Avec SDXL Turbo, la limite est atteinte.** Yeux lumineux : 0 sur 6 en portrait, trois tournures. Orque femme : repeindre un orque à défenses en femme (image vers image, force 0,5 à 0,8) garde les défenses mais le visage reste celui d'un homme (0 sur 6). Personne très couverte à peau repère : 0 sur 4, la couleur part toujours dans la robe. Taille de géant avec un repère (villageois, porte, table) : 0 sur 6. Seul progrès : une femme goliath sort entièrement verte, donc grise après reteinte, en écrivant « green arms, green legs » (2 sur 2).
+
+**Un autre modèle, même moteur.** DreamShaper XL v2 Turbo (`samabogbog/dreamshaper-xl-v2-turbo-openvino`, 6,2 Go, OpenRAIL++), 6 pas, guidage 2, ce qui permet des **mots écartés** (« animal, pet, signature »). 22 images, une graine ou deux par cas :
+
+- Il règle : la taille (un humain vient à côté du goliath), le gnome petit à grosse tête, l'orque femme reconnaissable, la drakéide femme, le halo en anneau de l'aasimar, les animaux intrus (0 sur 22), le fond uni.
+- Il ne règle pas : la peau grise par les mots, les défenses d'une orque, les yeux lumineux, la personne très couverte.
+- Il abîme : la couleur repère sort terne, donc la reteinte ne prend qu'à moitié ; il déshabille les femmes malgré la tenue écrite (les trois goliaths femmes) ; le rendu est plus lisse, moins « huile sombre ».
+- Il coûte : 14 secondes en pied au lieu de 9, et 9,5 à 12,6 Go de mémoire au lieu de 8,2, ce qui ne laisse presque rien sur 16 Go.
+
+Conclusion : pas de modèle qui gagne partout. SDXL Turbo reste le choix par défaut ; le modèle est un champ de la charte d'image, donc remplaçable sans toucher au code. Pour les défenses d'une orque, les yeux lumineux et la peau d'une personne couverte, il reste le complément entraîné par espèce (LoRA) : le moteur sait les charger, mais en entraîner un demande une machine à carte graphique et une vingtaine d'images de référence par trait. Non essayé.
+
+**Le contenu sexuel entre adultes.** Deux choses distinctes :
+
+- *La technique.* OpenVINO est un moteur d'exécution : il ne filtre rien, quel que soit le modèle.
+- *La licence.* SDXL Turbo dépend de la politique d'usage de Stability AI, qui interdit les actes sexuels même sur des poids hébergés chez soi (§11). SDXL 1.0 et les modèles qui en dérivent (dont le DreamShaper essayé ici) sont sous CreativeML OpenRAIL++-M : ses onze restrictions interdisent l'illégal et tout ce qui exploite ou blesse des mineurs, et ne disent rien du contenu sexuel entre adultes. Ce contenu y est donc permis par la licence.
+
+Aucune scène sexuelle n'a été générée dans cet essai : ce que rend un tel modèle sur ce point reste à voir par l'auteur, sur son poste. Ce que la conception doit dire (V5-55) :
+
+- Adultes seulement, d'âges connus : la même règle que l'intime du récit (`specs/plume-du-moteur.md` §13 sexies), dans le code, testée.
+- Le modèle choisi doit le permettre : la charte d'image garde la licence du modèle et ce qu'elle autorise.
+- Le réglage explicite de la partie commande, éteint par défaut.
+- Une image explicite reste sur le poste : jamais envoyée au stockage en ligne ni montrée sur le wiki partagé de la table.
+- Aujourd'hui le thème ne peint qu'une personne ou un lieu ; l'image d'un moment (une scène) serait une sorte d'image nouvelle, à décider.
+
 ## Sources
 
 - FastSD CPU, temps publiés sur processeur et mémoire par modèle : https://github.com/rupeshs/fastsdcpu
@@ -257,3 +285,4 @@ Résultats : goliath gris net pour les hommes torse ou bras nus (4 images sur 4)
 - « Image Generation Without a GPU » (temps sur processeur, non vérifiés) : https://localaimaster.com/blog/image-generation-without-gpu
 - Modèles essayés : `rupeshs/LCM-dreamshaper-v7-openvino`, `rupeshs/sd-turbo-openvino`, `rupeshs/sdxl-turbo-openvino-int8`, `rupeshs/sdxl-lightning-2steps-openvino-int8`, `Lykon/DreamShaper` sur Hugging Face.
 - Politique d'usage de Stability AI (en vigueur au 30 septembre 2026) : https://stability.ai/use-policy
+- Licence CreativeML OpenRAIL++-M de SDXL 1.0 : https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/blob/main/LICENSE.md
