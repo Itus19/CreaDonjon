@@ -10,6 +10,7 @@ import type { AbstractWorld } from "../world";
 import type { SortDuMonde } from "../sortsDeLaVille";
 import type { Chronicle } from "../history/simulate";
 import { mondeDeLaCarte } from "./mondeDeLaCarte";
+import { avecNosEmplacements } from "./nosEmplacements";
 import { WORLD_AGE_MAX, WORLD_AGE_MIN } from "./bornes";
 import { GREGORIAN_CALENDAR } from "../../calendar/defaultCalendar";
 import type { CalendarConfig } from "../../calendar/types";
@@ -68,13 +69,16 @@ export function* azgaarFileToWorldExportParSiecles(json: unknown, options: Optio
   if (!parsed.success) throw new Error("Ce fichier n'est pas une carte Azgaar lisible : exportez-la au format JSON « Complet ».");
   const { world: surSaCarte, geometrie } = mondeDeLaCarte(json, parsed.data);
   const lue = avecLesReglages(avecLesEspeces(surSaCarte, options.especes), options.reglages);
-  // V5-17 : là où le présent sort de l'histoire, la terre décide des tailles, pourvu que la carte la dise.
-  const terreLibre = options.presentLibre === true && lue.sites.every((s) => s.land !== undefined);
-  const carte: AbstractWorld = { ...lue, ...(options.presentLibre === true ? { presentLibre: true } : {}), ...(terreLibre ? { terreLibre: true as const } : {}), ...(options.sorts && options.sorts.length > 0 ? { sorts: [...options.sorts] } : {}) };
-  const { world, chronicle, present } = yield* histoireDuMonde(carte, { years: historyYears(carte.presentYear, carte.anchors.map((a) => a.startYear), options.years), instantane: options.instantane === true });
+  const deLaCarte: AbstractWorld = { ...lue, ...(options.sorts && options.sorts.length > 0 ? { sorts: [...options.sorts] } : {}) };
+  // V5-17, V5-68 : là où le présent sort de l'histoire, la terre décide où l'on vit et de la taille des villes, pourvu que la carte la dise.
+  const notre = options.presentLibre === true && geometrie ? avecNosEmplacements(parsed.data, deLaCarte, geometrie) : null;
+  const carte: AbstractWorld = { ...(notre?.world ?? deLaCarte), ...(options.presentLibre === true ? { presentLibre: true } : {}), ...(notre ? { terreLibre: true as const } : {}) };
+  const { world, chronicle, present } = yield* histoireDuMonde(carte, { years: historyYears(carte.presentYear, carte.anchors.map((a) => a.startYear), options.years), instantane: options.instantane === true }, deLaCarte);
+  // Un monde trois fois raté retrouve les villes de la carte, et son dessin.
+  const dessin = notre && world.terreLibre ? notre.geometrie : geometrie;
   const name = parsed.data.info.mapName?.trim() || "Monde Azgaar";
   const placees = new Set(villesPlacees(world, chronicle).map((s) => s.id));
-  const data = worldToExport(world, { name, chronicle, geometry: geometrie && { ...geometrie, sites: geometrie.sites.filter((s) => placees.has(s.id)) } });
+  const data = worldToExport(world, { name, chronicle, geometry: dessin && { ...dessin, sites: dessin.sites.filter((s) => placees.has(s.id)) } });
   // V3.2-184 : la carte connaît son année présente ; le monde la prend pour « aujourd'hui » (l'âge des personnages s'y calcule).
   // Le jour et le mois ne sont pas inventés ici : l'écran « Nouvelle partie » les règle ensuite selon le choix fait.
   const calendar: CalendarConfig = { ...GREGORIAN_CALENDAR, currentDate: { year: world.presentYear, month: null, day: null, precision: "year", end: null, label: null } };

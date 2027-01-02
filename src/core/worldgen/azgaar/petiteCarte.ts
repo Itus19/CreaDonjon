@@ -108,3 +108,44 @@ export function petiteCarteClimat() {
     },
   };
 }
+
+/**
+ * V5-68 — une carte générée de 14 × 10 cellules de 40 km, assez grande pour
+ * porter une dizaine de nos emplacements : la mer autour, un fleuve, deux
+ * États, deux peuples à base de noms, une foi, un volcan. Ses bourgs portent
+ * des noms reconnaissables : aucun ne doit passer dans un monde où la terre décide.
+ */
+export function carteDeTerres() {
+  const [l, h] = [14, 10];
+  const bord = (i: number) => i % l === 0 || i % l === l - 1 || i < l || i >= l * (h - 1);
+  const fleuve = [24, 38, 52, 66, 80, 94];
+  const bourgs = [30, 39, 60, 66, 87, 95];
+  const cells = Array.from({ length: l * h }, (_, i) => {
+    const [x, y] = [i % l, Math.floor(i / l)];
+    const v = y * (l + 1) + x;
+    const voisines = [i - 1, i + 1, i - l, i + l].filter((j) => j >= 0 && j < l * h && Math.abs((j % l) - x) <= 1);
+    const ouest = x < l / 2;
+    return { i, v: [v, v + 1, v + l + 2, v + l + 1], c: voisines, p: [x * 10 + 5, y * 10 + 5] as [number, number], g: i, h: bord(i) ? 5 : 24 + ((i * 7) % 12), f: bord(i) ? 1 : 2, t: bord(i) ? -1 : voisines.some(bord) ? 1 : 2, r: fleuve.includes(i) ? 1 : 0, biome: bord(i) ? 0 : 6, burg: bourgs.indexOf(i) + 1, state: bord(i) ? 0 : ouest ? 1 : 2, culture: bord(i) ? 0 : ouest ? 1 : 2, religion: bord(i) ? 0 : 1, province: 0, pop: 1 };
+  });
+  const noms = (fins: string[]) => ["Bar", "Cal", "Dor", "Fen", "Gal", "Hel", "Mor", "Nar", "Per", "Sal", "Tor", "Val"].flatMap((d) => fins.map((f) => `${d}${f}`)).join(",");
+  return {
+    info: { version: "1.164.0", seed: "4242", mapName: "Terres", width: l * 10, height: h * 10 },
+    mapCoordinates: { latN: 55, latT: 15 },
+    settings: { populationRate: 1000, distanceScale: 4, heightExponent: 2, options: { map: { lore: { calendar: { year: 900 } } } } },
+    grid: { cells: cells.map((c) => ({ temp: 11, prec: 5 + (c.i % 5) })) },
+    nameBases: [{ name: "A", id: "a", b: noms(["ona", "ive", "ule"]) }, { name: "B", id: "b", b: noms(["grad", "sten", "holt"]) }],
+    pack: {
+      cells,
+      vertices: Array.from({ length: (l + 1) * (h + 1) }, (_, n) => ({ i: n, p: [(n % (l + 1)) * 10, Math.floor(n / (l + 1)) * 10] })),
+      features: [0, { i: 1, type: "ocean", land: false, vertices: [] }, { i: 2, type: "island", land: true, vertices: [] }],
+      rivers: [{ i: 1, cells: fleuve, discharge: 50 }],
+      cultures: [{ i: 0, name: "Wildlands" }, { i: 1, name: "Ouestiens", base: "a" }, { i: 2, name: "Estiens", base: "b" }],
+      burgs: [0, ...bourgs.map((cell, k) => ({ i: k + 1, name: `Bourg-Azgaar-${k}`, cell, x: cells[cell]!.p[0], y: cells[cell]!.p[1], state: cell % l < 7 ? 1 : 2, culture: 1, capital: k < 2 ? 1 : 0, population: 5, port: 12 }))],
+      states: [{ i: 0, name: "Neutrals" }, { i: 1, name: "Ponant", capital: 1, culture: 1 }, { i: 2, name: "Levant", capital: 2, culture: 2 }],
+      religions: [{ i: 0, name: "Sans" }, { i: 1, name: "Foi du Fleuve", type: "Folk", culture: 1, center: 60 }],
+      routes: [{ i: 0, group: "roads", points: [[25, 25, 30], [45, 45, 60]] }],
+      markers: [{ i: 7, type: "volcanoes", name: "Mont Fume", x: 60, y: 50 }],
+      events: [],
+    },
+  };
+}
