@@ -29,9 +29,11 @@ function essayerPort(port: number): Promise<number | null> {
  * système choisit. Garder le port compte : le navigateur range les préférences
  * d'écran (thème, volets) par adresse, port compris.
  */
-export async function choisirPort(prefere: number | null): Promise<number> {
-  const port = (prefere ? await essayerPort(prefere) : null) ?? (await essayerPort(0));
-  if (!port) throw new Error("Aucun port libre sur cet ordinateur.");
+export async function choisirPort(prefere: number | null, pris?: number): Promise<number> {
+  let port = prefere && prefere !== pris ? await essayerPort(prefere) : null;
+  // `pris` : promis à l'autre service de l'app, qui ne l'occupe pas encore.
+  for (let essai = 0; essai < 5 && (!port || port === pris); essai++) port = await essayerPort(0);
+  if (!port || port === pris) throw new Error("Aucun port libre sur cet ordinateur.");
   return port;
 }
 

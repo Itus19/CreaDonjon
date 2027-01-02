@@ -26,7 +26,7 @@ const parRuleset = new Map<string, EnMemoire<FichesSansClasses | null>>();
 export async function fichesSansClasses(supabase: TypedClient, chaine: readonly Maillon[]): Promise<FichesSansClasses | null> {
   const [feuille] = chaine;
   if (!feuille || feuille.isOfficialBase) return null;
-  return retenir(parRuleset, feuille.rulesetId, () => lire(supabase, chaine));
+  return retenir(parRuleset, supabase, feuille.rulesetId, () => lire(supabase, chaine));
 }
 
 /** Pour les tests : tout oublier. */

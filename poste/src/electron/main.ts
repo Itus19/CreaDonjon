@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { app, BrowserWindow, net, shell } from "electron";
-import { dossierDeLaBase, lesPiecesSontLa, ouvrirLaBase, ramasser, type Base } from "../base/base";
+import { accesALaBase, dossierDeLaBase, lesPiecesSontLa, ouvrirLaBase, ramasser, type Base } from "../base/base";
 import { MESSAGES, verifierLaBase, type Panne } from "../noyau/diagnostic";
 import { BASE_DU_POSTE, CONNEXION, DEMARRAGE, OUVERTURE, RETARD, type Ecran } from "../noyau/ecran";
 import { environnementDuServeur } from "../noyau/environnement";
@@ -29,8 +29,8 @@ const dossier = process.env.POSTE_DOSSIER ?? join(app.getPath("appData"), "CreaD
 app.setPath("userData", dossier);
 
 /**
- * V5-67 — la base de la machine reste éteinte : rien ne la lit encore (V5-72
- * l'allumera). Seul l'essai de l'installateur pose cette variable.
+ * V5-67 — la base de la machine reste éteinte tant que V5-72 n'est pas fini.
+ * Seul l'essai de l'installateur pose cette variable.
  */
 const AVEC_LA_BASE = process.env.POSTE_BASE === "1";
 const PIECES_DE_LA_BASE = { dossier: join(RESSOURCES, app.isPackaged ? "base" : "pieces") };
@@ -39,6 +39,8 @@ const REGLES = join(RESSOURCES, "regles", "regles-officielles.copie");
 
 let serveur: Serveur | null = null;
 let base: Promise<Base | null> = Promise.resolve(null);
+/** V5-72 : où joindre la base de la machine. Le serveur l'apprend à son lancement ; `null` : il ne connaît que la table en ligne. */
+let acces: (ReturnType<typeof accesALaBase> & { readonly port: number }) | null = null;
 let fenetre: BrowserWindow | null = null;
 let enDemarrage = false;
 let onFerme = false;
@@ -47,12 +49,13 @@ let toutEstArrete = false;
 let avis: string | undefined;
 let passer: () => void = () => undefined;
 
-const fichierPort = () => join(dossier, "port");
-
-function portPrecedent(): number | null {
-  if (!existsSync(fichierPort())) return null;
-  const port = Number(readFileSync(fichierPort(), "utf8"));
-  return Number.isInteger(port) && port > 1023 && port < 65536 ? port : null;
+/** Le même port qu'au lancement précédent quand il est libre : la page range ses préférences et ses images par adresse. */
+async function garderUnPort(nom: "port" | "port-de-la-base", pris?: number): Promise<number> {
+  const fichier = join(dossier, nom);
+  const ancien = existsSync(fichier) ? Number(readFileSync(fichier, "utf8")) : NaN;
+  const port = await choisirPort(Number.isInteger(ancien) && ancien > 1023 && ancien < 65536 ? ancien : null, pris);
+  writeFileSync(fichier, String(port));
+  return port;
 }
 
 /** Ce qu'occupent la fenêtre et le serveur, pour la mesurer sur la machine de la personne (spec §6). */
@@ -82,13 +85,21 @@ async function arreterServeur(): Promise<void> {
 }
 
 /** Une base qui ne s'ouvre pas se dit au journal, et n'empêche pas l'app de s'ouvrir. */
-async function demarrerLaBase(): Promise<Base | null> {
-  if (!lesPiecesSontLa(PIECES_DE_LA_BASE)) {
-    noter("base de la machine : ses pièces manquent");
-    return null;
-  }
+async function preparerLaBase(): Promise<void> {
+  if (!lesPiecesSontLa(PIECES_DE_LA_BASE)) return noter("base de la machine : ses pièces manquent");
   try {
-    return await ouvrirLaBase({ pieces: PIECES_DE_LA_BASE, dossier: dossierDeLaBase(dossier), migrations: MIGRATIONS, regles: REGLES, secret: ouvrirSecretDeLaBase(dossier), noter, dire: (travail) => void (enDemarrage && etape(BASE_DU_POSTE[travail])) });
+    const secret = ouvrirSecretDeLaBase(dossier);
+    const port = await garderUnPort("port-de-la-base");
+    acces = { ...accesALaBase(secret, port), port };
+    base = demarrerLaBase(secret, port);
+  } catch (erreur) {
+    noterErreur("base de la machine", erreur);
+  }
+}
+
+async function demarrerLaBase(secret: string, port: number): Promise<Base | null> {
+  try {
+    return await ouvrirLaBase({ pieces: PIECES_DE_LA_BASE, dossier: dossierDeLaBase(dossier), migrations: MIGRATIONS, regles: REGLES, secret, port, noter, dire: (travail) => void (enDemarrage && etape(BASE_DU_POSTE[travail])) });
   } catch (erreur) {
     noterErreur("base de la machine", erreur);
     return null;
@@ -99,6 +110,23 @@ async function arreterLaBase(): Promise<void> {
   const ouverte = await base;
   base = Promise.resolve(null);
   await ouverte?.fermer();
+}
+
+async function lancerLeServeur(reglages: Pick<ReglagesDuPaquet, "base" | "portail">, debut: number): Promise<void> {
+  const port = await garderUnPort("port", acces?.port);
+  const env = environnementDuServeur(process.env, { port, ...reglages, dossier, machine: acces, cleMachine: ouvrirCleMachine(dossier) });
+  const neuf = await demarrerServeur(DOSSIER_DE_LAPP, port, env, () => {
+    noter("le démarrage dure");
+    if (!onFerme) void etape(RETARD);
+  });
+  serveur = neuf;
+  void neuf.arrete.then((code) => {
+    if (onFerme || serveur !== neuf) return;
+    serveur = null;
+    noter(`le serveur s'est arrêté seul (code ${code})`);
+    return panne("serveur");
+  });
+  noter(`serveur prêt en ${Date.now() - debut} ms, port ${port}`);
 }
 
 async function demarrer(malgreLaBase = false): Promise<void> {
@@ -112,22 +140,13 @@ async function demarrer(malgreLaBase = false): Promise<void> {
     // `net.fetch` suit les réglages de proxy de Windows, que Node ignore.
     const lireLaBase = () => verifierLaBase((adresse, options) => net.fetch(adresse, options), reglages.base, reglages.portail, reglages.temoins);
     const enLigne = malgreLaBase ? Promise.resolve({ etat: "prete" as const, manquants: [] }) : lireLaBase();
-    if (!serveur) {
-      const port = await choisirPort(portPrecedent());
-      writeFileSync(fichierPort(), String(port));
-      const env = environnementDuServeur(process.env, { port, base: reglages.base, portail: reglages.portail, dossier, cleMachine: ouvrirCleMachine(dossier) });
-      const neuf = await demarrerServeur(DOSSIER_DE_LAPP, port, env, () => {
-        noter("le démarrage dure");
-        if (!onFerme) void etape(RETARD);
-      });
-      serveur = neuf;
-      void neuf.arrete.then((code) => {
-        if (onFerme || serveur !== neuf) return;
-        serveur = null;
-        noter(`le serveur s'est arrêté seul (code ${code})`);
-        return panne("serveur");
-      });
-      noter(`serveur prêt en ${Date.now() - debut} ms, port ${port}`);
+    const reglagesDuServeur = { base: reglages.base, portail: reglages.portail };
+    if (!serveur) await lancerLeServeur(reglagesDuServeur, debut);
+    // La base n'a pas pu s'ouvrir : le serveur repart sans elle, et la table reste entière.
+    if (!onFerme && acces && !(await base)) {
+      acces = null;
+      await arreterServeur();
+      await lancerLeServeur(reglagesDuServeur, debut);
     }
     if (onFerme) return await arreterServeur();
     await etape(CONNEXION);
@@ -139,7 +158,7 @@ async function demarrer(malgreLaBase = false): Promise<void> {
       return await panne(etat);
     }
     await etape(OUVERTURE);
-    await montrerLApp(fenetre, serveur!.origine);
+    await montrerLApp(fenetre, serveur!.origine, [serveur!.origine]);
     noter(`fenêtre ouverte en ${Date.now() - debut} ms`);
     setTimeout(() => noterMemoire("après une minute"), 60_000).unref();
   } catch (erreur) {
@@ -168,7 +187,7 @@ async function lancer(): Promise<void> {
     noterErreur("mise à jour", erreur);
   }
   if (onFerme) return;
-  if (AVEC_LA_BASE) base = demarrerLaBase();
+  if (AVEC_LA_BASE) await preparerLaBase();
   await demarrer();
 }
 

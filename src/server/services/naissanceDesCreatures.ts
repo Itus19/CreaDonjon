@@ -33,7 +33,7 @@ const parRuleset = new Map<string, EnMemoire<FicheDAssemblage[]>>();
 export async function gabaritsDuRuleset(supabase: TypedClient, rulesetId: string): Promise<FicheDAssemblage[]> {
   const chaine = await walkRulesetChain(supabase, rulesetId);
   if (!chaine[0] || chaine[0].isOfficialBase) return [];
-  return retenir(parRuleset, rulesetId, async () => {
+  return retenir(parRuleset, supabase, rulesetId, async () => {
     const cles = await piecesDeCreature(supabase, chaine);
     if (cles.length === 0) return [];
     const fiches = await resolveEntryBlocksInRulesetBatch(supabase, rulesetId, cles);

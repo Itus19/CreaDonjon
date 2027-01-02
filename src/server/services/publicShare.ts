@@ -2,7 +2,9 @@ import "server-only";
 import { blocSansLEnvers } from "@/src/core/worldgen/enversCache";
 import { isWikiHiddenKind } from "@/src/core/entities/systemKinds";
 import { cache } from "react";
-import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createAnonClient } from "@/lib/supabase/anon";
+import { coteDeLaRequete } from "@/lib/supabase/cote";
 import type { Database, Json } from "@/src/types/database";
 import { modePoste } from "@/lib/poste/mode";
 import { cleServiceDisponible } from "@/lib/supabase/cleService";
@@ -80,12 +82,6 @@ import type { CalendarConfigInput } from "@/src/core/schemas/calendar";
  * appellent les fonctions d'ici avec un jeton ou un world_id deja valide,
  * jamais l'inverse.
  */
-function createAnonClient() {
-  return createSupabaseClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-  );
-}
 
 /**
  * Qui lit le wiki public. Le portail : la clé service, pour des visiteurs sans
@@ -176,7 +172,7 @@ export async function verifyShareLinkPassword(token: string, password: string): 
 
   const success = verifySharePassword(password, resolved.passwordHash);
 
-  const supabase = createAnonClient();
+  const supabase = createAnonClient(await coteDeLaRequete());
   const { error } = await supabase.rpc("record_share_link_password_attempt", { p_token: token, p_success: success });
   if (error) throw new Error(error.message);
 
