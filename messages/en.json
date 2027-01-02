@@ -2131,6 +2131,38 @@
     "garderLesDeux": "Keep both",
     "garderLesDeuxNote": "The file becomes a second, separate game, with its own world."
   },
+  "descente": {
+    "sectionTitre": "Play this game offline",
+    "sectionNote": "The game, its images and your rules are copied to this machine. This one stays online as it is; from then on, each lives its own life.",
+    "descendre": "Bring down to this machine",
+    "toutes": "Bring everything down to this machine",
+    "enCours": "Bringing down…",
+    "descendueLe": "Brought down on {date}. Doing it again replaces the machine's game only if this one is further ahead.",
+    "titre": "Your games are coming down to this machine",
+    "titreFini": "All done",
+    "titreArret": "The copy stopped",
+    "avance": "{faites} of {total}. Keep this window open.",
+    "images": "{nom}: {faites} of {nombre} images.",
+    "continuer": "Continue",
+    "partieInconnue": "A game",
+    "voirMesParties": "See my games",
+    "imagesAbsentes": "{nombre, plural, one {One image was missing online.} other {# images were missing online.}}",
+    "issues": {
+      "descendue": "Brought down, at turn {tour}.",
+      "identiques": "Already up to date, at turn {tour}.",
+      "plus_ancienne": "This machine's game is further ahead: nothing changed.",
+      "divergentes": "Both moved on separately: nothing changed. To choose, save the online game to a file, then resume it here.",
+      "refusee": "Refused.",
+      "echec": "It could not be copied. The others go on; you can try again."
+    },
+    "arrets": {
+      "hors-ligne": "The table no longer answers. Games already brought down stay; try again once online.",
+      "connexion": "Your session at the table is closed. Sign in, then try again.",
+      "autre-compte": "The table is open under another account than this machine's.",
+      "perimee": "This copy is no longer running. Start it again from the table; what came down stays.",
+      "echec": "Something failed. What came down stays; try again to finish."
+    }
+  },
   "cote": {
     "machine": "This computer",
     "table": "Online table",
@@ -2142,11 +2174,11 @@
     "direQuiJeSuis": "Go through the online table"
   },
   "accueil": {
+    "descendue": "Brought down to a machine on {date}",
     "nouvellePartie": "New game",
     "nouvellePartieNote": "Solo, even offline",
     "jouerSoloIci": "Play solo on this computer",
     "jouerSoloIciNote": "Even offline.",
-    "jouerSoloEnLigne": "Play solo online",
     "ouvrir": "Open",
     "nouveauMondeSousTitre": "Run, play or go solo",
     "navigation": "Home navigation",

@@ -103,6 +103,11 @@ export interface CampaignTableSettings {
    */
   save_base: { turn: number; head: string | null } | null;
   /**
+   * V5-74 — quand cette partie en ligne est descendue sur une machine ; `null` :
+   * jamais. Écrite par la descente seule, hors du fichier de sauvegarde.
+   */
+  descendue: string | null;
+  /**
    * V4-416 (ADR 0219) — la source des domaines (les règles, le monde, ou rien)
    * quand elle s'écarte de ce que joue une partie d'avant ; `null` : aucun
    * écart. Se lit par `sourcesDeLaPartie`. Posée à la création et absente du
@@ -154,6 +159,7 @@ export const DEFAULT_TABLE_SETTINGS: CampaignTableSettings = {
   world_seed: GAME_SEED_NONE,
   source_world_id: null,
   save_base: null,
+  descendue: null,
   sources: null,
   birth: NAISSANCE_PAR_DEFAUT,
   remote_plan_shown: false,
@@ -241,6 +247,7 @@ export function parseTableSettings(raw: unknown): CampaignTableSettings {
     world_seed: isGameSeed(source.world_seed) ? source.world_seed : GAME_SEED_NONE,
     source_world_id: typeof source.source_world_id === "string" && z.string().uuid().safeParse(source.source_world_id).success ? source.source_world_id : null,
     save_base: zSaveBase.safeParse(source.save_base).data ?? null,
+    descendue: z.iso.datetime().safeParse(source.descendue).data ?? null,
     sources: zSourcesChoisies.safeParse(source.sources).data ?? null,
     birth: zReglagesDeNaissance.safeParse(source.birth ?? {}).data ?? NAISSANCE_PAR_DEFAUT,
     remote_plan_shown: source.remote_plan_shown === true,
@@ -293,6 +300,7 @@ export function mergeTableSettings(current: CampaignTableSettings, patch: Campai
     world_seed: current.world_seed,
     source_world_id: current.source_world_id,
     save_base: current.save_base,
+    descendue: current.descendue,
     sources: current.sources,
     birth: current.birth,
     remote_plan_shown: patch.remote_plan_shown ?? current.remote_plan_shown,

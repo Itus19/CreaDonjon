@@ -56,6 +56,7 @@ const DE_TABLE: Readonly<Record<keyof CampaignTableSettings, EntreeDuRegistre>> 
   reserve: table(null),
   monstres_devoiles: table(null),
   save_base: table(null, { fixe: true }),
+  descendue: table(null, { fixe: true }),
 };
 
 const DU_MONDE: Readonly<Record<keyof ReglagesDuMonde, EntreeDuRegistre>> = {

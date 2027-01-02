@@ -27,7 +27,7 @@ Jouer hors ligne et ne plus consommer la base en ligne en solo demande une base 
 | [V5-71](71-le-premier-demarrage-de-la-base.md) | ☑ | Sonnet | sans | Le premier démarrage : les règles et l'écran d'attente |
 | [V5-72](72-la-table-en-ligne-le-solo-sur-la-machine.md) | ☑ | Opus | sans | La table en ligne, le solo sur la machine : deux bases dans une app |
 | [V5-73](73-copier-ses-regles-personnelles.md) | ☑ | Opus | sans | Copier ses règles personnelles depuis la table |
-| [V5-74](74-descendre-ses-parties-sur-la-machine.md) | ☐ | Sonnet | sans | Descendre ses parties solo sur la machine |
+| [V5-74](74-descendre-ses-parties-sur-la-machine.md) | ☑ | Sonnet | sans | Descendre ses parties solo sur la machine |
 | [V5-75](75-les-traductions-officielles-dans-un-fichier.md) | ☑ | Opus | sans | Les règles du SRD en français sur une base neuve |
 | [V5-76](76-l-identite-du-poste-hors-ligne.md) | ☑ | Opus | sans | L'identité du poste hors ligne, et la signature du moteur faite sur place |
 
