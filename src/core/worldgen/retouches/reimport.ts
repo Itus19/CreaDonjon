@@ -88,13 +88,17 @@ const terreDe = (s: WorldSite): Terre => ({
   ...(s.settlement.climate ? { climate: s.settlement.climate } : {}),
   ...(s.settlement.townFeatures?.port === undefined ? {} : { port: s.settlement.townFeatures.port }),
 });
-function avecTerre(s: WorldSite, t: Terre): WorldSite {
-  const { river: _r, productivity: _p, land: _l, ...reste } = s;
-  const { climate: _c, townFeatures, ...ville } = s.settlement;
-  const { port: _port, ...traits } = townFeatures ?? {};
-  const { biome, climate, port, ...sol } = t;
-  const features = { ...traits, ...(port === undefined ? {} : { port }) };
-  return { ...reste, ...sol, settlement: { ...ville, biome, ...(climate ? { climate } : {}), ...(townFeatures || port !== undefined ? { townFeatures: features } : {}) } };
+function avecTerre(s: WorldSite, { biome, climate, port, ...sol }: Terre): WorldSite {
+  const site: WorldSite = { ...s, settlement: { ...s.settlement, biome } };
+  for (const cle of ["river", "productivity", "land"] as const) delete site[cle];
+  delete site.settlement.climate;
+  if (climate) site.settlement.climate = climate;
+  if (port !== undefined || site.settlement.townFeatures) {
+    site.settlement.townFeatures = { ...site.settlement.townFeatures };
+    delete site.settlement.townFeatures.port;
+    if (port !== undefined) site.settlement.townFeatures.port = port;
+  }
+  return Object.assign(site, sol);
 }
 
 /** Ce que la carte dit de l'endroit d'une ville : si rien n'y change, sa terre ne se relit pas. */
