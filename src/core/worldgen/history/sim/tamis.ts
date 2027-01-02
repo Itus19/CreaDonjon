@@ -358,6 +358,9 @@ export function notesDeCause(journal: readonly SimEvent[], gardes: readonly numb
     if (cause === undefined || !("because" in cause)) continue;
     // V4-52 : une guerre de religion n'a pas d'événement pour cause ; elle le dit quand même.
     if (cause.kind === "foi") notes[idOf(journal[i])] = "au nom de la foi";
+    // V5-18 : ce qui a tracé un chemin, ou laissé une route à l'abandon.
+    if (cause.kind === "fondation") notes[idOf(journal[i])] = "tracé par les pas des colons";
+    if (cause.kind === "entretien") notes[idOf(journal[i])] = "plus personne n'est payé pour la tenir";
     // V4-270 : une guerre née d'un scandale dit ce qui scandalise.
     if (cause.kind === "scandale" && cause.pratiques[0]) notes[idOf(journal[i])] = `« ${CE_QU_ON_DIT_D_EUX[cause.pratiques[0] as Pratique] ?? "ils ne vivent pas comme nous"} »`;
     const ecartee = cause.because.map((id) => indiceDe.get(id)).find((k): k is number => k !== undefined && !garde.has(k));

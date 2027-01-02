@@ -1,4 +1,5 @@
 import type { SettlementWealth } from "../../../schemas/blocks/settlement";
+import { posteEteint } from "./coffres";
 import { guerresDUneAnnee, type WorldSimState } from "./etat";
 import { REVENU_DE_FOIRE } from "./foires";
 import { eventId, type Cause } from "./journal";
@@ -28,6 +29,11 @@ const DISTANCE_COMMERCE = 80;
 export const BONUS_D_UNE_ROUTE = 1.15;
 /** V4-279 (choix maison) — un traité de commerce, ou un seul péage pour tous, fait monter le trafic d'autant. */
 export const BONUS_D_UN_TRAITE = 1.1;
+/** V5-18 — un chemin que personne ne prend n'est regardé qu'une année sur dix, chacun la sienne. */
+export const ESSAI_D_UN_CHEMIN = 10;
+/** V5-18 (§35.7) — dix ans que l'État d'un des deux bouts ne paie plus ses routes : elles ne valent plus mieux qu'un sentier. */
+export const routeDelaissee = (state: WorldSimState, monde: MondeSim, i: number, j: number): boolean =>
+  monde.routesLibres === true && state.finances !== undefined && [state.politique.maitre[i], state.politique.maitre[j]].some((e) => e >= 0 && posteEteint(state, e, "roads"));
 /** La part du commerce dans le revenu par tête. */
 const PART_DU_COMMERCE = 0.3;
 /** La richesse suit le revenu, lissée sur une dizaine d'années. */
@@ -121,6 +127,8 @@ export interface TravailEconomie {
   debut: Int32Array;
   volume: Float64Array;
   ouvertureLien: Float64Array;
+  /** V5-18 — par lien de terre sans chemin, ce qui y passerait : compté une année sur dix. */
+  essai: Float64Array;
   /** Les États en guerre cette année : par paire (`a × S + b`), et chacun. */
   guerre: Uint8Array;
   enGuerre: Uint8Array;
@@ -158,6 +166,7 @@ export function travailEconomie(state: WorldSimState, monde: MondeSim): TravailE
     debut,
     volume: new Float64Array(debut[n]),
     ouvertureLien: new Float64Array(debut[n]),
+    essai: new Float64Array(monde.routesLibres ? monde.liens.a.length : 0),
     guerre: new Uint8Array(S * S),
     enGuerre: new Uint8Array(S),
     paires,
@@ -227,6 +236,8 @@ export function calculerCommerce(state: WorldSimState, year: number, monde: Mond
   const ouvertes = routesOuvertes(state);
   // V4-279 : à qui une ligue marchande ferme les routes de ses villes.
   const blocus = blocusDesLigues(state);
+  const libres = monde.routesLibres === true && genre !== undefined;
+  const negligent = libres && state.finances ? Uint8Array.from({ length: S }, (_, e) => (posteEteint(state, e, "roads") ? 1 : 0)) : null;
   for (let i = 0; i < n; i++) t.etat[i] = maitre[i];
   for (let i = 0; i < n; i++) {
     const voisins = monde.voisins[i];
@@ -236,6 +247,14 @@ export function calculerCommerce(state: WorldSimState, year: number, monde: Mond
     for (let v = 0; v < voisins.length; v++) {
       const j = voisins[v];
       if (!vivante || !sites[j].founded) {
+        t.volume[d + v] = 0;
+        t.ouvertureLien[d + v] = 0;
+        continue;
+      }
+      const l = monde.duDemi[d + v];
+      const sansChemin = libres && l >= 0 && genre![l] === 0;
+      // V5-18 : sans chemin, rien ne passe ; une année sur dix, on compte ce qui passerait (`routes.ts`).
+      if (sansChemin && (year + l) % ESSAI_D_UN_CHEMIN !== 0) {
         t.volume[d + v] = 0;
         t.ouvertureLien[d + v] = 0;
         continue;
@@ -251,9 +270,13 @@ export function calculerCommerce(state: WorldSimState, year: number, monde: Mond
       const bloque = blocus !== null && ((eb >= 0 && blocus[i * S + eb] === 1) || (ea >= 0 && blocus[j * S + ea] === 1));
       const o = ouvertureDuLien(entre || bloque, ailleurs, abime, sousEmbargo(state, ea, eb)) * Math.min(commerceTenu(state, i), commerceTenu(state, j));
       t.ouvertureLien[d + v] = o;
-      const l = monde.duDemi[d + v];
-      t.volume[d + v] = volumeDuLien(pop[i], pop[j], monde.voisinsKm[i][v], o) * (genre !== undefined && l >= 0 && genre[l] === 2 ? BONUS_D_UNE_ROUTE : 1) * (traite === 2 ? BONUS_D_UN_TRAITE : 1);
+      t.volume[d + v] = volumeDuLien(pop[i], pop[j], monde.voisinsEffort[i][v], o) * (genre !== undefined && l >= 0 && genre[l] === 2 && !(negligent !== null && ((ea >= 0 && negligent[ea] === 1) || (eb >= 0 && negligent[eb] === 1))) ? BONUS_D_UNE_ROUTE : 1) * (traite === 2 ? BONUS_D_UN_TRAITE : 1);
       if (monde.savoirs === "alive") t.volume[d + v] *= savoirDuLien(state, i, j, monde.voisinsMer[i][v] === 1);
+      if (sansChemin) {
+        if (i < j) t.essai[l] = t.volume[d + v];
+        t.volume[d + v] = 0;
+        t.ouvertureLien[d + v] = 0;
+      }
     }
   }
   // V4-216 : ce que les bandes détournent, d'après leur effectif de l'année d'avant.
@@ -277,6 +300,7 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
   const perte = state.catastrophes.perteRichesse;
 
   const foires = state.routes?.foireDepuis;
+  const libres = monde.routesLibres === true && state.routes !== undefined;
 
   // 1. Le revenu par tête de chaque ville, et son ouverture au commerce.
   for (let i = 0; i < n; i++) {
@@ -288,6 +312,8 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
     const d = t.debut[i];
     for (let v = 0; v < voisins.length; v++) {
       if (!state.sites[voisins[v]].founded) continue;
+      // V5-18 : un chemin que personne n'a tracé n'est pas un chemin fermé.
+      if (libres && monde.duDemi[d + v] >= 0 && state.routes!.genre[monde.duDemi[d + v]] === 0) continue;
       somme += t.volume[d + v];
       ouvert += t.ouvertureLien[d + v];
       possible += 1;

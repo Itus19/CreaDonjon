@@ -1,6 +1,7 @@
 import { capaciteDuTerroir } from "../../../milieu";
 import type { AbstractWorld } from "../../../world";
 import type { Simulation } from "../pas";
+import { reseau } from "../chemins";
 import type { Mesure, Verification } from "./banc";
 import { racineAdmise } from "./histoire";
 
@@ -10,7 +11,7 @@ import { racineAdmise } from "./histoire";
  * modes (présent de la carte, présent libre) ; la création d'une partie les
  * relit avant de livrer un monde au présent libre (`histoireDuMonde.ts`).
  */
-type Histoire = { world: AbstractWorld; sim: Pick<Simulation, "state" | "journal" | "startYear"> };
+type Histoire = { world: AbstractWorld; sim: Pick<Simulation, "state" | "journal" | "startYear" | "monde"> };
 
 export interface InvariantDuPresent {
   cle: string;
@@ -48,6 +49,51 @@ function villesParPeuple({ world, sim }: Histoire): Map<number, number> | null {
     out.set(k, (out.get(k) ?? 0) + 1);
   });
   return out;
+}
+
+/** Une ville assez grande pour qu'un chemin y mène. */
+const VILLE_QUI_COMPTE = 1_000;
+
+/** V5-18 (§35.8) — ce que valent les chemins tracés au présent ; `null` là où la carte donne les routes. */
+export function reseauDuPresent({ sim }: Pick<Histoire, "sim">): { isolees: number; reliees: Mesure; possibles: number; traces: number; routes: number } | null {
+  const { monde, state } = sim;
+  if (!monde.routesLibres || state.routes === undefined) return null;
+  const { genre } = state.routes;
+  const vit = (i: number) => state.sites[i]!.founded;
+  const n = monde.siteIds.length;
+  const terre = reseau(monde, genre.map(() => 1));
+  const chemins = reseau(monde, genre);
+  const relie = new Uint8Array(n);
+  const voisine = new Uint8Array(n);
+  const out = { possibles: 0, traces: 0, routes: 0 };
+  monde.liens.a.forEach((a, l) => {
+    const b = monde.liens.b[l]!;
+    if (genre[l]! > 0) relie[a] = relie[b] = 1;
+    if (!vit(a) || !vit(b)) return;
+    voisine[a] = voisine[b] = 1;
+    out.possibles += 1;
+    if (genre[l]! > 0) out.traces += 1;
+    if (genre[l] === 2) out.routes += 1;
+  });
+  monde.voisins.forEach((js, i) => js.forEach((_, v) => monde.voisinsMer[i]![v] === 1 && (relie[i] = 1)));
+  const isolees = [...relie.keys()].filter((i) => vit(i) && state.population.pop[i]! >= VILLE_QUI_COMPTE && voisine[i] === 1 && relie[i] === 0).length;
+
+  // Par État et par terre, la part des villes dans le plus gros morceau que les chemins relient.
+  const groupes = new Map<string, number[]>();
+  state.politique.maitre.forEach((e, i) => {
+    if (!vit(i) || e < 0) return;
+    const cle = `${e}|${terre.tete(i)}`;
+    groupes.set(cle, [...(groupes.get(cle) ?? []), i]);
+  });
+  const reliees = { compte: 0, total: 0 };
+  for (const villes of groupes.values()) {
+    if (villes.length < 3) continue;
+    const parMorceau = new Map<number, number>();
+    for (const i of villes) parMorceau.set(chemins.tete(i), (parMorceau.get(chemins.tete(i)) ?? 0) + 1);
+    reliees.compte += Math.max(...parMorceau.values());
+    reliees.total += villes.length;
+  }
+  return { isolees, reliees, ...out };
 }
 
 const habitants = ({ sim }: Histoire): number => sim.state.population.pop.reduce((a, p, i) => a + (sim.state.sites[i]!.founded ? p : 0), 0);
@@ -155,6 +201,19 @@ export const INVARIANTS_DU_PRESENT: readonly InvariantDuPresent[] = [
       const villes = villesParPeuple(h);
       return { compte: villes?.size ?? 0, total: villes ? 3 : 0 };
     },
+  },
+  {
+    cle: "present_sans_chemin",
+    libelle: "Villes de mille personnes ou plus qu'aucun chemin ne relie (sans objet quand la carte donne les routes)",
+    max: 0,
+    mesure: (h) => ({ compte: reseauDuPresent(h)?.isolees ?? 0, total: reseauDuPresent(h) ? 1 : 0 }),
+  },
+  {
+    cle: "present_etats_relies",
+    libelle: "Villes d'un même État reliées entre elles par les chemins, sur une même terre (sans objet quand la carte donne les routes)",
+    min: 0.9,
+    pourcent: true,
+    mesure: (h) => reseauDuPresent(h)?.reliees ?? { compte: 0, total: 0 },
   },
   {
     cle: "present_sans_reglement",

@@ -16,6 +16,7 @@ import { CRANS_DE_SAVOIRS } from "./savoirs";
 import { zSortDuMonde } from "./sortsDeLaVille";
 import { CRANS_DE_COUTUMES } from "./coutumes";
 import { CRANS_DE_LANGUES } from "./parlers";
+import { liensPossibles } from "./liens";
 import { CRANS_DES_VIES } from "./filDeVieEtat";
 import { CRANS_DE_PERSONNES } from "./sieges";
 import { CRANS_DE_PAROLE } from "./voix";
@@ -80,6 +81,12 @@ export const zWorldLink = z.object({
   kind: z.enum(WORLD_LINK_KINDS),
   /** V3.2-224 — le terrain dominant du tracé (SRD « Travel Terrain ») ; absent, il se déduit des biomes des deux bouts. */
   terrain: z.enum(TRAVEL_TERRAINS).optional(),
+  /**
+   * V5-18 (specs/histoire-du-monde.md §35.6) — ce que le chemin coûte à
+   * marcher, en kilomètres d'effort : le terrain, la pente et les gués. Écrit
+   * pour les liens de terre d'un monde dont les routes naissent de l'histoire.
+   */
+  effortKm: z.number().positive().max(100_000).optional(),
 });
 export type WorldLink = z.infer<typeof zWorldLink>;
 
@@ -205,6 +212,13 @@ export const zAbstractWorld = z
     states: z.array(zWorldState).max(2_000),
     sites: z.array(zWorldSite).min(1).max(5_000),
     links: z.array(zWorldLink).max(20_000),
+    /**
+     * V5-18 (ADR 0227) — dans un monde dont les routes naissent de l'histoire,
+     * les chemins que le relief permet et que personne n'a tracés (ou que plus
+     * personne ne prend). Ils ne se voyagent ni ne se dessinent ; l'histoire
+     * peut encore les ouvrir. `links` ne porte alors que les chemins tracés.
+     */
+    possibleLinks: z.array(zWorldLink).max(20_000).optional(),
     anchors: z.array(zWorldWarAnchor).max(500).default([]),
     /**
      * V4-266 (ADR 0214) — le présent sort de l'histoire : ses villes, ses États
@@ -313,7 +327,7 @@ export const zAbstractWorld = z
       if (site.stateId !== null && !states.has(site.stateId)) fail(`La ville ${site.id} appartient à un État inconnu`);
       if (site.cultureId !== null && !cultures.has(site.cultureId)) fail(`La ville ${site.id} a un peuple inconnu`);
     }
-    for (const link of world.links) {
+    for (const link of liensPossibles(world)) {
       if (!sites.has(link.a) || !sites.has(link.b)) fail(`Un lien relie une ville inconnue (${link.a} – ${link.b})`);
       if (link.a === link.b) fail(`Un lien relie la ville ${link.a} à elle-même`);
     }

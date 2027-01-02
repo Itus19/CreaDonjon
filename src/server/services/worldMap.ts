@@ -9,6 +9,7 @@ import { WORLD_TIMELINE_KIND } from "@/src/core/timeline/worldTimeline";
 import { retouchesDuMonde } from "@/src/core/schemas/blocks/mapEdits";
 import { retoucherLaGeometrie, retoucherLeMonde } from "@/src/core/worldgen/retouches/monde";
 import { retouchesDuBloc } from "@/src/server/services/carteDuMonde";
+import { auGenreDeLHistoire } from "@/src/core/worldgen/cheminsDeLaCarte";
 import { mapViewOf, type MapView } from "@/src/core/worldgen/mapView";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { getCampaignById } from "@/src/server/repos/campaigns";
@@ -65,7 +66,7 @@ export async function loadKnownWorldMap(supabase: TypedClient, params: { campaig
   // V5-14 : les retouches du MJ d'abord, puis le même filtre que toujours : ce qu'il a ajouté ne se voit que découvert.
   const edits = retouchesDuMonde(retouchesDuBloc(blocs.find((b) => b.block_type === "map_edits")));
   const { carte: generated, retirees } = retoucherLeMonde(tire, edits);
-  const { geometrie: geometry } = retoucherLaGeometrie(zMapGeometryBlockData.parse(geometryBlock.data), tire.world, edits);
+  const { geometrie: geometry } = retoucherLaGeometrie(auGenreDeLHistoire(zMapGeometryBlockData.parse(geometryBlock.data), tire.world), tire.world, edits);
   const siteIds = new Set(generated.places.filter((p) => discovered.has(p.entity.id)).map((p) => p.siteId));
   const stateIds = new Set(generated.factions.filter((f) => discovered.has(f.entity.id)).map((f) => f.stateId));
 

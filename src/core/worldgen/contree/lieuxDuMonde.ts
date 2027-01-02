@@ -16,7 +16,7 @@ const NOM_DE_TERRE_PERDUE: Readonly<Record<GenreDeTerrePerdue, string>> = { isla
 const kmTire = (graine: number, id: string, min: number, max: number) => min + (deriveSeed(graine, "contree", "distance", id) % (max - min + 1));
 
 /** Ce qui se lit de la carte seule : les sources de magie et les terres perdues. */
-export function lieuxDuMondeSansHistoire(world: Pick<AbstractWorld, "seed" | "sites" | "links" | "volcanoes">): LieuConnu[] {
+export function lieuxDuMondeSansHistoire(world: Pick<AbstractWorld, "seed" | "sites" | "links" | "possibleLinks" | "volcanoes">): LieuConnu[] {
   return [
     ...sourcesNaturelles(world).map((s): LieuConnu => {
       const id = `source:${s.siteId}`;

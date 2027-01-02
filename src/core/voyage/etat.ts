@@ -46,6 +46,15 @@ export const zBandeDuTroncon = z.object({
 });
 export type BandeDuTroncon = z.infer<typeof zBandeDuTroncon>;
 
+/**
+ * V5-18 — un col, un gué ou un pont du chemin : son identité vient de sa place.
+ * `siteId` : celle des deux villes dont il est le plus proche. `fort` : l'État
+ * de cette ville y tient une garde, face au pays d'à côté.
+ */
+export const GENRES_D_OUVRAGE = ["col", "gue", "pont"] as const;
+export const zOuvrage = z.object({ id: z.string().min(1).max(64), genre: z.enum(GENRES_D_OUVRAGE), km: z.number().nonnegative(), siteId: z.string().min(1).max(64), fort: z.literal(true).optional() });
+export type Ouvrage = z.infer<typeof zOuvrage>;
+
 export const zTronconDeVoyage = z.object({
   from: z.string().min(1).max(64),
   to: z.string().min(1).max(64),
@@ -74,6 +83,8 @@ export const zTronconDeVoyage = z.object({
   etapes: z.array(z.object({ km: z.number().nonnegative(), biome: z.enum(BIOMES), climate: zSettlementClimate })).min(1).max(12).optional(),
   /** V5-15 — où un sentier passe une rivière à gué, en km ; une route a son pont. Figé au départ, comme les étapes. */
   gues: z.array(z.number().nonnegative()).max(8).optional(),
+  /** V5-18 — les cols, les gués et les ponts du chemin, en km. Figés au départ, comme les étapes. */
+  ouvrages: z.array(zOuvrage).max(9).optional(),
   /** La page de la route, une fois née (V3.2-225). */
   roadEntityId: z.string().min(1).optional(),
   /**
