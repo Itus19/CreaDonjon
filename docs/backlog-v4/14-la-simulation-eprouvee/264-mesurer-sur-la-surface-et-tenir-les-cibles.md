@@ -1,4 +1,4 @@
-# ☐ V4-264 — Mesurer sur la Surface, récrire les budgets, et faire tenir les fourchettes par un test · `S` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-264 — Mesurer sur la Surface, récrire les budgets, et faire tenir les fourchettes par un test · `S` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -12,13 +12,11 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - La consigne du dossier (`.claude/rules/`) dit de lancer ce test avant de fusionner un changement de couche.
 
 **Critères d'acceptation**
-- [ ] Le tableau des mesures de la Surface est dans le ticket et dans la spec.
+- [x] Le tableau des mesures de la Surface est dans le ticket et dans la spec.
 - [x] `npm run apercu:budget` ne signale plus d'écart de réglage sur dix graines d'Anteau.
 - [x] Le test lent échoue si l'on dérègle une constante (vérifié une fois à la main).
 
 **Dépend de.** L'auteur, pour la mesure.
-
-**Reste ouvert** : la mesure sur la Surface (première case), et les budgets de temps de `specs/histoire-du-monde.md` §9 et §12.9 qui en viennent. Le geste est celui du premier point « À faire ».
 
 **Ce qui a été fait** (1er janvier 2027, tout ce qui ne demande pas la Surface).
 
@@ -36,4 +34,20 @@ Thème : [14-la-simulation-eprouvee](00-contexte.md) · Index : [BACKLOG_V4.md](
 - **Le test lent** : `coherence/banc.lent.test.ts`, 55 tests, 38 s, trois histoires de 2 000 ans sur une carte de 644 villes et 12 États (`carteDuBanc.json`, 614 ko, refaite par `scripts/azgaar/carteDuBanc.ts`). Il a son projet Vitest : `npm run test:lent` et `npm run test` le jouent, `test:core` et `test:unit` non. Il laisse un dixième de jeu au bord d'une fourchette, et quatre fourchettes propres à cette carte sont écrites dans le test.
 - **Vérifié à la main** : avec les bandes d'avant, il échoue sur deux réglages ; avec un seuil de trafic doublé, sur deux autres. **Sa limite** : la lassitude des guerres doublée ne le fait pas échouer ; il voit une dérive qui sort d'une fourchette, pas tout changement.
 - **Trouvé en chemin** : les fourchettes sont réglées sur Anteau, et les cartes que l'app génère ne leur ressemblent pas toutes. Sur onze d'entre elles, les grandes épidémies reviennent de 1,6 à 2,5 fois par siècle (cible 0,5 à 1,5) et 8 à 44 % des villes sont droguées (cible 2 à 8 %) : V5-64.
-- **Pas fait** : les temps par couche n'ont pas été relus ici, ils attendent la même mesure.
+
+**La mesure sur la Surface** (2 janvier 2027, lancée à distance par Claude avec `scripts/mesure-histoire.ts`, nouveau ; i5-1145G7, sur batterie, dans la machine virtuelle Linux de l'app Claude).
+
+| Anteau, 2 000 ans | Réglages simples | Tous les réglages de l'histoire vivants |
+|---|---|---|
+| La simulation seule | 15,8 s | 44,6 s |
+| Dont population | 3,7 s | 5,5 s |
+| Dont politique | 0,9 s | 9,2 s |
+| Dont société | 0,3 s | 4,0 s |
+| Avec la chronique et la frise | 19,3 s | 47,8 s |
+| Une année de jeu | 0,29 s | 0,36 s |
+| Une saison, sept villes | 0,08 s | 0,11 s |
+| Monde, résumé, instantané (ko) | 714, 463, 282 | 714, 534, 334 |
+
+- **Ce que ces chiffres valent** : la machine virtuelle est lente. Un même calcul y prend 1,7 s, contre 0,9 à 3,3 s dans le navigateur de la même Surface, selon ce que Windows lui accorde sur batterie. L'histoire se calcule dans le navigateur : compter de 8 à 25 s aux réglages simples. Pas mesuré : la Surface branchée.
+- **Les budgets se comptent en étalons** (`coherence/etalon.ts`) : le temps d'un petit travail fixe, mesuré juste avant. Toute l'histoire vaut 34 étalons sur la Surface et 29 à 39 dans le conteneur, alors que les secondes vont du simple au triple. Spec §9 et §12.9 récrites ; le banc les juge.
+- **Rien à optimiser d'évident** : au réglage vivant, le profil est plat (la fonction la plus lourde, les migrations, fait 4 % du temps). La politique vivante est une dizaine de pas qui coûtent chacun 0,1 à 0,4 s. Aller plus vite demanderait de passer des couches moins souvent, donc de changer l'histoire.

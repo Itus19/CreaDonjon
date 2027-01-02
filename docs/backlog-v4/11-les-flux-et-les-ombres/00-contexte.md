@@ -51,4 +51,4 @@ V4-213 (conception, Fable), puis V4-223 (le banc de cohérence, qui sert à rég
 | [V4-223](223-le-banc-de-coherence.md) | ☑ | Opus | sans | Le banc de cohérence : toutes les couches ensemble, sur vingt graines, et la chaîne des causes |
 | [V4-231](231-des-causes-pour-les-faits-politiques.md) | ☑ | Opus | sans | Une cause pour chaque fait politique : naissances et chutes d'États, soulèvements, capitales, religions |
 | [V4-232](232-regler-l-histoire-sur-le-banc.md) | ☑ | Opus | sans | Régler l'histoire sur le banc de cohérence : les écarts du premier passage |
-| [V4-233](233-tenir-le-budget-de-l-histoire.md) | ☐ | Opus | sans | Tenir le budget de l'histoire : catastrophes, récoltes, population et politique |
+| [V4-233](233-tenir-le-budget-de-l-histoire.md) | ☑ | Opus | sans | Tenir le budget de l'histoire : catastrophes, récoltes, population et politique |

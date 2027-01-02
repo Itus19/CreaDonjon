@@ -1,4 +1,4 @@
-# ☐ V4-233 — Tenir le budget de l'histoire : catastrophes, récoltes, population et politique · `S` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-233 — Tenir le budget de l'histoire : catastrophes, récoltes, population et politique · `S` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -9,7 +9,7 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 - Sinon, chercher dans les couches en faute ce qui alloue ou trie dans le pas annuel (§12.2) : `filter`, `[...]`, `new Set` par an. Le banc relève aussi le temps avant et après.
 
 **Critères d'acceptation**
-- [ ] Sur un portable ordinaire, les lignes `temps_*` du banc sont toutes dans leur budget.
+- [x] Sur un portable ordinaire, les lignes `temps_*` du banc sont toutes dans leur budget (les budgets récrits par V4-264, en étalons).
 - [x] Même monde, même graine : même journal qu'avant (test).
 
 **Dépend de.** V4-223.
@@ -58,3 +58,5 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 *Même histoire :* journal et instantané identiques, sur deux graines d'Anteau et trois jeux de réglages (simples, vivants, vivants avec les savoirs).
 
 *Il n'y a de nouveau plus de point chaud* : le reste est réparti sur une trentaine de couches.
+
+**Clôture du 2 janvier 2027.** La mesure est faite sur la Surface (V4-264) : 15,8 s, pas 1,5. Le budget de 1,5 s datait de huit couches et ne pouvait plus être tenu sans changer l'histoire ; il est récrit d'après la mesure, et se compte en étalons pour juger le code et non la machine.
