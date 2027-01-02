@@ -34,7 +34,7 @@ export const REGLES_DES_DOMAINES: Readonly<Record<Domaine, RegleDuDomaine>> = {
   objets: { sources: ["regles", "monde"], fixe: false, mondePret: true },
   prix: { sources: ["regles", "monde"], fixe: false, mondePret: true },
   magie: { sources: ["regles", "monde"], fixe: true, mondePret: true },
-  fois: { sources: ["sans", "monde"], fixe: false, mondePret: false },
+  fois: { sources: ["sans", "monde"], fixe: false, mondePret: true },
 };
 
 /** Ce qu'un jeu de règles a à lire, domaine par domaine. */
@@ -72,7 +72,8 @@ export function refusDeSource(contenu: ContenuDuRuleset, domaine: Domaine, sourc
   if (!regle.sources.includes(source)) return "hors_du_domaine";
   if (source === "monde" && !regle.mondePret) return "a_venir";
   // La magie du monde se joue sur les compétences : un jeu à classes garde ses sorts et ses emplacements.
-  if (source === "monde" && domaine === "magie" && !contenu.magieComposee) return "absent_des_regles";
+  // La Faveur d'un dieu (V5-34) paie les mêmes points : elle suit.
+  if (source === "monde" && (domaine === "magie" || domaine === "fois") && !contenu.magieComposee) return "absent_des_regles";
   const lu = LU_DANS[domaine];
   return source === "regles" && lu !== undefined && !contenu[lu] ? "absent_des_regles" : null;
 }
@@ -119,12 +120,16 @@ export function sourcesDeLaPartie(gardees: SourcesChoisies | null, monde: Pick<R
     if (d === "langues") return SOURCES.find((s) => SOURCES_DES_REGLAGES.langues[s] === monde.langues) ?? "sans";
     if (d === "prix") return monde.services === SOURCES_DES_REGLAGES.services.monde ? "monde" : "regles";
     if (d === "objets") return monde.butin === SOURCES_DES_REGLAGES.butin.monde ? "monde" : "regles";
-    return gardees?.[d] ?? (d === "fois" ? "sans" : "regles");
+    // V5-34 : une partie d'avant où la magie vient du monde y trouve aussi ses dieux.
+    return gardees?.[d] ?? (d === "fois" ? (gardees?.magie === "monde" ? "monde" : "sans") : "regles");
   });
 }
 
 /** V5-30 : la magie vient du monde (points, sorts composés) et non des sorts du ruleset. Son domaine ne suit aucun réglage de monde : ce que la création a gardé suffit. */
 export const magieDuMonde = (gardees: SourcesChoisies | null): boolean => sourcesDeLaPartie(gardees, {}).magie === "monde";
+
+/** V5-34 : suivre une foi a des effets en jeu. */
+export const foisDansLeJeu = (gardees: SourcesChoisies | null): boolean => sourcesDeLaPartie(gardees, {}).fois === "monde";
 
 /** Ces domaines ont leur propre réglage, changeable en jeu : leur source s'y lit, elle n'est pas gardée à côté. */
 const SUIVENT_UN_REGLAGE: ReadonlySet<Domaine> = new Set(["langues", "prix", "objets"]);

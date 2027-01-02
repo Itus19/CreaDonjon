@@ -1,10 +1,11 @@
 import { ceQuElleTient, doctrineDe, type Offrande } from "../worldgen/doctrine";
-import type { Domaine, FaitsDeFoi, FormeDeFoi } from "../worldgen/doctrineFaits";
+import { DIEUX_MAX, DOMAINES, FORMES_DE_FOI, type Domaine, type FaitsDeFoi, type FormeDeFoi } from "../worldgen/doctrineFaits";
 import type { Ecart } from "../worldgen/courants";
 import type { Pratique } from "../worldgen/coutumes";
 import type { DeedKind } from "../reputation/natures";
-import { rangDeValeur, type Valeur } from "../worldgen/valeurs";
+import { NB_VALEURS, rangDeValeur, type Valeur } from "../worldgen/valeurs";
 import type { FoiGardee } from "../schemas/foi";
+import type { ReponseDesDieux } from "./reponseDesDieux";
 import type { CatalogueDeCompetences } from "./competences";
 import { COUT_DU_NIVEAU } from "./pouvoirsMagiques";
 
@@ -133,10 +134,6 @@ export function avisDeLaFoi(foi: FoiLue): Record<ActeDeFoi, AvisDeLaFoi> {
 
 // ——— La Ferveur et la Faveur ——————————————————————————————————————————————————
 
-/** Le réglage « les dieux » (§8) : ils répondent, seulement en terre sacrée ou dans un lieu de culte, ou jamais. */
-export const REPONSES_DES_DIEUX = ["answer", "distant", "silent"] as const;
-export type ReponseDesDieux = (typeof REPONSES_DES_DIEUX)[number];
-
 export const FAVEUR_PAR_NIVEAU = 4;
 export const reserveDeFaveur = (ferveur: number): number => FAVEUR_PAR_NIVEAU * ferveur;
 /** Le rite du jour, et le même rendu dans un lieu de sa foi. */
@@ -204,9 +201,24 @@ export function gesteDeFoi(avant: FoiGardee, g: GesteDeFoi, p: { avis: Readonly<
 }
 
 /** La foi que tient sa page : la même qu'hier, ou une autre, qui repart sans Faveur. */
-export function foiSuivie(gardee: FoiGardee | undefined, nom: string, domaines: readonly Domaine[]): { foi: FoiGardee; convertie: boolean } {
-  if (gardee && gardee.of === nom) return { foi: { ...gardee, domains: [...domaines] }, convertie: false };
-  return { foi: { of: nom, domains: [...domaines], points: 0, acts: {}, pilgrimages: {} }, convertie: gardee !== undefined };
+export function foiSuivie(gardee: FoiGardee | undefined, lue: { nom: string } & FoiLue): { foi: FoiGardee; convertie: boolean } {
+  const creed = { facts: lue.faits, ways: [...lue.ways] };
+  if (gardee && gardee.of === lue.nom) return { foi: { ...gardee, creed }, convertie: false };
+  return { foi: { of: lue.nom, creed, points: 0, acts: {}, pilgrimages: {} }, convertie: gardee !== undefined };
+}
+export const doctrineGardee = (foi: FoiGardee): FoiLue => ({ faits: foi.creed.facts, ways: foi.creed.ways });
+export const domainesDe = (foi: FoiGardee): Domaine[] => foi.creed.facts.gods.map(([, d]) => DOMAINES[d]!);
+
+/**
+ * Une foi écrite à la main, que le monde généré ne connaît pas (« Tempus, la
+ * guerre ») : ses dieux règnent sur les domaines que le texte nomme, et elle
+ * n'a pas d'autre valeur que celles de ses dieux.
+ */
+export function foiEcriteALaMain(nom: string, domaines: readonly Domaine[]): FoiLue {
+  const zero = Array.from({ length: NB_VALEURS }, () => 0);
+  const dieu = (/^[^,(:]+/.exec(nom)?.[0] ?? nom).trim().slice(0, 80) || nom.slice(0, 80);
+  const forme: FormeDeFoi = domaines.length === 0 ? "philosophy" : domaines.length === 1 ? "monotheism" : "polytheism";
+  return { faits: { seed: 0, root: nom.slice(0, 200), form: FORMES_DE_FOI.indexOf(forme), gods: domaines.slice(0, DIEUX_MAX).map((d) => [dieu, DOMAINES.indexOf(d)]), people: null, born: null, inherited: [], values: zero, world: zero }, ways: [] };
 }
 
 // ——— Les prières ——————————————————————————————————————————————————————————————

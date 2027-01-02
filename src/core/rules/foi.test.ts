@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { CLES_D_ECARTS } from "../worldgen/courants";
-import { DOMAINES, FORMES_DE_FOI, type Domaine, type FaitsDeFoi, type FormeDeFoi } from "../worldgen/doctrineFaits";
+import { DOMAINES, FORMES_DE_FOI, zFaitsDeFoi, type Domaine, type FaitsDeFoi, type FormeDeFoi } from "../worldgen/doctrineFaits";
 import { NB_VALEURS, rangDeValeur, type Valeur } from "../worldgen/valeurs";
 import type { FoiGardee } from "../schemas/foi";
 import type { CatalogueDeCompetences } from "./competences";
-import { ACTES_DE_FOI, avisDeLaFoi, CLES_D_ACTES, foiSuivie, gesteDeFoi, prieresDe, reserveDeFaveur, unDieuRepond, type GesteDeFoi } from "./foi";
+import { ACTES_DE_FOI, avisDeLaFoi, CLES_D_ACTES, domainesDe, foiEcriteALaMain, foiSuivie, gesteDeFoi, prieresDe, reserveDeFaveur, unDieuRepond, type GesteDeFoi } from "./foi";
 
 const faits = (valeurs: Partial<Record<Valeur, number>>, dieux: Domaine[] = ["law"], forme: FormeDeFoi = "monotheism"): FaitsDeFoi => {
   const values = Array.from({ length: NB_VALEURS }, () => 0);
@@ -13,7 +13,7 @@ const faits = (valeurs: Partial<Record<Valeur, number>>, dieux: Domaine[] = ["la
 };
 const DOUCE = avisDeLaFoi({ faits: faits({ mutual_aid: 6, warlike: -6, concord: 5 }, ["healing"]), ways: [] });
 const CRUELLE = avisDeLaFoi({ faits: faits({ warlike: 9, concord: -6, law: -5 }, ["war"], "dark_cult"), ways: [] });
-const NEUVE: FoiGardee = { of: "Ordre du Soleil", domains: ["sun"], points: 0, acts: {}, pilgrimages: {} };
+const NEUVE: FoiGardee = { of: "Ordre du Soleil", creed: { facts: faits({}, ["sun"]), ways: [] }, points: 0, acts: {}, pilgrimages: {} };
 const faire = (foi: FoiGardee, g: GesteDeFoi, plus: Partial<Parameters<typeof gesteDeFoi>[2]> = {}) => gesteDeFoi(foi, g, { avis: DOUCE, jour: "scene:1", niveau: 3, repond: true, ...plus });
 
 describe("ce qu'une foi pense d'un acte (V5-34)", () => {
@@ -86,9 +86,20 @@ describe("la Faveur (V5-34)", () => {
 
   it("changer de foi repart sans Faveur ; la même garde tout", () => {
     const foi = { ...NEUVE, points: 7 };
-    expect(foiSuivie(foi, "Ordre du Soleil", ["sun"])).toEqual({ foi, convertie: false });
-    expect(foiSuivie(foi, "Rite d'Alme", ["moon"])).toMatchObject({ convertie: true, foi: { points: 0, domains: ["moon"] } });
-    expect(foiSuivie(undefined, "Rite d'Alme", ["moon"]).convertie).toBe(false);
+    const lune = { nom: "Rite d'Alme", faits: faits({}, ["moon"]), ways: [] };
+    expect(foiSuivie(foi, { nom: "Ordre du Soleil", faits: faits({}, ["sun"]), ways: [] })).toEqual({ foi, convertie: false });
+    const autre = foiSuivie(foi, lune);
+    expect(autre).toMatchObject({ convertie: true, foi: { points: 0 } });
+    expect(domainesDe(autre.foi)).toEqual(["moon"]);
+    expect(foiSuivie(undefined, lune).convertie).toBe(false);
+  });
+
+  it("une foi écrite à la main suit les domaines que le texte nomme", () => {
+    const { faits: f, ways } = foiEcriteALaMain("Tempus (la guerre)", ["war"]);
+    expect(zFaitsDeFoi.safeParse(f).success).toBe(true);
+    expect(f.gods).toEqual([["Tempus", DOMAINES.indexOf("war")]]);
+    expect(avisDeLaFoi({ faits: f, ways }).vanquish.avis).toBe("valorise");
+    expect(foiEcriteALaMain("Rien de connu", []).faits.gods).toEqual([]);
   });
 });
 
