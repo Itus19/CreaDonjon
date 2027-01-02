@@ -6,6 +6,7 @@ import { SUBSTANCES } from "@/src/core/nature/substances";
 import { itemCostPrice, priceCp } from "@/src/core/rules/priceList";
 import { regleDeDependance, type RegleDeDependance } from "@/src/core/rules/dependance";
 import { zDependenceBlockData, zItemPropertiesBlockData, zSubstanceBlockData, type DependenceBlockData, type SubstanceBlockData } from "@/src/core/schemas/rule-blocks";
+import { cleParCote } from "@/lib/supabase/cote";
 import { epoqueDesRegles } from "@/src/server/repos/epoqueDesRegles";
 import { listRuleEntryBlocksByKeys } from "@/src/server/services/rules";
 
@@ -38,11 +39,12 @@ const memoire = new Map<string, { expire: number; epoque: number; valeur: Promis
  * la table.
  */
 export function substancesDuMonde(supabase: TypedClient, worldId: string): Promise<SubstancesDuMonde> {
-  const connu = memoire.get(worldId);
+  const cle = cleParCote(supabase, worldId);
+  const connu = memoire.get(cle);
   if (connu && connu.expire > Date.now() && connu.epoque === epoqueDesRegles()) return connu.valeur;
   const valeur = lire(supabase, worldId);
-  memoire.set(worldId, { expire: Date.now() + DUREE_MS, epoque: epoqueDesRegles(), valeur });
-  valeur.then(undefined, () => memoire.delete(worldId));
+  memoire.set(cle, { expire: Date.now() + DUREE_MS, epoque: epoqueDesRegles(), valeur });
+  valeur.then(undefined, () => memoire.delete(cle));
   return valeur;
 }
 

@@ -4,7 +4,7 @@ import { getWorldBySlug } from "@/src/server/services/worlds";
 import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 import { listEntities } from "@/src/server/services/entities";
 import { listCampaigns } from "@/src/server/services/campaigns";
-import { isSuperadmin } from "@/src/server/services/account";
+import { peutJouerEnSolo } from "@/src/server/services/account";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import CampaignsPanel from "@/components/shell/CampaignsPanel";
 import RegisterPrimaryWindow from "@/components/shell/RegisterPrimaryWindow";
@@ -46,7 +46,7 @@ export default async function MjGestionCampagnePage({
     listEntities(supabase, world.id, user?.id ?? null),
     listCampaigns(supabase, world.id),
     getWorldDefaultRulesetId(supabase, world.id),
-    user ? isSuperadmin(supabase, user.id) : Promise.resolve(false),
+    user ? peutJouerEnSolo(supabase, user.id) : Promise.resolve(false),
     user ? isWorldAdmin(supabase, { worldId: world.id, userId: user.id }) : Promise.resolve(false),
   ]);
   // ADR 0103 : la façon de jouer, lue seulement pour le MJ d'une campagne existante.

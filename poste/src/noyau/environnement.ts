@@ -20,6 +20,8 @@ export type Poste = {
   readonly dossier: string;
   /** La clé de la machine, ouverte par Windows. `null` : le serveur garde la sienne dans un fichier. */
   readonly cleMachine: string | null;
+  /** V5-72 — la base de la machine. `null` : elle n'est pas là, et le serveur ne connaît que la table en ligne. */
+  readonly machine: { readonly url: string; readonly cles: { readonly anon: string; readonly comptes: string; readonly moteur: string } } | null;
 };
 
 export function environnementDuServeur(systeme: Env, poste: Poste): Record<string, string> {
@@ -39,6 +41,8 @@ export function environnementDuServeur(systeme: Env, poste: Poste): Record<strin
     AI_ALLOW_PRIVATE_ADDRESSES: "1",
     NEXT_PUBLIC_SUPABASE_URL: poste.base.url,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: poste.base.clePublique,
+    // Sans NEXT_PUBLIC_ : lues au lancement, et jamais envoyées à la page. La clé service n'en fait pas partie (règle 2).
+    ...(poste.machine ? { POSTE_BASE_URL: poste.machine.url, POSTE_BASE_CLE_PUBLIQUE: poste.machine.cles.anon, POSTE_CLE_COMPTES: poste.machine.cles.comptes, POSTE_CLE_MOTEUR: poste.machine.cles.moteur } : {}),
     ...(poste.cleMachine ? { POSTE_CLE_MACHINE: poste.cleMachine } : {}),
   };
 }

@@ -35,7 +35,7 @@ const parRuleset = new Map<string, EnMemoire<DefinitionsDEtats>>();
 
 /** Les définitions des états d'un ruleset (sa chaîne d'héritage comprise). */
 export function definitionsDEtatsDuRuleset(supabase: TypedClient, rulesetId: string): Promise<DefinitionsDEtats> {
-  return retenir(parRuleset, rulesetId, () => lireLesFiches(supabase, rulesetId));
+  return retenir(parRuleset, supabase, rulesetId, () => lireLesFiches(supabase, rulesetId));
 }
 
 /** Les définitions des états du ruleset d'une campagne ; le SRD si la campagne est absente ou introuvable. */

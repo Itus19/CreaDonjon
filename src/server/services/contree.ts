@@ -1,4 +1,5 @@
 import "server-only";
+import { cleParCote } from "@/lib/supabase/cote";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { MapGeometryBlockData } from "@/src/core/schemas/blocks/mapGeometry";
@@ -54,7 +55,7 @@ const gardees = new Map<string, Promise<ContreeGardee | null>>();
 
 export async function contreeDeLaCarte(supabase: TypedClient, carte: CarteDuMonde): Promise<ContreeGardee | null> {
   // V5-14 : une retouche du monde change la carte sans changer le bloc du tirage.
-  const cle = `${carte.block.id}:${carte.block.version}:${carte.retouches.bloc?.version ?? 0}`;
+  const cle = cleParCote(supabase, `${carte.block.id}:${carte.block.version}:${carte.retouches.bloc?.version ?? 0}`);
   const deja = gardees.get(cle);
   if (deja) return deja;
   const calcul = preparer(supabase, carte);

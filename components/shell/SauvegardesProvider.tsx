@@ -111,7 +111,7 @@ export default function SauvegardesProvider({
     if (!campaignId) return;
     const filtre = `campaign_id=eq.${campaignId}`;
     const canal = supabase
-      .channel(`save_requests:${campaignId}`)
+      ?.channel(`save_requests:${campaignId}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "save_requests", filter: filtre }, (payload) => {
         setEtat((e) => appliquerSignal(e, { type: "INSERT", ligne: payload.new }));
       })
@@ -134,7 +134,7 @@ export default function SauvegardesProvider({
       })
       .subscribe();
     return () => {
-      supabase.removeChannel(canal);
+      if (canal) void supabase?.removeChannel(canal);
     };
   }, [campaignId, supabase]);
 

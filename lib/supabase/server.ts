@@ -1,6 +1,6 @@
 import { cache } from "react";
-import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { construireAvecCookies, coteDeLaRequete } from "@/lib/supabase/cote";
 import { measuredFetch } from "@/lib/supabase/measuredFetch";
 
 /**
@@ -20,28 +20,25 @@ import { measuredFetch } from "@/lib/supabase/measuredFetch";
 export const createClient = cache(async function createClient() {
   const cookieStore = await cookies();
 
-  return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+  return construireAvecCookies(
+    await coteDeLaRequete(),
     {
-      // Mesure du cablage (V3.1-62), developpement seulement : `undefined` sinon.
-      global: { fetch: measuredFetch("serveur") },
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet) {
-          try {
-            for (const { name, value, options } of cookiesToSet) {
-              cookieStore.set(name, value, options);
-            }
-          } catch {
-            // catch-attendu : called from a Server Component: safe to ignore when
-            // middleware is refreshing the session instead.
+      getAll() {
+        return cookieStore.getAll();
+      },
+      setAll(cookiesToSet) {
+        try {
+          for (const { name, value, options } of cookiesToSet) {
+            cookieStore.set(name, value, options);
           }
-        },
+        } catch {
+          // catch-attendu : called from a Server Component: safe to ignore when
+          // middleware is refreshing the session instead.
+        }
       },
     },
+    // Mesure du cablage (V3.1-62), developpement seulement : `undefined` sinon.
+    measuredFetch("serveur"),
   );
 });
 

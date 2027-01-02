@@ -101,6 +101,18 @@ async function main() {
     }, `/azgaar/${VERSION_AZGAAR}/index.html?seed=5&width=900&height=500`);
     verifier("l'en-tête isole le cadre à lui seul", lectures === "fermé", lectures);
 
+    // En ligne et côté machine (V5-72), l'adresse n'est pas `127.0.0.1` : le générateur s'y comporte autrement.
+    const ailleurs = await navigateur.newPage();
+    await ailleurs.goto(origine.replace("127.0.0.1", "solo.localhost"));
+    const sousUnAutreNom = await ailleurs.evaluate(async () => {
+      const { Monde } = window as unknown as { Monde: typeof import("../../lib/monde/genererLaCarte") };
+      return Monde.genererLaCarte({ graine: 3, delaiMs: 20_000 }).then(
+        () => "rendue",
+        (e: Error) => e.message
+      );
+    }, undefined);
+    verifier("la carte naît aussi sous un autre nom que 127.0.0.1", sousUnAutreNom === "rendue", sousUnAutreNom);
+
     const annulee = await page.evaluate(async () => {
       const { Monde } = window as unknown as { Monde: typeof import("../../lib/monde/genererLaCarte") };
       const arret = new AbortController();

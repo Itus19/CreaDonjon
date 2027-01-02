@@ -11,8 +11,8 @@ export function partiesContexte(contexte: DonneesCompte["contexte"]): { cle: "me
 }
 
 /** Les entrées du sommaire : les sections décidées, Apparence seulement si elle est fournie (V3.1-81). */
-export function entreesSommaire(params: { aRejointParUnLien: boolean; avecApparence: boolean; avecApp: boolean }): SectionCompte[] {
-  return sectionsCompte({ aRejointParUnLien: params.aRejointParUnLien, avecApp: params.avecApp }).filter(
+export function entreesSommaire(params: { aRejointParUnLien: boolean; avecApparence: boolean; avecApp: boolean; surLaMachine?: boolean }): SectionCompte[] {
+  return sectionsCompte({ aRejointParUnLien: params.aRejointParUnLien, avecApp: params.avecApp, surLaMachine: params.surLaMachine }).filter(
     (s) => s !== "apparence" || params.avecApparence,
   );
 }

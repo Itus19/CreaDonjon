@@ -1,5 +1,6 @@
 "use client";
 
+import { SeFaitEnLigne } from "./Cote";
 import { origineDesLiens } from "@/lib/poste/origineDesLiens";
 import { useState } from "react";
 import Dropdown from "@/components/shared/Dropdown";
@@ -322,7 +323,7 @@ export default function CampaignDetail({
 
   return (
     <div className="flex flex-col gap-5 border-t border-edge/60 pt-4 text-sm">
-      {canManage && <InviteLinkPanel campaignId={campaignId} onEmailInvite={inviteByEmail} notice={notice} characters={worldEntities} />}
+      {canManage && <SeFaitEnLigne><InviteLinkPanel campaignId={campaignId} onEmailInvite={inviteByEmail} notice={notice} characters={worldEntities} /></SeFaitEnLigne>}
       {error && <p className="text-xs text-danger">{error}</p>}
 
       {/* Les MJ sur une ligne : un MJ peut deja tout modifier. */}

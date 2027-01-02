@@ -22,6 +22,9 @@ describe("la base de la machine", () => {
     expect(aiguiller("/rest/v1/worlds", "127.0.0.1:4000", "https://pirate.example")).toEqual(refus);
     expect(aiguiller("/rest/v1/worlds", "127.0.0.1:4000", "null")).toEqual(refus);
     expect(aiguiller("/rest/v1/worlds", "127.0.0.1:4000", "http://127.0.0.1:3000").vers).toBe("donnees");
+    expect(aiguiller("/storage/v1/object/sign/x", "127.0.0.1:4000", "http://solo.localhost:3000").vers).toBe("fichiers");
+    expect(aiguiller("/rest/v1/worlds", "127.0.0.1:4000", "http://solo.127.0.0.1:3000")).toEqual(refus);
+    expect(aiguiller("/rest/v1/worlds", "solo.localhost:4000", undefined)).toEqual(refus);
   });
 
   it("signe des clés que le service de données sait vérifier", () => {

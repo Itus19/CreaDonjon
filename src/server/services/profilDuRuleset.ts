@@ -41,7 +41,7 @@ const PROFIL_DU_SRD: ProfilDuRuleset = { profil: "srd", contenu: contenuDuRulese
 export async function profilDuRuleset(supabase: TypedClient, rulesetId: string): Promise<ProfilDuRuleset> {
   const chaine = await walkRulesetChain(supabase, rulesetId);
   if (!chaine[0] || chaine[0].isOfficialBase) return PROFIL_DU_SRD;
-  return retenir(parRuleset, rulesetId, () => lireLeProfil(supabase, rulesetId, chaine));
+  return retenir(parRuleset, supabase, rulesetId, () => lireLeProfil(supabase, rulesetId, chaine));
 }
 
 /** Pour les tests : tout oublier. */

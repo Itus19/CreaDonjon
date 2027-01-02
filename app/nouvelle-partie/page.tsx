@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
-import { isSuperadmin } from "@/src/server/services/account";
+import { peutJouerEnSolo } from "@/src/server/services/account";
 import { listSelectableRulesetsForCurrentUser } from "@/src/server/services/rules";
 import { listOwnedWorlds } from "@/src/server/repos/worlds";
 import { drawGameSeed } from "@/src/core/worldgen/gameSeed";
@@ -16,7 +16,7 @@ export default async function NouvellePartiePage({ searchParams }: { searchParam
   const supabase = await createClient();
   const user = await getAuthUser(supabase);
   if (!user) redirect("/login");
-  const [solo, rulesets, mondes] = await Promise.all([isSuperadmin(supabase, user.id), listSelectableRulesetsForCurrentUser(supabase), listOwnedWorlds(supabase, user.id)]);
+  const [solo, rulesets, mondes] = await Promise.all([peutJouerEnSolo(supabase, user.id), listSelectableRulesetsForCurrentUser(supabase), listOwnedWorlds(supabase, user.id)]);
   // V2-M2 : le solo reste réservé au superadmin ; l'action le revérifie.
   if (!solo) notFound();
   // V3.2-78 (point 8) : « Recommencer à neuf » préchoisit le monde d'origine, seulement s'il est bien à la personne (sinon, l'écran part de rien).

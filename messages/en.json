@@ -2019,6 +2019,7 @@
     }
   },
   "compte": {
+    "seChangeEnLigne": "Your name and account are changed from the online table.",
     "titre": "Account",
     "sommaireAria": "Account sections",
     "sections": {
@@ -2109,7 +2110,22 @@
     "garderLesDeux": "Keep both",
     "garderLesDeuxNote": "The file becomes a second, separate game, with its own world."
   },
+  "cote": {
+    "machine": "This computer",
+    "table": "Online table",
+    "versMachine": "Go to this computer",
+    "versTable": "Go to the table",
+    "horsLigne": "Table: offline",
+    "seFaitEnLigne": "Sharing and inviting happen from the online table: an address on this computer opens nothing elsewhere.",
+    "premiereFois": "Your solo games live here and play without Internet. The first time, go through the online table to say who you are; this computer remembers it afterwards.",
+    "direQuiJeSuis": "Go through the online table"
+  },
   "accueil": {
+    "nouvellePartie": "New game",
+    "nouvellePartieNote": "Solo, even offline, with the official rules",
+    "jouerSoloIci": "Play solo on this computer",
+    "jouerSoloIciNote": "Even offline, with the official rules.",
+    "jouerSoloEnLigne": "Play solo online",
     "ouvrir": "Open",
     "nouveauMondeSousTitre": "Run, play or go solo",
     "navigation": "Home navigation",
@@ -3305,6 +3321,7 @@
     "queteCocheImpossible": "This step could not be ticked."
   },
   "ecranTitre": {
+    "jouerIci": "Play on this computer",
     "menu": "‹ Menu",
     "titreMenu": "Entry menu",
     "seConnecter": "Sign in",

@@ -28,6 +28,8 @@ interface EcranTitreProps {
   logoUrl: string | null;
   /** Sur l'app installée (V4-4), l'adresse du portail, où se crée un compte ; `null` ailleurs. */
   portail: string | null;
+  /** L'adresse des parties de la machine (V5-72) ; `null` quand il n'y en a pas. */
+  machine: string | null;
 }
 
 /**
@@ -36,7 +38,7 @@ interface EcranTitreProps {
  * mène toujours à un compte « tag » (nom + mot de passe, aucun email) ; `/signup`
  * (compte à email) n'est pas lié d'ici.
  */
-export function EcranTitre({ name, tagline, logoKey, logoUrl, portail }: EcranTitreProps) {
+export function EcranTitre({ name, tagline, logoKey, logoUrl, portail, machine }: EcranTitreProps) {
   const t = useTranslations("ecranTitre");
   const [panneau, setPanneau] = useState<PanneauTitre>("menu");
   const searchParams = useSearchParams();
@@ -83,6 +85,11 @@ export function EcranTitre({ name, tagline, logoKey, logoUrl, portail }: EcranTi
             <button type="button" onClick={() => setPanneau("invitation")} className={PILULE}>
               {t("lienInvitation")}
             </button>
+            {machine && (
+              <a href={machine} className={`${PILULE} text-center`}>
+                {t("jouerIci")}
+              </a>
+            )}
           </nav>
         ) : (
           <section className={PANNEAU_VERRE}>

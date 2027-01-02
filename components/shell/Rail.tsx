@@ -8,6 +8,8 @@ import { CLE_RAIL_REPLIE, ecrireRailReplie, lireRailReplie } from "@/lib/ui/rail
 import FeuilleDuBas from "@/components/shared/FeuilleDuBas";
 import { useDiceRoll } from "./DiceRollPanel";
 import PastilleDe, { useLibelleDe } from "./PastilleDe";
+import type { Cote } from "@/lib/poste/cote";
+import { useCote, useEnLigne } from "./Cote";
 import RadioWidget from "./RadioWidget";
 import { useMatchMedia, WINDOWS_MOBILE_QUERY } from "./useMatchMedia";
 
@@ -248,6 +250,7 @@ export function Rail({
         }`}
       >
         {children}
+        <MentionDuCote />
         <button
           type="button"
           onClick={onBasculer}
@@ -404,6 +407,50 @@ export function RailRow(props: RailRowProps) {
     <button type={props.soumettre ? "submit" : "button"} onClick={props.onClick} title={titre} className={classe}>
       {contenu}
     </button>
+  );
+}
+
+// ---- le côté (V5-72) -------------------------------------------------------
+
+function IconeCote({ cote }: { cote: Cote }) {
+  return cote === "machine" ? (
+    <TraitSvg>
+      <rect x="4" y="5" width="16" height="11" rx="1.5" />
+      <path d="M2 19.5h20" />
+    </TraitSvg>
+  ) : (
+    <TraitSvg>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M3.5 12h17M12 3.5c2.6 2.4 3.9 5.2 3.9 8.5s-1.3 6.1-3.9 8.5c-2.6-2.4-3.9-5.2-3.9-8.5s1.3-6.1 3.9-8.5Z" />
+    </TraitSvg>
+  );
+}
+
+/** La partie du rail qui dit où l'on est, et la porte vers l'autre côté. Un `<a>` : on change d'adresse et de session. */
+function MentionDuCote() {
+  const t = useTranslations("cote");
+  const ici = useCote();
+  const { replie } = useRail();
+  const enLigne = useEnLigne();
+  if (!ici) return null;
+  const la: Cote = ici.cote === "machine" ? "table" : "machine";
+  const fermee = la === "table" && !enLigne;
+  const libelle = fermee ? t("horsLigne") : t(la === "machine" ? "versMachine" : "versTable");
+  return (
+    <RailPart className="shrink-0 p-2">
+      <p className={`${CLASSE_LIGNE} pointer-events-none`} title={replie ? t(ici.cote) : undefined}>
+        <ContenuLigne icone={<IconeCote cote={ici.cote} />} libelle={t(ici.cote)} actif replie={replie} />
+      </p>
+      {fermee ? (
+        <p className={`${CLASSE_LIGNE} pointer-events-none opacity-60`}>
+          <ContenuLigne icone={<IconeCote cote={la} />} libelle={libelle} replie={replie} />
+        </p>
+      ) : (
+        <a href={ici.porte} className={CLASSE_LIGNE} title={replie ? libelle : undefined}>
+          <ContenuLigne icone={<IconeCote cote={la} />} libelle={libelle} replie={replie} />
+        </a>
+      )}
+    </RailPart>
   );
 }
 
