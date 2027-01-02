@@ -124,6 +124,9 @@ export function validerTemoignage(
   return { ok: true, absent };
 }
 
+/** Le bloc public où s'alignent les témoignages d'une page. */
+export const TEMOIGNAGES_LABEL = "Témoignages";
+
 /** La phrase notée sur la page : attribuée, entre guillemets. */
 export function segmentDeTemoignage(informant: string, claim: string): string {
   return `Selon ${informant} : « ${claim.trim()} »`;

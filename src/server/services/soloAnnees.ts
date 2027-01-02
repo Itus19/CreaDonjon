@@ -41,6 +41,7 @@ import { listRuntimeStatesForCampaign } from "@/src/server/repos/runtimeState";
 import { horsDuTemps } from "@/src/core/rules/horsDuTemps";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import { ecrireSurLaPage } from "@/src/server/services/pageDuDefunt";
+import { TRAITS_DU_VISAGE } from "@/src/core/worldgen/traits";
 import { poserLesTraitsDeFamille } from "@/src/server/services/traitsDeFamille";
 import { vivreLeursAnnees } from "@/src/server/services/viesDesPnj";
 import { applyRuntimeStateChange } from "@/src/server/services/runtimeState";
@@ -176,7 +177,7 @@ export async function laisserPasserLesAnnees(
     if (enfant) nes.push(enfant);
   }
   // V4-33 : ce qui se voit d'un visage d'enfant ; sa taille et sa carrure se diront quand on le ou la rencontrera.
-  await poserLesTraitsDeFamille(supabase, { worldId: p.worldId, scene: p.scene, ids: nes, traits: ["skin", "hair_color", "eyes"], callerId: p.userId });
+  await poserLesTraitsDeFamille(supabase, { worldId: p.worldId, scene: p.scene, ids: nes, traits: ["skin", "hair_color", "eyes", ...TRAITS_DU_VISAGE], callerId: p.userId });
 
   // 3. Le monde : règnes, guerres, villes.
   const monde = await faireVivreLeMonde(supabase, { ...p, graine, calendrier, anneeDuJour: aujourdhui?.year ?? null, anneeDuRetour: anneeDuJourDeJeu(p.scene.time.day + jours, calendrier), longueurAn: yearLength(calendrier) || 365, joursDAbsence: jours });

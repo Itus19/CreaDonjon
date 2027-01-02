@@ -8,14 +8,14 @@ import type { LiensDeFamille } from "@/src/core/family/links";
 import { aDroitAUneAutreUnion, anDeTrainDeVie, contesterLePartage, gardeLeToit, palierDeLaMaison, partDHeritage, payerLEchange, proposeraitDAdopter, termesDeLUnion, tientLaPlaceDeLEpoux, toitQuiSOuvre, vuDeLAutre, type TermesDeLUnion } from "@/src/core/family/unionEnJeu";
 import { ageFromCharacter } from "@/src/core/genealogy/lifeDates";
 import { isComputedPersonId } from "@/src/core/intrigues/notables";
-import { gendersFromPronounSets, penchantsOf } from "@/src/core/psyche/orientation";
+import { penchantsOf } from "@/src/core/psyche/orientation";
 import { totalValueCp } from "@/src/core/rules/currency";
 import {
   avecLaDette, avecLaProposition, avecLeDeuil, avecLEnfant, avecLeToit, avecLHeritage, JOURS_PAR_MOIS, maisonVide, ouvrirUnToit, paroleDeMaison, passerLesJours, payerUneDette, repondreALaMaison,
   type HeritageRecu, type MaisonDuPersonnage, type Proposition,
 } from "@/src/core/rules/maisonDuPersonnage";
 import { enfantReconnu, joursDAttente, partager, prixDeLAccord } from "@/src/core/rules/enfantsDuPersonnage";
-import { zPronouns } from "@/src/core/rules/pronouns";
+import { genreDeLaPage } from "@/src/core/rules/genreDeLaPage";
 import { SEUIL_D_AMITIE } from "@/src/core/rules/releve";
 import { sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
 import { villeDeLaScene } from "@/src/core/rules/sceneLife";
@@ -254,11 +254,6 @@ const CHANCE_DE_SOLLICITER = 0.1;
 /** Au-delà, un foyer sans enfant ne cherche plus à en avoir. */
 const AGE_MAX_POUR_UN_ENFANT = 50;
 
-const genreDuBloc = (data: unknown): Genre | undefined => {
-  const dits = gendersFromPronounSets(zPronouns.safeParse((data as { pronouns?: unknown } | null)?.pronouns).data?.sets ?? []);
-  return dits.length === 1 && dits[0] !== "n" ? dits[0] : undefined;
-};
-
 export interface SemaineEnVille {
   scene: SceneState;
   qui: Pick<QuiJoue, "campaignId" | "worldId" | "pcEntityId" | "callerId">;
@@ -307,11 +302,11 @@ export async function semaineDeLaMaison(supabase: TypedClient, s: SemaineEnVille
   const gensDIci = [...s.personalities.keys()].filter((id) => id !== pj).sort();
   const aGuetter = proches.filter((id) => !m.deuils.includes(id));
   const [blocs, attitudes, calendrier] = await Promise.all([
-    listBlocksByTypesForEntities(supabase, [pj, ...aGuetter], ["character"]),
+    listBlocksByTypesForEntities(supabase, [pj, ...aGuetter], ["character", "infobox"]),
     gensDIci.length > 0 ? listAttitudesTowardTarget(supabase, { campaignId: qui.campaignId, sourceEntityIds: gensDIci, targetEntityId: pj }) : Promise.resolve([]),
     getCalendar(supabase, qui.worldId),
   ]);
-  const ficheDe = (id: string) => blocs.find((b) => b.entity_id === id)?.data;
+  const ficheDe = (id: string) => blocs.find((b) => b.entity_id === id && b.block_type === "character")?.data;
   const date = sceneCalendarDate(jour, calendrier);
   const joursParAn = yearLength(calendrier) || 365;
   const vie = scene.trainDeVie?.[pj];
@@ -368,7 +363,7 @@ export async function semaineDeLaMaison(supabase: TypedClient, s: SemaineEnVille
   const adulte = estAdulteDIntimite(ageDuPj, maturiteParDefaut(settlement));
   const usages = usagesDeLIntime(settlement.history_present);
   if (adulte && usages && m.propositions.length === 0) {
-    const proposition = await quiSePropose(supabase, { s, m, ici, usages, attitudes, ageDuPj: ageDuPj!, genrePj: genreDuBloc(ficheDe(pj)), pjEstUni: conjoints.length > 0, conjoints, parents, aisanceDuPj, palierDuPj: vie?.vecu ?? vie?.palier ?? "modeste", joursParAn, date, conditionIci });
+    const proposition = await quiSePropose(supabase, { s, m, ici, usages, attitudes, ageDuPj: ageDuPj!, genrePj: genreDeLaPage(blocs.filter((b) => b.entity_id === pj)), pjEstUni: conjoints.length > 0, conjoints, parents, aisanceDuPj, palierDuPj: vie?.vecu ?? vie?.palier ?? "modeste", joursParAn, date, conditionIci });
     if (proposition) {
       m = avecLaProposition(m, proposition);
       const [fiche] = await listEntitiesByIds(supabase, [pj]);
@@ -379,8 +374,8 @@ export async function semaineDeLaMaison(supabase: TypedClient, s: SemaineEnVille
   return change ? { scene: poserLaMaison(scene, pj, m), faits } : { scene, faits: [] };
 }
 
-const genresDe = (blocs: readonly { entity_id: string; data: unknown }[]) => ({
-  genres: new Map(blocs.flatMap((b) => { const g = genreDuBloc(b.data); return g ? [[b.entity_id, g] as const] : []; })),
+const genresDe = (blocs: readonly { entity_id: string; block_type: string; data: unknown }[]) => ({
+  genres: new Map([...new Set(blocs.map((b) => b.entity_id))].flatMap((id) => { const g = genreDeLaPage(blocs.filter((b) => b.entity_id === id)); return g ? [[id, g] as const] : []; })),
 });
 
 async function quiSePropose(
@@ -423,13 +418,13 @@ async function quiSePropose(
   if (candidats.length === 0) return null;
 
   const ids = candidats.map((c) => c.id);
-  const [fiches, gens] = await Promise.all([listBlocksByTypesForEntities(supabase, ids, ["character"]), listEntitiesByIds(supabase, ids)]);
+  const [fiches, gens] = await Promise.all([listBlocksByTypesForEntities(supabase, ids, ["character", "infobox"]), listEntitiesByIds(supabase, ids)]);
   for (const c of candidats) {
     const nom = gens.find((g) => g.id === c.id)?.name;
-    const fiche = fiches.find((b) => b.entity_id === c.id)?.data;
+    const fiche = fiches.find((b) => b.entity_id === c.id && b.block_type === "character")?.data;
     const age = ageFromCharacter(fiche, p.date) ?? s.liens.ages[c.id] ?? null;
     if (!nom || s.liens.morts.has(c.id) || !estAdulteDIntimite(age, maturiteParDefaut(s.settlement))) continue;
-    const genre = genreDuBloc(fiche);
+    const genre = genreDeLaPage(fiches.filter((b) => b.entity_id === c.id));
     const sienne = p.conditionIci(c.id, s.settlement);
     const commun = { de: c.id, nom, cityId: s.city.cityId, jour };
     if (c.seDeclare && c.attirance >= LIEN_POUR_UNE_UNION) {

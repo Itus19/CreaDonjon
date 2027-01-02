@@ -8,7 +8,7 @@ import { gendersFromPronounSets, penchantsOf } from "@/src/core/psyche/orientati
 import { sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
 import { amitieDansLaScene, personneIntime, type FicheIntime } from "@/src/core/rules/sceneLife";
 import { presentsIci } from "@/src/core/rules/scenePresence";
-import { zPronouns } from "@/src/core/rules/pronouns";
+import { genreDeLaPage, pronomsDeLaPage } from "@/src/core/rules/genreDeLaPage";
 import { zPersonalityBlockData } from "@/src/core/schemas/blocks/personality";
 import { yearLength } from "@/src/core/calendar/sortKey";
 import { aDroitAUneAutreUnion, palierDeLaMaison, rienAAnnoncer, termesDeLUnion, type TermesDeLUnion } from "@/src/core/family/unionEnJeu";
@@ -54,13 +54,11 @@ export const conjointsDe = (id: string, liens: readonly LienEcrit[]): { avec: st
 
 /** Femme ou homme, quand les pronoms le disent sans hésiter. */
 const genreDe = (id: string, blocs: readonly Bloc[]): "f" | "m" | undefined => {
-  const dits = gendersFromPronounSets(pronomsDe(id, blocs));
-  return dits.length === 1 && dits[0] !== "n" ? dits[0] : undefined;
+  return genreDeLaPage(blocs.filter((b) => b.entity_id === id));
 };
 
 export const pronomsDe = (id: string, blocs: readonly Bloc[]): readonly string[] => {
-  const lu = zPronouns.safeParse((blocs.find((b) => b.entity_id === id && b.block_type === "character")?.data as { pronouns?: unknown } | null)?.pronouns);
-  return lu.success ? lu.data.sets : [];
+  return pronomsDeLaPage(blocs.filter((b) => b.entity_id === id))?.sets ?? [];
 };
 
 /** Ce que les fiches des présents disent de leur intimité ; rien n'est lu ici. Un bloc illisible est tenu pour absent. */
@@ -153,7 +151,7 @@ async function demanderEnMariage(supabase: TypedClient, p: TourIntime, ici: { ci
   const cible = gens.find((g) => g.id === npcAddressedBy(`« ${p.texte} »`, gens)) ?? (gens.length === 1 ? gens[0] : undefined);
   if (!cible || !scene.life) return rien;
   const [blocs, attitudes, liens, calendrier] = await Promise.all([
-    listBlocksByTypesForEntities(supabase, [cible.id, pcEntityId], ["character", "personality"]),
+    listBlocksByTypesForEntities(supabase, [cible.id, pcEntityId], ["character", "personality", "infobox"]),
     listAttitudesTowardTarget(supabase, { campaignId: p.campaignId, sourceEntityIds: [cible.id], targetEntityId: pcEntityId }),
     listUnionsOf(supabase, { worldId: p.worldId, entityIds: [cible.id, pcEntityId] }),
     getCalendar(supabase, p.worldId),

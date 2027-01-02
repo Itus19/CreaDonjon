@@ -20,12 +20,12 @@ export interface Espece {
 }
 
 const ESPECES: readonly Espece[] = [
-  { cle: "elf", motif: /\b(elfes?|elf|drow|elfique|elven)\b/, change: { stature: [4, 16, 40, 32, 8], build: [22, 44, 28, 4, 2, 0], eyes: [10, 6, 12, 14, 24, 22, 12] } },
-  { cle: "dwarf", motif: /\b(nain|naine|nains|naines|dwarf)\b/, change: { stature: [100, 0, 0, 0, 0], build: [0, 4, 20, 36, 32, 8], hair_color: [22, 24, 18, 10, 26, 0, 0, 0] } },
-  { cle: "halfling", motif: /\b(halfelin\w*|halfling)\b/, change: { stature: [100, 0, 0, 0, 0], build: [8, 22, 40, 8, 0, 22] } },
-  { cle: "gnome", motif: /\b(gnomes?|gnomish)\b/, change: { stature: [100, 0, 0, 0, 0], build: [8, 22, 40, 8, 0, 22] } },
-  { cle: "goliath", motif: /\b(goliaths?|giant.ancestry)\b/, change: { stature: [0, 0, 0, 12, 88], build: [0, 6, 14, 40, 40, 0], skin: [10, 10, 10, 10, 10, 6, 44, 0, 0, 0] } },
-  { cle: "orc", motif: /\b(orcs?|orques?|demi-orcs?)\b/, change: { stature: [0, 4, 26, 44, 26], build: [0, 8, 18, 38, 36, 0], skin: [0, 0, 0, 6, 8, 4, 40, 42, 0, 0] } },
+  { cle: "elf", motif: /\b(elfes?|elf|drow|elfique|elven)\b/, change: { stature: [4, 16, 40, 32, 8], build: [22, 44, 28, 4, 2, 0], eyes: [10, 6, 12, 14, 24, 22, 12], face: [24, 2, 30, 4, 14, 26], brows: [30, 4, 30, 34, 2] } },
+  { cle: "dwarf", motif: /\b(nain|naine|nains|naines|dwarf)\b/, change: { stature: [100, 0, 0, 0, 0], build: [0, 4, 20, 36, 32, 8], hair_color: [22, 24, 18, 10, 26, 0, 0, 0], face: [12, 26, 4, 44, 2, 12], nose: [14, 6, 40, 12, 12, 2, 14], brows: [18, 56, 2, 8, 16] } },
+  { cle: "halfling", motif: /\b(halfelin\w*|halfling)\b/, change: { stature: [100, 0, 0, 0, 0], build: [8, 22, 40, 8, 0, 22], face: [20, 54, 2, 6, 16, 2] } },
+  { cle: "gnome", motif: /\b(gnomes?|gnomish)\b/, change: { stature: [100, 0, 0, 0, 0], build: [8, 22, 40, 8, 0, 22], face: [20, 54, 2, 6, 16, 2] } },
+  { cle: "goliath", motif: /\b(goliaths?|giant.ancestry)\b/, change: { stature: [0, 0, 0, 12, 88], build: [0, 6, 14, 40, 40, 0], skin: [10, 10, 10, 10, 10, 6, 44, 0, 0, 0], face: [12, 4, 20, 40, 2, 22], jaw: [24, 52, 2, 4, 2, 16] } },
+  { cle: "orc", motif: /\b(orcs?|orques?|demi-orcs?)\b/, change: { stature: [0, 4, 26, 44, 26], build: [0, 8, 18, 38, 36, 0], skin: [0, 0, 0, 6, 8, 4, 40, 42, 0, 0], jaw: [22, 62, 2, 2, 4, 8], nose: [10, 8, 46, 6, 8, 8, 14] } },
   { cle: "tiefling", motif: /\b(tieffelin\w*|tiefelin\w*|tieflings?|fiendish)\b/, change: { skin: [10, 12, 8, 10, 10, 6, 0, 0, 44, 0], eyes: [10, 26, 6, 10, 8, 8, 32] } },
   { cle: "aasimar", motif: /\baasimars?\b/, change: { eyes: [10, 4, 10, 18, 10, 22, 26] } },
   { cle: "dragonborn", motif: /\b(drakeides?|sangdragon|dragonborn|draconic|kobolds?|hommes?-lezards?|tortues?|tortles?)\b/, change: { skin: [0, 0, 0, 0, 0, 0, 0, 0, 0, 100], eyes: [16, 14, 0, 4, 14, 6, 46] }, sansCheveux: true },
