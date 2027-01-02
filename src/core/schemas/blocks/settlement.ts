@@ -168,6 +168,8 @@ export const zSettlementHistoryPresent = z.object({
   spells: zSortsDeVille.optional(),
   /** V4-346 : le réglage `parole` vit dans ce monde (`societes.md` §9.3). Absent au réglage « simple ». */
   speech: z.literal(1).optional(),
+  /** V5-80 : le réglage `fois` vit dans ce monde : une foi s'y juge à ses rites (`histoire-du-monde.md` §25.8). Absent au réglage « simple ». */
+  worship: z.literal(1).optional(),
   /** V4-271 : le réglage `coutumes` vit dans ce monde : on y voit et on y juge les usages (`societes.md` §1.12). Absent au réglage « discrètes ». */
   customs: z.literal(1).optional(),
   /** V4-375 : les langues qu'on entend ici (`societes.md` §1.10). Absent au réglage « simple » : tout le monde se comprend. */

@@ -71,6 +71,7 @@ const DU_MONDE: Readonly<Record<keyof ReglagesDuMonde, EntreeDuRegistre>> = {
   savoirs: carte(),
   coutumes: carte(),
   parole: carte(),
+  fois: carte({ domaine: "fois" }),
   personnes: carte(),
   vies: carte(),
   profondeur: carte(),

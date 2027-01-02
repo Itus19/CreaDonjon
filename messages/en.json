@@ -2836,7 +2836,7 @@
     },
     "tenue": {
       "titre": "Your dress and local custom",
-      "gestes": { "undress": "Undress", "lighten": "Dress lightly", "dress": "Get dressed", "cover_head": "Cover your head", "veil": "Veil yourself", "bare_head": "Bare your head", "sheathe": "Put weapons away", "arm": "Take weapons back", "ask": "Ask about customs", "accept_rite": "Accept", "decline_rite": "Decline" }
+      "gestes": { "undress": "Undress", "lighten": "Dress lightly", "dress": "Get dressed", "cover_head": "Cover your head", "veil": "Veil yourself", "bare_head": "Bare your head", "sheathe": "Put weapons away", "arm": "Take weapons back", "ask": "Ask about customs", "accept_rite": "Accept", "decline_rite": "Decline", "tell_faith": "Speak of your faith", "wear_sign": "Wear the sign of your faith", "hide_sign": "Hide the sign of your faith", "pray_in_secret": "Pray in secret" }
     },
     "biens": {
       "titre": "For sale here",
@@ -7029,6 +7029,13 @@
         "rulesAide": "Common is spoken everywhere and is enough for everything. Each species speaks its own language among its kin: knowing it lets the character hear market talk and be trusted sooner. The character speaks the languages on their sheet.",
         "peoples": "By people",
         "peoplesAide": "Each people has its language, each region its trade tongue. Where nobody understands the character: no haggling, disadvantage to persuade, news and customs only half learned. A language can be learned, and an interpreter hired by the day."
+      },
+      "fois": {
+        "titre": "Faiths",
+        "simple": "Simple",
+        "simpleAide": "What a ruler makes of another faith depends on their openness and piety, not on what that faith asks.",
+        "alive": "Judged by their rites",
+        "aliveAide": "Each place judges a faith by its own values and law: what one hunts down, another welcomes. Being known as faithful to a distrusted faith weighs on how the character is received; they may keep it quiet."
       },
       "parole": {
         "titre": "Speech",

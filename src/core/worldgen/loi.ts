@@ -27,7 +27,7 @@ import { deriveSeed } from "./seed";
 
 /** L'ordre des clés est celui de l'affichage. Elles servent aussi de facettes découvertes (`law:theft`). */
 export const DELITS_DE_LOI = ["murder", "assault", "theft", "fraud", "smuggling", "sacrilege", "public_magic", "jailbreak", "forbidden_union"] as const;
-type DelitDeLoi = (typeof DELITS_DE_LOI)[number];
+export type DelitDeLoi = (typeof DELITS_DE_LOI)[number];
 /** V4-270 (`specs/societes.md` §1.4) — les cinq délits de coutume, à la fin : ils n'existent dans une ville que si une pratique qui y mène y est punie. */
 export const DELITS_DE_COUTUME = ["indecency", "perjury", "forbidden_fare", "outrage_to_dead", "breach_of_hospitality"] as const satisfies readonly DelitDeCoutume[];
 /** V4-342 — déserter : n'existe que là où quelqu'un doit ses armes. À la fin : les affaires gardées citent la clé, mais l'affichage suit cet ordre. */
@@ -133,10 +133,12 @@ const DELIT_DU_HAUT_FAIT: Partial<Record<DeedKind, Delit>> = {
 };
 export const delitDuHautFait = (kind: DeedKind): Delit | null => DELIT_DU_HAUT_FAIT[kind] ?? null;
 
+const SEUIL_TOLERE = -0.3;
+const SEUIL_DE_MORT = 0.95;
 function peineDe(score: number, bannir: boolean): Peine {
-  if (score < -0.3) return "tolerated";
+  if (score < SEUIL_TOLERE) return "tolerated";
   if (score < 0.4) return "fine";
-  if (score < 0.95) return bannir ? "banishment" : "jail";
+  if (score < SEUIL_DE_MORT) return bannir ? "banishment" : "jail";
   return "death";
 }
 
@@ -145,6 +147,14 @@ const RIGUEUR_DES_ARMES = 0.75;
 /** Une garnison étrangère fait plus de rondes ; une garde qu'on ne paie plus en fait moins, et tend la main. */
 const ZELE_D_UNE_GARNISON = 0.1;
 const GARDE_SANS_SOLDE = 0.1;
+
+/** V5-80 — combien ces mœurs punissent un délit, de 0 (toléré) à 1 (la mort), sans rien d'autre de la ville : ni trace, ni emprise, ni usage local. */
+export function graviteDuDelit(d: DelitDeLoi, axe: (a: MoresAxis) => number): number {
+  const def = DEFS[d];
+  let score = def.base;
+  for (const a in def.moeurs) score += def.moeurs[a as MoresAxis]! * axe(a as MoresAxis);
+  return Math.max(0, Math.min(1, (score - SEUIL_TOLERE) / (SEUIL_DE_MORT - SEUIL_TOLERE)));
+}
 
 const RICHESSE: Record<SettlementBlockData["wealth"], number> = { modeste: 0.5, correcte: 1, reputee: 2 };
 

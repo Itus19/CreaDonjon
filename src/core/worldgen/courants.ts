@@ -13,6 +13,10 @@ import type { MoresAxis } from "./moeurs";
  * Module PUR.
  */
 
+/** V5-80 — ce qu'un lieu juge d'une foi : rien de ses rites (`simple`), ou ce qu'ils valent à ses yeux et devant sa loi (`alive`, `foiJugee.ts`). Ici, pour que la carte du monde lise la liste sans charger la règle. */
+export const CRANS_DE_FOIS = ["simple", "alive"] as const;
+export type CranDeFois = (typeof CRANS_DE_FOIS)[number];
+
 /** Pourquoi un courant naît. Chaque motif vient d'un événement d'une autre couche. */
 export const MOTIFS_DE_COURANT = ["guerre", "chute", "pouvoir", "peuple", "crise", "exode", "moeurs"] as const;
 export type MotifDeCourant = (typeof MOTIFS_DE_COURANT)[number];

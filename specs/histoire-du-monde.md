@@ -1125,6 +1125,27 @@ Code : `doctrineFaits.ts`, `doctrine.ts`, `src/i18n/doctrineFr.ts`. Rien n'est �
 
 Une histoire d'avant V4-384 n'a pas ces faits : l'assistant de création les déduit de ce qu'elle garde (`doctrinesDAvant`), avec les mêmes dieux.
 
+### 25.8 Une foi jugée à ses rites (V5-80)
+
+Code : `foiJugee.ts`, `history/sim/religions.ts`, `core/rules/foiEnVue.ts`, `services/foiEnVue.ts`. Réglage du monde « Les fois » (`fois`) : « simple » par défaut, l'histoire reste alors identique à l'octet ; « vivantes », ce qui suit.
+
+**Aucune foi n'est mauvaise en soi : seul l'écart avec le lieu compte.** Chaque foi honore ou condamne des actes (`avisDeLaFoi`, `specs/regles-sans-classes.md` §7.7). Un lieu la juge sur deux choses :
+
+- **l'accord** : ce que les gens d'ici pensent de ces actes, avec leurs propres valeurs. Un peuple guerrier approuve une foi du sang et se méfie d'une foi sans armes ; un peuple paisible, l'inverse. L'accord que presque toutes les fois ont avec tout le monde (soigner est bien, tuer est mal) ne compte pas ;
+- **les délits** : les actes qu'elle honore et que la loi d'ici punit, d'autant plus lourds que la peine l'est et que les gens les réprouvent.
+
+La note, entre −0,7 et 0,7, s'ajoute au rapport du §25.4 ; les effets sont ceux qui existaient. **La foi de la cour n'est jamais jugée** : c'est la loi qui plie. La première fois qu'un État pourchasse une foi pour ses rites, et non pour ses querelles, l'histoire l'écrit (`faith`, forme `outlawed`) avec l'acte en cause ; l'extinction d'une foi cite la dernière de ces mises hors la loi.
+
+**En jeu (solo)**, l'état vit dans la scène (`scene.foiEnVue`), donc « Annuler ce tour » le remet.
+
+- **Il faut savoir.** Une personne apprend la foi du personnage en le voyant prier, en voyant le signe qu'il porte, en l'entendant le dire, ou par le bruit, qui part le lendemain et grandit avec les témoins et les jours (80 % de la ville au plus). Qui ne sait pas ne change pas d'attitude.
+- **Ce que cela change**, une seule fois par personne, à l'amitié et à la confiance : accueillie +5, indifférente 0, méfiance −8, mépris −18, pourchassée −25 *(choix maison)*. Qui suit la même foi y gagne toujours 10 ; si cette foi se cache ici, rien ne le dit à qui joue.
+- **Un rite vu d'une foi pourchassée** est un sacrilège, et la garde le juge comme tel. Les autres actes (tuer, voler) étaient déjà des délits.
+- **Cacher sa foi** : ne rien dire, ranger le signe, ou prier en cachette, un jet de Discrétion contre 10, plus un par personne au-delà de la première, 15 au plus.
+- **Où cela se voit** : une ligne dans la carte « Ta tenue et l'usage » du volet Réputation (ce qu'on pense de sa foi n'y est dit qu'une fois qu'elle est connue ici), et pour le MJ, ce qu'on pense de chaque foi de la ville.
+
+**Mesures**, dix histoires d'Anteau de 1 000 ans : voir le ticket V5-80.
+
 ## 26. Les puissances et la magie (V4-42, 28 décembre)
 
 Un dragon, un archimage, une terre hantée ne sont ni un État ni un peuple, et pèsent sur les deux. Code : `src/core/worldgen/puissances.ts` (les données et les phrases), `history/sim/puissances.ts` (la couche).
