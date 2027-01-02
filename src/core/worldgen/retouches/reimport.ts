@@ -41,6 +41,8 @@ export const vientDeLaCarte = (r: Pick<RetoucheDuMonde, "id">): boolean => r.id.
 const idDe = (quoi: "ajout" | "nom" | "fin", siteId: string) => `${PREFIXE}${quoi}-${siteId}`;
 /** Les villes qu'une carte Azgaar nomme ; celles que l'histoire a fondées ne sont sur aucun fichier. */
 const surUneCarte = (id: string) => /^b-\d+$/.test(id);
+/** Les villes de ce monde viennent d'un fichier d'Azgaar : on peut en réimporter la correction. Un monde né de sa terre seule (ADR 0227) a ses propres villes. */
+export const natDUneCarte = (world: Pick<GeneratedWorldBlockData["world"], "sites">): boolean => world.sites.some((s) => surUneCarte(s.id));
 
 export interface Ecarts {
   retirees: { id: string; nom: string }[];

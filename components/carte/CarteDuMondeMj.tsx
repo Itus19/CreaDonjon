@@ -9,9 +9,11 @@ import { etatDuMondeEn } from "@/src/core/worldgen/history/carteADate";
 import { mapViewALaDate } from "@/src/core/worldgen/history/mapViewALaDate";
 import { couleurDEtat } from "@/lib/carte/dessinCarte";
 import type { RetoucheDuMonde } from "@/src/core/schemas/blocks/mapEdits";
+import { auGenreDeLHistoire } from "@/src/core/worldgen/cheminsDeLaCarte";
 import { retoucherLaGeometrie, retoucherLeMonde } from "@/src/core/worldgen/retouches/monde";
 import AtelierDeLaCarte from "@/components/carte/AtelierDeLaCarte";
 import { pastille } from "@/components/carte/ReglagesDuPinceau";
+import { natDUneCarte } from "@/src/core/worldgen/retouches/reimport";
 import ReimporterLaCarte from "@/components/carte/ReimporterLaCarte";
 import CarteDuMonde from "@/components/carte/CarteDuMonde";
 
@@ -49,7 +51,7 @@ export default function CarteDuMondeMj({ geometry: geometrieRangee, generated: m
   const [peutAnnuler, setPeutAnnuler] = useState(annulable);
   const [outil, setOutil] = useState(false);
   const { carte: generated, orphelines: duMonde, retirees } = useMemo(() => retoucherLeMonde(tire, edits), [tire, edits]);
-  const { geometrie: geometry, orphelines: duDessin } = useMemo(() => retoucherLaGeometrie(tiree, tire.world, edits), [tiree, tire, edits]);
+  const { geometrie: geometry, orphelines: duDessin } = useMemo(() => retoucherLaGeometrie(auGenreDeLHistoire(tiree, tire.world), tire.world, edits), [tiree, tire, edits]);
   const orphelines = useMemo(() => [...new Set([...duMonde, ...duDessin])], [duMonde, duDessin]);
   const t = useTranslations("carteADate");
   const tr = useTranslations("retouches");
@@ -98,18 +100,20 @@ export default function CarteDuMondeMj({ geometry: geometrieRangee, generated: m
         {tr("outil")}
         {edits.length > 0 && ` · ${edits.length}`}
       </button>
-      <ReimporterLaCarte
-        worldSlug={worldSlug}
-        tire={tire}
-        geometrie={tiree}
-        edits={edits}
-        annulable={peutAnnuler}
-        onCarte={(c) => {
-          setCorrigee({ tire: c.tire, geometrie: c.geometrie });
-          setEdits(c.edits);
-          setPeutAnnuler(c.annulable);
-        }}
-      />
+      {natDUneCarte(tire.world) && (
+        <ReimporterLaCarte
+          worldSlug={worldSlug}
+          tire={tire}
+          geometrie={tiree}
+          edits={edits}
+          annulable={peutAnnuler}
+          onCarte={(c) => {
+            setCorrigee({ tire: c.tire, geometrie: c.geometrie });
+            setEdits(c.edits);
+            setPeutAnnuler(c.annulable);
+          }}
+        />
+      )}
     </div>
   );
   if (worldSlug && outil) {

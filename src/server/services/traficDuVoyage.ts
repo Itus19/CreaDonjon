@@ -2,8 +2,9 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { TITRE_DE_LA_ROUTE, texteDeLaRoute } from "@/src/core/voyage/phrases";
 import type { Relais } from "@/src/core/voyage/relais";
-import type { BandeDuTroncon, PassageDuTroncon, TronconDeVoyage } from "@/src/core/voyage/etat";
+import type { BandeDuTroncon, Ouvrage, PassageDuTroncon, TronconDeVoyage } from "@/src/core/voyage/etat";
 import { bandeDuLien } from "@/src/core/worldgen/history/sim/bandeAuPresent";
+import { paieLePoste } from "@/src/core/worldgen/history/sim/coffres";
 import { cranDuTrafic } from "@/src/core/worldgen/history/sim/crans";
 import { decompresserInstantane, depuisInstantane } from "@/src/core/worldgen/history/sim/instantane";
 import { traficDuLien } from "@/src/core/worldgen/history/sim/mesures";
@@ -50,13 +51,22 @@ export async function traficDesTroncons(map: GeneratedWorldBlockData, troncons: 
       const passages = t.kind === "sea" ? [] : passagesDuLien(calendrier, t.from, t.to).slice(0, PASSAGES_PAR_TRONCON).map((p) => dire(p, t, traficAvecPassages(ici, [p.facteur]).cran));
       // V4-216 : la bande qui tient ce lien ; `null` quand l'histoire sait qu'il n'y en a pas.
       const bande = state.bandes ? bandeDuTroncon(map.world, monde, state, t) : undefined;
-      return { ...t, ...(bande === undefined ? {} : { bande }), trafic: { cran: ici.cran, garde: Math.min(1, Math.max(0, lu.garde)) }, ...(passages.length > 0 ? { passages } : {}) };
+      // V5-18 : un fort tient le passage entre deux pays, quand l'État de la ville la plus proche paie sa garde et qu'aucune bande n'y règne.
+      const ouvrages = t.ouvrages?.map((o) => (!bande && unFortLeTient(state, monde, t, o.siteId) ? { ...o, fort: true as const } : o));
+      return { ...t, ...(ouvrages ? { ouvrages } : {}), ...(bande === undefined ? {} : { bande }), trafic: { cran: ici.cran, garde: Math.min(1, Math.max(0, lu.garde)) }, ...(passages.length > 0 ? { passages } : {}) };
     });
   } catch (e) {
     // Un instantané illisible : le voyage se fait comme dans un monde sans histoire.
     console.error("Voyage : le trafic des routes n'a pas pu être relu", e);
     return [...troncons];
   }
+}
+
+function unFortLeTient(state: WorldSimState, monde: MondeSim, t: TronconDeVoyage, siteId: string): boolean {
+  const maitre = (id: string) => state.politique.maitre[monde.siteIds.indexOf(id)] ?? -1;
+  const e = maitre(siteId);
+  const autre = maitre(siteId === t.from ? t.to : t.from);
+  return e >= 0 && autre >= 0 && e !== autre && (paieLePoste(state, e, "guard") ?? (state.economie.tresor[e] ?? 0) >= 0);
 }
 
 function bandeDuTroncon(world: AbstractWorld, monde: MondeSim, state: WorldSimState, t: TronconDeVoyage): BandeDuTroncon | null {
@@ -112,6 +122,24 @@ export async function decrireLaRoute(supabase: TypedClient, p: { entityId: strin
       createdBy: p.userId,
     },
   ]);
+}
+
+/** V5-18 — la page d'un col, d'un gué ou d'un pont, née masquée quand le personnage le passe pour la première fois. */
+export async function pageDeLOuvrage(supabase: TypedClient, p: { worldId: string; userId: string; nom: string; genre: Ouvrage["genre"]; route: string }): Promise<string | null> {
+  const [cree] = await createImportedEntities(supabase, { worldId: p.worldId, createdBy: p.userId, items: [{ entityKind: "location", name: p.nom, aliases: [] }], freshWorld: false });
+  if (!cree) return null;
+  await insertImportedBlocks(supabase, [
+    {
+      entityId: cree.id,
+      blockType: "infobox",
+      display: defaultBlockDisplay("infobox", "Encadré") as unknown as Json,
+      data: { __v: 1, entries: [{ label: "Type", value: { col: "Col", gue: "Gué", pont: "Pont" }[p.genre] }, { label: "Route", value: p.route }] },
+      displayOrder: 0,
+      visibilityLevel: "public",
+      createdBy: p.userId,
+    },
+  ]);
+  return cree.id;
 }
 
 /**

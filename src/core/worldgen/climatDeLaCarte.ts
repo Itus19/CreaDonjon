@@ -183,7 +183,7 @@ function semblables(a: EtapeDeClimat, b: EtapeDeClimat): boolean {
 }
 
 /** Un point tous les `PAS_KM` du tracé d'un lien, avec sa distance du départ ; `null` si la carte ne place pas les villes. */
-function pointsDuLien(geo: GeometrieDesRoutes, lien: LienSurLaCarte): { point: PointDeCarte; km: number }[] | null {
+export function pointsDuLien(geo: GeometrieDesRoutes, lien: LienSurLaCarte): { point: PointDeCarte; km: number }[] | null {
   const trace = traceDuLien(geo, lien);
   if (!trace) return null;
   const totale = longueur(trace);

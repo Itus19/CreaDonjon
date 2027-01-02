@@ -1,6 +1,7 @@
 import type { TronconDeVoyage, Voyage } from "./etat";
 import type { SettlementClimate } from "../weather/climate";
 import { climatsDuLien, guesDuLien } from "../worldgen/climatDeLaCarte";
+import { ouvragesDuLien } from "./ouvrages";
 import { frontDuPoint } from "../worldgen/frontsDeLaCarte";
 import { zFront, type Front } from "../weather/front";
 import type { MapGeometryBlockData } from "../schemas/blocks/mapGeometry";
@@ -26,9 +27,10 @@ export function climatDeLEtape(etape: EtapeDuTroncon, ville: { anomaly_c?: unkno
 }
 
 /** Les étapes d'un tronçon pris dans l'autre sens : chacune commence où elle finissait. */
-export function etapesInverses(t: Pick<TronconDeVoyage, "etapes" | "gues" | "km">): Pick<TronconDeVoyage, "etapes" | "gues"> {
+export function etapesInverses(t: Pick<TronconDeVoyage, "etapes" | "gues" | "ouvrages" | "km">): Pick<TronconDeVoyage, "etapes" | "gues" | "ouvrages"> {
   const etapes = t.etapes;
-  const gues = t.gues ? { gues: t.gues.map((km) => Math.max(0, Math.round((t.km - km) * 10) / 10)).reverse() } : {};
+  const aLEnvers = (km: number) => Math.max(0, Math.round((t.km - km) * 10) / 10);
+  const gues = { ...(t.gues ? { gues: t.gues.map(aLEnvers).reverse() } : {}), ...(t.ouvrages ? { ouvrages: t.ouvrages.map((o) => ({ ...o, km: aLEnvers(o.km) })).reverse() } : {}) };
   if (!etapes) return gues;
   return { ...gues, etapes: etapes.map((e, k) => ({ ...e, km: Math.max(0, Math.round((t.km - (etapes[k + 1]?.km ?? t.km)) * 10) / 10) })).reverse() };
 }
@@ -43,6 +45,7 @@ export function avecSesEtapes(voyage: Voyage, geometrie: MapGeometryBlockData): 
       // V5-15 : sous les fronts du monde, chaque pays a son versant ; un sentier, ses gués.
       const { seed } = frontDe(t.ciel?.from.climate) ?? {};
       const gues = t.kind === "trail" ? guesDuLien(geometrie, t) : [];
+      const ouvrages = ouvragesDuLien(geometrie, t);
       return {
         ...t,
         etapes: etapes.map(({ point, ...e }) => {
@@ -50,6 +53,7 @@ export function avecSesEtapes(voyage: Voyage, geometrie: MapGeometryBlockData): 
           return front ? { ...e, climate: { ...e.climate, front } } : e;
         }),
         ...(gues.length > 0 ? { gues } : {}),
+        ...(ouvrages.length > 0 ? { ouvrages } : {}),
       };
     }),
   };

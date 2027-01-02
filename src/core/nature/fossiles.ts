@@ -4,6 +4,7 @@ import { deNom } from "../plume/accord";
 import type { InventoryBlockData, InventoryItem } from "../schemas/blocks/inventory";
 import type { PlaceFossils } from "../schemas/blocks/nature";
 import { deriveSeed } from "../worldgen/seed";
+import { liensPossibles } from "../worldgen/liens";
 import type { WorldSite } from "../worldgen/world";
 import { especeDeBete } from "./betes";
 import { voisinesDe } from "./sourcesMagiques";
@@ -96,7 +97,7 @@ const OU: Record<LieuDeFossiles, string> = { cliff: "une falaise", quarry: "une 
 export function legendesDesOs(monde: MondeDesOs, siteId: string): LegendeDesOs[] {
   const ville = monde.sites.find((s) => s.id === siteId);
   if (!ville) return [];
-  const portee = new Set([siteId, ...voisinesDe(monde.links, siteId)]);
+  const portee = new Set([siteId, ...voisinesDe(liensPossibles(monde), siteId)]);
   return sitesDeFossiles(monde).filter((s) => portee.has(s.siteId)).map((s) => {
     const rng = new SeededRng(deriveSeed(monde.seed, "nature:legende-des-os", s.siteId, ville.cultureId ?? ville.id));
     const explication: ExplicationDesOs = rng.nextInt(2) === 0 ? "dragon" : "giant";

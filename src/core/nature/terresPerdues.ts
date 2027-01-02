@@ -1,6 +1,7 @@
 import { SeededRng } from "../dice/rng";
 import { MONTAGNE_M, reliefDe } from "../economie/familles";
 import { deriveSeed } from "../worldgen/seed";
+import { liensPossibles } from "../worldgen/liens";
 import type { AbstractWorld, WorldSite } from "../worldgen/world";
 import type { Contree } from "./reserve";
 
@@ -10,7 +11,7 @@ import type { Contree } from "./reserve";
  * graine du monde et du relief, jamais d'une carte fixe ; rien n'est stocké,
  * tout se recalcule. Pur.
  */
-export type MondeDesOs = Pick<AbstractWorld, "seed" | "sites" | "links">;
+export type MondeDesOs = Pick<AbstractWorld, "seed" | "sites" | "links" | "possibleLinks">;
 export type GenreDeTerrePerdue = "island" | "closed_valley" | "plateau";
 export interface TerrePerdue {
   siteId: string;
@@ -25,7 +26,7 @@ const UNE_AU_PLUS = 80;
 /** Plus haut encore que la montagne : un plateau. */
 const PLATEAU_M = MONTAGNE_M + 600;
 
-const parTerre = (monde: Pick<MondeDesOs, "links">, siteId: string) => monde.links.filter((l) => l.kind !== "sea" && (l.a === siteId || l.b === siteId));
+const parTerre = (monde: Pick<MondeDesOs, "links" | "possibleLinks">, siteId: string) => liensPossibles(monde).filter((l) => l.kind !== "sea" && (l.a === siteId || l.b === siteId));
 
 /** Ce qui isole cette contrée ; `null` : on y passe trop. */
 function isolement(monde: MondeDesOs, s: WorldSite): GenreDeTerrePerdue | null {
@@ -63,7 +64,7 @@ const RUMEUR: Record<GenreDeTerrePerdue, (nom: string) => string> = {
 
 /** Ce qu'on raconte ici d'une terre perdue toute proche, par la route ou par la mer. */
 export function rumeursDesTerresPerdues(monde: MondeDesOs, siteId: string): { siteId: string; nom: string; recit: string }[] {
-  const voisines = new Set([siteId, ...monde.links.flatMap((l) => (l.a === siteId ? [l.b] : l.b === siteId ? [l.a] : []))]);
+  const voisines = new Set([siteId, ...liensPossibles(monde).flatMap((l) => (l.a === siteId ? [l.b] : l.b === siteId ? [l.a] : []))]);
   return terresPerdues(monde).flatMap((t) => {
     const nom = voisines.has(t.siteId) ? monde.sites.find((s) => s.id === t.siteId)?.name : undefined;
     return nom ? [{ siteId: t.siteId, nom, recit: RUMEUR[t.genre](nom) }] : [];

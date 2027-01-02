@@ -7,6 +7,7 @@ import { cleDEspeceDeLaLangue } from "../longevite";
 import { languesDuMonde, nomLibre, type GenreDeNom } from "../langue";
 import { capaciteDuTerroir, lieuDe, metiersDe, type TerreDuSite } from "../milieu";
 import { deriveSeed } from "../seed";
+import { idDeLEmplacement } from "../cheminsDeLaCarte";
 import { berceauxDe, emplacementsDe, liensDeMer, liensDeTerre, partagerLesPays, partagerLesPeuples, terreDeLaCarte, terroirsDe, type Emplacement, type LienPossible, type TerreDeLaCarte } from "../terreDeLaCarte";
 import type { AbstractWorld, WorldLink, WorldReligion, WorldSite } from "../world";
 import type { PeupleDeCarte } from "./especesDesPeuples";
@@ -39,7 +40,7 @@ export function avecNosEmplacements(map: AzgaarExport, carte: AbstractWorld, geo
   const places = emplacementsDe(t, geo);
   if (places.length === 0) return null;
   const { cells } = map.pack;
-  const idDe = (k: number) => `e-${places[k]!.cellule}`;
+  const idDe = (k: number) => idDeLEmplacement(places[k]!.cellule);
   const peuples = peuplesNes(map, carte.seed, t, places, idDe);
 
   const pays = partagerLesPays(t, places.map((p) => p.cellule));
@@ -96,9 +97,9 @@ export function avecNosEmplacements(map: AzgaarExport, carte: AbstractWorld, geo
   const dejaRelies = new Set(parTerre.map((l) => `${l.a}|${l.b}`));
   const lienDe = (kind: "trail" | "sea") => (l: LienPossible): WorldLink => {
     const terrain = kind === "sea" ? null : dominantTerrain(l.trace.map((c) => t.terrain[c]!));
-    return { a: idDe(l.a), b: idDe(l.b), distanceKm: Math.max(1, Math.round(l.km * 10) / 10), kind, ...(terrain ? { terrain } : {}) };
+    return { a: idDe(l.a), b: idDe(l.b), distanceKm: Math.max(1, Math.round(l.km * 10) / 10), kind, ...(terrain ? { terrain } : {}), ...(kind === "trail" ? { effortKm: Math.max(1, Math.round(l.effort * 10) / 10) } : {}) };
   };
-  const tracer = (kind: "trail" | "sea") => (l: LienPossible) => ({ kind, points: l.trace.flatMap((c) => [geo.cells.center[2 * c]!, geo.cells.center[2 * c + 1]!]) });
+  const tracer = (l: LienPossible) => ({ kind: "sea" as const, points: l.trace.flatMap((c) => [geo.cells.center[2 * c]!, geo.cells.center[2 * c + 1]!]) });
   const merSeule = enMer.filter((l) => !dejaRelies.has(`${l.a}|${l.b}`));
 
   const km = kmParUniteDeCarte(map.settings);
@@ -127,7 +128,8 @@ export function avecNosEmplacements(map: AzgaarExport, carte: AbstractWorld, geo
     geometrie: {
       ...geo,
       cells: { ...geo.cells, state: geo.cells.state.map(() => null) },
-      routes: [...parTerre.map(tracer("trail")), ...merSeule.map(tracer("sea"))],
+      // V5-18 : les chemins de terre se recalculent du relief (`cheminsDeLaCarte.ts`).
+      routes: merSeule.map(tracer),
       sites: places.map(({ cellule: c }, k) => ({ id: idDe(k), x: geo.cells.center[2 * c]!, y: geo.cells.center[2 * c + 1]! })),
     },
     peuples: peuples.cultures

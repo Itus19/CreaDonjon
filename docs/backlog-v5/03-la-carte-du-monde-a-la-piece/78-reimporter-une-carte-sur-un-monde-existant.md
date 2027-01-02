@@ -41,4 +41,5 @@ Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V
 - **L'écran** (`ReimporterLaCarte.tsx`) : la pastille « Carte corrigée » à côté de « Carte ». Pas d'esquisse : la forme « l'outil du MJ hors combat » convient (ADR 0179). Regardé avec la vraie carte d'Anteau, sur ordinateur et sur téléphone : le même fichier est reconnu, six villes effacées, une neuve, une déplacée, une renommée.
 - **Deux écarts avec le ticket.** Une ville déplacée n'a pas de retouche : sa place est celle de la nouvelle carte. Une ville dont la page n'a pas encore de `site` n'en reçoit pas : son plan resterait à refaire, et ses lieux à replacer.
 - **Les retouches peintes** (biome, hauteur) visent des numéros de cellule, qu'Azgaar peut changer : elles se retrouvent par leur place. La liste du MJ montre maintenant aussi les orphelines du dessin.
+- **Un monde né de la terre seule** (V5-17, V5-18) a ses propres villes : la pastille ne s'y montre pas.
 - **Non essayé** : sur un vrai monde en ligne.

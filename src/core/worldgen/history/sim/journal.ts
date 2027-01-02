@@ -74,6 +74,8 @@ type CauseDuFait =
   | { kind: "personnage" | "vie_du_monde"; because: string[] }
   /** V4-214 — ce qui a perdu une route : la ruine d'un de ses bouts (`because` : cette ruine). */
   | { kind: "ruine"; because: string[] }
+  /** V5-18 — les pas des colons ont tracé ce chemin (`because` : la fondation) ; un État qui ne paie plus ses routes a perdu celle-ci. */
+  | { kind: "fondation" | "entretien"; because: string[] }
   /** V4-216 — ce qui jette des gens sur les routes : la paix qui licencie, une route riche et mal gardée ; et la bande qui fonde un État. */
   | { kind: "licenciement" | "route_mal_gardee" | "bande" | "mode_de_vie" | "fuite"; because: string[] }
   /**

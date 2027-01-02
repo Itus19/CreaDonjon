@@ -13,7 +13,7 @@ import { demiTourEcrit, departEcrit, marcheForcee, merEcrite, moyenEcrit, passag
 import { changerDeMoyen, changerDeRythme, demiTour, nouveauCap } from "@/src/core/voyage/detour";
 import { itineraire } from "@/src/core/voyage/itineraire";
 import { chargeDuMoyenLoue, type ChargeEnRoute } from "@/src/core/economie/negoce";
-import { phraseDeChangement, phraseDepart, phraseDuPassage, phraseDuRelais, phraseDuTrafic, GUE_FORCE_FR, GUE_GELE_FR, PASSAGE_FERME_FR, QUE_FAIRE_FR, phraseProlongee, faitsDuPas, phraseTropCharge, RAISON_FR } from "@/src/core/voyage/phrases";
+import { phraseDeChangement, phraseDepart, phraseDuPassage, phraseDeLOuvrage, phraseDuPeageDuPassage, phraseDuRelais, phraseDuTrafic, GUE_FORCE_FR, GUE_GELE_FR, PASSAGE_FERME_FR, QUE_FAIRE_FR, phraseProlongee, faitsDuPas, phraseTropCharge, RAISON_FR } from "@/src/core/voyage/phrases";
 import { bilanDuVoyage, lignesDuCarnet, noterLaRoute, tempsDuJour } from "@/src/core/voyage/carnet";
 import type { TempsDuVoyage } from "@/src/core/voyage/etat";
 import { HEURES_DE_MARCHE } from "@/src/core/voyage/vitesse";
@@ -25,6 +25,10 @@ import { arreteLaRoute, avantageDuRythme, heuresPerdues, imprevuALHeure, menaceD
 import { groupeCroise, passagesDuTroncon, phrasesDesPassages, traficDuJour, type GroupeCroise } from "@/src/core/voyage/passages";
 import { repereDeLaVille } from "@/src/core/weather/sceneWeather";
 import { getCalendar } from "@/src/server/services/worlds";
+import { nomDeLOuvrage, ouvragesPasses } from "@/src/core/voyage/ouvrages";
+import { languesDuMonde } from "@/src/core/worldgen/langue";
+import { insertImportedRelations } from "@/src/server/repos/worldExport";
+import { discoverEntity } from "@/src/server/services/discoveries";
 import { KM_ENTRE_RELAIS, relaisDEtape, relaisDuLien, relaisDuSoir, type Relais } from "@/src/core/voyage/relais";
 import { bandeEnRoute, compagnieCroisee, phraseDeLEmbuscade, tenueDeLaRoute, type BandeEnRoute } from "@/src/core/voyage/bandes";
 import type { CalendarConfig } from "@/src/core/calendar/types";
@@ -51,7 +55,7 @@ import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
 import { ecrireLeMonde, lireLeMondeEtSesBlocs, retenirSurLaCarte, type CarteDuMonde } from "@/src/server/services/carteDuMonde";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { menacesSurLesRoutes } from "@/src/server/services/menaces";
-import { decrireLaRoute, pageDuRelais, traficDesTroncons } from "@/src/server/services/traficDuVoyage";
+import { decrireLaRoute, pageDeLOuvrage, pageDuRelais, traficDesTroncons } from "@/src/server/services/traficDuVoyage";
 import { creerLesPagesDesVilles } from "@/src/server/services/worldReveal";
 import { serverRng } from "@/src/server/services/rng";
 import { prixDuPassage, prixEnCuivre, sommeEnMots } from "@/src/core/voyage/mer";
@@ -434,6 +438,8 @@ export async function preparerLaRoute(
     const [de, a] = [k === parti.index ? parti.kmFaits : 0, k === pas.voyage.index ? pas.voyage.kmFaits : t.km];
     if (t.gues?.some((km) => km > de && km <= a && riviereGelee(t, km, pas.fin.day, saison))) faits.push(imprevuDit(GUE_GELE_FR));
   }
+  const passes = await passerLesOuvrages(supabase, { carte, campaignId: p.campaignId, worldId: p.worldId, userId: p.userId, entityId: p.pcEntityId, avecDesBetes: p.charge?.aDesBetes === true, parti, arrive: pas.voyage, noms });
+  faits.push(...passes);
   if (pas.arret === "ferme") {
     const genre = fermetureDevant(pas.voyage.troncons[pas.voyage.index]!, pas.voyage.kmFaits, pas.fin.day, saison)?.genre ?? "neige";
     faits.push(imprevuDit(PASSAGE_FERME_FR[genre]), note(QUE_FAIRE_FR[genre]));
@@ -653,6 +659,65 @@ async function pageDeLaRoute(
   if (retenue) return ne;
   console.error("Voyage : la carte n'a pas retenu la page de la route", p.worldId, key);
   return cree.id;
+}
+
+/**
+ * V5-18 — les cols, les gués et les ponts que ce tour a fait passer : ce qu'on
+ * en voit, le péage là où l'État qui les tient taxe une denrée (une fois par
+ * pays et par tour), et leur page, qui naît au premier passage.
+ *
+ * Coût (docs/QUOTAS.md) : rien sur un chemin sans passage, ni à un passage déjà
+ * connu et sans péage ; sinon ses pages, et une écriture de la carte pour toutes.
+ */
+async function passerLesOuvrages(
+  supabase: TypedClient,
+  p: { carte: CarteDuMonde; campaignId: string; worldId: string; userId: string; entityId: string; avecDesBetes: boolean; parti: Voyage; arrive: Voyage; noms: ReadonlyMap<string, string> }
+): Promise<string[]> {
+  const { world, history, placePages, factions } = p.carte.map;
+  const faits: string[] = [];
+  const payes = new Set<string | null>();
+  const neuves = new Map<string, string>();
+  let langues: ReturnType<typeof languesDuMonde> | null = null;
+  let admin: boolean | null = null;
+  for (let k = p.parti.index; k <= p.arrive.index; k++) {
+    const t = p.arrive.troncons[k]!;
+    for (const o of ouvragesPasses(t, k === p.parti.index ? p.parti.kmFaits : 0, k === p.arrive.index ? p.arrive.kmFaits : t.km)) {
+      const ville = world.sites.find((s) => s.id === o.siteId);
+      langues ??= languesDuMonde(world);
+      const nom = nomDeLOuvrage(world.seed, o, ville?.cultureId ? langues.get(ville.cultureId) : undefined);
+      faits.push(imprevuDit(phraseDeLOuvrage(o, nom, world.states.find((s) => s.id === ville?.stateId)?.name ?? null)));
+      const present = presentDe(o.siteId, history);
+      const peage = ville?.stateId && !t.bande && !payes.has(ville.stateId) ? peageDeLaPorte(present?.politiques ?? [], p.avecDesBetes) : 0;
+      // V4-279 : qui vient d'un pays aux péages communs les a déjà payés.
+      const venuDe = peage > 0 && present?.diplomatie ? capitaleDuMaitre(history, t.from)?.stateId : undefined;
+      const prix = venuDe !== undefined && exempteDePeage(present!.diplomatie!, venuDe) !== null ? 0 : peage;
+      if (prix > 0) {
+        payes.add(ville!.stateId);
+        const paye = await payerLePassage(supabase, { entityId: p.entityId, campaignId: p.campaignId, userId: p.userId, prix });
+        faits.push(note(phraseDuPeageDuPassage(sommeEnMots(prix), paye === true)));
+      }
+      let page = placePages?.find((x) => x.placeId === o.id)?.entity.id ?? neuves.get(o.id) ?? null;
+      admin ??= await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.userId });
+      if (!page && admin) {
+        page = await pageDeLOuvrage(supabase, { worldId: p.worldId, userId: p.userId, nom, genre: o.genre, route: `${p.noms.get(t.from) ?? t.from} – ${t.toName}` });
+        if (page) neuves.set(o.id, page);
+        const etat = factions.find((f) => f.stateId === ville?.stateId)?.entity.id;
+        if (page && etat) await insertImportedRelations(supabase, [{ worldId: p.worldId, sourceEntityId: page, targetEntityId: etat, relationType: "part_of", visibilityLevel: "gm", createdBy: p.userId }]);
+      }
+      if (page) await discoverEntity(supabase, { campaignId: p.campaignId, userId: p.userId, entityId: page, level: "known" });
+    }
+  }
+  if (neuves.size === 0) return faits;
+  // Une seule écriture de la carte pour tous les passages du tour.
+  const manquent = (base: GeneratedWorldBlockData) => [...neuves].filter(([id]) => !base.placePages?.some((x) => x.placeId === id));
+  const retenue = await retenirSurLaCarte(supabase, {
+    carte: p.carte,
+    userId: p.userId,
+    deja: (base) => manquent(base).length === 0,
+    changer: (base) => ({ ...base, placePages: [...(base.placePages ?? []), ...manquent(base).map(([placeId, id]) => ({ placeId, entity: { kind: "entity" as const, id } }))] }),
+  });
+  if (!retenue) console.error("Voyage : la carte n'a pas retenu la page d'un passage", p.worldId, [...neuves.keys()]);
+  return faits;
 }
 
 /**
