@@ -21,6 +21,8 @@ import { typeBranche } from "@/lib/ui/editeurDeFiche";
 import CurrencySystemEditor from "@/components/rules/CurrencySystemEditor";
 import BadgeCouverture from "@/components/rules/BadgeCouverture";
 import PucesIdentite, { BLOCS_EN_PUCES } from "@/components/rules/PucesIdentite";
+import { FournirNomsCites } from "@/components/rules/FicheSansClasse";
+import { texteDuGabarit } from "@/src/i18n/fichesSansClasseFr";
 import CeQuIlLance from "@/components/rules/CeQuIlLance";
 import DevoilementMonstre from "@/components/rules/DevoilementMonstre";
 import { proprietesHorsPuces } from "@/components/rules/blockContentRenderer";
@@ -166,6 +168,8 @@ export default function RuleEntryView({
     router.push(`/m/${worldSlug}/regles`);
   }
 
+  // V5-49 : les textes d'un gabarit de créature citent ses nombres par leur nom (« {souffle} ») : ils se lisent en mots.
+  const gabarit = entry.blocks.find((b) => b.blockType === "creature_template");
   const statBlockEntry = entry.blocks.find((b) => b.blockType === "stat_block");
   const traitsEntry = entry.blocks.find((b) => b.blockType === "traits");
   const actionsEntry = entry.blocks.find((b) => b.blockType === "actions");
@@ -273,6 +277,7 @@ export default function RuleEntryView({
       )}
       <MissingBlocksBanner missingBlocks={entry.missingBlocks} />
 
+      <FournirNomsCites value={entry.citedNames ?? {}}>
       <div className="flex flex-col">
         {entry.blocks
           .filter(
@@ -303,7 +308,7 @@ export default function RuleEntryView({
               // V4-59 (esquisse A) : un objet qui lance des sorts les montre en tableau soigné, pas en briques.
               <CeQuIlLance key={block.id} vue={entry.itemCasts} worldSlug={worldSlug} />
             ) : (
-              <RuleBlockRenderer key={block.id} block={block} worldSlug={worldSlug} outgoingRefs={entry.outgoingRefs} sansBascule={playerRestricted || apercu} />
+              <RuleBlockRenderer key={block.id} block={gabarit && block !== gabarit ? { ...block, data: texteDuGabarit(block.data, gabarit.data) } : block} worldSlug={worldSlug} outgoingRefs={entry.outgoingRefs} sansBascule={playerRestricted || apercu} />
             )
           )}
         {/* V4-117 (esquisse A) : la carte de chaque créature que la fiche convoque. */}
@@ -325,6 +330,7 @@ export default function RuleEntryView({
               <RuleBlockRenderer key={block.id} block={block} worldSlug={worldSlug} outgoingRefs={entry.outgoingRefs} sansBascule={playerRestricted || apercu} />
             ))}
       </div>
+      </FournirNomsCites>
       </>
       )}
 

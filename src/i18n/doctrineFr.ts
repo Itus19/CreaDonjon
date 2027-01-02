@@ -28,6 +28,9 @@ const DOMAINE_FR: Record<Domaine, string> = {
   law: "la justice", fate: "le destin", winter: "l'hiver", healing: "la vie et la guérison", beasts: "les bêtes", secrets: "les secrets", feast: "la vigne et la fête",
 };
 
+/** Le nom d'un domaine, article compris. */
+export const domaineFr = (d: Domaine): string => DOMAINE_FR[d];
+
 const sansArticle = (s: string): string => s.replace(/^(?:les? |la |l')/, "");
 /** V5-34 : les domaines qu'un texte nomme (« Tempus, la guerre »), pour une foi écrite à la main. */
 export function domainesNommes(texte: string): Domaine[] {
