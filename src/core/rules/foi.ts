@@ -244,7 +244,7 @@ export const nombresDeLaPriere = (ferveur: number): { saveDc: number; attackBonu
 export function prixDeLaPriere(cle: string, ferveur: number, niveauDuSort: number): PrixDUnSort {
   const cout = coutDeLaPriere(niveauDuSort);
   const de = cout - ferveur;
-  return { cout, points: pointsAPayer(cout, [ferveur]), effort: de <= 0 ? { geste: "libre" } : { geste: "refus", de }, skills: [cle], priere: true };
+  return { cout, points: pointsAPayer(cout, [ferveur]), effort: de <= 0 ? { geste: "libre" } : { geste: "refus", de }, skills: [cle], pret: "foi" };
 }
 
 /** Ce que ses dons changent à sa foi. */

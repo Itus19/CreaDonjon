@@ -39,7 +39,7 @@ export const oublierLesVies = (): void => parEspece.clear();
 /** La longévité de l'espèce dans ce monde, avant ses dons ; gardée cinq minutes : chaque heure apprise la demande. */
 function vieDeLEspece(supabase: TypedClient, worldId: string, espece: string | undefined): Promise<number> {
   if (!espece) return Promise.resolve(VIE_DE_REFERENCE);
-  return retenir(parEspece, `${worldId}:${espece}`, async () => Math.round(((await viesDesEspeces(supabase, worldId, [espece])).get(espece) ?? 1) * VIE_DE_REFERENCE));
+  return retenir(parEspece, supabase, `${worldId}:${espece}`, async () => Math.round(((await viesDesEspeces(supabase, worldId, [espece])).get(espece) ?? 1) * VIE_DE_REFERENCE));
 }
 
 /** Ce que son âge change à l'apprentissage de cette compétence ; 1 tant que ses années n'ont jamais été comptées. */

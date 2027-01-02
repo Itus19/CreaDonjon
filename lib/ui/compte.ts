@@ -20,6 +20,8 @@ export interface DonneesCompte {
   contexte: { mene: number; joue: number; solo: number };
   /** V4-7 : l'app à installer ; `null` quand rien n'est à proposer à cette personne. */
   appAInstaller: VersionPubliee | null;
+  /** V5-72 : la page vient de la base de la machine ; le nom, le mot de passe et la suppression du compte se font en ligne. */
+  surLaMachine: boolean;
 }
 
 export function compteDuContexte(mondes: MondeAccueil[]): DonneesCompte["contexte"] {
@@ -39,8 +41,8 @@ export function proposerLApp(contexte: DonneesCompte["contexte"], surUnPoste: bo
 export type SectionCompte = "identite" | "connexion" | "ia" | "app" | "invitation" | "apparence" | "langue" | "suppression";
 
 /** Les sections dans l'ordre décidé ; « Mon lien d'invitation » seulement pour qui a rejoint par un lien, « L'app sur ton ordinateur » seulement s'il y en a une à proposer. */
-export function sectionsCompte(params: { aRejointParUnLien: boolean; avecApp: boolean }): SectionCompte[] {
+export function sectionsCompte(params: { aRejointParUnLien: boolean; avecApp: boolean; surLaMachine?: boolean }): SectionCompte[] {
   // V3.1-224 : « Mon fournisseur d'IA » juste après la connexion — c'est un réglage du compte, pas un goût d'affichage.
   const toutes: SectionCompte[] = ["identite", "connexion", "ia", "app", "invitation", "apparence", "langue", "suppression"];
-  return toutes.filter((s) => (s !== "invitation" || params.aRejointParUnLien) && (s !== "app" || params.avecApp));
+  return toutes.filter((s) => (s !== "invitation" || params.aRejointParUnLien) && (s !== "app" || params.avecApp) && !(params.surLaMachine && (s === "connexion" || s === "suppression")));
 }

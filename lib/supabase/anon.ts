@@ -1,6 +1,6 @@
 import "server-only";
-import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/src/types/database";
+import type { Cote } from "@/lib/poste/cote";
+import { construireSansCookie } from "@/lib/supabase/cote";
 
 /**
  * Client ANONYME côté serveur, sans cookie ni session (V3.1-84). Pour les
@@ -8,9 +8,6 @@ import type { Database } from "@/src/types/database";
  * (`unstable_cache` ne peut pas lire les cookies) : l'identité de
  * l'application, que la RLS ouvre à `anon`. Il voit exactement ce que voit
  * un visiteur non connecté, rien de plus : jamais la clé service.
+ * Le côté se donne : sous `unstable_cache`, aucun en-tête ne se lit.
  */
-export function createAnonClient() {
-  return createSupabaseClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
+export const createAnonClient = (cote: Cote) => construireSansCookie(cote);

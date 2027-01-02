@@ -2,9 +2,12 @@ import type { Metadata } from "next";
 import { getAppIdentity } from "@/src/server/services/appIdentity";
 import { Geist, Geist_Mono, Outfit } from "next/font/google";
 import { cookies } from "next/headers";
-import { getLocale, getTimeZone } from "next-intl/server";
+import { getLocale, getTimeZone, getTranslations } from "next-intl/server";
 import Libelles from "@/components/i18n/Libelles";
 import { modePoste, urlDuPortail } from "@/lib/poste/mode";
+import { laMachineEstPrete, origineDuCote } from "@/lib/poste/cote";
+import { coteDeLaRequete } from "@/lib/supabase/cote";
+import { FournisseurCote, type CoteAffiche } from "@/components/shell/Cote";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { getOwnProfile } from "@/src/server/repos/account";
 import { resolveBackgroundSelection } from "@/src/server/services/backgroundImages";
@@ -42,10 +45,18 @@ const geistMono = Geist_Mono({
  * et invalidé à l'enregistrement : un nom changé en administration apparaît
  * au rechargement suivant.
  */
+/** V5-72 : les deux côtés n'existent que sur une app installée dont la base est ouverte. */
+async function coteAffiche(): Promise<CoteAffiche | null> {
+  if (!modePoste() || !laMachineEstPrete()) return null;
+  const cote = await coteDeLaRequete();
+  return { cote, porte: cote === "machine" ? `${origineDuCote("table")}/` : "/auth/machine" };
+}
+
 export async function generateMetadata(): Promise<Metadata> {
   const { name, tagline, logoKey, logoUrl } = await getAppIdentity();
+  const ici = await coteAffiche();
   return {
-    title: name,
+    title: ici?.cote === "machine" ? `${name} · ${(await getTranslations("cote"))("machine")}` : name,
     description: tagline || "Plateforme de création et de simulation de mondes narratifs",
     icons: { icon: logoUrl ?? `/api/app-identity/icone?cle=${logoKey}` },
   };
@@ -133,10 +144,12 @@ export default async function RootLayout({
         <PulseAuClic />
         <RemplissageCurseurs />
         <Libelles locale={locale} timeZone={timeZone}>
+          <FournisseurCote valeur={await coteAffiche()}>
           <MusicPlaybackProvider>
             {viewingAsAdminUid && user && <ViewAsBanner viewingAsEmail={profile?.display_name || user.email || ""} />}
             {children}
           </MusicPlaybackProvider>
+          </FournisseurCote>
         </Libelles>
       </body>
     </html>

@@ -48,6 +48,8 @@ export interface RuntimeStatePatch {
   practice?: RuntimeState["practice"];
   /** V5-34 — la foi et sa Faveur, remplacées entières : `foi.ts` rend la suivante. */
   faith?: RuntimeState["faith"];
+  /** V5-35 — le pacte, remplacé entier : `pacte.ts` rend le suivant. */
+  pact?: RuntimeState["pact"];
 }
 
 export function mergeRuntimeState(current: RuntimeState, patch: RuntimeStatePatch): RuntimeState {
@@ -73,5 +75,6 @@ export function mergeRuntimeState(current: RuntimeState, patch: RuntimeStatePatc
     ...(patch.table_choice !== undefined ? { table_choice: patch.table_choice } : current.table_choice !== undefined ? { table_choice: current.table_choice } : {}),
     ...((patch.practice ?? current.practice) ? { practice: patch.practice ?? current.practice } : {}),
     ...((patch.faith ?? current.faith) ? { faith: patch.faith ?? current.faith } : {}),
+    ...((patch.pact ?? current.pact) ? { pact: patch.pact ?? current.pact } : {}),
   };
 }

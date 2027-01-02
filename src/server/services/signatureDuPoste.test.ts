@@ -16,7 +16,8 @@ vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignById: campagne }));
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: administre }));
 
 import { POST } from "@/app/api/moteur/signature/route";
-import { cleDeLaMachine, cleDesJetons, openRollWindow, signDamageToken, verifyDamageToken } from "./engineSigning";
+import { construireSansCookie } from "@/lib/supabase/cote";
+import { cleDesJetons, openRollWindow, signDamageToken, verifyDamageToken } from "./engineSigning";
 
 const SECRET = "ab".repeat(32);
 const CAMPAGNE = "39335772-0a92-4ce8-befd-4a0e7eb42bb0";
@@ -93,7 +94,19 @@ describe("le portail signe pour un poste", () => {
 });
 
 describe("un poste, sans clé du moteur", () => {
-  const session = { auth: { getSession: async () => ({ data: { session: { access_token: "jeton.de.session" } } }) } } as never;
+  const ouvrirUneSession = (cote: "table" | "machine") => {
+    const client = construireSansCookie(cote);
+    vi.spyOn(client.auth, "getSession").mockResolvedValue({ data: { session: { access_token: "jeton.de.session" } as never }, error: null });
+    return client;
+  };
+  let session: ReturnType<typeof ouvrirUneSession>;
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://table.exemple");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "cle");
+    vi.stubEnv("POSTE_BASE_URL", "http://127.0.0.1:5555");
+    vi.stubEnv("POSTE_BASE_CLE_PUBLIQUE", "cle");
+    session = ouvrirUneSession("table");
+  });
 
   it("demande la signature au portail, et envoie lui-même le texte signé à la base", async () => {
     surLePoste();
@@ -114,8 +127,7 @@ describe("un poste, sans clé du moteur", () => {
     vi.stubEnv("POSTE_CLE_MOTEUR", cle);
     const appel = vi.fn();
     vi.stubGlobal("fetch", appel);
-    const jeton = `x.${Buffer.from(JSON.stringify({ iss: "creadonjon-poste" })).toString("base64url")}.x`;
-    const local = { auth: { getSession: async () => ({ data: { session: { access_token: jeton } } }) } } as never;
+    const local = ouvrirUneSession("machine");
     expect(await openRollWindow(local, { campaignId: CAMPAGNE, window: FENETRE })).toBe("fenetre-1");
     expect(appel).not.toHaveBeenCalled();
     const [, payload, signature] = ouvrir.mock.calls[0] as unknown as [unknown, string, string];
@@ -123,11 +135,12 @@ describe("un poste, sans clé du moteur", () => {
     expect(signature).toBe(createHmac("sha256", Buffer.from(cle, "hex")).update(payload, "utf8").digest("hex"));
   });
 
-  it("la clé de la machine ne signe jamais pour la base en ligne (V5-76)", () => {
-    const enLigne = `x.${Buffer.from(JSON.stringify({ iss: "https://abc.supabase.co/auth/v1" })).toString("base64url")}.x`;
-    const env = { POSTE_CLE_MOTEUR: "cd".repeat(32) } as unknown as NodeJS.ProcessEnv;
-    expect(cleDeLaMachine(enLigne, env)).toBeNull();
-    expect(cleDeLaMachine("jeton.de.session", env)).toBeNull();
+  it("sans sa clé, la machine dit l'erreur et ne demande rien au portail", async () => {
+    surLePoste();
+    const appel = vi.fn();
+    vi.stubGlobal("fetch", appel);
+    await expect(openRollWindow(ouvrirUneSession("machine"), { campaignId: CAMPAGNE, window: FENETRE })).rejects.toThrow(/ENGINE_SIGNING_KEY/);
+    expect(appel).not.toHaveBeenCalled();
   });
 
   it("portail injoignable ou refus : une erreur qui le dit, rien n'est écrit", async () => {

@@ -42,7 +42,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-69](backlog-v5/01-la-base-sur-le-poste/69-les-fichiers-sur-le-disque.md) | ☑ | Opus | sans | Les images et les cartes se rangent sur le disque | — |
 | [V5-70](backlog-v5/01-la-base-sur-le-poste/70-les-migrations-de-la-base-du-poste.md) | ☑ | Opus | sans | Les migrations s'appliquent à la base du poste à chaque mise à jour | — |
 | [V5-71](backlog-v5/01-la-base-sur-le-poste/71-le-premier-demarrage-de-la-base.md) | ☑ | Sonnet | sans | Le premier démarrage : les règles et l'écran d'attente | — |
-| [V5-72](backlog-v5/01-la-base-sur-le-poste/72-la-table-en-ligne-le-solo-sur-la-machine.md) | ☐ | Opus | sans | La table en ligne, le solo sur la machine : deux bases dans une app | — |
+| [V5-72](backlog-v5/01-la-base-sur-le-poste/72-la-table-en-ligne-le-solo-sur-la-machine.md) | ☑ | Opus | sans | La table en ligne, le solo sur la machine : deux bases dans une app | — |
 | [V5-73](backlog-v5/01-la-base-sur-le-poste/73-copier-ses-regles-personnelles.md) | ☐ | Opus | sans | Copier ses règles personnelles depuis la table | — |
 | [V5-74](backlog-v5/01-la-base-sur-le-poste/74-descendre-ses-parties-sur-la-machine.md) | ☐ | Sonnet | sans | Descendre ses parties solo sur la machine | — |
 | [V5-75](backlog-v5/01-la-base-sur-le-poste/75-les-traductions-officielles-dans-un-fichier.md) | ☑ | Opus | sans | Les règles du SRD en français sur une base neuve | — |
@@ -81,7 +81,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-32](backlog-v5/04-les-regles-sans-classes/32-decouvrir-nommer-affiner.md) | ☑ | Opus | sans | Les recettes : découvrir, nommer, affiner, enseigner | V4-444 |
 | [V5-33](backlog-v5/04-les-regles-sans-classes/33-l-atelier-de-sorts-et-le-grimoire.md) | ☑ | Fable, puis Sonnet | sans | L'atelier de sorts et le grimoire, à l'écran | V4-445 |
 | [V5-34](backlog-v5/04-les-regles-sans-classes/34-la-foi-la-ferveur-et-la-faveur.md) | ☑ | Opus | sans | La foi : Ferveur, Faveur gagnée par les actes, prières, faute | V4-446 |
-| [V5-35](backlog-v5/04-les-regles-sans-classes/35-le-pacte-avec-une-puissance.md) | ☐ | Opus | sans | Le pacte avec une puissance, et sa dette | V4-447 |
+| [V5-35](backlog-v5/04-les-regles-sans-classes/35-le-pacte-avec-une-puissance.md) | ☑ | Opus | sans | Le pacte avec une puissance, et sa dette | V4-447 |
 | [V5-36](backlog-v5/04-les-regles-sans-classes/36-lieux-de-magie-et-rituels.md) | ☑ | Opus | sans | Les lieux de magie et le rituel à plusieurs | V4-448 |
 | [V5-37](backlog-v5/04-les-regles-sans-classes/37-les-reglages-de-la-magie-et-de-la-naissance.md) | ☑ | Opus | sans | Les réglages des règles sans classes, au registre du début de partie | V4-449 |
 | [V5-38](backlog-v5/04-les-regles-sans-classes/38-les-recettes-naissent-de-l-histoire.md) | ☑ | Opus | sans | Les recettes naissent de l'histoire du monde | V4-450 |

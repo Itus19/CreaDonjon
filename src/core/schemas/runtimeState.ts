@@ -3,6 +3,7 @@ import { PREFERENCES_D_ORDRE } from "../rules/effetsSimultanes";
 import { CLE_DE_SUJET } from "../rules/conversation";
 import { zDateDeMort } from "../rules/relever";
 import { zFoiGardee } from "./foi";
+import { zPacteGarde } from "./pacte";
 import { zPratiqueGardee } from "./pratique";
 import { CUNNING_STRIKES } from "./cunningStrikes";
 import { COUPS_BRUTAUX } from "./brutalStrikes";
@@ -256,6 +257,8 @@ export const zRuntimeState = z.object({
   practice: zPratiqueGardee.optional(),
   /** V5-34 — la foi suivie et la Faveur gagnée. Facultatif (jsonb) : aucune migration. */
   faith: zFoiGardee.optional(),
+  /** V5-35 — le pacte signé avec une puissance, et sa dette. Facultatif (jsonb) : aucune migration. */
+  pact: zPacteGarde.optional(),
 });
 export type RuntimeState = z.infer<typeof zRuntimeState>;
 export type { PratiqueGardee } from "./pratique";

@@ -55,7 +55,7 @@ export default function ChatPanel({ campaignId, fil, estMj }: { campaignId: stri
     let cancelled = false;
     const filOuvert: FilChat = estSalon ? { genre: "salon" } : { genre: "prive", joueurId };
 
-    supabase.auth.getUser().then(({ data }) => {
+    supabase?.auth.getUser().then(({ data }) => {
       userIdRef.current = data.user?.id ?? null;
       if (!cancelled) setUserId(userIdRef.current);
     });
@@ -78,7 +78,7 @@ export default function ChatPanel({ campaignId, fil, estMj }: { campaignId: stri
     markRead(filOuvert);
 
     const channel = supabase
-      .channel(`chat_panel:${campaignId}:${estSalon ? "salon" : (joueurId ?? "self")}`)
+      ?.channel(`chat_panel:${campaignId}:${estSalon ? "salon" : (joueurId ?? "self")}`)
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "campaign_chat_messages", filter: `campaign_id=eq.${campaignId}` },
@@ -96,7 +96,7 @@ export default function ChatPanel({ campaignId, fil, estMj }: { campaignId: stri
 
     return () => {
       cancelled = true;
-      supabase.removeChannel(channel);
+      if (channel) void supabase?.removeChannel(channel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- le reabonnement ne depend que de la campagne et du fil ; `requeteFil` en est derive.
   }, [campaignId, estSalon, joueurId, supabase]);

@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { modePoste } from "@/lib/poste/mode";
+import { coteDuClient } from "@/lib/supabase/cote";
 import { corpsASigner, type DemandeDeSignature } from "@/src/core/rules/demandeDeSignature";
 import { canonicalJson, zEngineChange, zEngineReadRequest, type EngineChange } from "@/src/core/rules/engineChange";
 import { applyEngineChange, readCombatTrapsSigned, springTrapSigned, placeSpellTrapSigned, openRollWindowSigned, readCombatEffectsSigned, readCombatSigned, raiseDeadSigned, readCombatStatblocksSigned, resumeRollWindowSigned, setParticipantUsageSigned, type CombatParticipantRow } from "@/src/server/repos/engineChanges";
@@ -53,25 +54,10 @@ export function signEngineChange(
 }
 
 /**
- * V5-76 — la clé de la base de la machine (`POSTE_CLE_MOTEUR`), si c'est à elle
- * que parle cette session. L'émetteur se lit sans être vérifié : une clé prise
- * à tort ne signe que pour une base qui la refusera.
+ * V5-76 — la clé de la base de la machine (`POSTE_CLE_MOTEUR`), donnée par
+ * l'app à son lancement. Le côté du client dit quand s'en servir (V5-72).
  */
-export function cleDeLaMachine(jeton: string, env: NodeJS.ProcessEnv = process.env): EngineSigningKey | null {
-  const hex = env.POSTE_CLE_MOTEUR;
-  if (!hex || emetteur(jeton) !== "creadonjon-poste") return null;
-  return engineSigningKeyFromEnv({ ...env, ENGINE_SIGNING_KEY: hex, ENGINE_SIGNING_KEY_ID: "poste" });
-}
-
-const zEmetteur = z.object({ iss: z.string() });
-function emetteur(jeton: string): string | null {
-  try {
-    return zEmetteur.parse(JSON.parse(Buffer.from(jeton.split(".")[1] ?? "", "base64url").toString("utf8"))).iss;
-  } catch {
-    // catch-attendu : un jeton illisible n'est pas de la machine, le portail le refusera.
-    return null;
-  }
-}
+const cleDeLaMachine = (): EngineSigningKey => engineSigningKeyFromEnv({ ...process.env, ENGINE_SIGNING_KEY: process.env.POSTE_CLE_MOTEUR, ENGINE_SIGNING_KEY_ID: "poste" });
 
 /** V4-4 : signe une demande avec cette clé ; jette si son corps ne respecte pas le schéma de son genre. */
 export function signerAvecLaCle(demande: DemandeDeSignature, key: EngineSigningKey): { payload: string; signature: string } {
@@ -84,9 +70,8 @@ export function signerAvecLaCle(demande: DemandeDeSignature, key: EngineSigningK
  */
 async function signer(supabase: TypedClient, demande: DemandeDeSignature): Promise<{ payload: string; signature: string }> {
   if (modePoste()) {
-    const { data } = await supabase.auth.getSession();
-    const surPlace = data.session ? cleDeLaMachine(data.session.access_token) : null;
-    return surPlace ? signerAvecLaCle(demande, surPlace) : demanderSignatureAuPortail(supabase, demande);
+    // V5-72 : la machine ne demande jamais rien au portail (ADR 0238, I8).
+    return coteDuClient(supabase) === "machine" ? signerAvecLaCle(demande, cleDeLaMachine()) : demanderSignatureAuPortail(supabase, demande);
   }
   return signerAvecLaCle(demande, engineSigningKeyFromEnv());
 }
@@ -95,7 +80,8 @@ async function signer(supabase: TypedClient, demande: DemandeDeSignature): Promi
  * V4-4 — la clé des jetons que CE serveur signe et relit lui-même (dégâts,
  * placement, téléportation, réserve) : la base ne les voit pas. Sur un poste,
  * une clé jetable tirée au démarrage suffit ; un jeton ne survit pas à un
- * redémarrage. Gardée sur `globalThis` : chaque route a sa copie du module.
+ * redémarrage. La même des deux côtés (V5-72) : un jeton ne quitte pas la page
+ * qui l'a reçu, et une page est d'un seul côté. Gardée sur `globalThis` : chaque route a sa copie du module.
  */
 const PORTE_CLE = globalThis as typeof globalThis & { cleDesJetonsDuPoste?: EngineSigningKey };
 export function cleDesJetons(): EngineSigningKey {

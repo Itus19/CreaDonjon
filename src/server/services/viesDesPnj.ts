@@ -44,7 +44,7 @@ export const oublierLesJeuxDuMonde = (): void => (parMonde.clear(), annees.clear
 
 /** Les compétences, dons et origines du monde ; `null` avec des règles à classes. À n'appeler que pour qui tient ce monde (RLS). */
 export const jeuDuMonde = (supabase: TypedClient, worldId: string): Promise<JeuDuMonde | null> =>
-  retenir(parMonde, worldId, async () => {
+  retenir(parMonde, supabase, worldId, async () => {
     const rulesetId = await getWorldDefaultRulesetId(supabase, worldId);
     const jeu = rulesetId ? await jeuDeNaissance(supabase, rulesetId) : null;
     if (!jeu) return null;
@@ -54,7 +54,7 @@ export const jeuDuMonde = (supabase: TypedClient, worldId: string): Promise<JeuD
 
 const annees = new Map<string, EnMemoire<number>>();
 /** Une année de ce monde, en jours ; gardée cinq minutes, elle se demande à chaque tour. */
-const anneeDuMonde = (supabase: TypedClient, worldId: string): Promise<number> => retenir(annees, worldId, async () => yearLength(await getCalendar(supabase, worldId)) || 365);
+const anneeDuMonde = (supabase: TypedClient, worldId: string): Promise<number> => retenir(annees, supabase, worldId, async () => yearLength(await getCalendar(supabase, worldId)) || 365);
 
 /** Ce qu'on sait de sa vie quand sa page naît ; ce qui manque se tire. */
 export interface VecuDUnPnj {

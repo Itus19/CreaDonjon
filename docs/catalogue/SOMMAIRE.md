@@ -33,7 +33,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `ouverture` | Scène d'ouverture | ChoixOuverture.tsx | 2 |
 | `depart-solo` | Départ d'une partie solo : étapes et personnages tirés | PlayerShell.tsx (CoquilleSoloHorsJeu) · ChooseCharacterScreen.tsx · ContenuCartePersonnageTire.tsx · V3.2-205, 206 | 6 |
 
-## Fiche.dc.html (230 Ko, 30 sections)
+## Fiche.dc.html (231 Ko, 30 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -43,7 +43,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `jets` | Boutons de jet | InventoryPanel.tsx (ActionButton) · ActionsTab.tsx | 10 |
 | `fiche-courte` | Fiche courte d'une règle | components/rules/FicheCourte.tsx (BoutonInfo · FicheCourte) · V4-164 | 5 |
 | `source-de-magie` | Source de magie (V4-134) | components/blocks/SourceDeMagie.tsx · MagicTab.tsx · lib/ui/sourceDeMagie.ts | 4 |
-| `atelier-de-sorts` | Atelier de sorts, grimoire et foi (V5-33, V5-34) | components/blocks/MagieDuMonde.tsx · ComposerUnSort.tsx · FoiDuPersonnage.tsx · lib/ui/atelierDeMagieApi.ts | 4 |
+| `atelier-de-sorts` | Atelier de sorts, grimoire, foi et pacte (V5-33 à V5-35) | components/blocks/MagieDuMonde.tsx · ComposerUnSort.tsx · FoiDuPersonnage.tsx · PacteDuPersonnage.tsx · lib/ui/atelierDeMagieApi.ts | 5 |
 | `competences-pratiquees` | Compétences pratiquées (V5-27) | components/blocks/CompetencesPratiquees.tsx | 2 |
 | `choix-rouverts` | Choix rouverts par le repos | components/blocks/ChoixRouverts.tsx | 4 |
 | `icones-des` | Icônes de dés | components/shared/DieIcon.tsx | 4 |
@@ -86,7 +86,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `pastille` | La pastille sur la créature | CapsuleDesEtats, OrdreDuTourCompact (déjà commun) | 3 |
 | `outil-mj` | L'outil du MJ hors combat | PanneauDesAfflictions, PanneauDuMilieu, TrapsBlockEditor (déjà commun) | 4 |
 
-## Navigation.dc.html (118 Ko, 11 sections)
+## Navigation.dc.html (125 Ko, 12 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -98,6 +98,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `arbo` | Arborescence des entités | components/shell/EntityTree.tsx | 4 |
 | `sommaire-regles` | Sommaire des règles dans le rail (AG-15) | components/rules/SommaireRegles.tsx (mode rail) · RulesSidebar.tsx · AddRuleMenu.tsx | 10 |
 | `outils-mj-rail` | Outils du MJ et pastilles | components/shell/MjSidebar.tsx (MjToolLink) · Rail.tsx (ContenuLigne) | 5 |
+| `cote` | De quel côté on est | components/shell/Rail.tsx (MentionDuCote) · Cote.tsx · V5-72 | 7 |
 | `rail-repliable` | Rail repliable | components/shell/Rail.tsx · Sidebar.tsx · PlayerShell.tsx | 28 |
 | `rail` | Rail du joueur | components/shell/PlayerShell.tsx · Rail.tsx | 20 |
 | `palette` | Palette de commandes et radio | CommandPalette.tsx · RadioWidget.tsx | 4 |

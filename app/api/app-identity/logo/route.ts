@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createAnonClient } from "@/lib/supabase/anon";
+import { coteDeLaRequete } from "@/lib/supabase/cote";
 import { getAppIdentityRow } from "@/src/server/repos/appIdentity";
 import { readBrandLogo } from "@/src/server/services/storage";
 
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest) {
   const parsed = zQuery.safeParse({ v: request.nextUrl.searchParams.get("v") ?? undefined });
   if (!parsed.success) return NextResponse.json({ error: "Version invalide." }, { status: 400 });
 
-  const anon = createAnonClient();
+  const anon = createAnonClient(await coteDeLaRequete());
   const row = await getAppIdentityRow(anon);
   if (!row?.logo_storage_path) return NextResponse.json({ error: "Aucun logo téléversé." }, { status: 404 });
 

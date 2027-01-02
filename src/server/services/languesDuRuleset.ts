@@ -23,7 +23,7 @@ type TypedClient = SupabaseClient<Database>;
  */
 const parRuleset = new Map<string, EnMemoire<LangueDuJeu[]>>();
 
-const gardees = (supabase: TypedClient, rulesetId: string): Promise<LangueDuJeu[]> => retenir(parRuleset, rulesetId, () => lireLesLangues(supabase, rulesetId));
+const gardees = (supabase: TypedClient, rulesetId: string): Promise<LangueDuJeu[]> => retenir(parRuleset, supabase, rulesetId, () => lireLesLangues(supabase, rulesetId));
 
 /**
  * La chaîne se lit d'abord sous la RLS de l'appelant : qui ne peut pas lire ce

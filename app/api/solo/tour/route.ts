@@ -224,6 +224,8 @@ const REASON_STATUS = {
   no_favor: 409,
   beyond_fervor: 409,
   god_too_far: 409,
+  no_credit: 409,
+  beyond_pact: 409,
   // V4-171 : l'Intervention divine.
   not_cleric_spell: 409,
   level_too_high: 409,
@@ -281,6 +283,8 @@ const REASON_MESSAGE = {
   no_favor: "Tu n'as plus assez de Faveur pour cette prière : tes rites et les actes que ta foi valorise la rendent.",
   beyond_fervor: "Cette prière demande plus de Ferveur que tu n'en as : elle reste sans réponse.",
   god_too_far: "Les dieux sont loin : on ne les entend qu'en terre sacrée ou dans un lieu de culte.",
+  no_credit: "Tu n'as plus assez de crédit auprès de la puissance : demande-lui davantage, ou rends le service dû.",
+  beyond_pact: "Ce sort demande un lien plus fort avec la puissance : elle ne te le prête pas encore.",
   beyond_mastery: "Ce sort dépasse de trop loin ce que tu maîtrises : même en forçant, il ne partira pas.",
   // V4-171 : l'Intervention divine.
   not_cleric_spell: "L'Intervention divine ne lance qu'un sort de la liste du Clerc.",

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { calendrierDeLaPartie, zNouvellePartie, type NouvellePartieInput } from "@/lib/solo/nouvellePartie";
-import { isSuperadmin } from "@/src/server/services/account";
+import { peutJouerEnSolo } from "@/src/server/services/account";
 import { createWorldWithCampaign } from "@/src/server/services/worlds";
 import { startSoloGameWorld } from "@/src/server/services/worldExport";
 import { getWorldOwnerId } from "@/src/server/repos/worlds";
@@ -26,7 +26,7 @@ export async function lancerPartieSoloAction(input: NouvellePartieInput): Promis
   } = await supabase.auth.getUser();
   if (!user) return { error: "Session expirée, reconnecte-toi." };
   // V2-M2 : le solo est réservé au superadmin, vérifié ici et jamais seulement par l'écran.
-  if (!(await isSuperadmin(supabase, user.id))) return { error: "Le mode solo est réservé au superadmin." };
+  if (!(await peutJouerEnSolo(supabase, user.id))) return { error: "Le mode solo est réservé au superadmin." };
 
   const donnees = parsed.data;
   let slug: string;

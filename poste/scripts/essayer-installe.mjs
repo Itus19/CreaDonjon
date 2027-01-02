@@ -49,9 +49,10 @@ exiger(existsSync(join(process.env.USERPROFILE, "Desktop", "CreaDonjon.lnk")), "
 // La clé d'avant l'installateur (ADR 0187) : elle doit passer sous la garde de Windows.
 writeFileSync(join(dossier, "cle-machine"), "ab".repeat(32));
 const systeme = `${process.env.SystemRoot}\\System32;${process.env.SystemRoot}`;
-const env = Object.fromEntries(Object.entries(process.env).filter(([nom]) => nom.toUpperCase() !== "PATH"));
+const environnement = Object.fromEntries(Object.entries(process.env).filter(([nom]) => nom.toUpperCase() !== "PATH"));
+const env = { ...environnement, PATH: systeme, POSTE_DOSSIER: dossier };
 const debut = Date.now();
-const app = spawn(exe, [], { env: { ...env, PATH: systeme, POSTE_DOSSIER: dossier, POSTE_BASE: "1" }, stdio: "ignore" });
+const app = spawn(exe, [], { env, stdio: "ignore" });
 exiger(await jusqua(() => /fenêtre ouverte|écran :/.test(journal()), 90) && journal().includes("fenêtre ouverte"), `l'app s'ouvre sans Git ni Node (${Date.now() - debut} ms)`);
 
 const port = readFileSync(join(dossier, "port"), "utf8");
@@ -76,3 +77,12 @@ await jusqua(() => journal().includes("après une minute"), 70);
 execFileSync("taskkill", ["/PID", String(app.pid)]);
 exiger(await jusqua(() => processus() === 0, 5), "la fenêtre fermée, aucun processus de l'app après 5 s");
 console.log(`\nJournal :\n${journal()}`);
+
+// V5-72 — câble débranché : aucun nom ne se résout plus, sauf ceux de la machine. L'app s'ouvre sur elle.
+const avant = journal().length;
+const suite = () => journal().slice(avant);
+const debranchee = spawn(exe, ["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE solo.localhost"], { env, stdio: "ignore" });
+exiger(await jusqua(() => /fenêtre ouverte|écran :/.test(suite()), 120) && suite().includes("fenêtre ouverte sur la machine (sans-internet)"), "sans Internet, l'app s'ouvre sur les parties de la machine");
+execFileSync("taskkill", ["/PID", String(debranchee.pid)]);
+exiger(await jusqua(() => processus() === 0, 10), "et se ferme de même");
+console.log(`\nJournal, débranchée :\n${suite()}`);

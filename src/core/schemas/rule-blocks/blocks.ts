@@ -725,8 +725,8 @@ export type LanguageBlockData = z.infer<typeof zLanguageBlockData>;
 /** Les quatre compétences de fond : Vigueur, Réflexes, Volonté, Puissance (specs/regles-sans-classes.md §2.4). */
 export const SKILL_CORES = ["vigor", "reflexes", "will", "power"] as const;
 export type SkillCore = (typeof SKILL_CORES)[number];
-/** `channeling` (V5-30) : elle tient la réserve de magie que déclare le bloc `resources` de sa fiche, quand la magie vient du monde. `faith` (V5-34) : la Ferveur. */
-export const ROLES_DE_COMPETENCE = ["shield", "armor", "unarmed", "channeling", "faith"] as const;
+/** `channeling` (V5-30) : elle tient la réserve de magie que déclare le bloc `resources` de sa fiche, quand la magie vient du monde. `faith` (V5-34) : la Ferveur. `pact` (V5-35) : le Lien de Pacte. */
+export const ROLES_DE_COMPETENCE = ["shield", "armor", "unarmed", "channeling", "faith", "pact"] as const;
 const zCle = z.string().min(1).max(120);
 /**
  * Une technique : une aptitude du ruleset, citée par sa clé, jamais recopiée (règle 18). `tiers` dit à quels niveaux de

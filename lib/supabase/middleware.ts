@@ -1,6 +1,8 @@
-import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { EN_TETE_CHEMIN } from "@/lib/wikiPath";
+import { origineDuCote, type Cote } from "@/lib/poste/cote";
+import { modePoste } from "@/lib/poste/mode";
+import { construireAvecCookies } from "@/lib/supabase/cote";
 import { measuredFetch } from "@/lib/supabase/measuredFetch";
 
 /**
@@ -63,7 +65,18 @@ export function estUneRouteApi(path: string): boolean {
   return path === "/api" || path.startsWith("/api/");
 }
 
-export async function updateSession(request: NextRequest) {
+/**
+ * V5-72 — vers une autre page du même côté. Sur un poste, l'adresse se refait
+ * depuis l'origine déjà contrôlée : celle que Next reconstitue peut porter
+ * l'hôte où le serveur écoute, et ferait passer de la machine à la table.
+ */
+function versLaPage(request: NextRequest, cote: Cote, chemin: string): NextResponse {
+  const url = request.nextUrl.clone();
+  url.pathname = chemin;
+  return NextResponse.redirect(modePoste() ? new URL(`${url.pathname}${url.search}`, origineDuCote(cote)) : url);
+}
+
+export async function updateSession(request: NextRequest, cote: Cote) {
   // Sortie AVANT la construction du client, et c'est ce qui rend l'economie
   // reelle : construire le client ne coute rien, c'est `getUser()` qui part sur
   // le reseau, et il n'y a aucune raison d'arriver jusqu'a lui ici.
@@ -78,27 +91,24 @@ export async function updateSession(request: NextRequest) {
 
   let supabaseResponse = suivantAvecChemin(request);
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+  const supabase = construireAvecCookies(
+    cote,
     {
-      // Mesure du cablage (V3.1-62), developpement seulement : `undefined` sinon.
-      global: { fetch: measuredFetch("middleware") },
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll(cookiesToSet) {
-          for (const { name, value } of cookiesToSet) {
-            request.cookies.set(name, value);
-          }
-          supabaseResponse = suivantAvecChemin(request);
-          for (const { name, value, options } of cookiesToSet) {
-            supabaseResponse.cookies.set(name, value, options);
-          }
-        },
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet) {
+        for (const { name, value } of cookiesToSet) {
+          request.cookies.set(name, value);
+        }
+        supabaseResponse = suivantAvecChemin(request);
+        for (const { name, value, options } of cookiesToSet) {
+          supabaseResponse.cookies.set(name, value, options);
+        }
       },
     },
+    // Mesure du cablage (V3.1-62), developpement seulement : `undefined` sinon.
+    measuredFetch("middleware"),
   );
 
   // Touching auth.getUser() here is what actually refreshes the session
@@ -175,15 +185,11 @@ export async function updateSession(request: NextRequest) {
     if (estUneRouteApi(path)) {
       return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
     }
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    return NextResponse.redirect(url);
+    return versLaPage(request, cote, "/login");
   }
 
   if (user && (path === "/login" || path === "/signup")) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/";
-    return NextResponse.redirect(url);
+    return versLaPage(request, cote, "/");
   }
 
   return supabaseResponse;

@@ -2,7 +2,7 @@ import { getLocale } from "next-intl/server";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { listWorldCards } from "@/src/server/services/worlds";
 import { listSelectableRulesetsForCurrentUser } from "@/src/server/services/rules";
-import { isSuperadmin } from "@/src/server/services/account";
+import { isSuperadmin, peutJouerEnSolo } from "@/src/server/services/account";
 import { getOwnHandle, getOwnProfile } from "@/src/server/repos/account";
 import { getMyInvite } from "@/src/server/services/campaignInvites";
 import { isSyntheticAccountEmail } from "@/src/core/accounts/memberAccountActions";
@@ -11,6 +11,7 @@ import { getAppIdentity } from "@/src/server/services/appIdentity";
 import { lirePersonnalisation } from "@/src/server/services/personnalisation";
 import PersonnalisationPanel from "@/components/shell/PersonnalisationPanel";
 import { modePoste } from "@/lib/poste/mode";
+import { coteDuClient } from "@/lib/supabase/cote";
 import { derniereVersionPubliee } from "@/src/server/services/versionPubliee";
 import type { Locale } from "@/src/i18n/request";
 import { logout } from "./login/actions";
@@ -26,9 +27,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ v
   const supabase = await createClient();
   const user = await getAuthUser(supabase);
   const locale = (await getLocale()) as Locale;
-  const [worlds, selectableRulesets, canUseSoloMode, profile, identite, handle, invite, reglages, version] = await Promise.all([
+  const [worlds, selectableRulesets, canUseSoloMode, avecAdmin, profile, identite, handle, invite, reglages, version] = await Promise.all([
     user ? listWorldCards(supabase, locale, user.id) : Promise.resolve([]),
     listSelectableRulesetsForCurrentUser(supabase),
+    user ? peutJouerEnSolo(supabase, user.id) : Promise.resolve(false),
     user ? isSuperadmin(supabase, user.id) : Promise.resolve(false),
     user ? getOwnProfile(supabase, user.id) : Promise.resolve(null),
     getAppIdentity(),
@@ -51,6 +53,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ v
     mondesPossedes: worlds.filter((w) => w.ownerId === user?.id).map((w) => w.name),
     contexte,
     appAInstaller: proposerLApp(contexte, modePoste()) ? version : null,
+    surLaMachine: coteDuClient(supabase) === "machine",
   };
   // AG-18 : bases officielles puis rulesets de la personne (la requête les trie déjà ainsi) ; jamais les copies propres à un autre monde.
   const rulesetsCreation = (selectableRulesets ?? []).filter((r) => r.is_official_base || r.copied_from_ruleset_id === null);
@@ -84,15 +87,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ v
             {/* Telephone seulement : a partir de 768 px la deconnexion est en
                 pied de rail (HomeShell), la barre du bas n'ayant que des
                 destinations. */}
-            <form action={logout} className="md:hidden">
+            {!compte.surLaMachine && <form action={logout} className="md:hidden">
               <button className="rounded-full border border-edge px-4 py-2 text-sm text-ink transition-colors hover:bg-panel-raised">
                 Se déconnecter
               </button>
-            </form>
+            </form>}
           </div>
         }
         vueInitiale={vueInitiale}
-        avecAdmin={canUseSoloMode}
+        avecAdmin={avecAdmin}
         mondes={
           <HomeScreen
             worlds={worlds}

@@ -70,6 +70,7 @@ const NOMS: Readonly<Record<string, readonly string[]>> = {
   represailles: ["Coup pour coup", "La réponse", "Le bien brisé en retour"],
   plainte_devant_la_justice: ["L'affaire portée au juge", "La parole de l'un, la parole de l'autre", "Un tort sur parchemin"],
   prix_du_sang: ["La réparation", "Ce que vaut un tort", "L'aveu ou l'argent"],
+  la_dette_du_pacte: ["Le service promis", "Ce qui fut signé", "Une voix qui réclame"],
   chantage_du_temoin: ["Des yeux qui se paient", "Le silence, chaque semaine", "Celui qui a vu"],
 };
 

@@ -127,11 +127,14 @@ export const cleDuRole = (role: "anon" | "service_role", cleDesJetons: string): 
 export type Destination = { readonly vers: "donnees" | "comptes" | "fichiers"; readonly chemin: string } | { readonly vers: "refus"; readonly code: 403 | 501 };
 
 export function aiguiller(url: string, hote: string | undefined, origine: string | undefined): Destination {
-  if (!estLaMachine(hote) || (origine !== undefined && !estLaMachine(origine.replace(/^https?:\/\//, "")))) return { vers: "refus", code: 403 };
+  if (!estLaMachine(hote) || (origine !== undefined && !estUnePageDeLApp(origine))) return { vers: "refus", code: 403 };
   const [, service, suite] = /^\/(rest|auth|storage)\/v1(\/.*|\?.*|)$/.exec(url) ?? [];
   if (suite === undefined) return { vers: "refus", code: 501 };
   return { vers: service === "rest" ? "donnees" : service === "auth" ? "comptes" : "fichiers", chemin: suite.startsWith("/") ? suite : `/${suite}` };
 }
+
+/** `solo.localhost` : l'adresse du jeu sur la machine (V5-72). Un nom en `.localhost` ne mène jamais ailleurs, aucune page du web ne peut le porter. */
+const estUnePageDeLApp = (origine: string) => estLaMachine(origine.replace(/^https?:\/\/(solo\.(?=localhost))?/, ""));
 
 function estLaMachine(hote: string | undefined): boolean {
   return /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(hote ?? "");

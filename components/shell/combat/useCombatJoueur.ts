@@ -49,7 +49,7 @@ export function useCombatJoueur(
   useEffect(() => {
     monte.current = true;
     const canal = supabase
-      .channel(`combat_joueur:${campaignId}`)
+      ?.channel(`combat_joueur:${campaignId}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "combats", filter: `campaign_id=eq.${campaignId}` }, () => {
         void relire();
       })
@@ -60,7 +60,7 @@ export function useCombatJoueur(
 
     return () => {
       monte.current = false;
-      supabase.removeChannel(canal);
+      if (canal) void supabase?.removeChannel(canal);
     };
   }, [campaignId, supabase, relire]);
 

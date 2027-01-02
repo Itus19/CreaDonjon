@@ -175,6 +175,7 @@ import { suivreLesAvances } from "@/src/server/services/avancesDuTour";
 import { repondreAuPouvoir, vivreSesDevoirs } from "@/src/server/services/devoirs";
 import { vivreLesCoutumes } from "@/src/server/services/coutumes";
 import { vivreSaFoi } from "@/src/server/services/foiEnJeu";
+import { vivreSonPacte } from "@/src/server/services/pacteEnJeu";
 import { pratiquesDuTour } from "@/src/core/worldgen/coutumesEnVille";
 import { repondreDeSesGens } from "@/src/server/services/emploi";
 import { repondreDeSonPouvoir, vivreDeSonPouvoir } from "@/src/server/services/gouverner";
@@ -456,7 +457,7 @@ export type ServerTurnOutcome = TurnOutcome & {
    * V4-303 — ce que le monde a fait de ce tour (route, faim, poison, vol, repos…) : déjà dans `changes`, mais dans
    * aucun événement. Les suites du tour le gardent au journal ; sans récit, c'est le seul endroit où il se lit.
    */
-  duMonde?: { faits: string[]; types: readonly FaitNarrable[] };
+  duMonde?: { faits: string[]; types: readonly FaitNarrable[]; /** V5-35 : il doit un service à une puissance ; la suite du tour le suit. */ dette?: true };
 };
 
 export async function playTurn(
@@ -723,7 +724,7 @@ async function finishEncashedTurn(
   // V4-172 : les techniques du moine, une fois les dégâts écrits (le coup a porté).
   const faitsDuMoine = outcome.moine && outcome.ctx ? await jouerTechniquesDuMoine(supabase, { ctx: outcome.ctx, pending: outcome.moine, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale }) : [];
   const ajouts = [...faitsDeLaFenetre, ...faitsDesFrappes, ...faitsDuMoine];
-  const joue = { ...lu, changes: [...lu.changes, ...ajouts], ...(ajouts.length > 0 ? { duMonde: { faits: [...(lu.duMonde?.faits ?? []), ...ajouts], types: lu.duMonde?.types ?? [] } } : {}) };
+  const joue = { ...lu, changes: [...lu.changes, ...ajouts], ...(ajouts.length > 0 ? { duMonde: { ...lu.duMonde, faits: [...(lu.duMonde?.faits ?? []), ...ajouts], types: lu.duMonde?.types ?? [] } } : {}) };
   const pnjParams = { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale };
   if (intent.kind === "initiative") {
     // V4-191 (esquisse S-B) : Vigilant peut d'abord échanger son rang ; les plus rapides attendent sa réponse.
@@ -2200,6 +2201,15 @@ async function appliquerLeTour(
         console.error("Foi du personnage non suivie", e);
       }
     }
+    // V5-35 — son pacte : signer, demander davantage ou rompre.
+    if (ctx.competences?.pacte) {
+      try {
+        faitsDeLaJustice.push(...(await vivreSonPacte(supabase, ctx, { texte: params.text, userId: params.callerId })));
+      } catch (e) {
+        // Le tour passe d'abord : la parole donnée se redira au suivant.
+        console.error("Pacte du personnage non suivi", e);
+      }
+    }
     // V4-274 — les vies des gens d'ici : ce que le personnage leur a fait, et qui il rencontre.
     try {
       scene = await suivreLesVies(supabase, { worldId: ctx.worldId, pcEntityId: params.entityId, scene, interlocuteur: echange?.npcId ?? null, actes: { actes: actesVus, trade: record.detail.trade, service: record.detail.service, derobes: derobesDuTour } });
@@ -2666,6 +2676,7 @@ async function appliquerLeTour(
       : geste && "hordeBreaker" in geste && geste.hordeBreaker
         ? [`${ctx.entityName} enchaîne sur une autre créature de la horde (Briseur de hordes) : cette attaque ne coûte rien au tour.`]
         : [];
+  const endette = (ctx.competences?.pacte?.pacte?.debt ?? null) !== null;
   return {
     record: { kind: record.kind, facts: record.facts, eventId: record.eventId, detail: record.detail },
     changes: [...changes, ...extra, ...horsBudget],
@@ -2678,7 +2689,7 @@ async function appliquerLeTour(
     // verrouille) : la narration, si elle existe, est ajoutee par
     // l'appelant (app/api/solo/tour/route.ts), apres coup, jamais ici.
     narration: null,
-    ...(extra.length + horsBudget.length > 0 ? { duMonde: { faits: [...extra, ...horsBudget], types: faitsRecueillis() } } : {}),
+    ...(extra.length + horsBudget.length > 0 || endette ? { duMonde: { faits: [...extra, ...horsBudget], types: faitsRecueillis(), ...(endette ? { dette: true as const } : {}) } } : {}),
     ...(indicesRemarques.length > 0 ? { indicesRemarques } : {}),
     ...(sceneDeplacee ? { sceneARelire: true as const } : {}),
     ...(embuscade ? { embuscade: true as const } : {}),

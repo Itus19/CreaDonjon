@@ -6,6 +6,7 @@ import { INTERVENTION_DIVINE, INTERVENTION_DIVINE_SUPREME, NIVEAU_MAX_INTERVENTI
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { zEffectsBlockData, zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
+import { cleParCote } from "@/lib/supabase/cote";
 import { epoqueDesRegles } from "@/src/server/repos/epoqueDesRegles";
 import { spellGenre } from "@/src/core/rules/spellCast";
 import { listEntriesInRulesetChain, resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
@@ -35,7 +36,7 @@ const DUREE_MS = 5 * 60 * 1000;
 const memoire = new Map<string, { expire: number; epoque: number; valeur: Promise<SortDIntervention[]> }>();
 
 export function sortsDIntervention(supabase: TypedClient, rulesetId: string, locale: Locale): Promise<SortDIntervention[]> {
-  const cle = `${rulesetId}:${locale}`;
+  const cle = cleParCote(supabase, `${rulesetId}:${locale}`);
   const connu = memoire.get(cle);
   if (connu && connu.expire > Date.now() && connu.epoque === epoqueDesRegles()) return connu.valeur;
   const valeur = lire(supabase, rulesetId, locale);
