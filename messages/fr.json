@@ -2019,6 +2019,7 @@
     }
   },
   "compte": {
+    "seChangeEnLigne": "Ton nom et ton compte se changent depuis la table en ligne.",
     "titre": "Compte",
     "sommaireAria": "Sections du compte",
     "sections": {
@@ -2109,7 +2110,20 @@
     "garderLesDeux": "Garder les deux",
     "garderLesDeuxNote": "Le fichier devient une seconde partie, à part, avec son propre monde."
   },
+  "cote": {
+    "machine": "Cette machine",
+    "table": "Table en ligne",
+    "versMachine": "Aller sur cette machine",
+    "versTable": "Aller à la table",
+    "horsLigne": "Table : hors ligne",
+    "seFaitEnLigne": "Partager ou inviter se fait depuis la table en ligne : une adresse de cette machine n'ouvre rien ailleurs.",
+    "premiereFois": "Tes parties solo vivent ici, et se jouent sans Internet. Une première fois, passe par la table en ligne pour dire qui tu es ; ensuite, cette machine s'en souvient.",
+    "direQuiJeSuis": "Passer par la table en ligne"
+  },
   "accueil": {
+    "jouerSoloIci": "Jouer en solo sur cette machine",
+    "jouerSoloIciNote": "Même sans Internet, avec les règles officielles.",
+    "jouerSoloEnLigne": "Jouer en solo en ligne",
     "ouvrir": "Ouvrir",
     "nouveauMondeSousTitre": "Mener, jouer ou partir en solo",
     "navigation": "Navigation de l'accueil",

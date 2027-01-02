@@ -4,6 +4,7 @@ import { app, BrowserWindow, net, shell } from "electron";
 import { accesALaBase, dossierDeLaBase, lesPiecesSontLa, ouvrirLaBase, ramasser, type Base } from "../base/base";
 import { MESSAGES, verifierLaBase, type Panne } from "../noyau/diagnostic";
 import { BASE_DU_POSTE, CONNEXION, DEMARRAGE, OUVERTURE, RETARD, type Ecran } from "../noyau/ecran";
+import { origineDeLaMachine } from "../noyau/navigation";
 import { environnementDuServeur } from "../noyau/environnement";
 import type { Temoin } from "../noyau/temoins";
 import { ouvrirCleMachine, ouvrirSecretDeLaBase } from "./cleMachine";
@@ -153,13 +154,17 @@ async function demarrer(malgreLaBase = false): Promise<void> {
     let { etat, manquants } = await enLigne;
     // Demandée pendant que la machine peinait à démarrer le serveur : un silence se vérifie une seconde fois.
     if (etat === "sans-internet" || etat === "base-injoignable") ({ etat, manquants } = await lireLaBase());
-    if (etat !== "prete") {
+    const machine = acces ? origineDeLaMachine(serveur!.origine) : null;
+    const origines = [serveur!.origine, ...(machine ? [machine] : [])];
+    // Sans Internet, les parties de la machine restent là : la fenêtre s'ouvre sur elles (V5-72).
+    const horsLigne = machine !== null && (etat === "sans-internet" || etat === "base-injoignable");
+    if (etat !== "prete" && !horsLigne) {
       if (manquants.length > 0) noter(`la base n'a pas : ${manquants.map((t) => `${t.table}${t.colonne ? `.${t.colonne}` : ""} (${t.migration})`).join(", ")}`);
       return await panne(etat);
     }
     await etape(OUVERTURE);
-    await montrerLApp(fenetre, serveur!.origine, [serveur!.origine]);
-    noter(`fenêtre ouverte en ${Date.now() - debut} ms`);
+    await montrerLApp(fenetre, horsLigne ? machine : serveur!.origine, origines);
+    noter(`fenêtre ouverte ${horsLigne ? `sur la machine (${etat}) ` : ""}en ${Date.now() - debut} ms`);
     setTimeout(() => noterMemoire("après une minute"), 60_000).unref();
   } catch (erreur) {
     if (onFerme) return;

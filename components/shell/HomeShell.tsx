@@ -5,6 +5,7 @@ import Link from "@/components/shared/Lien";
 import { useTranslations } from "next-intl";
 import { logout } from "@/app/login/actions";
 import DiceRollProvider from "./DiceRollPanel";
+import { BandeDuCote, useSurLaMachine } from "./Cote";
 import { LogoApp } from "@/components/brand/LogoApp";
 import type { AppLogoKey } from "@/src/core/brand/identity";
 import {
@@ -65,6 +66,7 @@ export default function HomeShell({
   avecAdmin: boolean;
 }) {
   const t = useTranslations("accueil");
+  const surLaMachine = useSurLaMachine();
   const [vue, setVue] = useState<"mondes" | "compte">(vueInitiale);
   const destination: Destination = page === "admin" ? "admin" : vue;
   const { replie, basculer } = useRailReplie();
@@ -116,7 +118,8 @@ export default function HomeShell({
               </div>
             </nav>
 
-            <form
+            {/* Sur la machine, pas de déconnexion : hors ligne, rien ne rouvrirait la session (V5-72). */}
+            {!surLaMachine && <form
               action={logout}
               className="hidden shrink-0 border-t border-edge p-2 md:block"
             >
@@ -131,7 +134,7 @@ export default function HomeShell({
                   </TraitSvg>
                 }
               />
-            </form>
+            </form>}
           </RailPart>
           <DeSeulDalle />
         </Rail>
@@ -179,6 +182,7 @@ export default function HomeShell({
             Compte est en outre bride en largeur : un formulaire de profil
             etire sur 1600 px ne se lit pas. */}
         <div className="min-h-0 flex-1 overflow-hidden p-4 md:p-6">
+          <BandeDuCote />
           {destination === "mondes" && (
             <div className="mx-auto h-full min-h-0 w-full max-w-[1600px]">
               {mondes}

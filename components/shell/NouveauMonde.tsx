@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import Link from "@/components/shared/Lien";
+import { useCote } from "./Cote";
 import RejoindreTable from "./RejoindreTable";
 
 type Chemin = "choix" | "mener" | "rejoindre";
@@ -30,6 +31,7 @@ export default function NouveauMonde({
   enCase?: boolean;
 }) {
   const t = useTranslations("accueil");
+  const cote = useCote();
   const [ouvert, setOuvert] = useState(false);
   const [chemin, setChemin] = useState<Chemin>("choix");
 
@@ -85,17 +87,27 @@ export default function NouveauMonde({
             <>
               <p className="mb-2 text-sm font-medium text-ink">{t("queFaire")}</p>
               <div className="flex flex-col gap-2">
-                <button type="button" onClick={() => setChemin("mener")} className={classeChoix}>
-                  {t("menerPartie")}
-                </button>
+                {cote?.cote !== "machine" && (
+                  <button type="button" onClick={() => setChemin("mener")} className={classeChoix}>
+                    {t("menerPartie")}
+                  </button>
+                )}
+                {cote?.cote === "table" && (
+                  <a href={`${cote.porte}?vers=/nouvelle-partie`} className={classeChoix}>
+                    {t("jouerSoloIci")}
+                    <span className="block text-xs text-ink-muted">{t("jouerSoloIciNote")}</span>
+                  </a>
+                )}
                 {jouerSolo && (
                   <Link href="/nouvelle-partie" className={classeChoix}>
-                    {t("jouerSolo")}
+                    {t(cote?.cote === "table" ? "jouerSoloEnLigne" : "jouerSolo")}
                   </Link>
                 )}
-                <button type="button" onClick={() => setChemin("rejoindre")} className={classeChoix}>
-                  {t("rejoindreTable")}
-                </button>
+                {cote?.cote !== "machine" && (
+                  <button type="button" onClick={() => setChemin("rejoindre")} className={classeChoix}>
+                    {t("rejoindreTable")}
+                  </button>
+                )}
               </div>
             </>
           )}

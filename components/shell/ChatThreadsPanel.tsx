@@ -83,7 +83,7 @@ function ChatMj({ campaignId }: { campaignId: string }) {
   useEffect(() => {
     let cancelled = false;
 
-    supabase.auth.getUser().then(({ data }) => {
+    supabase?.auth.getUser().then(({ data }) => {
       userIdRef.current = data.user?.id ?? null;
     });
 
@@ -97,7 +97,7 @@ function ChatMj({ campaignId }: { campaignId: string }) {
       });
 
     const channel = supabase
-      .channel(`chat_threads:${campaignId}`)
+      ?.channel(`chat_threads:${campaignId}`)
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "campaign_chat_messages", filter: `campaign_id=eq.${campaignId}` },
@@ -122,7 +122,7 @@ function ChatMj({ campaignId }: { campaignId: string }) {
 
     return () => {
       cancelled = true;
-      supabase.removeChannel(channel);
+      if (channel) void supabase?.removeChannel(channel);
     };
   }, [campaignId, supabase]);
 
@@ -255,7 +255,7 @@ function ChatJoueur({ campaignId }: { campaignId: string }) {
   useEffect(() => {
     let cancelled = false;
 
-    supabase.auth.getUser().then(({ data }) => {
+    supabase?.auth.getUser().then(({ data }) => {
       userIdRef.current = data.user?.id ?? null;
     });
 
@@ -273,7 +273,7 @@ function ChatJoueur({ campaignId }: { campaignId: string }) {
       });
 
     const channel = supabase
-      .channel(`chat_conversations:${campaignId}`)
+      ?.channel(`chat_conversations:${campaignId}`)
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "campaign_chat_messages", filter: `campaign_id=eq.${campaignId}` },
@@ -291,7 +291,7 @@ function ChatJoueur({ campaignId }: { campaignId: string }) {
 
     return () => {
       cancelled = true;
-      supabase.removeChannel(channel);
+      if (channel) void supabase?.removeChannel(channel);
     };
   }, [campaignId, supabase]);
 

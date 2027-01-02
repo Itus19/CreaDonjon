@@ -23,7 +23,7 @@ const idSection = (s: SectionCompte) => `compte-section-${s}`;
 export default function PageCompte({ compte, apparence }: { compte: DonneesCompte; apparence?: ReactNode }) {
   const t = useTranslations("compte");
   const avecApparence = apparence != null;
-  const sections = entreesSommaire({ aRejointParUnLien: compte.invite !== null, avecApparence, avecApp: compte.appAInstaller !== null });
+  const sections = entreesSommaire({ aRejointParUnLien: compte.invite !== null, avecApparence, avecApp: compte.appAInstaller !== null, surLaMachine: compte.surLaMachine });
   const [active, setActive] = useState<SectionCompte>(sections[0] ?? "identite");
   const visibles = useRef(new Set<SectionCompte>());
   const cle = sections.join(",");
@@ -97,7 +97,14 @@ export default function PageCompte({ compte, apparence }: { compte: DonneesCompt
   const contenu: Record<SectionCompte, ReactNode> = {
     identite: (
       <>
-        <DisplayNameForm initialDisplayName={compte.displayName} />
+        {compte.surLaMachine ? (
+          <div className="flex flex-col gap-1">
+            <span className="text-sm text-ink">{compte.displayName}</span>
+            <p className="text-xs text-ink-muted">{t("seChangeEnLigne")}</p>
+          </div>
+        ) : (
+          <DisplayNameForm initialDisplayName={compte.displayName} />
+        )}
         {compte.handle && (
           <div className="flex flex-col gap-1">
             <span className="text-xs text-ink-muted">{t("identifiant")}</span>

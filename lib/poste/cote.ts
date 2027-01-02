@@ -8,6 +8,9 @@ type Env = Record<string, string | undefined>;
 
 const HOTES: Readonly<Record<Cote, string>> = { table: "127.0.0.1", machine: "solo.localhost" };
 
+/** Cette page vient de la machine ; pour le navigateur, qui n'a ni port ni réglages. */
+export const estLHoteDeLaMachine = (nom: string) => nom === HOTES.machine;
+
 /** La base de la machine est prête : son adresse est donnée au serveur à son lancement. */
 export const laMachineEstPrete = (env: Env = process.env) => Boolean(env.POSTE_BASE_URL);
 

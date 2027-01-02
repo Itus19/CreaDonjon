@@ -10,6 +10,7 @@ import StatsJoueur from "./StatsJoueur";
 import InviteLinkPanel from "./InviteLinkPanel";
 import FeuilleDuBas from "@/components/shared/FeuilleDuBas";
 import AccueilHaut from "./AccueilHaut";
+import { useSurLaMachine } from "./Cote";
 import NouveauMonde from "./NouveauMonde";
 import PanneauSauvegarde from "@/components/solo/PanneauSauvegarde";
 import { colonnesMondes, formaterSeance, monPersonnage, ongletsMondes, premierOnglet, prochainesSeances, repartirMondes, type OngletMondes } from "@/lib/ui/accueil";
@@ -116,6 +117,7 @@ function VoletJoueur({ world, aUneTable }: { world: HomeWorldCard; aUneTable: bo
  */
 function WorldDetail({ world, currentUserId, canUseSoloMode }: { world: HomeWorldCard; currentUserId: string; canUseSoloMode: boolean }) {
   const t = useTranslations("accueil");
+  const surLaMachine = useSurLaMachine();
   const isPlayer = world.myRole === "player";
   // En solo, le rôle `owner` l'emporte (« MJ ») alors que le propriétaire est aussi
   // la personne qui joue : il garde son classeur, ouvert sur un onglet « Personnage ».
@@ -131,7 +133,7 @@ function WorldDetail({ world, currentUserId, canUseSoloMode }: { world: HomeWorl
     ...(estSolo ? (["personnage"] as const) : []),
     "journal",
     "joueurs",
-    ...(world.campaignId ? (["acces"] as const) : []),
+    ...(world.campaignId && !surLaMachine ? (["acces"] as const) : []),
     // V3.2-240 : enregistrer et reprendre une partie solo dans un fichier. Seul le propriétaire (le joueur, en solo) la possède.
     ...(estSolo && world.campaignId && world.ownerId === currentUserId ? (["sauvegarde"] as const) : []),
     "reglages",

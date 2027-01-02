@@ -45,7 +45,7 @@ export function useTableADistance(initial: RemoteTableView) {
 
   useEffect(() => {
     const channel = supabase
-      .channel(`distance:${sessionId}`)
+      ?.channel(`distance:${sessionId}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "session_events", filter: `session_id=eq.${sessionId}` }, signaler)
       .on("postgres_changes", { event: "*", schema: "public", table: "roll_requests", filter: `session_id=eq.${sessionId}` }, signaler)
       .subscribe();
@@ -57,7 +57,7 @@ export function useTableADistance(initial: RemoteTableView) {
     return () => {
       if (minuteur.current) clearTimeout(minuteur.current);
       document.removeEventListener("visibilitychange", auRetour);
-      supabase.removeChannel(channel);
+      if (channel) void supabase?.removeChannel(channel);
     };
   }, [supabase, sessionId, signaler]);
 

@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
+import { coteDuClient } from "@/lib/supabase/cote";
 import { getOwnProfile } from "@/src/server/repos/account";
 
 type TypedClient = SupabaseClient<Database>;
@@ -19,4 +20,14 @@ type TypedClient = SupabaseClient<Database>;
 export async function isSuperadmin(supabase: TypedClient, userId: string): Promise<boolean> {
   const profile = await getOwnProfile(supabase, userId);
   return profile?.account_role === "superadmin";
+}
+
+/**
+ * Qui peut créer une partie solo. En ligne, le superadmin : chaque partie y
+ * dépense l'IA et la base de tout le monde. Sur sa machine (V5-72), toute
+ * personne : l'IA et la base y sont les siennes. Le rôle, lui, n'est pas
+ * donné : il ouvrirait les parties des autres comptes du même ordinateur.
+ */
+export async function peutJouerEnSolo(supabase: TypedClient, userId: string): Promise<boolean> {
+  return coteDuClient(supabase) === "machine" || isSuperadmin(supabase, userId);
 }
