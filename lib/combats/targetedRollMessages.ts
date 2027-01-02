@@ -16,6 +16,8 @@ export const TARGETED_ROLL_MESSAGES: Record<TargetedRollErrorReason, { status: n
   no_favor: { status: 409, error: "Plus assez de Faveur pour cette prière : les rites et les actes que la foi valorise la rendent." },
   beyond_fervor: { status: 409, error: "Cette prière demande plus de Ferveur que le personnage n'en a : elle reste sans réponse." },
   god_too_far: { status: 409, error: "Les dieux sont loin : on ne les entend qu'en terre sacrée ou dans un lieu de culte." },
+  no_credit: { status: 409, error: "Plus assez de crédit auprès de la puissance : il faut lui en demander davantage, ou rendre le service dû." },
+  beyond_pact: { status: 409, error: "Ce sort demande un lien plus fort avec la puissance : elle ne le prête pas encore." },
   beyond_mastery: { status: 409, error: "Ce sort dépasse de trop loin ce que le personnage maîtrise : même en forçant, il ne part pas." },
   no_free_cast: { status: 409, error: "Plus de lancer sans emplacement pour ce sort : un repos le rend." },
   metamagic_refused: { status: 409, error: "Cette Métamagie ne joue pas : option non choisie, sort qui ne s’y prête pas, une option de trop, ou plus assez de points de sorcellerie." },

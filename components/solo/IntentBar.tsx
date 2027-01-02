@@ -395,7 +395,7 @@ export default function IntentBar({
   const pointsDuSort = chosenSpell?.points ?? null;
   // V5-36 : un rituel relève le plafond et réunit les points de plusieurs : seul le serveur sait s'il suffit.
   const enRituel = pointsDuSort !== null && ritualRequested(text);
-  const sortHorsDAtteinte = enRituel ? null : pointsDuSort?.hors !== undefined ? "Ce sort dépasse de trop loin ce que tu maîtrises : même en forçant, il ne partira pas." : pointsDuSort && pointsDuSort.reste < pointsDuSort.cout ? (pointsDuSort.priere ? "Plus assez de Faveur pour cette prière : tes rites et les actes que ta foi honore la rendent." : "Plus assez de points de magie pour ce sort : le repos les rend.") : null;
+  const sortHorsDAtteinte = enRituel ? null : pointsDuSort?.hors !== undefined ? "Ce sort dépasse de trop loin ce que tu maîtrises : même en forçant, il ne partira pas." : pointsDuSort && pointsDuSort.reste < pointsDuSort.cout ? (pointsDuSort.pret === "foi" ? "Plus assez de Faveur pour cette prière : tes rites et les actes que ta foi honore la rendent." : pointsDuSort.pret === "pacte" ? "Plus assez de crédit pour ce sort : demande davantage à la puissance, ou rends-lui le service dû." : "Plus assez de points de magie pour ce sort : le repos les rend.") : null;
   // V3.2-97 : une zone touche aussi les autres présents que la phrase nomme (« les gobelins ») ; corriger la cible à la main n'en garde qu'une.
   const autresDansLaZone =
     chosenSpell?.area && overrideTargetId === null && proposal.kind === "mechanical"
@@ -935,7 +935,7 @@ export default function IntentBar({
         </span>
       )}
       {pointsDuSort && !enRituel && !sortHorsDAtteinte && (
-        <span className="shrink-0 text-xs text-ink-soft max-md:hidden" title={`Il te reste ${pointsDuSort.reste} points de ${pointsDuSort.priere ? "Faveur" : "magie"}.${pointsDuSort.force ? ` Ce sort dépasse ce que tu maîtrises : un jet de Volonté contre ${pointsDuSort.force} dira s'il tient.` : ""}`}>
+        <span className="shrink-0 text-xs text-ink-soft max-md:hidden" title={`Il te reste ${pointsDuSort.reste} points de ${pointsDuSort.pret === "foi" ? "Faveur" : pointsDuSort.pret === "pacte" ? "crédit" : "magie"}.${pointsDuSort.force ? ` Ce sort dépasse ce que tu maîtrises : un jet de Volonté contre ${pointsDuSort.force} dira s'il tient.` : ""}`}>
           {pointsDuSort.cout} pt{pointsDuSort.cout > 1 ? "s" : ""}
           {pointsDuSort.force ? ` · Volonté ${pointsDuSort.force}` : ""}
         </span>

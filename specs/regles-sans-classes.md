@@ -340,6 +340,14 @@ Un sort à 1 point est **gratuit** quand ses deux compétences atteignent 5.
 
 **Le pacte** suit les mêmes règles avec une puissance du monde (§26 de l'histoire) : le Lien relève le plafond dans la nature de la puissance ; le prix est une **dette**, que le générateur d'intrigues réclame comme un service. Refuser rompt le pacte.
 
+**Ce que V5-35 a tranché en codant** *(chiffres maison)* :
+
+- **Signer prête tout de suite** : le Lien commence au niveau 3, le crédit est plein (4 points par niveau) et la dette naît avec lui. Le crédit ne revient pas au repos : on demande davantage, et la dette s'alourdit d'un cran (cinq au plus), ou l'on rend le service, qui le refait et fait monter le Lien (40 heures par cran).
+- **En solo, on signe avec la puissance qui tient la contrée où l'on est**, par la phrase. À la table, le MJ choisit une puissance du monde ou en nomme une, et tient lui-même le service pour rendu : rien ne se réclame seul.
+- **La dette se réclame entre 60 et 240 jours** après la signature, par une intrigue « La dette du pacte » qui offre une quête : parler à quelqu'un, faire taire quelqu'un, ou tenir une garde. Elle ne promet pas d'argent. Un pacte rompu par un refus garde sa dette : la puissance vient la réclamer autrement.
+- **Une puissance disparue** (sortie de l'histoire, ou vaincue en jeu) ferme le pacte : ni crédit, ni sorts, ni dette.
+- **Les sorts prêtés** sont des recettes fixes, communes à tous les pactes ou propres à la nature de la puissance (donnée du ruleset). Ils se paient en crédit, ne se forcent pas et attendent que le Lien suffise. Un seul pacte à la fois ; la foi et le pacte peuvent se porter ensemble.
+
 **Les lieux** : une source naturelle refait la réserve au repos court et donne +2 au plafond sur place ; une terre sacrée refait la Faveur ; une terre maudite donne +2 à l'Ombre et aggrave les contrecoups.
 
 **Dans le code** (V5-36, `src/core/rules/lieuxDeMagie.ts`) : seule compte la contrée où l'on se trouve. L'élément que nourrit une terre maudite est écrit sur sa fiche (`thrives`) ; le dépassement lu par le contrecoup y monte de 2 *(chiffre maison)*. Un rituel dure de une à vingt-quatre heures ; un doublement entamé ne compte pas, et les points se paient à parts égales.

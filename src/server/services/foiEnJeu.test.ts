@@ -68,7 +68,7 @@ describe("la foi en jeu (V5-34)", () => {
     const c = ctx();
     expect([...c.competences!.foi!.prieres]).toEqual(["lueur", "soin"]);
     const prix = prixPour(c, sort("soin", 1))!;
-    expect(prix).toMatchObject({ priere: true, points: 2, effort: { geste: "libre" }, skills: ["c-foi"] });
+    expect(prix).toMatchObject({ pret: "foi", points: 2, effort: { geste: "libre" }, skills: ["c-foi"] });
     expect(await refusDePayer(supabase, c, prix)).toBeNull();
     expect(await payer(c, prix)).toMatchObject({ part: true });
     expect(etat.faith!.points).toBe(avant - 2);

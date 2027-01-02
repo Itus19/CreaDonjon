@@ -141,7 +141,7 @@ export async function ecrireEvenement(supabase: TypedClient, params: { sessionId
  */
 export async function offrirQuete(
   supabase: TypedClient,
-  params: { worldId: string; campaignId: string; sessionId: string; sessionEventId: string; callerId: string; playerEntityId: string; offre: OffreDeQuete; /** Le nom sous lequel le personnage connaît qui la confie ; sinon celui de sa fiche. */ nomDuDonneur?: string; affiche?: OffreAffichee }
+  params: { worldId: string; campaignId: string; sessionId: string; sessionEventId: string; callerId: string; playerEntityId: string; offre: OffreDeQuete; /** Le nom sous lequel le personnage connaît qui la confie ; sinon celui de sa fiche. */ nomDuDonneur?: string; affiche?: OffreAffichee; /** V5-35 : un service dû ne se paie pas. */ sansSomme?: true }
 ): Promise<OffrirQueteResultat> {
   if (!(await estLeMjDeLaPartie(supabase, params.campaignId, params.callerId))) return { ok: false, raison: "interdit" };
   const scene = await getSceneState(supabase, params.campaignId);
@@ -183,7 +183,7 @@ export async function offrirQuete(
   }
 
   // V3.2-116 : le budget du donneur, tiré une fois. Une annonce affiche sa somme ; un donneur la garde secrète, à négocier.
-  const budget = params.affiche?.primePo ?? budgetDuDonneur({ seed: graineDeQuete(params.campaignId, valide.title), stakes: proposee.stakes, wealth: scene.life?.settlement.wealth ?? DEFAULT_NPC_WEALTH });
+  const budget = params.sansSomme ? 0 : params.affiche?.primePo ?? budgetDuDonneur({ seed: graineDeQuete(params.campaignId, valide.title), stakes: proposee.stakes, wealth: scene.life?.settlement.wealth ?? DEFAULT_NPC_WEALTH });
   const xp = recompensesSelonEnjeu(proposee.stakes, await niveauDuPersonnage(supabase, params.campaignId, params.playerEntityId));
   const brute = construireQueteProposee(valide, { giverId, rewards: xp, newId: () => crypto.randomUUID() });
   const convenue = params.offre.kind === "annonce" ? recompenseConvenue(brute, budget > 0 ? budget : null) : brute;

@@ -176,6 +176,14 @@ export function puissanceDuResume(resume: HistorySummary | undefined, siteId: st
   return { kind, name: p[4], conduct: CONDUITES[p[2]]!, since: p[3], seat: p[0] === siteId, source: `power_rise:${p[3]}:${p[0]}:${kind}` };
 }
 
+/** V5-35 — toutes les puissances du présent, avec les villes qu'elles tiennent, leur siège compris. */
+export function puissancesDuResume(resume: HistorySummary | undefined): (PuissancePresente & { tient: string[] })[] {
+  return (resume?.present?.powers ?? []).map((p) => {
+    const kind = GENRES_DE_PUISSANCE[p[1]]!;
+    return { kind, name: p[4], conduct: CONDUITES[p[2]]!, since: p[3], seat: true, source: `power_rise:${p[3]}:${p[0]}:${kind}`, tient: [...new Set([p[0], ...p[5]])] };
+  });
+}
+
 /** V4-42 — la magie d'une ville, de 0 à 1 ; `undefined` pour une histoire plus ancienne. */
 export function magieDuResume(resume: Pick<HistorySummary, "present"> | undefined, siteId: string): number | undefined {
   const toutes = resume?.present?.magic;
