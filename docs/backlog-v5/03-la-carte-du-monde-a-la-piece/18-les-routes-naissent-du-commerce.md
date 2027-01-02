@@ -44,7 +44,7 @@ Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V
 - **Le tracé** (`worldgen/cheminsDeLaCarte.ts`) se recalcule du relief, en 25 à 40 ms pour toute une carte. La géométrie ne garde plus que les traversées en mer.
 - **Les passages** (`voyage/ouvrages.ts`) : cols, gués et ponts se disent quand on les franchit, deviennent des pages du wiki et se montrent sur la contrée, avec leur péage et leur fort. Une crue ne ferme pas un pont.
 - **Le dessin** : un chemin effacé ne se dessine pas ; sur une carte importée, le trait reste celui de la carte et seul son genre suit l'histoire.
-- **Les bancs** : tableau au §35.8 de la spec. Sur les dix cartes, à 300 et 1 000 ans, aucune ville de 1 000 personnes sans chemin.
+- **Les bancs** : tableau au §35.8 de la spec. Sur les dix cartes, à 300 et 1 000 ans, aucune ville de 1 000 personnes sans chemin. Quarante créations complètes sur quarante sortent de l'histoire, trente-sept au premier essai.
 - **Un monde importé ou créé avant** rend le même journal, à l'octet près.
 
 **Écarts aux lignes directrices**, expliqués au §35.7 :
