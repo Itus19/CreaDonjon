@@ -25,6 +25,6 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 
 **Limites**
 - Le MJ accorde des heures depuis l'outil Table (V5-42).
-- Un don qui change un test du SRD ne change pas le jet d'une compétence lancée par son nom.
+- ~~Un don qui change un test du SRD ne change pas le jet d'une compétence lancée par son nom.~~ Comblé le 2 janvier 2027 : ce qui change tous les tests que couvre la compétence (dons, équipement, dés de bonus, avantage) compte aussi.
 - La somme des niveaux ne compte pas les langues.
 - Vu avec des données d'essai, à 300 et 340 px ; jamais dans une vraie partie.

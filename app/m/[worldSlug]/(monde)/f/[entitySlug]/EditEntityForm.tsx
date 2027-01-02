@@ -25,7 +25,7 @@ import type { SpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasti
 import { useAmorcerFicheAvecPage, type FicheAvecPage } from "@/components/blocks/useAmorcerFicheAvecPage";
 
 // V6-18 — l'assistant et l'éditeur ne s'ouvrent que sur un geste : ils se chargent à ce moment-là.
-const CharacterCreatorWizard = dynamic(() => import("@/components/blocks/CharacterCreatorWizard"));
+const RemplacerLePersonnage = dynamic(() => import("@/components/blocks/RemplacerLePersonnage"));
 const EditeurPleinEcran = dynamic(() => import("@/components/blocks/EditeurPleinEcran"));
 
 /** L'en-tete tel qu'enregistre, en une chaine comparable (les alias gardent leur ordre). */
@@ -162,7 +162,7 @@ export default function EditEntityForm({
     const inventoryBlock = blocsDeDepart.find((b) => b.blockType === "inventory");
     const spellcastingBlock = blocsDeDepart.find((b) => b.blockType === "spellcasting");
     return (
-      <CharacterCreatorWizard
+      <RemplacerLePersonnage
         worldSlug={worldSlug}
         entityMode={{
           entityId: entity.id,

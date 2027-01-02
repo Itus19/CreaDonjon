@@ -247,6 +247,8 @@ export interface EtalVue {
   pieces: { id: string; label: string; base: string; ligne: InventoryItem; donnees: DonneesDeLaBase; priceCp: number; raison: string | null; phrase: string }[];
   /** V4-430 : les gemmes à vendre. */
   gemmes: { id: string; label: string; gem: Gemme; priceCp: number; raison: string | null; phrase: string }[];
+  /** V5-29 : les livres qui enseignent une compétence. */
+  livres: { id: string; label: string; priceCp: number; phrase: string }[];
 }
 
 /** Ce que l'écran montre du comptoir (esquisse A) : mots et nombres déjà faits par le serveur. `phrase` : ce qu'écrit une ligne touchée. */

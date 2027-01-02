@@ -1,5 +1,9 @@
 import "server-only";
 import { terreDuSite } from "@/src/core/nature/terreDuSite";
+import { livreDuTresor } from "@/src/core/rules/livresQuiEnseignent";
+import { POIDS_D_UN_LIVRE } from "@/src/core/rules/manuel";
+import { langueDuLieu } from "@/src/core/worldgen/history/livresAnciens";
+import { ENTRAINEMENT_FR, nomDuManuel } from "@/src/i18n/entrainementFr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -793,11 +797,20 @@ async function prendre(supabase: TypedClient, p: Tour, o: Ouvert, scene: SceneSt
   if (g && !enTreve(o, scene, g)) return { ...(await rencontrer(supabase, p, o, g, true)), bouge: false };
 
   const composes = vus.length > 0 ? await composer(supabase, p, o, vus) : [];
+  // V5-29 : sans classes, un trésor garde parfois un livre qui enseigne, dans la langue du lieu.
+  const competences = p.ctx.competences?.catalogue;
+  const livres = competences
+    ? vus.flatMap((t) => {
+        const l = livreDuTresor(competences, langueDuLieu(o.lieu, o.carte.map.world, o.resume), deriveSeed(o.carte.map.world.seed, "livre-du-tresor", o.lieu.id, t.id));
+        return l ? [{ label: nomDuManuel(l.nom, l.manual), manual: l.manual }] : [];
+      })
+    : [];
   const recu = await applyTrade(supabase, {
     entityId: p.pcEntityId,
     trade: {
       give: [],
       receive: [
+        ...livres.map((l) => ({ kind: "item" as const, item: { ...l, weight: POIDS_D_UN_LIVRE }, qty: 1 })),
         ...cles.map((c) => ({ kind: "item" as const, item: { label: c.nom }, qty: 1 })),
         ...composes.flatMap((t) => [
           ...t.objets.map((i) => ({ kind: "item" as const, item: { ref: i.ref, ...(i.made ? { made: i.made } : {}), ...(i.identified === false ? { identified: false } : {}) }, qty: 1 })),
@@ -821,6 +834,7 @@ async function prendre(supabase: TypedClient, p: Tour, o: Ouvert, scene: SceneSt
   return {
     faits: [
       ...(cles.length > 0 ? [EN_JEU_FR.prendLesCles(cles.map((c) => c.nom))] : []),
+      ...(livres.length > 0 ? [ENTRAINEMENT_FR.livresTrouves(livres.map((l) => l.label))] : []),
       ...composes.map((t) => EN_JEU_FR.prend(TRESOR_FR[t.source], [...t.objets.map((i) => noms.get(i.id) ?? i.ref.key), ...t.gemmes.map((x) => nomDeGemme(x)), ...(t.pieces.gp > 0 ? [`${t.pieces.gp} po`] : []), ...(t.pieces.sp > 0 ? [`${t.pieces.sp} pa`] : []), ...(t.pieces.cp > 0 ? [`${t.pieces.cp} pc`] : [])])),
     ],
     bouge: false,

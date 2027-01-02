@@ -3,6 +3,7 @@ import { getLocale } from "next-intl/server";
 import { guardSheetActionRoute } from "@/lib/characterActions/routeGuard";
 import { composeSpellSchema } from "@/lib/characterActions/schemas";
 import { refusDeDecouverteFr } from "@/src/i18n/recettesFr";
+import { avancerLHorloge } from "@/src/server/services/characterActions";
 import { decouvrirUnSort } from "@/src/server/services/recettes";
 import type { Locale } from "@/src/i18n/request";
 
@@ -16,7 +17,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const r = await decouvrirUnSort(supabase, { entityId, campaignId: body.campaignId, callerId: userId, locale: (await getLocale()) as Locale, composition: body.composition, nom: body.name });
   if (!r.ok) return NextResponse.json({ error: refusDeDecouverteFr(r.refus) }, { status: STATUT[r.refus.raison] });
-  const { ok: _ok, ...decouverte } = r;
+  const { ok: _ok, minutes, ...decouverte } = r;
   void _ok;
+  await avancerLHorloge(supabase, body.campaignId, minutes, userId);
   return NextResponse.json(decouverte);
 }

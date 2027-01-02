@@ -28,6 +28,6 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 **Limites**
 - À la table, les pages de ville sont réservées au MJ : la liste des villes est vide pour les autres, toutes les origines s'offrent, et la table décide. Sans ville, aucune langue maternelle n'est donnée.
 - Les parents ne se choisissent pas parmi les pages du wiki : un don de lignée se prend donc sans preuve de sang.
-- « Remplacer le personnage de cette fiche », depuis une page du wiki, ouvre encore l'assistant ordinaire.
+- ~~« Remplacer le personnage de cette fiche », depuis une page du wiki, ouvre encore l'assistant ordinaire.~~ Comblé le 2 janvier 2027 (`RemplacerLePersonnage.tsx`) : l'écran des règles sans classes s'ouvre, et le serveur refait la naissance.
 - Le lieu de naissance s'écrit dans la description, pas dans un champ à part.
 - Vu avec des données d'essai, à 360 et 780 px ; la création contre la vraie base n'a pas été essayée.

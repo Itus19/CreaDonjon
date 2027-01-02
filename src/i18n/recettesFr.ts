@@ -13,6 +13,10 @@ export const RECETTES_FR = {
   source_naturelle: "La magie sourd de cette terre : elle porte le sort plus haut.",
   force: (qui: string, total: number, dd: number, tenu: boolean) => `${qui} force sa magie : Volonté ${total} contre ${dd}, ${tenu ? "le sort tient" : "le sort se brise et se retourne"}.`,
   decouverte: (qui: string, nom: string, total: number, dd: number, trouve: boolean) => `${qui} cherche ${nom} : Arcanes ${total} contre ${dd}, ${trouve ? "le sort est trouvé" : "le sort échappe et se retourne"}.`,
+  /** V5-33 — un sort cherché depuis le fil, sans passer par l'atelier. */
+  pasCompris: "Aucune magie connue du personnage ne répond à ces mots. L'atelier de l'onglet Grimoire montre ce qu'il peut composer.",
+  temps: (heures: number) => `L'essai a pris ${heures} heure${heures > 1 ? "s" : ""}.`,
+  nomParDefaut: (pouvoir: string, element: string) => `${pouvoir.charAt(0).toUpperCase()}${pouvoir.slice(1)} (${element})`,
   perdus: (n: number, reste: number) => (n > 0 ? `${points(n)} ${n > 1 ? "dépensés" : "dépensé"}, il en reste ${reste}.` : "Aucun point dépensé."),
   contrecoup: (label: string, degats: number) => `Contrecoup : ${label.toLowerCase()}${degats > 0 ? `, ${degats} dégât${degats > 1 ? "s" : ""}` : ""}.`,
   horsDePortee: (qui: string, sort: string) => `${qui} n'a pas de quoi lancer ${sort}.`,

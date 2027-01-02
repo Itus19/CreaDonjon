@@ -15,7 +15,7 @@ import type { BlockReference } from "../schemas/blocks/reference";
 export type TradeGiveLine = { kind: "coins"; coin: string; amount: number } | { kind: "item"; itemId: string; qty: number };
 
 /** Un objet reçu : une fiche de règle ou du wiki (`ref`), ou un objet libre (`label`). */
-export type ReceivedItem = { ref: BlockReference; /** V4-404 : un objet assemblé garde sa recette en changeant de mains. */ made?: InventoryItem["made"]; identified?: boolean } | { label: string; /** V4-430 */ gem?: InventoryItem["gem"]; weight?: { value: number; unit: string }; trade_good?: string; wild?: InventoryItem["wild"] };
+export type ReceivedItem = { ref: BlockReference; /** V4-404 : un objet assemblé garde sa recette en changeant de mains. */ made?: InventoryItem["made"]; identified?: boolean } | { label: string; /** V4-430 */ gem?: InventoryItem["gem"]; /** V5-29 */ manual?: InventoryItem["manual"]; weight?: { value: number; unit: string }; trade_good?: string; wild?: InventoryItem["wild"] };
 
 /** Ce qu'elle reçoit : des pièces, un objet qui entre dans son sac, ou un service (une nuit, un repas) qui n'y entre pas. */
 export type TradeReceiveLine = { kind: "coins"; coin: string; amount: number } | { kind: "item"; item: ReceivedItem; qty: number } | { kind: "service"; label: string };

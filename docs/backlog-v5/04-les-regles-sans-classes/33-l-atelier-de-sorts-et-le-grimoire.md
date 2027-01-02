@@ -24,7 +24,7 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 - **Rien de caché ne part** : `GET /api/entities/[id]/magie` retire les mélanges jamais essayés, les listes de sorts et la table du contrecoup. Deux éléments jamais mêlés se chiffrent, sans dire ce qu'ils donnent.
 
 **Limites**
-- Le modèle ne classe pas encore une phrase que le lexique ne reconnaît pas, et le lexique ne sert que dans l'atelier : une phrase du fil ne compose rien.
-- Chercher demande d'être la personne qui tient les règles de la partie (limite de V5-32) ; l'essai n'avance pas l'horloge.
+- Le modèle ne classe pas encore une phrase que le lexique ne reconnaît pas, et ~~le lexique ne sert que dans l'atelier~~. Depuis le 2 janvier 2027, « je compose un sort pour voir à travers sa cape » le tente depuis le fil du solo (`rechercheDUnSort.ts`), et un verbe conjugué vaut son infinitif.
+- Chercher demande d'être la personne qui tient les règles de la partie (limite de V5-32) . L'essai avance l'horloge depuis le 2 janvier 2027.
 - Le canevas publié du catalogue n'est pas republié ; sa source l'est.
 - Vu avec des données d'essai, à 390 et 560 px ; jamais dans une vraie partie.

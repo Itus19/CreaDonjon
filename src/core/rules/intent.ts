@@ -1,5 +1,6 @@
 import { detectEntityReferences, type LinkableEntity } from "../linker/detect";
 import { normalizeForMatching } from "../linker/normalize";
+import { paroleDeRecherche } from "./atelierDeMagie";
 import { paroleDEntrainement } from "./entrainement";
 
 /**
@@ -283,7 +284,7 @@ export function interpretIntent(rawText: string, catalog: IntentCatalog): Intent
       targets: allTargetsNamed(text, catalog.targets),
     };
   }
-  if (catalog.entrainement && paroleDEntrainement(text)) return free("aucun_verbe_reconnu");
+  if (catalog.entrainement && (paroleDEntrainement(text) || paroleDeRecherche(text))) return free("aucun_verbe_reconnu");
   // Au-delà, un sort ne se lit plus : `readSpell` a déjà dit non (hypothèse, nom au milieu d'une phrase).
   const actions = catalog.actions.filter((a) => a.kind !== "cast_spell");
 

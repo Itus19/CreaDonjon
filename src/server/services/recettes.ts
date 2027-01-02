@@ -4,7 +4,7 @@ import type { Json } from "@/src/types/database";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { composer, type Composition, type RefusDeComposer, type SortCompose } from "@/src/core/rules/composer";
-import { cleDeRecette, ddDuCout, heuresPourApprendre, prixDuSort } from "@/src/core/rules/recettes";
+import { cleDeRecette, ddDuCout, heuresPourApprendre, minutesDeRecherche, prixDuSort } from "@/src/core/rules/recettes";
 import { ORIGINE_PRIERE } from "@/src/core/rules/castableSpells";
 import { renfortDuLieu } from "@/src/core/rules/lieuxDeMagie";
 import { RECETTES_FR } from "@/src/i18n/recettesFr";
@@ -37,7 +37,7 @@ export type RefusDeDecouverte =
   | { raison: "trop_haut"; de: number }
   | { raison: "sans_points"; points: number; reste: number };
 
-export type Decouverte = { ok: true; trouve: boolean; faits: string[]; cout: number; sort?: { key: string; nom: string }; melange?: { key: string; name: string } } | { ok: false; refus: RefusDeDecouverte };
+export type Decouverte = { ok: true; trouve: boolean; faits: string[]; cout: number; /** Le temps que l'essai a pris. */ minutes: number; sort?: { key: string; nom: string }; melange?: { key: string; name: string } } | { ok: false; refus: RefusDeDecouverte };
 
 const non = (refus: RefusDeDecouverte): Decouverte => ({ ok: false, refus });
 
@@ -130,5 +130,5 @@ export async function decouvrirUnSort(supabase: TypedClient, p: { entityId: stri
   faits.push(RECETTES_FR.perdus(sort.cout, reserve.reste - sort.cout));
   if (!trouve) faits.push(...(await subirLeContrecoup(supabase, { ctx, campaignId: p.campaignId, callerId: p.callerId, de: prix.effort.geste === "forcer" ? prix.effort.de : 1, moteur: MOTEUR_DES_AFFLICTIONS })));
   await pratiquerLaMagie(supabase, ctx, sort.competences);
-  return { ok: true, trouve, faits, cout: sort.cout, ...(cle ? { sort: { key: cle, nom: p.nom } } : {}), ...(sort.melange ? { melange: sort.melange } : {}) };
+  return { ok: true, trouve, faits, cout: sort.cout, minutes: minutesDeRecherche(sort.cout), ...(cle ? { sort: { key: cle, nom: p.nom } } : {}), ...(sort.melange ? { melange: sort.melange } : {}) };
 }

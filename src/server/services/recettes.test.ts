@@ -76,7 +76,7 @@ describe("découvrir un sort", () => {
   it("réussi, il devient une fiche de sort à son nom, qu'elle lance ensuite sans jet", async () => {
     des = [10];
     const r = await chercher();
-    expect(r).toMatchObject({ ok: true, trouve: true, cout: 5, sort: { key: "boule-d-ael", nom: "Boule d'Ael" } });
+    expect(r).toMatchObject({ ok: true, trouve: true, cout: 5, minutes: 300, sort: { key: "boule-d-ael", nom: "Boule d'Ael" } });
     expect(etat.resources.points).toBe(5);
     expect(coups).toEqual([]);
     // La fiche écrite suit les schémas ordinaires, et dit qui l'a trouvée.

@@ -25,7 +25,7 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 - La source `monde` du domaine `magie` s'ouvre à la création d'une partie, pour un jeu à compétences et sans classes.
 
 **Limites**
-- Découvrir n'a pas encore d'écran : l'atelier est V5-33. L'essai n'avance pas l'horloge.
+- ~~Découvrir n'a pas encore d'écran ; l'essai n'avance pas l'horloge.~~ L'atelier est V5-33 ; depuis le 2 janvier 2027, chercher prend une heure par point, huit au plus.
 - Seule la personne qui tient les règles de la partie peut y inscrire un sort neuf.
 - Un PNJ n'enseigne un sort que s'il a des heures d'étude ; il en aura avec les recettes nées de l'histoire (V5-38).
 - Un parchemin ne dit pas encore sa langue : il se lit sans elle.

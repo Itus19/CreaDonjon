@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avecLeMelangeSuppose, competencesDeLAtelier, composerDApresLaPhrase, compositionDeDepart, natureDe, pouvoirsDe, regler, type CompetenceDeMagie } from "./atelierDeMagie";
+import { avecLeMelangeSuppose, competencesDeLAtelier, composerDApresLaPhrase, compositionDeDepart, natureDe, paroleDeRecherche, pouvoirsDe, regler, type CompetenceDeMagie } from "./atelierDeMagie";
 import { composer, effortDuSort, plafondDuSort } from "./composer";
 import { MAGIE_D_ESSAI as CATALOGUE } from "./magieEssai";
 import { CLES_DE_POUVOIR, pouvoirDe, VERBES } from "./pouvoirsMagiques";
@@ -70,5 +70,21 @@ describe("l'atelier de sorts (V5-33)", () => {
     const feu = CATALOGUE.find((c) => c.key === "e-feu")!.name;
     expect(phrase(`blesser avec ${feu}`, atelier({ "e-tout": 9 }))?.elements).toEqual(["e-feu"]);
     expect(phrase("le blesser", atelier({ "e-tout": 9 }))?.elements).toEqual(["e-tout"]);
+  });
+});
+
+describe("chercher un sort depuis le fil", () => {
+  it("lit ce que le sort doit faire, et son nom", () => {
+    expect(paroleDeRecherche("Je compose un sort pour voir à travers sa cape.")).toEqual({ voulu: "pour voir a travers sa cape", nom: null });
+    expect(paroleDeRecherche("J'invente un nouveau sort, « Œil du givre », qui gèle mes ennemis")).toMatchObject({ nom: "Œil du givre" });
+    expect(paroleDeRecherche("Je cherche un sort que j'appelle Brasier doux, pour soigner")).toEqual({ voulu: "pour soigner", nom: "Brasier doux" });
+  });
+  it("ne prend ni un sort à lire, ni un sort à acheter, ni une phrase ordinaire", () => {
+    for (const t of ["Je cherche un sort dans mon grimoire pour soigner", "Je cherche un parchemin de sort", "Je cherche un sort pour soigner chez la marchande", "Je lance un sort pour l'aveugler", "Je compose une chanson pour elle"]) expect(paroleDeRecherche(t), t).toBeNull();
+  });
+  it("un verbe conjugué vaut son infinitif", () => {
+    expect(phrase("qui soigne")?.pouvoir).toBe("heal");
+    expect(phrase("qui ouvre les portes")?.pouvoir).toBe("unlock");
+    expect(phrase("qui repousse les gens")?.pouvoir).toBe("push");
   });
 });

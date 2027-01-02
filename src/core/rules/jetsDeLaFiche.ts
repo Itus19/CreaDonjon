@@ -1,4 +1,4 @@
-import type { Ability, DerivedSheet, Skill } from "./sheet";
+import type { Ability, DerivedSheet, Skill, SkillResult } from "./sheet";
 import { combinerTous, type Avantage } from "./etats";
 import { sensDuDangerJoue, totalIndomptable } from "./barbare";
 
@@ -23,6 +23,24 @@ export function avantageDeSauvegardeDeLaFiche(fiche: FicheDeJet, ability: Abilit
 /** L'avantage qu'un test de caractéristique ou de compétence reçoit de la fiche. */
 export function avantageDeTestDeLaFiche(fiche: FicheDeJet, test: { kind: "ability"; key: Ability } | { kind: "skill"; key: Skill }): Avantage {
   return test.kind === "ability" ? fiche.abilityChecks[test.key].rollState : fiche.skills[test.key].rollState;
+}
+
+/**
+ * V5-27 — ce que les dons, l'équipement et les effets ajoutent à une compétence
+ * lancée par son nom : ce qui change TOUS les tests du SRD qu'elle couvre. Un
+ * bonus à un seul de ses tests ne vaut que pour celui-là.
+ */
+export function supplementsDeLaCompetence(fiche: FicheDeJet, tests: readonly Skill[] = []): { chips: SkillResult["sources"]; dice: SkillResult["dice"]; avantage: Avantage } {
+  const lus = tests.map((t) => fiche.skills[t]);
+  const [premier, ...autres] = lus;
+  if (!premier) return { chips: [], dice: [], avantage: "normal" };
+  const partout = <T>(liste: (r: SkillResult) => readonly T[]): T[] => liste(premier).filter((x) => autres.every((r) => liste(r).some((y) => JSON.stringify(y) === JSON.stringify(x))));
+  return {
+    // Sans classes, la première source est le niveau de la compétence, déjà compté.
+    chips: partout((r) => r.sources.slice(1)),
+    dice: partout((r) => r.dice),
+    avantage: autres.every((r) => r.rollState === premier.rollState) ? premier.rollState : "normal",
+  };
 }
 
 /** La caractéristique d'un test de compétence telle que la fiche le fait (Savoir primal : la Force, pendant la Rage). */

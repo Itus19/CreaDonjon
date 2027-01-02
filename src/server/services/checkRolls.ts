@@ -1,4 +1,4 @@
-import { avantageDeSauvegardeDeLaFiche, avantageDeTestDeLaFiche, totalDeLaFiche } from "@/src/core/rules/jetsDeLaFiche";
+import { avantageDeSauvegardeDeLaFiche, avantageDeTestDeLaFiche, supplementsDeLaCompetence, totalDeLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import "server-only";
 import { estUnTestSocial } from "@/src/core/rules/influence";
@@ -570,6 +570,7 @@ export async function rollCompetenceCheck(supabase: TypedClient, params: RollPar
   if (!ctx?.competences || !c) return { ok: false, reason: "not_found" };
   const lu = ctx.competences.lecteur.lire(c.key);
   const ability = caracteristiqueDeLaCompetence(c);
+  const plus = supplementsDeLaCompetence(ctx.sheet, c.checks);
   const etats = testSelonEtats(await etatsDuPersonnage(supabase, ctx, { callerIsGm: isAdmin, locale: params.locale }), { ability });
   const roll = await recordAndBuildOutcome(supabase, {
     campaignId: params.campaignId,
@@ -577,10 +578,10 @@ export async function rollCompetenceCheck(supabase: TypedClient, params: RollPar
     kind: "check",
     who: check.entity.name,
     what: `Test : ${c.name}` + mentionDesEtats(etats.avantage, etats.raisons) + (params.reroll ? REROLL_SUFFIX : ""),
-    chips: [{ label: lu.borrowed ? `${lu.name} (la moitié)` : c.name, value: lu.level }],
-    dice: [],
+    chips: [{ label: lu.borrowed ? `${lu.name} (la moitié)` : c.name, value: lu.level }, ...plus.chips],
+    dice: plus.dice,
     proficient: lu.level > 0 && !lu.borrowed,
-    advantage: combinerTous(params.advantage, etats.avantage, avantageDeTestDeLaFiche(ctx.sheet, { kind: "ability", key: ability })),
+    advantage: combinerTous(params.advantage, etats.avantage, avantageDeTestDeLaFiche(ctx.sheet, { kind: "ability", key: ability }), plus.avantage),
     ...(talentFiable(lu) ? { plancherDuD20: { value: D20_DU_TALENT_FIABLE, label: "Plancher du d20" } } : {}),
     // Jamais pratiquée, elle apprend quand même : c'est elle qu'on essaie, pas sa voisine.
     pratique: c.key,

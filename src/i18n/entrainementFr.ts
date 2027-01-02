@@ -1,8 +1,14 @@
 import type { Echeance } from "@/src/core/rules/entrainement";
+import { estUnTraite } from "@/src/core/rules/livresQuiEnseignent";
+import type { Manuel } from "@/src/core/rules/manuel";
 import { pluriel } from "@/src/i18n/devoirsFr";
 import { formatCpFr } from "@/src/i18n/fr";
+import { dansSaLangue } from "@/src/i18n/languesFr";
 
 /** V5-29 — s'entraîner, dit au récit. Les niveaux ne se disent qu'une fois gagnés. */
+
+/** Un livre qui enseigne, tel qu'on le lit sur l'étal et dans le sac. */
+export const nomDuManuel = (nom: string, m: Manuel): string => `${estUnTraite(m) ? "Traité" : "Manuel"} « ${nom} », niveau ${m.level}, ${dansSaLangue(m.language)}`;
 
 const PRESSE: Readonly<Record<Echeance, string>> = { tax: "un impôt à régler", call: "l'appel aux armes", loan: "un prêt à rendre" };
 const nombre = (n: number): string => String(Math.round(n * 10) / 10).replace(".", ",");
@@ -24,6 +30,7 @@ const avec = (a: AvecQuoi): string => {
 };
 
 export const ENTRAINEMENT_FR = {
+  livresTrouves: (noms: readonly string[]) => `Dans le trésor, ${noms.length > 1 ? "des livres qui enseignent" : "un livre qui enseigne"} : ${noms.join(" ; ")}.`,
   quoi: "À quoi le personnage s'entraîne-t-il ? Aucune compétence de ses règles n'est nommée dans la phrase.",
   combat: "On ne s'entraîne pas en plein combat.",
   route: "On ne s'entraîne pas en marchant : il faut s'arrêter.",

@@ -165,6 +165,9 @@ const ETATS: readonly (readonly [EtatMagique, RegExp])[] = [
 const ORDRES: readonly (readonly [NonNullable<Composition["ordre"]>, RegExp])[] = [["flee", /\b(fuir|partir)/], ["approach", /\b(approcher|venir)/], ["drop", /\blacher/], ["grovel", /\b(ramper|genoux|prosterner)/]];
 const CIELS_DITS: readonly (readonly [NonNullable<Composition["ciel"]>, RegExp])[] = [["storm", /\b(orage|tempete|foudre)/], ["fog", /\b(brouillard|brume)/], ["clear", /\b(degager|chasser|soleil|ciel clair|dissiper)/], ["rain", /\b(pluie|pleuvoir)/]];
 const enMots = (texte: string): string => normalizeForMatching(texte).replace(/[^a-z0-9]+/g, " ").trim();
+/** « un sort qui soigne » se lit comme « un sort pour soigner ». */
+const A_L_INFINITIF: Readonly<Record<string, string>> = { ouvre: "ouvrir", endort: "endormir", voit: "voir", lit: "lire", fait: "faire", detruit: "detruire", ralentit: "ralentir", resiste: "resister" };
+const infinitif = (phrase: string): string => phrase.split(" ").map((m) => A_L_INFINITIF[m] ?? (/^[a-z]{3,}e$/.test(m) ? `${m}r` : /^[a-z]{3,}it$/.test(m) ? `${m.slice(0, -1)}r` : m)).join(" ");
 const dit = <T,>(liste: readonly (readonly [T, RegExp])[], phrase: string): T | undefined => liste.find(([, r]) => r.test(phrase))?.[0];
 
 /**
@@ -180,13 +183,32 @@ export function composerDApresLaPhrase(catalogue: readonly CompetenceDeMagie[], 
   const nomme = (c: CompetenceDeMagie) => ` ${phrase} `.includes(` ${enMots(c.name)} `);
   // `sort` est stable : à niveau égal, l'ordre du jeu de règles.
   const candidats = [...elements].sort((a, b) => Number(nomme(b)) - Number(nomme(a)) || b.level - a.level);
+  const verbes = infinitif(phrase);
   for (const [pouvoir, mots] of LEXIQUE) {
-    if (!mots.test(phrase)) continue;
+    if (!mots.test(phrase) && !mots.test(verbes)) continue;
     const essais = candidats.flatMap((e) => compositionDeDepart(catalogue, pouvoir, [e.key], voulu) ?? []).filter((c) => composer(catalogue, c, "Essai").ok);
     const juste = essais.find((c) => !etat || c.etat === undefined || c.etat === etat) ?? essais[0];
     if (juste) return juste;
   }
   return null;
+}
+
+const RECHERCHE = / (?:compose|composer|invente|inventer|cherche|chercher|improvise|improviser|mets au point|mettre au point|elabore|elaborer|concois|concevoir|cree|creer|tente|tenter|essaie|essayer) (?:de (?:composer|creer|trouver|inventer) )?(?:un|une) (?:nouveau |nouvelle )?(?:sort|sortilege|incantation|enchantement) (.*)$/;
+/** Ces mots parlent d'un sort déjà écrit, à lire ou à acheter. */
+const DEJA_ECRIT = / (?:parchemins?|livres?|grimoires?|marchande?s?|boutique|echoppe|acheter|vendre|maitre|maitresse) /;
+
+/**
+ * « Je compose un sort pour voir à travers sa cape » : ce que le sort doit
+ * faire, et le nom qu'on lui donne (« … » ou « que j'appelle … »). `null` : la
+ * phrase ne cherche pas un sort nouveau.
+ */
+export function paroleDeRecherche(texte: string): { voulu: string; nom: string | null } | null {
+  const nomme = /[«“"]\s*([^«»“”"]{1,80}?)\s*[»”"]/u.exec(texte) ?? /(?:que j['’]appelle(?:rai)?|nommé|appelé|du nom de)\s+(\p{Lu}[^,.;:!?]{0,79})/u.exec(texte);
+  // Le nom donné ne dit pas ce que fait le sort : il sort de la phrase.
+  const reste = ` ${enMots(nomme ? texte.replace(nomme[0], " ") : texte)} `;
+  const voulu = RECHERCHE.exec(reste)?.[1];
+  if (voulu === undefined || DEJA_ECRIT.test(reste) || !/(?:^| )(?:pour|qui|afin|capable|permettant|de) /.test(voulu)) return null;
+  return { voulu: voulu.trim(), nom: nomme ? nomme[1]!.trim() : null };
 }
 
 /** Tous les états, pour les listes de l'écran : ceux de l'élément seulement. */

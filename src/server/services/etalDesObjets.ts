@@ -5,6 +5,8 @@ import { etalDuMois, metierDeLAtelier, prendreALEtal, prixALEtal, provenanceAuMa
 import { gemmesDuMois, gisementDe, nomDeGemme, prixChezLeJoaillier, repriseDUneGemme, type GemmeDEtal } from "@/src/core/butin/gemmes";
 import { denreeDeLObjet } from "@/src/core/butin/objetAssemble";
 import { connaisseursPresents, etalOuvert, facteurDeLaScene, type EtalVue } from "@/src/core/economie/comptoir";
+import type { CatalogueDeCompetences } from "@/src/core/rules/competences";
+import { livresDuMois } from "@/src/core/rules/livresQuiEnseignent";
 import { itemCostPrice, priceCp } from "@/src/core/rules/priceList";
 import { villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
 import type { Marche } from "@/src/core/economie/prix";
@@ -13,6 +15,7 @@ import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { GEMMES_FR, nomAssemble } from "@/src/i18n/butinFr";
 import { faitDuPrixFr } from "@/src/i18n/denreesFr";
+import { nomDuManuel } from "@/src/i18n/entrainementFr";
 import { formatCpFr } from "@/src/i18n/fr";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { commerceVuDIci } from "@/src/server/services/comptoir";
@@ -94,17 +97,26 @@ async function etalagesDIci(supabase: TypedClient, p: { worldId: string; scene: 
 const ligneDe = (x: PieceNommee): InventoryItem => ({ id: x.id, qty: 1, ref: { kind: "rule", key: x.objet.base.key }, made: x.objet.made });
 const phraseAcheter = (label: string): string => `J'achète ${label.charAt(0).toLocaleLowerCase("fr")}${label.slice(1)}`;
 
+/** V5-29 — les livres qui enseignent une compétence, au marché, que les objets s'y assemblent ou non. Aucune lecture : tout est dans la scène. */
+function livresDIci(scene: SceneState, catalogue: CatalogueDeCompetences) {
+  const ville = scene.life?.settlement;
+  if (etalOuvert(scene) !== "market" || !ville) return [];
+  const marchandage = facteurDeLaScene(scene, "achat");
+  return livresDuMois({ catalogue, ville, lieu: scene.locationId, jour: scene.time.day, entames: scene.etals }).map((l) => ({ ...l, id: `${PREFIXE}${l.rang}`, label: nomDuManuel(l.nom, l.manual), priceCp: Math.max(1, Math.round(l.priceCp * marchandage)) }));
+}
+
 /** Ce qui se vend sur l'étal d'ici, pour la barre et pour l'écran ; `vue` à `null` : pas d'étal, ou il est vide. */
-export async function etalDIci(supabase: TypedClient, p: { worldId: string; rulesetId: string; scene: SceneState | null }): Promise<{ offers: TradeOfferEntry[]; vue: EtalVue | null }> {
+export async function etalDIci(supabase: TypedClient, p: { worldId: string; rulesetId: string; scene: SceneState | null; /** V5-29 : les compétences du jeu de règles, quand on y progresse par la pratique. */ competences?: CatalogueDeCompetences }): Promise<{ offers: TradeOfferEntry[]; vue: EtalVue | null }> {
   const { scene } = p;
   const etalages = scene ? await etalagesDIci(supabase, { worldId: p.worldId, scene }) : null;
-  if (!scene || !etalages || etalages.pieces.length + etalages.gemmes.length === 0) return { offers: [], vue: null };
-  const { boutique, pieces, gemmes } = etalages;
-  const coteDesGemmes = boutique.marche?.precious ?? null;
+  const livres = scene && p.competences ? livresDIci(scene, p.competences) : [];
+  if (!scene || (etalages?.pieces.length ?? 0) + (etalages?.gemmes.length ?? 0) + livres.length === 0) return { offers: [], vue: null };
+  const { boutique = null, pieces = [], gemmes = [] } = etalages ?? {};
+  const coteDesGemmes = boutique?.marche?.precious ?? null;
   const pierres = gemmes.map((g) => {
     const deLoin = coteDesGemmes?.raison && coteDesGemmes.niveau !== "ordinaire" ? faitDuPrixFr("precious", coteDesGemmes.raison, coteDesGemmes.coupure) : null;
-    const raison = gisementDe(boutique.ville).includes(g.gem.kind) ? GEMMES_FR.dIci : deLoin;
-    return { ...g, raison, priceCp: prixChezLeJoaillier(g.gem, boutique.ville, coteDesGemmes, facteurDeLaScene(scene, "achat")) };
+    const raison = gisementDe(boutique!.ville).includes(g.gem.kind) ? GEMMES_FR.dIci : deLoin;
+    return { ...g, raison, priceCp: prixChezLeJoaillier(g.gem, boutique!.ville, coteDesGemmes, facteurDeLaScene(scene, "achat")) };
   });
   const fiches = await resolveEquipmentData(supabase, p.rulesetId, [...new Set(pieces.map((x) => x.objet.base.key))]);
   const marchandage = facteurDeLaScene(scene, "achat");
@@ -124,11 +136,13 @@ export async function etalDIci(supabase: TypedClient, p: { worldId: string; rule
         id: x.id, label: x.label, terms: [x.label], priceCp: prix, ruleKey: x.objet.base.key, piece: { made: x.objet.made, rang: x.rang }, ...(raison ? { raisonDuPrix: raison } : {}),
       })),
       ...pierres.map((g) => ({ id: g.id, label: g.label, terms: [g.label], priceCp: g.priceCp, ruleKey: null, gemme: { gem: g.gem, rang: g.rang }, ...(g.raison ? { raisonDuPrix: g.raison } : {}) })),
+      ...livres.map((l) => ({ id: l.id, label: l.label, terms: [l.label], priceCp: l.priceCp, ruleKey: null, livre: { manual: l.manual, rang: l.rang } })),
     ],
     vue: {
       atelier: scene.life?.placeType === "workshop",
       pieces: lues.map(({ x, ligne, donnees, priceCp: prix, raison }) => ({ id: x.id, label: x.label, base: x.objet.base.nom, ligne, donnees, priceCp: prix, raison, phrase: phraseAcheter(x.label) })),
       gemmes: pierres.map((g) => ({ id: g.id, label: g.label, gem: g.gem, priceCp: g.priceCp, raison: g.raison, phrase: phraseAcheter(g.label) })),
+      livres: livres.map((l) => ({ id: l.id, label: l.label, priceCp: l.priceCp, phrase: phraseAcheter(l.label) })),
     },
   };
 }

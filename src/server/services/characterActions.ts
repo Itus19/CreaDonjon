@@ -1617,7 +1617,8 @@ const ARCANE_RECOVERY_RESOURCE = "arcane-recovery";
 const NATURAL_RECOVERY_RESOURCE = "natural-recovery-slots";
 const LONG_REST_MINUTES = 8 * 60;
 
-async function advanceSceneClockForRest(supabase: TypedClient, campaignId: string | null, minutes: number, callerId: string): Promise<void> {
+/** Un temps long pris hors d'un tour : un repos, un sort cherché à l'atelier. Le monde rattrape au tour suivant. */
+export async function avancerLHorloge(supabase: TypedClient, campaignId: string | null, minutes: number, callerId: string): Promise<void> {
   if (!campaignId) return;
   const scene = await getSceneState(supabase, campaignId);
   if (!scene) return;
@@ -1846,7 +1847,7 @@ export async function takeShortRest(
     actorUserId: params.actorUserId,
   });
   if (params.advanceClock !== false) {
-    await advanceSceneClockForRest(supabase, params.campaignId, SHORT_REST_MINUTES, params.actorUserId);
+    await avancerLHorloge(supabase, params.campaignId, SHORT_REST_MINUTES, params.actorUserId);
     // V4-195 (Animation des morts, à la table) : l'heure a pu passer l'échéance de l'emprise.
     if (params.campaignId) await echeancesALaTable(supabase, { campaignId: params.campaignId, entityId: params.entityId, entityName: ctx.entityName, callerIsGm: false, callerId: params.actorUserId });
     // V4-111 : l'heure a pu passer l'aube. Le tour solo le fait lui-même (son horloge avance ailleurs).
@@ -1945,7 +1946,7 @@ export async function takeLongRest(
     actorUserId: params.actorUserId,
   });
   if (params.advanceClock !== false) {
-    await advanceSceneClockForRest(supabase, params.campaignId, LONG_REST_MINUTES, params.actorUserId);
+    await avancerLHorloge(supabase, params.campaignId, LONG_REST_MINUTES, params.actorUserId);
     // V4-195 (Animation des morts, à la table) : l'heure a pu passer l'échéance de l'emprise.
     if (params.campaignId) await echeancesALaTable(supabase, { campaignId: params.campaignId, entityId: params.entityId, entityName: ctx.entityName, callerIsGm: false, callerId: params.actorUserId });
     // V4-111 : la nuit a passé l'aube ; sans horloge (table sans scène), le repos long en compte une.
