@@ -744,6 +744,8 @@ Lecture par tout membre du monde, écriture par le MJ (`campaigns_write` : `is_w
 
 `aging` (booléen, défaut `true`, V5-28) : dans des règles sans classes, l'âge use-t-il le corps ? Seul un `false` écrit le coupe ; les années se comptent toujours, sans jet, sans perte et sans mort. Sans effet avec des règles à classes.
 
+`gods` (`answer`, `distant` ou `silent`, défaut `answer`, V5-34) : dans des règles où la magie vient du monde, les dieux prêtent-ils des prières ? `distant` : seulement dans un lieu de culte ou en terre sacrée (à la table, le MJ en juge) ; `silent` : ni prière ni Faveur. Changeable en cours de partie.
+
 `solo_show_outcome` (booléen, défaut `false`, V3.2-20) : le mode solo affiche-t-il le DD (ou la CA) et l'issue des jets ? Réglage d'affichage seulement : le moteur calcule l'issue et la transmet au narrateur dans tous les cas.
 
 `world_seed` (entier de 1 à 2^32 - 1, défaut `0` = aucune, V3.2-90, ADR 0126) : la graine du monde d'une partie solo, mêlée aux tirages des gens, des esquisses et de la météo (`src/core/worldgen/gameSeed.ts`). `source_world_id` (uuid ou `null`, V3.2-89, ADR 0126) : le monde dont celui de la partie est la copie, une trace sans propagation ni clé étrangère. Les deux se posent à la création de la partie (`createCampaign`) et sont **absents du schéma d'écriture** : ils ne changent plus ensuite.
@@ -1047,6 +1049,8 @@ create unique index runtime_state_uniq on entity_runtime_state
 Contenu : points de vie courants et temporaires, dés de vie, épuisement, expérience, usages de ressources, emplacements de sorts consommés, conditions, jets de sauvegarde contre la mort, harmonisation, et (V3.1-119) `choices_to_refresh`, les choix qu'un repos a rouverts et qui attendent une réponse.
 
 **La pratique (V5-20, ADR 0223, aucune migration).** `state.practice`, facultatif : `{ hours: { <clé de compétence>: heures }, day?: { key, hours } }`. Les heures d'une entité dont le ruleset est `sans_classes`, jamais un niveau (règle 16) ; `day` compte les heures déjà créditées dans la journée de jeu (huit au plus). `aged?: { age, day, hours? }` (V5-28) : l'âge au dernier compte, le jour de scène où il a été fait, et les heures d'alors pour qui oublie. `last?` (V5-27) : d'où viennent les vingt-quatre dernières entrées (`{ key, hours, from, day }`), pour la fiche seule. Écrit par le moteur après un jet, un entraînement ou une année, et par le MJ (`/actions/practice`). Absent partout ailleurs.
+
+**La foi en jeu (V5-34, aucune migration).** `state.faith`, facultatif (`src/core/schemas/foi.ts`) : `{ of, creed: { facts, ways }, points, acts, pilgrimages }`. `of` nomme la foi où ces points furent gagnés ; `creed` garde de quoi en relire la doctrine, relevé au dernier rite ; `points` est la Faveur qui reste ; `acts` date chaque acte (une fois par jour), `pilgrimages` donne l'année du dernier pèlerinage par lieu. La Ferveur vit dans `state.practice` ; le maximum de Faveur et ce que la foi pense d'un acte se recalculent (règle 16). Écrit par le moteur après un acte ou une prière, et par `/actions/faith`.
 
 Séparer cette table permet au même personnage d'exister dans deux campagnes sans que ses points de vie se mélangent, et évite qu'une fiche de wiki soit modifiée quarante fois par séance.
 

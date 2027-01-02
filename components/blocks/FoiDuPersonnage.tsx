@@ -98,9 +98,11 @@ export default function FoiDuPersonnage({ worldSlug, entityId, campaignId, relir
 
   const note = vu.mene && !enSolo;
   const { doctrine } = vu.foi;
+  // Un même dieu peut régner sur plusieurs choses : son nom n'est dit qu'une fois.
+  const dieux = [...doctrine.dieux.reduce((m, d) => m.set(d.nom, [...(m.get(d.nom) ?? []), d.domaine]), new Map<string, string[]>())];
   const sansReponse = vu.honni ? t("honni") : vu.repond ? null : vu.dieux === "silent" ? t("muets") : t("voie");
   const geste = (acte: ActeDeFoi) => (enSolo ? proposerUnePhrase(PHRASE_DE_FOI_FR[acte] ?? "") : void faire({ kind: "act", act: acte }));
-  const bouton = (a: Acte) => (!vu.commencee ? null : enSolo ? (a.declare ? t("faire") : null) : note ? t("noter") : null);
+  const bouton = (a: Acte) => (!vu.commencee ? null : enSolo ? (a.declare && a.avis.avis === "valorise" ? t("faire") : null) : note ? t("noter") : null);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
@@ -108,7 +110,7 @@ export default function FoiDuPersonnage({ worldSlug, entityId, campaignId, relir
           <h3 className="text-sm font-semibold text-ink">{vu.foi.nom}</h3>
           <span className="mech text-xs text-ink">{t("ferveur", { nom: vu.competence.nom, niveau: vu.competence.niveau })}</span>
         </div>
-        <p className="text-xs text-ink-muted">{[doctrine.forme, ...doctrine.dieux.map((d) => `${d.nom} (${d.domaine})`)].join(" · ")}</p>
+        <p className="text-xs text-ink-muted">{[doctrine.forme, ...dieux.map(([nom, regne]) => `${nom} (${regne.join(", ")})`)].join(" · ")}</p>
       </div>
 
       {sansReponse ? (
@@ -166,7 +168,7 @@ export default function FoiDuPersonnage({ worldSlug, entityId, campaignId, relir
       <details className="text-sm">
         <summary className="cursor-pointer text-xs font-semibold text-ink-muted">{t("doctrine")}</summary>
         <div className="mt-2">
-          <DoctrineDeLaFoi d={doctrine} />
+          <DoctrineDeLaFoi doctrine={doctrine} />
         </div>
       </details>
 
