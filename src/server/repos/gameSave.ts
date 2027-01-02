@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { GAME_SAVE_TABLES, type SaveTableName } from "@/src/core/saves/tables";
 import type { SaveRow } from "@/src/core/saves/gameSave";
+import type { VersionCourte } from "@/src/core/saves/synchro";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -185,6 +186,36 @@ export async function listJournalForGame(
     if (data.length < PAGE) break;
   }
   return { sessions, events };
+}
+
+/**
+ * V5-5 — où en sont les parties solo d'un compte, sans lire leur journal : trois
+ * petites lectures par partie. L'ordre est celui de `journalOrder`.
+ */
+export async function listSoloVersions(supabase: TypedClient, userId: string, parmi?: readonly string[]): Promise<VersionCourte[]> {
+  let demande = supabase.from("campaigns").select("id, name, worlds!inner(owner_id)").eq("mode", "solo").eq("worlds.owner_id", userId).is("deleted_at", null).order("id");
+  if (parmi) demande = demande.in("id", [...parmi]);
+  const { data: parties, error } = await demande;
+  if (error) throw new Error(error.message);
+  const versions: VersionCourte[] = [];
+  for (const partie of parties) {
+    const [derniers, tours] = await Promise.all([
+      supabase
+        .from("session_events")
+        .select("id, created_at, sessions!session_id!inner(campaign_id, started_at)")
+        .eq("sessions.campaign_id", partie.id)
+        .order("sessions(started_at)", { ascending: false })
+        .order("session_id", { ascending: false })
+        .order("seq", { ascending: false })
+        .limit(1),
+      supabase.from("session_events").select("id, sessions!session_id!inner(campaign_id)", { count: "exact", head: true }).eq("sessions.campaign_id", partie.id).eq("kind", "player_action"),
+    ]);
+    if (derniers.error) throw new Error(derniers.error.message);
+    if (tours.error) throw new Error(tours.error.message);
+    const dernier = derniers.data[0];
+    versions.push({ id: partie.id, nom: partie.name, tete: dernier?.id ?? null, tour: tours.count ?? 0, dernier: dernier?.created_at ?? null });
+  }
+  return versions;
 }
 
 /** Parmi ces rulesets, ceux que ce compte voit dans cette base. */

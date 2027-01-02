@@ -13,6 +13,9 @@ import AccueilHaut from "./AccueilHaut";
 import { useSurLaMachine } from "./Cote";
 import NouveauMonde from "./NouveauMonde";
 import DescendreSurLaMachine from "./DescendreSurLaMachine";
+import PartiesDivergentes from "./PartiesDivergentes";
+import VersionsGardees from "./VersionsGardees";
+import type { Divergence } from "@/src/core/saves/synchro";
 import PanneauSauvegarde from "@/components/solo/PanneauSauvegarde";
 import { colonnesMondes, formaterSeance, monPersonnage, ongletsMondes, premierOnglet, prochainesSeances, repartirMondes, type OngletMondes } from "@/lib/ui/accueil";
 import { useZoneEtroite } from "./useZoneEtroite";
@@ -30,6 +33,8 @@ export interface HomeWorldCard {
   rulesetName: string | null;
   /** V5-74 : quand cette partie solo est descendue sur une machine ; `null` : jamais. */
   descendue: string | null;
+  /** V5-5 : sur la machine, cette partie a avancé ici et en ligne, et la personne n'a pas encore tranché. */
+  divergence?: Divergence;
   lastModified: string;
   myRole: "gm" | "player" | null;
   myCharacter: { entityId: string; entitySlug: string; name: string } | null;
@@ -270,6 +275,7 @@ function WorldDetail({ world, currentUserId, canUseSoloMode }: { world: HomeWorl
               {tab === "sauvegarde" && world.campaignId && (
                 <div className="flex flex-col gap-4">
                   <DescendreSurLaMachine parties={[world.campaignId]} descendue={world.descendue} />
+                  {surLaMachine && <VersionsGardees campaignId={world.campaignId} />}
                   <PanneauSauvegarde campaignId={world.campaignId} />
                 </div>
               )}
@@ -425,6 +431,7 @@ export default function HomeScreen({
   // V5-74 : ses propres parties solo ; celles d'une autre personne ne se descendent pas.
   const aDescendre = repartition.enSolo.filter((w) => w.ownerId === currentUserId).map((w) => w.campaignId).filter((id): id is string => id !== null);
   const toutDescendre = aDescendre.length > 1 ? <DescendreSurLaMachine parties={aDescendre} /> : null;
+  const divergentes = worlds.flatMap((w) => (w.campaignId && w.divergence ? [{ id: w.campaignId, nom: w.name, divergence: w.divergence }] : []));
   const liste = (mondes: HomeWorldCard[]) => <ListeMondes mondes={mondes} selectedId={selectedId} onSelect={setSelectedId} />;
 
   // V4-249 : la place que l'accueil a vraiment (rail déduit), pas la largeur de l'écran.
@@ -441,6 +448,7 @@ export default function HomeScreen({
             onChange={setOnglet}
             items={onglets.map((o) => ({ value: o, label: t(o === "mene" ? "colMene" : o === "joue" ? "colJoue" : "colSolo") }))}
           />
+          {onglet === "solo" && <PartiesDivergentes parties={divergentes} />}
           {onglet === "solo" && toutDescendre}
           {liste(onglet === "mene" ? repartition.jeMene : onglet === "joue" ? repartition.jeJoue : repartition.enSolo)}
         </div>
@@ -505,6 +513,7 @@ export default function HomeScreen({
     return (
       <section key={cle} className="flex flex-col gap-2">
         <TitreColonne>{t(cle === "mene" ? "colMene" : cle === "joue" ? "colJoue" : "colSolo")}</TitreColonne>
+        {cle === "solo" && <PartiesDivergentes parties={divergentes} />}
         {cle === "solo" && toutDescendre}
         {liste(mondes)}
       </section>

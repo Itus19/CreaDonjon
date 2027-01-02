@@ -8,6 +8,7 @@ import { getMyInvite } from "@/src/server/services/campaignInvites";
 import { isSyntheticAccountEmail } from "@/src/core/accounts/memberAccountActions";
 import { compteDuContexte, proposerLApp, type DonneesCompte } from "@/lib/ui/compte";
 import { issueDeLaCopie } from "@/lib/ui/copieDesRegles";
+import { lireLaSynchro } from "@/src/server/services/registreDeSynchro";
 import { getAppIdentity } from "@/src/server/services/appIdentity";
 import { lirePersonnalisation } from "@/src/server/services/personnalisation";
 import PersonnalisationPanel from "@/components/shell/PersonnalisationPanel";
@@ -47,6 +48,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ v
   // l'id et la présence d'un mot de passe partent au client (règle 5).
   const contexte = compteDuContexte(worlds);
   const surLaMachine = coteDuClient(supabase) === "machine";
+  // V5-5 : un fichier du poste, aucune lecture en base.
+  const echanges = surLaMachine && user ? await lireLaSynchro(user.id) : {};
+  const mondes = worlds.map((w) => {
+    const echange = w.campaignId ? echanges[w.campaignId] : undefined;
+    return echange?.etat === "divergente" && echange.divergence ? { ...w, divergence: echange.divergence } : w;
+  });
   // AG-18 : bases officielles puis rulesets de la personne (la requête les trie déjà ainsi) ; jamais les copies propres à un autre monde.
   const rulesetsCreation = (selectableRulesets ?? []).filter((r) => r.is_official_base || r.copied_from_ruleset_id === null);
   const compte: DonneesCompte = {
@@ -103,7 +110,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ v
         avecAdmin={avecAdmin}
         mondes={
           <HomeScreen
-            worlds={worlds}
+            worlds={mondes}
             currentUserId={user?.id ?? ""}
             canUseSoloMode={canUseSoloMode}
             menerPartie={

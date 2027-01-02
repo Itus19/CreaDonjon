@@ -36,7 +36,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-2](backlog-v5/01-la-base-sur-le-poste/02-une-base-neuve-se-monte-sans-retouche.md) | ☑ | Opus | sans | Une base neuve se monte sans retouche : deux migrations portent le même numéro | V4-10 |
 | [V5-3](backlog-v5/01-la-base-sur-le-poste/03-commerce-et-train-de-vie-sur-une-base-neuve.md) | ☑ | Opus | sans | Le commerce et le train de vie s'écrivent aussi sur une base neuve | V4-11 |
 | [V5-4](backlog-v5/01-la-base-sur-le-poste/04-le-lanceur-local-complet.md) | — | Sonnet | sans | Un double-clic lance le jeu en local (**remplacé** par V5-66 et la suite du thème) | V4-12 |
-| [V5-5](backlog-v5/01-la-base-sur-le-poste/05-la-sauvegarde-la-plus-recente-gagne.md) | ☐ | Opus | sans | Au lancement et à la fermeture, la sauvegarde la plus récente gagne | V4-13 |
+| [V5-5](backlog-v5/01-la-base-sur-le-poste/05-la-sauvegarde-la-plus-recente-gagne.md) | ☑ | Opus | sans | Au lancement et à la fermeture, la sauvegarde la plus récente gagne | V4-13 |
 | [V5-66](backlog-v5/01-la-base-sur-le-poste/66-les-pieces-de-la-base-dans-l-installateur.md) | ☑ | Opus | sans | Les pièces de la base dans l'installateur | — |
 | [V5-67](backlog-v5/01-la-base-sur-le-poste/67-l-app-installee-demarre-et-arrete-sa-base.md) | ☑ | Opus | sans | L'app installée démarre, surveille et arrête sa base | — |
 | [V5-69](backlog-v5/01-la-base-sur-le-poste/69-les-fichiers-sur-le-disque.md) | ☑ | Opus | sans | Les images et les cartes se rangent sur le disque | — |
