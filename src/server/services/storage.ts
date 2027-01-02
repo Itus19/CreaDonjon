@@ -61,6 +61,24 @@ export async function getSignedAssetUrl(supabase: TypedClient, assetId: string):
   return data.signedUrl;
 }
 
+/** V5-74 — le fichier d'une image, pour le porter dans l'autre base ; `null` s'il manque ou si on ne peut pas le lire. */
+export async function lireLeFichier(supabase: TypedClient, chemin: string): Promise<Blob | null> {
+  const { data, error } = await supabase.storage.from(BUCKET).download(chemin);
+  if (error) console.error(`Image ${chemin} non lue : ${error.message}`);
+  return data;
+}
+
+/** Ce fichier est-il ici ? Sa ligne dans la base suffit à le dire, sans le lire. */
+export async function fichierPresent(supabase: TypedClient, chemin: string): Promise<boolean> {
+  return (await supabase.storage.from(BUCKET).createSignedUrl(chemin, SIGNED_URL_TTL_SECONDS)).error === null;
+}
+
+/** Les octets nus, comme pour toute image posée ici : un `Blob` partirait en formulaire, que le stockage de la machine ne lit pas. */
+export async function poserLeFichier(supabase: TypedClient, chemin: string, contenu: Blob, type: string): Promise<void> {
+  const { error } = await supabase.storage.from(BUCKET).upload(chemin, Buffer.from(await contenu.arrayBuffer()), { contentType: type });
+  if (error) throw new Error(`Image ${chemin} non posée : ${error.message}`);
+}
+
 /**
  * V3.1-128 (docs/QUOTAS.md Q5) — efface une image que plus rien ne designe.
  * A appeler APRES l'ecriture qui l'a abandonnee : le compte voit alors

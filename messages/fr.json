@@ -2131,6 +2131,38 @@
     "garderLesDeux": "Garder les deux",
     "garderLesDeuxNote": "Le fichier devient une seconde partie, à part, avec son propre monde."
   },
+  "descente": {
+    "sectionTitre": "Jouer cette partie sans Internet",
+    "sectionNote": "La partie, ses images et tes règles se copient sur cette machine. Celle d'ici reste en ligne, telle quelle ; les deux vivent ensuite chacune de leur côté.",
+    "descendre": "Descendre sur cette machine",
+    "toutes": "Tout descendre sur cette machine",
+    "enCours": "Descente en cours…",
+    "descendueLe": "Descendue le {date}. Recommencer ne remplace la partie de la machine que si celle d'ici est plus avancée.",
+    "titre": "Tes parties descendent sur cette machine",
+    "titreFini": "Descente terminée",
+    "titreArret": "La descente s'est arrêtée",
+    "avance": "{faites} sur {total}. Laisse cette fenêtre ouverte.",
+    "images": "{nom} : {faites} images sur {nombre}.",
+    "continuer": "Continuer",
+    "partieInconnue": "Une partie",
+    "voirMesParties": "Voir mes parties",
+    "imagesAbsentes": "{nombre, plural, one {Une image manquait en ligne.} other {# images manquaient en ligne.}}",
+    "issues": {
+      "descendue": "Descendue, au tour {tour}.",
+      "identiques": "Déjà à jour, au tour {tour}.",
+      "plus_ancienne": "Celle de cette machine est plus avancée : rien n'a changé.",
+      "divergentes": "Les deux ont avancé chacune de leur côté : rien n'a changé. Pour choisir, enregistre la partie en ligne dans un fichier, puis reprends-le ici.",
+      "refusee": "Refusée.",
+      "echec": "Elle n'a pas pu être copiée. Les autres continuent ; tu peux recommencer."
+    },
+    "arrets": {
+      "hors-ligne": "La table ne répond plus. Les parties déjà descendues restent ; recommence une fois en ligne.",
+      "connexion": "Ta session à la table est fermée. Connecte-toi, puis recommence.",
+      "autre-compte": "La table est ouverte sous un autre compte que celui de cette machine.",
+      "perimee": "Cette descente n'est plus en cours. Relance-la depuis la table ; ce qui est déjà descendu reste.",
+      "echec": "Quelque chose a échoué. Ce qui est déjà descendu reste ; recommence pour finir."
+    }
+  },
   "cote": {
     "machine": "Cette machine",
     "table": "Table en ligne",
@@ -2142,11 +2174,11 @@
     "direQuiJeSuis": "Passer par la table en ligne"
   },
   "accueil": {
+    "descendue": "Descendue sur une machine le {date}",
     "nouvellePartie": "Nouvelle partie",
     "nouvellePartieNote": "En solo, même sans Internet",
     "jouerSoloIci": "Jouer en solo sur cette machine",
     "jouerSoloIciNote": "Même sans Internet.",
-    "jouerSoloEnLigne": "Jouer en solo en ligne",
     "ouvrir": "Ouvrir",
     "nouveauMondeSousTitre": "Mener, jouer ou partir en solo",
     "navigation": "Navigation de l'accueil",

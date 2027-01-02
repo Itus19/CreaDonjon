@@ -12,6 +12,7 @@ import FeuilleDuBas from "@/components/shared/FeuilleDuBas";
 import AccueilHaut from "./AccueilHaut";
 import { useSurLaMachine } from "./Cote";
 import NouveauMonde from "./NouveauMonde";
+import DescendreSurLaMachine from "./DescendreSurLaMachine";
 import PanneauSauvegarde from "@/components/solo/PanneauSauvegarde";
 import { colonnesMondes, formaterSeance, monPersonnage, ongletsMondes, premierOnglet, prochainesSeances, repartirMondes, type OngletMondes } from "@/lib/ui/accueil";
 import { useZoneEtroite } from "./useZoneEtroite";
@@ -27,6 +28,8 @@ export interface HomeWorldCard {
   campaignId: string | null;
   campaignName: string | null;
   rulesetName: string | null;
+  /** V5-74 : quand cette partie solo est descendue sur une machine ; `null` : jamais. */
+  descendue: string | null;
   lastModified: string;
   myRole: "gm" | "player" | null;
   myCharacter: { entityId: string; entitySlug: string; name: string } | null;
@@ -264,7 +267,12 @@ function WorldDetail({ world, currentUserId, canUseSoloMode }: { world: HomeWorl
                   il tape le GET `/api/campaigns/[id]/invites` deja en place. */}
               {tab === "acces" && world.campaignId && <InviteLinkPanel campaignId={world.campaignId} />}
 
-              {tab === "sauvegarde" && world.campaignId && <PanneauSauvegarde campaignId={world.campaignId} />}
+              {tab === "sauvegarde" && world.campaignId && (
+                <div className="flex flex-col gap-4">
+                  <DescendreSurLaMachine parties={[world.campaignId]} descendue={world.descendue} />
+                  <PanneauSauvegarde campaignId={world.campaignId} />
+                </div>
+              )}
 
               {tab === "reglages" && (
                 <WorldCardActions
@@ -312,6 +320,7 @@ function CarteMonde({ world, selected, onSelect }: { world: HomeWorldCard; selec
           </span>
         </div>
         {world.campaignName && <p className="text-xs text-ink-muted">{t("campagne", { nom: world.campaignName })}</p>}
+        {world.descendue && <p className="text-xs text-accent">{t("descendue", { date: formatDate(world.descendue) })}</p>}
         {world.myRole === "player" ? (
           <p className="text-sm text-ink-muted">{world.myCharacter ? world.myCharacter.name : t("personnageIntrouvable")}</p>
         ) : (
@@ -413,6 +422,9 @@ export default function HomeScreen({
     <WorldDetail key={selected.id} world={selected} currentUserId={currentUserId} canUseSoloMode={canUseSoloMode} />
   );
 
+  // V5-74 : ses propres parties solo ; celles d'une autre personne ne se descendent pas.
+  const aDescendre = repartition.enSolo.filter((w) => w.ownerId === currentUserId).map((w) => w.campaignId).filter((id): id is string => id !== null);
+  const toutDescendre = aDescendre.length > 1 ? <DescendreSurLaMachine parties={aDescendre} /> : null;
   const liste = (mondes: HomeWorldCard[]) => <ListeMondes mondes={mondes} selectedId={selectedId} onSelect={setSelectedId} />;
 
   // V4-249 : la place que l'accueil a vraiment (rail déduit), pas la largeur de l'écran.
@@ -429,6 +441,7 @@ export default function HomeScreen({
             onChange={setOnglet}
             items={onglets.map((o) => ({ value: o, label: t(o === "mene" ? "colMene" : o === "joue" ? "colJoue" : "colSolo") }))}
           />
+          {onglet === "solo" && toutDescendre}
           {liste(onglet === "mene" ? repartition.jeMene : onglet === "joue" ? repartition.jeJoue : repartition.enSolo)}
         </div>
         {selected && (
@@ -492,6 +505,7 @@ export default function HomeScreen({
     return (
       <section key={cle} className="flex flex-col gap-2">
         <TitreColonne>{t(cle === "mene" ? "colMene" : cle === "joue" ? "colJoue" : "colSolo")}</TitreColonne>
+        {cle === "solo" && toutDescendre}
         {liste(mondes)}
       </section>
     );
