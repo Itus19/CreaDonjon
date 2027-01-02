@@ -209,7 +209,7 @@ export const zAbstractWorld = z
      * V5-17 (ADR 0227) — la terre décide des tailles : ce que nourrit une ville
      * vient de `land.terroir`, plus de la population que la carte lui donnait.
      * Écrit avec `presentLibre`, à la création d'un monde généré dont chaque
-     * emplacement a son `land` ; jamais changé, jamais lu dans un fichier.
+     * emplacement est le nôtre (V5-68) et a son `land` ; jamais changé, jamais lu dans un fichier.
      */
     terreLibre: z.literal(true).optional(),
     /** V4-352 — ce que l'histoire peut faire de la guilde d'aventure ; absent : aucune. */

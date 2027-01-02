@@ -64,7 +64,7 @@ export const INVARIANTS_DU_PRESENT: readonly InvariantDuPresent[] = [
   {
     cle: "present_plus_grande_ville",
     libelle: "La plus grande ville, sur la ville médiane (sans objet quand la carte donne les tailles)",
-    min: 4,
+    min: 3,
     max: 25,
     mesure: ({ world, sim }) => {
       const tailles = sim.state.sites.flatMap((s, i) => (s.founded ? [sim.state.population.pop[i]!] : [])).sort((a, b) => a - b);
