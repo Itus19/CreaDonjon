@@ -108,7 +108,7 @@ export function batirLeSol(monde: MondeDeLaContree, numero: number, socle: Socle
     return !auDesert || eaux.douce[k]! <= KM_DE_L_OASIS;
   });
   const noteDuLabour = (k: number) => {
-    const fertile = fertiliteDe({ biome: BIOMES[t.biome[k]!]!, T: t.temperature[k]!, P: t.pluie[k]!, riviere: eaux.douce[k]! <= 1, altitude: t.altitude[k]!, cotiere: false });
+    const fertile = fertiliteDe({ ...(c.lieu ? { relief: c.lieu.relief!, eauVoisine: eaux.douce[k]! <= KM_PRES_DE_L_EAU, marais: sol[k] === SOL.marais } : {}), biome: BIOMES[t.biome[k]!]!, T: t.temperature[k]!, P: t.pluie[k]!, riviere: eaux.douce[k]! <= 1, altitude: t.altitude[k]!, cotiere: false });
     const deLaVille = ville ? 0.5 * Math.exp(-Math.hypot(ville.x - x(k), ville.y - y(k)) / 6) : 0;
     return fertile * (1 - t.pente[k]! / (2 * PENTE_DU_LABOUR[c.regime])) + PRES_POUR_LE_LABOUR * Math.max(pres(eaux.douce[k]!), pres(voies.pres[k]!), 0.6 * pres(eaux.toute[k]!)) + 0.45 * bruit(gChamp, x(k), y(k), 7) + 0.1 * hasard(gCase, i0 + (k % l), j0 + Math.floor(k / l)) + deLaVille;
   };

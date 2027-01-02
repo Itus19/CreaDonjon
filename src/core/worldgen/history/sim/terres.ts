@@ -95,6 +95,8 @@ export function planDesTerres(world: AbstractWorld, monde: MondeSim, years: numb
   const start = world.presentYear - years;
   const debut = Math.min(convergence, start + Math.floor(DEBUT_DU_GLISSEMENT * years));
   const passe = Float64Array.from(monde.capaciteCarte);
+  // V5-17 : la terre a déjà dit ce que chaque ville nourrit, il n'y a pas de tailles de carte à distribuer.
+  if (world.terreLibre) return { debut: Infinity, fin: Infinity, passe };
   const carte: number[] = [];
   for (let i = 0; i < n; i++) {
     if (monde.horsCarte[i]) passe[i] *= Math.min(1.5, Math.max(0.5, monde.fertilite[i]));
@@ -136,6 +138,30 @@ export function poserLesTerres(state: WorldSimState, monde: MondeSim, t: Travail
     const carte = monde.capaciteCarte[i];
     const base = g >= 1 || t.plan === null ? carte : g <= 0 ? t.plan.passe[i] : entreDeux(t.plan.passe[i], carte, g);
     monde.capacite[i] = base * facteur;
+  }
+  nourrirLesCapitales(state, monde);
+}
+
+/** V5-17 (§35.4) — une capitale vit aussi de ses villes : cette part de ce qu'elles nourrissent lui revient, sans dépasser quatre fois sa propre terre. */
+const PART_DES_VILLES = 0.06;
+const CAPITALE_MAX = 4;
+
+/**
+ * Là où la terre décide, les villes se ressemblent : c'est l'État qui fait la
+ * grande ville. La part vaut pour la table comme pour la place (`capacite` est
+ * lue par les récoltes et par la croissance) : une capitale qui grandirait sans
+ * être nourrie connaîtrait la famine chaque année.
+ */
+function nourrirLesCapitales(state: WorldSimState, monde: MondeSim): void {
+  if (!monde.terreLibre) return;
+  const { maitre } = state.politique;
+  const parEtat = new Float64Array(state.states.length);
+  for (let i = 0; i < maitre.length; i++) if (maitre[i]! >= 0 && state.sites[i]!.founded) parEtat[maitre[i]!]! += monde.capacite[i]!;
+  for (let i = 0; i < maitre.length; i++) {
+    const etat = state.states[maitre[i]!];
+    if (etat === undefined || !etat.founded || etat.capitalSiteId !== monde.siteIds[i] || !state.sites[i]!.founded) continue;
+    const sienne = monde.capacite[i]!;
+    monde.capacite[i] = Math.min(CAPITALE_MAX * sienne, sienne + PART_DES_VILLES * (parEtat[maitre[i]!]! - sienne));
   }
 }
 

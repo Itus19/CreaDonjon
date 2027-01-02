@@ -12,7 +12,8 @@
 //   npm run apercu:histoire -- - 2000 anteau.json   graine de la carte, 2 000 ans, sans la frise
 
 import { readFileSync } from "node:fs";
-import { azgaarToAbstractWorld, zAzgaarExport } from "../src/core/worldgen/azgaar/import";
+import { zAzgaarExport } from "../src/core/worldgen/azgaar/import";
+import { mondeDeLaCarte } from "../src/core/worldgen/azgaar/mondeDeLaCarte";
 import { MONDE_ESSAI } from "../src/core/worldgen/history/mondeEssai";
 import { summarizeByCentury } from "../src/core/worldgen/history/sim/journal";
 import { COUCHES, type Couche } from "../src/core/worldgen/history/sim/couches";
@@ -31,8 +32,14 @@ import { RUINES_DE_TERRE, type NatureDeRuine } from "../src/core/worldgen/milieu
 import { simulateHistory } from "../src/core/worldgen/history/simulate";
 import { chronicleToTimelineEntries } from "../src/core/worldgen/history/timeline";
 
+/** V5-17 : la carte, avec ce que sa géométrie dit de sa terre. */
+const lireLaCarte = (fichier: string) => {
+  const json: unknown = JSON.parse(readFileSync(fichier, "utf8"));
+  return mondeDeLaCarte(json, zAzgaarExport.parse(json)).world;
+};
+
 const [seedArg, yearsArg, mapArg] = process.argv.slice(2);
-const base = mapArg === undefined ? MONDE_ESSAI : azgaarToAbstractWorld(zAzgaarExport.parse(JSON.parse(readFileSync(mapArg, "utf8"))));
+const base = mapArg === undefined ? MONDE_ESSAI : lireLaCarte(mapArg);
 const seed = seedArg === undefined || seedArg === "-" ? base.seed : Number(seedArg);
 const years = yearsArg === undefined ? 300 : Number(yearsArg);
 if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error("La graine doit être un entier de 0 à 2^32 - 1.");

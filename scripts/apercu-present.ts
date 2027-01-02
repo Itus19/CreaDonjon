@@ -9,10 +9,17 @@
 // Lancement : npm run apercu:present -- carte.json [graines, 10] [années, 10]
 
 import { readFileSync } from "node:fs";
-import { azgaarToAbstractWorld, zAzgaarExport } from "../src/core/worldgen/azgaar/import";
+import { zAzgaarExport } from "../src/core/worldgen/azgaar/import";
+import { mondeDeLaCarte } from "../src/core/worldgen/azgaar/mondeDeLaCarte";
 import { additionner, ANNEES_DU_BANC_COURT, bancCourt, jugerLeBancCourt, regnesEnCours, type ReleveCourt } from "../src/core/worldgen/history/sim/coherence/bancCourt";
 import { runSimulation } from "../src/core/worldgen/history/sim/pas";
 import { deriveSeed } from "../src/core/worldgen/seed";
+
+/** V5-17 : la carte, avec ce que sa géométrie dit de sa terre. */
+const lireLaCarte = (fichier: string) => {
+  const json: unknown = JSON.parse(readFileSync(fichier, "utf8"));
+  return mondeDeLaCarte(json, zAzgaarExport.parse(json)).world;
+};
 
 const [carte, g, a] = process.argv.slice(2);
 if (!carte) throw new Error("Donne l'export de la carte : npm run apercu:present -- carte.json");
@@ -20,7 +27,7 @@ const [graines, annees] = [Number(g ?? 10), Number(a ?? ANNEES_DU_BANC_COURT)];
 if (!Number.isInteger(graines) || graines < 1 || graines > 100) throw new Error("Le nombre de graines doit être un entier de 1 à 100.");
 if (!Number.isInteger(annees) || annees < 1 || annees > 100) throw new Error("La durée doit être un entier de 1 à 100 ans.");
 
-const world = azgaarToAbstractWorld(zAzgaarExport.parse(JSON.parse(readFileSync(carte, "utf8"))));
+const world = lireLaCarte(carte);
 const releves: { decide: ReleveCourt; penche: ReleveCourt }[] = [];
 for (let k = 0; k < graines; k++) {
   const w = { ...world, seed: k === 0 ? world.seed : deriveSeed(world.seed, "coherence", k), personnes: "vivent" as const, politique: "alive" as const, diplomatie: "alive" as const };

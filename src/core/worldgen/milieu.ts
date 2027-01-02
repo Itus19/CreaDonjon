@@ -35,9 +35,33 @@ export interface Lieu {
   riviere: boolean;
   altitude: number;
   cotiere: boolean;
+  /** V5-17 — la pente autour (m par km), l'eau d'une cellule voisine et le marais. `relief` présent : la fertilité est le croisement de ces champs ; absent, le calcul d'avant. */
+  relief?: number;
+  eauVoisine?: boolean;
+  marais?: boolean;
 }
 
-/** Le sol de chaque biome, à climat égal : 1 pour une bonne terre à blé. */
+/**
+ * V5-17 (specs/histoire-du-monde.md §35.5, ADR 0227) — ce que la carte dit de
+ * la terre d'une ville ou d'un emplacement, écrit une fois à la création du
+ * monde. `terroir` : combien de personnes son pays nourrit, villes et campagnes.
+ */
+export const zTerreDuSite = z.object({
+  relief: z.number().min(0).max(10_000),
+  eauVoisine: z.boolean(),
+  marais: z.boolean(),
+  terroir: z.number().int().min(0).max(100_000_000),
+});
+export type TerreDuSite = z.infer<typeof zTerreDuSite>;
+
+/** V5-17 — cinq personnes aux champs en nourrissent une en ville (§35.4). */
+export const PART_DE_LA_VILLE = 1 / 6;
+/** Sous cette capacité, personne ne fonde de ville. */
+export const CAPACITE_D_UNE_VILLE = 300;
+/** Ce que nourrit une ville dont la terre décide la taille. */
+export const capaciteDuTerroir = (land: Pick<TerreDuSite, "terroir">): number => land.terroir * PART_DE_LA_VILLE;
+
+/** Le sol de chaque biome, à climat égal : 1 pour une bonne terre à blé. Ne sert plus qu'aux lieux dont on ne connaît pas la pente. */
 const SOL: Readonly<Record<Biome, number>> = {
   marine: 0.6,
   hot_desert: 0.45,
@@ -55,7 +79,7 @@ const SOL: Readonly<Record<Biome, number>> = {
 };
 
 /** Un lieu dont la carte ne dit pas le climat prend celui de son biome. */
-export function lieuDe(l: { biome: Biome; climate?: { mean_temp_c?: number; precipitation?: number; elevation_m?: number; coastal?: boolean }; river?: boolean; port?: boolean }): Lieu {
+export function lieuDe(l: { biome: Biome; climate?: { mean_temp_c?: number; precipitation?: number; elevation_m?: number; coastal?: boolean }; river?: boolean; port?: boolean; land?: Omit<TerreDuSite, "terroir"> }): Lieu {
   const repli = CLIMAT_DU_BIOME[l.biome];
   return {
     biome: l.biome,
@@ -64,22 +88,60 @@ export function lieuDe(l: { biome: Biome; climate?: { mean_temp_c?: number; prec
     riviere: l.river === true,
     altitude: l.climate?.elevation_m ?? 0,
     cotiere: l.climate?.coastal === true || l.port === true,
+    ...(l.land ? { relief: l.land.relief, eauVoisine: l.land.eauVoisine, marais: l.land.marais } : {}),
   };
 }
 
 const entre = (v: number, a: number, b: number) => Math.min(1, Math.max(0, (v - a) / (b - a)));
 
+const chaleurDe = (T: number): number => (T <= 24 ? 0.15 + 0.85 * entre(T, -5, 8) : 1 - 0.4 * entre(T, 24, 32));
+
 /**
- * Ce qu'une terre nourrit, de 0,03 à 1,3 environ (1 : une bonne terre à blé) :
- * le sol du biome, la chaleur, l'eau et le relief. Un fleuve arrose une terre
- * sèche et enrichit les autres.
+ * Ce qu'une terre nourrit (1 : une bonne terre à blé).
+ *
+ * V5-17 (§35.3) : un croisement de champs, sans table par biome. L'eau du sol
+ * vient de la pluie et des rivières et s'en va par la pente ; trop peu, rien ne
+ * pousse ; trop, la terre est noyée ; un versant se pâture, il ne se laboure pas.
  */
 export function fertiliteDe(l: Lieu): number {
-  const chaleur = l.T <= 24 ? 0.15 + 0.85 * entre(l.T, -5, 8) : 1 - 0.4 * entre(l.T, 24, 32);
+  if (l.relief === undefined) return fertiliteParBiome(l);
+  const drainage = entre(l.relief, 0.5, 12);
+  const w = entre(l.P, 0, 45) + 0.25 * entre(l.P, 85, 100) + (l.riviere ? 0.35 : l.eauVoisine ? 0.15 : 0) + (l.marais ? 0.4 : 0) - 0.35 * drainage;
+  const eau = w <= 0.95 ? 0.08 + 0.92 * entre(w, 0.15, 0.6) : 1 - 0.55 * entre(w, 0.95, 1.25);
+  const pente = 1 - 0.65 * entre(l.relief, 6, 30);
+  return chaleurDe(l.T) * eau * pente * (l.biome === "glacier" ? 0.05 : 1);
+}
+
+/** Le calcul d'avant V5-17, pour un lieu dont la pente n'est pas connue (monde écrit à la main, monde créé avant). */
+function fertiliteParBiome(l: Lieu): number {
   const pluie = l.P <= 85 ? 0.25 + 0.75 * entre(l.P, 0, 45) : 1 - 0.15 * entre(l.P, 85, 100);
   const eau = l.riviere ? Math.max(pluie, 0.8) + 0.15 : pluie;
   const relief = l.altitude >= MONTAGNES ? 0.6 : l.altitude >= COLLINES ? 0.85 : 1;
-  return SOL[l.biome] * chaleur * eau * relief;
+  return SOL[l.biome] * chaleurDe(l.T) * eau * relief;
+}
+
+/** Ce que nourrit la meilleure terre, villes et campagnes ensemble, en personnes par km² (choix maison, calé sur l'échelle du monde). */
+export const ACCUEIL_DE_LA_BONNE_TERRE = 12.5;
+/** Ce qu'y ajoutent la pêche en mer, puis l'eau douce qui nourrit et qui porte. */
+const ACCUEIL_DE_LA_COTE = 3;
+const ACCUEIL_DU_FLEUVE = 2;
+
+/** V5-17 (§35.3) — combien de personnes un kilomètre carré de cette terre nourrit. */
+export function accueilDe(l: Lieu): number {
+  return ACCUEIL_DE_LA_BONNE_TERRE * fertiliteDe(l) + ((l.cotiere ? ACCUEIL_DE_LA_COTE : 0) + (l.riviere ? ACCUEIL_DU_FLEUVE : 0)) * chaleurDe(l.T);
+}
+
+/** La pente d'un pays ordinaire, ni plat ni raide (m par km). */
+const RELIEF_ORDINAIRE = 3;
+/**
+ * V5-17 — ce que rend cette terre, comparée à la terre ordinaire de son biome
+ * (de 0,5 à 1,5) : de quoi nuancer une table par biome. 1 pour un lieu dont la
+ * pente n'est pas connue.
+ */
+export function rendementDuLieu(l: Lieu): number {
+  if (l.relief === undefined) return 1;
+  const ordinaire = { ...CLIMAT_DU_BIOME[l.biome], biome: l.biome, riviere: false, altitude: 0, cotiere: false, relief: RELIEF_ORDINAIRE, marais: l.biome === "wetland" };
+  return Math.min(1.5, Math.max(0.5, fertiliteDe(l) / Math.max(0.01, fertiliteDe(ordinaire))));
 }
 
 /**

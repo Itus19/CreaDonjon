@@ -4,6 +4,7 @@ import { eventId, type Cause } from "./journal";
 import { CAPACITE_PAR_HABITANT, type MondeSim } from "./monde";
 import type { AbstractWorld } from "../../world";
 import { facteurDesNaissances } from "../../intime";
+import { CAPACITE_D_UNE_VILLE } from "../../milieu";
 import { naissancesDesFoyers } from "./foyers";
 import { facteurDesPolitiques } from "./politiquesDesNaissances";
 import type { HistoryEvent } from "../simulate";
@@ -79,6 +80,13 @@ const DECLIN_MIN = 0.05;
  * 8 600 âmes à 300 ans, et aucune à 2 000 ans.
  */
 const EXISTE_AU_DEPART = 0.45;
+/**
+ * V5-17 — là où la terre décide, les villes n'ont plus les tailles qu'une carte
+ * dessine : ce sont les terres bonnes pour ce monde qui sont habitées au départ,
+ * comme si sa ville médiane avait cette taille.
+ */
+const MEDIANE_D_UNE_CARTE = 9_000;
+const medianeDe = (valeurs: number[]): number => valeurs.sort((a, b) => a - b)[valeurs.length >> 1] ?? 1;
 /** Une ville qui existe au départ a 30 à 80 % de sa capacité. */
 const DEPART_MIN = 0.3;
 const DEPART_ETENDUE = 0.5;
@@ -208,12 +216,15 @@ export function planPopulation(
       if (c !== undefined) voulue[c] = Math.min(voulue[c], war.startYear - 1);
     }
   }
+  /** V5-17 : là où la terre décide, un emplacement trop pauvre ne porte jamais de ville. */
+  const tropPauvre = (i: number) => monde.terreLibre === true && monde.capaciteCarte[i] < CAPACITE_D_UNE_VILLE;
+  const echelle = monde.terreLibre ? MEDIANE_D_UNE_CARTE / medianeDe(Array.from(monde.popCarte).filter((p) => p > 0)) : 1;
   const graines = new Uint8Array(n);
   for (let i = 0; i < n; i++)
     if (
-      !monde.horsCarte[i] &&
+      !monde.horsCarte[i] && !tropPauvre(i) &&
       (voulue[i] < start ||
-        delaiDeCroissance(monde.popCarte[i], monde.naissances[monde.peuple[i]]) > EXISTE_AU_DEPART * years)
+        delaiDeCroissance(monde.popCarte[i] * echelle, monde.naissances[monde.peuple[i]]) > EXISTE_AU_DEPART * years)
     )
       graines[i] = 1;
 
@@ -237,7 +248,7 @@ export function planPopulation(
         file.push(b);
       }
     }
-    if (!aGraine) graines[plusGrande] = 1;
+    if (!aGraine && !tropPauvre(plusGrande)) graines[plusGrande] = 1;
     groupes += 1;
   }
 
@@ -312,6 +323,10 @@ export function planPopulation(
         (DEPART_MIN + DEPART_ETENDUE * tirage(graine, i, 0)) *
         monde.capacite[i];
       fondeeEn[i] = start;
+      continue;
+    }
+    if (tropPauvre(i)) {
+      limite[i] = null;
       continue;
     }
     if (monde.horsCarte[i]) {

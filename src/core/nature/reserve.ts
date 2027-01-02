@@ -14,7 +14,7 @@ import { CLIMAT_DU_BIOME } from "../worldgen/climatDuBiome";
 import { pertesDe } from "../worldgen/history/sim/recoltes";
 import { deriveSeed } from "../worldgen/seed";
 import type { WorldSite } from "../worldgen/world";
-import type { NatureDeRuine } from "../worldgen/milieu";
+import { lieuDe, rendementDuLieu, type NatureDeRuine } from "../worldgen/milieu";
 import { ABUNDANCE, NATURE_RELIEFS, RESERVE_FAMILIES, type ReserveFamily } from "./catalogue";
 import { periodeDe, type PeriodeDuLieu } from "./periode";
 import { PRELEVEMENTS_SUIVIS_MAX, PRESSION_MAX, type PrelevementGarde } from "./memoire";
@@ -56,6 +56,8 @@ export interface Contree {
   perdue?: true;
   /** V4-327 : la terre qui a cédé autour du site (`history_present.land`) ; absent, une terre qui tient. */
   terre?: NatureDeRuine;
+  /** V5-17 : ce que pousse la terre d'ici, comparée à l'ordinaire du biome (0,5 à 1,5) ; absent, l'ordinaire. */
+  pousse?: number;
 }
 
 export interface DateDeNature {
@@ -108,7 +110,7 @@ export interface OptionsDeContree {
   terre?: NatureDeRuine | null;
 }
 
-export function contreeDuSite(site: Pick<WorldSite, "id" | "settlement" | "river">, options: OptionsDeContree = {}): Contree {
+export function contreeDuSite(site: Pick<WorldSite, "id" | "settlement" | "river" | "land">, options: OptionsDeContree = {}): Contree {
   const { settlement } = site;
   const climat = climatDeLaPartie(options.climat ?? climateOf(settlement, options.climatParDefaut ?? DEFAULT_WORLD_CLIMATE), options.graineDePartie ?? GAME_SEED_NONE);
   const altitude = reliefDe(settlement.climate?.elevation_m);
@@ -125,6 +127,8 @@ export function contreeDuSite(site: Pick<WorldSite, "id" | "settlement" | "river
     climat,
     graineMeteo: deriveSeed(seedForGame(options.graineDePartie ?? GAME_SEED_NONE, settlement.seed), "meteo"),
     perteDeLAnnee: perteDeLAnnee(site),
+    // En route (`relief`), on n'est plus sur la terre de la ville.
+    ...(site.land && options.relief === undefined ? { pousse: rendementDuLieu(lieuDe({ biome: settlement.biome, climate: settlement.climate, river: site.river, land: site.land })) } : {}),
     ...(options.histoire ? { histoire: options.histoire } : {}),
     ...terreDe(options.terre === undefined ? settlement.history_present?.land?.nature : options.terre),
   };
@@ -256,10 +260,13 @@ function facteurDeLHistoire(f: ReserveFamily, h: NatureDuPresent | undefined): n
 
 // ——— Le niveau ———
 
+/** V5-17 — ce qui pousse suit la fertilité du lieu ; les bêtes, le poisson et le bois, qui vont où ils veulent ou poussent partout, non. */
+const SUIT_LA_TERRE: ReadonlySet<ReserveFamily> = new Set(["fruits", "roots", "herbs"]);
+
 function niveau(c: Contree, date: DateDeNature, f: ReserveFamily, pression: Pression, meteo: MeteoRecente): NiveauDeReserve {
   const periode = periodeDe(c.climat, date.phase);
   const saison = f === "wood" || f === "predators" ? 1 : periode === null ? SAISON_INCONNUE : SAISON[f][periode];
-  const nature = Math.min(4, baseDe(c, f) * saison * facteurMeteo(f, meteo) * facteurDeLHistoire(f, c.histoire) * (c.terre ? (CE_QUE_LAISSE_LA_TERRE[c.terre][f] ?? 1) : 1) * (1 - SENSIBLE_A_L_ANNEE[f] * c.perteDeLAnnee));
+  const nature = Math.min(4, baseDe(c, f) * (SUIT_LA_TERRE.has(f) ? (c.pousse ?? 1) : 1) * saison * facteurMeteo(f, meteo) * facteurDeLHistoire(f, c.histoire) * (c.terre ? (CE_QUE_LAISSE_LA_TERRE[c.terre][f] ?? 1) : 1) * (1 - SENSIBLE_A_L_ANNEE[f] * c.perteDeLAnnee));
   // Les gens raréfient ce qui était là, ils ne l'éteignent pas à eux seuls.
   const avecLesGens = Math.min(nature, Math.max(1, nature * (1 - SENSIBLE_AUX_GENS[f] * presenceDesGens(c.population))));
   return NIVEAUX_DE_RESERVE[borner(Math.round(avecLesGens - (pression[f] ?? 0)), 0, 4)];
