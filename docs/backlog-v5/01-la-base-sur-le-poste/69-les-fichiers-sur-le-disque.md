@@ -1,4 +1,4 @@
-# ☐ V5-69 — Les images et les cartes se rangent sur le disque · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V5-69 — Les images et les cartes se rangent sur le disque · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [01-la-base-sur-le-poste](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
@@ -12,9 +12,12 @@ Thème : [01-la-base-sur-le-poste](00-contexte.md) · Index : [BACKLOG_V5.md](..
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Une image téléversée hors ligne s'affiche, se remplace et s'efface.
-- [ ] Un chemin qui sort du dossier est refusé (test).
+- [x] Une image téléversée hors ligne s'affiche, se remplace et s'efface.
+- [x] Un chemin qui sort du dossier est refusé (test).
 
 **Dépend de.** V5-67.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (1er janvier 2027).
+
+- **Écart avec le ticket** : pas de second adaptateur dans l'app. L'aiguilleur répond à `/storage/v1` comme le stockage de Supabase (`poste/src/base/fichiers.ts`, `poste/src/noyau/fichiers.ts`), et `storage.ts` ne change pas. ADR 0235.
+- **Essayé avec le client de l'app** : déposer, relire à l'octet près par une adresse signée, copier, effacer ; un type interdit, le monde d'une autre personne, une adresse retouchée et une lecture sans session sont refusés.

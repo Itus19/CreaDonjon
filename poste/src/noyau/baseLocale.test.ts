@@ -9,8 +9,9 @@ describe("la base de la machine", () => {
     expect(aiguiller("/rest/v1/worlds?select=id", "127.0.0.1:4000", undefined)).toEqual({ vers: "donnees", chemin: "/worlds?select=id" });
     expect(aiguiller("/rest/v1", "localhost:4000", undefined)).toEqual({ vers: "donnees", chemin: "/" });
     expect(aiguiller("/rest/v1?limit=1", "127.0.0.1", undefined)).toEqual({ vers: "donnees", chemin: "/?limit=1" });
+    expect(aiguiller("/auth/v1/token?grant_type=refresh_token", "127.0.0.1", undefined)).toEqual({ vers: "comptes", chemin: "/token?grant_type=refresh_token" });
     expect(aiguiller("/rest/v12/x", "127.0.0.1", undefined)).toEqual({ vers: "refus", code: 501 });
-    expect(aiguiller("/storage/v1/object", "127.0.0.1", undefined)).toEqual({ vers: "refus", code: 501 });
+    expect(aiguiller("/realtime/v1/websocket", "127.0.0.1", undefined)).toEqual({ vers: "refus", code: 501 });
   });
 
   it("refuse une page web étrangère, par son nom ou par son origine", () => {

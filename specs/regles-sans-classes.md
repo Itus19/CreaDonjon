@@ -328,7 +328,7 @@ Un sort à 1 point est **gratuit** quand ses deux compétences atteignent 5.
 
 Équilibre voulu par l'auteur : qui canalise a payé des années d'étude et retrouve ses points en dormant ; qui croit n'étudie rien, mais doit agir pour chaque point et peut les perdre par une faute.
 
-**Le monde répond à la foi, pas la règle de magie.** Une foi qui valorise la violence rapporte beaucoup à un personnage violent ; ce qui la borne est ailleurs : la loi de la ville punit l'acte, la réputation suit, et l'histoire sait déjà mépriser ou persécuter une foi (`specs/histoire-du-monde.md` §25 : lieu de culte caché, conversions forcées, guerre de foi), jusqu'à la faire disparaître.
+**Le monde répond à la foi, pas la règle de magie.** Une foi qui valorise la violence rapporte beaucoup à un personnage violent ; ce qui la borne est ailleurs : la loi de la ville punit l'acte, la réputation suit, et l'histoire sait déjà mépriser ou persécuter une foi (`specs/histoire-du-monde.md` §25 : lieu de culte caché, conversions forcées, guerre de foi), jusqu'à la faire disparaître. Cela joue dans les deux sens et dépend du lieu : un pays belliqueux accueille une foi qui partage ses valeurs et se méfie d'une foi de paix (V5-80).
 
 **Le pacte** suit les mêmes règles avec une puissance du monde (§26 de l'histoire) : le Lien relève le plafond dans la nature de la puissance ; le prix est une **dette**, que le générateur d'intrigues réclame comme un service. Refuser rompt le pacte.
 
