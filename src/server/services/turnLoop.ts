@@ -59,6 +59,7 @@ import { milieuApresLeTemps, milieuAvantLeTour, ventFortAuVol } from "@/src/serv
 import { comptesDeLaVie } from "@/src/server/services/trainDeVie";
 import { vieillirAuFilDesJours } from "@/src/server/services/vieillir";
 import { tourDeFabrication, type TourDeFabrication } from "@/src/server/services/fabrication";
+import { tourDeRecherche } from "@/src/server/services/rechercheDUnSort";
 import { tourDEntrainement } from "@/src/server/services/entrainement";
 import { lireFabrication } from "@/src/core/rules/fabrication";
 import { FABRICATION_SRD } from "@/src/core/rules/fabricationSrd";
@@ -1558,7 +1559,7 @@ async function appliquerLeTour(
         // V5-29 — « je m'entraîne à l'arc pendant dix jours » : sans classes, le même temps long que l'ouvrage.
         try {
           // V4-412 : étudier un enchantement a son propre geste, plus bas.
-          fabrication = parleDEnchanter(params.text) ? null : await tourDEntrainement(supabase, { ctx, scene, texte: params.text, campaignId: params.campaignId, callerId: params.callerId, minutesEcrites, faim: reglagesDuTour.survie });
+          fabrication = parleDEnchanter(params.text) ? null : ((await tourDeRecherche(supabase, { ctx, texte: params.text, campaignId: params.campaignId, callerId: params.callerId })) ?? (await tourDEntrainement(supabase, { ctx, scene, texte: params.text, campaignId: params.campaignId, callerId: params.callerId, minutesEcrites, faim: reglagesDuTour.survie })));
           sEntraine = fabrication !== null;
           if (fabrication) faitsDuPlan.push(...fabrication.faits);
         } catch (e) {

@@ -1,3 +1,4 @@
+import { POIDS_D_UN_LIVRE, type Manuel } from "./manuel";
 import { lireCommandeDAtelier } from "../butin/commande";
 import { normaliser } from "../nature/lexique";
 import { EMPLOI_QUI_DURE } from "./emploiQuiDure";
@@ -71,6 +72,8 @@ export interface TradeOfferEntry {
   piece?: { made: ObjetFait; rang: number };
   /** V4-430 : une gemme de l'étal ; elle le quitte de même. */
   gemme?: { gem: Gemme; rang: number };
+  /** V5-29 : un livre de l'étal, qui enseigne une compétence. */
+  livre?: { manual: Manuel; rang: number };
 }
 
 /** Un objet du sac de la personne qui joue. */
@@ -322,6 +325,8 @@ export function tradeForOffer(offer: TradeOfferEntry, qty = 1, /** V4-78 : le de
     ? { kind: "item", item: { ref: { kind: "rule", key: offer.ruleKey }, ...(offer.piece ? { made: offer.piece.made } : {}) }, qty }
     : offer.gemme
       ? { kind: "item", item: { label: offer.label, gem: offer.gemme.gem }, qty }
+    : offer.livre
+      ? { kind: "item", item: { label: offer.label, weight: POIDS_D_UN_LIVRE, manual: offer.livre.manual }, qty }
     : offer.lot
       ? { kind: "item", item: { label: offer.label, weight: { value: offer.lot.poidsLb, unit: "lb" }, trade_good: offer.lot.cle }, qty }
       : offer.wild

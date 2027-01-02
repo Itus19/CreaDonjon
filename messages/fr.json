@@ -2694,6 +2694,7 @@
       "pastille": "L'étal",
       "pastilleAtelier": "L'atelier",
       "gemmes": "Gemmes à vendre",
+      "livres": "Livres à vendre",
       "aide": "L'ouvrage des artisans d'ici. Ce qui est vendu ne revient pas ; l'étal se regarnit chaque mois.",
       "acheter": "Acheter",
       "ecrire": "Écrire l'achat : {objet}, {prix}"
@@ -7952,7 +7953,7 @@
     "melangeInconnu": "On ne sait pas ce que donnent ces deux éléments ensemble. L'essayer le dira.",
     "melange": "Mélange : {nom}",
     "sousLePlafond": "Sous le plafond : aucun jet pour le lancer.",
-    "arcanes": "Le chercher coûte {cout, plural, one {# point} other {# points}} et demande un jet d'Arcanes contre {dd}. Raté, la magie se retourne.",
+    "arcanes": "Le chercher coûte {cout, plural, one {# point} other {# points}} et demande un jet d'Arcanes contre {dd}. L'essai prend {heures, plural, one {une heure} other {# heures}}. Raté, la magie se retourne.",
     "nom": "Son nom",
     "chercher": "Chercher ce sort",
     "forcerEtChercher": "Forcer et chercher",
@@ -8059,6 +8060,8 @@
     "somme": "Somme des niveaux, pour l'affichage seulement"
   },
   "naissance": {
+    "reglesEnLecture": "Lecture des règles de ce monde…",
+    "reglesNonLues": "Les règles de ce monde ne se lisent pas : ferme et réessaie.",
     "sections": {
       "naissance": "Naissance",
       "foyer": "Foyer et origine",

@@ -2694,6 +2694,7 @@
       "pastille": "The stall",
       "pastilleAtelier": "The workshop",
       "gemmes": "Gems for sale",
+      "livres": "Books for sale",
       "aide": "The work of local craftspeople. What is sold does not come back; the stall is restocked every month.",
       "acheter": "Buy",
       "ecrire": "Write the purchase: {objet}, {prix}"
@@ -7955,7 +7956,7 @@
     "melangeInconnu": "Nobody knows what these two elements do together. Trying will tell.",
     "melange": "Mixture: {nom}",
     "sousLePlafond": "Under the cap: no roll to cast it.",
-    "arcanes": "Searching for it costs {cout, plural, one {# point} other {# points}} and needs an Arcana roll against {dd}. On a failure, the magic turns back.",
+    "arcanes": "Searching for it costs {cout, plural, one {# point} other {# points}} and needs an Arcana roll against {dd}. The attempt takes {heures, plural, one {one hour} other {# hours}}. On a failure, the magic turns back.",
     "nom": "Its name",
     "chercher": "Search for this spell",
     "forcerEtChercher": "Force and search",
@@ -8062,6 +8063,8 @@
     "somme": "Sum of levels, for display only"
   },
   "naissance": {
+    "reglesEnLecture": "Reading this world's rules…",
+    "reglesNonLues": "This world's rules could not be read: close and try again.",
     "sections": {
       "naissance": "Birth",
       "foyer": "Home and origin",

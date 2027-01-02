@@ -22,10 +22,11 @@ import type { EntityPortraitLayout } from "@/src/server/repos/entityPortraits";
 import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import type { SpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasting";
+import { lireLesReglesDeNaissance, type ReglesDeNaissance } from "@/lib/ui/naissanceApi";
 import { useAmorcerFicheAvecPage, type FicheAvecPage } from "@/components/blocks/useAmorcerFicheAvecPage";
 
 // V6-18 — l'assistant et l'éditeur ne s'ouvrent que sur un geste : ils se chargent à ce moment-là.
-const CharacterCreatorWizard = dynamic(() => import("@/components/blocks/CharacterCreatorWizard"));
+const RemplacerLePersonnage = dynamic(() => import("@/components/blocks/RemplacerLePersonnage"));
 const EditeurPleinEcran = dynamic(() => import("@/components/blocks/EditeurPleinEcran"));
 
 /** L'en-tete tel qu'enregistre, en une chaine comparable (les alias gardent leur ordre). */
@@ -103,6 +104,7 @@ export default function EditEntityForm({
   // blocs, relations) — jamais un bloc de plus a cote des autres, l'ecran du
   // wizard "prend la place de la fiche" le temps de la composition.
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [reglesDeNaissance, setReglesDeNaissance] = useState<ReglesDeNaissance | "erreur" | null>(null);
   // Version capturee au lancement (pas versionRef.current directement : un
   // ref ne se lit jamais pendant le rendu, react-hooks/refs). Suffisant ici
   // car rien d'autre ne modifie la version pendant que le wizard est ouvert.
@@ -162,8 +164,9 @@ export default function EditEntityForm({
     const inventoryBlock = blocsDeDepart.find((b) => b.blockType === "inventory");
     const spellcastingBlock = blocsDeDepart.find((b) => b.blockType === "spellcasting");
     return (
-      <CharacterCreatorWizard
+      <RemplacerLePersonnage
         worldSlug={worldSlug}
+        propose={reglesDeNaissance}
         entityMode={{
           entityId: entity.id,
           expectedVersion: wizardVersion,
@@ -691,6 +694,8 @@ export default function EditEntityForm({
               : () => {
                   setWizardVersion(versionRef.current);
                   setWizardOpen(true);
+                  setReglesDeNaissance(null);
+                  void lireLesReglesDeNaissance(worldSlug).then(setReglesDeNaissance);
                 }
           }
           restrictAddableTypes={

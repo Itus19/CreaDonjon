@@ -86,6 +86,8 @@ export function prixDuSort(catalogue: CatalogueDeCompetences, l: Pick<LecteurDeC
 
 /** Le DD de la découverte, du sort qu'on force et du parchemin trop fort : 10 + le coût. */
 export const ddDuCout = (cout: number): number => 10 + cout;
+/** V5-33 : le temps d'un essai, une heure par point, huit au plus *(chiffre maison)*. */
+export const minutesDeRecherche = (cout: number): number => Math.min(8, Math.max(1, cout)) * 60;
 
 // --- l'étude ------------------------------------------------------------------
 

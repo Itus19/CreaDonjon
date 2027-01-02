@@ -39,6 +39,8 @@ vi.mock("@/src/server/services/entities", () => ({
     return p.items.map((i) => ({ id: `id-${i.name}`, slug: i.name, name: i.name }));
   },
 }));
+vi.mock("@/src/server/repos/entities", () => ({ searchEntitiesInWorld: async () => [] }));
+vi.mock("@/src/server/repos/blocks", () => ({ listBlocksForEntity: async () => [], updateBlockWithVersionCheck: async () => null }));
 vi.mock("@/src/server/repos/worldExport", () => ({
   insertImportedBlocks: async (_s: unknown, rows: unknown[]) => {
     base.blocs += rows.length;

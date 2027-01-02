@@ -28,7 +28,7 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 
 **Limites**
 - La psyché n'entre pas dans le choix des dons : elle est tirée après la fiche, et aucun don ne cite de trait.
-- Les dons de lignée se transmettent dans le noyau, mais une page de PNJ naît sans parents connus : rien à transmettre pour l'instant.
+- ~~Une page de PNJ naît sans parents connus : rien à transmettre.~~ Comblé le 2 janvier 2027 : une fiche de PNJ lit les dons de ses parents de naissance. Le lien doit exister avant la fiche ; posé après, il ne change rien.
 - Les recettes attendent V5-38 ; lancer des sorts composés attend V5-32.
 - C'est l'année d'un PNJ qui compte, pas chacun de ses jets.
 - « Annuler ce tour » ne reprend pas une année déjà vécue par un PNJ.

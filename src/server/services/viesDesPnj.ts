@@ -3,6 +3,10 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { yearLength } from "@/src/core/calendar/sortKey";
+import { estSansPage, parentsDeSang } from "@/src/core/family/filiation";
+import type { DonPorte } from "@/src/core/rules/dons";
+import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
+import { listFamilyRelationsForWorld } from "@/src/server/repos/relations";
 import { ficheDUnPnj, naitrePnj, passerLesAnnees, traitsDesDons } from "@/src/core/rules/pnjSansClasse";
 import { accorder, niveauDe, type Octroi } from "@/src/core/rules/pratique";
 import { recettesDuPraticien } from "@/src/core/rules/recettesDuPraticien";
@@ -14,7 +18,7 @@ import { sortsEnseignes, type SortDuMonde } from "@/src/core/worldgen/sortsDeLaV
 import { especesDuMonde, zEspeceDePeuple } from "@/src/core/worldgen/longevite";
 import { donEnTraitFr, LIBELLES_DE_FICHE_FR } from "@/src/i18n/pnjSansClasseFr";
 import { direLesAnnees } from "@/src/i18n/vieillirFr";
-import { getCulturesForWorld, listBlocksByTypeForEntities, type BlockRow } from "@/src/server/repos/blocks";
+import { getCulturesForWorld, listBlocksByTypeForEntities, listBlocksByTypesForEntities, type BlockRow } from "@/src/server/repos/blocks";
 import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 import { updateBlockContent } from "@/src/server/services/blocks";
 import { jeuDeNaissance, type JeuDuRuleset } from "@/src/server/services/competencesDuRuleset";
@@ -80,13 +84,34 @@ async function especeDuPeuple(supabase: TypedClient, worldId: string, peuple: st
   return lu.success ? especesDuMonde({ cultures: lu.data }).get(peuple) : undefined;
 }
 
+/**
+ * Les dons de ses parents de naissance, d'après leur page : ce que le sang
+ * transmet (V5-25). Une page qui naît avant le lien qui la dit parente n'en
+ * reçoit rien. Coût : rien si aucun don de ces règles ne se transmet ; sinon
+ * les liens de famille du monde, et les fiches de deux parents au plus.
+ */
+async function parentsAvecLeursDons(supabase: TypedClient, p: { worldId: string; entityId?: string | undefined }, jeu: JeuDuMonde): Promise<{ species: null; gifts?: readonly DonPorte[] }[]> {
+  if (!p.entityId || !jeu.dons.some((d) => d.lineage)) return [];
+  const ids = parentsDeSang(await listFamilyRelationsForWorld(supabase, p.worldId)).get(p.entityId) ?? [];
+  const pages = ids.filter((id) => !estSansPage(id));
+  if (pages.length === 0) return [];
+  const blocs = await listBlocksByTypesForEntities(supabase, pages, ["statblock", "character"]);
+  // L'ordre des parents compte : il entre dans la graine du tirage.
+  return ids.map((id) => {
+    const siens = blocs.filter((b) => b.entity_id === id);
+    const gifts = zStatblockBlockData.safeParse(siens.find((b) => b.block_type === "statblock")?.data).data?.life?.gifts ?? zCharacterBlockData.safeParse(siens.find((b) => b.block_type === "character")?.data).data?.gifts;
+    return { species: null, ...(gifts ? { gifts } : {}) };
+  });
+}
+
 /** La même fiche, avec une vie : ses heures, ses dons, et les nombres qui en viennent. Inchangée dans un monde à classes. */
-export async function avecSaVie(supabase: TypedClient, p: { worldId: string; seed: number; archetype?: string | undefined; vecu?: VecuDUnPnj | undefined }, fiche: StatblockBlockData): Promise<StatblockBlockData> {
+export async function avecSaVie(supabase: TypedClient, p: { worldId: string; entityId?: string | undefined; seed: number; archetype?: string | undefined; vecu?: VecuDUnPnj | undefined }, fiche: StatblockBlockData): Promise<StatblockBlockData> {
   const jeu = await jeuDuMonde(supabase, p.worldId);
   if (!jeu) return fiche;
   const { metier, age, adulte, vie, peuple } = p.vecu ?? {};
   const espece = await especeDuPeuple(supabase, p.worldId, peuple);
-  const life = naitrePnj({ graine: p.seed, archetype: p.archetype, metier, fiche, age, adulte: adulte ?? espece?.adult, vie: vie ?? espece?.lifespan, espece: espece?.key, donsDeLEspece: jeu.donsDesEspeces[espece?.key ?? ""], canalisation: jeu.canalisation, vieillesse: jeu.vieillesse }, jeu);
+  const parents = await parentsAvecLeursDons(supabase, p, jeu);
+  const life = naitrePnj({ graine: p.seed, parents, archetype: p.archetype, metier, fiche, age, adulte: adulte ?? espece?.adult, vie: vie ?? espece?.lifespan, espece: espece?.key, donsDeLEspece: jeu.donsDesEspeces[espece?.key ?? ""], canalisation: jeu.canalisation, vieillesse: jeu.vieillesse }, jeu);
   if (!life) return fiche;
   life.practice = { ...life.practice, hours: { ...life.practice.hours, ...recettesDuPraticien(p.seed, life.practice.hours, jeu.competences, p.vecu?.sorts ?? []) } };
   return ficheDUnPnj({ ...fiche, traits: [...fiche.traits, ...traitsDesDons(jeu, life.gifts, donEnTraitFr)] }, life, jeu, LIBELLES_DE_FICHE_FR);
@@ -140,7 +165,7 @@ export async function donnerSaVie(supabase: TypedClient, p: { worldId: string; c
   const fiche = zStatblockBlockData.safeParse(b.data).data;
   // Une fiche écrite à la main n'a pas de fiche de départ : elle reste ce que le MJ en a fait.
   if (!fiche?.based_on || fiche.life) return false;
-  const apres = await avecSaVie(supabase, p, fiche);
+  const apres = await avecSaVie(supabase, { ...p, entityId: b.entity_id }, fiche);
   return apres.life ? (await ecrire(supabase, b, apres, p.callerId)).ok : false;
 }
 

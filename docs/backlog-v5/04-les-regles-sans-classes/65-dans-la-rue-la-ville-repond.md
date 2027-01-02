@@ -31,4 +31,4 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 
 **Limites**
 - Personne n'est tiré dans la rue : on n'y croise que qui la scène y met.
-- Un quartier qui a sa propre page, sans type, reste muet : sa page ne porte pas la ville.
+- ~~Un quartier qui a sa propre page, sans type, reste muet.~~ Comblé le 2 janvier 2027 : une page dont le type ou le nom commence par quartier, faubourg, rue, quai ou place répond comme la rue de sa ville.

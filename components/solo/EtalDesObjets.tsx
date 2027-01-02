@@ -80,6 +80,24 @@ export default function EtalDesObjets({ worldSlug, etal, occupe, onProposer }: {
               })}
             </ul>
           )}
+          {etal.livres.length > 0 && (
+            <ul aria-label={t("livres")} className="flex flex-col gap-1.5">
+              {etal.livres.map((l) => (
+                <li key={l.id} className="flex flex-wrap items-center gap-2 border-t border-edge pt-1.5">
+                  <span className="min-w-0 flex-1 basis-40 text-ink">{l.label}</span>
+                  <button
+                    type="button"
+                    disabled={occupe}
+                    onClick={() => { onProposer(l.phrase); setOuvert(false); }}
+                    aria-label={t("ecrire", { objet: l.label, prix: formatCpFr(l.priceCp) })}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-full border border-edge px-3 text-xs text-ink transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40 md:min-h-8"
+                  >
+                    {t("acheter")} <span className="font-mech">{formatCpFr(l.priceCp)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
     </section>

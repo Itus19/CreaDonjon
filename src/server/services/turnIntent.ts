@@ -656,7 +656,7 @@ export async function buildIntentBarData(
   // V4-102 : un objet magique suit son propre marché.
   const rares = await objetsRaresDIci(supabase, { scene, pcEntityId: params.entityId, rulesetId: ctx.rulesetId, items, raresParCle: ctx.raresParCle ?? {}, costByKey: ctx.costByKey, entrees: enGros.items });
   // V4-409 : l'étal d'un marché ou d'un atelier, quand les objets s'assemblent dans ce monde.
-  const etal = await etalDIci(supabase, { worldId: params.world.id, rulesetId: ctx.rulesetId, scene });
+  const etal = await etalDIci(supabase, { worldId: params.world.id, rulesetId: ctx.rulesetId, scene, ...(ctx.competences ? { competences: ctx.competences.catalogue } : {}) });
   // V4-430 : les gemmes du sac se vendent à un joaillier, ou au cours à un connaisseur.
   const entrees = await gemmesReprises(supabase, { worldId: params.world.id, scene, items, entrees: rares.items });
   const commerce: CommerceDIci = { ...enGros, items: entrees, offers: [...enGros.offers, ...rares.offers, ...etal.offers] };
@@ -937,7 +937,7 @@ async function executeTrade(
   let label: string;
   let priceCp: number | null = null;
   // V4-102, V4-409 : la pièce d'un connaisseur ou d'un étal est unique, quoi que dise la phrase.
-  const unique = choice.direction === "buy" && data.trade.offers.some((o) => o.id === choice.entryId && (o.connaisseur || o.piece || o.gemme));
+  const unique = choice.direction === "buy" && data.trade.offers.some((o) => o.id === choice.entryId && (o.connaisseur || o.piece || o.gemme || o.livre));
   const qty = choice.direction === "settle" || unique ? 1 : (choice.qty ?? 1);
   /** V3.2-106 : la rubrique de l'offre achetée, que la faim et la soif lisent dans le journal du tour. */
   let group: string | null = null;
@@ -964,14 +964,14 @@ async function executeTrade(
     noir = offer.noir === true;
     if (choice.onTab) {
       // Consommé sur place seulement : un objet emporté à crédit devrait aussi entrer dans le sac.
-      if (offer.ruleKey || offer.gemme || offer.lot || offer.wild) return { error: "tab_services_only" };
+      if (offer.ruleKey || offer.gemme || offer.livre || offer.lot || offer.wild) return { error: "tab_services_only" };
       if (!sceneBefore) return { error: "no_tab_here" };
       sceneAfter = addToTab(sceneBefore, { label: lotsFr(offer.label, qty), priceCp, creditor });
       if (!sceneAfter) return { error: "tab_full" };
     } else {
       trade = tradeForOffer(offer, qty, offer.wild && sceneBefore ? fraisJusquA(offer.wild.family, sceneBefore.time.day) : undefined);
       if (offer.connaisseur && sceneBefore) sceneAfter = apresUnAchatRare(sceneBefore, offer.connaisseur, offer.id, priceCp);
-      const dEtal = offer.piece ?? offer.gemme;
+      const dEtal = offer.piece ?? offer.gemme ?? offer.livre;
       if (dEtal && sceneBefore) sceneAfter = apresUnAchatALEtal(sceneBefore, dEtal.rang);
     }
   } else {

@@ -13,6 +13,11 @@ const base = { scene: null as SceneState | null, pages: [] as string[], blocs: [
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => base.scene, putSceneState: async (_s: unknown, p: { state: SceneState }) => void (base.scene = p.state) }));
+vi.mock("@/src/server/repos/entities", () => ({ searchEntitiesInWorld: async (_s: unknown, _w: string, q: string) => base.pages.flatMap((name, i) => (name === q ? [{ id: `page-${i + 1}`, name }] : [])) }));
+vi.mock("@/src/server/repos/blocks", () => ({
+  listBlocksForEntity: async (_s: unknown, id: string) => base.blocs.flatMap((b, i) => (b.entityId === id ? [{ id: `b${i}`, block_type: b.blockType, display: b.display, version: 1, visibility_level: b.visibilityLevel, visibility_scope_id: null }] : [])),
+  updateBlockWithVersionCheck: async (_s: unknown, p: { id: string; data: unknown }) => void (base.blocs[Number(p.id.slice(1))]!.data = p.data),
+}));
 vi.mock("@/src/server/repos/worldExport", () => ({ insertImportedBlocks: async (_s: unknown, b: typeof base.blocs) => void base.blocs.push(...b) }));
 vi.mock("@/src/server/services/discoveries", () => ({ discoverEntity: async (_s: unknown, p: { entityId: string; level: string }) => void base.connues.push(`${p.entityId}:${p.level}`) }));
 vi.mock("@/src/server/services/entities", () => ({ createImportedEntities: async (_s: unknown, p: { items: { name: string }[] }) => p.items.map((i) => ({ id: `page-${base.pages.push(i.name)}` })) }));
@@ -46,6 +51,18 @@ describe("on en parle", () => {
     expect((await repondreSurLesCreatures(supabase, { ...p, entityId: "pj", text: "Quel monstre rôde ?" })).facts).toEqual(dit.facts);
     expect(base.blocs).toHaveLength(1);
     expect((await repondreSurLesCreatures(supabase, { ...p, entityId: "pj", text: "Une bière !" })).facts).toEqual([]);
+  });
+  it("un tour annulé laisse sa page : on la reprend, sans rien doubler, et sa fiche suit la nouvelle rencontre", async () => {
+    const demander = () => repondreSurLesCreatures(supabase, { ...p, entityId: "pj", text: "Une bête rôde-t-elle par ici ?" });
+    await demander();
+    base.scene = aLAuberge();
+    await demander();
+    expect([base.pages.length, base.blocs.length]).toEqual([1, 1]);
+    const naitre = (fiche: unknown) => donnerSaPage(supabase, { ...p, chemin, ...choisirLUnique(aLAuberge(), chemin, 1200)!, fiche: fiche as StatblockBlockData });
+    await naitre({ un: 1 });
+    await naitre({ deux: 2 });
+    expect([base.pages.length, base.blocs.length]).toEqual([1, 4]);
+    expect(base.blocs.find((b) => b.blockType === "statblock")!.data).toEqual({ deux: 2 });
   });
   it("à l'auberge, certains jours, une seule fois par ville", async () => {
     let scene = aLAuberge();

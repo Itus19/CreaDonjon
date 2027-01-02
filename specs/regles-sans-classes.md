@@ -115,7 +115,7 @@ Un geste : quoi, auprès de qui ou dans quel livre, combien de jours. Le moteur 
 - « Je m'entraîne à l'arc avec Odile pendant dix jours » : la phrase dit quoi, avec qui ou dans quel livre, et combien de temps. Un tour fait 90 jours au plus, 30 avec la faim et la soif.
 - **Une personne présente** enseigne jusqu'à son niveau, qui est celui de ses heures. Elle demande le prix d'une journée de vie modeste ; une amie ne demande rien ; une ennemie refuse, sauf si du renom dépensé a ouvert sa porte (V4-275).
 - **« Un maître »** sans nom se trouve en ville, jusqu'au niveau que permet sa taille : 2 à cent personnes, 4 à mille, 6 à dix mille, 9 au plus *(à régler)*.
-- **Un livre** est un objet du sac (`manual` : compétence, niveau, langue), ou les rayons d'une ville qui a une école, au même niveau que ses maîtres. À partir du niveau 7, c'est un traité *(à régler)*.
+- **Un livre** est un objet du sac (`manual` : compétence, niveau, langue), ou les rayons d'une ville qui a une école, au même niveau que ses maîtres. À partir du niveau 7, c'est un traité *(à régler)*. Il s'achète au marché d'une ville de 800 personnes ou plus (`livresQuiEnseignent.ts` : un à trois livres par mois, 25 po par niveau, au plus le niveau des maîtres de la ville, jamais de magie), et un trésor sur huit en garde un, dans la langue du lieu *(chiffres maison)*.
 - L'entraînement s'arrête quand la source n'a plus rien à apprendre, quand la bourse ne paie plus, ou la veille d'une échéance : un impôt, un appel aux armes, un prêt.
 
 ## 4. Le temps et la vieillesse
@@ -290,7 +290,7 @@ Un sort à 1 point est **gratuit** quand ses deux compétences atteignent 5.
 ### 7.5 Les recettes
 
 - Une **recette** est une composition réussie une fois. Elle se lance ensuite sans jet.
-- **Première fois** : jet de découverte, `d20 + Arcanes` contre `10 + coût`. Échec : points perdus et contrecoup.
+- **Première fois** : jet de découverte, `d20 + Arcanes` contre `10 + coût`. Échec : points perdus et contrecoup. L'essai prend une heure par point de coût, huit au plus *(chiffre maison)*. En solo, « je compose un sort pour… » dans le fil le tente aussi, par le lexique de l'atelier.
 - Une recette réussie devient **une page du wiki de la partie** (une fiche de sort du ruleset de la partie), au nom de qui l'a découverte. Elle s'enseigne, se vend, se lit dans un livre.
 - **Apprendre et affiner** : 4 heures d'étude par point de coût pour savoir la lancer, 12 pour la payer un point de moins, 36 pour deux *(chiffres maison)*. Une personne qui la sait enseigne deux fois plus vite, jusqu'où elle l'a elle-même étudiée ; un parchemin, une fois et demie, jusqu'à savoir la lancer ; seul·e, on affine ce qu'on sait déjà.
 - **Enchanter** un objet est une recette à durée permanente : voir `specs/butin-procedural.md` et V4-412.

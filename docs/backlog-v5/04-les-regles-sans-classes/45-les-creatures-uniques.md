@@ -31,5 +31,5 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 - Un personnage de bas niveau n'en croise pas : sous 200 PX de budget, elle ne laisse que ses traces.
 - Un grand donjon garde sa puissance : aucune créature unique au fond.
 - En solo seulement ; à la table, le MJ n'a pas encore de geste pour en poser une.
-- Annuler le tour où l'on en entend parler laisse sa page au wiki ; en entendre parler de nouveau en crée une autre, comme pour les chefs de bande.
+- Annuler le tour où l'on en entend parler laisse sa page au wiki. ~~En entendre parler de nouveau en crée une autre.~~ Comblé le 2 janvier 2027 : la page laissée est reprise, sans rien doubler.
 - Pas essayé contre la vraie base, ni dans une vraie partie.

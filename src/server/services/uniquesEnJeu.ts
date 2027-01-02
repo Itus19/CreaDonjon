@@ -17,6 +17,8 @@ import { ALENTOUR_KM, sitesWithinKm } from "@/src/core/worldgen/reveal";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { faiblesseDite, faiblesseVraie, nomDeLUnique, titreDeLUnique, vueDeLUnique } from "@/src/i18n/creatureUniqueFr";
 import type { Database, Json } from "@/src/types/database";
+import { listBlocksForEntity, updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
+import { searchEntitiesInWorld } from "@/src/server/repos/entities";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { insertImportedBlocks } from "@/src/server/repos/worldExport";
 import { discoverEntity } from "@/src/server/services/discoveries";
@@ -67,9 +69,23 @@ const texte = (p: { entityId: string; label: string; contenu: string; ordre: num
   createdBy: p.userId,
 });
 
+/** Sa page : celle qu'un tour annulé a laissée au wiki, sinon une neuve. */
 async function sonEntite(supabase: TypedClient, p: { worldId: string; callerId: string; titre: string }): Promise<string | null> {
+  const laissee = (await searchEntitiesInWorld(supabase, p.worldId, p.titre)).find((e) => e.name === p.titre);
+  if (laissee) return laissee.id;
   const [cree] = await createImportedEntities(supabase, { worldId: p.worldId, createdBy: p.callerId, items: [{ entityKind: "character", name: p.titre, aliases: [] }], freshWorld: false });
   return cree?.id ?? null;
+}
+
+/** Pose ses blocs, sans doubler ceux qu'un tour annulé a laissés ; sa fiche, elle, se récrit : son cran peut avoir changé. */
+async function poserSesBlocs(supabase: TypedClient, entityId: string, blocs: (ReturnType<typeof texte> & { blockType: string })[]): Promise<void> {
+  const cle = (b: { type: string; display: unknown }) => `${b.type}:${(b.display as { label?: string } | null)?.label ?? ""}`;
+  const la = new Map((await listBlocksForEntity(supabase, entityId)).map((b) => [cle({ type: b.block_type, display: b.display }), b]));
+  const neufs = blocs.filter((b) => !la.has(cle({ type: b.blockType, display: b.display })));
+  const fiche = blocs.find((b) => b.blockType === "statblock");
+  const ancienne = fiche && la.get(cle({ type: "statblock", display: fiche.display }));
+  if (fiche && ancienne) await updateBlockWithVersionCheck(supabase, { id: ancienne.id, expectedVersion: ancienne.version, display: ancienne.display, data: fiche.data, visibilityLevel: ancienne.visibility_level, visibilityScopeId: ancienne.visibility_scope_id });
+  if (neufs.length > 0) await insertImportedBlocks(supabase, neufs);
 }
 
 export interface UniquePrete {
@@ -100,7 +116,7 @@ export async function donnerSaPage(supabase: TypedClient, p: { worldId: string; 
   if (p.connue?.cle) return { creature: p.creature, connue: p.connue, vue };
   const entityId = p.connue?.entityId ?? (await sonEntite(supabase, { ...p, titre }));
   if (!entityId) return null;
-  await insertImportedBlocks(supabase, [
+  await poserSesBlocs(supabase, entityId, [
     { entityId, blockType: "statblock", display: defaultBlockDisplay("statblock", "Fiche") as unknown as Json, data: p.fiche as unknown as Json, displayOrder: 0, visibilityLevel: "gm", createdBy: p.callerId },
     texte({ entityId, label: "Ce qu'on en voit", contenu: vue, ordre: 1, visibilite: "public", userId: p.callerId }),
     texte({ entityId, label: "D'où elle vient", contenu: origine, ordre: 9, visibilite: "gm", userId: p.callerId }),
@@ -141,7 +157,7 @@ async function raconterUneUnique(supabase: TypedClient, p: { worldId: string; ca
   const connue = p.scene.uniques?.[u.id];
   const entityId = connue?.entityId ?? (await sonEntite(supabase, { ...p, titre: presenterLUnique(map, u).titre }));
   if (!entityId) return { phrase, id: u.id, scene: p.scene };
-  await insertImportedBlocks(supabase, [texte({ entityId, label: `Ce qu'on en dit à ${nomDuSite(map, p.siteId)}`, contenu: dit, ordre: 3 + dites(u).length, visibilite: "public", userId: p.callerId })]);
+  await poserSesBlocs(supabase, entityId, [texte({ entityId, label: `Ce qu'on en dit à ${nomDuSite(map, p.siteId)}`, contenu: dit, ordre: 3 + dites(u).length, visibilite: "public", userId: p.callerId })]);
   if (!connue) await discoverEntity(supabase, { campaignId: p.campaignId, userId: p.callerId, entityId, level: "mentioned" });
   return { phrase, id: u.id, scene: { ...p.scene, uniques: { ...p.scene.uniques, [u.id]: { ...connue, entityId, villes: [...dites(u), p.siteId] } } } };
 }

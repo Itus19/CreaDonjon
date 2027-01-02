@@ -13,7 +13,7 @@ import { terreDeNaissance, TOUTE_LA_MEMOIRE, type TerreDeNaissance } from "@/src
 import { listBlocksByTypeForEntities, listSettlementNames } from "@/src/server/repos/blocks";
 import { getEntityById } from "@/src/server/repos/entities";
 import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
-import { createCharacterFromWizard } from "@/src/server/services/characterCreator";
+import { createCharacterFromWizard, overwriteCharacterFromWizard } from "@/src/server/services/characterCreator";
 import { reclamerEtCreerFiche, type ReclamerAvecFicheResult } from "@/src/server/services/choixPersonnage";
 import { listCampaigns } from "@/src/server/services/campaigns";
 import { jeuDeNaissance } from "@/src/server/services/competencesDuRuleset";
@@ -102,7 +102,7 @@ function avecSesSorts(bloc: unknown, appris: SpellcastingBlockData | undefined):
 export async function creerNaissanceChoisie(
   supabase: TypedClient,
   ctx: { worldId: string; worldSlug: string; campaignId: string; locale: Locale; userId: string },
-  p: { naissance: NaissanceChoisie; foi?: string | undefined; description: readonly ParagrapheDescription[]; reclamer: boolean; ouvert?: { entityId: string; version: number } | undefined },
+  p: { naissance: NaissanceChoisie; foi?: string | undefined; description: readonly ParagrapheDescription[]; reclamer: boolean; ouvert?: { entityId: string; version: number } | undefined; /** Une page du wiki dont on remplace le personnage, sac et sorts compris. */ remplace?: { entityId: string; version: number } | undefined },
 ): Promise<CreationResult> {
   const lu = await berceauDe(supabase, ctx);
   if (!lu) return { ok: false, refus: ["Les règles de ce monde ont des classes : elles se créent par l'assistant ordinaire."] };
@@ -129,6 +129,14 @@ export async function creerNaissanceChoisie(
         ...(p.foi !== undefined ? { faith: p.foi } : {}),
       });
       return r.ok ? { ok: true, entityId: p.ouvert.entityId } : r;
+    }
+    if (p.remplace) {
+      const r = await overwriteCharacterFromWizard(supabase, {
+        entityId: p.remplace.entityId, expectedVersion: p.remplace.version, changedBy: ctx.userId,
+        name: f.name, character: f.character, inventory: f.inventory, spellcasting: f.spellcasting,
+        ...(p.foi !== undefined ? { faith: p.foi } : {}),
+      });
+      return r.ok ? { ok: true, entityId: p.remplace.entityId } : { ok: false, reason: r.reason === "system_kind" ? "forbidden" : r.reason };
     }
     const cree = await createCharacterFromWizard(supabase, {
       worldId: ctx.worldId,

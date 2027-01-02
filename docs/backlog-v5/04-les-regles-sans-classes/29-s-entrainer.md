@@ -27,6 +27,6 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 
 **Limites**
 - Un PNJ n'enseigne que s'il a des heures : depuis V5-47, sa fiche les lui donne.
-- Aucun livre qui enseigne n'est encore en vente ni dans un butin ; les écoles des villes en tiennent lieu.
+- ~~Aucun livre qui enseigne n'est encore en vente ni dans un butin.~~ Comblé le 2 janvier 2027 : l'étal d'un marché en vend, un trésor en garde parfois un (spécification §3.3).
 - Pas de tirage d'incident pendant ces journées : seules les échéances connues interrompent. Les intrigues, elles, se rattrapent à la fin.
 - Les magies s'apprennent en ville comme le reste jusqu'à V5-39, qui dira où la magie s'enseigne.

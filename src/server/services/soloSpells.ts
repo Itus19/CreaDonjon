@@ -555,20 +555,8 @@ async function issuesImposeesEnSolo(
  * concentration (`castSpell`). Les effets sur la cible (dégâts, soins, états)
  * partent dans la boucle du tour, comme ceux d'une arme.
  */
-/** V5-32 — le prix de ce sort pour cette personne, là où elle est (V5-36), et sa fiche aux nombres du sort ; `null` : il ne se paie pas en points. */
-async function lirePrix(supabase: TypedClient, p: { ctx: CharacterActionContext; campaignId: string; texte: string }, cle: string): Promise<{ ctx: CharacterActionContext; prix: PrixDUnSort; rituel: Rituel | null } | null> {
-  const ctx = await surPlace(supabase, p.ctx, { campaignId: p.campaignId });
-  // V5-36 : « en rituel » — des heures, et les points de qui prête la main.
-  const demande = rituelDemande(p.texte);
-  const rituel = demande ? { ...demande, aides: await aidesDuRituel(supabase, ctx, p) } : null;
-  const sort = lireLeSort(cle, (await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, cle))?.blocksByType);
-  const prix = sort ? prixPour(ctx, sort, rituel) : null;
-  return sort && prix ? { ctx: avecLesNombresDuSort(ctx, sort), prix, rituel } : null;
-}
-
-export async function castSoloSpell(
-  supabase: TypedClient,
-  params: {
+/** Ce que demande un sort lancé en solo. */
+interface LancerEnSolo {
     ctx: CharacterActionContext;
     spells: readonly SpellOption[];
     campaignId: string | null;
@@ -589,7 +577,26 @@ export async function castSoloSpell(
      */
     dejaPaye?: boolean;
   }
-): Promise<CastSoloSpellResult | { error: SpellErrorReason }> {
+
+/** V5-32 — le prix de ce sort pour cette personne, là où elle est (V5-36), et sa fiche aux nombres du sort ; `null` : il ne se paie pas en points. */
+async function lirePrix(supabase: TypedClient, p: { ctx: CharacterActionContext; campaignId: string; texte: string }, cle: string): Promise<{ ctx: CharacterActionContext; prix: PrixDUnSort; rituel: Rituel | null } | null> {
+  const ctx = await surPlace(supabase, p.ctx, { campaignId: p.campaignId });
+  // V5-36 : « en rituel » — des heures, et les points de qui prête la main.
+  const demande = rituelDemande(p.texte);
+  const rituel = demande ? { ...demande, aides: await aidesDuRituel(supabase, ctx, p) } : null;
+  const sort = lireLeSort(cle, (await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, cle))?.blocksByType);
+  const prix = sort ? prixPour(ctx, sort, rituel) : null;
+  return sort && prix ? { ctx: avecLesNombresDuSort(ctx, sort), prix, rituel } : null;
+}
+
+export async function castSoloSpell(supabase: TypedClient, params: LancerEnSolo): Promise<CastSoloSpellResult | { error: SpellErrorReason }> {
+  const suivi: { rate?: CastSoloSpellResult } = {};
+  const r = await jouerLeSort(supabase, params, suivi);
+  return "error" in r && r.error === "item_not_mastered" && suivi.rate ? suivi.rate : r;
+}
+
+/** Le lancer lui-même. `suivi.rate` : ce que vaut le tour si l'objet qui accorde le sort ne répond pas (V5-51), l'action comptée. */
+async function jouerLeSort(supabase: TypedClient, params: LancerEnSolo, suivi: { rate?: CastSoloSpellResult }): Promise<CastSoloSpellResult | { error: SpellErrorReason }> {
   const { choice } = params;
   const option = params.spells.find((s) => s.key === choice.actionId);
   // V5-32 : quand la magie vient du monde, un sort connu se paie en points et porte ses propres nombres.
@@ -870,6 +877,17 @@ export async function castSoloSpell(
         runtimeBefore,
       };
     }
+  }
+
+  // V5-51 : si l'objet qui accorde le sort ne répond pas, l'action du tour est perdue, comme l'usage.
+  const objetMuet = ctx.sheet.grantedSpells.find((g) => g.key === spell.key && g.epreuve);
+  if (objetMuet) {
+    suivi.rate = {
+      facts: [...facts, `${objetMuet.label} ne répond pas à ${who} : jet d'activation raté, l'action est perdue.`],
+      detail: { spell: { key: spell.key, label: spell.label, level: spell.level, slot_level: slotLevel, genre: spell.genre, cost: spell.cost }, item: objetMuet.label, fizzled: true, ...(ouverture ? { combat_opened_id: ouverture.combatId } : {}) },
+      effects: [],
+      runtimeBefore,
+    };
   }
 
   // V3.2-219 : un rituel ne dépense aucun emplacement (`free`), et part au niveau du sort.

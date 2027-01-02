@@ -9,6 +9,7 @@ vi.mock("server-only", () => ({}));
 
 const cree = vi.fn<(s: unknown, p: Record<string, unknown>) => Promise<{ id: string }>>(async () => ({ id: "pj" }));
 const reclame = vi.fn<(s: unknown, p: Record<string, unknown>) => Promise<{ ok: true } | { ok: false; reason: "already_taken" }>>(async () => ({ ok: true }));
+const remplace = vi.fn<(s: unknown, p: Record<string, unknown>) => Promise<{ ok: true } | { ok: false; reason: "conflict" }>>(async () => ({ ok: true }));
 const etat = vi.fn<(s: unknown, p: { entityId: string; patch: Record<string, unknown> }) => Promise<void>>(async () => undefined);
 let jeu: unknown = null;
 let blocs: Record<string, { data: unknown }[]> = {};
@@ -18,7 +19,7 @@ vi.mock("@/src/server/services/foiDuPersonnage", () => ({ listerLesFois: async (
 vi.mock("@/src/server/services/campaigns", () => ({ listCampaigns: async () => [{ id: "c" }] }));
 vi.mock("@/src/server/services/worlds", () => ({ getCalendar: async () => ({ currentDate: { year: 300 } }) }));
 vi.mock("@/src/server/services/choixPersonnage", () => ({ reclamerEtCreerFiche: reclame }));
-vi.mock("@/src/server/services/characterCreator", () => ({ createCharacterFromWizard: cree }));
+vi.mock("@/src/server/services/characterCreator", () => ({ createCharacterFromWizard: cree, overwriteCharacterFromWizard: remplace }));
 vi.mock("@/src/server/services/runtimeState", () => ({ applyRuntimeStateChange: etat }));
 vi.mock("@/src/server/services/characterActions", () => ({ resolveCharacterActionContext: async () => ({ sheet: { hitPoints: { max: 23 } }, hitDiceTotals: {} }) }));
 vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignTableSettingsRaw: async () => undefined }));
@@ -81,6 +82,18 @@ describe("créer la naissance choisie", () => {
     reclame.mockResolvedValueOnce({ ok: false, reason: "already_taken" });
     etat.mockClear();
     expect(await creerNaissanceChoisie(supabase, ctx, { naissance, description: [], reclamer: true, ouvert })).toEqual({ ok: false, reason: "already_taken" });
+    expect(etat).not.toHaveBeenCalled();
+  });
+
+  it("remplacer le personnage d'une page récrit sac et sorts, sans la réclamer", async () => {
+    const page = { entityId: "page", version: 7 };
+    expect(await creerNaissanceChoisie(supabase, ctx, { naissance, description: [], reclamer: false, remplace: page })).toEqual({ ok: true, entityId: "page" });
+    expect(remplace.mock.lastCall![1]).toMatchObject({ entityId: "page", expectedVersion: 7, changedBy: "u", name: "Ana Vell" });
+    expect(remplace.mock.lastCall![1]).not.toHaveProperty("faith");
+    expect([cree, reclame].every((f) => f.mock.calls.length === 0)).toBe(true);
+    remplace.mockResolvedValueOnce({ ok: false, reason: "conflict" });
+    etat.mockClear();
+    expect(await creerNaissanceChoisie(supabase, ctx, { naissance, description: [], reclamer: false, remplace: page })).toEqual({ ok: false, reason: "conflict" });
     expect(etat).not.toHaveBeenCalled();
   });
 });

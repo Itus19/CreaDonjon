@@ -20,7 +20,10 @@ vi.mock("@/src/server/services/competencesDuRuleset", () => ({
 vi.mock("@/src/server/repos/blocks", () => ({
   getCulturesForWorld: async () => [{ id: "c1", name: "Sylves", species: { key: "elf", name: "Elfe", lifespan: 750, adult: 100 } }],
   listBlocksByTypeForEntities: async () => blocs,
+  listBlocksByTypesForEntities: async (_s: unknown, ids: string[]) => blocs.filter((b) => ids.includes(b.entity_id)),
 }));
+let liens: { source_entity_id: string; target_entity_id: string; relation_type: string }[] = [];
+vi.mock("@/src/server/repos/relations", () => ({ listFamilyRelationsForWorld: async () => liens }));
 vi.mock("@/src/server/services/blocks", () => ({ updateBlockContent: async (_s: unknown, p: { id: string; data: StatblockBlockData }) => (ecrits.push(p), { ok: true }) }));
 
 const { accorderAUnPnj, avecSaVie, donnerSaVie, heuresDuPnj, oublierLesJeuxDuMonde, vivreLeursAnnees } = await import("./viesDesPnj");
@@ -36,6 +39,7 @@ const naitre = () => avecSaVie(supabase, QUI, FICHE);
 beforeEach(() => {
   classes = false;
   blocs = [];
+  liens = [];
   ecrits.length = 0;
   oublierLesJeuxDuMonde();
 });
@@ -63,6 +67,17 @@ describe("la vie des PNJ d'un monde sans classes", () => {
     expect(await donnerSaVie(supabase, QUI, bloc(FICHE))).toBe(true);
     expect(ecrits[0]!.data.life).toBeDefined();
     expect(await donnerSaVie(supabase, QUI, bloc({ ...FICHE, based_on: undefined }))).toBe(false);
+  });
+  it("V5-25 : un don de lignée de ses parents lui vient une fois sur deux, à graine fixe", async () => {
+    const mere = (await naitre()).life!;
+    blocs = [{ ...bloc({ ...FICHE, life: { ...mere, gifts: [{ key: "d-sang", of: "t-feu" }] } }), entity_id: "mere" }];
+    liens = [{ source_entity_id: "mere", target_entity_id: "fille", relation_type: "parent_of" }];
+    const herite = async (seed: number, entityId = "fille") => (await avecSaVie(supabase, { ...QUI, seed, entityId }, FICHE)).life!.gifts.some((d) => d.key === "d-sang");
+    const tirages = await Promise.all(Array.from({ length: 60 }, (_, i) => herite(i)));
+    expect(tirages.filter(Boolean).length).toBeGreaterThan(18);
+    expect(tirages.filter(Boolean).length).toBeLessThan(42);
+    expect(await Promise.all(Array.from({ length: 60 }, (_, i) => herite(i)))).toEqual(tirages);
+    expect(await herite(tirages.indexOf(true), "personne-d-autre")).toBe(false);
   });
   it("les années passent une fois, et les nombres écrits par le MJ restent les siens", async () => {
     const fiche = await naitre();

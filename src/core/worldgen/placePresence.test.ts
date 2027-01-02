@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { etalDuLieu, occupantId, occupantLabel, occupantRoom, placeTypeOf, presenceDiff, settlementOf } from "./placePresence";
+import { estUneRue, etalDuLieu, occupantId, occupantLabel, occupantRoom, placeTypeOf, presenceDiff, settlementOf } from "./placePresence";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 
 const entry = (label: string, value: string) => ({ label, value });
 
 describe("placeTypeOf (V3.2-31)", () => {
+  it("V5-65 : un quartier à sa propre page est une rue de la ville, une maison de la rue non", () => {
+    expect(["Quartier des Tanneurs", "Le vieux quartier", "Les quais", "La rue aux Ours"].map((n) => estUneRue(n, []))).toEqual([true, true, true, true]);
+    expect(estUneRue("Les Ormes", [entry("Type", "Faubourg")])).toBe(true);
+    expect(["La maison de la rue aux Ours", "Salle du trône", "Ruine noire"].map((n) => estUneRue(n, []))).toEqual([false, false, false]);
+  });
   it("lit l'entrée Type de l'infobox d'abord", () => {
     expect(placeTypeOf("Le Chaudron", [entry("Type", "Taverne")])).toBe("tavern");
     expect(placeTypeOf("L'auberge du Chaudron", [entry("type", "Temple")])).toBe("temple");

@@ -11,7 +11,7 @@ import { ORDRES_MAGIQUES, pouvoirDe, type CleDePouvoir } from "@/src/core/rules/
 import { MATIERES } from "@/src/core/economie/transmuter";
 import { TAILLE_DE_ZONE_MAX } from "@/src/core/schemas/rule-blocks/effectVocabulary";
 import { nomDeLaDenreeFr } from "@/src/i18n/denreesFr";
-import { ddDuCout } from "@/src/core/rules/recettes";
+import { ddDuCout, minutesDeRecherche } from "@/src/core/rules/recettes";
 import { CIELS } from "@/src/core/weather/cielAppele";
 import { CIEL_FR, DUREE_FR, etatFr, JET_FR, ORDRE_DONNE_FR, PORTEE_FR, POSTE_FR, POUVOIR_FR, typeDeDegatsFr, VITESSE_FR, ZONE_FR } from "@/src/i18n/atelierMagieFr";
 import { EFFORT_FR, refusDeComposerFr } from "@/src/i18n/magieFr";
@@ -255,7 +255,7 @@ export default function ComposerUnSort({ entityId, campaignId, vu, apres }: { en
                 {inconnu && <p className="text-xs text-ink">{t("melangeInconnu")}</p>}
                 {lu.sort.melange && !inconnu && <p className="text-xs text-ink-muted">{t("melange", { nom: lu.sort.melange.name })}</p>}
                 {effort && <p className={`text-xs ${effort.geste === "refus" ? "text-danger" : effort.geste === "forcer" ? "text-accent" : "text-ink-muted"}`}>{effort.geste === "libre" ? t("sousLePlafond") : effort.geste === "forcer" ? EFFORT_FR.forcer(effort.de, effort.dd) : EFFORT_FR.refus(effort.de)}</p>}
-                <p className="text-xs text-ink-muted">{t("arcanes", { dd: ddDuCout(lu.sort.cout), cout: lu.sort.cout })}</p>
+                <p className="text-xs text-ink-muted">{t("arcanes", { dd: ddDuCout(lu.sort.cout), cout: lu.sort.cout, heures: minutesDeRecherche(lu.sort.cout) / 60 })}</p>
               </>
             ) : (
               lu && <p className="text-xs text-ink-muted">{refusDeComposerFr(lu.refus)}</p>

@@ -12,6 +12,8 @@ import type { IntentTargetDetail, SpellOption } from "@/lib/solo/types";
 
 const appels: string[] = [];
 let attaque = { total: 17, isCritical: false, isCriticalFail: false };
+/** V5-51 : l'objet qui accorde le sort ne répond pas. */
+let objetMuet = false;
 let degats: { total: number } | undefined = { total: 7 };
 let concentration: { current: { spell_key: string; label: string }; broken: { spell_key: string; label: string } | null } | undefined;
 let naturelPnj = 5;
@@ -178,6 +180,7 @@ vi.mock("@/src/server/services/characterActions", () => ({
       jeu?: { casterId: string; saveDc?: number; cibles: CiblesDuJeu | ((ids: readonly string[]) => CiblesDuJeu) };
     }
   ) => {
+    if (objetMuet) return { error: "item_not_mastered" };
     if (p.metamagie) metamagiesDemandees.push(p.metamagie.ids);
     // V4-120 : les cibles passent par le VRAI exécuteur, sur la charge que `readSpellMechanics` décrit
     // (Dextérité pour moitié, À terre, sauvegarde répétée) ; le dé de dégâts du mock sert pour toutes.
@@ -277,6 +280,7 @@ function lancer(actionId: string, target: IntentTargetDetail | null, slotLevel =
 }
 
 beforeEach(() => {
+  objetMuet = false;
   lignesDuCombat = LIGNES_DE_BASE.map((l) => ({ ...l }));
   zoneSurLePlan = null;
   sanctuaireLu = null;
@@ -384,6 +388,14 @@ describe("un sort refusé ne coûte rien", () => {
 });
 
 describe("ce que le sort fait", () => {
+  it("l'objet qui l'accorde ne répond pas : l'action est perdue, pas refusée (V5-51)", async () => {
+    objetMuet = true;
+    const bague = { key: "fire-bolt", label: "Bague des braises", epreuve: { competence: "Arcanes", dc: 12 } };
+    const jouer = (grantedSpells: unknown[]) =>
+      castSoloSpell(supabase, { ctx: { ...ctx, sheet: { ...ctx.sheet, grantedSpells } } as unknown as CharacterActionContext, spells: SORTS, campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId: "fire-bolt", slotLevel: 0, advantage: "normal" }, target: gobelin });
+    expect(await jouer([bague])).toMatchObject({ facts: [expect.stringMatching(/^Bague des braises ne répond pas/)], detail: { fizzled: true }, effects: [] });
+    expect(await jouer([])).toEqual({ error: "item_not_mastered" });
+  });
   it("une attaque de sort qui touche : le jet, puis l'emplacement et les dégâts, pour la cible", async () => {
     const r = await lancer("fire-bolt", gobelin, 7);
     if ("error" in r) throw new Error(r.error);
