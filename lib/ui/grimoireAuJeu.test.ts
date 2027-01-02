@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SortDuGrimoire } from "@/src/server/services/atelierDeMagie";
-import { grimoireAuJeu } from "./grimoireAuJeu";
+import { sortsAppris } from "@/src/core/rules/castableSpells";
+import { avecLesPrieres, grimoireAuJeu } from "./grimoireAuJeu";
 
 const sort = (key: string, points: number, effort: SortDuGrimoire["effort"] = { geste: "libre" }): SortDuGrimoire => ({ key, nom: key, cout: points, points, affine: 0, effort, attaque: 5, dd: 13, competences: [] });
 
@@ -16,5 +17,15 @@ describe("V5-42 — les sorts payés en points, sur les boutons", () => {
 
   it("sans réserve, rien ne part, pas même un sort devenu gratuit", () => {
     expect(grimoireAuJeu({ reserve: null, grimoire: [sort("naturel", 0)] }).sorts.naturel!.bloque).toBe("sans_points");
+  });
+
+  it("V5-34 : les prières s'ajoutent aux sorts de la page, et se paient en Faveur", () => {
+    const g = grimoireAuJeu({ reserve: null, grimoire: [], prieres: { faveur: 2, sorts: [sort("soin", 2), sort("relever", 5)] } });
+    expect(g.sorts.soin!.bloque).toBeUndefined();
+    expect(g.sorts.relever!.bloque).toBe("sans_faveur");
+    const page = { __v: 1 as const, sources: [], known: [{ ref: { kind: "rule" as const, key: "flamme" }, origin: "recipe" }], prepared: [], slot_override: null };
+    expect(avecLesPrieres(page, g)!.known.map((k) => k.ref.kind === "rule" && k.ref.key)).toEqual(["flamme", "soin", "relever"]);
+    expect(avecLesPrieres(page, null)).toBe(page);
+    expect(sortsAppris(avecLesPrieres(page, g)!.known)).toEqual(["flamme"]);
   });
 });

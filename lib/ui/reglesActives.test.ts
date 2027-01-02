@@ -51,7 +51,7 @@ describe("baseDeRetour", () => {
 
 describe("réglages de table", () => {
   it("« Par défaut » remet les six réglages, l'inspiration au plus et l'harmonisation", () => {
-    expect(reglagesParDefaut()).toEqual({ inspiration_max: DEFAULT_TABLE_SETTINGS.inspiration_max, player_can_edit: DEFAULT_TABLE_SETTINGS.player_can_edit, player_can_end_turn: true, harmonisation: null, aging: true });
+    expect(reglagesParDefaut()).toEqual({ inspiration_max: DEFAULT_TABLE_SETTINGS.inspiration_max, player_can_edit: DEFAULT_TABLE_SETTINGS.player_can_edit, player_can_end_turn: true, harmonisation: null, aging: true, gods: "answer" });
     // Le schéma d'écriture l'accepte : ni la façon de jouer ni la réserve n'y figurent.
     expect(zCampaignTableSettings.safeParse(reglagesParDefaut()).success).toBe(true);
     expect(reglagesParDefaut().player_can_edit).not.toBe(DEFAULT_TABLE_SETTINGS.player_can_edit);

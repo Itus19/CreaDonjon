@@ -13,10 +13,13 @@ import { lireLeSort, nombresDeLaRecette, prixDuSort, type PrixDUnSort, type Sort
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { contrecoupDuLieu, partagerLesPoints, renfortDuLieu, renfortDuRituel } from "@/src/core/rules/lieuxDeMagie";
 import { ressourceQuiCanalise } from "@/src/core/rules/magie";
+import { prixDeLaPriere } from "@/src/core/rules/foi";
+import { FOI_FR } from "@/src/i18n/foiFr";
 import { RECETTES_FR } from "@/src/i18n/recettesFr";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { jouerLaConsequence, porteursDeLaCampagne, type MoteurDesAfflictions, type PorteurDAffliction } from "@/src/server/services/afflictionsEnBase";
 import { avecLesNombresDuSort, recordRoll, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { jugerParSaFoi } from "@/src/server/services/foiEnJeu";
 import { surPlace, type AideAuRituel } from "@/src/server/services/lieuxDeMagie";
 import { lanceurSousSilence } from "@/src/server/services/silenceAuLancer";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
@@ -46,6 +49,7 @@ export interface Rituel {
 /** Ce que ce sort coûte à cette personne, là où elle est ; `null` : la magie ne vient pas du monde. */
 export function prixPour(ctx: Pick<CharacterActionContext, "competences">, sort: SortDuRuleset, rituel: Rituel | null = null): PrixDUnSort | null {
   const c = ctx.competences;
+  if (c?.magie && c.foi?.prieres.has(sort.cle)) return prixDeLaPriere(c.foi.cle, c.foi.niveau, sort.casting.level);
   return c?.magie ? prixDuSort(c.catalogue, c.lecteur, sort, c.magie.recettes[sort.cle] ?? 0, renfortDuLieu(c.magie.lieu) + (rituel ? renfortDuRituel(1 + rituel.aides.length, rituel.heures) : 0)) : null;
 }
 
@@ -73,6 +77,8 @@ export async function lireEnPoints(supabase: TypedClient, lue: CharacterActionCo
 
 /** Ce que ce sort prend à la réserve, s'il part sans jet : en réaction, on n'a pas le temps de forcer *(choix maison)*. `null` : hors de portée, ou plus assez de points. */
 export function pointsSansForcer(ctx: CharacterActionContext, prix: PrixDUnSort, depenses: Readonly<Record<string, number>>): { key: string; points: number } | null {
+  // V5-34 : on ne prie pas dans l'instant d'une réaction.
+  if (prix.priere) return null;
   const r = ressourceQuiCanalise(ctx.competences?.catalogue ?? [], ctx.sheet.resources);
   return r && prix.effort.geste === "libre" && prix.points <= r.max - (depenses[r.key] ?? 0) ? { key: r.key, points: prix.points } : null;
 }
@@ -159,10 +165,19 @@ export async function subirLeContrecoup(supabase: TypedClient, p: { ctx: Charact
 const partager = (prix: PrixDUnSort, reserve: { reste: number }, rituel: Rituel | null): number[] | null => partagerLesPoints(prix.points, [reserve.reste, ...(rituel?.aides ?? []).map((a) => a.reste)]);
 
 /** `no_channeling` : qui sait le sort sans avoir jamais canalisé n'a pas de points à rendre par le repos. */
-export type RefusDePayer = "no_channeling" | "no_magic_points" | "beyond_mastery";
+export type RefusDePayer = "no_channeling" | "no_magic_points" | "beyond_mastery" | "no_favor" | "beyond_fervor" | "god_too_far";
+
+/** V5-34 — pourquoi son dieu ne l'entend pas ; `null` : il l'entend. */
+function refusDePrier(ctx: CharacterActionContext, prix: PrixDUnSort): RefusDePayer | null {
+  const foi = ctx.competences?.foi;
+  if (!foi?.foi || prix.effort.geste !== "libre") return "beyond_fervor";
+  if (foi.entendu === false) return "god_too_far";
+  return foi.foi.points >= prix.points ? null : "no_favor";
+}
 
 /** Avant tout dé : ce sort est-il à sa portée ? */
 export async function refusDePayer(supabase: TypedClient, ctx: CharacterActionContext, prix: PrixDUnSort, rituel: Rituel | null = null): Promise<RefusDePayer | null> {
+  if (prix.priere) return refusDePrier(ctx, prix);
   if (prix.effort.geste === "refus") return "beyond_mastery";
   // Même un sort devenu gratuit demande de savoir canaliser.
   const reserve = await reserveDeMagie(supabase, ctx);
@@ -171,8 +186,8 @@ export async function refusDePayer(supabase: TypedClient, ctx: CharacterActionCo
 }
 
 /** Une heure de magie, partagée entre ce que le sort engage et la compétence qui canalise. */
-export async function pratiquerLaMagie(supabase: TypedClient, ctx: CharacterActionContext, skills: readonly string[]): Promise<void> {
-  const cles = [...new Set([...skills, ...(ctx.competences?.catalogue ?? []).filter((c) => c.roles?.includes("channeling")).map((c) => c.key)])];
+export async function pratiquerLaMagie(supabase: TypedClient, ctx: CharacterActionContext, skills: readonly string[], /** V5-34 : prier n'apprend pas à canaliser. */ enPriant = false): Promise<void> {
+  const cles = [...new Set([...skills, ...(enPriant ? [] : (ctx.competences?.catalogue ?? []).filter((c) => c.roles?.includes("channeling")).map((c) => c.key))])];
   try {
     // L'une après l'autre : chaque heure se lit et s'écrit dans le même état.
     for (const key of cles) await apprendre(supabase, ctx, { key, heures: HEURES_D_UN_JET / cles.length, sources: [{ kind: "stake" }] });
@@ -184,6 +199,16 @@ export async function pratiquerLaMagie(supabase: TypedClient, ctx: CharacterActi
 /** Payer un sort connu. `part` : faux quand le forcer l'a brisé ; ses points sont alors perdus et le contrecoup subi. */
 export async function payerEnPoints(supabase: TypedClient, p: { ctx: CharacterActionContext; campaignId: string; callerId: string; nom: string; prix: PrixDUnSort; moteur: MoteurDesAfflictions; rituel?: Rituel | null; combat?: CombatDuLanceur | undefined }): Promise<{ part: boolean; faits: string[] } | { refus: RefusDePayer }> {
   const { ctx, prix } = p;
+  if (prix.priere) {
+    // L'état frais : deux prières d'affilée ne se paient pas avec les mêmes points.
+    const foi = (await getEntityRuntimeState(supabase, ctx.entityId, ctx.campaignId)).faith;
+    const connue = ctx.competences?.foi;
+    const refus = refusDePrier(foi && connue ? { ...ctx, competences: { ...ctx.competences!, foi: { ...connue, foi } } } : ctx, prix);
+    if (refus || !foi) return { refus: refus ?? "no_favor" };
+    if (prix.points > 0) await applyRuntimeStateChange(supabase, { entityId: ctx.entityId, campaignId: p.campaignId, patch: { faith: { ...foi, points: foi.points - prix.points } }, note: `${p.nom} : ${prix.points} point(s) de Faveur`, actor: "player", actorUserId: p.callerId });
+    await pratiquerLaMagie(supabase, ctx, prix.skills, true);
+    return { part: true, faits: [FOI_FR.priere(ctx.entityName, p.nom, prix.points, foi.points - prix.points)] };
+  }
   const reserve = await reserveDeMagie(supabase, ctx);
   if (prix.effort.geste === "refus") return { refus: "beyond_mastery" };
   const parts = reserve && partager(prix, reserve, p.rituel ?? null);
@@ -208,6 +233,8 @@ export async function payerEnPoints(supabase: TypedClient, p: { ctx: CharacterAc
     if (!part) faits.push(...(await subirLeContrecoup(supabase, { ctx, campaignId: p.campaignId, callerId: p.callerId, de: prix.effort.de, moteur: p.moteur, combat: p.combat })));
   }
   await pratiquerLaMagie(supabase, ctx, prix.skills);
+  // V5-34 : ce que sa foi pense de qui lance un sort sans prier.
+  faits.push(...(await jugerParSaFoi(supabase, ctx, ["channel"], p.callerId)));
   return { part, faits };
 }
 
@@ -260,6 +287,9 @@ export const REFUS_DE_PAYER_FR: Readonly<Record<RefusALaTable, string>> = {
   no_channeling: "Ce sort est connu, mais le personnage n'a jamais canalisé : il lui faut d'abord s'entraîner à la compétence qui canalise.",
   no_magic_points: "Plus assez de points de magie pour ce sort : le repos les rend.",
   beyond_mastery: "Ce sort dépasse de trop loin ce que le personnage maîtrise : même en forçant, il ne part pas.",
+  no_favor: "Plus assez de Faveur pour cette prière : les rites et les actes que la foi valorise la rendent.",
+  beyond_fervor: "Cette prière demande plus de Ferveur que le personnage n'en a : elle reste sans réponse.",
+  god_too_far: "Les dieux sont loin : on ne les entend qu'en terre sacrée ou dans un lieu de culte.",
   spell_not_known: "Ce sort n'est pas connu par ce personnage.",
   armor_untrained: "Une armure portée sans formation empêche de lancer des sorts : il faut d'abord la retirer.",
   mouth_not_free: "Dans une zone de Silence, un sort à composante verbale ne peut pas être lancé.",

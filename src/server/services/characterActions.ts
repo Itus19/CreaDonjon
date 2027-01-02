@@ -94,12 +94,13 @@ import { insertBlock, listBlocksForEntity, updateBlockWithVersionCheck, type Blo
 import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import { getRuntimeState as getRuntimeStateRow } from "@/src/server/repos/runtimeState";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
-import { magieDuMonde } from "@/src/core/rules/profil";
+import { foisDansLeJeu, magieDuMonde } from "@/src/core/rules/profil";
+import { fermeteDeLaFoi, foiEnJeu, type FoiEnJeu } from "@/src/core/rules/foi";
 import { harmonisationDeLaPartie, type Harmonisation } from "@/src/core/rules/harmonisation";
 import type { EpreuveDActivation } from "@/src/core/rules/prerequisPratiques";
 import { nouerAuRepos } from "@/src/server/services/liensDesObjets";
 import { donsDansCeMonde } from "@/src/core/rules/reglagesDeNaissance";
-import { ressourceQuiCanalise } from "@/src/core/rules/magie";
+import { puitsInterieur, ressourceQuiCanalise } from "@/src/core/rules/magie";
 import type { LieuDeMagie } from "@/src/core/rules/lieuxDeMagie";
 import { surPlace } from "@/src/server/services/lieuxDeMagie";
 import { heuresDesRecettes, lireLeSort, nombresDeLaRecette, recetteDuSort, type SortDuRuleset } from "@/src/core/rules/recettes";
@@ -111,7 +112,7 @@ import type { RulesetEntryRow } from "@/src/server/repos/rules";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { rechargeTrackers, trackersForRest } from "@/src/core/rules/resourceRecharge";
 import { arcaneRecoverySlots } from "@/src/core/rules/shortRest";
-import { canCastSpell } from "@/src/core/rules/castableSpells";
+import { ORIGINE_PRIERE, sortsAppris, canCastSpell } from "@/src/core/rules/castableSpells";
 import {
   ARCANE_APOTHEOSIS,
   INNATE_SORCERY_EFFECT,
@@ -276,7 +277,7 @@ export interface CharacterActionContext {
   /** V4-94 : la clé de règle de son espèce (« gnome »), pour les contagions qui l'épargnent ; absente si l'espèce est libre. */
   speciesKey?: string;
   /** V5-20 : les compétences du ruleset sans classes et leur lecture pour cette entité ; absent avec un ruleset à classes. */
-  competences?: { catalogue: CatalogueDeCompetences; lecteur: LecteurDeCompetences; /** V5-25 : ses dons et ses tares. */ dons: DonsPortes; /** V5-48 : les heures de ses langues, par clé de langue. */ langues?: Record<string, number>; /** V5-32 : la magie vient du monde, elle se paie en points ; et ses heures d'étude, par clé de sort. */ magie?: { recettes: Record<string, number>; /** V5-36 : le lieu où elle se trouve, une fois lu (`surPlace`) ; `null` : un lieu ordinaire. */ lieu?: LieuDeMagie | null } };
+  competences?: { catalogue: CatalogueDeCompetences; lecteur: LecteurDeCompetences; /** V5-25 : ses dons et ses tares. */ dons: DonsPortes; /** V5-48 : les heures de ses langues, par clé de langue. */ langues?: Record<string, number>; /** V5-32 : la magie vient du monde, elle se paie en points ; et ses heures d'étude, par clé de sort. */ magie?: { recettes: Record<string, number>; /** V5-36 : le lieu où elle se trouve, une fois lu (`surPlace`) ; `null` : un lieu ordinaire. */ lieu?: LieuDeMagie | null }; /** V5-34 : sa foi, ce que ses dieux lui prêtent ; absente quand les fois n'ont pas d'effet dans cette partie. */ foi?: FoiEnJeu };
   /** V5-51 : l'harmonisation que joue la partie (son réglage, sinon le défaut des règles) ; hors campagne, un lien se noue aussitôt. */
   harmonisation: Harmonisation;
   /** V5-28 : la partie a coupé la vieillesse : l'âge n'use pas le corps. */
@@ -296,6 +297,8 @@ export interface CharacterActionContext {
  * aucun ruleset n'est resolvable (monde sans ruleset par defaut, campagne
  * sans ruleset epingle).
  */
+const FERMETE = "foi:fermete";
+
 /** V4-130 : renoncer à l'avantage (Coup brutal) le retire, sans toucher au désavantage. */
 function sansAvantageSi(etat: AdvantageState, renonce: boolean): AdvantageState {
   return renonce && etat === "advantage" ? "normal" : etat;
@@ -395,6 +398,10 @@ export async function resolveCharacterActionContext(
   const harmonisation = harmonisationDeLaPartie(reglages?.harmonisation, catalogue !== undefined);
   // V5-37 : ce que le monde ferme à cette personne se lit comme une tare de plus.
   const dons = catalogue && magie && reglages ? donsDansCeMonde(catalogue, assembled.ruleset.dons ?? [], reglages.birth.channeling) : (assembled.ruleset.dons ?? []);
+  const lecteur = catalogue ? lecteurDeCompetences(catalogue, heures, lectureSousDons(dons)) : null;
+  // V5-34 : sa foi. Rien de plus à lire : la doctrine voyage avec la Faveur, dans l'état de jeu.
+  const foi = catalogue && lecteur && reglages && foisDansLeJeu(reglages.sources) ? foiEnJeu(catalogue, { propres: lecteur.propres, foi: etatLu?.faith, dieux: reglages.gods, dons, appris: puitsInterieur(catalogue, lecteur, dons).length > 0 ? sortsAppris(spellcastingData?.known) : [] }) : null;
+  const prieres = magie && foi ? [...foi.prieres].filter((cle) => !spellcastingData?.known.some((k) => k.ref.kind === "rule" && k.ref.key === cle)) : [];
   // V5-21 : sans classe, l'esquive n'entre pas dans l'armure ; la fiche l'ajoute par-dessus.
   const dexMod = catalogue ? 0 : Math.floor((dexScore - 10) / 2);
   const equippedItems: EquippedItem[] = (inventoryData?.items ?? []).map((item) => {
@@ -520,6 +527,12 @@ export async function resolveCharacterActionContext(
     choiceFeatures[key] = { key, label: "Sort volé", source: "choice", modifiers: [], spells: [{ key: cle, atLevel: 0, alwaysPrepared: true }] };
     build.featureKeys.push(key);
   }
+  // V5-34 : sans dieu qui réponde, la foi aide à tenir bon contre la peur et les charmes.
+  const fermete = foi && lecteur ? fermeteDeLaFoi(foi, lecteur.fond("will").level) : 0;
+  if (fermete > 0) {
+    choiceFeatures[FERMETE] = { key: FERMETE, label: foi!.nom, source: "choice", modifiers: [{ target: "save.wis", op: "add", value: fermete, source: FERMETE, label: foi!.nom, layer: 6, if: { op: "or", args: [{ op: "save_vs_condition", key: "frightened" }, { op: "save_vs_condition", key: "charmed" }] } }] };
+    build.featureKeys.push(FERMETE);
+  }
   // V4-167 (ADR 0164) : sous Forme sauvage, le profil de la bête (FOR, DEX, CON, CA, vitesses, sens) en couche 7.
   const formeLue = await lireFormePortee(supabase, entity.world_id, activeEffects, locale);
   // V4-197 (Radiance lunaire) : une règle obtenue qui porte `wild_shape.radiant` double chaque attaque de la forme d'une jumelle radiante.
@@ -566,7 +579,8 @@ export async function resolveCharacterActionContext(
     characterBlockRow: characterRow,
     inventoryBlockRow: inventoryRow ?? null,
     inventoryData,
-    spellcastingData,
+    // V5-34 : ce que ses dieux lui prêtent se lance comme un sort connu, et ne s'écrit jamais sur la page.
+    spellcastingData: prieres.length > 0 ? { ...(spellcastingData ?? { __v: 1 as const, sources: [], prepared: [], slot_override: null }), known: [...(spellcastingData?.known ?? []), ...prieres.map((key) => ({ ref: { kind: "rule" as const, key }, origin: ORIGINE_PRIERE }))] } : spellcastingData,
     spellcastingBlockRow: spellcastingRow ?? null,
     resourcesData,
     rulesetId,
@@ -584,7 +598,7 @@ export async function resolveCharacterActionContext(
     resolveChoicesWith: (choices) => resolveCharacterChoices(supabase, rulesetId, assembled, choices, characterLevel, classLevels, autresAptitudes, spellbookKeys(spellcastingData)),
     remainingChoices: assembled.remainingChoices,
     ...(speciesKey ? { speciesKey } : {}),
-    ...(catalogue ? { competences: { catalogue, lecteur: lecteurDeCompetences(catalogue, heures, lectureSousDons(dons)), dons, langues: heuresDesLangues(heures), ...(magie ? { magie: { recettes: heuresDesRecettes(heures) } } : {}) }, ...(reglages?.aging === false ? { sansVieillesse: true as const } : {}) } : {}),
+    ...(catalogue ? { competences: { catalogue, lecteur: lecteur!, dons, ...(foi ? { foi } : {}), langues: heuresDesLangues(heures), ...(magie ? { magie: { recettes: heuresDesRecettes(heures) } } : {}) }, ...(reglages?.aging === false ? { sansVieillesse: true as const } : {}) } : {}),
     ...(scene ? { jourDeJeu: scene.time.day } : {}),
     activeEffects,
     formeSauvage,
@@ -982,7 +996,7 @@ export function avecLeLanceur(cibles: CiblesDuJeu, casterId: string, numbers: Re
 export function avecLesNombresDuSort(ctx: CharacterActionContext, sort: SortDuRuleset | null): CharacterActionContext {
   const c = ctx.competences;
   if (!c?.magie || !sort) return ctx;
-  const { skills } = recetteDuSort(c.catalogue, sort);
+  const skills = c.foi?.prieres.has(sort.cle) ? [c.foi.cle] : recetteDuSort(c.catalogue, sort).skills;
   return { ...ctx, sheet: { ...ctx.sheet, spellcasting: { ability: "wis", slots: {}, ...nombresDeLaRecette(c.lecteur, skills) } } };
 }
 

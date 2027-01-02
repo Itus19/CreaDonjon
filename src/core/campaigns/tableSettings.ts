@@ -1,3 +1,4 @@
+import { REPONSES_DES_DIEUX, type ReponseDesDieux } from "../rules/reponseDesDieux";
 import { z } from "zod";
 import { zPlayStyle, type PlayStyle } from "../remote/feed";
 import { GAME_SEED_NONE, isGameSeed } from "../worldgen/gameSeed";
@@ -127,6 +128,8 @@ export interface CampaignTableSettings {
   harmonisation: Harmonisation | null;
   /** V5-28 : dans des règles sans classes, l'âge use le corps et finit par tuer (`vieillir.ts`) ; sans effet avec des classes. */
   aging: boolean;
+  /** V5-34 : les dieux répondent aux prières, seulement en terre sacrée ou dans un lieu de culte (`distant`), ou jamais (`silent`) ; sans effet avec des classes. */
+  gods: ReponseDesDieux;
   /** V5-62 : ce que la table voit de chaque monstre (clé de la fiche) ; absent : caché. */
   monstres_devoiles: Record<string, Devoilement>;
 }
@@ -157,6 +160,7 @@ export const DEFAULT_TABLE_SETTINGS: CampaignTableSettings = {
   player_can_end_turn: true,
   harmonisation: null,
   aging: true,
+  gods: "answer",
   monstres_devoiles: {},
 };
 
@@ -200,6 +204,8 @@ export const zCampaignTableSettings = z
     harmonisation: zHarmonisation.nullable().optional(),
     /** V5-28 : la vieillesse, réglable en cours de partie ; vaut pour les années à venir. */
     aging: z.boolean().optional(),
+    /** V5-34 : les dieux, réglables en cours de partie ; la Faveur déjà gagnée reste. */
+    gods: z.enum(REPONSES_DES_DIEUX).optional(),
   })
   .strict();
 export type CampaignTableSettingsPatch = z.infer<typeof zCampaignTableSettings>;
@@ -242,6 +248,7 @@ export function parseTableSettings(raw: unknown): CampaignTableSettings {
     player_can_end_turn: source.player_can_end_turn !== false,
     harmonisation: zHarmonisation.safeParse(source.harmonisation).data ?? null,
     aging: source.aging !== false,
+    gods: z.enum(REPONSES_DES_DIEUX).safeParse(source.gods).data ?? DEFAULT_TABLE_SETTINGS.gods,
     monstres_devoiles: lireDevoilements(source.monstres_devoiles),
   };
 }
@@ -282,6 +289,7 @@ export function mergeTableSettings(current: CampaignTableSettings, patch: Campai
     solo_destiny: patch.solo_destiny ?? current.solo_destiny,
     harmonisation: patch.harmonisation !== undefined ? patch.harmonisation : current.harmonisation,
     aging: patch.aging ?? current.aging,
+    gods: patch.gods ?? current.gods,
     world_seed: current.world_seed,
     source_world_id: current.source_world_id,
     save_base: current.save_base,

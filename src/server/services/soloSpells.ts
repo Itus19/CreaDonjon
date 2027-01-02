@@ -261,6 +261,7 @@ export async function loadSpellBook(
 function pointsDuSort(ctx: CharacterActionContext, sort: SortDuRuleset, resources: Readonly<Record<string, number>>): Pick<SpellOption, "points"> {
   const prix = ctx.sheet.grantedSpells.some((g) => g.key === sort.cle) ? null : prixPour(ctx, sort);
   if (!prix) return {};
+  if (prix.priere) return { points: { cout: prix.points, reste: ctx.competences?.foi?.foi?.points ?? 0, priere: true } };
   const r = ressourceQuiCanalise(ctx.competences?.catalogue ?? [], ctx.sheet.resources);
   const { effort } = prix;
   return { points: { cout: prix.points, reste: r ? Math.max(0, r.max - (resources[r.key] ?? 0)) : 0, ...(effort.geste === "forcer" ? { force: effort.dd } : effort.geste === "refus" ? { hors: effort.de } : {}) } };

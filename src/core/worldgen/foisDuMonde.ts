@@ -33,7 +33,7 @@ const CACHEE = STATUTS_DE_FOI.indexOf("hidden");
  * qu'en cachette n'y est pas : la liste dirait un secret (§25.4) ; qui la
  * connaît l'écrit à la main.
  */
-export function foisDuMonde(brut: { creeds?: unknown; faiths?: unknown; doctrines?: unknown } | null): FoiProposee[] {
+export function foisDuMonde(brut: { creeds?: unknown; faiths?: unknown; doctrines?: unknown } | null, /** V5-34 : avec celles qui se cachent, pour qui en suit une : sa page la nomme déjà. */ p: { cachees?: true } = {}): FoiProposee[] {
   const lu = zPresent.safeParse({ creeds: brut?.creeds ?? undefined, faiths: brut?.faiths ?? undefined, doctrines: brut?.doctrines ?? undefined });
   if (!lu.success) return [];
   const villes = new Map<number, number>();
@@ -41,7 +41,7 @@ export function foisDuMonde(brut: { creeds?: unknown; faiths?: unknown; doctrine
   return (lu.data.creeds ?? [])
     .flatMap(([, name, family, ecarts], rang) => {
       const n = villes.get(rang) ?? 0;
-      if (n === 0) return [];
+      if (n === 0 && !p.cachees) return [];
       const ways = ecarts.map((x) => CLES_D_ECARTS[x]!);
       const doctrine = lu.data.doctrines?.[rang];
       return [{ nom: direLaFoi({ name, family }), villes: n, pratiques: direLesEcarts(ways), ways, ...(doctrine ? { doctrine } : {}) }];

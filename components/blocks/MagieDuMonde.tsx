@@ -7,6 +7,7 @@ import { proposerUnePhrase } from "@/components/solo/phraseProposee";
 import { lireAtelierDeMagie } from "@/lib/ui/atelierDeMagieApi";
 import type { AtelierDeMagieVu, SortDuGrimoire } from "@/src/server/services/atelierDeMagie";
 import ComposerUnSort from "./ComposerUnSort";
+import FoiDuPersonnage from "./FoiDuPersonnage";
 import NomDeRegle from "./NomDeRegle";
 
 const PUCE = "rounded-full border border-edge px-2 py-0.5 text-xs text-ink-muted";
@@ -68,7 +69,7 @@ export default function MagieDuMonde({ worldSlug, entityId, campaignId, relireQu
   apres: () => void;
 }) {
   const t = useTranslations("atelierMagie");
-  const [onglet, setOnglet] = useState<"grimoire" | "composer">("grimoire");
+  const [onglet, setOnglet] = useState<"grimoire" | "composer" | "foi">("grimoire");
   const [vu, setVu] = useState<AtelierDeMagieVu | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
 
@@ -91,13 +92,15 @@ export default function MagieDuMonde({ worldSlug, entityId, campaignId, relireQu
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Tabs idPrefix="magie-monde" aria-label={t("sections")} value={onglet} onChange={setOnglet} items={[{ value: "grimoire", label: t("grimoire") }, { value: "composer", label: t("composer") }]} />
+        <Tabs idPrefix="magie-monde" aria-label={t("sections")} value={onglet} onChange={setOnglet} items={[{ value: "grimoire", label: t("grimoire") }, { value: "composer", label: t("composer") }, ...(vu.foi ? [{ value: "foi" as const, label: t("foi") }] : [])]} />
         <p className="text-xs text-ink-muted">{vu.reserve ? t("reserve", { reste: vu.reserve.reste, max: vu.reserve.max }) : t("sansReserve")}</p>
       </div>
       {vu.renfort > 0 && <p className="text-xs text-accent">{t("source", { n: vu.renfort })}</p>}
       {erreur && <p className="text-xs text-danger">{erreur}</p>}
       <TabPanel idPrefix="magie-monde" value={onglet}>
-        {onglet === "composer" ? (
+        {onglet === "foi" ? (
+          <FoiDuPersonnage worldSlug={worldSlug} entityId={entityId} campaignId={campaignId} relireQuand={relireQuand} enSolo={enSolo} apres={apres} />
+        ) : onglet === "composer" ? (
           <ComposerUnSort
             entityId={entityId}
             campaignId={campaignId}

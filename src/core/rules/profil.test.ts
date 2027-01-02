@@ -28,7 +28,7 @@ describe("la source d'un domaine", () => {
   it("une source que le domaine ne connaît pas, ou que rien ne joue encore, est refusée aussi", () => {
     expect(refusDeSource(srd, "progression", "monde")).toBe("hors_du_domaine");
     expect(refusDeSource(srd, "fois", "regles")).toBe("hors_du_domaine");
-    expect(refusDeSource(srd, "fois", "monde")).toBe("a_venir");
+    expect(refusDeSource(srd, "fois", "monde")).toBe("absent_des_regles");
     expect(refusDeSource(srd, "longevite", "monde")).toBeNull();
     // Une seule source possible n'est jamais refusée : il n'y aurait plus rien à choisir.
     expect(refusDeSource(contenuDuRuleset([], { heriteDuSrd: false }), "especes", "regles")).toBeNull();

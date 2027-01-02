@@ -5,6 +5,7 @@ import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { composer, type Composition, type RefusDeComposer, type SortCompose } from "@/src/core/rules/composer";
 import { cleDeRecette, ddDuCout, heuresPourApprendre, prixDuSort } from "@/src/core/rules/recettes";
+import { ORIGINE_PRIERE } from "@/src/core/rules/castableSpells";
 import { renfortDuLieu } from "@/src/core/rules/lieuxDeMagie";
 import { RECETTES_FR } from "@/src/i18n/recettesFr";
 import { rulesetOuvertA } from "@/src/server/repos/rules";
@@ -43,7 +44,8 @@ const non = (refus: RefusDeDecouverte): Decouverte => ({ ok: false, refus });
 /** Inscrire un sort parmi ceux que la personne sait lancer ; sans effet s'il y est déjà. */
 export async function savoirLeSort(supabase: TypedClient, ctx: CharacterActionContext, cle: string, userId: string): Promise<boolean> {
   const bloc = ctx.spellcastingBlockRow;
-  const avant = ctx.spellcastingData ?? { __v: 1 as const, sources: [], known: [], prepared: [], slot_override: null };
+  // V5-34 : les prières qu'un dieu prête ne s'inscrivent jamais sur la page.
+  const avant = ctx.spellcastingData ? { ...ctx.spellcastingData, known: ctx.spellcastingData.known.filter((k) => k.origin !== ORIGINE_PRIERE) } : { __v: 1 as const, sources: [], known: [], prepared: [], slot_override: null };
   if (avant.known.some((k) => k.ref.kind === "rule" && k.ref.key === cle)) return true;
   const data = { ...avant, known: [...avant.known, { ref: { kind: "rule" as const, key: cle }, origin: "recipe" }] };
   const ecrit = bloc

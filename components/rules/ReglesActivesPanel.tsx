@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { REPONSES_DES_DIEUX } from "@/src/core/rules/reponseDesDieux";
+import Choix from "@/components/solo/reglages/Choix";
 import Interrupteur from "@/components/rules/Interrupteur";
 import ReglageHarmonisation from "@/components/rules/ReglageHarmonisation";
 import RulesetSelector from "@/components/rules/RulesetSelector";
@@ -142,6 +144,7 @@ export default function ReglesActivesPanel({
                 {data.sansClasses && (
                   <div className="flex flex-col border-t border-edge/60 pt-3">
                     <Interrupteur actif={reglages.aging} onChange={() => void appliquer({ aging: !reglages.aging })} titre={tp("vieillesse")} aide={reglages.aging ? tp("vieillesseActive") : tp("vieillesseCoupee")} />
+                    <Choix libelle={tp("dieux")} options={REPONSES_DES_DIEUX.map((valeur) => ({ valeur, texte: tp(`dieuxReponses.${valeur}`) }))} actuelle={reglages.gods} aide={tp(`dieuxAide.${reglages.gods}`)} occupe={false} onChange={(gods) => void appliquer({ gods })} />
                   </div>
                 )}
                 {/* V5-51 : l'harmonisation, le même réglage qu'en solo. */}

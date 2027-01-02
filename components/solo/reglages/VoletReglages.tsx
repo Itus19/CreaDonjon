@@ -50,6 +50,7 @@ export default function VoletReglages({ campaignId, worldSlug, initial, lecture 
       solo_road_danger: patch.solo_road_danger ?? valeurs.solo_road_danger,
       harmonisation: patch.harmonisation !== undefined ? patch.harmonisation : valeurs.harmonisation,
       aging: patch.aging ?? valeurs.aging,
+      gods: patch.gods ?? valeurs.gods,
     });
     setOccupe(true);
     const echec = await enregistrerReglagesTable(campaignId, patch, t("volet.erreur"));

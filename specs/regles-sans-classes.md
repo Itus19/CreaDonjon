@@ -326,6 +326,14 @@ Un sort à 1 point est **gratuit** quand ses deux compétences atteignent 5.
 - On ne lance que les **prières** de la foi : des recettes fixes, tirées des domaines de ses dieux (chaque domaine ouvre des éléments et des intentions, donnée du ruleset). Ni composition libre ni découverte.
 - Une foi qui tient la magie pour une faute interdit la Canalisation à ses fidèles. Une foi sans dieu qui réponde ne prête rien ; sa Ferveur vaut Volonté contre la peur et le charme.
 
+**Ce que V5-34 a tranché en codant** :
+
+- La foi commence au premier rite. Avant lui, rien n'est gagné ni perdu. Chaque rite relit la doctrine de la foi écrite sur la fiche ; si la foi a changé depuis, c'est une **conversion** : la Faveur tombe à zéro et la moitié des heures de Ferveur est perdue.
+- Ce qu'une foi pense d'un acte se calcule de ses domaines, de ses valeurs et de ses écarts ; les trois actes dont elle est la plus proche comptent toujours pour honorés, pour que personne ne soit sans moyen de regagner sa Faveur.
+- Une foi écrite à la main, absente de l'histoire du monde, prend les domaines que son texte nomme.
+- Une prière se paie en Faveur ou ne se lance pas : elle ne se force jamais, ne se lance pas en réaction et ne profite pas d'un rituel. Une prière plus haute que la Ferveur attend.
+- À la table, des dieux `lointains` sont tenus pour présents : le MJ sait où l'on est et note un acte ou retire de la Faveur à la main.
+
 Équilibre voulu par l'auteur : qui canalise a payé des années d'étude et retrouve ses points en dormant ; qui croit n'étudie rien, mais doit agir pour chaque point et peut les perdre par une faute.
 
 **Le monde répond à la foi, pas la règle de magie.** Une foi qui valorise la violence rapporte beaucoup à un personnage violent ; ce qui la borne est ailleurs : la loi de la ville punit l'acte, la réputation suit, et l'histoire sait déjà mépriser ou persécuter une foi (`specs/histoire-du-monde.md` §25 : lieu de culte caché, conversions forcées, guerre de foi), jusqu'à la faire disparaître. Cela joue dans les deux sens et dépend du lieu : un pays belliqueux accueille une foi qui partage ses valeurs et se méfie d'une foi de paix (V5-80).
@@ -349,7 +357,7 @@ Ils s'inscrivent au **registre** de V4-417, dans les domaines de `specs/debut-de
 | Budget de dons et de tares | `progression` | 0 à 6, défaut 3 | oui |
 | Heures de départ | `progression` | d'après l'âge, ou un total fixé | oui |
 
-**Où ils vivent** (V5-37) : « qui canalise » dans les réglages du monde (`canalisation` : `none`, `reserved`, `learned`, `common`), que l'histoire lit, et recopié avec le budget et les heures dans `table_settings.birth`, que la fiche et la naissance lisent. Ce que le monde ferme à quelqu'un se lit comme une tare qui plafonne la Canalisation à zéro ; un don la rouvre s'il porte `opens_channeling`. « Les dieux » attend V5-34.
+**Où ils vivent** (V5-37) : « qui canalise » dans les réglages du monde (`canalisation` : `none`, `reserved`, `learned`, `common`), que l'histoire lit, et recopié avec le budget et les heures dans `table_settings.birth`, que la fiche et la naissance lisent. Ce que le monde ferme à quelqu'un se lit comme une tare qui plafonne la Canalisation à zéro ; un don la rouvre s'il porte `opens_channeling`. « Les dieux » (V5-34) vivent dans `table_settings.gods` (`answer`, `distant`, `silent`) et se changent en cours de partie.
 
 **Les sorts connus au départ suivent la source de la magie** (décision de l'auteur) : avec `regles`, tout le grimoire du ruleset est connu ; avec `monde`, les recettes **naissent de l'histoire**. Pas de cran « aucun sort » : qui a canalisé avant la partie naît avec autant de sorts que son niveau, parmi ceux que sa ville natale enseigne, sinon ceux qu'on enseigne quelque part.
 

@@ -1,6 +1,6 @@
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import { formeDeSociete, villeDuPresent, type FormeDeSociete } from "./groupes";
-import { fertiliteDe, lieuDe } from "./milieu";
+import { fertiliteDe, lieuDe, type TerreDuSite } from "./milieu";
 import { estUnSavoir, keeperDe, langueDeLEcrit, lettres, CHAMPS_MINIMUM, COMMERCE_MINIMUM, type Keeper, type LangueDeLEcrit, type Lettres, type Savoir, type VilleDuDetenteur, type VilleDuSavoir } from "./savoirs";
 import type { Parler, ParlersDeVille } from "./parlers";
 import { MAGIE_CONNUE } from "./puissances";
@@ -75,14 +75,14 @@ export const seLitIci = (l: SavoirsDeLaPage, langues: ParlersDeVille | undefined
   langue.dead === undefined ? seTraduitIci(l) : l.ecole || (l.lettres !== "none" && langues?.cult?.key === langue.key);
 
 /** Ce que la ville réunit, d'après sa page et ce que la carte seule en dit (la rivière, les villes de son État). */
-export function villeDuSavoirDeLaPage(s: SettlementBlockData, carte: { riviere: boolean; villesDeLEtat: number }): VilleDuSavoir {
+export function villeDuSavoirDeLaPage(s: SettlementBlockData, carte: { riviere: boolean; villesDeLEtat: number; land?: TerreDuSite | undefined }): VilleDuSavoir {
   const h = s.history_present;
   const port = s.townFeatures?.port === true;
   const traces = new Set<string>((h?.traces ?? []).map((t) => t.key));
   return {
     population: s.population,
     ressources: new Set(s.resources ?? []),
-    champs: fertiliteDe(lieuDe({ biome: s.biome, ...(s.climate ? { climate: s.climate } : {}), river: carte.riviere, port })) >= CHAMPS_MINIMUM,
+    champs: fertiliteDe(lieuDe({ biome: s.biome, ...(s.climate ? { climate: s.climate } : {}), river: carte.riviere, port, land: carte.land })) >= CHAMPS_MINIMUM,
     eau: carte.riviere,
     port,
     temple: (h?.society?.institutions ?? []).some((i) => i.key === "temple_order"),

@@ -15,10 +15,10 @@ export async function listerLesFois(supabase: TypedClient, worldId: string): Pro
 }
 
 /** V4-384 — les mêmes, avec de quoi dire leurs dieux et leurs dogmes : un monde d'avant ce ticket les déduit au prix d'une ou deux lectures de plus. */
-export async function listerLesFoisEtLeurDoctrine(supabase: TypedClient, worldId: string): Promise<FoiProposee[]> {
+export async function listerLesFoisEtLeurDoctrine(supabase: TypedClient, worldId: string, p: { cachees?: true } = {}): Promise<FoiProposee[]> {
   const brut = await getFaithsForWorld(supabase, worldId);
-  if (!brut?.creeds || brut.doctrines) return foisDuMonde(brut);
-  return foisDuMonde({ ...brut, doctrines: doctrinesDAvant(await getOldFaithSourcesForWorld(supabase, worldId)) });
+  if (!brut?.creeds || brut.doctrines) return foisDuMonde(brut, p);
+  return foisDuMonde({ ...brut, doctrines: doctrinesDAvant(await getOldFaithSourcesForWorld(supabase, worldId)) }, p);
 }
 
 async function infoboxesDe(supabase: TypedClient, entityId: string) {

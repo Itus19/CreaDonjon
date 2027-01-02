@@ -8,7 +8,7 @@ import { formeDeSociete, villeDuPresent } from "@/src/core/worldgen/groupes";
 import { estUneLangueDesRegles, LE_COMMUN } from "@/src/core/rules/languesDesRegles";
 import { LIRE_UN_LIVRE } from "@/src/core/rules/entrainement";
 import { compteSesLangues, niveauDansLaLangue, joursDeLaLangue, languesConnues, languesDIciAApprendre, nommeLaLangue } from "@/src/core/rules/langues";
-import { canCastSpell } from "@/src/core/rules/castableSpells";
+import { canCastSpell, sortsAppris } from "@/src/core/rules/castableSpells";
 import {
   abandonner, apprendreLeSavoir, commencer, enseignantsDe, JOURS_DU_SCRIBE, JOURS_D_UN_LIVRE, JOURS_D_UN_SAVOIR, lApprennent, nouvellesEtudes, parLEcole, parleDUneLangue, paroleDuSavoir, passerLesLecons, primeDuSavoir, prixDeLaLecon,
   saitLire, savoirsNommes, type QuiApprend,
@@ -351,7 +351,7 @@ async function porterUnSavoir(supabase: TypedClient, p: Qui & { scene: SceneStat
   }
   const [carte, calendrier] = await Promise.all([lireLaCarte(supabase, p.worldId), getCalendar(supabase, p.worldId)]);
   const site = carte?.map.world.sites.find((x) => x.id === ici.ville.siteId);
-  const reunit = villeDuSavoirDeLaPage(ici.ville, { riviere: site?.river === true, villesDeLEtat: site?.stateId ? carte!.map.world.sites.filter((x) => x.stateId === site.stateId).length : 1 });
+  const reunit = villeDuSavoirDeLaPage(ici.ville, { riviere: site?.river === true, land: site?.land, villesDeLEtat: site?.stateId ? carte!.map.world.sites.filter((x) => x.stateId === site.stateId).length : 1 });
   const issue = issueDuPassage({ porteur: parLivre ? "book" : "person", keeper: null, deja: tenuIci !== undefined, admise: () => ceQuiManque(reunit, s.savoir) === null });
   if (issue === "deja") return dit(ETUDES_FR.dejaIci(s.savoir));
   if (issue !== "prend") return dit(ETUDES_FR.manque(s.savoir, ceQuiManque(reunit, s.savoir) ?? "population"));
@@ -443,7 +443,7 @@ export async function lireTonSavoir(supabase: TypedClient, p: { campaignId: stri
   const villeDe = (id: string) => noms.get(id) ?? "Une ville";
   const magie = fiche.competences?.magie !== undefined;
   const grimoires = magie ? await sortsDesGrimoires(supabase, qui.worldId, anciens.flatMap(({ livre }) => (livre.read?.kind === "spell" ? [livre.read.spell] : []))) : [];
-  const connus = new Set((fiche.spellcastingData?.known ?? []).flatMap((k) => (k.ref.kind === "rule" ? [k.ref.key] : [])));
+  const connus = new Set(sortsAppris(fiche.spellcastingData?.known));
   return [...(magie ? lignesDesSorts({ ville: cityId ? villeDe(cityId) : "", ici: sorts, grimoires, connus, jourCp: prixDeLaLecon("master", modeste) }) : []), ...lignesDuSavoir({
     etudes,
     livres,

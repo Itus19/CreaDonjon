@@ -52,6 +52,7 @@ const DE_TABLE: Readonly<Record<keyof CampaignTableSettings, EntreeDuRegistre>> 
   solo_nature_names: table("partie"),
   harmonisation: table("partie", { domaine: "objets" }),
   aging: table("partie", { domaine: "progression" }),
+  gods: table("partie", { domaine: "fois" }),
   reserve: table(null),
   monstres_devoiles: table(null),
   save_base: table(null, { fixe: true }),
