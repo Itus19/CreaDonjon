@@ -2026,6 +2026,7 @@
       "identite": "Identité",
       "connexion": "Connexion",
       "ia": "Mon fournisseur d'IA",
+      "regles": "Mes règles de la table",
       "app": "L'app sur ton ordinateur",
       "invitation": "Mon lien d'invitation",
       "apparence": "Apparence",
@@ -2033,9 +2034,29 @@
       "suppression": "Supprimer le compte"
     },
     "sectionsCourt": {
+      "regles": "Mes règles",
       "app": "L'app",
       "invitation": "Invitation",
       "suppression": "Supprimer"
+    },
+    "reglesDeLaTable": {
+      "intro": "Tes règles personnelles vivent à la table en ligne. Copie-les ici pour jouer en solo avec elles, même sans Internet.",
+      "aucune": "Aucune n'est encore sur cette machine.",
+      "dejaLa": "Sur cette machine : {noms}.",
+      "copier": "Copier depuis la table",
+      "recopier": "Reprendre ce qui a changé",
+      "enCours": "Copie en cours…",
+      "faite": "{nombre, plural, one {Une règle reprise de la table} other {# règles reprises de la table}}.",
+      "rienDeNeuf": "Rien n'a changé à la table depuis la dernière copie.",
+      "ecartes": "{nombre, plural, one {Une variante s'appuie} other {# variantes s'appuient}} sur les règles d'une autre personne et ne se copie pas.",
+      "issues": {
+        "hors-ligne": "La table ne répond pas : la copie demande Internet.",
+        "connexion": "Connecte-toi d'abord à la table en ligne, puis reviens ici.",
+        "autre-compte": "La table est ouverte sous un autre compte que celui de cette machine.",
+        "perimee": "La copie n'est pas allée au bout. Recommence.",
+        "echec": "La copie s'est arrêtée en route. Ce qui est déjà copié reste ; recommence pour finir."
+      },
+      "sensUnique": "Rien ne remonte vers la table. Une règle que tu as retouchée ici est remplacée seulement si elle a changé à la table ; une règle créée ici reste."
     },
     "appIntro": "Pour mener une table ou jouer en solo avec une IA qui tourne chez toi, installe l'app : elle s'ouvre dans sa propre fenêtre, avec les mêmes mondes et le même compte.",
     "appTelecharger": "Télécharger pour Windows",
@@ -2122,9 +2143,9 @@
   },
   "accueil": {
     "nouvellePartie": "Nouvelle partie",
-    "nouvellePartieNote": "En solo, même sans Internet, avec les règles officielles",
+    "nouvellePartieNote": "En solo, même sans Internet",
     "jouerSoloIci": "Jouer en solo sur cette machine",
-    "jouerSoloIciNote": "Même sans Internet, avec les règles officielles.",
+    "jouerSoloIciNote": "Même sans Internet.",
     "jouerSoloEnLigne": "Jouer en solo en ligne",
     "ouvrir": "Ouvrir",
     "nouveauMondeSousTitre": "Mener, jouer ou partir en solo",
@@ -6647,6 +6668,8 @@
       "graineAide": "Même graine et même monde de départ : mêmes gens, même météo au départ. Elle ne se change plus une fois la partie lancée.",
       "retirer": "Retirer",
       "regles": "Système de règles",
+      "sesRegles": "Tes règles personnelles ne sont pas encore sur cette machine.",
+      "copierSesRegles": "Les copier",
       "reglesSource": "Les règles sont celles du monde copié : elles le suivent.",
       "source": "Monde de départ",
       "sourceVierge": "Un monde vierge",

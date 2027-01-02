@@ -10,6 +10,7 @@ import PasswordForm from "./PasswordForm";
 import MyInvitePanel from "./MyInvitePanel";
 import DeleteAccountSection from "./DeleteAccountSection";
 import FournisseurIaSection from "./FournisseurIaSection";
+import ReglesDeLaTableSection from "./ReglesDeLaTableSection";
 import AppInstalleeSection from "./AppInstalleeSection";
 
 const idSection = (s: SectionCompte) => `compte-section-${s}`;
@@ -61,7 +62,7 @@ export default function PageCompte({ compte, apparence }: { compte: DonneesCompt
   }
 
   const libelle = (s: SectionCompte) => t(`sections.${s}`);
-  const libelleCourt = (s: SectionCompte) => (s === "invitation" || s === "suppression" || s === "app" ? t(`sectionsCourt.${s}`) : libelle(s));
+  const libelleCourt = (s: SectionCompte) => (s === "invitation" || s === "suppression" || s === "app" || s === "regles" ? t(`sectionsCourt.${s}`) : libelle(s));
 
   const parties = partiesContexte(compte.contexte).map((p) =>
     p.cle === "mene"
@@ -157,6 +158,7 @@ export default function PageCompte({ compte, apparence }: { compte: DonneesCompt
       </>
     ),
     ia: <FournisseurIaSection />,
+    regles: compte.reglesDeLaTable ? <ReglesDeLaTableSection regles={compte.reglesDeLaTable} /> : null,
     app: compte.appAInstaller ? <AppInstalleeSection version={compte.appAInstaller} /> : null,
     suppression: <DeleteAccountSection mondesPossedes={compte.mondesPossedes} />,
   };

@@ -1,3 +1,4 @@
+import type { ReglesSurLaMachine } from "@/lib/ui/copieDesRegles";
 import type { VersionPubliee } from "@/src/core/poste/versionPubliee";
 import { repartirMondes, type MondeAccueil } from "@/lib/ui/accueil";
 
@@ -22,6 +23,8 @@ export interface DonneesCompte {
   appAInstaller: VersionPubliee | null;
   /** V5-72 : la page vient de la base de la machine ; le nom, le mot de passe et la suppression du compte se font en ligne. */
   surLaMachine: boolean;
+  /** V5-73 : ses règles copiées sur cette machine ; `null` ailleurs que sur la machine. */
+  reglesDeLaTable: ReglesSurLaMachine | null;
 }
 
 export function compteDuContexte(mondes: MondeAccueil[]): DonneesCompte["contexte"] {
@@ -38,11 +41,11 @@ export function proposerLApp(contexte: DonneesCompte["contexte"], surUnPoste: bo
   return !surUnPoste && (contexte.mene > 0 || contexte.solo > 0);
 }
 
-export type SectionCompte = "identite" | "connexion" | "ia" | "app" | "invitation" | "apparence" | "langue" | "suppression";
+export type SectionCompte = "identite" | "connexion" | "ia" | "regles" | "app" | "invitation" | "apparence" | "langue" | "suppression";
 
 /** Les sections dans l'ordre décidé ; « Mon lien d'invitation » seulement pour qui a rejoint par un lien, « L'app sur ton ordinateur » seulement s'il y en a une à proposer. */
 export function sectionsCompte(params: { aRejointParUnLien: boolean; avecApp: boolean; surLaMachine?: boolean }): SectionCompte[] {
   // V3.1-224 : « Mon fournisseur d'IA » juste après la connexion — c'est un réglage du compte, pas un goût d'affichage.
-  const toutes: SectionCompte[] = ["identite", "connexion", "ia", "app", "invitation", "apparence", "langue", "suppression"];
-  return toutes.filter((s) => (s !== "invitation" || params.aRejointParUnLien) && (s !== "app" || params.avecApp) && !(params.surLaMachine && (s === "connexion" || s === "suppression")));
+  const toutes: SectionCompte[] = ["identite", "connexion", "ia", "regles", "app", "invitation", "apparence", "langue", "suppression"];
+  return toutes.filter((s) => (s !== "invitation" || params.aRejointParUnLien) && (s !== "app" || params.avecApp) && (s !== "regles" || params.surLaMachine === true) && !(params.surLaMachine && (s === "connexion" || s === "suppression")));
 }
