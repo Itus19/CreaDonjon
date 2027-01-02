@@ -142,8 +142,8 @@ export function poserLesTerres(state: WorldSimState, monde: MondeSim, t: Travail
   nourrirLesCapitales(state, monde);
 }
 
-/** V5-17 (§35.4) — une capitale vit aussi de ses villes : cette part de ce qu'elles nourrissent lui revient, sans dépasser quatre fois sa propre terre. */
-const PART_DES_VILLES = 0.06;
+/** V5-17 (§35.4) — une capitale vit aussi de ses villes : cette part de ce qu'elles nourrissent lui revient (un dixième, réglé par V5-68 sur nos emplacements), sans dépasser quatre fois sa propre terre. */
+const PART_DES_VILLES = 0.1;
 const CAPITALE_MAX = 4;
 
 /**
