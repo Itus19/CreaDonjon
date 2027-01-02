@@ -118,6 +118,8 @@ export interface PresentDeVille {
   sorts: SortsDeVille | null;
   /** V4-346 — le réglage `parole` vit dans ce monde. */
   paroleVivante: boolean;
+  /** V5-80 — le réglage `fois` vit dans ce monde. */
+  foisJugees: boolean;
   /** V4-271 — le réglage `coutumes` vit dans ce monde. */
   coutumesVivantes: boolean;
   /** V4-375 — les langues qu'on entend ici ; `null` : tout le monde se comprend. */
@@ -322,6 +324,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     savoirsVivants: present.knowledge === 1,
     sorts: sortsDuResume(present.spells, siteId),
     paroleVivante: present.speech === 1,
+    foisJugees: present.worship === 1,
     coutumesVivantes: present.customs === 1,
     parlers: parlersDuResume(resume, siteId, regionId ?? siteId, maitre, ville?.peoples ?? []),
     vice: present.vice ? viceDe(present.vice, siteId, maitre) : null,
@@ -507,6 +510,7 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.savoirsVivants ? { knowledge: 1 as const } : {}),
     ...(present.sorts ? { spells: present.sorts } : {}),
     ...(present.paroleVivante ? { speech: 1 as const } : {}),
+    ...(present.foisJugees ? { worship: 1 as const } : {}),
     ...(present.coutumesVivantes ? { customs: 1 as const } : {}),
     ...(present.parlers ? { languages: present.parlers } : {}),
     ...(present.vice ? { vice: { users: present.vice.consommateurs, weight: present.vice.poids, laws: [...present.vice.statuts] } } : {}),

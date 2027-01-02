@@ -11,6 +11,7 @@ import { CRANS_DE_DIPLOMATIE } from "./pactes";
 import { CRANS_DE_TRAVAIL } from "./travail";
 import { CRANS_DE_SAVOIRS } from "./savoirs";
 import { CRANS_DE_PAROLE } from "./voix";
+import { CRANS_DE_FOIS } from "./courants";
 import { CRANS_DE_LANGUES } from "./parlers";
 import { CRANS_DE_PERSONNES } from "./sieges";
 import { CRANS_DES_VIES } from "./filDeVieEtat";
@@ -36,6 +37,8 @@ export const zReglagesDuMonde = z.object({
   denrees: z.enum(CRANS_DES_DENREES).optional(),
   finances: z.enum(CRANS_DE_FINANCES).optional(),
   parole: z.enum(CRANS_DE_PAROLE).optional(),
+  /** V5-80 — une foi jugée à ses rites : `alive`, selon les valeurs et la loi de chaque lieu. */
+  fois: z.enum(CRANS_DE_FOIS).optional(),
   /** V4-355 — comment on y nomme les rangs de la guilde ; ne change rien à l'histoire. */
   rangs: z.enum(JEUX_DE_RANGS).optional(),
   /** V4-271 — les coutumes en partie : `simple` (discrètes), `alive` (vivantes). */
@@ -67,7 +70,7 @@ export const zReglagesDuMonde = z.object({
 });
 export type ReglagesDuMonde = z.infer<typeof zReglagesDuMonde>;
 
-export const REGLAGES_PAR_DEFAUT = { politique: "simple", diplomatie: "simple", parente: "simple", rites: "none", guilde: "none", ombre: "simple", travail: "simple", savoirs: "simple", services: "simple", butin: "manual", eveils: "rare", canalisation: "learned", denrees: "scarcity", finances: "simple", parole: "simple", rangs: "letters", coutumes: "simple", langues: "simple", personnes: "effacees", vies: "figees", profondeur: "plats", lieuxProfonds: "ordinaires", letalite: "mesuree", repeuplement: "jamais", enigmes: "aucune", grandDonjon: "aucun" } as const satisfies Required<ReglagesDuMonde>;
+export const REGLAGES_PAR_DEFAUT = { politique: "simple", diplomatie: "simple", parente: "simple", rites: "none", guilde: "none", ombre: "simple", travail: "simple", savoirs: "simple", services: "simple", butin: "manual", eveils: "rare", canalisation: "learned", denrees: "scarcity", finances: "simple", parole: "simple", fois: "simple", rangs: "letters", coutumes: "simple", langues: "simple", personnes: "effacees", vies: "figees", profondeur: "plats", lieuxProfonds: "ordinaires", letalite: "mesuree", repeuplement: "jamais", enigmes: "aucune", grandDonjon: "aucun" } as const satisfies Required<ReglagesDuMonde>;
 
 /** Le monde avec ces réglages ; un réglage absent garde la valeur du monde. */
 export function avecLesReglages(world: AbstractWorld, r: ReglagesDuMonde | undefined): AbstractWorld {

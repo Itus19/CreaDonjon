@@ -1,4 +1,4 @@
-# ☐ V5-80 — Une foi jugée à ses rites : méfiance, persécution, réputation des fidèles · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V5-80 — Une foi jugée à ses rites : méfiance, persécution, réputation des fidèles · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
@@ -16,12 +16,27 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] À graine fixe, une foi qui valorise le meurtre est plus souvent méprisée ou persécutée qu'une foi qui valorise le don, dans les villes où le meurtre est un délit (test, chiffres écrits).
-- [ ] La même foi violente est mieux reçue dans un État guerrier que dans un État paisible, et une foi de paix y est moins bien reçue (test, chiffres écrits).
-- [ ] La même foi, dans un État dont la cour la pratique, n'est pas persécutée pour ses rites (test).
-- [ ] Un PNJ qui ignore la foi du personnage ne change pas d'attitude (test).
-- [ ] Avec le réglage des fois « simple », l'histoire est identique à l'octet (test).
+- [x] À graine fixe, une foi qui valorise le meurtre est plus souvent méprisée ou persécutée qu'une foi qui valorise le don, dans les villes où le meurtre est un délit (test, chiffres écrits).
+- [x] La même foi violente est mieux reçue dans un État guerrier que dans un État paisible, et une foi de paix y est moins bien reçue (test, chiffres écrits).
+- [x] La même foi, dans un État dont la cour la pratique, n'est pas persécutée pour ses rites (test).
+- [x] Un PNJ qui ignore la foi du personnage ne change pas d'attitude (test).
+- [x] Avec le réglage des fois « simple », l'histoire est identique à l'octet (test).
 
 **Dépend de.** V5-34 (les genres d'actes d'une foi).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait**
+- **Un seul jugement** pour l'histoire et pour le jeu (`src/core/worldgen/foiJugee.ts`) : l'accord des actes de la foi avec les valeurs du lieu, moins ceux que sa loi punit.
+- **L'histoire** : la note s'ajoute au rapport entre les fois ; la foi de la cour n'est pas jugée ; la mise hors la loi est un fait daté, avec l'acte en cause, que l'extinction cite. Réglage du monde « Les fois », « simple » par défaut.
+- **Le jeu** : qui sait quelle est la foi du personnage (`src/core/rules/foiEnVue.ts`, `src/server/services/foiEnVue.ts`), le signe, la parole, le rite vu, le bruit ; la prière en cachette ; le sacrilège d'une foi pourchassée.
+- **L'écran** : une ligne et ses gestes dans la carte « Ta tenue et l'usage » (forme existante, pas d'esquisse) ; côté MJ, ce qu'on pense de chaque foi de la ville.
+- **Règles écrites** : `specs/histoire-du-monde.md` §25.8.
+
+**Chiffres**
+- Sur 400 cours tirées au hasard où le meurtre est un délit : la foi du sang est pourchassée par 227, celle du don par 53 ; méprisée ou pourchassée par 399 contre 310.
+- La même foi du sang : 0,06 chez un peuple guerrier, −0,7 chez un peuple paisible. La foi sans armes : −0,46 et 0,35.
+- Anteau, dix graines, 1 000 ans : persécutions de 35 % des rapports en moyenne à 38 %, fois éteintes de 83 à 100 en tout, même temps de calcul.
+
+**Limites**
+- Les parties déjà commencées gardent leur monde « simple » : le réglage se choisit avec l'histoire.
+- Le chemin est testé sur une base simulée, jamais joué dans une vraie partie.
+- En solo seulement ; à la table, le MJ voit ce que la ville pense de chaque foi et le joue.

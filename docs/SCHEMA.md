@@ -1122,6 +1122,8 @@ Droits : lecture et écriture par qui mène la partie seulement (`app.is_world_a
 
 **Le savoir vendu (V4-275, sans migration).** Champ optionnel de la scène (`scene_states.state.savoir`, `zRegistreDuSavoir`) : `ventes` (80 au plus), `depenses` (60) et `recettes` (40, clés de règle). Le renom n'y est jamais écrit. L'acheteur retient le fait par `npc_knowledge`, facette `sold:<clé>`.
 
+**La foi en vue (V5-80, sans migration).** Champ optionnel de la scène (`scene_states.state.foiEnVue`, `zFoiEnVue`), par personnage : la foi et de quoi en relire la doctrine (`of`, `creed`), le signe porté (`signe`), qui la connaît et depuis quel jour (`sus`, 300 au plus), et les villes où on l'a vue (`villes` : premier jour, témoins). Jamais envoyé tel quel au client. `history_present.worship` et `present.worship` (`1`, facultatif) disent qu'une foi se juge ici à ses rites.
+
 **Le ciel appelé et les oublis (V5-40, sans migration).** Champs optionnels de la scène (`scene_states.state`) : `ciel` (le temps qu'un sort a posé : `ciel`, `lieuId`, `jusquA` en minutes de l'horloge, qui l'a lancé, par quel sort, et s'il tient par concentration) et `oublis` (60 au plus : `knowerId` et `cle`, la facette ou l'affirmation que ce PNJ ne sait plus du personnage ; la ligne de `npc_knowledge` reste, qui lit l'écarte).
 
 **Les bêtes et la viande (V4-78, sans migration).** Champs optionnels de la scène (`scene_states.state`) : `betes` (les créatures du combat qui sont des bêtes, leur espèce et leur contrée), `carcasses` (douze au plus : espèce, lieu, jour, kilos restants, peau), et `proie` sur l'esprit d'un combattant qui ne cherche qu'à fuir. Dans le bloc `inventory`, `wild.fresh_until` est le dernier jour où une viande ou un poisson se mange, et l'usage `hide` marque une peau.

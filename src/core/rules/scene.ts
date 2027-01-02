@@ -30,6 +30,7 @@ import { zEtatDuMilieu, zMilieuPose, type EtatDuMilieu, type MilieuPose } from "
 import { zJustice, type Justice } from "../reputation/justice";
 import { zMaisonDuPersonnage, type MaisonDuPersonnage } from "./maisonDuPersonnage";
 import { zCoutumesDuPersonnage, type CoutumesDuPersonnage } from "./coutumesEtat";
+import { zFoiEnVue, type FoiEnVue } from "./foiEnVue";
 import { zDevoirs, type Devoirs } from "./devoirsEtat";
 import { zFonctionsTenues, type FonctionTenue } from "../fonctions/fonction";
 import { zGouvernements, type Gouvernement } from "../fonctions/gouvernement";
@@ -645,6 +646,8 @@ export interface SceneState {
   credits?: Record<string, Credit>;
   /** V4-271 : ce que les villes ont relevé du personnage, et qui l'a reçu comme hôte. */
   coutumes?: Record<string, CoutumesDuPersonnage>;
+  /** V5-80 (`specs/histoire-du-monde.md` §25.8) : qui connaît la foi du personnage, et où on l'a vue ; jamais envoyé tel quel au client. */
+  foiEnVue?: Record<string, FoiEnVue>;
   /** V4-293 (`specs/societes.md` §12.2) : par personnage, ce qu'il tient et ce qu'il y a décidé ; jamais un compte (`fonctions/`). */
   fonctions?: Record<string, FonctionTenue[]>;
   /** V4-298 (`specs/societes.md` §12.5) : par ville, ce que le personnage y a décidé, la colère qu'il y lève, sa campagne. */
@@ -1114,6 +1117,8 @@ export const zSceneState = z.object({
   bruits: zBruits.optional(),
   credits: z.record(z.string(), zCredit).optional(),
   coutumes: z.record(z.string(), zCoutumesDuPersonnage).optional(),
+  /** V5-80 : ce que les gens savent de la foi du personnage ; jamais envoyé tel quel au client. */
+  foiEnVue: z.record(z.string(), zFoiEnVue).optional(),
   fonctions: z.record(z.string(), zFonctionsTenues).optional(),
   gouvernements: zGouvernements.optional(),
   /** V4-97 : les personnes à gages de chaque personnage. */

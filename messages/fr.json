@@ -2815,7 +2815,7 @@
     },
     "tenue": {
       "titre": "Ta tenue et l'usage",
-      "gestes": { "undress": "Te dévêtir", "lighten": "T'alléger", "dress": "Te rhabiller", "cover_head": "Couvrir ta tête", "veil": "Te voiler", "bare_head": "Découvrir ta tête", "sheathe": "Ranger tes armes", "arm": "Reprendre tes armes", "ask": "Demander les coutumes", "accept_rite": "Accepter", "decline_rite": "Décliner" }
+      "gestes": { "undress": "Te dévêtir", "lighten": "T'alléger", "dress": "Te rhabiller", "cover_head": "Couvrir ta tête", "veil": "Te voiler", "bare_head": "Découvrir ta tête", "sheathe": "Ranger tes armes", "arm": "Reprendre tes armes", "ask": "Demander les coutumes", "accept_rite": "Accepter", "decline_rite": "Décliner", "tell_faith": "Dire ta foi", "wear_sign": "Porter le signe de ta foi", "hide_sign": "Cacher le signe de ta foi", "pray_in_secret": "Prier en cachette" }
     },
     "biens": {
       "titre": "À vendre ici",
@@ -6975,6 +6975,13 @@
         "simpleAide": "Chaque ville a ses mœurs et ses lois, sans que personne ne juge la tenue ou les gestes du personnage.",
         "alive": "Vivantes",
         "aliveAide": "On voit comment les gens d'ici s'habillent et ce qu'ils fêtent. Manquer à l'usage attire des regards, un scandale ou la garde, selon la ville."
+      },
+      "fois": {
+        "titre": "Les fois",
+        "simple": "Simples",
+        "simpleAide": "Ce qu'un pouvoir fait d'une autre foi dépend de son ouverture et de sa piété, pas de ce que cette foi demande.",
+        "alive": "Jugées à leurs rites",
+        "aliveAide": "Chaque lieu juge une foi selon ses propres valeurs et sa loi : ce que l'un pourchasse, un autre l'accueille. Se savoir fidèle d'une foi mal vue pèse sur l'accueil du personnage, qui peut la taire."
       },
       "parole": {
         "titre": "La parole",
