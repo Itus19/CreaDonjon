@@ -14,7 +14,7 @@ import { environnement, executer, exigerReussite, portLibre, programme, type Pie
  */
 export class Postgres {
   port = 0;
-  private readonly donnees: string;
+  readonly donnees: string;
   private readonly journal: string;
 
   constructor(
@@ -86,9 +86,9 @@ export class Postgres {
     await this.pgCtl("-m", "immediate", "-w", "-t", "10", "stop");
   }
 
-  /** Exécute du SQL, d'un bloc : tout passe ou rien. */
-  sql(texte: string): Promise<string> {
-    const args = ["-h", "127.0.0.1", "-p", String(this.port), "-U", "postgres", "-d", "postgres", "-X", "-q", "-At", "-w", "-1", "-v", "ON_ERROR_STOP=1", "-f", "-"];
+  /** Exécute du SQL, d'un bloc : tout passe ou rien. `enUnBloc: false` : le texte ouvre et ferme ses propres transactions. */
+  sql(texte: string, { enUnBloc = true } = {}): Promise<string> {
+    const args = ["-h", "127.0.0.1", "-p", String(this.port), "-U", "postgres", "-d", "postgres", "-X", "-q", "-At", "-w", ...(enUnBloc ? ["-1"] : []), "-v", "ON_ERROR_STOP=1", "-f", "-"];
     const env = environnement(this.pieces, { PGPASSWORD: this.secret, PGCLIENTENCODING: "UTF8", PGOPTIONS: "-c client_min_messages=warning" });
     return exigerReussite("Une instruction", executer(programme(this.pieces, "psql"), args, { env, entree: texte }));
   }

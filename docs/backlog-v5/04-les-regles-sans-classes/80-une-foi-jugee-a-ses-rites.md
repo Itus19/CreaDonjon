@@ -7,6 +7,7 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 **À faire.**
 - Lire d'abord `specs/regles-sans-classes.md` §7.7, `specs/histoire-du-monde.md` §25 (attitudes envers une foi, conversions, lieu caché, guerre de foi) et la doctrine de V4-384.
 - **Dans l'histoire** : comparer les actes que la doctrine valorise à la loi du lieu (`worldgen/lois.ts`). Plus ils sont des délits, plus l'attitude glisse de l'entente vers le mépris, puis la persécution. Réutiliser les attitudes et leurs effets existants, sans mécanique nouvelle ; la cause est écrite dans le fait, pour le récit et le wiki. Une foi que la cour pratique elle-même n'est pas jugée ainsi : c'est la loi qui plie.
+- **Dans les deux sens** (précision de l'auteur du 1er janvier 2027) : tout dépend du lieu et de sa politique. Comparer aussi les valeurs de la doctrine à celles du peuple et du régime (`specs/societes.md`, les pôles de valeurs ; l'humeur guerrière de l'État). Un pays belliqueux accueille une foi de la guerre et du sang, l'entente y monte ; le même pays se méfie d'une foi de la paix et du pardon. Aucune foi n'est mauvaise en soi : seul l'écart avec le lieu compte.
 - **En jeu** : être connu comme fidèle d'une foi méprisée ou persécutée change l'attitude de départ des présents et la réputation, par ce que chaque PNJ sait du personnage (il faut qu'il le sache : un signe porté, un rite vu, une rumeur). Un rite qui est un délit se juge comme tout délit.
 - **Cacher sa foi** : le personnage peut la taire ou la dissimuler, par les règles de dissimulation existantes.
 - Mesurer au banc de cohérence : sur dix graines, la part des fois éteintes et des persécutions ne doit pas sortir des fourchettes sans qu'on le décide ; tenir le budget de temps de l'histoire.
@@ -16,6 +17,7 @@ Thème : [04-les-regles-sans-classes](00-contexte.md) · Index : [BACKLOG_V5.md]
 
 **Critères d'acceptation**
 - [ ] À graine fixe, une foi qui valorise le meurtre est plus souvent méprisée ou persécutée qu'une foi qui valorise le don, dans les villes où le meurtre est un délit (test, chiffres écrits).
+- [ ] La même foi violente est mieux reçue dans un État guerrier que dans un État paisible, et une foi de paix y est moins bien reçue (test, chiffres écrits).
 - [ ] La même foi, dans un État dont la cour la pratique, n'est pas persécutée pour ses rites (test).
 - [ ] Un PNJ qui ignore la foi du personnage ne change pas d'attitude (test).
 - [ ] Avec le réglage des fois « simple », l'histoire est identique à l'octet (test).

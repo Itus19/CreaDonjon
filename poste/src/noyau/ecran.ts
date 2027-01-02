@@ -14,6 +14,11 @@ export type Etat = Ecran | { readonly panne: Message };
 export const DEMARRAGE: Ecran = { texte: "Démarrage de l'app…", part: null };
 export const RETARD: Ecran = { ...DEMARRAGE, detail: "Le premier lancement d'une version est plus long : Windows vérifie ses fichiers." };
 export const CONNEXION: Ecran = { texte: "Connexion à la base en ligne…", part: null };
+/** La base de la machine (V5-70, V5-71) : à la première ouverture, et après une mise à jour. */
+export const BASE_DU_POSTE = {
+  "mise-a-niveau": { texte: "Préparation de tes parties sur cet ordinateur…", part: null },
+  regles: { texte: "Installation des règles du jeu…", detail: "Une seule fois, puis quand elles changent.", part: null },
+} satisfies Record<string, Ecran>;
 export const OUVERTURE: Ecran = { texte: "Ouverture de tes mondes…", part: null };
 
 /** Le temps que reste chaque illustration du carrousel, fondu compris. */
