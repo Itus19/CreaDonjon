@@ -4,6 +4,8 @@ Thème : [05-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V5.md](../
 
 **Étude.** `docs/audit/2026-12-30-generateur-d-images.md`. §3, §6.
 
+**Spec.** `specs/images-du-monde.md` §2 (invariants), §5 (reteinte, repeint), §6 (contrat du fournisseur), §7 (fichiers, `assets.generated`), §8 (fiche de modèle), §12 (tests). ADR 0242, **proposé** : ne pas coder avant l'accord de l'auteur sur la dépendance et la colonne.
+
 **Objectif.** L'app ne sait parler qu'à des modèles de texte. Une fois le ticket fait, elle sait demander une image à un moteur local, sans jamais gêner le récit.
 
 **À faire.**

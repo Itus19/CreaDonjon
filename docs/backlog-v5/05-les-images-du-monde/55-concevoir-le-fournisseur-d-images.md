@@ -29,4 +29,4 @@ Thème : [05-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V5.md](../
 
 **Dépend de.** V5-54, et le choix de l'auteur entre les propositions A, B et C.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.** `docs/adr/0242-les-images-du-monde.md` (proposé) et `specs/images-du-monde.md`, le 2 janvier 2027. Le moteur retenu (OpenVINO GenAI piloté depuis Node) a été essayé sans Python : chargement 14 s, un buste en 5,6 s. Un changement de schéma est nécessaire (une colonne `assets.generated`) : il est dit dans l'ADR et attend l'auteur. Écrit sans V5-54 : ce qui dépend de la Surface est listé dans l'ADR. Le ticket se ferme à l'acceptation de l'ADR.

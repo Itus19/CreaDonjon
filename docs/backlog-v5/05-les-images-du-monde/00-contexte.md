@@ -8,6 +8,8 @@ Demande de l'auteur (30 décembre 2026, fil « Étudier un générateur d'images
 
 `docs/audit/2026-12-30-generateur-d-images.md` (V5-53). Sur une machine sans carte graphique (4 cœurs, 16 Go), SDXL Turbo avec OpenVINO rend un paysage en 10 à 15 secondes et un portrait en 6 à 7 secondes, dans un style qui tient sur une série. Il occupe 4,5 Go de disque et 8 Go de mémoire pendant qu'il travaille : jamais en même temps que le modèle de texte sur 16 Go.
 
+**Conception.** `specs/images-du-monde.md` et l'ADR 0242 (proposé, 2 janvier 2027) : l'auteur a choisi la proposition B le 31 décembre.
+
 ## Les principes
 
 - **L'image est un décor, jamais une donnée.** Rien de ce qu'elle montre ne revient dans le moteur (règles 8 et 9, ADR 0148).
