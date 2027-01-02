@@ -247,7 +247,7 @@ export async function pacteVu(supabase: TypedClient, p: { entityId: string; camp
     max: c.max,
     enSolo,
     mene,
-    puissances: puissances.map(({ source, name, genre, conduite }) => ({ source, name, genre, conduite })),
+    puissances: puissances.map(({ source, name, kind, genre, conduite }) => ({ source, name, kind, genre, conduite })),
     sorts: sorts.sort((a, b) => a.niveau - b.niveau || a.nom.localeCompare(b.nom, p.locale)),
   };
 }
