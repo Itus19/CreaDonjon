@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import type { Locale } from "@/src/i18n/request";
+import { lireTaFoiEnVue } from "@/src/server/services/foiEnVue";
 import { lireTaTenue } from "@/src/server/services/coutumes";
 import { lireTesTroupeaux } from "@/src/server/services/troupeauDuPersonnage";
 import { lireCeQueTuPossedes } from "@/src/server/services/biens";
@@ -55,7 +56,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   // V4-299 : ce qu'il tient déjà va dans « Mes charges » ; restent ici ce qui se vend, les postes à pourvoir et les charges à briguer.
   // V4-298 : la charge qu'il tient ou brigue ici, ses lois et ce qu'on en pense ; vide dans un monde simple.
   const locale = (await getLocale()) as Locale;
-  const [tenue, murs, betes, gens, gouverne, credit, devoirs, travail, maison, logis, milieux, guilde, savoir, bruits, langues] = await Promise.all([lireTaTenue(supabase, qui), lireCeQueTuPossedes(supabase, qui), lireTesTroupeaux(supabase, qui), lireTesGens(supabase, qui), lireCeQueTuGouvernes(supabase, qui), lireCeQueTuDois(supabase, qui), lireTesDevoirs(supabase, qui), lireTonTravail(supabase, { ...qui, locale }), lireTaMaison(supabase, qui), lireTonLogis(supabase, qui), lireTesMilieux(supabase, qui), lireTaGuilde(supabase, qui), lireTonSavoir(supabase, { ...qui, locale }), lireTesBruits(supabase, qui), lireTesLangues(supabase, qui)]);
+  const [tenue, foiEnVue, murs, betes, gens, gouverne, credit, devoirs, travail, maison, logis, milieux, guilde, savoir, bruits, langues] = await Promise.all([lireTaTenue(supabase, qui), lireTaFoiEnVue(supabase, qui), lireCeQueTuPossedes(supabase, qui), lireTesTroupeaux(supabase, qui), lireTesGens(supabase, qui), lireCeQueTuGouvernes(supabase, qui), lireCeQueTuDois(supabase, qui), lireTesDevoirs(supabase, qui), lireTonTravail(supabase, { ...qui, locale }), lireTaMaison(supabase, qui), lireTonLogis(supabase, qui), lireTesMilieux(supabase, qui), lireTaGuilde(supabase, qui), lireTonSavoir(supabase, { ...qui, locale }), lireTesBruits(supabase, qui), lireTesLangues(supabase, qui)]);
   const offres = <L extends { id?: string }>(lignes: L[]): L[] => lignes.filter((l) => l.id === undefined);
-  return NextResponse.json({ ...lu, tenue, biens: offres([...murs, ...betes]), gens: offres(gens), gouverne: offres(gouverne), credit, devoirs, travail, maison, logis, milieux, guilde, savoir, bruits, langues }, { status: 200 });
+  return NextResponse.json({ ...lu, tenue: [...tenue, ...foiEnVue], biens: offres([...murs, ...betes]), gens: offres(gens), gouverne: offres(gouverne), credit, devoirs, travail, maison, logis, milieux, guilde, savoir, bruits, langues }, { status: 200 });
 }

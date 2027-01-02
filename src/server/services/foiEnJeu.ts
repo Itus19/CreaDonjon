@@ -76,7 +76,7 @@ export async function jugerParSaFoi(supabase: TypedClient, ctx: CharacterActionC
 const memeTexte = (a: string, b: string): boolean => normalizeForMatching(a).trim() === normalizeForMatching(b).trim();
 
 /** La foi de sa page et sa doctrine ; une foi que le monde ne connaît pas suit les domaines qu'elle nomme. `null` : aucune. */
-async function foiDeLaPage(supabase: TypedClient, ctx: Pick<CharacterActionContext, "entityId" | "worldId">): Promise<({ nom: string } & FoiLue) | null> {
+export async function foiDeLaPage(supabase: TypedClient, ctx: Pick<CharacterActionContext, "entityId" | "worldId">): Promise<({ nom: string } & FoiLue) | null> {
   const nom = (await lireLaFoiDeLaPage(supabase, ctx.entityId)).slice(0, 300);
   if (!nom) return null;
   // Qui suit une foi cachée la connaît : sa page la nomme déjà.

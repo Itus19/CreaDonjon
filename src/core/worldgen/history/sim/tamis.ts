@@ -249,6 +249,8 @@ function resumeDeCause(event: SimEvent, cause: SimEvent, presentYear: number): s
       return cause.fact === "reserves_detruites" ? "après la destruction de greniers" : `à la suite des événements de ${cause.year}`;
     case "schism":
       return "après un schisme";
+    case "faith":
+      return `après avoir été mis hors la loi en ${cause.year}`;
     case "succession":
       return { regency: "sous une régence", crisis: "pendant une crise de succession", partition: `après le partage du royaume en ${cause.year}`, union: `après l'union des couronnes en ${cause.year}`, marriage: `par un mariage de ${cause.year}` }[cause.outcome];
     case "ruler_death":
@@ -357,7 +359,7 @@ export function notesDeCause(journal: readonly SimEvent[], gardes: readonly numb
     const cause = journal[i].cause;
     if (cause === undefined || !("because" in cause)) continue;
     // V4-52 : une guerre de religion n'a pas d'événement pour cause ; elle le dit quand même.
-    if (cause.kind === "foi") notes[idOf(journal[i])] = "au nom de la foi";
+    if (cause.kind === "foi" && journal[i].kind !== "faith") notes[idOf(journal[i])] = "au nom de la foi";
     // V5-18 : ce qui a tracé un chemin, ou laissé une route à l'abandon.
     if (cause.kind === "fondation") notes[idOf(journal[i])] = "tracé par les pas des colons";
     if (cause.kind === "entretien") notes[idOf(journal[i])] = "plus personne n'est payé pour la tenir";

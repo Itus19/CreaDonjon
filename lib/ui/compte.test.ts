@@ -31,6 +31,9 @@ describe("sections du Compte (V3.1-80)", () => {
   it("sans lien d'invitation, la section et son entrée de sommaire disparaissent", () => {
     expect(sectionsCompte({ aRejointParUnLien: false, avecApp: false })).toEqual(["identite", "connexion", "ia", "apparence", "langue", "suppression"]);
   });
+  it("sur la machine : ses règles à copier, ni connexion ni suppression (V5-72, V5-73)", () => {
+    expect(sectionsCompte({ aRejointParUnLien: false, avecApp: false, surLaMachine: true })).toEqual(["identite", "ia", "regles", "apparence", "langue"]);
+  });
 });
 
 describe("proposer l'app à installer (V4-7)", () => {

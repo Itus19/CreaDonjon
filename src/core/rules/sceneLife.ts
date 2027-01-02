@@ -37,6 +37,8 @@ import { tenueDeLaVille } from "../worldgen/culture/tenue";
 import { GESTE_DE_FETE_FR } from "../../i18n/cultureFr";
 import { phraseDeLaCoutume, phraseDeLaTenueDe, phraseDeLaTenueDIci } from "../../i18n/coutumesFr";
 import { loiDeLaVille, phraseDeLaGarde, phraseDesPeines } from "../worldgen/loi";
+import { direLAccueil } from "../../i18n/foiEnVueFr";
+import { commentOnTient } from "./foiEnVue";
 import { phraseDeLAffaire } from "../reputation/justice";
 import type { Langue } from "../worldgen/langue";
 import { direLaMarque, direLePasse, passeViolent, phraseDeLaViolence, violenceDeLaVille, type ReglagesDeViolence } from "../worldgen/violenceEnVille";
@@ -625,10 +627,13 @@ export function secretDesFois(scene: SceneState | null, pnj: readonly { entityId
   if (!scene || !life || !present || fois.length === 0) return [];
   const [premiere, ...autres] = fois;
   const usages = direLesEcarts(premiere!.ways);
+  // V5-80 : ce qu'on pense ici de chacune, là où une foi se juge à ses rites.
+  const loi = present.worship === 1 ? loiDeLaVille(life.settlement, regimeDeLaVie(life)) : null;
+  const jugee = (f: (typeof fois)[number]): string => (loi && f.doctrine ? ` ; ${direLAccueil(commentOnTient(life.settlement, loi, { nom: f.name, faits: f.doctrine, ways: f.ways }))}` : "");
   const lignes = [
     `La foi la plus suivie : ${direLaFoi(premiere!)}${usages ? ` ; ${usages}` : ""}.`,
     ...[doctrineEnBref(premiere!)].filter((x) => x !== null),
-    ...autres.map((f) => `${f.status === "hidden" ? "Pourchassé, on le pratique en cachette" : "Admis à côté"} : ${direLaFoi(f)}${f.ways.length > 0 ? ` ; ${direLesEcarts(f.ways)}` : ""}.`),
+    ...autres.map((f) => `${f.status === "hidden" ? "Pourchassé, on le pratique en cachette" : "Admis à côté"} : ${direLaFoi(f)}${f.ways.length > 0 ? ` ; ${direLesEcarts(f.ways)}` : ""}${jugee(f)}.`),
   ];
   // Seule une foi qui n'est pas celle de tout le monde vaut d'être dite.
   const personnes = autres.length === 0 ? [] : gensDIci(scene, life, present, pnj).flatMap((g) => {

@@ -20,6 +20,7 @@ import { liensPossibles } from "./liens";
 import { CRANS_DES_VIES } from "./filDeVieEtat";
 import { CRANS_DE_PERSONNES } from "./sieges";
 import { CRANS_DE_PAROLE } from "./voix";
+import { CRANS_DE_FOIS } from "./courants";
 import { zEspeceDePeuple } from "./longevite";
 import { zRessources, zTerreDuSite } from "./milieu";
 
@@ -252,6 +253,8 @@ export const zAbstractWorld = z
     savoirs: z.enum(CRANS_DE_SAVOIRS).optional(),
     /** V4-346 — les voix d'une ville et ce que le pouvoir fait de la parole ; absent : simple, les nouvelles d'avant. */
     parole: z.enum(CRANS_DE_PAROLE).optional(),
+    /** V5-80 — une foi se juge à ses rites, selon le lieu ; absent : simple, les rapports de pouvoir seuls. */
+    fois: z.enum(CRANS_DE_FOIS).optional(),
     /** V4-271 — les coutumes se voient et se jugent en partie ; absent : discrètes. L'histoire ne le lit pas. */
     coutumes: z.enum(CRANS_DE_COUTUMES).optional(),
     /** V4-356 — combien de niveaux les lieux d'aventure peuvent avoir ; absent : `plats`, un seul. L'histoire ne le lit pas. */

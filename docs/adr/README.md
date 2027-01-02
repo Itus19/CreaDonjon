@@ -232,3 +232,4 @@ Une ligne par décision : numéro, titre, statut. **Cherche ici avant d'ouvrir u
 | [0236](0236-les-regles-officielles-dans-un-seul-fichier.md) | Les règles officielles du poste : le résultat de l'import dans un fichier, posé d'un bloc quand il change | acceptée |
 | [0237](0237-la-base-du-poste-se-met-a-niveau-seule.md) | La base du poste reçoit les migrations à l'ouverture, chacune dans sa transaction ; une copie des fichiers avant, remise si l'une échoue | acceptée |
 | [0238](0238-deux-origines-une-app.md) | Deux bases dans une app : une adresse par base (`127.0.0.1` pour la table, `solo.localhost` pour la machine), et l'hôte demandé décide seul | acceptée |
+| [0239](0239-copier-ses-regles-en-sens-unique.md) | Copier ses règles de la table vers la machine : sens unique, seulement les siennes, d'après un registre d'empreintes qui épargne ce qu'on a retouché ici | acceptée |

@@ -202,6 +202,8 @@ export function interetDuFait(e: HistoryEvent, regard: Regard): InteretDuFait {
       return { pouvoir: e.outcome === "crisis" || e.outcome === "partition" ? "wounds" : "none", foi: "none", sujet: "succession" };
     case "schism":
       return regard.religionId === e.parentId ? { pouvoir: "none", foi: "wounds", sujet: "faith" } : RIEN;
+    case "faith":
+      return e.form === "outlawed" && regard.stateId === e.stateId ? { pouvoir: "serves", foi: regard.religionId === e.religionId ? "wounds" : "none", sujet: "faith" } : RIEN;
     case "state_religion":
       return regard.stateId === e.stateId ? { pouvoir: "none", foi: regard.religionId === e.religionId ? "serves" : "wounds", sujet: "faith" } : RIEN;
     case "tax_revolt":

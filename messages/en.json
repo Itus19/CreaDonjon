@@ -2026,6 +2026,7 @@
       "identite": "Identity",
       "connexion": "Sign-in",
       "ia": "My AI provider",
+      "regles": "My rules from the table",
       "app": "The app on your computer",
       "invitation": "My invitation link",
       "apparence": "Appearance",
@@ -2033,9 +2034,29 @@
       "suppression": "Delete account"
     },
     "sectionsCourt": {
+      "regles": "My rules",
       "app": "The app",
       "invitation": "Invitation",
       "suppression": "Delete"
+    },
+    "reglesDeLaTable": {
+      "intro": "Your personal rules live at the online table. Copy them here to play solo with them, even offline.",
+      "aucune": "None are on this machine yet.",
+      "dejaLa": "On this machine: {noms}.",
+      "copier": "Copy from the table",
+      "recopier": "Fetch what changed",
+      "enCours": "Copying…",
+      "faite": "{nombre, plural, one {One rule fetched from the table} other {# rules fetched from the table}}.",
+      "rienDeNeuf": "Nothing changed at the table since the last copy.",
+      "ecartes": "{nombre, plural, one {One variant builds} other {# variants build}} on someone else's rules and is not copied.",
+      "issues": {
+        "hors-ligne": "The table does not answer: copying needs the Internet.",
+        "connexion": "Sign in to the online table first, then come back here.",
+        "autre-compte": "The table is open under another account than this machine's.",
+        "perimee": "The copy did not finish. Try again.",
+        "echec": "The copy stopped halfway. What was copied stays; try again to finish."
+      },
+      "sensUnique": "Nothing goes back to the table. A rule you edited here is replaced only if it changed at the table; a rule created here stays."
     },
     "appIntro": "To run a table, or play solo with an AI running at home, install the app: it opens in its own window, with the same worlds and the same account.",
     "appTelecharger": "Download for Windows",
@@ -2122,9 +2143,9 @@
   },
   "accueil": {
     "nouvellePartie": "New game",
-    "nouvellePartieNote": "Solo, even offline, with the official rules",
+    "nouvellePartieNote": "Solo, even offline",
     "jouerSoloIci": "Play solo on this computer",
-    "jouerSoloIciNote": "Even offline, with the official rules.",
+    "jouerSoloIciNote": "Even offline.",
     "jouerSoloEnLigne": "Play solo online",
     "ouvrir": "Open",
     "nouveauMondeSousTitre": "Run, play or go solo",
@@ -2815,7 +2836,7 @@
     },
     "tenue": {
       "titre": "Your dress and local custom",
-      "gestes": { "undress": "Undress", "lighten": "Dress lightly", "dress": "Get dressed", "cover_head": "Cover your head", "veil": "Veil yourself", "bare_head": "Bare your head", "sheathe": "Put weapons away", "arm": "Take weapons back", "ask": "Ask about customs", "accept_rite": "Accept", "decline_rite": "Decline" }
+      "gestes": { "undress": "Undress", "lighten": "Dress lightly", "dress": "Get dressed", "cover_head": "Cover your head", "veil": "Veil yourself", "bare_head": "Bare your head", "sheathe": "Put weapons away", "arm": "Take weapons back", "ask": "Ask about customs", "accept_rite": "Accept", "decline_rite": "Decline", "tell_faith": "Speak of your faith", "wear_sign": "Wear the sign of your faith", "hide_sign": "Hide the sign of your faith", "pray_in_secret": "Pray in secret" }
     },
     "biens": {
       "titre": "For sale here",
@@ -6650,6 +6671,8 @@
       "graineAide": "Same seed and same starting world: same people, same starting weather. It can't change once the game starts.",
       "retirer": "Reroll",
       "regles": "Ruleset",
+      "sesRegles": "Your personal rules are not on this machine yet.",
+      "copierSesRegles": "Copy them",
       "reglesSource": "The rules are those of the copied world: they follow it.",
       "source": "Starting world",
       "sourceVierge": "A blank world",
@@ -7006,6 +7029,13 @@
         "rulesAide": "Common is spoken everywhere and is enough for everything. Each species speaks its own language among its kin: knowing it lets the character hear market talk and be trusted sooner. The character speaks the languages on their sheet.",
         "peoples": "By people",
         "peoplesAide": "Each people has its language, each region its trade tongue. Where nobody understands the character: no haggling, disadvantage to persuade, news and customs only half learned. A language can be learned, and an interpreter hired by the day."
+      },
+      "fois": {
+        "titre": "Faiths",
+        "simple": "Simple",
+        "simpleAide": "What a ruler makes of another faith depends on their openness and piety, not on what that faith asks.",
+        "alive": "Judged by their rites",
+        "aliveAide": "Each place judges a faith by its own values and law: what one hunts down, another welcomes. Being known as faithful to a distrusted faith weighs on how the character is received; they may keep it quiet."
       },
       "parole": {
         "titre": "Speech",

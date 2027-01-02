@@ -197,8 +197,10 @@ export function idOf(event: HistoryEvent): string {
     case "state_religion":
       return eventId(event.kind, event.year, event.stateId);
     case "schism":
-    case "faith":
       return eventId(event.kind, event.year, event.religionId);
+    case "faith":
+      // V5-80 : deux États peuvent proscrire la même foi la même année.
+      return eventId(event.kind, event.year, event.form === "outlawed" ? `${event.religionId}:${event.stateId}` : event.religionId);
     case "played_fact":
       return event.factId;
     case "road_built":
@@ -544,7 +546,7 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
     case "played_fact":
       return { etats: event.stateId === null ? [] : [event.stateId], villes: event.siteId === null ? [] : [event.siteId] };
     case "faith":
-      return { etats: [], villes: [] };
+      return { etats: event.form === "outlawed" ? [event.stateId] : [], villes: [] };
     case "response":
       return { etats: event.stateId === null ? [] : [event.stateId], villes: event.siteIds };
   }

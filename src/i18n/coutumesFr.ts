@@ -1,3 +1,4 @@
+import type { GesteDeFoiEnVue } from "./foiEnVueFr";
 import type { Cran, Pratique } from "@/src/core/worldgen/coutumes";
 import type { EN_JEU, Manquement, SuiteDuManquement } from "@/src/core/worldgen/coutumesEnVille";
 import { NOUVELLES_VALEURS, type NouvelleValeur } from "@/src/core/worldgen/valeurs";
@@ -153,7 +154,7 @@ export const RITE_FR = {
   attend: (nom: string) => `${nom} t'offre l'hospitalité et attend ta réponse.`,
   hote: (noms: readonly string[]) => `Tu es l'hôte de ${noms.join(", ")}.`,
 } as const;
-export type GesteDeCoutume = GesteDeTenue | "ask" | "accept_rite" | "decline_rite";
+export type GesteDeCoutume = GesteDeTenue | "ask" | "accept_rite" | "decline_rite" | GesteDeFoiEnVue;
 export const PHRASES_DE_COUTUME = { ask: "Je demande quelles sont les coutumes d'ici.", accept_rite: "J'accepte l'hospitalité.", decline_rite: "Je décline l'hospitalité." } as const;
 /** Une ligne de la carte « Ta tenue et l'usage ». */
 export interface LigneDeCoutume { ville?: string; texte: string; gestes: { cle: GesteDeCoutume; phrase: string }[] }

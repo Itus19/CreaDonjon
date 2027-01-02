@@ -1,3 +1,4 @@
+import { ACTE_DE_FOI_FR } from "@/src/i18n/foiFr";
 import { BANDE_FR, FIN_DE_BANDE_FR } from "../../../i18n/bandesFr";
 import { estUnPeuple } from "../bandes";
 import { demandeDeLaCle } from "../demandes";
@@ -766,6 +767,18 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         summary: `Jusqu'à ${event.size} personnes.${event.end === null ? "" : ` ${estUnPeuple(event.band) && event.end === "dispersee" ? "La faim le disperse." : FIN_DE_BANDE_FR[event.end]}`}`,
         visibility,
         scope: event.end === "seigneur" ? "notable" : "detail",
+      };
+    }
+    // V5-80 — un État juge une foi à ses rites.
+    if (event.kind === "faith" && event.form === "outlawed") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "faith",
+        title: `${capitalize(nameOf(event.stateId))} met le ${event.name} hors la loi`,
+        summary: event.act ? `Cette foi honore ${ACTE_DE_FOI_FR[event.act].dit}, et la loi du pays le punit.` : "Ce qu'elle prêche y est tenu pour un scandale.",
+        visibility,
+        scope: "detail",
       };
     }
     if (event.kind === "faith") {

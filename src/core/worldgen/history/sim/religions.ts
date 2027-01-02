@@ -1,7 +1,13 @@
 import { quiPreche } from "./decideurs";
 import type { AbstractWorld } from "../../world";
 import { CLES_D_ECARTS, ECARTS, MOTIFS_DE_COURANT, nommerLeCourant, tirerLesEcarts, type EcartDef, type MotifDeCourant } from "../../courants";
+import { ecartsHerites, faitsDesFois } from "../../doctrine";
+import { graviteSelonLesMoeurs, jugerUneFoi, penchantDeLaFoi, type JugementDeFoi, type PenchantDeFoi } from "../../foiJugee";
+import type { ActeDeFoi } from "../../../rules/foi";
 import { MORES_AXES, NB_AXES, type MoresAxis } from "../../moeurs";
+import { NB_INTIMES } from "../../intime";
+import { NB_NOUVELLES_VALEURS } from "../../valeurs";
+import { climatsDesPeuples } from "./lignees";
 import { CLES_DE_TRACES, type CleDeTrace } from "../../reponses";
 import type { HistoryEvent } from "../simulate";
 import { tirage } from "./couches";
@@ -121,6 +127,10 @@ export interface ReligionsSim {
   parts: number[];
   /** Le courant d'État (indice, −1 : aucun), par État : celui qui domine sa capitale. */
   religionDEtat: number[];
+  /** V5-80 — ce que chaque foi demande (`foiJugee.ts`), par indice ; absent au réglage « simple ». */
+  penchants?: PenchantDeFoi[];
+  /** V5-80 — les fois qu'un État s'est mis à pourchasser pour leurs rites : `[État, foi, année]`, une fois chacune. */
+  proscrites?: [number, number, number][];
 }
 
 /** Ce que la couche garde d'une année à l'autre sans le sérialiser. */
@@ -142,6 +152,8 @@ export interface TravailReligions {
   partis: Int32Array;
   partsDesPartis: Float64Array;
   nbPartis: number;
+  /** V5-80 — ce que demande la foi d'indice `k` ; `null` au réglage « simple ». */
+  penchantDe: ((k: number) => PenchantDeFoi) | null;
   /** Les chances de naître (les constantes ; un test peut les forcer). */
   chances: Record<MotifDeCourant, number>;
 }
@@ -186,9 +198,34 @@ function completer(r: ReligionsSim): void {
   r.motif = r.ids.map(() => -1);
 }
 
+/**
+ * V5-80 — ce que demande une foi, lu de ce qui ne change jamais chez elle : sa
+ * forme, ses dieux et ses écarts. Les valeurs de ses fidèles, qui suivent
+ * l'histoire, n'y comptent pas : une foi n'est pas jugée sur les mœurs de la ville.
+ */
+function lecteurDePenchants(world: AbstractWorld, monde: MondeSim, r: ReligionsSim): (k: number) => PenchantDeFoi {
+  const climats = climatsDesPeuples(monde);
+  const peuples = new Map(monde.peupleIds.map((id, k) => [id, climats[k] ?? null]));
+  const lignee = (k: number): number[][] => (r.parent[k] < 0 ? [] : [...lignee(r.parent[k]), r.ecarts[r.parent[k]]]);
+  const premiere = (k: number): number => (r.parent[k] < 0 ? k : premiere(r.parent[k]));
+  return (k) => {
+    const [faits] = faitsDesFois({ graine: monde.graine, religions: world.religions ?? [], peuples, langues: new Map(), monde: [], fois: [{ id: r.ids[k], racine: r.ids[premiere(k)], born: null, inherited: ecartsHerites(lignee(k), r.ecarts[k]), villes: [] }] });
+    return penchantDeLaFoi({ faits: faits!, ways: r.ecarts[k].map((x) => CLES_D_ECARTS[x]!) });
+  };
+}
+
 export function travailReligions(world: AbstractWorld, monde: MondeSim, state: WorldSimState): TravailReligions {
   const r = state.religions;
   if (r) completer(r);
+  const juge = world.fois === "alive";
+  const penchantDe = r && juge ? lecteurDePenchants(world, monde, r) : null;
+  if (r && penchantDe) {
+    r.penchants = r.ids.map((_, k) => penchantDe(k));
+    r.proscrites ??= [];
+  } else if (r) {
+    delete r.penchants;
+    delete r.proscrites;
+  }
   const C = r?.capacite ?? 1;
   const indice = new Map((r?.ids ?? []).map((id, k) => [id, k]));
   const religionDe = new Map(world.sites.map((s) => [s.id, s.religionId]));
@@ -204,6 +241,7 @@ export function travailReligions(world: AbstractWorld, monde: MondeSim, state: W
       return rid === undefined ? -1 : (indice.get(rid) ?? -1);
     }),
     centres: Int32Array.from(world.religions ?? [], (rel) => (rel.centerSiteId === null ? -1 : monde.siteIds.indexOf(rel.centerSiteId))),
+    penchantDe,
     convergence: Infinity,
     debutDuJournal: 0,
     chances: { ...CHANCES },
@@ -277,8 +315,8 @@ export function contradictions(r: ReligionsSim, a: number, b: number): number {
 }
 
 /** Ce qu'une société fait d'une foi qui n'est pas la sienne (pur) : ses mœurs, la parenté des deux fois, ce qui les oppose, et sa loi (1 : la paix des cultes, −1 : un tribunal ou des lois d'exception). */
-export function rapportDe(p: { memeFamille: boolean; contradictions: number; ouverture: number; piete: number; loi: number }): RapportDesFois {
-  const doux = p.ouverture - 0.7 * p.piete + (p.memeFamille ? 0.25 : 0) - 0.25 * p.contradictions + 0.8 * p.loi;
+export function rapportDe(p: { memeFamille: boolean; contradictions: number; ouverture: number; piete: number; loi: number; /** V5-80 : ce que ce lieu pense de ses rites. */ rites?: number }): RapportDesFois {
+  const doux = p.ouverture - 0.7 * p.piete + (p.memeFamille ? 0.25 : 0) - 0.25 * p.contradictions + 0.8 * p.loi + (p.rites ?? 0);
   return doux >= 0.3 ? "entente" : doux <= -0.45 ? "persecution" : "mepris";
 }
 
@@ -287,8 +325,19 @@ export function capitaleDe(state: WorldSimState, t: Pick<TravailReligions, "indi
   return t.indiceDe.get(s.capitales[s.capitales.length - 1]?.[1] ?? s.capitalSiteId) ?? -1;
 }
 
-/** Le rapport d'un État (son courant, sa cour dans la ville `cap`, sa loi) à un autre courant. */
-export function rapportDesFois(state: WorldSimState, cap: number, e: number, k: number): RapportDesFois {
+/** V5-80 — ce que la cour de la ville `cap` pense des rites de la foi `k` ; `null` au réglage « simple ». */
+export function jugementDeLaCour(state: WorldSimState, cap: number, k: number): JugementDeFoi | null {
+  const p = state.religions?.penchants?.[k];
+  const m = state.moeurs;
+  if (!p || !m || cap < 0) return null;
+  // Les vingt-huit valeurs, dans l'ordre de `VALEURS` : les six mœurs, les quatre de l'intime, puis les dix-huit des coutumes vivantes.
+  const valeur = (v: number): number =>
+    v < NB_AXES ? m.villes[cap * NB_AXES + v]! : v < NB_AXES + NB_INTIMES ? (m.intimes?.[cap * NB_INTIMES + v - NB_AXES] ?? 0) : (m.valeurs?.[cap * NB_NOUVELLES_VALEURS + v - NB_AXES - NB_INTIMES] ?? 0);
+  return jugerUneFoi(p, { valeur, gravite: graviteSelonLesMoeurs((a) => m.villes[cap * NB_AXES + MORES_AXES.indexOf(a)]!) });
+}
+
+/** Le rapport d'un État (son courant, sa cour dans la ville `cap`, sa loi) à un autre courant. `sansLesRites` (V5-80) : ce qu'il serait sans juger ce que cette foi demande. */
+export function rapportDesFois(state: WorldSimState, cap: number, e: number, k: number, sansLesRites = false): RapportDesFois {
   const r = state.religions!;
   const k0 = r.religionDEtat[e] ?? -1;
   if (k0 < 0 || k < 0 || k === k0 || cap < 0) return "entente";
@@ -301,6 +350,7 @@ export function rapportDesFois(state: WorldSimState, cap: number, e: number, k: 
     ouverture: m?.[cap * NB_AXES + AXE_OUVERTURE] ?? 0,
     piete: m?.[cap * NB_AXES + AXE_PIETE] ?? 0,
     loi: a(RANG_PAIX) ? 1 : a(RANG_TRIBUNAL) || a(RANG_LOIS) ? -1 : 0,
+    rites: sansLesRites ? 0 : (jugementDeLaCour(state, cap, k)?.note ?? 0),
   });
 }
 
@@ -431,7 +481,9 @@ export function stepReligions(state: WorldSimState, year: number, graine: number
       const k = e >= 0 ? r.religionDEtat[e] : -1;
       if (k >= 0) {
         // La minorité d'une ville déjà gagnée subit le sort que l'État fait à la foi qui lui résiste le plus.
-        const rapport = rapportDesFois(state, sieges[e], e, ici === k ? seconde(r, i, k) : ici);
+        const autre = ici === k ? seconde(r, i, k) : ici;
+        const rapport = rapportDesFois(state, sieges[e], e, autre);
+        if (rapport === "persecution" && r.proscrites) proscrire(state, r, sieges[e], e, autre, year, emit);
         const etranger = cours[e] >= 0 && premierPeupleDe(state, i) !== cours[e];
         const vitesse = PRESSION[rapport].vitesse * (etranger ? AUTRE_PEUPLE : 1);
         const plafond = etranger && rapport !== "persecution" ? Math.min(AUTRE_PEUPLE_PLAFOND, PRESSION[rapport].plafond) : PRESSION[rapport].plafond;
@@ -451,6 +503,16 @@ export function stepReligions(state: WorldSimState, year: number, graine: number
 
   // 3. Le présent : la famille de la carte repasse devant dans chaque ville ; ses courants gardent leurs proportions.
   if (year >= t.convergence) reprendreLaCarte(state, r, t, state.presentYear - year <= 1);
+}
+
+/** V5-80 — la première fois qu'une cour pourchasse une foi pour ses rites, et non pour ses querelles : le fait dit lequel de ses actes est un délit. */
+function proscrire(state: WorldSimState, r: ReligionsSim, cap: number, e: number, k: number, year: number, emit: Emit): void {
+  if (r.proscrites!.some((x) => x[0] === e && x[1] === k) || rapportDesFois(state, cap, e, k, true) === "persecution") return;
+  r.proscrites!.push([e, k, year]);
+  const act: ActeDeFoi | null = jugementDeLaCour(state, cap, k)!.delits[0] ?? null;
+  const mere = r.parent[k] < 0 ? k : r.parent[k];
+  const ne = r.naissance[k];
+  emit({ kind: "faith", year, form: "outlawed", religionId: r.ids[k], name: r.noms[k], parentId: r.ids[mere], parentName: r.noms[mere], stateId: state.states[e].id, act }, { kind: "foi", because: ne === null ? [] : [eventId("schism", ne, r.ids[k])] });
 }
 
 /** La famille de la carte reprend `RELIGION_PAS` de son retard sur `PART_DE_LA_CARTE` dans chaque ville ; `entier`, tout son retard. */
@@ -736,6 +798,7 @@ function naissances(state: WorldSimState, year: number, graine: number, monde: M
     r.naissance.push(year);
     r.mort.push(null);
     r.organisee.push(r.organisee[o.religion] ?? 0);
+    if (r.penchants && t.penchantDe) r.penchants.push(t.penchantDe(b));
     for (const i of villes) {
       const pris = r.parts[i * C + o.religion] * o.part;
       r.parts[i * C + b] += pris;
@@ -775,7 +838,7 @@ function bilan(state: WorldSimState, year: number, graine: number, t: TravailRel
   gens.forEach((g, k) => { deLaFamille[r.racine[k]] += g; });
   const trones = new Set(state.states.flatMap((s, e) => (s.founded && s.mort === null ? [r.religionDEtat[e] ?? -1] : [])));
   const dire = (k: number, form: "extinct" | "reunion" | "own_faith") =>
-    emit({ kind: "faith", year, form, religionId: r.ids[k], name: r.noms[k], parentId: r.ids[r.parent[k]], parentName: r.noms[r.parent[k]] }, { kind: "conversion", because: [eventId("schism", r.naissance[k]!, r.ids[k])] });
+    emit({ kind: "faith", year, form, religionId: r.ids[k], name: r.noms[k], parentId: r.ids[r.parent[k]], parentName: r.noms[r.parent[k]] }, { kind: "conversion", because: [eventId("schism", r.naissance[k]!, r.ids[k]), ...(form === "extinct" ? derniereProscription(state, k) : [])] });
 
   for (let k = 0; k < r.ids.length; k++) {
     if (r.parent[k] < 0 || r.mort[k] !== null || r.naissance[k] === null) continue;
@@ -803,6 +866,12 @@ function bilan(state: WorldSimState, year: number, graine: number, t: TravailRel
     for (const c of siens) r.racine[c] = k;
     dire(k, "own_faith");
   }
+}
+
+/** V5-80 — la foi qui s'éteint a été pourchassée pour ses rites : le dernier État à l'avoir fait. */
+function derniereProscription(state: WorldSimState, k: number): string[] {
+  const x = state.religions!.proscrites?.filter((p) => p[1] === k).at(-1);
+  return x ? [eventId("faith", x[2], `${state.religions!.ids[k]}:${state.states[x[0]]!.id}`)] : [];
 }
 
 /** La mère d'un courant qui finit, ou la première encore vivante en remontant la chaîne. */
