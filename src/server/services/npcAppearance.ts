@@ -223,12 +223,12 @@ const TRAITS_PAR_TOUR = 3;
  */
 export async function preparerLesPresents(
   supabase: TypedClient,
-  params: { worldId: string; campaignId: string; actorEntityId: string; callerId: string }
+  params: { worldId: string; campaignId: string; actorEntityId: string; callerId: string; /** Servie la première, quand tout le monde ne peut pas l'être ce tour. */ dAbord?: string }
 ): Promise<{ portraitAFaire: string | null }> {
   if (!(await isWorldAdmin(supabase, { worldId: params.worldId, userId: params.callerId }))) return { portraitAFaire: null };
   const scene = await getSceneState(supabase, params.campaignId);
   if (!scene) return { portraitAFaire: null };
-  const ids = [...new Set(presentsIci(scene).map((p) => p.entityId))].filter((id) => id !== params.actorEntityId);
+  const ids = [...new Set(presentsIci(scene).map((p) => p.entityId))].filter((id) => id !== params.actorEntityId).sort((a, b) => Number(b === params.dAbord) - Number(a === params.dAbord));
   if (ids.length === 0) return { portraitAFaire: null };
 
   const blocks = await listBlocksByTypesForEntities(supabase, ids, ["text", "infobox", "character"]);

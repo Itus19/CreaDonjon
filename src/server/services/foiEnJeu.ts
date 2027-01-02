@@ -140,6 +140,7 @@ export async function vivreSaFoi(supabase: TypedClient, ctx: CharacterActionCont
       const foi = (await getOrInitializeRuntimeState(supabase, ctx, { persist: true })).state.faith;
       if (foi) aJour = { ...ctx, competences: { ...ctx.competences, foi: { ...ctx.competences.foi, foi } } };
     } else if (rite.refus === "deja_fait") faits.push(FOI_FR.deja_fait);
+    else if (rite.refus === "sans_foi") faits.push(FOI_FR.prie_sans_foi(ctx.entityName));
   }
   const actes = [
     ...dits.filter((g) => g !== "rite"),

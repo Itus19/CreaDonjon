@@ -143,13 +143,18 @@ function changements(v: VuDansLaPiece): VueADire | null {
   return { id: v.id, phrases: [{ symbole: "revoir.porte", situation: {}, cases: { nom: v.nom }, objets: nouveaux.slice(0, OBJETS_DITS) }], facettes: facettesDesObjets(nouveaux) };
 }
 
-/** Qui se décrit ce tour : deux en entrant, une personne sinon, celle à qui l'on parle d'abord. Le regard fait le tour des autres ensuite. */
-export function vuesADire(p: { graine: number; vus: readonly VuDansLaPiece[]; entre: boolean; adresseId: string | null; gris?: boolean }): VueADire[] {
+/**
+ * Qui se décrit ce tour : deux en entrant, une personne sinon, celle à qui l'on parle d'abord. Le regard fait le tour des autres ensuite.
+ * `regardeId` : la personne que le personnage regarde exprès. Elle seule se décrit, même si on l'a déjà vue.
+ */
+export function vuesADire(p: { graine: number; vus: readonly VuDansLaPiece[]; entre: boolean; adresseId: string | null; regardeId?: string | null; gris?: boolean }): VueADire[] {
+  const regardee = p.regardeId ?? null;
   const rang = (v: VuDansLaPiece) => (v.id === p.adresseId ? 0 : 1);
-  return [...p.vus]
+  return p.vus
+    .filter((v) => regardee === null || v.id === regardee)
     .sort((a, b) => rang(a) - rang(b))
     .flatMap((v): readonly VueADire[] => {
-      if (v.connues.has(FACETTE_VU)) {
+      if (v.connues.has(FACETTE_VU) && v.id !== regardee) {
         const change = changements(v);
         return change ? [change] : [];
       }

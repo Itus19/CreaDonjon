@@ -263,7 +263,8 @@ export function direLaScene(s: SceneADire): TexteDeScene | null {
       ...(seul === null ? {} : { acteur: seul, noms: { qui: accordable(seul) } }),
     });
   }
-  for (const m of s.mouvements) if (m.change === "event") ajouter("evenement", { texte: majuscule(m.nom) });
+  // Deux fois la même chose le même jour se dit une fois.
+  for (const nom of new Set(s.mouvements.filter((m) => m.change === "event").map((m) => m.nom))) ajouter("evenement", { texte: majuscule(nom) });
 
   for (const { ou, vue } of s.rappels ?? []) ajouter(`rappel_${ou}`, { vue });
   for (const vue of s.vues ?? []) ajouter("vue", { vue });
