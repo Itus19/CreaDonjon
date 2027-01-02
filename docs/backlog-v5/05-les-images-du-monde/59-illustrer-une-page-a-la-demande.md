@@ -4,6 +4,8 @@ Thème : [05-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V5.md](../
 
 **Étude.** `docs/audit/2026-12-30-generateur-d-images.md`. §5, proposition A.
 
+**Spec.** `specs/images-du-monde.md` §3, §4, §7, §11.
+
 **Objectif.** Aujourd'hui une page n'a d'image que si on en envoie une. Une fois le ticket fait, un bouton sur la page d'un lieu ou d'une personne rend quatre essais dans le style du monde, et celui qu'on garde devient l'image de la page.
 
 **À faire.**

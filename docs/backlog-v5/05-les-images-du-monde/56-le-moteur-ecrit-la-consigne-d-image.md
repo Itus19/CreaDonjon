@@ -4,6 +4,8 @@ Thème : [05-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V5.md](../
 
 **Étude.** `docs/audit/2026-12-30-generateur-d-images.md`. §3, §4, §7, §9, §10, §11.
 
+**Spec.** `specs/images-du-monde.md` §5 ; à reprendre d'après elle : le repli d'une personne très couverte, et les traits laissés de côté.
+
 **Objectif.** Un modèle d'images veut une phrase anglaise courte. Une fois le ticket fait, le noyau la compose d'après ce que le moteur sait d'une personne ou d'un lieu, toujours la même pour la même page.
 
 **À faire.**
