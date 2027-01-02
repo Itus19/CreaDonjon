@@ -28,7 +28,8 @@ function* simulerUnEssai(monde: AbstractWorld, options: HistoryOptions, essai: n
   }
 }
 
-export function* histoireDuMonde(carte: AbstractWorld, options: HistoryOptions): Generator<AvancementDuCalcul, { world: AbstractWorld; chronicle: Chronicle; present?: PresentDuMonde }> {
+/** `repli` : la carte telle qu'elle a été dessinée, avec ses villes (V5-68) ; à défaut, le même monde sans ses drapeaux. */
+export function* histoireDuMonde(carte: AbstractWorld, options: HistoryOptions, repli: AbstractWorld = { ...carte, presentLibre: undefined, terreLibre: undefined }): Generator<AvancementDuCalcul, { world: AbstractWorld; chronicle: Chronicle; present?: PresentDuMonde }> {
   if (!carte.presentLibre) return { world: carte, chronicle: chroniqueDe(carte, yield* simulerLHistoire(carte, options), options) };
   for (let essai = 1; essai <= ESSAIS_DU_PRESENT; essai++) {
     // Le premier essai garde la graine de la carte ; la graine retenue devient celle du monde : la suite de l'histoire en découle.
@@ -38,6 +39,5 @@ export function* histoireDuMonde(carte: AbstractWorld, options: HistoryOptions):
     const chronicle = chroniqueDe(monde, histoire, options);
     return { world: chronicle.world ?? monde, chronicle, present: { source: "histoire", essais: essai } };
   }
-  const fixe: AbstractWorld = { ...carte, presentLibre: undefined, terreLibre: undefined };
-  return { world: fixe, chronicle: chroniqueDe(fixe, yield* simulerUnEssai(fixe, options, ESSAIS_DU_PRESENT + 1), options), present: { source: "carte", essais: ESSAIS_DU_PRESENT } };
+  return { world: repli, chronicle: chroniqueDe(repli, yield* simulerUnEssai(repli, options, ESSAIS_DU_PRESENT + 1), options), present: { source: "carte", essais: ESSAIS_DU_PRESENT } };
 }

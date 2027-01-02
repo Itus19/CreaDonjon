@@ -1,4 +1,4 @@
-# ☐ V5-68 — Nos emplacements de villes : tirés de la terre, plus rien d'Azgaar dans la société · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V5-68 — Nos emplacements de villes : tirés de la terre, plus rien d'Azgaar dans la société · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
@@ -27,14 +27,19 @@ Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V
 *À ne pas faire.* Toucher à une carte importée ou à un monde existant (même test à l'octet près que V5-17). Garder en base autre chose que ce que l'ADR 0227 permet. Inventer un peuplement de départ : partir de rien est une autre décision de l'auteur.
 
 **Critères d'acceptation**
-- [ ] Dans un monde généré, aucun emplacement, aucun nom de ville et aucun port ne vient des bourgs d'Azgaar (un test le vérifie sur l'export d'essai).
-- [ ] La même graine rend les mêmes emplacements et la même histoire.
-- [ ] Sur dix cartes du générateur, les invariants du §34.5 et les trois premières lignes du §35.8 tiennent, ou l'écart est expliqué et accepté par l'auteur.
-- [ ] Une carte importée et un monde créé avant rendent le même journal, à l'octet près.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Dans un monde généré, aucun emplacement, aucun nom de ville et aucun port ne vient des bourgs d'Azgaar (un test le vérifie sur l'export d'essai).
+- [x] La même graine rend les mêmes emplacements et la même histoire.
+- [x] Sur dix cartes du générateur, les invariants du §34.5 et les trois premières lignes du §35.8 tiennent, ou l'écart est expliqué et accepté par l'auteur.
+- [x] Une carte importée et un monde créé avant rendent le même journal, à l'octet près.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 *Le 1er janvier 2027, l'auteur a aussi choisi de partir de rien* (V5-81, juste après ce ticket) : la lecture « par cellule » des peuples, des États et des fois (points 2 et 3) ne vivra que le temps d'un ticket. La faire au plus simple, sans la régler finement.
 
 **Dépend de.** V5-16, V5-17. V5-81 puis V5-18 viennent après.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (2 janvier 2027, sans migration).
+- **Le tirage** et les liens possibles, de terre et de mer, dans `worldgen/terreDeLaCarte.ts` ; le remplissage du monde dans `worldgen/azgaar/nosEmplacements.ts`. Une carte générée y passe à sa création, et nulle part ailleurs ; au troisième essai raté, elle retrouve ses villes et leur dessin.
+- **Écarts aux lignes directrices**, expliqués au §35.11 : tout est `site` (un emplacement libre n'a qu'un lien), les liens possibles et leur tracé arrivent ici plutôt qu'à V5-18, et la mer a nos propres trajets.
+- **Réglages** : l'écart de base reste 45 km (55 essayé, sans gain) ; la part des villes dans une capitale passe à 10 %, la borne basse de la plus grande ville à 3.
+- **Les bancs** : tableau au §35.11. Huit mondes sur dix tiennent toutes les bornes du premier coup. À la création complète, sept créations sur quarante (300 et 1 000 ans, réglages simples et vifs) retombent encore sur les villes de la carte ; la cause est le départ de l'histoire, que V5-81 remplace.
+- **À savoir** : en attendant V5-18, tous les liens possibles existent dès l'an zéro, comme des sentiers.

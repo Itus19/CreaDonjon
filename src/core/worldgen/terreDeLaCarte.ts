@@ -2,7 +2,7 @@ import { CELL_WATER, COORD_SCALE, type MapGeometryBlockData } from "../schemas/b
 import { TERRAIN_RULES, terrainOfCell, type Pace, type TravelTerrain } from "../voyage/terrain";
 import { BIOMES } from "./biomes";
 import { altitudeDeLaHauteur, type PointDeCarte } from "./climatDeLaCarte";
-import { accueilDe, lieuDe, metiersDe, type Lieu, type TerreDuSite } from "./milieu";
+import { accueilDe, ACCUEIL_DE_LA_BONNE_TERRE, lieuDe, metiersDe, type Lieu, type TerreDuSite } from "./milieu";
 import type { AbstractWorld } from "./world";
 
 /**
@@ -143,6 +143,10 @@ export interface Pays {
  * sources dans une même cellule : la première la tient.
  */
 export function partagerLesPays(t: TerreDeLaCarte, sources: readonly number[]): Pays {
+  return propager(t, sources, (c) => t.terre[c] === 1, (de, vers) => effortDuPas(t, de, vers));
+}
+
+function propager(t: TerreDeLaCarte, sources: readonly number[], passe: (c: number) => boolean, pas: (de: number, vers: number) => number): Pays {
   const n = t.terre.length;
   const source = new Int32Array(n).fill(-1);
   const effort = new Float64Array(n).fill(Infinity);
@@ -157,8 +161,8 @@ export function partagerLesPays(t: TerreDeLaCarte, sources: readonly number[]): 
   for (let c = tas.prendre(); c !== null; c = tas.prendre()) {
     if (c.cle > effort[c.cellule]!) continue;
     for (const v of t.voisines[c.cellule]!) {
-      if (!t.terre[v]) continue;
-      const e = c.cle + effortDuPas(t, c.cellule, v);
+      if (!passe(v)) continue;
+      const e = c.cle + pas(c.cellule, v);
       if (e >= effort[v]!) continue;
       effort[v] = e;
       source[v] = source[c.cellule]!;
@@ -261,4 +265,121 @@ export function avecSaTerre(world: AbstractWorld, geo: MapGeometryBlockData): Ab
     }),
     ...(world.freeSites ? { freeSites: world.freeSites.map((f) => ({ ...f, land: terres.get(f.id)! })) } : {}),
   };
+}
+
+// ——— Nos emplacements (V5-68, §35.11) ———
+
+/** L'écart de base entre deux emplacements sur la meilleure terre, et le plus grand, en km. */
+const ECART_MIN = 45;
+const ECART_MAX = 160;
+/** Sous tant de personnes par km², personne ne s'installe. */
+const ACCUEIL_MIN = 1;
+
+/** Un havre : une cellule de terre qui ne touche la mer que par un ou deux côtés (une baie, pas un cap). */
+function estUnHavre(t: TerreDeLaCarte, geo: Geometrie, c: number): boolean {
+  const mer = t.voisines[c]!.filter((v) => geo.cells.water[v] === CELL_WATER.sea).length;
+  return mer === 1 || mer === 2;
+}
+
+/** Ce qu'une cellule promet à qui cherche où bâtir : sa terre, et les atouts du fleuve, du confluent et du havre. */
+function attraitsDe(t: TerreDeLaCarte, geo: Geometrie): Float64Array {
+  const rivieres = new Uint8Array(t.terre.length);
+  for (const r of geo.rivers) for (const c of new Set(r.cells)) rivieres[c] = Math.min(2, rivieres[c]! + 1);
+  return Float64Array.from(t.accueil, (a, c) => a * (1 + (rivieres[c]! >= 1 ? 0.25 : 0) + (rivieres[c]! >= 2 ? 0.25 : 0) + (estUnHavre(t, geo, c) ? 0.35 : t.lieux[c]!.cotiere ? 0.1 : 0)));
+}
+
+export interface Emplacement {
+  cellule: number;
+  port: boolean;
+}
+
+/**
+ * Les emplacements où une ville peut naître, tirés de la terre seule : la
+ * cellule la plus attirante d'abord, loin des déjà prises ; une bonne terre
+ * porte des villes serrées, une steppe des villes lointaines. Aucun hasard. Une
+ * terre entourée d'eau a toujours un port, s'il s'y trouve une côte.
+ */
+export function emplacementsDe(t: TerreDeLaCarte, geo: Geometrie): Emplacement[] {
+  const attrait = attraitsDe(t, geo);
+  const candidats = [...t.terre.keys()].filter((c) => t.terre[c] && t.lieux[c]!.biome !== "glacier" && t.accueil[c]! >= ACCUEIL_MIN).sort((a, b) => attrait[b]! - attrait[a]! || a - b);
+  const pris: Emplacement[] = [];
+  for (const c of candidats) {
+    const ecart = Math.min(ECART_MAX, ECART_MIN * Math.sqrt(ACCUEIL_DE_LA_BONNE_TERRE / t.accueil[c]!));
+    if (pris.some((p) => Math.hypot(t.x[p.cellule]! - t.x[c]!, t.y[p.cellule]! - t.y[c]!) < ecart)) continue;
+    pris.push({ cellule: c, port: estUnHavre(t, geo, c) });
+  }
+  const ile = ilesDe(t);
+  const avecPort = new Set(pris.filter((p) => p.port).map((p) => ile[p.cellule]!));
+  for (const p of pris) {
+    if (avecPort.has(ile[p.cellule]!) || !t.lieux[p.cellule]!.cotiere) continue;
+    p.port = true;
+    avecPort.add(ile[p.cellule]!);
+  }
+  return pris;
+}
+
+/** Le numéro de la terre d'un seul tenant dont chaque cellule fait partie ; −1 sur l'eau. */
+function ilesDe(t: TerreDeLaCarte): Int32Array {
+  const ile = new Int32Array(t.terre.length).fill(-1);
+  for (let c = 0; c < ile.length; c++) {
+    if (!t.terre[c] || ile[c] !== -1) continue;
+    ile[c] = c;
+    const file = [c];
+    for (let d = file.pop(); d !== undefined; d = file.pop()) for (const v of t.voisines[d]!) if (t.terre[v] && ile[v] === -1) [ile[v], file[file.length]] = [c, v];
+  }
+  return ile;
+}
+
+// ——— Les liens possibles (§35.6) ———
+
+/** Au-delà de cet effort, personne ne fait le chemin ; en mer, au-delà de cette distance. */
+const EFFORT_MAX_D_UN_LIEN = 400;
+const KM_MAX_EN_MER = 800;
+
+/** Un lien possible entre deux sources (leurs rangs, `a` < `b`), par les cellules de son tracé, de `a` à `b`. */
+export interface LienPossible {
+  a: number;
+  b: number;
+  effort: number;
+  km: number;
+  trace: number[];
+}
+
+/** Deux pays qui se touchent sont reliés, par leur passage de frontière le moins coûteux. */
+function liensEntrePays(t: TerreDeLaCarte, p: Pays, pas: (de: number, vers: number) => number, effortMax: number): LienPossible[] {
+  const mieux = new Map<number, { a: number; b: number; effort: number; u: number; v: number }>();
+  const n = t.terre.length;
+  for (let u = 0; u < n; u++) {
+    const a = p.source[u]!;
+    if (a < 0) continue;
+    for (const v of t.voisines[u]!) {
+      const b = p.source[v]!;
+      if (b <= a) continue;
+      const effort = p.effort[u]! + pas(u, v) + p.effort[v]!;
+      const connu = mieux.get(a * n + b);
+      if (effort <= effortMax && (!connu || effort < connu.effort)) mieux.set(a * n + b, { a, b, effort, u, v });
+    }
+  }
+  const versLaSource = (c: number) => {
+    const out: number[] = [];
+    for (let x = c; x >= 0; x = p.avant[x]!) out.push(x);
+    return out;
+  };
+  return [...mieux.values()]
+    .sort((x, y) => x.a - y.a || x.b - y.b)
+    .map(({ a, b, effort, u, v }) => {
+      const trace = [...versLaSource(u).reverse(), ...versLaSource(v)];
+      return { a, b, effort, km: trace.slice(1).reduce((s, c, k) => s + Math.hypot(t.x[c]! - t.x[trace[k]!]!, t.y[c]! - t.y[trace[k]!]!), 0), trace };
+    });
+}
+
+/** Les chemins de terre possibles entre les sources d'un partage des pays. */
+export const liensDeTerre = (t: TerreDeLaCarte, p: Pays): LienPossible[] => liensEntrePays(t, p, (de, vers) => effortDuPas(t, de, vers), EFFORT_MAX_D_UN_LIEN);
+
+/** Les trajets en mer possibles entre les ports donnés : la même règle, sur l'eau, à la distance. Le rang d'une source est celui du port. */
+export function liensDeMer(t: TerreDeLaCarte, geo: Geometrie, ports: readonly number[]): LienPossible[] {
+  const distance = (de: number, vers: number) => Math.hypot(t.x[de]! - t.x[vers]!, t.y[de]! - t.y[vers]!);
+  // Un port n'est qu'un point de départ : on ne traverse pas sa terre.
+  const navigable = (c: number) => geo.cells.water[c] === CELL_WATER.sea;
+  return liensEntrePays(t, propager(t, ports, (c) => navigable(c), distance), distance, KM_MAX_EN_MER).filter((l) => l.trace.length > 2);
 }

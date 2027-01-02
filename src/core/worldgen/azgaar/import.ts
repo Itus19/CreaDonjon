@@ -204,7 +204,7 @@ function checkVersion(version: string): void {
   if (tooOld) throw new Error(`Cette carte vient d'Azgaar ${version} ; seules les versions ${MIN_VERSION.join(".")} et suivantes sont lues.`);
 }
 
-function worldSeed(raw: string | number): number {
+export function worldSeed(raw: string | number): number {
   const n = Number(raw);
   return Number.isInteger(n) && n >= 0 && n <= 0xffffffff ? n : deriveSeed(0, String(raw));
 }
@@ -214,7 +214,7 @@ function worldSeed(raw: string | number): number {
  * (city et town sont des villes, village et fort des bourgs), sinon d'après
  * sa population.
  */
-function zoneOf(capital: boolean, group: string | undefined, population: number): SettlementZone {
+export function zoneOf(capital: boolean, group: string | undefined, population: number): SettlementZone {
   if (capital) return "capitale";
   if (group === "city" || group === "town") return "ville";
   if (group === "village" || group === "fort") return "bourg";
@@ -234,7 +234,7 @@ function wealthOf(population: number): SettlementWealth {
  * rendements de ses biens (valeur × rendement), rapportée à celle de la terre
  * médiane des villes, bornée à [0,3 ; 2]. `undefined` sans biens.
  */
-function productivitesOf(map: AzgaarExport, burgBiomes: readonly number[]): ((biome: number) => number) | undefined {
+export function productivitesOf(map: AzgaarExport, burgBiomes: readonly number[]): ((biome: number) => number) | undefined {
   const goods = rendementsParBiome(map);
   if (goods.length === 0 || burgBiomes.length === 0) return undefined;
   const brut = (biome: number) => goods.reduce((sum, g) => sum + g.value * (g.output[String(biome)] ?? 0), 0);
@@ -302,7 +302,7 @@ const RESSOURCE_DU_GISEMENT: Readonly<Record<string, Ressource>> = {
  * dont la carte ne place aucun gisement. Le bois et la pierre se tirent
  * toujours en plus : la carte n'en marque que les plus beaux gisements.
  */
-function lecteurDeRessources(map: AzgaarExport, seed: number): (id: string, cell: number, lieu: Lieu) => Ressource[] {
+export function lecteurDeRessources(map: AzgaarExport, seed: number): (id: string, cell: number, lieu: Lieu) => Ressource[] {
   const { cells, goods } = map.pack;
   const parBien = new Map((goods ?? []).flatMap((g) => (g.i !== undefined && g.name !== undefined && RESSOURCE_DU_GISEMENT[g.name] ? [[g.i, RESSOURCE_DU_GISEMENT[g.name]] as const] : [])));
   const de = (c: number): Ressource | undefined => parBien.get(cells[c]?.good ?? 0);
@@ -331,7 +331,7 @@ function townFeaturesOf(b: z.infer<typeof zAzgaarBurg>): SettlementTownFeatures 
 }
 
 /** Un volcan menace les villes à moins de tant de kilomètres. */
-const VOLCANO_REACH_KM = 150;
+export const VOLCANO_REACH_KM = 150;
 
 /** L'exposant des hauteurs d'une carte, écrit en nombre ou en texte selon la version ; 2 à défaut, comme chez Azgaar. */
 export function exposantDeHauteur(brut: unknown): number {
@@ -344,7 +344,7 @@ export function exposantDeHauteur(brut: unknown): number {
  * (specs/meteo.md §3, ME-7) : faits de la carte, rien de calculé ensuite.
  * `undefined` quand la carte n'a pas de grille (export ancien ou réduit).
  */
-function climateOf(map: AzgaarExport, b: { cell: number; y: number }): SettlementClimate | undefined {
+export function climateOf(map: AzgaarExport, b: { cell: number; y: number }): SettlementClimate | undefined {
   const cell = map.pack.cells[b.cell];
   const grid = cell?.g === undefined ? undefined : map.grid?.cells[cell.g];
   if (!cell || !grid) return undefined;
