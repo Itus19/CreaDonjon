@@ -16,7 +16,7 @@ vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignById: campagne }));
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: administre }));
 
 import { POST } from "@/app/api/moteur/signature/route";
-import { cleDesJetons, openRollWindow, signDamageToken, verifyDamageToken } from "./engineSigning";
+import { cleDeLaMachine, cleDesJetons, openRollWindow, signDamageToken, verifyDamageToken } from "./engineSigning";
 
 const SECRET = "ab".repeat(32);
 const CAMPAGNE = "39335772-0a92-4ce8-befd-4a0e7eb42bb0";
@@ -106,6 +106,28 @@ describe("un poste, sans clé du moteur", () => {
     expect(init).toMatchObject({ redirect: "error", headers: { Authorization: "Bearer jeton.de.session" } });
     expect(JSON.parse(String(init.body))).toEqual(DEMANDE);
     expect(ouvrir).toHaveBeenCalledWith(session, signe.payload, signe.signature);
+  });
+
+  it("signe sur place une partie de la base de la machine, sans portail (V5-76)", async () => {
+    surLePoste();
+    const cle = "cd".repeat(32);
+    vi.stubEnv("POSTE_CLE_MOTEUR", cle);
+    const appel = vi.fn();
+    vi.stubGlobal("fetch", appel);
+    const jeton = `x.${Buffer.from(JSON.stringify({ iss: "creadonjon-poste" })).toString("base64url")}.x`;
+    const local = { auth: { getSession: async () => ({ data: { session: { access_token: jeton } } }) } } as never;
+    expect(await openRollWindow(local, { campaignId: CAMPAGNE, window: FENETRE })).toBe("fenetre-1");
+    expect(appel).not.toHaveBeenCalled();
+    const [, payload, signature] = ouvrir.mock.calls[0] as unknown as [unknown, string, string];
+    expect(JSON.parse(payload)).toMatchObject({ key_id: "poste", campaign_id: CAMPAGNE });
+    expect(signature).toBe(createHmac("sha256", Buffer.from(cle, "hex")).update(payload, "utf8").digest("hex"));
+  });
+
+  it("la clé de la machine ne signe jamais pour la base en ligne (V5-76)", () => {
+    const enLigne = `x.${Buffer.from(JSON.stringify({ iss: "https://abc.supabase.co/auth/v1" })).toString("base64url")}.x`;
+    const env = { POSTE_CLE_MOTEUR: "cd".repeat(32) } as unknown as NodeJS.ProcessEnv;
+    expect(cleDeLaMachine(enLigne, env)).toBeNull();
+    expect(cleDeLaMachine("jeton.de.session", env)).toBeNull();
   });
 
   it("portail injoignable ou refus : une erreur qui le dit, rien n'est écrit", async () => {

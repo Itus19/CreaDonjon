@@ -52,14 +52,42 @@ export function signEngineChange(
   return { payload, signature: createHmac("sha256", key.secret).update(payload, "utf8").digest("hex") };
 }
 
+/**
+ * V5-76 — la clé de la base de la machine (`POSTE_CLE_MOTEUR`), si c'est à elle
+ * que parle cette session. L'émetteur se lit sans être vérifié : une clé prise
+ * à tort ne signe que pour une base qui la refusera.
+ */
+export function cleDeLaMachine(jeton: string, env: NodeJS.ProcessEnv = process.env): EngineSigningKey | null {
+  const hex = env.POSTE_CLE_MOTEUR;
+  if (!hex || emetteur(jeton) !== "creadonjon-poste") return null;
+  return engineSigningKeyFromEnv({ ...env, ENGINE_SIGNING_KEY: hex, ENGINE_SIGNING_KEY_ID: "poste" });
+}
+
+const zEmetteur = z.object({ iss: z.string() });
+function emetteur(jeton: string): string | null {
+  try {
+    return zEmetteur.parse(JSON.parse(Buffer.from(jeton.split(".")[1] ?? "", "base64url").toString("utf8"))).iss;
+  } catch {
+    // catch-attendu : un jeton illisible n'est pas de la machine, le portail le refusera.
+    return null;
+  }
+}
+
 /** V4-4 : signe une demande avec cette clé ; jette si son corps ne respecte pas le schéma de son genre. */
 export function signerAvecLaCle(demande: DemandeDeSignature, key: EngineSigningKey): { payload: string; signature: string } {
   return signBody(corpsASigner(demande, { key_id: key.id, nonce: randomUUID(), issued_at: new Date().toISOString() }), key);
 }
 
-/** V4-4 (ADR 0187) : le portail signe avec sa clé ; un poste, qui ne l'a pas, le lui demande. */
+/**
+ * V4-4 (ADR 0187) : le portail signe avec sa clé ; un poste, qui ne l'a pas, le lui demande.
+ * V5-76 (ADR 0234) : une partie de la base de la machine se signe sur place, sans Internet.
+ */
 async function signer(supabase: TypedClient, demande: DemandeDeSignature): Promise<{ payload: string; signature: string }> {
-  if (modePoste()) return demanderSignatureAuPortail(supabase, demande);
+  if (modePoste()) {
+    const { data } = await supabase.auth.getSession();
+    const surPlace = data.session ? cleDeLaMachine(data.session.access_token) : null;
+    return surPlace ? signerAvecLaCle(demande, surPlace) : demanderSignatureAuPortail(supabase, demande);
+  }
   return signerAvecLaCle(demande, engineSigningKeyFromEnv());
 }
 

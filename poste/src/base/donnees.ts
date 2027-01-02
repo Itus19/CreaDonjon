@@ -19,6 +19,7 @@ export class AccesAuxDonnees {
     private readonly pieces: Pieces,
     private readonly dossier: string,
     private readonly secret: string,
+    private readonly cleDesJetons: string,
     private readonly tombe: (code: number | null) => void,
   ) {}
 
@@ -31,12 +32,13 @@ export class AccesAuxDonnees {
       env: environnement(this.pieces, {
         // Le mot de passe passe par l'environnement du seul processus fils, jamais par sa ligne de commande.
         PGRST_DB_URI: `postgres://authenticator:${this.secret}@127.0.0.1:${portDeLaBase}/postgres`,
-        PGRST_DB_SCHEMAS: "public",
+        // `storage` : le service des fichiers y vérifie les droits, sous les mêmes politiques (V5-69).
+        PGRST_DB_SCHEMAS: "public,storage",
         PGRST_DB_EXTRA_SEARCH_PATH: "public,extensions",
         PGRST_DB_ANON_ROLE: "anon",
         PGRST_DB_MAX_ROWS: "1000",
         PGRST_DB_POOL: "4",
-        PGRST_JWT_SECRET: this.secret,
+        PGRST_JWT_SECRET: this.cleDesJetons,
         PGRST_SERVER_HOST: "127.0.0.1",
         PGRST_SERVER_PORT: String(this.port),
         PGRST_ADMIN_SERVER_HOST: "127.0.0.1",

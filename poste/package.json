@@ -12,6 +12,7 @@
     "essai": "node scripts/construire.mjs --sans-installateur",
     "essayer": "node scripts/essayer-installe.mjs",
     "pieces": "node scripts/pieces.mjs",
+    "regles": "node ../node_modules/typescript/bin/tsc -p . && node scripts/regles.mjs",
     "essayer:base": "node ../node_modules/typescript/bin/tsc -p . && node scripts/essayer-base.mjs",
     "essayer:maj": "node scripts/essayer-mise-a-jour.mjs"
   },

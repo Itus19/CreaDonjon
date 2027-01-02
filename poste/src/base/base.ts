@@ -2,10 +2,14 @@ import type { Server } from "node:http";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { cleDuRole } from "../noyau/baseLocale";
+import { clefsDe, repondreAuxComptes, sqlDeLaCleDuMoteur, sqlDInscription } from "../noyau/comptes";
 import { ouvrirLAiguilleur } from "./aiguilleur";
 import { portLibre, programme, type Pieces } from "./commandes";
 import { AccesAuxDonnees, ramasserLAncien } from "./donnees";
+import { Fichiers, type Compartiment } from "./fichiers";
+import { finirLaRemise, mettreAuNiveau } from "./migrations";
 import { Postgres } from "./postgres";
+import { poserLesRegles } from "./regles";
 
 /**
  * V5-67 (ADR 0232) — la base installée avec l'app : Postgres, l'accès aux
@@ -15,14 +19,21 @@ import { Postgres } from "./postgres";
 export type Ouverture = {
   readonly pieces: Pieces;
   readonly dossier: string;
+  /** Le dossier des migrations livrées avec l'app. */
+  readonly migrations: string;
+  /** Le fichier des règles officielles livré avec l'app ; `null` pour la base d'où on le tire. */
+  readonly regles: string | null;
   readonly secret: string;
   readonly noter: (texte: string) => void;
+  /** Ce qui prend du temps, pour l'écran de démarrage. */
+  readonly dire?: (travail: "mise-a-niveau" | "regles") => void;
 };
 
 export type Base = {
   readonly url: string;
-  readonly cles: { readonly anon: string; readonly service: string };
-  /** Pour les migrations (V5-70) : d'un bloc, avec les droits du propriétaire. */
+  /** `comptes` et `moteur` vont au serveur de l'app, jamais à la page. */
+  readonly cles: { readonly anon: string; readonly service: string; readonly comptes: string; readonly moteur: string };
+  /** Pour les scripts : d'un bloc, avec les droits du propriétaire. */
   sql(texte: string): Promise<string>;
   fermer(): Promise<void>;
 };
@@ -43,11 +54,13 @@ export async function ramasser(pieces: Pieces, dossier: string): Promise<void> {
   await new Postgres(pieces, dossier, "0".repeat(64)).arreter();
 }
 
-export async function ouvrirLaBase({ pieces, dossier, secret, noter }: Ouverture): Promise<Base> {
+export async function ouvrirLaBase({ pieces, dossier, migrations, regles, secret, noter, dire = () => undefined }: Ouverture): Promise<Base> {
   const debut = Date.now();
   const postgres = new Postgres(pieces, dossier, secret);
+  const clefs = clefsDe(secret);
   await ramasser(pieces, dossier);
 
+  await finirLaRemise(postgres.donnees);
   const neuve = !postgres.existe();
   if (neuve) await postgres.creer();
   else postgres.remettreLAcces();
@@ -57,7 +70,7 @@ export async function ouvrirLaBase({ pieces, dossier, secret, noter }: Ouverture
   let abandonnee = false;
   let secours: Promise<void> = Promise.resolve();
   const chutes: number[] = [];
-  const donnees = new AccesAuxDonnees(pieces, dossier, secret, (code) => {
+  const donnees = new AccesAuxDonnees(pieces, dossier, secret, clefs.jetons, (code) => {
     noter(`l'accès aux données s'est arrêté (code ${code})`);
     relever();
   });
@@ -115,13 +128,20 @@ export async function ouvrirLaBase({ pieces, dossier, secret, noter }: Ouverture
       await postgres.demarrer();
     }
     await postgres.poserLeSocle();
+    await mettreAuNiveau({ postgres, dossier, livrees: migrations, neuve, noter, avant: () => dire("mise-a-niveau") });
+    const avantLesRegles = Date.now();
+    if (regles && (await poserLesRegles(postgres, regles, () => dire("regles")))) noter(`règles officielles posées en ${Date.now() - avantLesRegles} ms`);
+    await postgres.sql(sqlDeLaCleDuMoteur(clefs.moteur));
     await donnees.demarrer(postgres.port);
     const port = await portLibre();
-    serveur = await ouvrirLAiguilleur({ port, donnees: () => secours.then(() => donnees.port), auSecours: relever });
+    const portDesDonnees = () => secours.then(() => donnees.port);
+    const compartiments = JSON.parse(await postgres.sql("select coalesce(json_agg(b), '[]') from (select id, file_size_limit, allowed_mime_types from storage.buckets) b")) as Compartiment[];
+    const fichiers = new Fichiers({ dossier: join(dossier, "fichiers"), cle: clefs.fichiers, compartiments, donnees: portDesDonnees });
+    serveur = await ouvrirLAiguilleur({ port, donnees: portDesDonnees, fichiers: (req, res, adresse) => fichiers.repondre(req, res, adresse), auSecours: relever, comptes: (demande) => repondreAuxComptes(demande, clefs, async (personne) => void (await postgres.sql(sqlDInscription(personne)))) });
     noter(`base ${neuve ? "créée" : "ouverte"} en ${Date.now() - debut} ms`);
     return {
       url: `http://127.0.0.1:${port}`,
-      cles: { anon: cleDuRole("anon", secret), service: cleDuRole("service_role", secret) },
+      cles: { anon: cleDuRole("anon", clefs.jetons), service: cleDuRole("service_role", clefs.jetons), comptes: clefs.comptes, moteur: clefs.moteur },
       sql: (texte) => postgres.sql(texte),
       fermer,
     };

@@ -63,4 +63,9 @@ Pour jouer ou lancer le banc de partie contre une base **locale**, avec ses adre
    npx tsx --env-file=.env.local scripts/write-lifestyle-expenses-2024.ts --write
    ```
 
-Les étapes 2 et 3 se relancent sans rien doubler. **Ce qui manque encore** : le français. Le SRD s'importe en anglais ; les noms et les textes français de la base en ligne ont été posés par d'autres scripts, et une base neuve n'a que ceux des créatures convoquées et des manifestations occultes. Le jeu marche, avec des sorts et des objets aux noms anglais.
+4. Le français (V5-75) : les traductions des règles officielles, de `data/srd/traductions-fr.json`. Une seconde.
+   ```bash
+   npx tsx --env-file=.env.local scripts/traductions-officielles.ts poser
+   ```
+
+Les étapes 2 à 4 se relancent sans rien doubler. « Poser » remplace les traductions en place, et refuse donc toute base qui n'est pas sur cette machine. Après avoir retouché des traductions en ligne, `traductions-officielles.ts exporter` refait le fichier (des lectures seulement).
