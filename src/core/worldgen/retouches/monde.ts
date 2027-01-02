@@ -171,7 +171,8 @@ export function retoucherLaGeometrie(tiree: MapGeometryBlockData, world: Pick<Ab
     switch (r.op) {
       case "ville-ajouter": {
         sites = [...sites, { id: r.valeur.site.id, ...r.cible }];
-        const voisine = r.valeur.lien && place(r.valeur.lien.b);
+        // V5-78 : une ville venue d'une carte corrigée a déjà sa route, dessinée par cette carte.
+        const voisine = r.id.startsWith("carte-") ? undefined : r.valeur.lien && place(r.valeur.lien.b);
         if (voisine) tracer(r.valeur.lien!.kind, r.cible, voisine);
         break;
       }

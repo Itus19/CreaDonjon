@@ -27,7 +27,7 @@ export const FAMILLES_PALETTE: readonly FamillePalette[] = [
  * `session_journal_meta` est posé par le Livre de sessions, `generated_world`
  * par l'import d'une carte (G-7b), comme `map_geometry` (V3.2-141).
  */
-export const TYPES_HORS_PALETTE: readonly string[] = ["generator", "note_tree", "session_journal_meta", "generated_world", "intrigue", "space_plan", "map_geometry", "world_pages", "world_season", "place_traits", "wrongs", "threat", "known_prices", "species", "place_finds", "language", "map_edits"];
+export const TYPES_HORS_PALETTE: readonly string[] = ["generator", "note_tree", "session_journal_meta", "generated_world", "intrigue", "space_plan", "map_geometry", "world_pages", "world_season", "place_traits", "wrongs", "threat", "known_prices", "species", "place_finds", "language", "map_edits", "map_backup"];
 
 /**
  * AG-9 — sur une fiche du Livre de sessions, le bloc « Séance » ne se

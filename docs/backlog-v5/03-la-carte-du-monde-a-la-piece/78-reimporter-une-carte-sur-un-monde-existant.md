@@ -1,4 +1,4 @@
-# ☐ V5-78 — Réimporter une carte corrigée sur un monde existant · `L` · sans modèle IA · Modèle conseillé : Opus (écran : Sonnet)
+# ☑ V5-78 — Réimporter une carte corrigée sur un monde existant · `L` · sans modèle IA · Modèle conseillé : Opus (écran : Sonnet)
 
 Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
@@ -25,14 +25,20 @@ Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V
 **Sous-tâches Haiku** : les libellés dans `messages/`, l'index du backlog, les vérifications.
 
 **Critères d'acceptation**
-- [ ] Réimporter le même fichier ne change rien, à l'octet près.
-- [ ] Une ville déplacée dans Azgaar se voit à sa nouvelle place ; sa page, ses habitants et sa chronique sont intacts.
-- [ ] Une ville effacée devient une ruine datée du jour ; une ville nouvelle se visite.
-- [ ] Une retouche du MJ survit au réimport, ou apparaît parmi les orphelines.
-- [ ] Une partie solo et une carte étrangère sont refusées, avec la raison en mots.
-- [ ] Une personne qui joue ne reçoit rien de plus qu'avant.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Réimporter le même fichier ne change rien, à l'octet près.
+- [x] Une ville déplacée dans Azgaar se voit à sa nouvelle place ; sa page, ses habitants et sa chronique sont intacts.
+- [x] Une ville effacée devient une ruine datée du jour ; une ville nouvelle se visite.
+- [x] Une retouche du MJ survit au réimport, ou apparaît parmi les orphelines.
+- [x] Une partie solo et une carte étrangère sont refusées, avec la raison en mots.
+- [x] Une personne qui joue ne reçoit rien de plus qu'avant.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V5-14 (fait). À coder après V5-17 et V5-68, qui changent les mêmes fichiers d'import.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (2 janvier 2027, aucune migration).
+- **La règle** (`retouches/reimport.ts`, détaillée dans `specs/generation-du-monde.md` §12.5) : pure, la même pour l'aperçu du navigateur et pour le serveur, qui recalcule tout.
+- **Le serveur** (`reimportDeLaCarte.ts`, route `retouches/reimport`) : la carte, son dessin, les retouches et la carte d'avant s'écrivent ensemble ou pas du tout ; les pages des villes suivent ensuite.
+- **L'écran** (`ReimporterLaCarte.tsx`) : la pastille « Carte corrigée » à côté de « Carte ». Pas d'esquisse : la forme « l'outil du MJ hors combat » convient (ADR 0179). Regardé avec la vraie carte d'Anteau, sur ordinateur et sur téléphone : le même fichier est reconnu, six villes effacées, une neuve, une déplacée, une renommée.
+- **Deux écarts avec le ticket.** Une ville déplacée n'a pas de retouche : sa place est celle de la nouvelle carte. Une ville dont la page n'a pas encore de `site` n'en reçoit pas : son plan resterait à refaire, et ses lieux à replacer.
+- **Les retouches peintes** (biome, hauteur) visent des numéros de cellule, qu'Azgaar peut changer : elles se retrouvent par leur place. La liste du MJ montre maintenant aussi les orphelines du dessin.
+- **Non essayé** : sur un vrai monde en ligne.

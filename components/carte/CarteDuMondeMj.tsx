@@ -12,6 +12,7 @@ import type { RetoucheDuMonde } from "@/src/core/schemas/blocks/mapEdits";
 import { retoucherLaGeometrie, retoucherLeMonde } from "@/src/core/worldgen/retouches/monde";
 import AtelierDeLaCarte from "@/components/carte/AtelierDeLaCarte";
 import { pastille } from "@/components/carte/ReglagesDuPinceau";
+import ReimporterLaCarte from "@/components/carte/ReimporterLaCarte";
 import CarteDuMonde from "@/components/carte/CarteDuMonde";
 
 /**
@@ -27,6 +28,8 @@ import CarteDuMonde from "@/components/carte/CarteDuMonde";
  *
  * V5-14 (esquisse R1) — « Carte » ouvre l'atelier du MJ (`AtelierDeLaCarte`) :
  * retoucher le monde, une contrée, une ville.
+ *
+ * V5-78 — « Carte corrigée » réimporte le fichier d'Azgaar sur ce monde.
  */
 
 /** Les années entre deux images de « Lire », et le temps entre deux images. */
@@ -36,12 +39,18 @@ const IMAGE_MS = 160;
 const TOMBES_MONTRES = 10;
 
 /** `edits` : les retouches rangées avec la carte ; `worldSlug` absent, la carte se regarde sans se retoucher. */
-export default function CarteDuMondeMj({ geometry: tiree, generated: tire, edits: rangees = [], worldSlug }: { geometry: MapGeometryBlockData; generated: GeneratedWorldBlockData; edits?: RetoucheDuMonde[]; worldSlug?: string }) {
+export default function CarteDuMondeMj({ geometry: geometrieRangee, generated: mondeRange, edits: rangees = [], annulable = false, worldSlug }: { geometry: MapGeometryBlockData; generated: GeneratedWorldBlockData; edits?: RetoucheDuMonde[]; /** V5-78 : un réimport peut s'annuler. */ annulable?: boolean; worldSlug?: string }) {
   // V5-14 : la carte se redessine ici, par les mêmes fonctions que le serveur, sans la redemander.
   const [edits, setEdits] = useState(rangees);
+  // V5-78 : la carte corrigée que ce MJ vient de réimporter, tant que la page n'est pas rechargée.
+  const [corrigee, setCorrigee] = useState<{ tire: GeneratedWorldBlockData; geometrie: MapGeometryBlockData } | null>(null);
+  const tire = corrigee?.tire ?? mondeRange;
+  const tiree = corrigee?.geometrie ?? geometrieRangee;
+  const [peutAnnuler, setPeutAnnuler] = useState(annulable);
   const [outil, setOutil] = useState(false);
-  const { carte: generated, orphelines, retirees } = useMemo(() => retoucherLeMonde(tire, edits), [tire, edits]);
-  const { geometrie: geometry } = useMemo(() => retoucherLaGeometrie(tiree, tire.world, edits), [tiree, tire, edits]);
+  const { carte: generated, orphelines: duMonde, retirees } = useMemo(() => retoucherLeMonde(tire, edits), [tire, edits]);
+  const { geometrie: geometry, orphelines: duDessin } = useMemo(() => retoucherLaGeometrie(tiree, tire.world, edits), [tiree, tire, edits]);
+  const orphelines = useMemo(() => [...new Set([...duMonde, ...duDessin])], [duMonde, duDessin]);
   const t = useTranslations("carteADate");
   const tr = useTranslations("retouches");
   const histoire = generated.history;
@@ -84,10 +93,24 @@ export default function CarteDuMondeMj({ geometry: tiree, generated: tire, edits
   const BOUTON = "min-h-8 rounded-full border border-edge px-3 py-1 text-xs font-medium text-ink-soft transition-colors hover:bg-panel-raised";
 
   const bascule = worldSlug && (
-    <button type="button" aria-pressed={outil} onClick={() => setOutil(!outil)} className={`self-start ${pastille(outil)}`}>
-      {tr("outil")}
-      {edits.length > 0 && ` · ${edits.length}`}
-    </button>
+    <div className="flex flex-wrap items-start gap-2">
+      <button type="button" aria-pressed={outil} onClick={() => setOutil(!outil)} className={pastille(outil)}>
+        {tr("outil")}
+        {edits.length > 0 && ` · ${edits.length}`}
+      </button>
+      <ReimporterLaCarte
+        worldSlug={worldSlug}
+        tire={tire}
+        geometrie={tiree}
+        edits={edits}
+        annulable={peutAnnuler}
+        onCarte={(c) => {
+          setCorrigee({ tire: c.tire, geometrie: c.geometrie });
+          setEdits(c.edits);
+          setPeutAnnuler(c.annulable);
+        }}
+      />
+    </div>
   );
   if (worldSlug && outil) {
     return (

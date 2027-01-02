@@ -215,16 +215,22 @@ function depuisBase64(texte: string): Uint8Array<ArrayBuffer> {
   return octets;
 }
 
-/** Compresse un instantané pour le garder (`CompressionStream`, natif du navigateur et de Node 18+). */
+/** Une valeur JSON en texte compressé (`CompressionStream`, natif du navigateur et de Node 18+). */
+export async function compresserEnTexte(valeur: unknown): Promise<string> {
+  const flux = new Blob([new TextEncoder().encode(JSON.stringify(valeur))]).stream().pipeThrough(new CompressionStream("gzip"));
+  return versBase64(await lireTout(flux));
+}
+export async function decompresserDuTexte(gz: string): Promise<unknown> {
+  const flux = new Blob([depuisBase64(gz)]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return JSON.parse(new TextDecoder().decode(await lireTout(flux)));
+}
+
+/** Compresse un instantané pour le garder. */
 export async function compresserInstantane(snapshot: SimSnapshot): Promise<InstantaneGarde> {
-  const octets = new TextEncoder().encode(JSON.stringify(snapshot));
-  const flux = new Blob([octets]).stream().pipeThrough(new CompressionStream("gzip"));
-  return { __v: 1, derniereAnnee: snapshot.derniereAnnee, gz: versBase64(await lireTout(flux)) };
+  return { __v: 1, derniereAnnee: snapshot.derniereAnnee, gz: await compresserEnTexte(snapshot) };
 }
 
 /** Relit un instantané gardé ; lève une erreur s'il est illisible (jamais de repli silencieux). */
 export async function decompresserInstantane(garde: InstantaneGarde): Promise<SimSnapshot> {
-  const flux = new Blob([depuisBase64(garde.gz)]).stream().pipeThrough(new DecompressionStream("gzip"));
-  const texte = new TextDecoder().decode(await lireTout(flux));
-  return zSimSnapshot.parse(JSON.parse(texte));
+  return zSimSnapshot.parse(await decompresserDuTexte(garde.gz));
 }
