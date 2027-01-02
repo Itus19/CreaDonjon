@@ -1,4 +1,4 @@
-import type { TraitsLus } from "../worldgen/traits";
+import { VALEURS_DES_TRAITS, type TraitsLus } from "../worldgen/traits";
 
 /**
  * V4-26, V4-31 (ADR 0148) — Le portrait d'un PNJ sans modèle, ou quand le sien
@@ -12,7 +12,8 @@ export function portraitDeSecours({ mots, worn, ressemblances = [] }: { mots: Tr
   const allure = [mots.stature, mots.build, mots.skin].filter((m): m is string => Boolean(m));
   const cheveux = [mots.hair_color, mots.hair_texture, mots.hair_style].filter(Boolean).join(", ");
   const visage = [...(cheveux ? [`cheveux ${cheveux}`] : []), ...(mots.eyes ? [`yeux ${mots.eyes}`] : [])];
-  const tete = [mots.face, mots.nose, mots.jaw, mots.brows, mots.mouth].filter((m): m is string => Boolean(m));
+  // Une bouche ordinaire ne se remarque pas : la taire, c'est le dire.
+  const tete = [mots.face, mots.nose, ...(["jaw", "brows", "mouth"] as const).map((t) => (mots[t] === VALEURS_DES_TRAITS[t].average ? undefined : mots[t]))].filter((m): m is string => Boolean(m));
   const phrases = [
     ...(allure.length > 0 ? [majuscule(allure.join(", "))] : []),
     ...(visage.length > 0 ? [majuscule(visage.join(" ; "))] : []),
