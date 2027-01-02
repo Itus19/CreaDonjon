@@ -6603,6 +6603,7 @@
       "sansDessin": "La carte est prête, sans dessin.",
       "dessin": "Les terres du monde {nom}",
       "resume": "« {nom} » : {villes} villes, {etats, plural, one {# État} other {# États}}, {peuples, plural, one {# peuple} other {# peuples}}. Tu les découvriras en jouant.",
+      "resumeDeLaTerre": "« {nom} » : {villes, plural, one {# lieu où bâtir} other {# lieux où bâtir}}, {peuples, plural, one {# peuple à son berceau} other {# peuples à leurs berceaux}}, et aucun État encore. Tu découvriras la suite en jouant.",
       "generer": "Générer la carte",
       "autre": "En tirer une autre",
       "reessayer": "Réessayer",
@@ -6636,7 +6637,7 @@
       "copier": "Copier",
       "copie": "Copiée",
       "peuples": {
-        "titre": "Les peuples de la carte",
+        "titre": "Les peuples de ce monde",
         "aide": "L'espèce de chaque peuple dit combien de temps on y vit : ses naissances, ses règnes, ses rancunes et ses souvenirs en dépendent.",
         "option": "{espece}, {ans} ans",
         "choisir": "Espèce du peuple {peuple}",
@@ -6901,11 +6902,11 @@
       "present": {
         "titre": "Le monde d'aujourd'hui",
         "histoire": "Né de l'histoire",
-        "histoireAide": "Les siècles simulés décident des frontières, des États et des villes d'aujourd'hui. Ce choix ne se change plus ensuite.",
+        "histoireAide": "De la carte, il ne reste que la terre : les peuples, les villes, les États et les fois naissent et changent au fil des siècles simulés. Ce choix ne se change plus ensuite.",
         "carte": "Celui de la carte",
         "carteAide": "L'histoire finit sur les frontières de la carte générée : ses derniers siècles sont arrangés pour y arriver. Ce choix ne se change plus ensuite.",
         "rejoue": "Le monde est prêt. Une première histoire laissait un monde vidé, figé ou en plein chaos : celle-ci est l'essai {essais}.",
-        "repli": "Le monde est prêt. Les {essais} histoires essayées laissaient un monde vidé, figé ou en plein chaos : ses frontières d'aujourd'hui sont donc celles de la carte.",
+        "repli": "Le monde est prêt. Les {essais} histoires essayées laissaient un monde vidé, figé ou en plein chaos : ses peuples, ses villes et ses frontières d'aujourd'hui sont donc ceux de la carte.",
         "entrer": "Entrer dans la partie"
       },
       "politique": {

@@ -61,7 +61,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-17](backlog-v5/03-la-carte-du-monde-a-la-piece/17-une-terre-qui-dit-ce-qu-elle-nourrit.md) | ☑ | Opus | sans | Une terre qui dit ce qu'elle nourrit : la capacité d'accueil par cellule | — |
 | [V5-18](backlog-v5/03-la-carte-du-monde-a-la-piece/18-les-routes-naissent-du-commerce.md) | ☐ | Opus | sans | Les routes naissent du commerce, sur le relief | — |
 | [V5-68](backlog-v5/03-la-carte-du-monde-a-la-piece/68-nos-emplacements-de-villes.md) | ☑ | Opus | sans | Nos emplacements de villes : tirés de la terre, plus rien d'Azgaar dans la société | — |
-| [V5-81](backlog-v5/03-la-carte-du-monde-a-la-piece/81-partir-de-rien.md) | ☐ | Opus | sans | Partir de rien : les peuples naissent de la terre, sans États ni fois de la carte | — |
+| [V5-81](backlog-v5/03-la-carte-du-monde-a-la-piece/81-partir-de-rien.md) | ☑ | Opus | sans | Partir de rien : les peuples naissent de la terre, sans États ni fois de la carte | — |
 | [V5-63](backlog-v5/03-la-carte-du-monde-a-la-piece/63-importer-un-donjon-dessine-ailleurs.md) | ☑ | Sonnet | sans | Importer un donjon dessiné ailleurs comme un lieu du wiki | — |
 | [V5-64](backlog-v5/03-la-carte-du-monde-a-la-piece/64-regler-l-histoire-sur-les-cartes-generees.md) | ☑ | Opus | sans | Régler les épidémies et la drogue sur les cartes que l'app génère | — |
 | [V5-78](backlog-v5/03-la-carte-du-monde-a-la-piece/78-reimporter-une-carte-sur-un-monde-existant.md) | ☐ | Opus | sans | Réimporter une carte corrigée sur un monde existant, sans perdre ni l'histoire, ni les pages, ni les retouches | — |

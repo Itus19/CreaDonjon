@@ -49,7 +49,7 @@ export const PENCHANTS_DU_MILIEU: ReadonlyArray<{ signe: Signe; axe: MoresAxis |
 /** Le plus qu'un penchant déplace un axe : un tiers de l'amplitude du tirage (0,8). */
 export const PENCHANT_MAX = 0.8 / 3;
 
-/** Les villes les plus grandes du peuple, à défaut de leur date de fondation : celles qui comptent dans son berceau. */
+/** Les villes les plus grandes du peuple (ou, V5-81, les plus proches de son berceau quand il en a un), à défaut de leur date de fondation : celles qui comptent dans son berceau. */
 export const VILLES_DU_BERCEAU = 5;
 
 export interface PenchantDuPeuple {
@@ -112,7 +112,7 @@ export function penchantsDesPeuples(world: AbstractWorld, peupleIds: readonly st
     const culture = world.cultures.find((c) => c.id === id);
     const berceau = world.sites
       .filter((s) => s.cultureId === id && s.settlement.climate?.mean_temp_c !== undefined)
-      .sort((a, b) => (b.mapPopulation ?? b.settlement.population) - (a.mapPopulation ?? a.settlement.population) || (a.id < b.id ? -1 : 1))
+      .sort((a, b) => (culture?.cradleSiteId === undefined ? 0 : (a.cradleEffortKm ?? Infinity) - (b.cradleEffortKm ?? Infinity)) || (b.mapPopulation ?? b.settlement.population) - (a.mapPopulation ?? a.settlement.population) || (a.id < b.id ? -1 : 1))
       .slice(0, VILLES_DU_BERCEAU);
     let total = 0;
     const somme = { chaleur: 0, rudesse: 0, cote: 0, isolement: 0 };

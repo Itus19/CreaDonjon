@@ -6606,6 +6606,7 @@
       "sansDessin": "The map is ready, without a drawing.",
       "dessin": "The lands of {nom}",
       "resume": "“{nom}”: {villes} towns, {etats, plural, one {# state} other {# states}}, {peuples, plural, one {# people} other {# peoples}}. You will discover them as you play.",
+      "resumeDeLaTerre": "“{nom}”: {villes, plural, one {# place to build} other {# places to build}}, {peuples, plural, one {# people in its cradle} other {# peoples in their cradles}}, and no state yet. You will discover the rest as you play.",
       "generer": "Generate the map",
       "autre": "Draw another one",
       "reessayer": "Try again",
@@ -6639,7 +6640,7 @@
       "copier": "Copy",
       "copie": "Copied",
       "peuples": {
-        "titre": "The peoples of the map",
+        "titre": "The peoples of this world",
         "aide": "Each people's species sets how long they live: births, reigns, grudges and memories all depend on it.",
         "option": "{espece}, {ans} years",
         "choisir": "Species of the {peuple} people",
@@ -6904,11 +6905,11 @@
       "present": {
         "titre": "Today's world",
         "histoire": "Born of history",
-        "histoireAide": "The simulated centuries decide today's borders, states and towns. This choice cannot be changed later.",
+        "histoireAide": "Only the land is kept from the map: peoples, towns, states and faiths are born and change over the simulated centuries. This choice cannot be changed later.",
         "carte": "As on the map",
         "carteAide": "History ends on the borders of the generated map: its last centuries are arranged to get there. This choice cannot be changed later.",
         "rejoue": "The world is ready. A first history left it emptied, frozen or in chaos: this one is attempt {essais}.",
-        "repli": "The world is ready. The {essais} histories we tried left it emptied, frozen or in chaos, so today's borders are those of the map.",
+        "repli": "The world is ready. The {essais} histories we tried left it emptied, frozen or in chaos, so today's peoples, towns and borders are those of the map.",
         "entrer": "Enter the game"
       },
       "politique": {

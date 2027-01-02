@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mondeDEssai } from "./contree/essai";
 import { capaciteDuTerroir } from "./milieu";
-import { avecSaTerre, effortDuPas, emplacementsDe, liensDeMer, liensDeTerre, partagerLesPays, terreDeLaCarte, terroirsDe } from "./terreDeLaCarte";
+import { avecSaTerre, berceauxDe, effortDuPas, emplacementsDe, liensDeMer, liensDeTerre, partagerLesPays, partagerLesPeuples, terreDeLaCarte, terroirsDe } from "./terreDeLaCarte";
 import type { AbstractWorld } from "./world";
 
 /** V5-17 (specs/histoire-du-monde.md §35.3, §35.4, §35.6) — la terre lue sur la carte : cellules carrées de 40 km, la mer en 0, un fleuve 3-2-6-10. */
@@ -131,7 +131,7 @@ describe("nos emplacements (V5-68, §35.11)", () => {
   const places = emplacementsDe(t, carte);
 
   it("prend d'abord la meilleure terre, au confluent", () => {
-    expect(places[0]).toEqual({ cellule: 42, port: false });
+    expect(places[0]).toMatchObject({ cellule: 42, port: false });
   });
 
   it("ne met jamais deux emplacements plus près que l'écart du second, et ne tire rien au hasard", () => {
@@ -173,5 +173,28 @@ describe("nos emplacements (V5-68, §35.11)", () => {
     expect(autres).toEqual([]);
     expect(lien).toMatchObject({ a: 0, b: 1, km: 70 + 20 });
     for (const c of lien!.trace.slice(1, -1)) expect(carte.cells.water[c]).toBe(1);
+  });
+
+  it("fait naître les peuples sur de bonnes terres, loin les uns des autres, toujours au même endroit (V5-81, §36.2)", () => {
+    const berceaux = berceauxDe(t, places);
+    expect(berceaux).toHaveLength(Math.min(4, places.length));
+    expect(berceaux[0]).toBe(0);
+    expect(new Set(berceaux).size).toBe(berceaux.length);
+    const km = (a: number, b: number) => Math.hypot(t.x[places[a]!.cellule]! - t.x[places[b]!.cellule]!, t.y[places[a]!.cellule]! - t.y[places[b]!.cellule]!);
+    // Le deuxième : nul autre emplacement n'allie mieux la terre et l'éloignement.
+    places.forEach((p, k) => expect(p.attrait * km(0, k)).toBeLessThanOrEqual(places[berceaux[1]!]!.attrait * km(0, berceaux[1]!) + 1e-9));
+    expect(berceauxDe(t, places)).toEqual(berceaux);
+  });
+
+  it("sépare deux peuples à la crête de la chaîne, et leur fait passer la mer au prix fort", () => {
+    const chaine = { ...carte, rivers: [], cells: { ...carte.cells, height: carte.cells.height.map((x, c) => (c % l === 6 ? 80 : x)) } };
+    const m = terreDeLaCarte(chaine)!;
+    // L'un tout près de la chaîne, l'autre loin : sans elle, la frontière passerait bien plus à l'est.
+    const { source, effort } = partagerLesPeuples(m, [41, 46]);
+    for (let c = 0; c < n; c++) if (!mer(c) && c % l !== 6) expect(source[c]).toBe(c % l < 6 ? 0 : 1);
+    expect(source.every((x) => x >= 0)).toBe(true);
+    const parLaMer = partagerLesPeuples(t, [1]).effort;
+    expect(parLaMer[0]).toBeCloseTo(40);
+    expect(effort[41]).toBe(0);
   });
 });

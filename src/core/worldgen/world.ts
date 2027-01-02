@@ -65,6 +65,8 @@ export const zWorldSite = z.object({
   religionId: zId.optional(),
   /** V5-17 — sa terre, d'après la carte ; absente (monde d'avant, ou écrit à la main), la fertilité est celle du biome. */
   land: zTerreDuSite.optional(),
+  /** V5-81 — l'effort, en kilomètres, depuis le berceau de son peuple : près, la ville existe avant la chronique. */
+  cradleEffortKm: z.number().min(0).max(1_000_000).optional(),
 });
 export type WorldSite = z.infer<typeof zWorldSite>;
 
@@ -88,6 +90,12 @@ export const zWorldCulture = z.object({
   parentId: zId.optional(),
   /** V4-41 — son espèce et ce qu'elle vit, recopiés du ruleset à la création du monde ; sans elle, une vie de référence. */
   species: zEspeceDePeuple.optional(),
+  /**
+   * V5-81 (ADR 0233) — l'emplacement où ce peuple est né. Écrit à la création
+   * d'un monde généré, jamais pour une carte importée : l'histoire part alors
+   * du peuplement de ses berceaux, sans État ni guerre datée.
+   */
+  cradleSiteId: zId.optional(),
 });
 
 export const zWorldState = z.object({
@@ -312,6 +320,9 @@ export const zAbstractWorld = z
     for (const state of world.states) {
       if (sites.get(state.capitalSiteId)?.stateId !== state.id) fail(`La capitale de ${state.id} n'est pas une de ses villes`);
       if (state.cultureId !== null && !cultures.has(state.cultureId)) fail(`L'État ${state.id} a un peuple inconnu`);
+    }
+    for (const c of world.cultures) {
+      if (c.cradleSiteId !== undefined && !sites.has(c.cradleSiteId)) fail(`Le berceau du peuple ${c.id} est inconnu`);
     }
     const regions = new Set((world.regions ?? []).map((r) => r.id));
     unique((world.regions ?? []).map((r) => r.id), "régions");
