@@ -121,7 +121,11 @@ export function stepRoutes(
     const n = genre.length;
     let somme = 0;
     let traces = 0;
-    for (let l = 0; l < n; l++) if (genre[l] !== EFFACE) [somme, traces] = [somme + usage[l], traces + 1];
+    for (let l = 0; l < n; l++) {
+      if (genre[l] === EFFACE) continue;
+      somme += usage[l];
+      traces++;
+    }
     const seuil = Math.max(SEUIL_ROUTE, (ROUTE_SUR_LA_MOYENNE * somme) / Math.max(1, traces));
     const [delaissee, payee, raccourci] = [PART_D_UNE_ROUTE_DELAISSEE * seuil, PART_D_UNE_ROUTE_PAYEE * seuil, PART_D_UN_RACCOURCI * seuil];
     for (let l = 0; l < n; l++) {

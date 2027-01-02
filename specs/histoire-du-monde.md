@@ -1999,7 +1999,8 @@ Pour un monde au **présent libre** :
 | les biomes, le climat de départ | les États vivants, leurs noms, leurs capitales |
 | les fleuves, les volcans, les côtes | la population de chaque ville |
 | **les emplacements de villes** | lesquelles sont habitées, lesquelles sont des ruines |
-| les routes, tant qu'elles ne naissent pas du commerce (V5-16, V5-18) | les peuples et les lignées de chaque ville |
+| | **les routes** : tout le réseau naît de l'histoire (§35.7, V5-18). Un monde généré sans climat par cellule garde celles de la carte |
+| | les peuples et les lignées de chaque ville |
 | | les fois, leurs centres, leurs courants |
 
 Rien d'autre ne change : les couches, leurs taux et leurs causes restent ceux d'aujourd'hui.
@@ -2163,7 +2164,7 @@ Mesuré sur Anteau, par emplacement : capacité de 57 à 15 900, médiane 4 600 
 Écrit une fois, à la création du monde, depuis la carte **tirée** (jamais la carte retouchée : c'est la règle de V5-14) :
 
 - par ville et par emplacement libre, `land` : `relief`, `eauVoisine`, `marais` (des faits de la terre) et `terroir` (un nombre de personnes) ;
-- par lien possible : `effortKm`, `cols` et `gues` (combien le tracé en passe), en plus de `distanceKm` (la longueur du tracé) et de `terrain` ;
+- par lien possible : `effortKm`, en plus de `distanceKm` (la longueur du tracé) et de `terrain`. *Fait par V5-18* : `cols` et `gues` ne sont pas gardés, rien dans la simulation ne les lit ; ils se relisent du tracé quand un voyage part ;
 - un drapeau du monde, `terreLibre`, à côté de `presentLibre` : la terre décide des tailles, les routes naissent. Écrit à la création d'un monde généré, jamais changé, jamais lu dans un fichier.
 
 Ce ne sont pas des valeurs dérivées gardées au sens de la règle 16 : ce sont des **faits de la carte résumés à l'import**, comme `distanceKm`, `terrain` et `climate`. Les garder a un second mérite : régler plus tard la formule de l'accueil ne change pas l'histoire d'un monde déjà créé. Tout le reste (capacité, plafond, fertilité, tracé d'un lien) se recalcule.
@@ -2193,7 +2194,7 @@ C'est une **extension de la couche `routes`** (§13.2), pas une couche nouvelle 
 
 - **À l'an zéro, aucun chemin.** Tous les liens possibles sont effacés. Ils restent le voisinage des villes : migrations, colons et guerres passent par eux comme aujourd'hui.
 - **Le chemin des colons.** Une ville fondée trace un sentier vers la ville d'où ses colons sont venus, l'année même, cause : la fondation.
-- **Le chemin qu'on essaie.** Un lien effacé dont les deux bouts sont habités est regardé une année sur dix (chacun la sienne, comme les chemins désertés aujourd'hui) : on calcule le trafic qu'il aurait, compté pour moitié puisqu'il n'y a pas de chemin. Au-dessus de 50 (le seuil qui retrace déjà un chemin effacé), il devient un sentier, avec la cause que la couche sait déjà dire (la paix, la ville qui grandit, la foire).
+- **Le chemin qu'on essaie.** Un lien effacé dont les deux bouts sont habités est regardé une année sur dix (chacun la sienne, comme les chemins désertés aujourd'hui) : on calcule le trafic qu'il aurait, compté pour moitié puisqu'il n'y a pas de chemin. Au-dessus de 50 (le seuil qui retrace déjà un chemin effacé), il devient un sentier, avec la cause que la couche sait déjà dire (la paix, la ville qui grandit, la foire). *Réglé par V5-18, voir « Ce qui a été réglé » plus bas* : ce seuil de 50 ne vaut que pour relier deux morceaux du réseau encore séparés.
 - **Du sentier à la route, et retour** : la règle du §13.2, inchangée (1 500, 150, 20, vingt ans de repos). Les seuils propres à la carte (`SEUIL_ROUTE_DE_LA_CARTE`, l'usage tenu, le rattrapage des cinquante dernières années) ne servent plus.
 - **Le commerce compte l'effort.** `volumeDuLien` lit `effortKm` à la place de la distance ; seuls les liens tracés portent du commerce. Une route allège l'effort : c'est le facteur 1,15 qui existe.
 - **L'entretien.** Là où les finances vivent (V4-340), un État qui n'a pas payé son poste « routes » dix ans de suite laisse aller les siennes : elles perdent le facteur 1,15 et redeviennent des sentiers sous 600 d'usage au lieu de 150 ; la cause écrite est le poste coupé. Un État qui le paie fait une route dès 1 200. Au réglage « simple », rien de cela : la règle du §13.2 seule.
@@ -2215,6 +2216,16 @@ C'est une **extension de la couche `routes`** (§13.2), pas une couche nouvelle 
 - La carte du monde dessine chaque lien tracé selon son genre **simulé** (sentier, route ; un lien effacé ne se dessine pas), pour tous les mondes. Pour une carte importée, le trait reste celui de la carte ; seul son genre suit l'histoire. Pour un monde où les routes naissent, le trait est le tracé du §35.6, et les routes dessinées par Azgaar ne sont plus gardées dans la géométrie.
 - Aucun écran nouveau, aucune esquisse : les deux traits existent.
 - Le voyage suit les liens tracés, comme aujourd'hui ; un lien effacé ne se propose pas.
+
+**Ce qui a été réglé par V5-18** (2 janvier 2027). Avec les seuils ci-dessus, sur dix cartes, 99 % des liens possibles devenaient des chemins et, dans un monde riche, 70 % des routes : plus rien ne se lisait sur la carte. Un seuil plus haut pour tous isolait des villes. Trois règles ont remplacé les seuils fixes, pour les seuls mondes où les routes naissent :
+
+- **Une route sort de l'ordinaire de son pays.** Son seuil est deux fois le passage moyen des chemins tracés, et jamais moins de 1 500. Les autres en sont des parts : quatre cinquièmes quand l'État paie ses routes, trois cinquièmes pour tenir une route qu'il délaisse, un tiers sous lequel elle redevient un sentier.
+- **Relier compte plus que raccourcir.** Entre deux morceaux du réseau encore séparés, un chemin se trace dès 50 ; entre deux villes d'un même État, même sans commerce : un État va voir ses villes. Entre deux villes que d'autres chemins relient déjà, il faut deux cinquièmes d'une route, c'est-à-dire que le raccourci vaille le détour évité.
+- **L'herbe repousse là où l'on peut s'en passer.** Un sentier sous 150, tracé depuis cinquante ans, s'efface si un autre chemin mène d'un bout à l'autre ; sinon il reste. Sous 20, il s'efface aussi quand un de ses bouts est en ruine.
+
+**Dans le monde abstrait**, `links` porte les chemins tracés et les liens de mer ; `possibleLinks`, ce que le relief permet encore. Tout ce qui lit `links` (le voyage, le marché, les nouvelles) ne voit donc que de vrais chemins ; la simulation et les voisinages lisent les deux (`worldgen/liens.ts`). Un monde créé entre V5-68 et V5-18, dont les liens n'ont pas d'effort, garde l'ancien calcul.
+
+**Sur la route**, un passage se dit quand on le franchit, naît en page du wiki à ce moment, et se montre sur la contrée de qui le connaît. Le péage est celui d'une porte de ville, une fois par pays et par tour ; les péages communs (V4-279) en dispensent ; sans argent, on passe quand même. Le fort se dit dans la phrase du passage : il n'a pas encore de garnison à qui parler.
 
 ### 35.8 Les fourchettes du banc, et le monde raté
 
@@ -2240,6 +2251,18 @@ Les cibles des §12.8, §13.9 et §34.5 tiennent toujours. S'y ajoutent, pour un
 | Accueil et taille, corrélation à mi-histoire (`terre_et_taille`, au banc seulement) | 0,5 au moins | 0,59 à 0,95 | 0,33 à 0,94 ; 0,55 en moyenne sur Anteau |
 
 Les mondes hors bornes sont rejoués par le garde-fou. À 1 000 ans, les terres usées et les guerres vident les villes, avec ou sans cette règle : sur Anteau, 0,18 à 0,34 de la même mesure avec les tailles de la carte, 0,35 à 0,38 avec la terre. Une carte aux pays trop étroits (un kilomètre par unité : 282 personnes de capacité médiane) garde trop peu de villes qui changent de maître, et finit avec le présent de la carte ; les emplacements de V5-68 lèvent ce cas (médiane 2 905).
+
+**Réglé par V5-18** (2 janvier 2027), sur les dix cartes du générateur, réglages « vivant » :
+
+| Mesure | Borne retenue | 300 ans | 1 000 ans |
+|---|---|---|---|
+| Villes de 1 000 personnes ou plus sans chemin (`present_sans_chemin`, invariant) | aucune | aucune | aucune |
+| Villes d'un État reliées sur une même terre (`present_etats_relies`, invariant) | 90 % au moins | 99,1 à 100 % | 99,3 à 100 % |
+| Chemins tracés sur les possibles (`chemins_traces`, au banc) | 35 à 85 % | 51 à 69 % | 56 à 76 % |
+| Routes parmi les chemins (`chemins_devenus_routes`, au banc) | 5 à 35 % | 7 à 14 % | 6 à 17 % |
+| Changements par siècle, pour cent chemins (`chemins_qui_changent`, au banc) | 1 à 15, sur mille ans ou plus | 7 à 32 : le réseau se bâtit encore | 2 à 10 |
+
+Les quelques villes qui restent à part (moins d'une sur cent ; les sept cas regardés un par un) n'ont vers leur État que la mer ou des terres vides, ou viennent d'être refondées : leur sentier se trace dans les dix ans.
 
 **Le garde-fou du §34.5 s'étend** : les lignes « aucune ville sans lien », « villes d'un État reliées » et « la plus grande ville sur la médiane » rejoignent ses invariants. Un monde qui en sort est rejoué avec la graine suivante, trois fois au plus, puis livré avec l'ancienne règle (les tailles et les routes de la carte), et l'écran le dit.
 
