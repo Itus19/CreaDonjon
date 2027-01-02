@@ -7,7 +7,10 @@ import { NB_VALEURS, rangDeValeur, type Valeur } from "../worldgen/valeurs";
 import type { FoiGardee } from "../schemas/foi";
 import type { ReponseDesDieux } from "./reponseDesDieux";
 import type { CatalogueDeCompetences } from "./competences";
+import { pointsAPayer } from "./magie";
 import { COUT_DU_NIVEAU } from "./pouvoirsMagiques";
+import type { PrixDUnSort } from "./recettes";
+import type { DonsPortes } from "./dons";
 
 /**
  * V5-34 (`specs/regles-sans-classes.md` §7.7) — la foi en jeu : des actes, ce
@@ -236,3 +239,49 @@ export function prieresDe(catalogue: CatalogueDeCompetences, domaines: readonly 
 /** Une prière coûte ce que coûte son sort, et ne se force pas : au-delà de la Ferveur, le dieu n'entend pas. */
 export const coutDeLaPriere = (niveauDuSort: number): number => COUT_DU_NIVEAU[niveauDuSort] ?? COUT_DU_NIVEAU.at(-1)!;
 export const nombresDeLaPriere = (ferveur: number): { saveDc: number; attackBonus: number } => ({ saveDc: 8 + ferveur, attackBonus: ferveur });
+
+/** Ce que cette prière coûte à cette Ferveur. Les petites finissent par ne plus rien coûter, comme les petits sorts. */
+export function prixDeLaPriere(cle: string, ferveur: number, niveauDuSort: number): PrixDUnSort {
+  const cout = coutDeLaPriere(niveauDuSort);
+  const de = cout - ferveur;
+  return { cout, points: pointsAPayer(cout, [ferveur]), effort: de <= 0 ? { geste: "libre" } : { geste: "refus", de }, skills: [cle], priere: true };
+}
+
+/** Ce que ses dons changent à sa foi. */
+export function foiSousDons(dons: DonsPortes): DonsDeFoi {
+  const a = (x: "forgiven" | "forsaken") => dons.some(({ don }) => don.faith === x);
+  return { ...(a("forgiven") ? { pardonne: true } : {}), ...(a("forsaken") ? { honni: true } : {}) };
+}
+
+/** Ce que la fiche garde sous la main de la foi d'une entité. */
+export interface FoiEnJeu {
+  /** La compétence, son nom et son niveau : la Ferveur. */
+  cle: string;
+  nom: string;
+  niveau: number;
+  /** La foi et ses points ; `null` : elle n'a encore rendu aucun rite. */
+  foi: FoiGardee | null;
+  max: number;
+  dieux: ReponseDesDieux;
+  dons: DonsDeFoi;
+  repond: boolean;
+  /** Les sorts que ses dieux lui prêtent, et qu'elle n'a pas appris elle-même. */
+  prieres: ReadonlySet<string>;
+  /** Dieux distants : entendus là où elle se trouve ? Absent : pas lu, ou sans objet. */
+  entendu?: boolean;
+}
+
+/** `null` : ce ruleset n'a pas de compétence de foi. `appris` : les sorts qu'elle sait canaliser elle-même, qui restent à elle. */
+export function foiEnJeu(catalogue: CatalogueDeCompetences, p: { propres: Readonly<Record<string, number>>; foi: FoiGardee | undefined; dieux: ReponseDesDieux; dons: DonsPortes; appris: readonly string[] }): FoiEnJeu | null {
+  const c = competenceDeFoi(catalogue);
+  if (!c) return null;
+  const niveau = p.propres[c.key] ?? 0;
+  const dons = foiSousDons(p.dons);
+  const domaines = p.foi ? domainesDe(p.foi) : [];
+  const repond = unDieuRepond(domaines, p.dieux) && !dons.honni;
+  const appris = new Set(p.appris);
+  return { cle: c.key, nom: c.name, niveau, foi: p.foi ?? null, max: reserveDeFaveur(niveau), dieux: p.dieux, dons, repond, prieres: new Set(repond && niveau > 0 ? prieresDe(catalogue, domaines).filter((k) => !appris.has(k)) : []) };
+}
+
+/** Un dieu a quitté la table, ou n'a jamais répondu : reste de quoi tenir bon contre la peur et les charmes, au niveau de la Ferveur quand elle passe la Volonté. */
+export const fermeteDeLaFoi = (f: FoiEnJeu, volonte: number): number => (f.foi && !f.repond ? Math.max(0, f.niveau - volonte) : 0);

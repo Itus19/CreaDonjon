@@ -15,6 +15,12 @@ export function canCastSpell(
   return (known ?? []).some((k) => k.ref.kind === "rule" && k.ref.key === spellKey) || granted.some((g) => g.key === spellKey);
 }
 
+/** V5-34 : l'origine d'un sort qu'un dieu prête : il se lance, mais personne ne l'a appris. */
+export const ORIGINE_PRIERE = "prayer";
+/** Les sorts de règles que cette personne sait vraiment, prières exclues. */
+export const sortsAppris = (known: readonly { ref: BlockReference; origin?: string | undefined }[] | undefined): string[] =>
+  [...new Set((known ?? []).flatMap((k) => (k.ref.kind === "rule" && k.origin !== ORIGINE_PRIERE ? [k.ref.key] : [])))];
+
 /**
  * V3.2-219 — la phrase demande-t-elle un rituel ? « en rituel »,
  * « rituellement », « comme un rituel ». Le choix vient du joueur, jamais du

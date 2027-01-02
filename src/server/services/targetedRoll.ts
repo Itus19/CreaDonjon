@@ -1034,6 +1034,9 @@ export type TargetedRollErrorReason =
   | "no_channeling"
   | "no_magic_points"
   | "beyond_mastery"
+  | "no_favor"
+  | "beyond_fervor"
+  | "god_too_far"
   /** V4-129 : « Sans emplacement » demandé, aucun lancer gratuit ne reste. */
   | "no_free_cast"
   /** V4-134 : une option de Métamagie refusée (non choisie, inapplicable, une de trop, faute de points). */

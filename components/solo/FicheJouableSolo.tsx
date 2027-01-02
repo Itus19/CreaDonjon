@@ -36,6 +36,7 @@ import ActionsTab, { type PreparedSpellView } from "@/components/blocks/ActionsT
 import { relireBlocIncantation } from "@/lib/ui/preparerSortsApi";
 import { MEMORIZE_REFRESH_KEY, PREPARED_SPELLS_REFRESH_KEY } from "@/src/core/rules/spellbook";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
+import { avecLesPrieres } from "@/lib/ui/grimoireAuJeu";
 import { useGrimoire } from "@/components/blocks/useGrimoire";
 import MagieDuMonde from "@/components/blocks/MagieDuMonde";
 import MagicTab, { type KnownSpellView } from "@/components/blocks/MagicTab";
@@ -371,12 +372,16 @@ export default function FicheJouableSolo({
 
   const character = characterBlock?.data as CharacterBlockData | undefined;
   const inventory = inventoryBlock?.data as InventoryBlockData | undefined;
-  const spellcasting = spellcastingBlock?.data as SpellcastingBlockData | undefined;
+  const sortsDeLaPage = spellcastingBlock?.data as SpellcastingBlockData | undefined;
   const resources = resourcesBlock?.data as ResourcesBlockData | undefined;
   const infobox = infoboxBlock?.data as InfoboxBlockData | undefined;
   // V3.2-104 : une fiche créée avant l'étape Description n'a pas d'apparence à raconter ; on le signale, sans bloquer.
   const sansDescription = Array.isArray(blocks) && !blocks.some((b) => b.blockType === "text" && zTextBlockData.safeParse(b.data).data?.segments.some((seg) => segmentPlainText(seg) !== ""));
 
+  // V5-42 : ce que coûtent ses sorts quand la magie vient du monde, relu après chaque geste, tant qu'Actions est ouvert.
+  const grimoire = useGrimoire({ entityId, campaignId, actif: remote?.sheet.magieDuMonde === true && tab === "actions", relireQuand: remote });
+  // V5-34 : les prières s'y ajoutent, à l'affichage seulement ; ce qui s'enregistre part toujours de la page.
+  const spellcasting = useMemo(() => avecLesPrieres(sortsDeLaPage, grimoire), [sortsDeLaPage, grimoire]);
   const {
     sheet: calculee,
     rulesetPret,
@@ -407,8 +412,6 @@ export default function FicheJouableSolo({
     equippedItems,
   } = useCharacterSheetContext(worldSlug, character, inventory, spellcasting, undefined, remote?.sheet.attunementSlots === null);
   const sheet = ficheDuJeu(calculee, remote?.sheet);
-  // V5-42 : ce que coûtent ses sorts quand la magie vient du monde, relu après chaque geste, tant qu'Actions est ouvert.
-  const grimoire = useGrimoire({ entityId, campaignId, actif: sheet.magieDuMonde === true && tab === "actions" && (spellcasting?.known.length ?? 0) > 0, relireQuand: remote });
   const pratique = remote?.pratique;
 
   // V4-166 : les jets ciblés de la table (appelés toujours, règle des hooks ; utilisés seulement avec `jetsALaTable`).
@@ -471,9 +474,9 @@ export default function FicheJouableSolo({
   }, [jauges, publier]);
 
   function togglePrepared(key: string) {
-    if (!spellcasting) return;
-    const prepared = spellcasting.prepared.includes(key) ? spellcasting.prepared.filter((k) => k !== key) : [...spellcasting.prepared, key];
-    saveCharDependent("spellcasting", spellcastingBlock, { ...spellcasting, prepared });
+    if (!sortsDeLaPage) return;
+    const prepared = sortsDeLaPage.prepared.includes(key) ? sortsDeLaPage.prepared.filter((k) => k !== key) : [...sortsDeLaPage.prepared, key];
+    saveCharDependent("spellcasting", spellcastingBlock, { ...sortsDeLaPage, prepared });
   }
 
   /** V3.2-219 — après une préparation du grimoire : l'état de jeu et le bloc `spellcasting` ont changé côté serveur. */

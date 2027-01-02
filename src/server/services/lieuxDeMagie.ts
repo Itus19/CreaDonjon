@@ -6,6 +6,10 @@ import { evaluate } from "@/src/core/formula/evaluate";
 import { normalizeForMatching } from "@/src/core/linker/normalize";
 import { lecteurDeCompetences, type CatalogueDeCompetences } from "@/src/core/rules/competences";
 import { lecteurSurPlace, lieuDeMagie, type LieuDeMagie } from "@/src/core/rules/lieuxDeMagie";
+import type { FoiEnJeu } from "@/src/core/rules/foi";
+import { zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
+import { foiEcrite } from "@/src/core/worldgen/lieuxDeCulte";
+import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { puitsInterieur } from "@/src/core/rules/magie";
 import { plusDHeures } from "@/src/core/rules/pratique";
 import type { SceneState } from "@/src/core/rules/scene";
@@ -39,12 +43,26 @@ async function lieuDeLaPartie(supabase: TypedClient, p: { worldId: string; campa
   return marches && contree ? lieuDeMagie(marches, contree) : null;
 }
 
+/** V5-34 — la foi que tient un lieu de culte, telle que sa page la dit ; `null` : ce n'en est pas un. Une lecture. */
+export async function foiDuLieuDeCulte(supabase: TypedClient, lieuId: string | null | undefined): Promise<string | null> {
+  if (!lieuId) return null;
+  const blocs = await listBlocksByTypeForEntities(supabase, [lieuId], "infobox");
+  return foiEcrite(blocs.flatMap((b) => zInfoboxBlockData.safeParse(b.data).data?.entries ?? []));
+}
+
+/** V5-34 — des dieux distants n'entendent qu'en terre sacrée ou dans un lieu de culte. Sans scène (une table), le MJ en juge : on est entendu. */
+async function entendu(supabase: TypedClient, foi: FoiEnJeu, lieu: LieuDeMagie | null, p: { campaignId: string | null; scene?: SceneState | null }): Promise<{ entendu?: boolean }> {
+  if (foi.dieux !== "distant" || !foi.repond || !p.campaignId) return {};
+  const scene = p.scene === undefined ? await getSceneState(supabase, p.campaignId) : p.scene;
+  return { entendu: !scene || lieu?.terre === "sacred" || (await foiDuLieuDeCulte(supabase, scene.locationId)) !== null };
+}
+
 /** La même fiche, lue là où elle se trouve ; sans effet quand la magie vient des règles, ou si le lieu est déjà lu. */
 export async function surPlace<C extends Pick<CharacterActionContext, "competences" | "worldId">>(supabase: TypedClient, ctx: C, p: { campaignId: string | null; scene?: SceneState | null }): Promise<C> {
   const c = ctx.competences;
   if (!c?.magie || c.magie.lieu !== undefined || !p.campaignId) return ctx;
   const lieu = await lieuDeLaPartie(supabase, { worldId: ctx.worldId, campaignId: p.campaignId, ...(p.scene === undefined ? {} : { scene: p.scene }) });
-  return { ...ctx, competences: { ...c, lecteur: lecteurSurPlace(c.catalogue, c.lecteur, lieu), magie: { ...c.magie, lieu } } };
+  return { ...ctx, competences: { ...c, lecteur: lecteurSurPlace(c.catalogue, c.lecteur, lieu), magie: { ...c.magie, lieu }, ...(c.foi ? { foi: { ...c.foi, ...(await entendu(supabase, c.foi, lieu, p)) } } : {}) } };
 }
 
 /** Qui prête ses points à un rituel. */

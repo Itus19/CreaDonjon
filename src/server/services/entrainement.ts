@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
+import { sortsAppris } from "@/src/core/rules/castableSpells";
 import { avantLEcheance, competenceDite, JOURS_MAX_AVEC_LA_FAIM, JOURS_MAX_D_ENTRAINEMENT, langueRequise, NIVEAU_D_UN_TRAITE, niveauDeLaVille, niveauLisible, paroleDEntrainement, sEntrainer, sortNomme, type CommentSEntrainer, type ParoleDEntrainement } from "@/src/core/rules/entrainement";
 import { prixDeLaLecon } from "@/src/core/rules/etudes";
 import { SEUIL_D_HOSTILITE } from "@/src/core/rules/gages";
@@ -156,7 +157,7 @@ async function retenir(supabase: TypedClient, p: Params, practice: PratiqueGarde
 async function tourDEtudeDUnSort(supabase: TypedClient, p: Params & { faim: boolean }, parole: ParoleDEntrainement): Promise<TourDeFabrication | null> {
   const { ctx } = p;
   if (!ctx.competences?.magie) return null;
-  const connus = (ctx.spellcastingData?.known ?? []).flatMap((k) => (k.ref.kind === "rule" ? [k.ref.key] : []));
+  const connus = sortsAppris(ctx.spellcastingData?.known);
   // V5-38 : un grimoire de ruine, une fois lu, s'étudie comme un parchemin, et ne s'use pas.
   const grimoires = (ctx.inventoryData?.items ?? []).flatMap((i) => (i.book?.read?.kind === "spell" && i.qty > 0 ? [i.book.read.spell] : []));
   const parchemins = [...grimoires, ...sortsDesObjets(ctx).flatMap((o) => (o.lancer.consomme && o.spellKey !== SORT_INSCRIT ? [o.spellKey] : []))];

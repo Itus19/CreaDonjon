@@ -119,6 +119,7 @@ export default function NouvellePartie({
     solo_road_danger: patch.solo_road_danger ?? DEFAULT_TABLE_SETTINGS.solo_road_danger,
     harmonisation: patch.harmonisation !== undefined ? patch.harmonisation : DEFAULT_TABLE_SETTINGS.harmonisation,
     aging: patch.aging ?? DEFAULT_TABLE_SETTINGS.aging,
+    gods: patch.gods ?? DEFAULT_TABLE_SETTINGS.gods,
   };
   const graineNombre = Number(graine);
   const graineValable = isGameSeed(graineNombre);

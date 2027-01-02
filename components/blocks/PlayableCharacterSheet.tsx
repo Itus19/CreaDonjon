@@ -30,6 +30,7 @@ import { SKILL_LABELS_FR } from "@/src/i18n/fr";
 import CharacterSheetHeader from "./CharacterSheetHeader";
 import ActionsTab, { type PreparedSpellView } from "./ActionsTab";
 import { activationsDeLaFiche } from "./activationsDeLaFiche";
+import { avecLesPrieres } from "@/lib/ui/grimoireAuJeu";
 import { useGrimoire } from "@/components/blocks/useGrimoire";
 import MagieDuMonde from "./MagieDuMonde";
 import MagicTab, { type KnownSpellView } from "./MagicTab";
@@ -100,7 +101,7 @@ export default function PlayableCharacterSheet({
   campaignId,
   character,
   inventory,
-  spellcasting,
+  spellcasting: sortsDeLaPage,
   resources,
   characterBlockId,
   onUpdateCharacter,
@@ -185,6 +186,10 @@ export default function PlayableCharacterSheet({
    * modificateurs — une deuxieme implementation, meme approximative,
    * diverge tot ou tard).
    */
+  // V5-42 : ce que coûtent ses sorts quand la magie vient du monde, relu après chaque geste, tant qu'Actions est ouvert.
+  const grimoire = useGrimoire({ entityId, campaignId, actif: remote?.sheet.magieDuMonde === true && tab === "actions", relireQuand: remote });
+  // V5-34 : les prières s'y ajoutent, à l'affichage seulement ; ce qui s'enregistre part toujours de la page.
+  const spellcasting = useMemo(() => avecLesPrieres(sortsDeLaPage, grimoire), [sortsDeLaPage, grimoire]);
   const {
     rulesetPret,
     remainingChoices,
@@ -216,8 +221,6 @@ export default function PlayableCharacterSheet({
     objetsMagiques,
   } = useCharacterSheetContext(worldSlug, character, inventory, spellcasting, effetsPortes, remote?.sheet.attunementSlots === null);
   const sheet = ficheDuJeu(calculee, remote?.sheet);
-  // V5-42 : ce que coûtent ses sorts quand la magie vient du monde, relu après chaque geste, tant qu'Actions est ouvert.
-  const grimoire = useGrimoire({ entityId, campaignId, actif: sheet.magieDuMonde === true && tab === "actions" && (spellcasting?.known.length ?? 0) > 0, relireQuand: remote });
   const t = useTranslations("creation");
   const aRappeler = rulesetPret ? choixOuverts(remainingChoices, openChoices, character.choices) : [];
 
@@ -260,11 +263,11 @@ export default function PlayableCharacterSheet({
   const preparedSpells: PreparedSpellView[] = [...preparedConnus, ...preparedAccordes].sort((a, b) => a.level - b.level || a.label.localeCompare(b.label));
 
   function togglePrepared(key: string) {
-    if (!spellcasting) return;
-    const prepared = spellcasting.prepared.includes(key)
-      ? spellcasting.prepared.filter((k) => k !== key)
-      : [...spellcasting.prepared, key];
-    onUpdateSpellcasting({ ...spellcasting, prepared });
+    if (!sortsDeLaPage) return;
+    const prepared = sortsDeLaPage.prepared.includes(key)
+      ? sortsDeLaPage.prepared.filter((k) => k !== key)
+      : [...sortsDeLaPage.prepared, key];
+    onUpdateSpellcasting({ ...sortsDeLaPage, prepared });
   }
 
   async function reloadRemote() {

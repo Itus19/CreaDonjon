@@ -8,7 +8,7 @@ import { formeDeSociete, villeDuPresent } from "@/src/core/worldgen/groupes";
 import { estUneLangueDesRegles, LE_COMMUN } from "@/src/core/rules/languesDesRegles";
 import { LIRE_UN_LIVRE } from "@/src/core/rules/entrainement";
 import { compteSesLangues, niveauDansLaLangue, joursDeLaLangue, languesConnues, languesDIciAApprendre, nommeLaLangue } from "@/src/core/rules/langues";
-import { canCastSpell } from "@/src/core/rules/castableSpells";
+import { canCastSpell, sortsAppris } from "@/src/core/rules/castableSpells";
 import {
   abandonner, apprendreLeSavoir, commencer, enseignantsDe, JOURS_DU_SCRIBE, JOURS_D_UN_LIVRE, JOURS_D_UN_SAVOIR, lApprennent, nouvellesEtudes, parLEcole, parleDUneLangue, paroleDuSavoir, passerLesLecons, primeDuSavoir, prixDeLaLecon,
   saitLire, savoirsNommes, type QuiApprend,
@@ -443,7 +443,7 @@ export async function lireTonSavoir(supabase: TypedClient, p: { campaignId: stri
   const villeDe = (id: string) => noms.get(id) ?? "Une ville";
   const magie = fiche.competences?.magie !== undefined;
   const grimoires = magie ? await sortsDesGrimoires(supabase, qui.worldId, anciens.flatMap(({ livre }) => (livre.read?.kind === "spell" ? [livre.read.spell] : []))) : [];
-  const connus = new Set((fiche.spellcastingData?.known ?? []).flatMap((k) => (k.ref.kind === "rule" ? [k.ref.key] : [])));
+  const connus = new Set(sortsAppris(fiche.spellcastingData?.known));
   return [...(magie ? lignesDesSorts({ ville: cityId ? villeDe(cityId) : "", ici: sorts, grimoires, connus, jourCp: prixDeLaLecon("master", modeste) }) : []), ...lignesDuSavoir({
     etudes,
     livres,

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CLES_D_ACTES, type ActeDeFoi } from "@/src/core/rules/foi";
 import { zComposition } from "@/src/core/rules/composer";
 import { HEURES_DE_RITUEL_AU_PLUS } from "@/src/core/rules/lieuxDeMagie";
 import { PREFERENCES_D_ORDRE } from "@/src/core/rules/effetsSimultanes";
@@ -168,6 +169,17 @@ export const conditionChangeSchema = z
   .refine((v) => (v.add === undefined) !== (v.remove === undefined), { message: "Poser ou retirer un état." });
 
 /** V3.1-34 : rompre la concentration en cours. */
+/** V5-34 : un geste de foi — le rite du jour, un acte noté, ou de la Faveur accordée par le MJ. */
+export const faithActionSchema = z.object({
+  campaignId: campaignIdField,
+  geste: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("rite"), place: z.enum(["elsewhere", "temple", "sacred"]).optional() }).strict(),
+    z.object({ kind: z.literal("act"), act: z.enum(CLES_D_ACTES as [ActeDeFoi, ...ActeDeFoi[]]) }).strict(),
+    z.object({ kind: z.literal("grant"), points: z.number().int().min(-1_000).max(1_000) }).strict(),
+  ]),
+});
+export type GesteDeFoiDemande = z.infer<typeof faithActionSchema>["geste"];
+
 export const breakConcentrationSchema = z.object({ campaignId: campaignIdField });
 
 /** V3.1-34 : dés de vie restants ▲▼ — un dé (« d8 ») et un écart, borné côté serveur. */

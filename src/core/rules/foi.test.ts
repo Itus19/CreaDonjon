@@ -4,7 +4,7 @@ import { DOMAINES, FORMES_DE_FOI, zFaitsDeFoi, type Domaine, type FaitsDeFoi, ty
 import { NB_VALEURS, rangDeValeur, type Valeur } from "../worldgen/valeurs";
 import type { FoiGardee } from "../schemas/foi";
 import type { CatalogueDeCompetences } from "./competences";
-import { ACTES_DE_FOI, avisDeLaFoi, CLES_D_ACTES, domainesDe, foiEcriteALaMain, foiSuivie, gesteDeFoi, prieresDe, reserveDeFaveur, unDieuRepond, type GesteDeFoi } from "./foi";
+import { ACTES_DE_FOI, avisDeLaFoi, CLES_D_ACTES, domainesDe, fermeteDeLaFoi, foiEcriteALaMain, foiEnJeu, foiSuivie, gesteDeFoi, prieresDe, reserveDeFaveur, unDieuRepond, type GesteDeFoi } from "./foi";
 
 const faits = (valeurs: Partial<Record<Valeur, number>>, dieux: Domaine[] = ["law"], forme: FormeDeFoi = "monotheism"): FaitsDeFoi => {
   const values = Array.from({ length: NB_VALEURS }, () => 0);
@@ -109,5 +109,15 @@ describe("les prières (V5-34)", () => {
     expect(prieresDe(catalogue, ["healing"])).toEqual(["light", "cure-wounds"]);
     expect(prieresDe(catalogue, [])).toEqual([]);
     expect(prieresDe([], ["war"])).toEqual([]);
+  });
+});
+
+describe("sans dieu qui réponde (V5-34)", () => {
+  const JEU_DE_FOI = [{ key: "foi", name: "Ferveur", family: "lien", roles: ["faith"] }] as unknown as CatalogueDeCompetences;
+  const enJeu = (dieux: "answer" | "silent") => foiEnJeu(JEU_DE_FOI, { propres: { foi: 6 }, foi: NEUVE, dieux, dons: [], appris: [] })!;
+  it("la Ferveur porte la Volonté contre la peur et les charmes, jamais quand un dieu répond", () => {
+    expect(fermeteDeLaFoi(enJeu("silent"), 2)).toBe(4);
+    expect(fermeteDeLaFoi(enJeu("silent"), 8)).toBe(0);
+    expect(fermeteDeLaFoi(enJeu("answer"), 2)).toBe(0);
   });
 });

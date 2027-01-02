@@ -220,6 +220,10 @@ const REASON_STATUS = {
   no_channeling: 409,
   no_magic_points: 409,
   beyond_mastery: 409,
+  // V5-34 : les prières.
+  no_favor: 409,
+  beyond_fervor: 409,
+  god_too_far: 409,
   // V4-171 : l'Intervention divine.
   not_cleric_spell: 409,
   level_too_high: 409,
@@ -274,6 +278,9 @@ const REASON_MESSAGE = {
   item_no_charges: "L'objet n'a plus assez de charges : l'aube lui en rend.",
   no_channeling: "Tu sais ce sort, mais tu n'as jamais canalisé : entraîne-toi d'abord à la compétence qui canalise, et les points de magie viendront.",
   no_magic_points: "Tu n'as plus assez de points de magie pour ce sort : le repos les rend.",
+  no_favor: "Tu n'as plus assez de Faveur pour cette prière : tes rites et les actes que ta foi valorise la rendent.",
+  beyond_fervor: "Cette prière demande plus de Ferveur que tu n'en as : elle reste sans réponse.",
+  god_too_far: "Les dieux sont loin : on ne les entend qu'en terre sacrée ou dans un lieu de culte.",
   beyond_mastery: "Ce sort dépasse de trop loin ce que tu maîtrises : même en forçant, il ne partira pas.",
   // V4-171 : l'Intervention divine.
   not_cleric_spell: "L'Intervention divine ne lance qu'un sort de la liste du Clerc.",

@@ -40,6 +40,7 @@ import type { PastilleDeJet } from "@/lib/ui/outilDes";
 import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
 import { armesDesAptitudes, bottesEnPlusDesAptitudes, secondeLameOuverte } from "@/lib/ui/armesDAptitudeALaTable";
 import { armesAEnduireALaTable, cleMagiqueDe, objetsALaTable, objetsJetesALaTable, poisonsALaTable, sortsDesObjetsDuSac, type ChoixDeLancer } from "@/lib/ui/objetsALaTable";
+import { avecLesPrieres } from "@/lib/ui/grimoireAuJeu";
 import { useGrimoire } from "@/components/blocks/useGrimoire";
 import RangeeDAction from "./RangeeDAction";
 import RangeesObjetsJetes from "./RangeesObjetsJetes";
@@ -402,12 +403,11 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
     [inventaire]
   );
   // V5-42 : une personne sans classe paie peut-être ses sorts en points (magie du monde) ; lu au dépliage, puis à chaque compte de tour.
-  const grimoire = useGrimoire({ entityId: entityId ?? null, campaignId: contexte.campaignId, actif: personnage.success && classes.length === 0 && sorts.success && sorts.data.known.length > 0, relireQuand: compteDuTour });
+  const grimoire = useGrimoire({ entityId: entityId ?? null, campaignId: contexte.campaignId, actif: personnage.success && classes.length === 0, relireQuand: compteDuTour });
   const sortsPrepares = useMemo(
     () =>
-      sorts.success
-        ? sorts.data.known.flatMap((k) => (k.ref.kind === "rule" && (grimoire?.sorts[k.ref.key] !== undefined || sorts.data.prepared.includes(k.ref.key) || gratuits.has(k.ref.key)) ? [{ ref: k.ref, cle: k.ref.key }] : []))
-        : [],
+      // V5-34 : les prières du moment avec les sorts de la page.
+      [avecLesPrieres(sorts.success ? sorts.data : undefined, grimoire)].flatMap((data) => (data?.known ?? []).flatMap((k) => (k.ref.kind === "rule" && (grimoire?.sorts[k.ref.key] !== undefined || data!.prepared.includes(k.ref.key) || gratuits.has(k.ref.key)) ? [{ ref: k.ref, cle: k.ref.key }] : []))),
     [sorts, gratuits, grimoire]
   );
   // V4-211 : un sort mineur connu peut porter une option d'attaque d'arme (Coup au but) sans être préparé.
@@ -563,7 +563,7 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
         // V4-151 (esquisse A) : le Verbe de la création coche une seconde cible pour les deux mots de pouvoir qu'il nomme.
         const ciblesMax = ciblesDuMot({ features: regles, spellKey: s.cle });
         const enPoints = grimoire?.sorts[s.cle];
-        const detail = enPoints ? [tm("points", { n: enPoints.points }), ...(enPoints.bloque ? [tm(enPoints.bloque === "sans_points" ? "plusDePoints" : "horsDAtteinte")] : enPoints.force !== undefined ? [tm("aForcer", { dd: enPoints.force })] : [])].join(" · ") : niveau === 0 ? t("sortMineur") : t("sortNiveau", { niveau });
+        const detail = enPoints ? [tm("points", { n: enPoints.points }), ...(enPoints.bloque ? [tm(enPoints.bloque === "sans_points" ? "plusDePoints" : enPoints.bloque === "sans_faveur" ? "plusDeFaveur" : "horsDAtteinte")] : enPoints.force !== undefined ? [tm("aForcer", { dd: enPoints.force })] : [])].join(" · ") : niveau === 0 ? t("sortMineur") : t("sortNiveau", { niveau });
         const zone = zoneDuSort(blocsDeRegle[s.cle]);
         return (
           <Rangee key={s.cle} nom={nom} detail={detail}>

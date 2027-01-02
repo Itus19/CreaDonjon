@@ -36,7 +36,7 @@ type TypedClient = SupabaseClient<Database>;
  */
 
 /** La journée où l'heure compte : celle de la scène en solo, celle du calendrier du monde à la table, sinon le jour réel. */
-async function jourDePratique(supabase: TypedClient, qui: Pick<CharacterActionContext, "worldId" | "jourDeJeu">): Promise<string> {
+export async function jourDePratique(supabase: TypedClient, qui: Pick<CharacterActionContext, "worldId" | "jourDeJeu">): Promise<string> {
   if (qui.jourDeJeu !== undefined) return `scene:${qui.jourDeJeu}`;
   const date = (await getCalendar(supabase, qui.worldId)).currentDate;
   if (date && date.month !== null && date.day !== null) return `monde:${date.year}-${date.month}-${date.day}`;

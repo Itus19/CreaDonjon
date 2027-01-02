@@ -174,6 +174,8 @@ import { suivreLIntime } from "@/src/server/services/intime";
 import { suivreLesAvances } from "@/src/server/services/avancesDuTour";
 import { repondreAuPouvoir, vivreSesDevoirs } from "@/src/server/services/devoirs";
 import { vivreLesCoutumes } from "@/src/server/services/coutumes";
+import { vivreSaFoi } from "@/src/server/services/foiEnJeu";
+import { pratiquesDuTour } from "@/src/core/worldgen/coutumesEnVille";
 import { repondreDeSesGens } from "@/src/server/services/emploi";
 import { repondreDeSonPouvoir, vivreDeSonPouvoir } from "@/src/server/services/gouverner";
 import { repondreDeSesDelegations } from "@/src/server/services/delegation";
@@ -2186,6 +2188,16 @@ async function appliquerLeTour(
       } catch (e) {
         // Le tour passe d'abord : l'usage bafoué se relèvera au prochain.
         console.error("Coutumes du lieu non suivies", e);
+      }
+    }
+    // V5-34 — sa foi : le rite, les actes qu'il déclare, et ce qu'elle pense de ce qu'il vient de faire.
+    if (ctx.competences?.foi) {
+      try {
+        const sort = record.detail.fizzled || record.detail.countered ? null : ((record.detail.spell as { key?: string } | undefined)?.key ?? null);
+        faitsDeLaJustice.push(...(await vivreSaFoi(supabase, ctx, { texte: params.text, hautsFaits: actesVus.map((a) => a.kind), pratiques: pratiquesDuTour({ texte: params.text, sort, serment: defautDeCredit }), userId: params.callerId })));
+      } catch (e) {
+        // Le tour passe d'abord : le rite se redira au suivant.
+        console.error("Foi du personnage non suivie", e);
       }
     }
     // V4-274 — les vies des gens d'ici : ce que le personnage leur a fait, et qui il rencontre.

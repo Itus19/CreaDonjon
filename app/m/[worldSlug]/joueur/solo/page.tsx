@@ -186,6 +186,7 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
                 solo_road_danger: reglagesPartie.solo_road_danger,
                 harmonisation: reglagesPartie.harmonisation,
                 aging: reglagesPartie.aging,
+                gods: reglagesPartie.gods,
               },
               lecture: { graine: reglagesPartie.world_seed, copie: reglagesPartie.source_world_id !== null, histoire: histoireDuMonde, sansClasses: ctx.competences !== undefined },
             }}
