@@ -326,8 +326,19 @@ export const ARTICLES_DES_TRAITS: {
   readonly stature: Readonly<Partial<Record<ValeurDe<"stature">, string>>>;
   readonly build: Readonly<Partial<Record<ValeurDe<"build">, string>>>;
   readonly skin: Readonly<Partial<Record<ValeurDe<"skin">, string>>>;
+  readonly face: Readonly<Partial<Record<ValeurDe<"face">, string>>>;
+  readonly nose: Readonly<Partial<Record<ValeurDe<"nose">, string>>>;
+  readonly jaw: Readonly<Partial<Record<ValeurDe<"jaw">, string>>>;
+  readonly brows: Readonly<Partial<Record<ValeurDe<"brows">, string>>>;
+  readonly mouth: Readonly<Partial<Record<ValeurDe<"mouth">, string>>>;
 } = {
   stature: { short: "une ", below_average: "une ", tall: "une ", very_tall: "une " },
   build: { thin: "une ", lean: "une ", sturdy: "une ", broad: "de ", round: "une " },
   skin: { pale: "un ", fair: "un ", tan: "un ", olive: "un ", brown: "une ", dark: "une ", grey: "une ", green: "une ", red: "une ", scaled: "des " },
+  // Un visage ovale, un nez droit : rien qu'on remarque.
+  face: { round: "un ", long: "un ", square: "un ", heart: "un ", angular: "un " },
+  nose: { small: "un ", broad: "un ", long: "un ", hooked: "un ", upturned: "un ", bumpy: "un " },
+  jaw: { strong: "une ", narrow: "une ", pointed: "un ", receding: "un ", cleft: "un " },
+  brows: { thick: "des ", thin: "des ", arched: "des ", joined: "des " },
+  mouth: { thin: "des ", full: "des ", wide: "une ", small: "une " },
 };

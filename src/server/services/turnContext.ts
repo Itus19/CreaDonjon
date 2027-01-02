@@ -9,6 +9,7 @@ import { listPartOfRelationsForWorld, listUnionsOf } from "@/src/server/repos/re
 import { lieuxVoisins } from "@/src/core/rules/moveTargets";
 import { lieuxDeLaCarteNommes } from "@/src/server/services/lieuxAlentour";
 import { filterBlocks, type VisibilityLevel } from "@/src/core/visibility";
+import { pronomsDeLaPage } from "@/src/core/rules/genreDeLaPage";
 import { pronounGuidance, zPronouns } from "@/src/core/rules/pronouns";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { secretsDesMenaces } from "@/src/core/threats/contact";
@@ -364,10 +365,13 @@ async function resolvePresentNpcs(
   const temperaments = temperamentsByEntity(textBlocks.filter((b) => b.block_type === "personality"), lecteurs, gateFor);
   const nameById = new Map(entities.map((e) => [e.id, e.name]));
   const pronounsById = new Map<string, string>();
-  for (const b of characterBlocks) {
-    const lu = zPronouns.safeParse((b.data as { pronouns?: unknown } | null)?.pronouns);
-    const guidance = lu.success ? pronounGuidance(lu.data) : null;
-    if (guidance) pronounsById.set(b.entity_id, guidance);
+  // V5-82 : à défaut de fiche, le genre écrit sur la page. Le récit n'accorde que sur ce que le personnage peut en lire.
+  const encadres = textBlocks.filter((b) => b.block_type === "infobox");
+  const lisibles = filtrerBlocsVisibles(encadres, lecteurs.joueur);
+  const pronomsDe = (id: string, encadresLus: readonly (typeof textBlocks)[number][]) => pronomsDeLaPage([...characterBlocks, ...encadresLus].filter((b) => b.entity_id === id)) ?? undefined;
+  for (const { entityId } of others) {
+    const guidance = pronounGuidance(pronomsDe(entityId, lisibles));
+    if (guidance) pronounsById.set(entityId, guidance);
   }
 
   const npcs: TurnContextNpc[] = [];
@@ -407,8 +411,7 @@ async function resolvePresentNpcs(
       const orientation = intimacy?.orientation ?? null;
       const penchants = intimacyNarration(intimacy);
       if (penchants && (await lireScenesIntimes())) intimiteParId.set(n.id, `Intimité : ${penchants}.`);
-      const sets = zPronouns.safeParse((characterBlocks.find((b) => b.entity_id === n.id)?.data as { pronouns?: unknown } | null)?.pronouns);
-      const { sexual, romantic } = attractionsOf(n.id, orientation, sets.success ? sets.data.sets : []);
+      const { sexual, romantic } = attractionsOf(n.id, orientation, pronomsDe(n.id, encadres)?.sets ?? []);
       const texte = orientationText(sexual, romantic, orientation);
       if (texte) orientationParId.set(n.id, `Orientation : ${texte}.`);
     }
@@ -422,7 +425,7 @@ async function resolvePresentNpcs(
       .join(" ");
     return text ? [{ name: n.name, text }] : [];
   });
-  return { npcs, secrets, trueNames, ages: ageById, incompris: lesIncompris(params.scene, params.playerEntityId, textBlocks, others.map((p) => p.entityId)), blocsDeCondition: textBlocks.filter((b) => BLOCS_DE_CONDITION.includes(b.block_type)), blocsIntimes: [...textBlocks.filter((b) => b.block_type === "personality"), ...characterBlocks.map((b) => ({ entity_id: b.entity_id, block_type: "character", data: b.data }))] };
+  return { npcs, secrets, trueNames, ages: ageById, incompris: lesIncompris(params.scene, params.playerEntityId, textBlocks, others.map((p) => p.entityId)), blocsDeCondition: textBlocks.filter((b) => BLOCS_DE_CONDITION.includes(b.block_type)), blocsIntimes: [...textBlocks.filter((b) => b.block_type === "personality" || b.block_type === "infobox"), ...characterBlocks.map((b) => ({ entity_id: b.entity_id, block_type: "character", data: b.data }))] };
 }
 
 /**

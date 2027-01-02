@@ -1,5 +1,6 @@
 import { SeededRng } from "../dice/rng";
 import { deriveSeed } from "../worldgen/seed";
+import { PART_NEUTRE } from "../worldgen/traits";
 import type { UsagesDeLIntime } from "../worldgen/intime";
 import { naissancesDe, type Parente } from "../worldgen/parente";
 import { agesSelonLEspece, facteurDeRichesse, facteurDesRemedes, mortsJeunesDuFoyer, PART_DES_SEULS, PART_DES_STERILES, PART_QUI_EN_ELEVE, voieDuFoyer, type ManiereDeLaVoie, type NaissancesDeLaVille, type VoieChoisie, type VoieDUnEnfant } from "./naissances";
@@ -210,6 +211,24 @@ export interface CalculFamilial {
   ancreDOrigine(personne: string): string;
 }
 
+/** Le genre que le calcul donne à une personne dont rien ne le dit : par sa place (le père, la mère), sinon tiré. */
+function genreCalcule(graine: number, key: string): Genre {
+  const kin = parseKinId(key);
+  if (kin?.lien === "parent" && kin.rang < 2) return kin.rang === 0 ? "m" : "f";
+  return new SeededRng(deriveSeed(graine, "family-gender", key)).nextInt(2) === 0 ? "f" : "m";
+}
+
+/**
+ * V5-82 — Le genre qui s'écrit sur la page d'une personne, à graine fixe : celui
+ * de sa place dans une famille calculée (`deSaPlace`, ou le père, la mère) ;
+ * sinon neutre pour une part des gens, ou celui que le calcul lui donnait déjà,
+ * pour que sa famille ne change pas le jour où on la rencontre.
+ */
+export function genreAEcrire(graine: number, key: string, deSaPlace?: Genre): "feminine" | "masculine" | "neutral" {
+  const neutre = deSaPlace === undefined && parseKinId(key) === null && new SeededRng(deriveSeed(graine, "gender-neutral", key)).nextInt(100) < PART_NEUTRE;
+  return neutre ? "neutral" : (deSaPlace ?? genreCalcule(graine, key)) === "f" ? "feminine" : "masculine";
+}
+
 /**
  * Le calcul des familles d'un contexte, avec son index des relations et sa
  * mémoire : à créer une fois par passage (une ville), puis interroger.
@@ -254,13 +273,7 @@ export function creerCalculFamilial(graine: number, ctx: ContexteFamilial): Calc
   const nes = usage ? (ctx.naissances ?? null) : null;
 
   /** Le genre d'une personne : écrit, dit par sa place (le père, la mère), ou tiré. */
-  function genreDe(key: string): Genre {
-    const ecrit = ctx.genres?.get(nom(key)) ?? ctx.genres?.get(key);
-    if (ecrit) return ecrit;
-    const kin = parseKinId(key);
-    if (kin?.lien === "parent" && kin.rang < 2) return kin.rang === 0 ? "m" : "f";
-    return new SeededRng(deriveSeed(graine, "family-gender", key)).nextInt(2) === 0 ? "f" : "m";
-  }
+  const genreDe = (key: string): Genre => ctx.genres?.get(nom(key)) ?? ctx.genres?.get(key) ?? genreCalcule(graine, key);
 
   /**
    * V4-329 — Le foyer tel que la parenté de la ville le fait, à partir du

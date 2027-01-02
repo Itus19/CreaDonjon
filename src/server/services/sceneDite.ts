@@ -68,6 +68,8 @@ export async function direLaSceneDuTour(
     /** V4-320 : ce qui se voit de chacun, lu avec les présents. */
     piece: Pick<GensDeLaPiece, "vus" | "objets">;
     phrases: readonly string[];
+    /** Qui le personnage regarde exprès ce tour. */
+    regardeId: string | null;
     /** V4-321 : ce qu'on surprend à la table voisine. */
     surpris?: VueADire;
     /** V4-319 : ce que le moteur a lu du geste, où que mène le personnage (`ici` : la pièce ou le lieu d'arrivée). */
@@ -117,7 +119,7 @@ export async function direLaSceneDuTour(
   const cleMeteo = meteo ? cleDuTemps(meteo) : (avant?.meteo ?? null);
 
   // V4-320 : ce qui se voit pour la première fois, ou qui a changé. Dans le noir, rien ne se voit : ce sera pour la première lumière.
-  const choisies = (gris: boolean) => vuesADire({ graine: t.graine, vus, entre, adresseId: p.echange?.npcId ?? npcAddressedBy(p.text, [...t.presents]), gris });
+  const choisies = (gris: boolean) => vuesADire({ graine: t.graine, vus, entre, regardeId: t.regardeId, adresseId: p.echange?.npcId ?? npcAddressedBy(p.text, [...t.presents]), gris });
   const regard: Regard = scene.lighting !== "dark" || sensible?.flamme === true ? "clair" : entre || choisies(false).length > 0 ? await regardDansLeNoir(supabase, p, scene, sensible !== null) : "rien";
   const voit = regard !== "rien";
   const gris = regard === "gris";

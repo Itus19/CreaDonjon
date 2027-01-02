@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { TRAITS_TRANSMIS, lireLesTraits } from "@/src/core/worldgen/traits";
+import { TRAITS_TRANSMIS, encadreDesTraits, lireLesTraits, tirerLesTraits, type TraitsPhysiques } from "@/src/core/worldgen/traits";
 import { defaultBlockData } from "@/src/core/schemas/blocks/registry";
 import type { InfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
 
@@ -10,19 +10,21 @@ import type { InfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
 type Bloc = { id?: string; version?: number; entity_id: string; block_type: string; display: { label: string }; data: unknown; visibility_level: string };
 let blocs: Bloc[] = [];
 let famille: [parent: string, enfant: string][] = [];
+let liens: { source_entity_id: string; target_entity_id: string; relation_type: string; visibility_level: string }[] = [];
+let noms: Record<string, string> = {};
 const fiches: { id: string; data: { species: unknown; ancestries?: unknown } }[] = [];
 const crees: { entityId: string; data: InfoboxBlockData; visibilityLevel: string }[] = [];
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/relations", () => ({
-  listFamilyRelationsForWorld: async () => famille.map(([source_entity_id, target_entity_id]) => ({ source_entity_id, target_entity_id, relation_type: "parent_of", visibility_level: "public" })),
+  listFamilyRelationsForWorld: async () => famille.map(([source_entity_id, target_entity_id]) => ({ source_entity_id, target_entity_id, relation_type: "parent_of", visibility_level: "public" })).concat(liens),
   listRelationsOfTypesFromSources: async () => [],
   listPartOfRelationsForWorld: async () => [],
 }));
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypesForEntities: async (_s: unknown, ids: string[], types: string[]) => blocs.filter((b) => ids.includes(b.entity_id) && types.includes(b.block_type)),
 }));
-vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async (_s: unknown, ids: string[]) => ids.map((id) => ({ id, name: id })) }));
+vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async (_s: unknown, ids: string[]) => ids.map((id) => ({ id, name: noms[id] ?? id })) }));
 vi.mock("@/src/server/services/blocks", () => ({
   updateBlockContent: async (_s: unknown, p: { id: string; data: { species: unknown } }) => {
     fiches.push(p);
@@ -51,6 +53,8 @@ const yeuxDe = (id: string) => lireLesTraits(crees.find((c) => c.entityId === id
 beforeEach(() => {
   blocs = [];
   famille = [];
+  liens = [];
+  noms = {};
   crees.length = 0;
   fiches.length = 0;
 });
@@ -133,6 +137,94 @@ describe("heritagesDesGens — V4-33", () => {
     const sans = await heritagesDesGens(supabase, { worldId: "w", scene: null, ids: ["a"] });
     blocs = [texte("b", "Ses yeux ambrés, ses cheveux roux.", "Apparence")];
     expect(await heritagesDesGens(supabase, { worldId: "w", scene: null, ids: ["a"] })).toEqual(sans);
+  });
+});
+
+describe("la ressemblance dans tous les sens — V5-83", () => {
+  const lien = (source_entity_id: string, relation_type: string, target_entity_id: string, visibility_level = "gm") => ({ source_entity_id, relation_type, target_entity_id, visibility_level });
+  const traits = (entity_id: string, t: TraitsPhysiques): Bloc => ({ ...encadre(entity_id, ""), data: encadreDesTraits(t) });
+  const communs = (a: TraitsPhysiques, b: TraitsPhysiques) => TRAITS_TRANSMIS.filter((t) => a[t] !== undefined && a[t] === b[t]).length;
+  const deLaVille = (id: string) => tirerLesTraits({ id, texte: "", peuples: [] });
+  /** Le visage que cette personne aura, tel que le serveur le tire. */
+  const visageDe = async (id: string) => tirerLesTraits({ id, texte: "", ...(await heritagesDesGens(supabase, { worldId: "w", scene: null, ids: [id] })).get(id)! });
+  /** Le nombre moyen de traits communs, sur quatre-vingts familles, entre une personne déjà décrite et un proche qu'on rencontre. */
+  const moyenne = async (relier: (deja: string, autre: string) => typeof liens) => {
+    let somme = 0;
+    for (let i = 0; i < 80; i++) {
+      const [deja, autre] = [`a${i}`, `b${i}`];
+      liens = relier(deja, autre);
+      blocs = [traits(deja, deLaVille(deja))];
+      somme += communs(deLaVille(deja), await visageDe(autre));
+    }
+    return somme / 80;
+  };
+
+  it("une sœur, une mère ou une grand-mère rencontrée après ressemble à qui on connaît déjà", async () => {
+    const inconnus = await moyenne(() => []);
+    expect(await moyenne((d, a) => [lien(d, "sibling_of", a)])).toBeGreaterThan(inconnus + 1.5);
+    expect(await moyenne((d, a) => [lien(a, "parent_of", d)])).toBeGreaterThan(inconnus + 1.5);
+    expect(await moyenne((d, a) => [lien(a, "parent_of", "entre"), lien("entre", "parent_of", d)])).toBeGreaterThan(inconnus + 0.5);
+    expect(await moyenne((d, a) => [lien(a, "half_sibling_of", d)])).toBeGreaterThan(inconnus + 0.4);
+  });
+
+  it("un enfant adopté n'a pas le physique de sa famille d'adoption", async () => {
+    liens = [];
+    blocs = [traits("mere", deLaVille("mere"))];
+    const seul = await visageDe("enfant");
+    liens = [lien("enfant", "adopted_by", "mere"), lien("enfant", "sibling_of", "mere")];
+    expect(await visageDe("enfant")).toEqual(seul);
+  });
+
+  it("une boucle entre parents et enfants ne fige rien", async () => {
+    liens = [lien("a", "parent_of", "b"), lien("b", "parent_of", "a"), lien("a", "sibling_of", "b"), lien("c", "parent_of", "a"), lien("c", "parent_of", "b")];
+    blocs = [traits("c", deLaVille("c"))];
+    for (const id of ["a", "b", "c"]) expect((await visageDe(id)).face).toBeDefined();
+  });
+});
+
+describe("la ressemblance ne trahit jamais un secret — V5-83", () => {
+  const lien = (source_entity_id: string, relation_type: string, target_entity_id: string, visibility_level = "gm") => ({ source_entity_id, relation_type, target_entity_id, visibility_level });
+  const airs = (entityId = "enfant", connus = ["bran", "mira"]) => airsDeFamille(supabase, { worldId: "w", entityId, connus: async () => new Set(connus) });
+  beforeEach(() => {
+    blocs = ["enfant", "bran", "mira"].map((id) => encadre(id, "verts"));
+    noms = { bran: "Bran", mira: "Mira", enfant: "Tisserand, d'âge mûr" };
+  });
+
+  it("un père que seul le MJ connaît n'est nommé nulle part, ni par lui, ni par ses autres enfants", async () => {
+    liens = [lien("bran", "parent_of", "enfant"), lien("bran", "parent_of", "mira", "public"), lien("mira", "half_sibling_of", "enfant")];
+    expect(await airs()).toEqual([]);
+    expect(await airs("bran", ["enfant"])).toEqual([]);
+    expect(await airs("mira", ["enfant"])).toEqual([]);
+    // Son nom dit un autre père : le vrai reste tu.
+    noms.enfant = "Enfant de Mira";
+    expect(await airs()).toEqual([]);
+    // Rien d'écrit sur la page de l'enfant ne le nomme non plus.
+    await poser(["neuf"]);
+    liens = [lien("bran", "parent_of", "neuf")];
+    await poser(["neuf"]);
+    expect(crees).toHaveLength(1);
+    expect(JSON.stringify(crees)).not.toMatch(/Bran|bran|parent/);
+  });
+
+  it("un témoignage que seul le MJ lit ne rend pas le lien connu", async () => {
+    liens = [lien("bran", "parent_of", "mira")];
+    blocs.push(texte("mira", "Selon Ode : « Bran est parent de Mira. »", "Témoignages", "gm"));
+    expect(await airs("mira", ["bran"])).toEqual([]);
+    blocs.push(texte("mira", "Bran est parent de Mira.", "Apparence"));
+    expect(await airs("mira", ["bran"])).toEqual([]);
+  });
+
+  it("se dit quand le nom de la page ou un témoignage dit le lien, dans les deux sens, et entre frères et sœurs", async () => {
+    liens = [lien("bran", "parent_of", "enfant")];
+    noms.enfant = "Enfant de Bran";
+    expect(await airs()).toEqual(["les yeux de Bran"]);
+    expect(await airs("bran", ["enfant"])).toEqual(["les yeux de son enfant"]);
+    liens = [lien("bran", "sibling_of", "mira")];
+    expect(await airs("mira", ["bran"])).toEqual([]);
+    blocs.push(texte("bran", "Selon Ode : « Bran et Mira sont de la même fratrie. »", "Témoignages"));
+    expect(await airs("mira", ["bran"])).toEqual(["les yeux de Bran"]);
+    liens = [lien("bran", "parent_of", "mira", "public"), lien("bran", "parent_of", "enfant", "public")];
+    expect(await airs("mira", ["enfant"])).toEqual(["les yeux de quelqu'un de sa fratrie"]);
   });
 });
 

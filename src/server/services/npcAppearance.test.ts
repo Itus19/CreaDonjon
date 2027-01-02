@@ -22,6 +22,7 @@ let presents: { entityId: string; room?: string | null }[] = [];
 let peuples: { key: string; share: number }[] = [];
 let famille: { source_entity_id: string; target_entity_id: string; relation_type: string; visibility_level: string }[] = [];
 let decouvertes = new Map<string, string>();
+let ecrits: { id: string; data: { entries: { label: string; value: string }[] } }[] = [];
 let attaches: { source_entity_id: string; target_entity_id: string; relation_type: string }[] = [];
 
 vi.mock("@/src/server/repos/blocks", () => ({
@@ -54,7 +55,8 @@ vi.mock("@/src/server/services/blocks", () => ({
     blocs = [...blocs, { id: `cree-${crees.length}`, entity_id: p.entityId, block_type: p.blockType, display: { label: p.label }, data: p.data, display_order: 99000, version: 1 }];
     return { ok: true };
   },
-  updateBlockContent: async (_s: unknown, p: { id: string; visibilityLevel: string }) => {
+  updateBlockContent: async (_s: unknown, p: { id: string; visibilityLevel: string; data: never }) => {
+    ecrits.push({ id: p.id, data: p.data });
     montres.push(`${p.id}:${p.visibilityLevel}`);
     return { ok: true };
   },
@@ -71,6 +73,7 @@ vi.mock("@/src/server/repos/relations", () => ({
   listRelationsOfTypesFromSources: async () => attaches,
   listPartOfRelationsForWorld: async () => [{ source_entity_id: "auberge", target_entity_id: "autre-ville" }],
 }));
+vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => 7 }));
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => admin }));
 
 const { ensureNpcAppearance, poserLesTraits, preparerLesPresents } = await import("./npcAppearance");
@@ -99,6 +102,7 @@ beforeEach(() => {
   crees.length = 0;
   deplaces.length = 0;
   montres.length = 0;
+  ecrits = [];
   propositions.length = 0;
   admin = true;
   presents = [];
@@ -212,7 +216,7 @@ describe("l'air de famille — V4-33", () => {
 });
 
 describe("poserLesTraits — V4-31", () => {
-  const poser = (entityId: string, blocks: Bloc[] = []) => poserLesTraits(supabase, { entityId, blocks: blocks as never, heritage: { peuples: [] }, callerId: "u" });
+  const poser = (entityId: string, blocks: Bloc[] = []) => poserLesTraits(supabase, { entityId, blocks: blocks as never, heritage: { peuples: [] }, graine: 7, callerId: "u" });
 
   it("range les traits dans un encadré public, sans trace d'IA", async () => {
     expect(await poser("pnj")).toEqual({ ok: true });
@@ -249,8 +253,9 @@ describe("preparerLesPresents — V4-31", () => {
 
   it("rien à refaire : ni pour des traits rangés, ni pour une page qui a déjà son Apparence", async () => {
     presents = [{ entityId: "a" }, { entityId: "b" }];
-    blocs = [texte("app", "a", "Apparence", 0, [{ level: "public", v: PORTRAIT }]), encadre("b", [{ label: "Yeux", value: "verts" }])];
+    blocs = [texte("app", "a", "Apparence", 0, [{ level: "public", v: PORTRAIT }]), encadre("b", [{ label: "Yeux", value: "verts" }, { label: "Visage", value: "visage rond" }])];
     expect(await preparer()).toEqual({ portraitAFaire: "b" });
+    expect(ecrits).toHaveLength(0);
     expect(crees).toHaveLength(0);
   });
 
@@ -275,8 +280,34 @@ describe("preparerLesPresents — V4-31", () => {
     const auMj = (id: string, version: number) => ({ ...encadre(id, [{ label: "Yeux", value: "verts" }]), visibility_level: "gm", version });
     blocs = [auMj("figure", 1), auMj("retouchee", 2)];
     await preparer();
-    expect(montres).toEqual(["traits-figure:public"]);
+    // V5-82 : toutes deux reçoivent leur visage ; la retouchée reste au MJ.
+    expect(montres).toEqual(["traits-figure:public", "traits-retouchee:gm"]);
     expect(crees).toHaveLength(0);
+  });
+
+  it("un encadré d'avant les traits du visage est complété, sans rien y changer ni contredire le portrait (V5-82)", async () => {
+    presents = [{ entityId: "a" }];
+    const avant = [{ label: "Stature", value: "gigantesque" }, { label: "Yeux", value: "verts" }, { label: "Signe particulier", value: "des sourcils épais" }, { label: "Blason", value: "un loup" }];
+    blocs = [texte("app", "a", "Apparence", 0, [{ level: "public", v: "Elle a le nez busqué et un menton pointu." }]), encadre("a", avant)];
+    expect(await preparer()).toEqual({ portraitAFaire: null });
+    const { entries } = ecrits[0]!.data;
+    expect(entries.slice(0, 4)).toEqual(avant);
+    const lignes = entries.slice(4).map((e) => e.label);
+    expect(lignes).toContain("Visage");
+    expect(lignes).toContain("Bouche");
+    // Dits par le portrait ou l'ancien encadré ; carrure, teint et cheveux absents restent absents.
+    for (const tue of ["Nez", "Menton", "Sourcils", "Carrure", "Teint", "Cheveux"]) expect(lignes).not.toContain(tue);
+    expect(entries.find((e) => e.label === "Genre")?.value ?? "féminin").toBe("féminin");
+  });
+
+  it("un encadré qui ne dit que le genre reçoit tous ses traits, et garde ce genre (V5-82)", async () => {
+    presents = [{ entityId: "a" }];
+    blocs = [{ ...encadre("a", [{ label: "Genre", value: "neutre" }]), visibility_level: "gm" } as Bloc];
+    expect(await preparer()).toEqual({ portraitAFaire: "a" });
+    expect(montres).toEqual(["traits-a:public"]);
+    const { entries } = ecrits[0]!.data;
+    expect(entries.filter((e) => e.label === "Genre")).toEqual([{ label: "Genre", value: "neutre" }]);
+    expect(entries.map((e) => e.label)).toEqual(expect.arrayContaining(["Stature", "Yeux", "Visage", "Nez", "Allure"]));
   });
 
   it("réservé au MJ du monde", async () => {

@@ -3,18 +3,16 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { npcAddressedBy } from "@/src/core/ai/npcAddressed";
 import { yearLength } from "@/src/core/calendar/sortKey";
 import { SeededRng } from "@/src/core/dice/rng";
-import type { Genre } from "@/src/core/family/family";
 import { parenteDuFoyer } from "@/src/core/family/heritage";
 import { PART_DES_STERILES } from "@/src/core/family/naissances";
 import { naissancesDeLaVille } from "@/src/core/family/naissancesEnVille";
 import { ageFromCharacter } from "@/src/core/genealogy/lifeDates";
-import { gendersFromPronounSets } from "@/src/core/psyche/orientation";
 import {
   demandeDEnfant, enfantReconnu, joursDAttente, paroleSurUnEnfant, partager, prixDeLAccord, PRIX_DU_RITE_CP, refusDeLEnfant,
   type EnfantDuPersonnage,
 } from "@/src/core/rules/enfantsDuPersonnage";
 import { avecLEnfant, maisonVide } from "@/src/core/rules/maisonDuPersonnage";
-import { zPronouns } from "@/src/core/rules/pronouns";
+import { genreDeLaPage } from "@/src/core/rules/genreDeLaPage";
 import { sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
 import { amitieDansLaScene, personneIntime } from "@/src/core/rules/sceneLife";
 import { presentsIci } from "@/src/core/rules/scenePresence";
@@ -34,11 +32,6 @@ import type { Database } from "@/src/types/database";
 
 type TypedClient = SupabaseClient<Database>;
 const fait = (texte: string): string => dire({ sorte: "vie_de_maison", texte });
-
-const genreDe = (data: unknown): Genre | undefined => {
-  const dits = gendersFromPronounSets(zPronouns.safeParse((data as { pronouns?: unknown } | null)?.pronouns).data?.sets ?? []);
-  return dits.length === 1 && dits[0] !== "n" ? dits[0] : undefined;
-};
 
 /**
  * V4-387 (`specs/societes.md` §4.6 bis, point 6) — le personnage veut un
@@ -86,7 +79,7 @@ export async function suivreLesEnfants(supabase: TypedClient, p: QuiJoue & { sce
   if (cible === undefined) return rien;
 
   const [blocs, unions, attitudes, calendrier] = await Promise.all([
-    listBlocksByTypesForEntities(supabase, [pcEntityId, ...(cible ? [cible.id] : [])], ["character", "personality"]),
+    listBlocksByTypesForEntities(supabase, [pcEntityId, ...(cible ? [cible.id] : [])], ["character", "personality", "infobox"]),
     listUnionsOf(supabase, { worldId: p.worldId, entityIds: [pcEntityId] }),
     cible ? listAttitudesTowardTarget(supabase, { campaignId: p.campaignId, sourceEntityIds: [cible.id], targetEntityId: pcEntityId }) : Promise.resolve([]),
     getCalendar(supabase, p.worldId),
@@ -98,9 +91,10 @@ export async function suivreLesEnfants(supabase: TypedClient, p: QuiJoue & { sce
   // Le genre du conjoint, quand ce n'est pas à lui que l'on parle : la reconnaissance de la ville en dépend.
   const autreConjoint = conjoints.find((id) => id !== cible?.id);
   const conjoint = cible && conjoints.includes(cible.id) ? cible.id : autreConjoint;
-  const ficheDuConjoint = conjoint && conjoint !== cible?.id ? (await listBlocksByTypesForEntities(supabase, [conjoint], ["character"]))[0]?.data : conjoint ? ficheDe(conjoint) : undefined;
-  const genrePj = genreDe(ficheDe(pcEntityId));
-  const genreConjoint = genreDe(ficheDuConjoint);
+  const pageDe = (id: string) => blocs.filter((b) => b.entity_id === id);
+  const pageDuConjoint = !conjoint ? [] : conjoint === cible?.id ? pageDe(conjoint) : await listBlocksByTypesForEntities(supabase, [conjoint], ["character", "infobox"]);
+  const genrePj = genreDeLaPage(pageDe(pcEntityId));
+  const genreConjoint = genreDeLaPage(pageDuConjoint);
   const pj = { ...(genrePj ? { genre: genrePj } : {}), conjoint: conjoint ? (genreConjoint ? { genre: genreConjoint } : {}) : null };
 
   const personne = cible ? personneIntime(life, jour, fichesIntimes([{ entityId: cible.id, age: ageFromCharacter(ficheDe(cible.id), date) }], blocs, unions, new Map())[0]!) : null;

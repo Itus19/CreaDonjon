@@ -339,6 +339,15 @@ Un seul type de bloc, `map_edits`, réservé au MJ, pour les trois paliers du ha
 
 **Choix de l'auteur** (1er janvier 2027, ADR 0222, point 9) : la retouche vaut à partir d'aujourd'hui (une ville retirée devient une ruine datée) ; une carte réimportée garde le monde, ses pages et ses retouches.
 
+**Réimporter une carte corrigée** (V5-78 ; `src/core/worldgen/retouches/reimport.ts`, `src/server/services/reimportDeLaCarte.ts`). À la table seulement : une partie solo est refusée.
+
+- **Reconnaître.** Une ville se reconnaît à son identifiant d'Azgaar, et à son nom ou à sa place (à 10 km près). Sous la moitié, c'est une autre carte : refusée. Un monde généré sans Azgaar l'est donc aussi.
+- **La terre** vient du fichier : le dessin, les frontières, la place des villes, et la longueur des chemins. Une ville ne relit son biome, son climat, sa rive et sa terre que si son endroit a changé : ailleurs, l'histoire a pu changer son climat. Un État dont la capitale est effacée garde ses terres.
+- **Les villes tirées** restent les mêmes et dans le même ordre : la simulation range ses états par rang. Une ville neuve, renommée ou effacée est une retouche du Monde, datée du jour, dont l'identifiant commence par `carte-` : réimporter le même fichier ne fait rien deux fois. Elles passent avant celles du MJ, qui l'emportent. Une ville déplacée n'a pas de retouche : sa place est celle de la carte.
+- **Les liens de la simulation** ne naissent ni ne disparaissent ; les chemins du voyage suivent le fichier.
+- **Les pages** : le nom suit s'il est resté celui d'avant, une ville effacée n'a plus d'habitants, et le `site` d'une ville qui en a un se relit si l'eau ou les voies autour d'elle ont changé. Rien d'autre.
+- **Annuler** : la carte d'avant est gardée dans `map_backup`, pour la dernière correction seulement. Ce que l'histoire et le MJ ont fait depuis reste.
+
 ### 12.6 Du bâtiment aux pièces : l'emboîtement
 
 **Ce qui existe** (lu dans le code le 31 décembre). `batimentsDesLieux` donne un bâtiment du plan à chaque lieu qui a une page, d'après le genre du quartier, sans regarder sa taille (sauf le temple, qui prend le plus grand). `drawSpacePlan` tire les dimensions d'une pièce dans la fourchette de son gabarit, sans connaître le bâtiment. **Les deux ne se parlent pas.** Le bâtiment médian fait 60 m² ; la seule salle commune d'une auberge en fait de 48 à 192 : une auberge de cinq pièces ne tient pas dans sa maison. Le bloc `rooms` ne dit ni l'étage d'une pièce, ni ses voisines.

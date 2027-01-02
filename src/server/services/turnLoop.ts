@@ -174,6 +174,7 @@ import { suivreLIntime } from "@/src/server/services/intime";
 import { suivreLesAvances } from "@/src/server/services/avancesDuTour";
 import { repondreAuPouvoir, vivreSesDevoirs } from "@/src/server/services/devoirs";
 import { vivreLesCoutumes } from "@/src/server/services/coutumes";
+import { faireLAumone } from "@/src/server/services/aumone";
 import { vivreSaFoi } from "@/src/server/services/foiEnJeu";
 import { vivreLaFoiEnVue } from "@/src/server/services/foiEnVue";
 import { vivreSonPacte } from "@/src/server/services/pacteEnJeu";
@@ -2192,11 +2193,21 @@ async function appliquerLeTour(
         console.error("Coutumes du lieu non suivies", e);
       }
     }
+    // L'argent qu'il donne aux pauvres ou à un temple.
+    let aumone = false;
+    try {
+      const don = await faireLAumone(supabase, { campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, pcName: ctx.entityName, callerId: params.callerId, sessionEventId: record.eventId ?? null, texte: params.text });
+      aumone = don.faite;
+      faitsDeLaJustice.push(...don.faits);
+    } catch (e) {
+      // Le tour passe d'abord : la bourse n'a pas bougé, le don se redira.
+      console.error("Aumône non faite", e);
+    }
     // V5-34 — sa foi : le rite, les actes qu'il déclare, et ce qu'elle pense de ce qu'il vient de faire.
     if (ctx.competences?.foi) {
       try {
         const sort = record.detail.fizzled || record.detail.countered ? null : ((record.detail.spell as { key?: string } | undefined)?.key ?? null);
-        faitsDeLaJustice.push(...(await vivreSaFoi(supabase, ctx, { texte: params.text, hautsFaits: actesVus.map((a) => a.kind), pratiques: pratiquesDuTour({ texte: params.text, sort, serment: defautDeCredit }), userId: params.callerId })));
+        faitsDeLaJustice.push(...(await vivreSaFoi(supabase, ctx, { texte: params.text, hautsFaits: [...actesVus.map((a) => a.kind), ...(aumone ? (["charite"] as const) : [])], pratiques: pratiquesDuTour({ texte: params.text, sort, serment: defautDeCredit }), userId: params.callerId })));
       } catch (e) {
         // Le tour passe d'abord : le rite se redira au suivant.
         console.error("Foi du personnage non suivie", e);

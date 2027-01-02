@@ -59,6 +59,7 @@ export const FOI_FR = {
   pelerinage: (qui: string, foi: string, s: SuiteDUnGeste) => `${qui} prie en terre sacrée (${foi}) : ce pèlerinage vaut ${s.points > 0 ? `${points(s.points)} et ` : ""}${heures(s.heures)} de Ferveur.`,
   conversion: (qui: string, foi: string) => `${qui} change de foi : ${foi}. La Faveur d'hier est perdue, et la moitié de sa Ferveur avec.`,
   deja_fait: "Le rite du jour est déjà rendu.",
+  prie_sans_foi: (qui: string) => `${qui} prie sans suivre aucune foi : rien ne grandit. Une foi se choisit sur sa page, à la ligne « Foi ».`,
   sans_foi: "Sa page ne dit aucune foi : écris-la dans l'encadré de la fiche, à la ligne « Foi ».",
 };
 

@@ -5,7 +5,7 @@ import { isFacetKey } from "../rules/facets";
 import { direLaScene, type SceneADire } from "../rules/texteDeScene";
 import { encadreDesTraits, lireLesTraits, repartitionDuPeuple, tirerLesTraits, VALEURS_DES_TRAITS, type TraitsPhysiques } from "../worldgen/traits";
 import type { BlessureLaissee } from "./anatomie";
-import { creatureVue, sansCouleur, traitsMarquants, vueDuLieu, vuesADire, vuesDesCorps, type LieuVu, type VuDansLaPiece } from "./premiereVue";
+import { creatureVue, FACETTE_VU, sansCouleur, traitsMarquants, vueDuLieu, vuesADire, vuesDesCorps, type LieuVu, type VuDansLaPiece } from "./premiereVue";
 
 const lus = (traits: TraitsPhysiques) => lireLesTraits(encadreDesTraits(traits).entries);
 const quelquUn = (id: string, plus: Partial<VuDansLaPiece> = {}): VuDansLaPiece => ({
@@ -85,6 +85,11 @@ describe("une personne", () => {
     const vus = ["a", "b", "c"].map((id) => quelquUn(id));
     expect(vuesADire({ graine: 1, vus, entre: true, adresseId: null })).toHaveLength(2);
     expect(vuesADire({ graine: 1, vus, entre: false, adresseId: "c" }).map((v) => v.id)).toEqual(["c"]);
+    // Regarder quelqu'un exprès : lui seul, même déjà vu, et personne d'autre à sa place.
+    expect(vuesADire({ graine: 1, vus, entre: true, adresseId: "c", regardeId: "b" }).map((v) => v.id)).toEqual(["b"]);
+    const dejaVue = vus.map((v) => (v.id === "b" ? { ...v, connues: new Set([FACETTE_VU]) } : v));
+    expect(vuesADire({ graine: 1, vus: dejaVue, entre: false, adresseId: null, regardeId: "b" })[0]!.phrases[0]!.symbole).toBe("vue.personne");
+    expect(vuesADire({ graine: 1, vus, entre: false, adresseId: null, regardeId: "esquisse" })).toEqual([]);
   });
 
   it("chaque article va à une valeur de la page", () => {

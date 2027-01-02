@@ -59,7 +59,7 @@ const refus = (reason: RefusDeRetouche): Refus => ({ ok: false, reason });
 
 type Demandeur = { worldId: string; userId: string };
 
-async function carteDuMj(supabase: TypedClient, p: Demandeur): Promise<{ ok: true; carte: CarteDuMonde } | Refus> {
+export async function carteDuMj(supabase: TypedClient, p: Demandeur): Promise<{ ok: true; carte: CarteDuMonde } | Refus> {
   if (!(await isWorldAdmin(supabase, p))) return refus("forbidden");
   const carte = await lireLaCarte(supabase, p.worldId);
   return carte ? { ok: true, carte } : refus("not_found");
@@ -102,7 +102,7 @@ export interface VillePourLeMj {
   lieux: { id: string; nom: string }[];
 }
 
-const pageDeLaVille = (carte: CarteDuMonde, siteId: string) => carte.map.places.find((x) => x.siteId === siteId)?.entity.id ?? null;
+export const pageDeLaVille = (carte: CarteDuMonde, siteId: string) => carte.map.places.find((x) => x.siteId === siteId)?.entity.id ?? null;
 
 /** La ville de cette page, si c'est bien elle qui a un plan (et pas un lieu plus haut dans l'arbre). */
 async function villeDeLaPage(supabase: TypedClient, worldId: string, page: string) {
@@ -145,7 +145,7 @@ export async function donnerSaPage(supabase: TypedClient, p: Demandeur & { siteI
 }
 
 /** Le jour de la partie la plus récente de ce monde, et son année ; sans partie, le présent de l'histoire. */
-async function quand(supabase: TypedClient, worldId: string, presentYear: number): Promise<{ jour: number; annee: number }> {
+export async function quand(supabase: TypedClient, worldId: string, presentYear: number): Promise<{ jour: number; annee: number }> {
   const [derniere, calendrier] = await Promise.all([getLatestSceneForWorld(supabase, worldId), getCalendar(supabase, worldId)]);
   if (!derniere) return { jour: 0, annee: presentYear };
   const { day } = derniere.scene.time;
@@ -215,7 +215,7 @@ async function ranger(supabase: TypedClient, p: { page: string; userId: string; 
 const blocDeLaPage = async (supabase: TypedClient, page: string) => (await listBlocksByTypesForEntities(supabase, [page], ["map_edits"])).find((b) => b.block_type === "map_edits") ?? null;
 
 /** Le nom d'une page suit celui de sa ville sur la carte ; `siVaut` : seulement si elle porte encore ce nom-là. */
-async function renommerLaPage(supabase: TypedClient, p: { page: string; userId: string; nom: string; siVaut?: string }): Promise<void> {
+export async function renommerLaPage(supabase: TypedClient, p: { page: string; userId: string; nom: string; siVaut?: string }): Promise<void> {
   const page = await getEntityById(supabase, p.page);
   if (!page || page.name === p.nom || (p.siVaut !== undefined && page.name !== p.siVaut)) return;
   const ecrit = await updateEntity(supabase, { id: page.id, changedBy: p.userId, expectedVersion: page.version, name: p.nom, entityKind: page.entity_kind, aliases: page.aliases, isPublic: page.is_public });
@@ -223,7 +223,7 @@ async function renommerLaPage(supabase: TypedClient, p: { page: string; userId: 
 }
 
 /** La population du bloc Ville : zéro quand le MJ retire la ville, ce qu'elle était quand il l'annule. Rend ce qu'elle valait. */
-async function peupler(supabase: TypedClient, p: { page: string; userId: string; population: number; siVaut?: number }): Promise<number | null> {
+export async function peupler(supabase: TypedClient, p: { page: string; userId: string; population: number; siVaut?: number }): Promise<number | null> {
   const bloc = (await listBlocksByTypesForEntities(supabase, [p.page], ["settlement"])).find((b) => b.block_type === "settlement");
   const ville = bloc && zSettlementBlockData.safeParse(bloc.data);
   if (!bloc || !ville?.success || (p.siVaut !== undefined && ville.data.population !== p.siVaut)) return null;
@@ -232,7 +232,7 @@ async function peupler(supabase: TypedClient, p: { page: string; userId: string;
   return ville.data.population;
 }
 
-const populationDeLaPage = async (supabase: TypedClient, page: string): Promise<number | undefined> => {
+export const populationDeLaPage = async (supabase: TypedClient, page: string): Promise<number | undefined> => {
   const bloc = (await listBlocksByTypesForEntities(supabase, [page], ["settlement"])).find((b) => b.block_type === "settlement");
   return bloc ? zSettlementBlockData.safeParse(bloc.data).data?.population : undefined;
 };

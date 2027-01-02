@@ -5,7 +5,7 @@ import { TOURNURES_DU_PERSONNAGE } from "@/src/i18n/plume";
 import { CHOSES_DU_GESTE, LEXIQUE_DES_GESTES } from "@/src/i18n/plume/lexiqueDesGestesFr";
 import type { RecitPersonne } from "../campaigns/recit";
 import { SKILLS } from "../rules/abilities";
-import { casesDeLaCible, direLesGestes, gestesDuTour, type TourALire } from "./gesteDuPersonnage";
+import { casesDeLaCible, direLesGestes, gestesDuTour, quiEstRegarde, type TourALire } from "./gesteDuPersonnage";
 import { SYMBOLES_DU_PERSONNAGE } from "./symboles";
 import { verifierLesTournures } from "./verifier";
 
@@ -189,4 +189,11 @@ it("cent tours de suite ne se redisent pas tout de suite", () => {
     avant = new Set(d!.tournures);
   }
   expect(new Set(vus).size).toBeGreaterThanOrEqual(8);
+});
+
+it("qui la phrase regarde exprès", () => {
+  const presents = [{ id: "t", name: "Tilo Vance" }, { id: "m", name: "Mira Vance" }];
+  expect(quiEstRegarde("Je regarde Mira Vance", presents)).toBe("m");
+  expect(quiEstRegarde("J'examine Tilo", presents)).toBe("t");
+  for (const phrase of ["Je regarde la porte", "Je parle à Mira", "Je ne regarde pas Mira", "Je fouille Mira", "Tilo regarde Mira"]) expect(quiEstRegarde(phrase, presents), phrase).toBeNull();
 });

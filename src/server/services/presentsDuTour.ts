@@ -33,9 +33,10 @@ import { drawSketchForScene } from "@/src/server/services/sceneSketches";
 import { readReglagesDuRecit } from "@/src/server/services/tableSettings";
 import { lireLaSceneDite, type SceneAuJournal } from "@/src/core/rules/texteDeScene";
 import type { Locale } from "@/src/i18n/request";
-import { gestesDuTour } from "@/src/core/plume/gesteDuPersonnage";
+import { gestesDuTour, quiEstRegarde } from "@/src/core/plume/gesteDuPersonnage";
 import { estDuTempsLong, seRaconte } from "@/src/core/plume/tempsLong";
 import { direLaSceneDuTour, direLeTempsDuTour } from "@/src/server/services/sceneDite";
+import { preparerLesPresents } from "@/src/server/services/npcAppearance";
 import { lireLaPiece, quiPeutParler } from "@/src/server/services/lesPresents";
 import { jouerLEchange, type EchangeJoue, type SuiteDeLEchange } from "@/src/server/services/conversation";
 import { ecouterLeLieu } from "@/src/server/services/vieDuLieu";
@@ -103,6 +104,9 @@ export interface ParamsPresentsDuTour {
  * V4-226 : et la scène que le moteur dit lui-même de tout cela (`sceneDite.ts`), à
  * tous les crans. Le fil la montre tant qu'aucun récit n'a raconté le tour.
  *
+ * Regarder quelqu'un dont la page n'a pas encore de traits les tire aussitôt (les lectures de
+ * `preparerLesPresents`, que la route ne refait alors pas pour rien), puis relit la pièce.
+ *
  * Coût (docs/QUOTAS.md) : la scène, puis neuf lectures groupées (dont les tournures des derniers textes, V4-311), un événement
  * (et la météo quand l'heure a changé, `sceneDite.ts`) ;
  * la scène réécrite seulement si un air change (toutes les trois heures de jeu),
@@ -121,9 +125,14 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
 
   const autres = presentsIci(scene).filter((x) => x.entityId !== p.playerEntityId);
   const ids = quiPeutParler(scene, p.playerEntityId);
-  const [{ graine, recit }, piece, derniers, traces] = await Promise.all([readReglagesDuRecit(supabase, p.campaignId), lireLaPiece(supabase, p, scene, ids), derniersGestes(supabase, p.sessionId), listTracesDesTextes(supabase, p.sessionId, PRESENTS_SOURCE, TOURS_RELUS)]);
+  const [{ graine, recit }, lu, derniers, traces] = await Promise.all([readReglagesDuRecit(supabase, p.campaignId), lireLaPiece(supabase, p, scene, ids), derniersGestes(supabase, p.sessionId), listTracesDesTextes(supabase, p.sessionId, PRESENTS_SOURCE, TOURS_RELUS)]);
   const memoire = memoireDe(traces.map(lireLaTrace));
-  const { presents } = piece;
+  const { presents } = lu;
+  // Qui le personnage regarde se décrit ce tour-ci : une page qui vient de naître reçoit ses traits maintenant, pas au tour suivant.
+  const regardeId = quiEstRegarde(p.text, presents);
+  const sansTraits = lu.vus.some((v) => v.id === regardeId && !v.creature && Object.keys(v.traits.mots).every((t) => t === "gender"));
+  if (regardeId && sansTraits) await preparerLesPresents(supabase, { worldId: p.worldId, campaignId: p.campaignId, actorEntityId: p.playerEntityId, callerId: p.callerId, dAbord: regardeId });
+  const piece = sansTraits ? await lireLaPiece(supabase, p, scene, ids) : lu;
 
   const tires = tirerLesPresents({
     graine,
@@ -209,6 +218,7 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
       reperes,
       plan,
       piece,
+      regardeId,
       phrases,
       ...(surpris ? { surpris: surpris.vue } : {}),
       avant: derniers.scene,

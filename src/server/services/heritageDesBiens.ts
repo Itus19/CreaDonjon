@@ -1,18 +1,16 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Genre } from "@/src/core/family/family";
 import { parenteDuFoyer, regleDHeritage, type Pretendant } from "@/src/core/family/heritage";
 import { cranDe } from "@/src/core/fonctions/fonction";
 import { biensHerites, reprendre } from "@/src/core/fonctions/posseder";
 import { idDeFonction, rangDeSaison } from "@/src/core/fonctions/registre";
 import { ageFromCharacter } from "@/src/core/genealogy/lifeDates";
-import { gendersFromPronounSets } from "@/src/core/psyche/orientation";
 import type { LienDHeritage } from "@/src/core/rules/heritage";
-import { zPronouns } from "@/src/core/rules/pronouns";
+import { genreDeLaPage } from "@/src/core/rules/genreDeLaPage";
 import { saisonDeLaSimulation, type SceneState } from "@/src/core/rules/scene";
 import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { BIENS_FR } from "@/src/i18n/biensFr";
-import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
+import { listBlocksByTypeForEntities, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { poserLesTenues, tenuesAccordees } from "@/src/server/services/registreDesBiens";
 import { dire } from "@/src/server/services/recueilDesFaits";
@@ -23,11 +21,6 @@ type TypedClient = SupabaseClient<Database>;
 const note = (texte: string): string => dire({ sorte: "note", texte });
 
 /** V4-294 (`specs/societes.md` §12.3) — ce qui passe à la relève. */
-
-const genreDe = (data: unknown): Genre | undefined => {
-  const dits = gendersFromPronounSets(zPronouns.safeParse((data as { pronouns?: unknown } | null)?.pronouns).data?.sets ?? []);
-  return dits.length === 1 && dits[0] !== "n" ? dits[0] : undefined;
-};
 
 /**
  * Les biens du défunt, selon la coutume de la ville où chacun se trouve. Coût,
@@ -44,10 +37,11 @@ export async function transmettreLesPossessions(supabase: TypedClient, p: { worl
   if (biens.length === 0 || !quand) return [];
   const villes = [...new Set(biens.map((t) => t.fonction.cityId))];
   const enfantsIds = [...new Set([...p.enfants, ...(p.lien === "enfant" ? [p.heritierId] : [])])];
-  const [pages, fiches] = await Promise.all([listBlocksByTypeForEntities(supabase, villes, "settlement"), enfantsIds.length > 0 ? listBlocksByTypeForEntities(supabase, enfantsIds, "character") : Promise.resolve([])]);
+  const [pages, fiches] = await Promise.all([listBlocksByTypeForEntities(supabase, villes, "settlement"), enfantsIds.length > 0 ? listBlocksByTypesForEntities(supabase, enfantsIds, ["character", "infobox"]) : Promise.resolve([])]);
   const enfants = enfantsIds.map((id): Pretendant => {
-    const data = fiches.find((f) => f.entity_id === id)?.data;
-    return { id, age: ageFromCharacter(data, calendrier.currentDate), genre: genreDe(data) };
+    const page = fiches.filter((f) => f.entity_id === id);
+    const data = page.find((f) => f.block_type === "character")?.data;
+    return { id, age: ageFromCharacter(data, calendrier.currentDate), genre: genreDeLaPage(page) };
   });
   const recus = villes.flatMap((cityId) => {
     const page = zSettlementBlockData.safeParse(pages.find((b) => b.entity_id === cityId)?.data);

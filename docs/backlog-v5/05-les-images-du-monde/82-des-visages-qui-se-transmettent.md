@@ -1,4 +1,4 @@
-# ☐ V5-82 — Des visages qui se transmettent · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V5-82 — Des visages qui se transmettent · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
@@ -17,10 +17,14 @@ Thème : [05-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V5.md](../
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Sur 1 500 familles à graine fixe, on reconnaît l'enfant parmi dix au moins 70 % du temps, et la fratrie au moins 55 % (test).
-- [ ] Une personne déjà tirée garde stature, carrure, teint, cheveux et yeux (test).
-- [ ] Deux personnes sans lien d'une même ville ne se ressemblent pas plus qu'avant, en part de traits communs (test).
+- [x] Sur 1 500 familles à graine fixe, on reconnaît l'enfant parmi dix au moins 70 % du temps, et la fratrie au moins 55 % (test).
+- [x] Une personne déjà tirée garde stature, carrure, teint, cheveux et yeux (test).
+- [x] Deux personnes sans lien d'une même ville ne se ressemblent pas plus qu'avant, en part de traits communs (test).
 
 **Dépend de.** Rien. Avant V5-56, dont la table de mots couvre ces listes.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (2 janvier 2027, sans migration).
+- Sept traits de visage dans `traits.ts` et `especes.ts` ; un grand-parent connu ressort douze fois sur cent. Les cinq anciens traits d'une personne déjà tirée ne changent pas (relevé sur l'ancien code).
+- Le genre est une ligne de l'encadré « Traits physiques », lue par `genreDeLaPage.ts` partout où il compte ; un notable l'a dès la naissance de sa page (une lecture et une écriture de plus à cette naissance).
+- Une page d'avant est complétée à la prochaine rencontre, trois personnes par tour. Ce que son portrait dit d'un visage fait taire le trait, jamais l'inverse.
+- Non essayé dans une vraie partie. Détail : `specs/histoire-du-monde.md` §30.5.

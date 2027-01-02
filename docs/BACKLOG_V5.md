@@ -64,7 +64,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-81](backlog-v5/03-la-carte-du-monde-a-la-piece/81-partir-de-rien.md) | ☑ | Opus | sans | Partir de rien : les peuples naissent de la terre, sans États ni fois de la carte | — |
 | [V5-63](backlog-v5/03-la-carte-du-monde-a-la-piece/63-importer-un-donjon-dessine-ailleurs.md) | ☑ | Sonnet | sans | Importer un donjon dessiné ailleurs comme un lieu du wiki | — |
 | [V5-64](backlog-v5/03-la-carte-du-monde-a-la-piece/64-regler-l-histoire-sur-les-cartes-generees.md) | ☑ | Opus | sans | Régler les épidémies et la drogue sur les cartes que l'app génère | — |
-| [V5-78](backlog-v5/03-la-carte-du-monde-a-la-piece/78-reimporter-une-carte-sur-un-monde-existant.md) | ☐ | Opus | sans | Réimporter une carte corrigée sur un monde existant, sans perdre ni l'histoire, ni les pages, ni les retouches | — |
+| [V5-78](backlog-v5/03-la-carte-du-monde-a-la-piece/78-reimporter-une-carte-sur-un-monde-existant.md) | ☑ | Opus | sans | Réimporter une carte corrigée sur un monde existant, sans perdre ni l'histoire, ni les pages, ni les retouches | — |
 | [V5-19](backlog-v5/04-les-regles-sans-classes/19-concevoir-les-regles-sans-classes.md) | ☑ | Fable | sans | Concevoir les règles sans classes : la spec, l'ADR et les tickets | V4-431 |
 | [V5-20](backlog-v5/04-les-regles-sans-classes/20-le-journal-de-pratique.md) | ☑ | Opus | sans | Le journal de pratique : des heures gardées, des niveaux recalculés | V4-432 |
 | [V5-21](backlog-v5/04-les-regles-sans-classes/21-la-fiche-sans-classe.md) | ☑ | Opus | sans | La fiche sans classe : compétences, familles, fond, jets | V4-433 |
@@ -110,7 +110,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-59](backlog-v5/05-les-images-du-monde/59-illustrer-une-page-a-la-demande.md) | ☐ | Sonnet | **avec** | « Illustrer » une page : quatre essais, on en garde un (proposition A) | V4-371 |
 | [V5-60](backlog-v5/05-les-images-du-monde/60-les-images-viennent-seules-en-solo.md) | ☐ | Opus | **avec** | En solo, les lieux et les gens découverts s'illustrent seuls (proposition B) | V4-372 |
 | [V5-61](backlog-v5/05-les-images-du-monde/61-une-bibliotheque-d-images-toute-faite.md) | ☐ | Sonnet | sans | Une bibliothèque d'images toute faite, pour jouer illustré sans IA (proposition C) | V4-373 |
-| [V5-82](backlog-v5/05-les-images-du-monde/82-des-visages-qui-se-transmettent.md) | ☐ | Opus | sans | Des visages qui se transmettent : nez, mâchoire, bouche, marque de famille | — |
-| [V5-83](backlog-v5/05-les-images-du-monde/83-la-ressemblance-dans-tous-les-sens.md) | ☐ | Opus | sans | La ressemblance vaut dans tous les sens : fratrie, parent rencontré après son enfant | — |
+| [V5-82](backlog-v5/05-les-images-du-monde/82-des-visages-qui-se-transmettent.md) | ☑ | Opus | sans | Des visages qui se transmettent : nez, mâchoire, bouche, marque de famille | — |
+| [V5-83](backlog-v5/05-les-images-du-monde/83-la-ressemblance-dans-tous-les-sens.md) | ☑ | Opus | sans | La ressemblance vaut dans tous les sens : fratrie, parent rencontré après son enfant | — |
 | [V5-84](backlog-v5/05-les-images-du-monde/84-le-portrait-part-de-celui-de-la-famille.md) | ☐ | Opus | **avec** | Le portrait d'un proche part de celui de sa famille | — |
 | [V5-62](backlog-v5/06-la-table-et-le-wiki/62-cacher-les-monstres-et-les-devoiler-par-partie.md) | ☑ | Sonnet | sans | Les monstres sont cachés à la table et se dévoilent par partie | — |

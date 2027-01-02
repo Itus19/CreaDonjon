@@ -100,7 +100,7 @@ vi.mock("@/src/server/services/permissions", async (orig) => ({ ...(await orig<o
 vi.mock("@/src/server/ai/resolveProvider", async (orig) => ({ ...(await orig<object>()), resolveProviderAnnexe: async () => null }));
 vi.mock("@/src/server/services/tableSettings", async (orig) => {
   const { DEFAULT_TABLE_SETTINGS } = await import("@/src/core/campaigns/tableSettings");
-  return { ...(await orig<object>()), readTableSettings: async () => ({ ...DEFAULT_TABLE_SETTINGS, world_seed: 12 }) };
+  return { ...(await orig<object>()), readGameSeed: async () => 12, readTableSettings: async () => ({ ...DEFAULT_TABLE_SETTINGS, world_seed: 12 }) };
 });
 vi.mock("@/src/server/services/worlds", async (orig) => {
   const { DEFAULT_CALENDAR } = await import("@/src/core/calendar/defaultCalendar");

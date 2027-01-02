@@ -12,7 +12,7 @@ import { situationIntimeDe } from "../worldgen/intimeEnVille";
 import { penchantsOf } from "../psyche/orientation";
 import { creerCalculFamilial } from "./family";
 import { heritierDe, maisonsDeLaVille } from "./houses";
-import { habitantsDesTorts, libelleDuProche, liensDeFamille, prochesDesPresents, type EntreeDesLiens } from "./links";
+import { habitantsDesTorts, libelleDuProche, liensDeFamille, prochesDesPresents, relationDuProche, type EntreeDesLiens } from "./links";
 
 const GRAINE = 777;
 const VILLE: SettlementBlockData = { __v: 1, seed: 1234, population: 5_000, zone: "ville", wealth: "correcte", biome: "temperate_deciduous_forest", peoples: [], trades: [] };
@@ -190,6 +190,13 @@ describe("V4-238 — les victimes des événements de la ville", () => {
     const liens = liensDeFamille({ graine: GRAINE, cityId: "ville", population: 5000, semaine: 12, ancres: gens.map((g) => ({ id: g.id })), relations: [], dejaAuVivier: new Set(gens.map((g) => g.id)) });
     const porteurs = porteursDuTort(torts[0]!, { relations: liens.relations, mineurs: liens.mineurs, morts: liens.morts }, 12);
     expect(porteurs[0]!.id).toBe(torts[0]!.victimId);
+  });
+});
+
+describe("V5-83 — la relation qui s'écrit quand un enfant reçoit sa page", () => {
+  it("une adoption s'écrit comme telle", () => {
+    expect(relationDuProche("mere", "enfant", "child")).toEqual({ from: "mere", type: "parent_of", to: "enfant" });
+    expect(relationDuProche("mere", "enfant", "child", true)).toEqual({ from: "enfant", type: "adopted_by", to: "mere" });
   });
 });
 
