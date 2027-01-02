@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { competencesDeLAtelier, type CompetenceDeMagie } from "@/src/core/rules/atelierDeMagie";
+import { sortsAppris } from "@/src/core/rules/castableSpells";
 import type { Effort } from "@/src/core/rules/composer";
 import { renfortDuLieu } from "@/src/core/rules/lieuxDeMagie";
 import { affinage, lireLeSort, nombresDeLaRecette, recetteDuSort } from "@/src/core/rules/recettes";
@@ -45,6 +46,10 @@ export interface AtelierDeMagieVu {
   renfort: number;
   catalogue: CompetenceDeMagie[];
   grimoire: SortDuGrimoire[];
+  /** V5-34 : suivre une foi a des effets dans cette partie. */
+  foi: boolean;
+  /** V5-34 : les prières que sa Ferveur atteint, et la Faveur qui les paie ; absent : sa foi ne lui prête rien. */
+  prieres?: { faveur: number; sorts: SortDuGrimoire[] };
   /** Peut-elle inscrire un sort neuf dans les règles de cette partie ? */
   peutInscrire: boolean;
 }
@@ -52,7 +57,8 @@ export interface AtelierDeMagieVu {
 export async function atelierDeMagieVu(supabase: TypedClient, p: { entityId: string; campaignId: string | null; userId: string; locale: Locale }): Promise<AtelierDeMagieVu | null> {
   const lu = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, p.locale);
   if (!lu?.competences?.magie) return null;
-  const connus = [...new Set((lu.spellcastingData?.known ?? []).flatMap((k) => (k.ref.kind === "rule" ? [k.ref.key] : [])))];
+  const prieres = lu.competences.foi?.prieres ?? new Set<string>();
+  const connus = [...new Set([...sortsAppris(lu.spellcastingData?.known), ...prieres])];
   const [ctx, reserve, etat, ouvert, fiches] = await Promise.all([
     surPlace(supabase, lu, { campaignId: p.campaignId }),
     reserveDeMagie(supabase, lu),
@@ -82,11 +88,15 @@ export async function atelierDeMagieVu(supabase: TypedClient, p: { entityId: str
       ...(trouvePar ? { trouvePar } : {}),
     }];
   });
+  const parCout = grimoire.sort((a, b) => a.cout - b.cout || a.nom.localeCompare(b.nom, "fr"));
+  const exaucees = parCout.filter((s) => prieres.has(s.key) && s.effort.geste === "libre");
   return {
+    ...(exaucees.length > 0 ? { prieres: { faveur: c.foi?.entendu === false ? 0 : (c.foi?.foi?.points ?? 0), sorts: exaucees } } : {}),
+    foi: c.foi !== undefined,
     reserve: reserve ? { reste: reserve.reste, max: reserve.max } : null,
     renfort: renfortDuLieu(c.magie!.lieu),
     catalogue: competencesDeLAtelier(c.catalogue, c.lecteur.propres, etat.practice?.mixes ?? []),
-    grimoire: grimoire.sort((a, b) => a.cout - b.cout || a.nom.localeCompare(b.nom, "fr")),
+    grimoire: parCout.filter((s) => !prieres.has(s.key)),
     peutInscrire: ouvert,
   };
 }

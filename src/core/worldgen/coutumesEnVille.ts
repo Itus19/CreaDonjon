@@ -151,21 +151,28 @@ const GESTES: readonly [Pratique, RegExp][] = [
   ["refuse_shared_meal", /\bje (?:refuse|decline|repousse) .{0,25}\b(?:repas|pain|plat|verre|coupe|invitation|hospitalite)\b/],
 ];
 
+/** Les usages que la phrase ou le sort touchent, où que l'on soit et que quelqu'un le voie ou non. */
+export function pratiquesDuTour(p: { texte: string; sort?: string | null; serment?: boolean; hote?: boolean }): Set<Pratique> {
+  const t = normalizeForMatching(p.texte).replace(/[’']/g, " ").replace(/\s+/g, " ");
+  const faits = new Set<Pratique>();
+  for (const [pratique, cles] of Object.entries(SORTS) as [Pratique, readonly string[]][]) if (p.sort && cles.includes(p.sort)) faits.add(pratique);
+  if (!/\bje ne\b|\bje n\b/.test(t)) for (const [pratique, r] of GESTES) if (r.test(t)) faits.add(pratique);
+  if (p.serment) faits.add("break_oath");
+  if (p.hote) faits.add("harm_guest");
+  return faits;
+}
+
 /** Ce que le personnage vient de faire contre l'usage : un sort, un achat, un geste dit avec les mots d'une liste fermée. */
 export function manquementsDesActes(p: { texte: string; sort?: string | null; echange?: { groupe: string | null; article: string } | null; fetes: readonly Pick<Fete, "gestes">[]; serment?: boolean; hote?: boolean }, ville: SettlementBlockData, loi?: LoiDeLaVille): Manquement[] {
   const t = normalizeForMatching(p.texte).replace(/[’']/g, " ").replace(/\s+/g, " ");
   const nie = /\bje ne\b|\bje n\b/.test(t);
-  const faits = new Set<Pratique>();
-  for (const [pratique, cles] of Object.entries(SORTS) as [Pratique, readonly string[]][]) if (p.sort && cles.includes(p.sort)) faits.add(pratique);
-  if (!nie) for (const [pratique, r] of GESTES) if (r.test(t)) faits.add(pratique);
+  const faits = pratiquesDuTour(p);
   const mange = (!nie && MANGE.test(t)) || REPAS.has(p.echange?.groupe ?? "");
   if (mange) {
     if (nommeLaBete(`${t} ${p.echange?.article ?? ""}`, ville)) faits.add("forbidden_meat");
     if (onJeune(p.fetes)) faits.add("break_fast");
   }
   if (p.echange && onChome(p.fetes)) faits.add("work_on_rest_day");
-  if (p.serment) faits.add("break_oath");
-  if (p.hote) faits.add("harm_guest");
   return dansLOrdre([...faits].map((pratique) => ({ pratique, sens: "fait" as const, cran: jugementDeLaPratique(pratique, ville, loi) })).filter((m) => rangDeCran(m.cran) >= rangDeCran("frowned")));
 }
 

@@ -30,6 +30,7 @@ describe("réglages de table (V3.1-108, ADR 0036 §5 et 0043)", () => {
       player_can_end_turn: true,
       harmonisation: null,
       aging: true,
+      gods: "answer",
     });
     expect(DEFAULT_TABLE_SETTINGS.player_can_edit.hp).toBe(true);
   });
@@ -39,6 +40,9 @@ describe("réglages de table (V3.1-108, ADR 0036 §5 et 0043)", () => {
     const coupee = mergeTableSettings(DEFAULT_TABLE_SETTINGS, { aging: false });
     expect(parseTableSettings(coupee).aging).toBe(false);
     expect(mergeTableSettings(coupee, {}).aging).toBe(false);
+    // V5-34 : les dieux, de même.
+    expect(parseTableSettings(mergeTableSettings(DEFAULT_TABLE_SETTINGS, { gods: "silent" })).gods).toBe("silent");
+    expect(parseTableSettings({ gods: "parfois" }).gods).toBe("answer");
   });
 
   it("complète un réglage partiel champ par champ", () => {

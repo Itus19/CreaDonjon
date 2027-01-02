@@ -72,6 +72,7 @@ export function reglagesParDefaut(): CampaignTableSettingsPatch {
     // V5-51 : l'harmonisation revient à ce que disent les règles.
     harmonisation: DEFAULT_TABLE_SETTINGS.harmonisation,
     aging: DEFAULT_TABLE_SETTINGS.aging,
+    gods: DEFAULT_TABLE_SETTINGS.gods,
   };
 }
 

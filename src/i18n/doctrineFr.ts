@@ -1,6 +1,7 @@
 import type { Domaine, FormeDeFoi } from "@/src/core/worldgen/doctrineFaits";
 import { doctrineDe, type AuDela, type Doctrine, type HeureDePriere, type Offrande, type ValeurPrechee } from "@/src/core/worldgen/doctrine";
 import { direLesEcarts, type FoiDeVille, type MotifDeCourant } from "@/src/core/worldgen/courants";
+import { normalizeForMatching } from "@/src/core/linker/normalize";
 import { pratiqueSobre } from "./coutumesFr";
 import { MAJORITE_FR, MOTIF_FR, NAISSANCE_FR, phraseDeLArt, SIGNE_DE_DEUIL_FR } from "./cultureFr";
 
@@ -26,6 +27,13 @@ const DOMAINE_FR: Record<Domaine, string> = {
   forge: "le feu et la forge", war: "la guerre", dead: "les morts", hearth: "le foyer", love: "l'amour", word: "la parole et le savoir", magic: "la magie", trade: "le négoce", roads: "les routes",
   law: "la justice", fate: "le destin", winter: "l'hiver", healing: "la vie et la guérison", beasts: "les bêtes", secrets: "les secrets", feast: "la vigne et la fête",
 };
+
+const sansArticle = (s: string): string => s.replace(/^(?:les? |la |l')/, "");
+/** V5-34 : les domaines qu'un texte nomme (« Tempus, la guerre »), pour une foi écrite à la main. */
+export function domainesNommes(texte: string): Domaine[] {
+  const t = normalizeForMatching(texte);
+  return (Object.entries(DOMAINE_FR) as [Domaine, string][]).flatMap(([d, mots]) => (normalizeForMatching(mots).split(" et ").some((m) => new RegExp(`(?<![\\p{L}])${sansArticle(m).replace(/[sx]$/, "")}[sx]?(?![\\p{L}])`, "u").test(t)) ? [d] : []));
+}
 
 const AU_DELA_FR: Record<AuDela, string> = {
   rebirth: "On revient : chaque vie paie ou récompense la précédente.", far_shore: "Les morts passent sur une autre rive, d'où l'on ne revient pas.", judged: "Chaque mort est jugée, et rien de ce qu'on a fait n'est oublié.",

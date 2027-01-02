@@ -20,7 +20,7 @@ export interface CompetenceDeMagie extends Pick<CompetenceDuJeu, "key" | "name" 
 export function competencesDeLAtelier(catalogue: CatalogueMagique, niveaux: Readonly<Record<string, number>>, essayes: readonly string[]): CompetenceDeMagie[] {
   return catalogue.flatMap((c): CompetenceDeMagie[] => {
     const m = c.magic;
-    if (!m || m.kind === "well") return [];
+    if (!m || m.kind === "well" || m.kind === "faith") return [];
     const base = { key: c.key, name: c.name, level: niveaux[c.key] ?? 0 };
     if (m.kind === "intention") return [{ ...base, magic: { kind: "intention", verb: m.verb } }];
     const { spells: _listes, mixes, ...nature } = m;

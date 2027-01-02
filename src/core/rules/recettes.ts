@@ -70,6 +70,8 @@ export interface PrixDUnSort {
   points: number;
   effort: Effort;
   skills: string[];
+  /** V5-34 : une prière ; elle se paie en Faveur, et ne se force pas. */
+  priere?: true;
 }
 
 export function prixDuSort(catalogue: CatalogueDeCompetences, l: Pick<LecteurDeCompetences, "propres">, sort: SortDuRuleset, heures: number, /** V5-36 : ce que le lieu et le rituel ajoutent au plafond. */ renfort = 0): PrixDUnSort {

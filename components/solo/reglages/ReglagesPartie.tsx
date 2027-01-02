@@ -17,6 +17,7 @@ import {
 } from "@/src/core/campaigns/recit";
 import { INTIME_EXPLICITE } from "@/src/i18n/plume/intimeCruFr";
 import { DESTINIES, INTRIGUE_DENSITIES } from "@/src/core/intrigues/settings";
+import { REPONSES_DES_DIEUX } from "@/src/core/rules/reponseDesDieux";
 import { PALIERS_DE_VIE, SERVICES_SRD } from "@/src/core/rules/servicesSrd";
 import { formatCpFr } from "@/src/i18n/fr";
 import { ROAD_DANGERS } from "@/src/core/voyage/imprevus";
@@ -25,7 +26,7 @@ import type { CampaignTableSettings, CampaignTableSettingsPatch } from "@/src/co
 /** Ce que l'écran règle : tout ce qui se change aussi en cours de partie (V3.2-105). */
 export type ValeursReglagesPartie = Pick<
   CampaignTableSettings,
-  "recit" | "solo_show_outcome" | "solo_permadeath" | "solo_hunger_thirst" | "solo_lifestyle" | "solo_costly_components" | "solo_intrigue_density" | "solo_destiny" | "solo_road_danger" | "harmonisation" | "aging"
+  "recit" | "solo_show_outcome" | "solo_permadeath" | "solo_hunger_thirst" | "solo_lifestyle" | "solo_costly_components" | "solo_intrigue_density" | "solo_destiny" | "solo_road_danger" | "harmonisation" | "aging" | "gods"
 >;
 
 /**
@@ -122,6 +123,17 @@ export default function ReglagesPartie({
             onChange={() => onChange({ aging: !valeurs.aging })}
             titre={t("jeu.vieillesse")}
             aide={valeurs.aging ? t("jeu.vieillesseActive") : t("jeu.vieillesseCoupee")}
+          />
+        )}
+        {/* V5-34 — la réponse des dieux, comme la vieillesse : sans objet avec des classes. */}
+        {sansClasses && (
+          <Choix
+            libelle={t("jeu.dieux")}
+            options={REPONSES_DES_DIEUX.map((valeur) => ({ valeur, texte: t(`jeu.dieuxReponses.${valeur}`) }))}
+            actuelle={valeurs.gods}
+            aide={t(`jeu.dieuxAide.${valeurs.gods}`)}
+            occupe={occupe}
+            onChange={(gods) => onChange({ gods })}
           />
         )}
         {/* V4-97 (esquisse A) — le train de vie du SRD, désactivé par défaut ; le prix d'un jour dans l'aide. */}
