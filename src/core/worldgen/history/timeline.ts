@@ -18,6 +18,7 @@ import { RUINES_DE_TERRE } from "../milieu";
 import { INSTITUTIONS, PHRASE_DE_FIN } from "../societe";
 import type { GameDate } from "../../calendar/types";
 import type { TimelineEntry, TimelineScope } from "../../schemas/blocks/timeline";
+import { routesLibres } from "../liens";
 import type { AbstractWorld } from "../world";
 import type { Chronicle, HistoryEvent } from "./simulate";
 import { NOM_DE_LA_LOI, PHRASE_DE_LA_RAISON } from "../succession";
@@ -736,7 +737,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         date: yearDate(event.year),
         kind: "economy",
         title: event.kind === "road_built" ? `${route ? "Une route" : "Un sentier"} entre ${a} et ${b}` : route ? `La route entre ${a} et ${b} se perd` : `Le chemin entre ${a} et ${b} s'efface`,
-        summary: event.kind === "road_built" ? (route ? "Le sentier d'autrefois, foulé par des générations, porte maintenant les chariots." : "On repasse là où le chemin s'était effacé.") : route ? "Trop peu de monde y passe encore : il n'en reste qu'un sentier." : "",
+        summary: event.kind === "road_built" ? (route ? "Le sentier d'autrefois, foulé par des générations, porte maintenant les chariots." : routesLibres(world) ? "" : "On repasse là où le chemin s'était effacé.") : route ? "Trop peu de monde y passe encore : il n'en reste qu'un sentier." : "",
         visibility,
         scope: "detail",
       };

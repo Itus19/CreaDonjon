@@ -1,3 +1,4 @@
+import type { Ouvrage } from "./etat";
 import { ROUTE_MAL_GARDEE_FR, TRAFIC_FR } from "../../i18n/relaisFr";
 import { ref, type FaitADire } from "../plume/fait";
 import { lbToKg } from "../rules/encumbrance";
@@ -111,6 +112,14 @@ export function texteDeLaRoute(t: Pick<TronconDeVoyage, "kind" | "trafic" | "toN
 
 /** V4-214 — la halte dans un relais. */
 export const phraseDuRelais = (nom: string): string => `Le personnage s'arrête au ${nom.charAt(0).toLowerCase()}${nom.slice(1)}, une auberge au bord du chemin : on y mange et on y dort à l'abri.`;
+
+/** V5-18 — ce que le personnage voit d'un col, d'un gué ou d'un pont qu'il passe. `etat` : à qui il est, quand un fort y tient la garde. */
+export function phraseDeLOuvrage(o: Pick<Ouvrage, "genre" | "fort">, nom: string, etat: string | null): string {
+  const passe = { col: `Le chemin passe le ${nom.charAt(0).toLowerCase()}${nom.slice(1)}, au plus haut de la montagne`, gue: `On passe la rivière au ${nom.charAt(0).toLowerCase()}${nom.slice(1)}`, pont: `La route franchit la rivière par le ${nom.charAt(0).toLowerCase()}${nom.slice(1)}` }[o.genre];
+  return o.fort && etat ? `${passe}. Un fort y monte la garde : ${etat}.` : `${passe}.`;
+}
+/** Le péage d'un passage : payé, ou passé quand même. */
+export const phraseDuPeageDuPassage = (somme: string, paye: boolean): string => (paye ? `Au passage, le personnage paie ${somme} de péage.` : `Au passage, le péage est de ${somme}, et la bourse n'y suffit pas : on laisse passer le personnage pour cette fois.`);
 
 /** La phrase d'un JS du voyage prolongé (« Extended Travel »). */
 export function phraseProlongee(heure: number, dd: number, total: number, reussi: boolean): string {

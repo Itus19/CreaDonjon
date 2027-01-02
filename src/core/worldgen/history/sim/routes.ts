@@ -1,12 +1,15 @@
 import { tirage } from "./couches";
-import type { TravailEconomie } from "./economie";
+import { changer, compte, EFFACE, reseau, ROUTE, SENTIER, seRejoignentSans, type Emit } from "./chemins";
+import { paieLePoste } from "./coffres";
+import { ESSAI_D_UN_CHEMIN, routeDelaissee, type TravailEconomie } from "./economie";
 import { pairKey, type RoutesSim, type WorldSimState } from "./etat";
 import { foiresInitiales, stepFoires } from "./foires";
 import { eventId, type Cause } from "./journal";
 import { trafic } from "./mesures";
 import type { TravailMigrations } from "./migrations";
 import type { MondeSim } from "./monde";
-import type { HistoryEvent } from "../simulate";
+import { liensPossibles } from "../../liens";
+import type { AbstractWorld, WorldLink } from "../../world";
 
 /**
  * V4-214 (specs/histoire-du-monde.md §13.2) — Ce que le trafic laisse : un
@@ -14,10 +17,6 @@ import type { HistoryEvent } from "../simulate";
  * abandonnée redevient un sentier, puis s'efface quand un de ses bouts est en
  * ruine. Le trafic de l'année n'est jamais gardé, seulement sa moyenne lente.
  */
-
-export const EFFACE = 0;
-export const SENTIER = 1;
-export const ROUTE = 2;
 
 /** L'usage suit le trafic sur une cinquantaine d'années. */
 const LISSAGE = 50;
@@ -36,6 +35,23 @@ const SEUIL_SENTIER = 150;
 const SEUIL_EFFACE = 20;
 /** Un chemin effacé se retrace quand on y repasse. */
 const SEUIL_RETRACE = 50;
+/**
+ * V5-18 (§35.7) — là où les routes naissent de l'histoire, une route est ce qui
+ * sort de l'ordinaire du pays : deux fois le passage moyen de ses chemins, et
+ * jamais moins de `SEUIL_ROUTE`. Un État qui paie ses routes en fait une plus
+ * tôt ; celle qu'il délaisse redevient un sentier alors qu'on y passe encore.
+ */
+const ROUTE_SUR_LA_MOYENNE = 2;
+const PART_D_UNE_ROUTE_PAYEE = 0.8;
+const PART_D_UNE_ROUTE_DELAISSEE = 0.6;
+const PART_D_UNE_ROUTE_PERDUE = 1 / 3;
+/**
+ * Ce qui passerait là où il n'y a pas de chemin compte pour moitié : un premier
+ * chemin se trace dès qu'on a de quoi y passer, un chemin de plus entre deux
+ * villes déjà reliées, quand il vaut le détour évité (deux cinquièmes d'une route).
+ */
+const PART_SANS_CHEMIN = 0.5;
+const PART_D_UN_RACCOURCI = 0.4;
 /** Jamais deux changements de genre en vingt ans. */
 export const REPOS_ANS = 20;
 /** Les dernières années avant le présent, où la carte l'emporte (spec §6). */
@@ -43,12 +59,12 @@ export const RATTRAPAGE_DE_LA_CARTE = 50;
 /** Une guerre explique un chemin perdu, une paix un chemin gagné, si elle date de moins de deux générations. */
 const MEMOIRE_DE_GUERRE = 50;
 
-type Emit = (event: HistoryEvent, cause?: Cause) => void;
 
-/** Au départ, tout est sentier. Dans un monde déjà au présent (instantané écrit avant), les chemins sont ceux de la carte. */
+/** Au départ, tout est sentier (V5-18 : rien, là où les routes naissent de l'histoire, sauf le chemin par où chaque ville habitée est venue de son berceau). Dans un monde déjà au présent (instantané écrit avant), les chemins sont ceux de la carte. */
 export function routesInitiales(state: WorldSimState, monde: MondeSim): RoutesSim {
   const n = monde.liens.a.length;
   const auPresent = state.year >= state.presentYear;
+  if (monde.routesLibres && !auPresent) return { usage: new Array<number>(n).fill(0), genre: cheminsDesBerceaux(state, monde), depuis: new Array<number>(n).fill(state.year - REPOS_ANS), ...foiresInitiales(state) };
   const depuis = state.year - REPOS_ANS;
   return {
     usage: Array.from({ length: n }, (_, l) => (auPresent && monde.liens.route[l] === 1 ? SEUIL_ROUTE_DE_LA_CARTE : auPresent ? SEUIL_SENTIER : 0)),
@@ -56,6 +72,25 @@ export function routesInitiales(state: WorldSimState, monde: MondeSim): RoutesSi
     depuis: new Array<number>(n).fill(depuis),
     ...foiresInitiales(state),
   };
+}
+
+/** V5-18 (§36.5) — chaque ville habitée au départ a son sentier vers la voisine du même peuple par où le plus court chemin mène à leur berceau. */
+function cheminsDesBerceaux(state: WorldSimState, monde: MondeSim): number[] {
+  const genre = new Array<number>(monde.liens.a.length).fill(EFFACE);
+  monde.siteIds.forEach((_, i) => {
+    const loin = monde.effortDuBerceau[i];
+    if (!state.sites[i].founded || loin <= 0) return;
+    let pris = -1;
+    let cout = Infinity;
+    monde.voisins[i].forEach((j, v) => {
+      const l = monde.duDemi[monde.debutLiens[i] + v];
+      const c = monde.effortDuBerceau[j] + monde.voisinsEffort[i][v];
+      if (l < 0 || !state.sites[j].founded || monde.peuple[j] !== monde.peuple[i] || monde.effortDuBerceau[j] >= loin || c >= cout) return;
+      [pris, cout] = [l, c];
+    });
+    if (pris >= 0) genre[pris] = SENTIER;
+  });
+  return genre;
 }
 
 /** L'année où la carte impose un chemin que l'histoire n'a pas fait, tirée dans les cinquante dernières. */
@@ -81,6 +116,42 @@ export function stepRoutes(
   const { usage, genre } = r;
   const { volume } = eco;
   const { passages } = migrations;
+  if (monde.routesLibres) {
+    const essais: [lien: number, usage: number][] = [];
+    const n = genre.length;
+    let somme = 0;
+    let traces = 0;
+    for (let l = 0; l < n; l++) {
+      if (genre[l] === EFFACE) continue;
+      somme += usage[l];
+      traces++;
+    }
+    const seuil = Math.max(SEUIL_ROUTE, (ROUTE_SUR_LA_MOYENNE * somme) / Math.max(1, traces));
+    const [delaissee, payee, raccourci] = [PART_D_UNE_ROUTE_DELAISSEE * seuil, PART_D_UNE_ROUTE_PAYEE * seuil, PART_D_UN_RACCOURCI * seuil];
+    for (let l = 0; l < n; l++) {
+      const g = genre[l];
+      if (g === EFFACE) {
+        if ((year + l) % ESSAI_D_UN_CHEMIN !== 0 || year - r.depuis[l] < REPOS_ANS || !state.sites[monde.liens.a[l]].founded || !state.sites[monde.liens.b[l]].founded) continue;
+        const u = PART_SANS_CHEMIN * trafic(eco.essai[l], passages[demiA[l]] + passages[demiB[l]]);
+        if (u > SEUIL_RETRACE || memeMaitre(state, monde, l)) essais.push([l, u]);
+        continue;
+      }
+      const u = usage[l] + (trafic(volume[demiA[l]], passages[demiA[l]] + passages[demiB[l]]) - usage[l]) / LISSAGE;
+      usage[l] = u;
+      if (g === ROUTE ? u < delaissee : u > payee || (u < SEUIL_SENTIER && (year + l) % 10 === 0)) evoluerLibrement(state, r, year, monde, l, seuil, emit);
+    }
+    for (const [l, u] of essais) {
+      const [a, b] = [monde.liens.a[l], monde.liens.b[l]];
+      if (u <= raccourci) {
+        const { tete } = (compte(r).relies ??= reseau(monde, genre));
+        if (tete(a) === tete(b)) continue;
+      }
+      usage[l] = u;
+      changer(state, year, monde, l, SENTIER, u > SEUIL_RETRACE ? causeDuGain(state, year, monde, l) : { kind: "voisinage" }, emit);
+    }
+    stepFoires(state, year, monde, eco, migrations, emit);
+    return;
+  }
   const avantLePresent = year < state.presentYear;
   const fenetre = avantLePresent && year >= state.presentYear - RATTRAPAGE_DE_LA_CARTE;
   for (let l = 0; l < route.length; l++) {
@@ -137,18 +208,27 @@ function evoluer(state: WorldSimState, r: RoutesSim, year: number, graine: numbe
   }
 }
 
-function changer(state: WorldSimState, year: number, monde: MondeSim, l: number, vers: 0 | 1 | 2, cause: Cause, emit: Emit): void {
-  const r = state.routes;
-  if (r === undefined) return;
-  const gagne = vers > r.genre[l];
-  r.genre[l] = vers;
-  r.depuis[l] = year;
-  const { a, b } = monde.liens;
-  const siteIds: [string, string] = [monde.siteIds[a[l]], monde.siteIds[b[l]]];
-  const maitres = [state.politique.maitre[a[l]], state.politique.maitre[b[l]]].filter((e) => e >= 0);
-  const stateIds = [...new Set(maitres.map((e) => state.states[e].id))];
-  if (gagne) emit({ kind: "road_built", year, siteIds, stateIds, to: vers === ROUTE ? "road" : "trail" }, cause);
-  else emit({ kind: "road_lost", year, siteIds, stateIds, to: vers === SENTIER ? "trail" : "erased" }, cause);
+/** Un État va voir ses villes, même là où personne ne commerce. */
+function memeMaitre(state: WorldSimState, monde: MondeSim, l: number): boolean {
+  const e = state.politique.maitre[monde.liens.a[l]];
+  return e >= 0 && e === state.politique.maitre[monde.liens.b[l]];
+}
+
+/** V5-18 — la même règle sans la carte : ce que l'État paie avance la route, ce qu'il délaisse la perd. */
+function evoluerLibrement(state: WorldSimState, r: RoutesSim, year: number, monde: MondeSim, l: number, seuil: number, emit: Emit): void {
+  if (year - r.depuis[l] < REPOS_ANS) return;
+  const u = r.usage[l];
+  const [i, j] = [monde.liens.a[l], monde.liens.b[l]];
+  if (r.genre[l] === ROUTE) {
+    if (u < PART_D_UNE_ROUTE_PERDUE * seuil) changer(state, year, monde, l, SENTIER, causeDeLaPerte(state, year, monde, l), emit);
+    else if (routeDelaissee(state, monde, i, j)) changer(state, year, monde, l, SENTIER, { kind: "entretien", because: [] }, emit);
+  } else if (u < SEUIL_SENTIER) {
+    // Un bout en ruine, ou un autre chemin qui mène au même endroit : l'herbe repousse.
+    if ((u < SEUIL_EFFACE && ruineDuLien(state, monde, l) !== null) || (year - r.depuis[l] >= LISSAGE && seRejoignentSans(monde, r, l))) changer(state, year, monde, l, EFFACE, causeDeLaPerte(state, year, monde, l), emit);
+  } else {
+    const payee = [i, j].every((k) => state.politique.maitre[k] >= 0 && paieLePoste(state, state.politique.maitre[k], "roads") === true);
+    if (u > (payee ? PART_D_UNE_ROUTE_PAYEE * seuil : seuil)) changer(state, year, monde, l, ROUTE, causeDuGain(state, year, monde, l), emit);
+  }
 }
 
 /** Le bout en ruine d'un lien (le plus anciennement déserté), ou `null`. */
@@ -179,4 +259,19 @@ function causeDeLaPerte(state: WorldSimState, year: number, monde: MondeSim, l: 
   const ruine = ruineDuLien(state, monde, l);
   if (ruine !== null) return { kind: "ruine", because: [eventId("ruin", ruine.annee, monde.siteIds[ruine.ville])] };
   return { kind: guerreRecente(state, year, monde, l) ? "guerre" : "declin", because: [] };
+}
+
+/** V5-18 — les liens du monde tels que l'histoire les laisse : ceux qu'elle a tracés, à leur genre, et ceux qui restent possibles. La mer ne change pas. */
+export function liensTraces(world: Pick<AbstractWorld, "links" | "possibleLinks">, monde: MondeSim, state: WorldSimState): Pick<AbstractWorld, "links" | "possibleLinks"> {
+  const genres = new Map<string, number>();
+  monde.liens.a.forEach((a, l) => genres.set(pairKey(monde.siteIds[a], monde.siteIds[monde.liens.b[l]]), state.routes?.genre[l] ?? EFFACE));
+  const links: WorldLink[] = [];
+  const possibleLinks: WorldLink[] = [];
+  for (const lien of liensPossibles(world)) {
+    const genre = lien.kind === "sea" ? null : (genres.get(pairKey(lien.a, lien.b)) ?? EFFACE);
+    if (genre === null) links.push(lien);
+    else if (genre === EFFACE) possibleLinks.push({ ...lien, kind: "trail" });
+    else links.push({ ...lien, kind: genre === ROUTE ? "road" : "trail" });
+  }
+  return { links, possibleLinks };
 }

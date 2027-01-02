@@ -1,5 +1,5 @@
 import { cranDuTrafic, type CranDuTrafic } from "./crans";
-import { ouvertureDuLien, savoirDuLien, sousEmbargo, volumeDuLien, BONUS_D_UN_TRAITE, BONUS_D_UNE_ROUTE } from "./economie";
+import { ouvertureDuLien, savoirDuLien, sousEmbargo, volumeDuLien, routeDelaissee, BONUS_D_UN_TRAITE, BONUS_D_UNE_ROUTE } from "./economie";
 import { routesOuvertes } from "./pactes";
 import { etatsEnGuerre, pairKey, type BandeSim, type WorldSimState } from "./etat";
 import { passagesDuDemiLien } from "./migrations";
@@ -40,6 +40,9 @@ export interface TraficDUnLien {
 function volumeAuPresent(state: WorldSimState, monde: MondeSim, annee: number, enGuerre: ReadonlySet<string>, i: number, v: number): number {
   const j = monde.voisins[i][v];
   if (j === undefined || !state.sites[i].founded || !state.sites[j].founded) return 0;
+  const l = monde.duDemi[monde.debutLiens[i] + v];
+  // V5-18 : sans chemin, pas de commerce.
+  if (monde.routesLibres && l >= 0 && state.routes?.genre[l] === 0) return 0;
   const combat = (k: number) => state.politique.maitre[k] >= 0 && enGuerre.has(state.states[state.politique.maitre[k]].id);
   const abime = (k: number) => {
     const jusqua = state.catastrophes.portAbimeJusqua[k];
@@ -50,8 +53,7 @@ function volumeAuPresent(state: WorldSimState, monde: MondeSim, annee: number, e
   const blocus = blocusDesLigues(state);
   const bloque = blocus !== null && ((eb >= 0 && blocus[i * state.states.length + eb] === 1) || (ea >= 0 && blocus[j * state.states.length + ea] === 1));
   const ouverture = ouvertureDuLien(bloque || lienFerme(state, annee, i, j), traite === 0 && (combat(i) || combat(j)), monde.voisinsMer[i][v] === 1 && (abime(i) || abime(j)), sousEmbargo(state, state.politique.maitre[i], state.politique.maitre[j]));
-  const l = monde.duDemi[monde.debutLiens[i] + v];
-  const volume = volumeDuLien(state.population.pop[i], state.population.pop[j], monde.voisinsKm[i][v], ouverture) * (l >= 0 && state.routes?.genre[l] === 2 ? BONUS_D_UNE_ROUTE : 1) * (traite === 2 ? BONUS_D_UN_TRAITE : 1);
+  const volume = volumeDuLien(state.population.pop[i], state.population.pop[j], monde.voisinsEffort[i][v], ouverture) * (l >= 0 && state.routes?.genre[l] === 2 && !routeDelaissee(state, monde, i, j) ? BONUS_D_UNE_ROUTE : 1) * (traite === 2 ? BONUS_D_UN_TRAITE : 1);
   return monde.savoirs === "alive" ? volume * savoirDuLien(state, i, j, monde.voisinsMer[i][v] === 1) : volume;
 }
 

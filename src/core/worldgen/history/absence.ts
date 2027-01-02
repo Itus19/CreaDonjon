@@ -10,6 +10,7 @@ import type { TimelineEntry } from "../../schemas/blocks/timeline";
 import { seedForGame } from "../gameSeed";
 import { especesDuMonde } from "../longevite";
 import { phraseDeLaDecision } from "@/src/i18n/decisionsFr";
+import { routesLibres } from "../liens";
 import { zAbstractWorld, type AbstractWorld } from "../world";
 import type { Chronicle, HistoryEvent } from "./simulate";
 import { chronicleToTimelineEntries } from "./timeline";
@@ -19,7 +20,8 @@ import { idOf, importanceOf, seRaconte, toHistoryEvent, visibiliteApres, type Si
 import type { FaitQuiPese } from "./sim/faits";
 import { avancerDesAnnees } from "./sim/pas";
 import { indexerMonde } from "./sim/monde";
-import { ROUTE } from "./sim/routes";
+import { ROUTE } from "./sim/chemins";
+import { liensTraces } from "./sim/routes";
 import { finishCatastrophes } from "./sim/catastrophes";
 import { finishRecoltes } from "./sim/recoltes";
 import { finishGuerres } from "./sim/guerres";
@@ -345,7 +347,9 @@ export function presentApres(world: AbstractWorld, state: WorldSimState, events:
  * carte (on peut toujours s'y risquer) : un lien n'en sort jamais, l'histoire
  * range les siens dans cet ordre.
  */
-export function cheminsApresLAbsence(avant: AbstractWorld, state: WorldSimState): Pick<AbstractWorld, "links" | "travelLinks"> {
+export function cheminsApresLAbsence(avant: AbstractWorld, state: WorldSimState): Pick<AbstractWorld, "links" | "travelLinks" | "possibleLinks"> {
+  // V5-18 : là où les routes naissent de l'histoire, un chemin peut aussi s'ouvrir ou s'effacer.
+  if (routesLibres(avant)) return liensTraces(avant, indexerMonde(avant), state);
   const inchanges = { links: avant.links, ...(avant.travelLinks ? { travelLinks: avant.travelLinks } : {}) };
   const { routes } = state;
   if (routes === undefined) return inchanges;

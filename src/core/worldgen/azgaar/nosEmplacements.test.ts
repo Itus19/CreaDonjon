@@ -4,6 +4,7 @@ import { languesDuMonde } from "../langue";
 import { cleDEspeceDeLaLangue } from "../longevite";
 import { ecartsDuPresent } from "../history/sim/coherence/present";
 import { runSimulation } from "../history/sim/pas";
+import { avecSesChemins } from "../cheminsDeLaCarte";
 import { zAzgaarExport } from "./import";
 import { mondeDeLaCarte } from "./mondeDeLaCarte";
 import { avecNosEmplacements } from "./nosEmplacements";
@@ -36,7 +37,11 @@ describe("avecNosEmplacements", () => {
     expect(tout).not.toContain("Bourg-Azgaar");
     expect(tout).not.toMatch(/"(b|h)-\d+"/);
     expect(notre.world.freeSites).toBeUndefined();
-    expect(notre.geometrie.routes).toHaveLength(notre.world.links.length);
+    // V5-18 : les chemins de terre se recalculent du relief ; seules les traversées se gardent.
+    expect(notre.geometrie.routes.every((r) => r.kind === "sea")).toBe(true);
+    expect(notre.geometrie.routes).toHaveLength(notre.world.links.filter((l) => l.kind === "sea").length);
+    expect(avecSesChemins(notre.geometrie, { ...notre.world, terreLibre: true }).routes).toHaveLength(notre.world.links.length);
+    for (const l of notre.world.links) expect(l.effortKm === undefined).toBe(l.kind === "sea");
   });
 
   it("part de rien : aucun État, aucune guerre, une foi populaire par peuple, née à son berceau (V5-81, §36)", () => {

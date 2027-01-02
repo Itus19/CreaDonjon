@@ -1,3 +1,4 @@
+import { avecSesChemins } from "../cheminsDeLaCarte";
 import { CELL_WATER, type MapGeometryBlockData } from "../../schemas/blocks/mapGeometry";
 import { directionDe, ecartDeDirection, vecteurDe, VOIES_DU_SITE_MAX, type SiteDeVille } from "../ville/site";
 import type { Contree } from "./assemblage";
@@ -110,9 +111,10 @@ export function siteDeLaVille(geo: MapGeometryBlockData, monde: MondeDeLaContree
 }
 
 /** Le site de plusieurs villes, en une seule lecture de la carte ; une ville hors de la carte n'en a pas. */
-export function sitesDesVilles(geo: MapGeometryBlockData, world: Pick<AbstractWorld, "seed" | "sites" | "links" | "travelLinks">, ids: readonly string[]): Map<string, SiteDeVille> {
+export function sitesDesVilles(geometrie: MapGeometryBlockData, world: Pick<AbstractWorld, "seed" | "sites" | "links" | "travelLinks"> & Partial<Pick<AbstractWorld, "possibleLinks" | "terreLibre">>, ids: readonly string[]): Map<string, SiteDeVille> {
   const out = new Map<string, SiteDeVille>();
   if (ids.length === 0) return out;
+  const geo = avecSesChemins(geometrie, world);
   const liens = world.travelLinks ?? world.links;
   const monde = indexerLaContree(geo, { seed: world.seed, sites: world.sites, links: liens });
   for (const id of ids) {

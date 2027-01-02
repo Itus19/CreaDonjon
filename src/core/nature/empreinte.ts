@@ -4,6 +4,7 @@ import { SeededRng } from "../dice/rng";
 import type { GenreDArtefact } from "../worldgen/history/artefacts";
 import { artefactsMagiques, type HistoireDesArtefacts } from "../worldgen/history/natureDesArtefacts";
 import { deriveSeed } from "../worldgen/seed";
+import { liensPossibles } from "../worldgen/liens";
 import type { AbstractWorld } from "../worldgen/world";
 import { sourcesNaturelles, voisinesDe, type MondeMarque } from "./sourcesMagiques";
 import { TEINTES, type NiveauDEmpreinte, type OrigineDEmpreinte, type Teinte } from "./teintes";
@@ -84,7 +85,7 @@ const AUCUNE: Empreinte = { niveau: "none", teinte: null, origine: null };
 
 /** L'empreinte d'une contrée une année donnée ; une contrée hors de la carte n'en a pas. */
 export function empreinteMagique(monde: MondeMarque, faits: readonly FaitMagique[], siteId: string, annee: number): Empreinte {
-  const voisines = new Set(voisinesDe(monde.links, siteId));
+  const voisines = new Set(voisinesDe(liensPossibles(monde), siteId));
   const marques = [
     ...sourcesNaturelles(monde).map((s) => ({ ...s, origine: "source" as OrigineDEmpreinte })),
     ...faits.map((f) => ({ siteId: f.siteId, teinte: f.teinte, force: forceDuFait(f, annee), origine: f.genre as OrigineDEmpreinte })),

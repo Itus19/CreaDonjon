@@ -9,6 +9,7 @@ import { naissancesDesFoyers } from "./foyers";
 import { facteurDesPolitiques } from "./politiquesDesNaissances";
 import type { HistoryEvent } from "../simulate";
 import { migrer, type TravailMigrations } from "./migrations";
+import { cheminDesColons } from "./chemins";
 import { fonderLignees, melangerLignees } from "./lignees";
 import { AXE_CHOIX, AXE_PLAISIR, intimeDe, melangerMoeurs } from "./moeurs";
 import { coloniserReligion, melangerReligions } from "./religions";
@@ -507,6 +508,7 @@ function fonder(
       { kind: "refounding", year, siteId: site.id, stateId: site.stateId },
       { kind: cause, because: meres },
     );
+    cheminDesColons(state, year, monde, i, mere, eventId("refounding", year, site.id), emit);
     return;
   }
   let naissance = false;
@@ -526,6 +528,7 @@ function fonder(
     },
     { kind: cause, because: meres },
   );
+  cheminDesColons(state, year, monde, i, mere, eventId("founding", year, site.id), emit);
 }
 
 export function travailPopulation(

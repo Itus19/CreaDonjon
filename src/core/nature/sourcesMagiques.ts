@@ -2,6 +2,7 @@ import { SeededRng } from "../dice/rng";
 import { reliefDe } from "../economie/familles";
 import type { Biome } from "../worldgen/biomes";
 import { deriveSeed } from "../worldgen/seed";
+import { liensPossibles } from "../worldgen/liens";
 import type { AbstractWorld, WorldSite } from "../worldgen/world";
 import type { Teinte } from "./teintes";
 
@@ -18,7 +19,7 @@ export interface SourceNaturelle {
   force: number;
 }
 
-export type MondeMarque = Pick<AbstractWorld, "seed" | "sites" | "links" | "volcanoes">;
+export type MondeMarque = Pick<AbstractWorld, "seed" | "sites" | "links" | "possibleLinks" | "volcanoes">;
 
 /** Une contrée voisine : par la terre, à cette distance au plus. */
 const VOISINE_KM_MAX = 100;
@@ -84,7 +85,7 @@ export function sourcesNaturelles(monde: MondeMarque): SourceNaturelle[] {
     const choisie = restantes.find((c) => (reste -= c.poids) < 0)!;
     const forte = rng.nextInt(3) === 0 && sources.filter((s) => s.force === SOURCE_FORTE).length < fortesMax;
     sources.push({ siteId: choisie.id, teinte: choisie.teintes[rng.nextInt(choisie.teintes.length)]!, force: forte ? SOURCE_FORTE : SOURCE_NETTE });
-    const exclues = new Set([choisie.id, ...voisinesDe(monde.links, choisie.id)]);
+    const exclues = new Set([choisie.id, ...voisinesDe(liensPossibles(monde), choisie.id)]);
     restantes = restantes.filter((c) => !exclues.has(c.id));
   }
   return sources;
