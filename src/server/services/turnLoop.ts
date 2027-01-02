@@ -175,6 +175,7 @@ import { suivreLesAvances } from "@/src/server/services/avancesDuTour";
 import { repondreAuPouvoir, vivreSesDevoirs } from "@/src/server/services/devoirs";
 import { vivreLesCoutumes } from "@/src/server/services/coutumes";
 import { vivreSaFoi } from "@/src/server/services/foiEnJeu";
+import { vivreLaFoiEnVue } from "@/src/server/services/foiEnVue";
 import { vivreSonPacte } from "@/src/server/services/pacteEnJeu";
 import { pratiquesDuTour } from "@/src/core/worldgen/coutumesEnVille";
 import { repondreDeSesGens } from "@/src/server/services/emploi";
@@ -2200,6 +2201,15 @@ async function appliquerLeTour(
         // Le tour passe d'abord : le rite se redira au suivant.
         console.error("Foi du personnage non suivie", e);
       }
+    }
+    // V5-80 — sa foi aux yeux des autres : ce qu'on en voit, qui l'apprend, et ce qu'on en pense ici.
+    try {
+      const enVue = await vivreLaFoiEnVue(supabase, { campaignId: params.campaignId, worldId: ctx.worldId, pcEntityId: params.entityId, pcName: ctx.entityName, callerId: params.callerId, sessionEventId: record.eventId ?? null, scene, texte: params.text, fiche: ctx });
+      scene = enVue.scene;
+      faitsDeLaJustice.push(...enVue.faits);
+    } catch (e) {
+      // Le tour passe d'abord : qui a vu s'en souviendra au prochain geste.
+      console.error("Foi en vue non suivie", e);
     }
     // V5-35 — son pacte : signer, demander davantage ou rompre.
     if (ctx.competences?.pacte) {

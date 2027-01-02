@@ -1,3 +1,4 @@
+import type { ActeDeFoi } from "../../rules/foi";
 import type { Parler, PolitiqueDesLangues } from "../parlers";
 import type { RaisonDeLangue } from "./sim/langues";
 import type { DegreDeLOmbre, TenantDeLOmbre } from "../envers";
@@ -167,6 +168,8 @@ export type HistoryEvent =
   | { kind: "schism"; year: number; religionId: string; name: string; parentId: string; parentName: string; motive: MotifDeCourant; ways: string[]; stateId: string | null; siteIds: string[] }
   /** V4-52 — la suite d'un courant : il s'éteint, rentre dans sa mère, ou devient une religion à part. */
   | { kind: "faith"; year: number; form: "extinct" | "reunion" | "own_faith"; religionId: string; name: string; parentId: string; parentName: string }
+  /** V5-80 — un État se met à pourchasser une foi pour ses rites ; `act` : celui de ses actes que la loi punit le plus, `null` quand seul l'écart des valeurs l'explique. */
+  | { kind: "faith"; year: number; form: "outlawed"; religionId: string; name: string; parentId: string; parentName: string; stateId: string; act: ActeDeFoi | null }
   /**
    * V4-36 — ce qu'une société fait d'une crise : la trace (`TRACES`) qu'elle laisse, les villes où elle s'installe (les vingt premières, la capitale
    * d'abord), l'État qui en fait sa loi (`null` : chaque ville pour soi), et si c'est la première fois au monde.
