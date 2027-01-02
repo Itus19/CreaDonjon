@@ -25,6 +25,8 @@ const base = {
   places: [{ siteId: "v-hornver", entity: { kind: "entity" as const, id: "page-hornver" } }] as GeneratedWorldBlockData["places"],
   roads: [] as NonNullable<GeneratedWorldBlockData["roads"]>,
   creees: [] as string[],
+  /** V5-18 — les pages que le personnage a découvertes. */
+  connues: [] as string[],
   /** V4-214 — l'instantané de l'histoire gardé avec la carte, et les blocs nés avec les pages. */
   simulation: undefined as GeneratedWorldBlockData["simulation"],
   blocs: [] as { entityId: string; blockType: string; data: unknown }[],
@@ -73,6 +75,7 @@ vi.mock("@/src/server/repos/blocks", () => ({
     ];
   },
 }));
+vi.mock("@/src/server/services/discoveries", () => ({ discoverEntity: async (_s: unknown, q: { entityId: string }) => void base.connues.push(q.entityId) }));
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => true }));
 vi.mock("@/src/server/services/entities", () => ({
   createImportedEntities: async (_s: unknown, p: { items: { name: string }[] }) => {
@@ -125,6 +128,7 @@ beforeEach(() => {
   base.places = [{ siteId: "v-hornver", entity: { kind: "entity", id: "page-hornver" } }];
   base.roads = [];
   base.creees = [];
+  base.connues = [];
   base.simulation = undefined;
   base.blocs = [];
   base.carte = true;
@@ -207,6 +211,45 @@ describe("V5-15 — le col sous la neige", () => {
   it("l'été, le col est ouvert", async () => {
     base.geometrie = mont;
     expect(dit(await tourDe({ ...aHornver(), time: { day: 190, hour: 8, minute: 0 } }, "Je pars pour Berton."))).not.toContain("neige");
+  });
+});
+
+describe("V5-18 — les passages du chemin", () => {
+  /** Le même mont, et une rivière au bout : Hornver – mont – rivière – Berton. */
+  const colEtRiviere = {
+    __v: 1, width: 100, height: 100, kmPerUnit: 1,
+    vertices: [0, 0, 200, 0, 200, 300, 0, 300, 400, 0, 400, 300, 600, 0, 600, 300, 800, 0, 800, 300, 400, 600, 600, 600],
+    cells: { center: [100, 150, 300, 150, 500, 150, 700, 150, 500, 450], vertices: [[0, 1, 2, 3], [1, 4, 5, 2], [4, 6, 7, 5], [6, 8, 9, 7], [5, 7, 11, 10]], height: [22, 60, 22, 22, 22], biome: [4, 9, 4, 4, 4], state: [null, null, null, null, null], water: [0, 0, 0, 0, 0], temp: [12, 8, 12, 12, 12], prec: [40, 40, 40, 40, 40] },
+    climate: { latN: 60, latT: 40, heightExponent: 2 },
+    rivers: [{ cells: [4, 2], width: 1 }], coasts: [], routes: [{ kind: "road", points: [100, 150, 700, 150] }, { kind: "trail", points: [100, 150, 700, 150] }],
+    sites: [{ id: "v-hornver", x: 100, y: 150 }, { id: "v-berton", x: 700, y: 150 }],
+  };
+  const ete = (day: number) => ({ ...aHornver(), time: { day, hour: 8, minute: 0 } });
+
+  it("se disent une fois, naissent en pages que la carte retient, et se paient quand l'État taxe", async () => {
+    base.geometrie = colEtRiviere;
+    base.bourse = 10;
+    const towns = MONDE_ESSAI.sites.map((s) => [s.id, 10, [[10, "s-grania"]], 3_000, 100, null, null, [], []]);
+    const states = [["s-grania", "Grania", 10, null, null, [[10, "v-hornver"]], [null, 1], []]];
+    base.lieux = { history: { __v: 1, startYear: 0, presentYear: 300, climate: { globalAnomalyC: 0, centuryTrendC: 0 }, towns, states, ruins: [], grudges: [], present: { towns: [], states: [], regions: [], edicts: [["s-grania", 2, 0, 250]] } } as unknown as GeneratedWorldBlockData["history"] };
+    const aller = async () => {
+      let tour = await preparerLaRoute(supabase, p(ete(190), "Je pars pour Berton."));
+      const dits = [JSON.stringify(tour!.faits)];
+      for (let day = 191; tour?.voyage && tour.voyage.kmFaits < tour.voyage.troncons[0].km && day < 200; day++) {
+        tour = await preparerLaRoute(supabase, p({ ...ete(day), voyage: tour.voyage }, "Je reprends la route."));
+        dits.push(JSON.stringify(tour?.faits ?? []));
+      }
+      return dits.join("\n");
+    };
+    const tout = await aller();
+    expect(tout.match(/au plus haut de la montagne/g)).toHaveLength(1);
+    expect(base.lieux.placePages!.map((x) => x.placeId)).toEqual(["passage:col:1", "passage:eau:2"]);
+    expect(base.creees.filter((n) => /^(Col|Pont|Gué) d/.test(n))).toHaveLength(2);
+    expect(new Set(base.connues).size).toBe(2);
+    expect(tout).toContain("Au passage, le personnage paie 2 pa de péage.");
+    // Y repasser ne refait pas de page.
+    await aller();
+    expect(base.creees.filter((n) => /^(Col|Pont|Gué) d/.test(n))).toHaveLength(2);
   });
 });
 

@@ -2,6 +2,7 @@ import { INTIMATE_AXES, NB_INTIMES, type IntimateAxis } from "./intime";
 import { NB_NOUVELLES_VALEURS, NOUVELLES_VALEURS, type NouvelleValeur } from "./valeurs";
 import { lieuDe, type Lieu } from "./milieu";
 import { MORES_AXES, NB_AXES, type MoresAxis } from "./moeurs";
+import { liensPossibles } from "./liens";
 import type { AbstractWorld } from "./world";
 
 /**
@@ -104,7 +105,7 @@ export function penchantDuMilieu(berceau: Omit<Record<Signe, number>, "longevite
  */
 export function penchantsDesPeuples(world: AbstractWorld, peupleIds: readonly string[]): PenchantDuPeuple[] {
   const liens = new Map<string, number>();
-  for (const l of world.links) {
+  for (const l of liensPossibles(world)) {
     liens.set(l.a, (liens.get(l.a) ?? 0) + 1);
     liens.set(l.b, (liens.get(l.b) ?? 0) + 1);
   }

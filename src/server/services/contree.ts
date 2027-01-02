@@ -23,6 +23,7 @@ import { lieuxNommes } from "@/src/core/worldgen/reveal";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { insertImportedBlocks, insertImportedRelations } from "@/src/server/repos/worldExport";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
+import { avecSesChemins } from "@/src/core/worldgen/cheminsDeLaCarte";
 import { lireLaGeometrie, retenirSurLaCarte, retouchesDuBloc, type CarteDuMonde } from "@/src/server/services/carteDuMonde";
 import { createImportedEntities } from "@/src/server/services/entities";
 
@@ -72,11 +73,11 @@ export async function contreeDeLaCarte(supabase: TypedClient, carte: CarteDuMond
 async function preparer(supabase: TypedClient, carte: CarteDuMonde): Promise<ContreeGardee | null> {
   const tiree = await lireLaGeometrie(supabase, carte.timelineId);
   if (!tiree) return null;
-  const { geometrie } = retoucherLaGeometrie(tiree, carte.tire.world, carte.retouches.edits);
+  const { geometrie } = retoucherLaGeometrie(avecSesChemins(tiree, carte.tire.world), carte.tire.world, carte.retouches.edits);
   const { world } = carte.map;
   // L'index ne sert qu'à qui regarde la contrée : un simple départ entre deux villes ne le calcule pas.
   let index: MondeDeLaContree | null = null;
-  const monde = () => (index ??= indexerLaContree(geometrie, { seed: world.seed, sites: world.sites, links: world.travelLinks ?? world.links }, { geo: tiree, sites: carte.tire.world.sites }));
+  const monde = () => (index ??= indexerLaContree(geometrie, { seed: world.seed, sites: world.sites, links: world.travelLinks ?? world.links }, { geo: avecSesChemins(tiree, carte.tire.world, true), sites: carte.tire.world.sites }));
   let langues: ReturnType<typeof languesDuMonde> | null = null;
   const tirees = new Map<number, TirageDeCellule>();
   const cultures = new Map(world.sites.map((s) => [s.id, s.cultureId]));

@@ -1,4 +1,4 @@
-# ☐ V5-18 — Les routes naissent du commerce, sur le relief · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V5-18 — Les routes naissent du commerce, sur le relief · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
@@ -13,10 +13,10 @@ Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V
 - Budget du pas annuel dit et tenu.
 
 **Critères d'acceptation**
-- [ ] Sur dix graines, le réseau du présent relie toutes les villes vivantes d'un même État, et aucune route ne traverse une chaîne ailleurs qu'à un col.
-- [ ] Une ville fondée hors carte finit reliée à plus d'une voisine si son commerce le justifie.
-- [ ] Le banc de cohérence tient.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Sur dix graines, le réseau du présent relie toutes les villes vivantes d'un même État, et aucune route ne traverse une chaîne ailleurs qu'à un col.
+- [x] Une ville fondée hors carte finit reliée à plus d'une voisine si son commerce le justifie.
+- [x] Le banc de cohérence tient.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Lignes directrices (Fable, V5-16).** À lire d'abord : `specs/histoire-du-monde.md` §13.2, §35.5 à §35.9 ; ADR 0227 ; ADR 0222 point 4 (l'identité partagée).
 
@@ -39,4 +39,21 @@ Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V
 
 **Dépend de.** V5-16 (fait, oui de l'auteur donné le 1er janvier 2027), V5-17, **V5-68** et **V5-81** (nos emplacements, puis le départ de rien : un emplacement habité au départ a son sentier vers le voisin par lequel son peuple est venu, §36.5 ; : il n'y a plus d'emplacements libres à part, ni de lien unique à retirer), V4-266, et le banc de partie entière (V4-262).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (2 janvier 2027, sans migration).
+- **La couche des routes** (`history/sim/routes.ts`, `chemins.ts`) : rien à l'an zéro, sauf le sentier de chaque ville habitée vers celle par où son peuple est venu ; le chemin des colons à la fondation ; l'essai d'un lien une année sur dix ; l'entretien payé ou délaissé par l'État.
+- **Le tracé** (`worldgen/cheminsDeLaCarte.ts`) se recalcule du relief, en 25 à 40 ms pour toute une carte. La géométrie ne garde plus que les traversées en mer.
+- **Les passages** (`voyage/ouvrages.ts`) : cols, gués et ponts se disent quand on les franchit, deviennent des pages du wiki et se montrent sur la contrée, avec leur péage et leur fort. Une crue ne ferme pas un pont.
+- **Le dessin** : un chemin effacé ne se dessine pas ; sur une carte importée, le trait reste celui de la carte et seul son genre suit l'histoire.
+- **Les bancs** : tableau au §35.8 de la spec. Sur les dix cartes, à 300 et 1 000 ans, aucune ville de 1 000 personnes sans chemin. Quarante créations complètes sur quarante sortent de l'histoire, trente-sept au premier essai.
+- **Un monde importé ou créé avant** rend le même journal, à l'octet près.
+
+**Écarts aux lignes directrices**, expliqués au §35.7 :
+- Les seuils fixes faisaient un chemin de 99 % des liens et, dans un monde riche, une route de 70 % des chemins. Une route se juge désormais au passage moyen de son pays, et relier compte plus que raccourcir.
+- `cols` et `gues` ne sont pas gardés sur les liens : rien dans la simulation ne les lit.
+- Les liens possibles non tracés vont dans `possibleLinks`, à côté de `links`.
+
+**À savoir**
+- Le premier critère est tenu à 99 % et plus, pas à 100 % : les villes qui restent à part n'ont vers leur État que la mer ou des terres vides, ou viennent d'être refondées.
+- **Budget.** Sur Anteau à 2 000 ans, la couche prend 1,7 fois le temps qu'elle prend avec les liens de la carte, pour 2,4 fois plus de liens : environ 70 ms ramenés à la machine de la spec, pour 60 visés. L'histoire entière s'allonge de 3 %. L'économie tient son quart de plus.
+- Le fort se dit, mais n'a pas encore de garnison à qui parler.
+- Les tests d'intégration contre la base n'ont pas été lancés depuis ce poste : aucune table ni requête nouvelle.

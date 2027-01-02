@@ -9,6 +9,7 @@ import { etatDuMondeEn } from "@/src/core/worldgen/history/carteADate";
 import { mapViewALaDate } from "@/src/core/worldgen/history/mapViewALaDate";
 import { couleurDEtat } from "@/lib/carte/dessinCarte";
 import type { RetoucheDuMonde } from "@/src/core/schemas/blocks/mapEdits";
+import { auGenreDeLHistoire } from "@/src/core/worldgen/cheminsDeLaCarte";
 import { retoucherLaGeometrie, retoucherLeMonde } from "@/src/core/worldgen/retouches/monde";
 import AtelierDeLaCarte from "@/components/carte/AtelierDeLaCarte";
 import { pastille } from "@/components/carte/ReglagesDuPinceau";
@@ -41,7 +42,7 @@ export default function CarteDuMondeMj({ geometry: tiree, generated: tire, edits
   const [edits, setEdits] = useState(rangees);
   const [outil, setOutil] = useState(false);
   const { carte: generated, orphelines, retirees } = useMemo(() => retoucherLeMonde(tire, edits), [tire, edits]);
-  const { geometrie: geometry } = useMemo(() => retoucherLaGeometrie(tiree, tire.world, edits), [tiree, tire, edits]);
+  const { geometrie: geometry } = useMemo(() => retoucherLaGeometrie(auGenreDeLHistoire(tiree, tire.world), tire.world, edits), [tiree, tire, edits]);
   const t = useTranslations("carteADate");
   const tr = useTranslations("retouches");
   const histoire = generated.history;

@@ -6,6 +6,8 @@ import { deNom } from "@/src/core/plume/accord";
 import { niveauIci } from "@/src/core/rules/donjonsEtat";
 import { pieceCourante, type SceneState } from "@/src/core/rules/scene";
 import { zRoomsBlockData } from "@/src/core/schemas/blocks/rooms";
+import { COORD_SCALE } from "@/src/core/schemas/blocks/mapGeometry";
+import { celluleDeLOuvrage } from "@/src/core/voyage/ouvrages";
 import { KM_ENTRE_RELAIS } from "@/src/core/voyage/relais";
 import { canSee } from "@/src/core/visibility/canSee";
 import type { Viewer, VisibilityLevel } from "@/src/core/visibility/types";
@@ -42,7 +44,7 @@ type TypedClient = SupabaseClient<Database>;
  * un palier qui lui manque n'y est pas. La contrée est filtrée par
  * `vueDeContreeConnue` ; la géométrie et le monde restent ici.
  *
- * Coût (docs/QUOTAS.md) : neuf lectures (V5-14 : les retouches du pays, et une de plus si un lieu épinglé est connu) à l'ouverture de l'onglet et à chaque
+ * Coût (docs/QUOTAS.md) : neuf lectures (V5-14 : les retouches du pays, et une de plus si un lieu épinglé ou un passage (V5-18) est connu) à l'ouverture de l'onglet et à chaque
  * changement de lieu, plus la géométrie à froid (gardée en mémoire, V5-11).
  */
 
@@ -95,7 +97,16 @@ async function contreeOuverte(supabase: TypedClient, garde: ContreeGardee, carte
   const { contree: retouchee, epingles } = lue;
   // V5-14 : un lieu épinglé par le MJ ne se montre qu'à qui a découvert sa page ; les autres ne se lisent même pas.
   const vus = epingles.filter((e) => sait(e.entityId));
-  const noms = new Map((vus.length > 0 ? await listEntitiesByIds(supabase, vus.map((e) => e.entityId)) : []).map((e) => [e.id, e.name]));
+  // V5-18 : les cols, les gués et les ponts déjà passés, à leur cellule.
+  const { cells, kmPerUnit } = garde.geometrie;
+  const enCase = (x: number) => Math.floor((x * kmPerUnit) / COORD_SCALE);
+  const passages = (carte.map.placePages ?? []).flatMap((x) => {
+    const c = celluleDeLOuvrage(x.placeId);
+    const place = c === null || cells.center[2 * c + 1] === undefined ? null : { i: enCase(cells.center[2 * c]!), j: enCase(cells.center[2 * c + 1]!) };
+    return place && dansLeCadre(cadre, place) && sait(x.entity.id) ? [{ id: x.placeId, entityId: x.entity.id, ...place }] : [];
+  });
+  const aNommer = [...vus, ...passages].map((e) => e.entityId);
+  const noms = new Map((aNommer.length > 0 ? await listEntitiesByIds(supabase, aNommer) : []).map((e) => [e.id, e.name]));
   // Une ville retirée n'est plus une ville : qui la connaissait en voit les ruines.
   const { retirees } = carte.retouches;
   const ruines = [...monde.villes.values()].filter((v) => retirees.has(v.id)).map((v) => ({ id: v.id, genre: "lieu" as const, nom: v.name, i: Math.floor(v.x), j: Math.floor(v.y) }));
@@ -105,6 +116,7 @@ async function contreeOuverte(supabase: TypedClient, garde: ContreeGardee, carte
       ...placerLesLieux(monde, connu ? lieuxAPlacer(carte, connu.scene.voyage) : lieuxDAventureSurLaCarte(carte)),
       ...ruines,
       ...vus.flatMap((e) => (noms.has(e.entityId) ? [{ id: e.entityId, genre: "lieu" as const, nom: noms.get(e.entityId)!, i: e.i, j: e.j }] : [])),
+      ...passages.flatMap(({ id, entityId, i, j }) => (noms.has(entityId) ? [{ id, genre: "lieu" as const, nom: noms.get(entityId)!, i, j }] : [])),
     ].filter((l) => dansLeCadre(cadre, l)),
   };
   const paysDe = (c: { i: number; j: number }) => paysDeLaCase(garde, contree, c);

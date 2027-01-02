@@ -18,7 +18,8 @@ import type { Biome } from "../../biomes";
 import { CLIMAT_DU_BIOME } from "../../climatDuBiome";
 import { capaciteDuTerroir, RESSOURCES, VALEUR_DE_RESSOURCE, fertiliteDe, fragiliteDe, lieuDe, natureDeRuine, NATURES_DE_RUINE, reposDe, ressourcesDe } from "../../milieu";
 import { facteurDeVie, regneMaximal, rythmeDeLaMemoire, rythmeDesNaissances } from "../../longevite";
-import type { AbstractWorld } from "../../world";
+import { liensPossibles, routesLibres } from "../../liens";
+import type { AbstractWorld, WorldLink } from "../../world";
 
 /**
  * V3.2-187 (spec §12.2) — Le monde indexé : ce que la simulation lit sans le
@@ -63,6 +64,8 @@ export interface MondeSim {
   graine: number;
   /** V5-17 — la terre décide des tailles (`AbstractWorld.terreLibre`) ; absent : la carte. */
   terreLibre?: true;
+  /** V5-18 — les routes naissent de l'histoire : aucun chemin à l'an zéro, et seuls les chemins tracés portent du commerce. */
+  routesLibres?: true;
   /** V4-352 — le réglage du monde ; absent : aucune maison d'aventure. */
   guilde?: CranDeGuilde;
   /** V4-360 — les grands donjons que le monde permet ; absent : aucun. */
@@ -127,6 +130,10 @@ export interface MondeSim {
   voisins: readonly (readonly number[])[];
   /** V3.2-188 — la distance de chaque lien de `voisins` (km), et 1 si c'est un lien de mer. */
   voisinsKm: readonly (readonly number[])[];
+  /** V5-81, V5-18 — l'effort depuis le berceau de son peuple ; 0 sans berceau. */
+  effortDuBerceau: Float64Array;
+  /** V5-18 — ce que le chemin coûte à marcher (§35.6), que le commerce compte ; la distance, là où la carte donne les routes. */
+  voisinsEffort: readonly (readonly number[])[];
   voisinsMer: readonly (readonly number[])[];
   /**
    * V4-214 — les liens de terre, une fois chacun (`liens.a[l] < liens.b[l]`),
@@ -372,21 +379,23 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
   });
 
   // Les liens de chaque ville, triés par indice de la voisine : [voisine, km, mer, route de la carte].
-  const liens: Array<Array<[number, number, number, number]>> = siteIds.map(() => []);
-  const tousLesLiens = [...world.links, ...(world.freeSites ?? []).map((f) => ({ a: f.id, b: f.link.siteId, distanceKm: f.link.distanceKm, kind: "trail" as const }))];
+  const liens: Array<Array<[number, number, number, number, number]>> = siteIds.map(() => []);
+  const tousLesLiens: Pick<WorldLink, "a" | "b" | "distanceKm" | "kind" | "effortKm">[] = [...liensPossibles(world), ...(world.freeSites ?? []).map((f) => ({ a: f.id, b: f.link.siteId, distanceKm: f.link.distanceKm, kind: "trail" as const }))];
   for (const link of tousLesLiens) {
     const a = indice.get(link.a);
     const b = indice.get(link.b);
     if (a === undefined || b === undefined || a === b) continue;
     const mer = link.kind === "sea" ? 1 : 0;
     const route = link.kind === "road" ? 1 : 0;
-    liens[a].push([b, link.distanceKm, mer, route]);
-    liens[b].push([a, link.distanceKm, mer, route]);
+    const effort = link.effortKm ?? link.distanceKm;
+    liens[a].push([b, link.distanceKm, mer, route, effort]);
+    liens[b].push([a, link.distanceKm, mer, route, effort]);
   }
   for (const list of liens) list.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
   const voisins = liens.map((l) => l.map((x) => x[0]));
   const voisinsKm = liens.map((l) => l.map((x) => x[1]));
   const voisinsMer = liens.map((l) => l.map((x) => x[2]));
+  const libres = routesLibres(world);
 
   const debutLiens = new Int32Array(n + 1);
   for (let i = 0; i < n; i++) debutLiens[i + 1] = debutLiens[i] + liens[i].length;
@@ -417,6 +426,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     peuple,
     graine: world.seed,
     ...(world.terreLibre ? { terreLibre: true as const } : {}),
+    ...(libres ? { routesLibres: true as const } : {}),
     ...(world.guilde ? { guilde: world.guilde } : {}),
     ...(world.grandDonjon && world.grandDonjon !== "aucun" ? { grandDonjon: world.grandDonjon } : {}),
     ...(world.politique ? { politique: world.politique } : {}),
@@ -448,6 +458,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     volcans,
     voisins,
     voisinsKm,
+    voisinsEffort: libres ? liens.map((l) => l.map((x) => x[4])) : voisinsKm,
     voisinsMer,
     liens: liensDeTerre,
     debutLiens,
@@ -467,6 +478,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     fertilite,
     acces,
     isolement,
+    effortDuBerceau: Float64Array.from(siteIds, (id) => byId.get(id)?.cradleEffortKm ?? 0),
     ressources,
     fragilite,
     repos,
@@ -479,7 +491,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
 
 /** V4-214 — chaque lien de terre une seule fois, et sa place dans les tableaux des deux bouts. */
 function indexerLesLiens(
-  liens: ReadonlyArray<ReadonlyArray<readonly [number, number, number, number]>>,
+  liens: ReadonlyArray<ReadonlyArray<readonly [number, number, number, number, number]>>,
   debut: Int32Array,
   horsCarte: Uint8Array,
 ): { liensDeTerre: MondeSim["liens"]; duDemi: Int32Array } {

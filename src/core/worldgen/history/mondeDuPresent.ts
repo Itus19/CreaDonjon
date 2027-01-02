@@ -6,6 +6,7 @@ import { richesseDeLaTaille } from "./sim/economie";
 import type { WorldSimState } from "./sim/etat";
 import type { SimEvent } from "./sim/journal";
 import type { Simulation } from "./sim/pas";
+import { liensTraces } from "./sim/routes";
 import { famillePremiere } from "./sim/religions";
 
 /**
@@ -17,6 +18,8 @@ import { famillePremiere } from "./sim/religions";
  * - Un État vivant qui tient au moins une ville est un État du monde, qu'il
  *   soit de la carte ou né en chemin ; les autres sont du passé.
  * - Un emplacement libre habité devient une ville, reliée par son sentier.
+ * - V5-18 : ses chemins sont ceux que l'histoire a tracés, à leur genre ; les
+ *   autres restent possibles.
  * - Une ville vide reste au monde, sans habitants ni maître : une ruine.
  *
  * La simulation est rendue avec le même partage (`passe`, maître de chaque
@@ -128,6 +131,7 @@ export function mondeDuPresent(carte: AbstractWorld, sim: Simulation): { world: 
     states,
     sites,
     links: [...carte.links, ...sentiers],
+    ...(monde.routesLibres ? liensTraces(carte, monde, state) : {}),
     ...(carte.travelLinks ? { travelLinks: [...carte.travelLinks, ...sentiers] } : {}),
     // Les guerres datées de la carte n'ont pas eu lieu.
     anchors: [],

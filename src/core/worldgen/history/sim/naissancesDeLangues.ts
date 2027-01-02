@@ -9,7 +9,7 @@ import type { WorldSimState } from "./etat";
 import type { Cause } from "./journal";
 import type { LanguesSim, Part } from "./langues";
 import type { MondeSim } from "./monde";
-import { EFFACE } from "./routes";
+import { EFFACE } from "./chemins";
 
 /**
  * V4-381 (`specs/societes.md` §1.10 bis) — naître et mourir. Deux portes pour
