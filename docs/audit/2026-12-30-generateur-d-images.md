@@ -259,7 +259,7 @@ Demandes de l'auteur : continuer à chercher pour ce qui manque ; savoir si un m
 
 - Il règle : la taille (un humain vient à côté du goliath), le gnome petit à grosse tête, l'orque femme reconnaissable, la drakéide femme, le halo en anneau de l'aasimar, les animaux intrus (0 sur 22), le fond uni.
 - Il ne règle pas : la peau grise par les mots, les défenses d'une orque, les yeux lumineux, la personne très couverte.
-- Il abîme : la couleur repère sort terne, donc la reteinte ne prend qu'à moitié ; il déshabille les femmes malgré la tenue écrite (2 sur 4) ; le rendu est plus lisse, moins « huile sombre ».
+- Il abîme : la couleur repère sort terne, donc la reteinte ne prend qu'à moitié ; il déshabille les femmes malgré la tenue écrite (les trois goliaths femmes) ; le rendu est plus lisse, moins « huile sombre ».
 - Il coûte : 14 secondes en pied au lieu de 9, et 9,5 à 12,6 Go de mémoire au lieu de 8,2, ce qui ne laisse presque rien sur 16 Go.
 
 Conclusion : pas de modèle qui gagne partout. SDXL Turbo reste le choix par défaut ; le modèle est un champ de la charte d'image, donc remplaçable sans toucher au code. Pour les défenses d'une orque, les yeux lumineux et la peau d'une personne couverte, il reste le complément entraîné par espèce (LoRA) : le moteur sait les charger, mais en entraîner un demande une machine à carte graphique et une vingtaine d'images de référence par trait. Non essayé.
