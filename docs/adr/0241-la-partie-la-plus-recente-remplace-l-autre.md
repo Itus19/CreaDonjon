@@ -1,7 +1,7 @@
 # 0241 — La partie la plus récente remplace l'autre, entre la table et la machine
 
 **Date :** 2027-01-02
-**Statut :** proposée (V5-5). Suit les ADR 0140, 0238 et 0240.
+**Statut :** acceptée (V5-5). Suit les ADR 0140, 0238 et 0240.
 
 ## Contexte
 
