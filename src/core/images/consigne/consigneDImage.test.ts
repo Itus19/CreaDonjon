@@ -111,6 +111,10 @@ describe("consigneDImage, une personne", () => {
     }
   });
 
+  it("ne couvre pas la tête d'une espèce à cornes", () => {
+    for (const metier of [...METIERS_PRECIS, ...Object.keys(TENUES_DES_VIES)]) expect(dire(personne({ espece: "tiefling", metier, age: humain(30) })), metier).not.toMatch(/\b(hat|cap|hood|headscarf)\b/);
+  });
+
   it("habille toujours une personne qui n'est pas adulte, quel que soit le réglage", () => {
     const DEVETU = /\b(bare|naked|nude|loincloth|linen wrap|shirtless|ragged|entire body|muscular|muscles|feminine|bikini|topless)\b/;
     const TENUE = TENUES_DES_VIES.enfant!.vetements;

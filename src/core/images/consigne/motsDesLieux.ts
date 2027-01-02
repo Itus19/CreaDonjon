@@ -23,7 +23,7 @@ export const MOTS_DES_LIEUX: Record<SorteDeLieu, { dehors: string; dedans: strin
   workshop: { dehors: "craft workshop with an open front", dedans: "craft workshop, workbench, hanging tools" },
   hermitage: { dehors: "lonely hermit hut", dedans: "bare hermit cell, straw bed, candle" },
   smoking_den: { dehors: "shabby house in a dark alley", dedans: "dim smoking den, low couches, haze of smoke" },
-  gambling_house: { dehors: "gaudy gambling house with lanterns", dedans: "gambling room, card tables, lanterns" },
+  gambling_house: { dehors: "gaudy gambling house with lanterns", dedans: "medieval gambling den, rough wooden tables, dice, candles" },
   brothel: { dehors: "townhouse with red lanterns", dedans: "parlor with red curtains, sofas, lanterns" },
   fighting_pit: { dehors: "sunken fighting pit ringed by wooden stands", dedans: "underground fighting pit, sand floor, benches" },
   embassy: { dehors: "stately mansion with banners", dedans: "grand reception hall, banners, polished floor" },

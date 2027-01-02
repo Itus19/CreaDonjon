@@ -208,12 +208,16 @@ const PAUVRES: readonly PalierDeVie[] = ["mendiant", "miserable", "pauvre"];
 /** Ce que le cadre d'un portrait coupe, et qui cède ailleurs si la place manque. */
 const DU_BAS = /, (?:[a-z]+ )?(?:trousers|sandals|boots)\b/g;
 
+/** Un couvre-chef cache les cornes, à quoi l'espèce se reconnaît. */
+const COUVRE_CHEF = /\b(?:hat|cap|hood|headscarf|helmet|headdress)\b/;
+
 /** La tenue : celle de son âge, puis de la coutume, puis de sa classe ou de son métier. */
 function habiller(f: FaitsDePersonne, charte: CharteDImage, enfant: boolean): TenueDImage {
   if (enfant) return TENUES_DES_VIES.enfant!;
   const tenue = tenueDe(f);
   const peu = charte.peuVetu && estAdulte(f.age) && f.corps !== null ? PEU_VETU[f.corps] : null;
-  return peu ? { nom: tenue.nom, vetements: peu, objet: tenue.objet } : tenue;
+  if (peu) return { nom: tenue.nom, vetements: peu, objet: tenue.objet };
+  return ficheDImage(f.espece).mots.some((m) => /\bhorns\b/.test(m)) ? { ...tenue, vetements: tenue.vetements.split(", ").filter((v) => !COUVRE_CHEF.test(v)).join(", ") } : tenue;
 }
 
 function consigneDUnePersonne(f: FaitsDePersonne, charte: CharteDImage): Pick<ConsigneDImage, "consigne" | "largeur" | "hauteur" | "reteinte"> {

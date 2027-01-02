@@ -92,7 +92,7 @@ export const PEAUX = {
   grey: { mot: "grey", repere: { couleur: "green", reteinte: { de: { min: 55, max: 170 }, vers: { teinte: null, saturation: 0.1 } } } },
   // Le vert vient tel quel à chaque essai : sa couleur repère est la sienne, il n'y a rien à reteinter.
   green: { mot: "green", franche: true },
-  red: { mot: "red", repere: { couleur: "blue", reteinte: { de: { min: 180, max: 260 }, vers: { teinte: 2, saturation: 1.25 } } } },
+  red: { mot: "red", repere: { couleur: "blue", reteinte: { de: { min: 180, max: 285 }, vers: { teinte: 2, saturation: 1.25 } } } },
   scaled: { mot: "scaled" },
 } as const satisfies Record<ValeurDe<"skin">, { mot: string; franche?: true; repere?: { couleur: CouleurRepere; reteinte: Reteinte } }>;
 
