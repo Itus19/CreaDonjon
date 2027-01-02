@@ -63,6 +63,8 @@ export const heuresPourApprendre = (cout: number): number => cout * HEURES_PAR_P
 /** Les points que l'étude a retirés à ce sort. */
 export const affinage = (cout: number, heures: number): 0 | 1 | 2 => (heures >= cout * HEURES_PAR_POINT.maitrisee ? 2 : heures >= cout * HEURES_PAR_POINT.affinee ? 1 : 0);
 
+export type SourceDePret = "foi" | "pacte";
+
 export interface PrixDUnSort {
   /** Son coût une fois affiné, celui qu'on compare au plafond ; un point au moins. */
   cout: number;
@@ -70,8 +72,8 @@ export interface PrixDUnSort {
   points: number;
   effort: Effort;
   skills: string[];
-  /** V5-34 : une prière ; elle se paie en Faveur, et ne se force pas. */
-  priere?: true;
+  /** V5-34, V5-35 : un sort prêté, par un dieu ou par une puissance ; il se paie en Faveur ou en crédit, et ne se force pas. */
+  pret?: SourceDePret;
 }
 
 export function prixDuSort(catalogue: CatalogueDeCompetences, l: Pick<LecteurDeCompetences, "propres">, sort: SortDuRuleset, heures: number, /** V5-36 : ce que le lieu et le rituel ajoutent au plafond. */ renfort = 0): PrixDUnSort {

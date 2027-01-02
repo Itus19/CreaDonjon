@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CLES_DE_POUVOIR, ETATS_MAGIQUES, VERBES } from "../../rules/pouvoirsMagiques";
 import { zEffect } from "../../rules/triggers";
+import { TEINTES } from "../../nature/teintes";
 import { DOMAINES } from "../../worldgen/doctrineFaits";
 import { SPELL_DAMAGE_TYPES } from "./spellBlocks";
 
@@ -44,6 +45,8 @@ export const zMagieDeCompetence = z.discriminatedUnion("kind", [
   }),
   /** V5-34 : les prières que prêtent les dieux, par domaine ; `common` : celles de toute foi qui prie un dieu. */
   z.object({ kind: z.literal("faith"), common: z.array(z.string().min(1).max(120)).max(60), domains: z.partialRecord(z.enum(DOMAINES), z.array(z.string().min(1).max(120)).max(60)) }),
+  /** V5-35 : les sorts que prête une puissance, selon ses natures ; `common` : ceux de tout pacte. */
+  z.object({ kind: z.literal("pact"), common: z.array(z.string().min(1).max(120)).max(60), natures: z.partialRecord(z.enum(TEINTES), z.array(z.string().min(1).max(120)).max(60)) }),
 ]);
 export type MagieDeCompetence = z.infer<typeof zMagieDeCompetence>;
 export type ElementMagique = Extract<MagieDeCompetence, { kind: "element" }>;

@@ -28,4 +28,11 @@ describe("V5-42 — les sorts payés en points, sur les boutons", () => {
     expect(avecLesPrieres(page, null)).toBe(page);
     expect(sortsAppris(avecLesPrieres(page, g)!.known)).toEqual(["flamme"]);
   });
+
+  it("les sorts que prête une puissance se paient en crédit, à côté des prières (V5-35)", () => {
+    const g = grimoireAuJeu({ reserve: null, grimoire: [], prieres: { faveur: 9, sorts: [sort("soin", 2)] }, prets: { credit: 1, sorts: [sort("feu", 2)] } });
+    expect(g.sorts.feu!.bloque).toBe("sans_credit");
+    expect(g.sorts.soin!.bloque).toBeUndefined();
+    expect(g.prieres).toEqual(["soin", "feu"]);
+  });
 });

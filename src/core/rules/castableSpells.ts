@@ -15,9 +15,9 @@ export function canCastSpell(
   return (known ?? []).some((k) => k.ref.kind === "rule" && k.ref.key === spellKey) || granted.some((g) => g.key === spellKey);
 }
 
-/** V5-34 : l'origine d'un sort qu'un dieu prête : il se lance, mais personne ne l'a appris. */
+/** V5-34, V5-35 : l'origine d'un sort que prête un dieu ou une puissance : il se lance, mais personne ne l'a appris. */
 export const ORIGINE_PRIERE = "prayer";
-/** Les sorts de règles que cette personne sait vraiment, prières exclues. */
+/** Les sorts de règles que cette personne sait vraiment, sorts prêtés exclus. */
 export const sortsAppris = (known: readonly { ref: BlockReference; origin?: string | undefined }[] | undefined): string[] =>
   [...new Set((known ?? []).flatMap((k) => (k.ref.kind === "rule" && k.origin !== ORIGINE_PRIERE ? [k.ref.key] : [])))];
 

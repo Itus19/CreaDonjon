@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GENRES_DE_PUISSANCE } from "@/src/core/worldgen/puissances";
 import { CLES_D_ACTES, type ActeDeFoi } from "@/src/core/rules/foi";
 import { zComposition } from "@/src/core/rules/composer";
 import { HEURES_DE_RITUEL_AU_PLUS } from "@/src/core/rules/lieuxDeMagie";
@@ -179,6 +180,19 @@ export const faithActionSchema = z.object({
   ]),
 });
 export type GesteDeFoiDemande = z.infer<typeof faithActionSchema>["geste"];
+
+/** V5-35 : un geste de pacte. Une puissance du monde se cite par sa source ; le MJ peut aussi en nommer une. */
+export const pactActionSchema = z.object({
+  campaignId: campaignIdField,
+  geste: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("seal"), power: z.union([z.object({ source: z.string().min(1).max(200) }).strict(), z.object({ name: z.string().trim().min(1).max(120), kind: z.enum(GENRES_DE_PUISSANCE) }).strict()]) }).strict(),
+    z.object({ kind: z.literal("more") }).strict(),
+    z.object({ kind: z.literal("served") }).strict(),
+    z.object({ kind: z.literal("gone") }).strict(),
+    z.object({ kind: z.literal("break") }).strict(),
+  ]),
+});
+export type GesteDePacteDemande = z.infer<typeof pactActionSchema>["geste"];
 
 export const breakConcentrationSchema = z.object({ campaignId: campaignIdField });
 

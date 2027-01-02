@@ -106,6 +106,7 @@ import { placeChain } from "@/src/server/services/sceneGeneration";
 import { readGameSeed, readTableSettings } from "@/src/server/services/tableSettings";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getCalendar } from "@/src/server/services/worlds";
+import { dettePourCetteSemaine, ecrireLaDette } from "@/src/server/services/detteDePacte";
 import { niveauxDes } from "@/src/server/services/niveauDePersonnage";
 
 export { weekOfDay };
@@ -401,6 +402,9 @@ export async function faireVivreLesIntrigues(
       ? await chapitreDu(supabase, { campaignId: params.campaignId, thread: redThread, playerEntityId: player, pool: vivier, intrigues: [...stored.map((s) => s.state), ...out.changed.map((c) => c.state)], week: toWeek, themesDurs: settings.recit.themes_durs })
       : null;
   if (chapitre) out.changed.push(chapitre);
+  // V5-35 : la puissance réclame son dû par quelqu'un d'ici ; si elle n'est plus, le pacte se ferme.
+  const dette = player && !caughtUp ? await dettePourCetteSemaine(supabase, { campaignId: params.campaignId, playerEntityId: player, pool: vivier, scene, semaine: toWeek, resume: rancunes.resume }) : null;
+  if (dette?.reclame) out.changed.push({ index: null, state: dette.reclame.state, events: dette.reclame.events });
 
   const pages = await donnerUnePageAuxNotables(supabase, {
     ...params,
@@ -430,6 +434,7 @@ export async function faireVivreLesIntrigues(
     torts: { week: toWeek, playerId: player, pages, ...(torts ? { bloc: out.wrongs } : {}) },
     menaces: { changees: out.menaces, lues: menacesLues },
   });
+  if (player && dette) params.faits?.push(...(await ecrireLaDette(supabase, { campaignId: params.campaignId, callerId: params.callerId, playerEntityId: player, sessionId: params.sessionId, dette })));
   // V4-236 : qui a fui un tort le porte sur sa fiche, réservé au MJ.
   for (const f of out.fuites) {
     const person = pages.get(f.personId) ?? f.personId;
