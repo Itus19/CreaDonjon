@@ -29,3 +29,5 @@ repli sans IA : la bibliothèque toute faite (V5-61)
 ## Ordre
 
 V5-54 (mesure sur la Surface), puis V5-55 (conception, après le choix de l'auteur), puis V5-56 et V5-57 ensemble, V5-58, et enfin l'écran choisi : V5-59 (A), V5-60 (B, avec la refonte graphique du backlog V6) ou V5-61 (C).
+
+L'air de famille (étude `docs/audit/2027-01-02-heredite-des-traits.md`) : V5-82 et V5-83 ne demandent aucun modèle et peuvent partir avant le reste ; V5-82 avant V5-56, qui en traduit les listes. V5-84 vient après V5-57.
