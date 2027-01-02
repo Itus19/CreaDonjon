@@ -56,4 +56,11 @@ describe("le banc de cohérence (V4-223)", () => {
     const budget = toutes.find((v) => v.cle === "temps_total");
     expect(budget && evaluer(budget, [passage]).valeur).toBeNull();
   });
+
+  it("V4-264 : juge un temps en étalons, pas en millisecondes", () => {
+    const budget = toutes.find((v) => v.cle === "temps_climat")!;
+    const sur = (etalon: number) => evaluer(budget, [{ ...passage, chrono: { climat: 200 }, etalon }]);
+    expect(sur(500)).toMatchObject({ valeur: 0.4, ecart: false });
+    expect(sur(100)).toMatchObject({ valeur: 2, ecart: true });
+  });
 });

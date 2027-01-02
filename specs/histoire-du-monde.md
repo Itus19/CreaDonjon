@@ -215,7 +215,7 @@ Le même pas annuel sert après le présent, mais sans convergence : le présent
 ## 9. Où il tourne, et combien il coûte
 
 - **Dans le navigateur, dans un Web Worker**, au moment de l'import d'une carte ou de la création d'une partie, avec une barre d'avancement ; puis une action serveur validée par Zod écrit le résultat en une fois (ADR 0109, G3). Jamais dans une route : une fonction gratuite est coupée trop tôt.
-- **Budget** : moins de 3 secondes pour 2 000 ans sur Anteau, sur un portable ordinaire. Mesure du pas annuel de V3.2-186 (fondations, règnes, guerres) : 18 ms pour 300 ans, 36 ms pour 2 000 ans (1 772 événements dans le journal, avant plafond). Le pas annuel en cours de partie (un an) doit tenir dans une route : quelques millisecondes.
+- **Budget** : il se compte en **étalons**, le temps d'un petit travail fixe (`sim/coherence/etalon.ts`), parce que la même histoire prend trois fois plus de temps sur un portable sur batterie que dans un conteneur. 2 000 ans sur Anteau : **45 étalons** au plus (§12.9). Mesuré sur la Surface de l'auteur, sur batterie (V4-264) : 16 s aux réglages simples, 45 s avec tous les réglages de l'histoire vivants, derrière une barre d'avancement. En cours de partie, une année passe en 0,3 s et une saison en 0,1 s : cela tient dans une route.
 - **Le langage reste TypeScript** : le moteur est pur, testé, partagé entre le navigateur, le serveur et les scripts. Si le budget n'est pas tenu, on passe l'état en tableaux typés (`Float64Array`) avant d'envisager autre chose ; Rust ou WebAssembly ajouteraient une chaîne d'outils pour un gain dont on n'a pas besoin (la couche 1 tourne en 12 ms).
 - **En base** : la frise (1 300 entrées au plus depuis la mesure de V3.2-193) et le résumé compact. Aucune table nouvelle n'est prévue : tout vit dans les blocs existants (`timeline`, `generated_world`). Si la mesure de V3.2-193 dit le contraire, une migration sera proposée, avec son SQL complet.
 - **Aperçu** : `npm run apercu:histoire` affiche, siècle par siècle, les populations, les États vivants, les guerres, les catastrophes et les migrations, pour régler les fréquences à l'œil.
@@ -318,9 +318,31 @@ La dernière ligne est le garde-fou de la §10 : un monde ancien n'est pas un ch
 
 ### 12.9 Le budget
 
-Sur Anteau, 2 000 ans, portable ordinaire : chaque couche de V3.2-187 à 190 sous **150 ms**, la politique (191) et la convergence (192) sous **400 ms** ensemble, le tout sous **1,5 s** (la limite de la §9 reste 3 s). L'aperçu affiche le temps par couche. Un an de jeu (V3.2-196) : moins de 5 ms.
+**Récrit par V4-264.** Les premières cibles (150 ms par couche, 1,5 s en tout) dataient de huit couches ; il y en a vingt-six. Celles-ci viennent d'une mesure sur la Surface de l'auteur, plus un quart, et se comptent en étalons (§9) : un écart dit alors que le code a changé, pas que la machine est lente. Les millisecondes écrites dans les sections suivantes sont des mesures d'époque ; seul ce tableau juge.
 
-Le budget se mesure sur le code compilé : `npm run apercu:budget -- anteau.json 1 2000 1` (sous `tsx`, le banc se ralentit lui-même de plus de moitié).
+| Couche (Anteau, 2 000 ans, réglages simples) | Mesuré sur la Surface | Étalons | Budget |
+|---|---|---|---|
+| Population | 3,7 s | 8 | 14 |
+| Politique, guerres et convergence | 2,5 s | 5,4 | 8 |
+| Récoltes | 1,2 s | 2,6 | 4 |
+| Réponses aux crises | 1,2 s | 2,7 | 3,5 |
+| Mœurs | 1,0 s | 2,2 | 3,5 |
+| Religions | 0,9 s | 1,9 | 3 |
+| Catastrophes | 0,8 s | 1,8 | 2,5 |
+| Économie | 0,8 s | 1,7 | 2,5 |
+| Courants | 0,6 s | 1,2 | 2 |
+| Puissances et magie | 0,6 s | 1,2 | 1,7 |
+| Société | 0,3 s | 0,7 | 2 |
+| Bandes | 0,4 s | 0,9 | 1,5 |
+| Nature | 0,3 s | 0,6 | 1 |
+| Climat, terres, routes, monnaie, édits, vice, violences, servitude (chacune) | 0,1 à 0,25 s | 0,2 à 0,55 | 0,8 |
+| **Toute l'histoire** | **15,8 s** | **34** | **45** |
+
+Le banc juge les mêmes budgets au réglage « les personnes décident » (20 % de plus), ce qui explique la marge de la société et de la population. Tous les réglages de l'histoire allumés ensemble, l'histoire prend 2,8 fois plus de temps : ce cas se lit, il ne se juge pas.
+
+**Le poids** de ce qu'on garde (ko, Anteau) : monde 714, résumé 463 (534 tout allumé), instantané compressé 282 (334).
+
+Deux commandes, sur le code compilé (sous `tsx`, le banc se ralentit lui-même de plus de moitié) : `npm run apercu:budget -- anteau.json 1 2000 1` juge les budgets ; `npm run mesure:histoire -- anteau.json` dit les temps de cette machine, une année, une saison et les tailles.
 
 V4-233 : une couche qui veut les guerres de l'année lit `guerresDUneAnnee` (`etat.ts`), jamais la table `busy` entière ; qui change une période en place appelle `oublierLesGuerresLues`.
 
@@ -525,7 +547,7 @@ Sur vingt graines du monde d'essai et sur Anteau, à l'aperçu et au banc de coh
 
 **Les liens par cran** ne se jugent que sur une carte de la densité d'Anteau. Sur les cartes générées, 15 % des liens sont peu fréquentés et 11 % sont de grands axes, parce qu'il y passe vraiment plus de monde. Les seuils restent fixes (§13.2) : les rapporter à la carte rendrait toute route ordinaire. V5-18, qui trace les routes d'après le commerce, reprendra cette cible.
 
-Les cibles du §12.8 tiennent toujours, couches nouvelles allumées. **Budget** sur Anteau, 2 000 ans : chaque couche nouvelle sous 40 ms (la servitude : 150 ms, §13.6), les autres ensemble sous 120 ms ; un an de jeu reste sous 5 ms, étape `faits` comprise ; `traficDuLien` au présent, moins d'une milliseconde par lien.
+Les cibles du §12.8 tiennent toujours, couches nouvelles allumées. **Budget** : celui du §12.9 ; `traficDuLien` au présent, moins d'une milliseconde par lien.
 
 ## 14. Les mœurs (V4-35, 27 décembre)
 
