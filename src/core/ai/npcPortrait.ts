@@ -42,6 +42,7 @@ const SYSTEM = [
   "Tu écris le portrait d'une personne dans un jeu de rôle médiéval-fantastique, en français.",
   "Écris UN paragraphe de 60 à 120 mots, au présent, à la troisième personne, comme dans un roman : ce qu'un regard attentif voit, du général au détail.",
   "Reprends tous les traits donnés, tels quels : ce sont des faits. N'en change aucun, et n'ajoute aucune autre couleur de cheveux ou d'yeux.",
+  "Si un genre est donné, accorde avec lui ; neutre : « iel », « une personne ». Sinon, une tournure qui vaut pour tout le monde.",
   "Si un air de famille est donné, dis-le en quelques mots, avec le nom donné.",
   "Montre les objets portés, et n'ajoute aucune arme, armure ni objet notable qui n'y figure pas.",
   "N'écris jamais son nom, ni son histoire, ni ses pensées, ni ce qu'elle cache.",
@@ -52,7 +53,8 @@ const SYSTEM = [
 export function buildNpcPortraitMessages(input: NpcPortraitInput, erreurs: readonly string[] = []): PortraitMessage[] {
   const parts = [
     fenceDataOnly("personne", input.label),
-    fenceDataOnly("traits", traitsEnMots(input.mots) ?? "Rien de particulier"),
+    fenceDataOnly("traits", traitsEnMots(input.mots, { toutLeVisage: true }) ?? "Rien de particulier"),
+    input.mots.gender ? fenceDataOnly("genre", input.mots.gender) : null,
     fenceDataOnly("porte", input.worn.length > 0 ? input.worn.join(", ") : "Rien de notable"),
     input.ressemblances?.length ? fenceDataOnly("air-de-famille", input.ressemblances.join(" ; ")) : null,
     input.description?.trim() ? fenceDataOnly("description", input.description.trim()) : null,

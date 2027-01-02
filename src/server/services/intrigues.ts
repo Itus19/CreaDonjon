@@ -10,9 +10,9 @@ import { avecLaFamille, avecLesMaisons, habitantsDesTorts, libelleDuProche, lien
 import { ANS_D_UN_OTAGE, etatDeLaVille, guerresDeLaVille, type EnfantPromis, type GuerreFinie } from "@/src/core/intrigues/querelles";
 import { computeSortKey } from "@/src/core/calendar/sortKey";
 import type { Lignee, MaisonVoisine } from "@/src/core/family/houses";
-import { gendersFromPronounSets } from "@/src/core/psyche/orientation";
-import { zPronouns } from "@/src/core/rules/pronouns";
-import type { Genre } from "@/src/core/family/family";
+import { genreDeLaPage } from "@/src/core/rules/genreDeLaPage";
+import { genreAEcrire, type Genre } from "@/src/core/family/family";
+import { TRAITS_LABEL, encadreDesTraits, genreDit } from "@/src/core/worldgen/traits";
 import { nommerLeProche } from "@/src/core/family/heritage";
 import type { CastPerson, CastPool } from "@/src/core/intrigues/casting";
 import { templateByKey } from "@/src/core/intrigues/gabaritsDeSuite";
@@ -257,8 +257,9 @@ export async function faireVivreLesIntrigues(
   const infoboxes = new Map<string, InfoboxEntry[]>();
   // V4-237 : les convictions, pour savoir qui pardonne un aveu.
   const convictions = new Map<string, Partial<Record<WorldviewPoleKey, number>>>();
-  // V4-329 : le genre que disent les pronoms, lu seulement là où la parenté vit (la maison y dépend de qui est femme ou homme).
+  // V4-329, V5-82 : le genre que disent les pronoms, sinon la page, lu seulement là où la parenté vit (la maison y dépend de qui est femme ou homme).
   const genres = new Map<string, Genre>();
+  const fichesLues = new Map<string, { block_type: string; data: unknown }>();
   const typesLus = ["personality", "infobox", "worldview", ...(settlement.history_present?.kinship ? ["character"] : [])];
   // V3.2-37 : la fiche et l'infobox en une lecture ; le métier donne l'archétype quand aucun n'est choisi à la main.
   for (const b of candidates.length > 0 ? await listBlocksByTypesForEntities(supabase, candidates, typesLus) : []) {
@@ -269,11 +270,18 @@ export async function faireVivreLesIntrigues(
       const parsed = zWorldviewBlockData.safeParse(b.data);
       if (parsed.success) convictions.set(b.entity_id, Object.fromEntries(parsed.data.poles.map((x) => [x.key, x.value])));
     } else if (b.block_type === "character") {
-      const dits = gendersFromPronounSets(zPronouns.safeParse((b.data as { pronouns?: unknown } | null)?.pronouns).data?.sets ?? []);
-      if (dits.length === 1 && dits[0] !== "n") genres.set(b.entity_id, dits[0]!);
+      fichesLues.set(b.entity_id, b);
     } else {
       const parsed = zInfoboxBlockData.safeParse(b.data);
       if (parsed.success) infoboxes.set(b.entity_id, [...(infoboxes.get(b.entity_id) ?? []), ...parsed.data.entries]);
+    }
+  }
+
+  if (settlement.history_present?.kinship) {
+    for (const id of new Set([...fichesLues.keys(), ...infoboxes.keys()])) {
+      const fiche = fichesLues.get(id);
+      const genre = genreDeLaPage([...(fiche ? [fiche] : []), { block_type: "infobox", data: { __v: 1, entries: infoboxes.get(id) ?? [] } }]);
+      if (genre) genres.set(id, genre);
     }
   }
 
@@ -1338,6 +1346,8 @@ export async function creerPageDeNotable(
   const label = notable.label.charAt(0).toUpperCase() + notable.label.slice(1);
   const parsed = zPersonalityBlockData.parse({ __v: 1, poles: [], motive: notable.motive, routine: notable.archetype ?? null });
   const personalityRest = { priority: parsed.priority, aspirations: parsed.aspirations, motive: parsed.motive, routine: parsed.routine, interests: parsed.interests, intimacy: parsed.intimacy, lines: parsed.lines, limits: parsed.limits, baseline: parsed.baseline, speech: parsed.speech };
+  const dit = genreDit(label, "");
+  const genre = dit !== null && dit !== "ambigu" ? dit : genreAEcrire(await readGameSeed(supabase, p.campaignId), notable.id, "genre" in notable ? (notable as PersonneCalculee).genre : undefined);
   const convictions = (Object.entries(notable.valeurs ?? {}) as [WorldviewPoleKey, number][]).map(([key, value]) => ({ key, value }));
   const created = await promoteToEntity(supabase, {
     worldId: p.worldId,
@@ -1356,6 +1366,9 @@ export async function creerPageDeNotable(
     return null;
   }
   const entityId = created.entity.id;
+  // V5-82 : son genre, gardé dès sa naissance, au MJ. Ses autres traits viendront à la première rencontre.
+  const traits = await createBlockWithData(supabase, { entityId, blockType: "infobox", label: TRAITS_LABEL, visibilityLevel: "gm", visibilityScopeId: null, createdBy: p.callerId, data: encadreDesTraits({ gender: genre }) });
+  if (!traits.ok) console.error("Genre du notable non écrit", notable.id);
   const lien = await insertRelation(supabase, {
     worldId: p.worldId,
     sourceEntityId: entityId,

@@ -10,12 +10,14 @@ const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 
 export function portraitDeSecours({ mots, worn, ressemblances = [] }: { mots: TraitsLus["mots"]; worn: readonly string[]; ressemblances?: readonly string[] }): string {
   const allure = [mots.stature, mots.build, mots.skin].filter((m): m is string => Boolean(m));
-  const cheveux = [mots.hair_color, mots.hair_style].filter(Boolean).join(", ");
+  const cheveux = [mots.hair_color, mots.hair_texture, mots.hair_style].filter(Boolean).join(", ");
   const visage = [...(cheveux ? [`cheveux ${cheveux}`] : []), ...(mots.eyes ? [`yeux ${mots.eyes}`] : [])];
+  const tete = [mots.face, mots.nose, mots.jaw, mots.brows, mots.mouth].filter((m): m is string => Boolean(m));
   const phrases = [
     ...(allure.length > 0 ? [majuscule(allure.join(", "))] : []),
     ...(visage.length > 0 ? [majuscule(visage.join(" ; "))] : []),
-    ...(mots.ancestry || mots.sign ? [`On remarque ${enListe([mots.ancestry, mots.sign].filter((m): m is string => Boolean(m)))}`] : []),
+    ...(tete.length > 0 ? [majuscule(enListe(tete))] : []),
+    ...(mots.ancestry || mots.family_mark || mots.sign ? [`On remarque ${enListe([mots.ancestry, mots.family_mark, mots.sign].filter((m): m is string => Boolean(m)))}`] : []),
     ...(mots.bearing ? [`Une personne qui ${mots.bearing}`] : []),
     ...(ressemblances.length > 0 ? [`On lui reconnaît ${enListe(ressemblances)}`] : []),
     ...(worn.length > 0 ? [`À la vue de tous : ${enListe(worn)}`] : []),

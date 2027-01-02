@@ -13,7 +13,7 @@ import { lireLesTraits } from "@/src/core/worldgen/traits";
 import { estLEncadre } from "@/src/server/services/traitsDeFamille";
 import { parlerConnu } from "@/src/core/rules/observations";
 import type { PresentQuiParle } from "@/src/core/rules/parolesDuTour";
-import { zPronouns } from "@/src/core/rules/pronouns";
+import { pronomsDeLaPage } from "@/src/core/rules/genreDeLaPage";
 import type { SceneState } from "@/src/core/rules/scene";
 import { amitieDansLaScene, archetypeCalcule, graineCalculee } from "@/src/core/rules/sceneLife";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
@@ -48,8 +48,8 @@ export function quiPeutParler(scene: SceneState, playerEntityId: string): string
 
 const lisible = (b: { visibility_level: string }) => b.visibility_level === "public" || b.visibility_level === "players";
 
-function ceQueSaPageMontre(fiche: unknown, encadres: readonly { data: unknown }[]): NonNullable<PresentQuiParle["su"]> {
-  const genres = gendersFromPronounSets(zPronouns.safeParse((fiche as { pronouns?: unknown } | null | undefined)?.pronouns).data?.sets ?? []);
+function ceQueSaPageMontre(fiches: readonly { block_type: string; data: unknown }[], encadres: readonly { block_type: string; data: unknown }[]): NonNullable<PresentQuiParle["su"]> {
+  const genres = gendersFromPronounSets(pronomsDeLaPage([...fiches, ...encadres])?.sets ?? []);
   return { genre: genres.length === 1 ? genres[0]! : "inconnu", metier: metierDesEntrees(encadres.flatMap((b) => zInfoboxBlockData.safeParse(b.data).data?.entries ?? [])) };
 }
 
@@ -131,7 +131,7 @@ export async function lireLaPiece(supabase: TypedClient, p: { campaignId: string
         metier: metierDesEntrees(infobox),
         langues: fiche?.languages ?? null,
         // Connu sous un surnom, il n'a pas encore livré qui il est : ni métier ni genre ne sortent de sa page (règle 5).
-        ...(surnoms.has(id) ? {} : { su: ceQueSaPageMontre(lire("character").filter(lisible)[0]?.data, lire("infobox").filter(lisible)) }),
+        ...(surnoms.has(id) ? {} : { su: ceQueSaPageMontre(lire("character").filter(lisible), lire("infobox").filter(lisible)) }),
       },
     ];
   });

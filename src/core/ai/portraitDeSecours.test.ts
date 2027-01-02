@@ -10,7 +10,7 @@ describe("portraitDeSecours", () => {
   it("reprend chaque trait et ce qui est porté", () => {
     const mots = motsDe("a");
     const texte = portraitDeSecours({ mots, worn: ["Tablier", "Trousseau de clefs", "Couteau"] });
-    for (const mot of Object.values(mots)) expect(texte.toLowerCase()).toContain(mot.toLowerCase());
+    for (const mot of Object.entries(mots).flatMap(([trait, m]) => (trait === "gender" ? [] : [m]))) expect(texte.toLowerCase()).toContain(mot.toLowerCase());
     expect(texte).toMatch(/À la vue de tous : Tablier, Trousseau de clefs et Couteau\.$/);
   });
 

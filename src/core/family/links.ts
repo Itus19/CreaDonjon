@@ -39,6 +39,8 @@ export interface PersonneCalculee extends CastPerson {
   lien?: KinLink;
   /** V4-329 — comment il ou elle porte le nom de son ancre. Absent : comme avant, le même nom. */
   nomDeMaison?: Exclude<NomDeMaison, "same">;
+  /** V5-82 — son genre, quand la famille le dit : il s'écrit sur sa page le jour où elle naît. */
+  genre?: Genre;
 }
 
 export interface AncreDuVivier {
@@ -235,7 +237,7 @@ export function liensDeFamille(e: EntreeDesLiens): LiensDeFamille {
       const mineur = p.age !== null && ageDuJour(p.id, p.age) < AGE_ADULTE;
       if (mineur) mineurs.add(p.id);
       if (!p.calcule || mineur || ancres.has(p.id) || e.dejaAuVivier.has(p.id) || people.has(p.id)) continue;
-      people.set(p.id, personne(e.graine, p.id, e.cityId, libelleDuProche(p.lien, labelOf.get(f.personneId), p), { ancreId: f.personneId, lien: p.lien, ...nomPorte(f.genre, p) }));
+      people.set(p.id, personne(e.graine, p.id, e.cityId, libelleDuProche(p.lien, labelOf.get(f.personneId), p), { ancreId: f.personneId, lien: p.lien, ...(p.genre ? { genre: p.genre } : {}), ...nomPorte(f.genre, p) }));
     }
   }
   // Les mariages d'alliance avec une maison voisine : le conjoint n'est pas de cette ville, le lien est écrit quand même.
@@ -249,7 +251,7 @@ export function liensDeFamille(e: EntreeDesLiens): LiensDeFamille {
     for (const p of proches) {
       if (!p.vivant || p.id === ego || ancres.has(p.id) || people.has(p.id) || reserve.has(p.id)) continue;
       const age = p.age === null ? undefined : ageDuJour(p.id, p.age);
-      reserve.set(p.id, personne(e.graine, p.id, siteId, libelleDuProche(p.lien, nom, p), { ancreId: ego, lien: p.lien, ...nomPorte(calc.familleDe(ego).genre, p), ...(age !== undefined ? { age } : {}), ...(maisonId ? { houseId: maisonId } : {}) }));
+      reserve.set(p.id, personne(e.graine, p.id, siteId, libelleDuProche(p.lien, nom, p), { ancreId: ego, lien: p.lien, ...(p.genre ? { genre: p.genre } : {}), ...nomPorte(calc.familleDe(ego).genre, p), ...(age !== undefined ? { age } : {}), ...(maisonId ? { houseId: maisonId } : {}) }));
       liensDeReserve.push(relationDuProche(ego, p.id, p.lien));
     }
   };

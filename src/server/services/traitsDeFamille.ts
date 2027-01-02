@@ -15,9 +15,11 @@ import { deriveSeed } from "@/src/core/worldgen/seed";
 import {
   TRAITS_LABEL,
   airDeFamille,
+  completerLEncadre,
   couleursDites,
   encadreDesTraits,
   lireLesTraits,
+  neDitQueLeGenre,
   repartitionsDeLaVille,
   tirerLesTraits,
   traitsATransmettre,
@@ -31,7 +33,7 @@ import { listFamilyRelationsForWorld, listPartOfRelationsForWorld, listRelations
 import { createBlockWithData, updateBlockContent } from "@/src/server/services/blocks";
 
 type TypedClient = SupabaseClient<Database>;
-type Heritage = Pick<PersonneATirer, "peuples" | "parents" | "especes">;
+type Heritage = Pick<PersonneATirer, "peuples" | "parents" | "aieux" | "especes">;
 
 /**
  * V4-33 — D'où une personne tient ses traits : les gens de sa ville (V4-32)
@@ -45,6 +47,23 @@ type Heritage = Pick<PersonneATirer, "peuples" | "parents" | "especes">;
 
 export const estLEncadre = (b: BlockRow) => b.block_type === "infobox" && blockLabel(b) === TRAITS_LABEL;
 
+const entreesDe = (b: BlockRow | undefined) => zInfoboxBlockData.safeParse(b?.data).data?.entries ?? [];
+
+/**
+ * V5-82 — Écrit des traits sur une page : un encadré neuf, ou ce qui manque à
+ * celui qu'elle a déjà, sans rien y changer d'autre (`completerLEncadre`). Né au
+ * MJ et jamais retouché, il se voit désormais ; sinon il garde sa visibilité.
+ */
+export async function ecrireLEncadre(supabase: TypedClient, p: { entityId: string; ancien: BlockRow | undefined; tires: TraitsPhysiques; callerId: string }): Promise<boolean> {
+  const { ancien } = p;
+  if (!ancien) return (await createBlockWithData(supabase, { entityId: p.entityId, blockType: "infobox", label: TRAITS_LABEL, visibilityLevel: "public", visibilityScopeId: null, createdBy: p.callerId, data: encadreDesTraits(p.tires) })).ok;
+  const aMontrer = ancien.visibility_level === "gm" && ancien.version === 1;
+  const complet = completerLEncadre(entreesDe(ancien), p.tires);
+  if (!complet && !aMontrer) return true;
+  const visibilite = aMontrer ? ({ visibilityLevel: "public", visibilityScopeId: null } as const) : { visibilityLevel: ancien.visibility_level, visibilityScopeId: ancien.visibility_scope_id };
+  return (await updateBlockContent(supabase, { id: ancien.id, expectedVersion: ancien.version, display: ancien.display, data: complet ?? ancien.data, ...visibilite, changedBy: p.callerId })).ok;
+}
+
 /** Tout ce que la page dit d'une personne, réservé au MJ compris : le tirage s'en sert pour TAIRE un trait déjà dit, jamais pour le recopier. Sans l'encadré des traits, qui se lit à part. */
 export function toutCeQuiEstEcrit(name: string, blocks: readonly BlockRow[]): string {
   const textes = blocks.flatMap((b) => {
@@ -55,7 +74,7 @@ export function toutCeQuiEstEcrit(name: string, blocks: readonly BlockRow[]): st
   return [name, ...textes].join("\n");
 }
 
-const lirePage = (blocks: readonly BlockRow[]): TraitsPhysiques => lireLesTraits(zInfoboxBlockData.safeParse(blocks.find(estLEncadre)?.data).data?.entries ?? []).traits;
+const lirePage = (blocks: readonly BlockRow[]): TraitsPhysiques => lireLesTraits(entreesDe(blocks.find(estLEncadre))).traits;
 const sansLIa = (blocks: readonly BlockRow[]) => blocks.filter((b) => !(b.block_type === "text" && blockLabel(b) === APPEARANCE_LABEL));
 
 /** Les espèces qu'une page dit : celles de sa fiche, par leur clé de règles ; à défaut celle que son nom ou ses textes nomment. */
@@ -109,7 +128,7 @@ export async function heritagesDesGens(supabase: TypedClient, params: { worldId:
       ...(especes.species ? { especes } : {}),
       peuples: chezEux.get(id) ?? parents.map((p) => chezEux.get(p)).find((p) => p !== undefined) ?? ici,
       ...(leurs.length > 0
-        ? { parents: leurs.map((p) => traitsATransmettre({ id: p.id, texte: toutCeQuiEstEcrit(noms.get(p.id) ?? "", p.blocks), ...p.heritage }, lirePage(p.blocks))) }
+        ? { parents: leurs.map((p) => traitsATransmettre({ id: p.id, texte: toutCeQuiEstEcrit(noms.get(p.id) ?? "", p.blocks), ...p.heritage }, lirePage(p.blocks))), aieux: leurs.map((p) => p.heritage.parents ?? []) }
         : {}),
     };
     connus.set(id, heritage);
@@ -200,12 +219,13 @@ export async function poserLesTraitsDeFamille(
     const heritage = heritages.get(id);
     if (!heritage?.parents) continue;
     if (heritage.especes) await ecrireLesEspeces(supabase, { fiche: siens.find((b) => b.block_type === "character"), especes: heritage.especes, callerId: params.callerId });
-    if ( siens.some(estLEncadre) || sansLIa(siens).length < siens.length) continue;
+    // Un encadré qui ne dit encore que le genre attend ses traits.
+    if (siens.some((b) => estLEncadre(b) && !neDitQueLeGenre(entreesDe(b))) || sansLIa(siens).length < siens.length) continue;
     const tires = tirerLesTraits({ id, texte: toutCeQuiEstEcrit(name, siens), ...heritage });
-    const encadre = encadreDesTraits(Object.fromEntries([...params.traits, "ancestry" as const].filter((t) => tires[t]).map((t) => [t, tires[t]])) as TraitsPhysiques);
-    if (encadre.entries.length === 0) continue;
-    const pose = await createBlockWithData(supabase, { entityId: id, blockType: "infobox", label: TRAITS_LABEL, visibilityLevel: "public", visibilityScopeId: null, createdBy: params.callerId, data: encadre });
-    if (!pose.ok) console.error("Traits de famille non écrits", id);
+    const voulus = Object.fromEntries([...params.traits, "ancestry" as const].filter((t) => tires[t]).map((t) => [t, tires[t]])) as TraitsPhysiques;
+    if (Object.keys(voulus).length === 0) continue;
+    const pose = await ecrireLEncadre(supabase, { entityId: id, ancien: siens.find(estLEncadre), tires: voulus, callerId: params.callerId });
+    if (!pose) console.error("Traits de famille non écrits", id);
   }
 }
 

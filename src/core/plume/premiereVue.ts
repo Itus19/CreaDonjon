@@ -86,8 +86,9 @@ export function traitsMarquants({ traits, mots }: TraitsLus, rng: Rng, gris = fa
 
   if (mots.ancestry) noter("ancestry", mots.ancestry, de("ancestry"));
   if (mots.sign) noter("sign", mots.sign, de("sign"));
+  if (mots.family_mark) noter("family_mark", mots.family_mark, de("family_mark"));
   // Réécrits à la main, la stature, la carrure et le teint n'ont pas d'article sûr : le portrait de la page les dit.
-  for (const trait of ["stature", "build", "skin"] as const) {
+  for (const trait of ["stature", "build", "skin", "face", "nose", "jaw", "brows", "mouth"] as const) {
     const cle = traits[trait];
     // Un teint est une couleur ; des écailles se voient aussi en gris.
     if (gris && trait === "skin" && cle !== "scaled") continue;

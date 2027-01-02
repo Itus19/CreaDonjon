@@ -110,7 +110,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-59](backlog-v5/05-les-images-du-monde/59-illustrer-une-page-a-la-demande.md) | ☐ | Sonnet | **avec** | « Illustrer » une page : quatre essais, on en garde un (proposition A) | V4-371 |
 | [V5-60](backlog-v5/05-les-images-du-monde/60-les-images-viennent-seules-en-solo.md) | ☐ | Opus | **avec** | En solo, les lieux et les gens découverts s'illustrent seuls (proposition B) | V4-372 |
 | [V5-61](backlog-v5/05-les-images-du-monde/61-une-bibliotheque-d-images-toute-faite.md) | ☐ | Sonnet | sans | Une bibliothèque d'images toute faite, pour jouer illustré sans IA (proposition C) | V4-373 |
-| [V5-82](backlog-v5/05-les-images-du-monde/82-des-visages-qui-se-transmettent.md) | ☐ | Opus | sans | Des visages qui se transmettent : nez, mâchoire, bouche, marque de famille | — |
+| [V5-82](backlog-v5/05-les-images-du-monde/82-des-visages-qui-se-transmettent.md) | ☑ | Opus | sans | Des visages qui se transmettent : nez, mâchoire, bouche, marque de famille | — |
 | [V5-83](backlog-v5/05-les-images-du-monde/83-la-ressemblance-dans-tous-les-sens.md) | ☐ | Opus | sans | La ressemblance vaut dans tous les sens : fratrie, parent rencontré après son enfant | — |
 | [V5-84](backlog-v5/05-les-images-du-monde/84-le-portrait-part-de-celui-de-la-famille.md) | ☐ | Opus | **avec** | Le portrait d'un proche part de celui de sa famille | — |
 | [V5-62](backlog-v5/06-la-table-et-le-wiki/62-cacher-les-monstres-et-les-devoiler-par-partie.md) | ☑ | Sonnet | sans | Les monstres sont cachés à la table et se dévoilent par partie | — |

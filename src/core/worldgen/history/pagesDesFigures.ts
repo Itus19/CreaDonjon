@@ -43,6 +43,7 @@ const ROLE: Readonly<Record<FigureDuResume["role"], string>> = {
 };
 
 const GENRE: Readonly<Record<FigureDuResume["genre"], string>> = { f: "Féminin", m: "Masculin", n: "Neutre" };
+const CLE_DU_GENRE = { f: "feminine", m: "masculine", n: "neutral" } as const;
 
 /** Les figures dont la page naît avec ces villes (ou ces ruines), sans celles qui ont déjà la leur : les plus marquantes d'abord. */
 export function figuresANaitre(resume: HistorySummary, siteIds: readonly string[], dejaNees: ReadonlySet<string>, max = FIGURES_MAX): FigureDuResume[] {
@@ -88,7 +89,7 @@ export function traitsDeFigure(f: FigureDuResume, resume: HistorySummary, gens: 
   const texte = age >= AGE_DES_CHEVEUX_BLANCS * facteurDeVie(espece) ? "âgé" : "";
   const ainee = f.houseId === null ? f.birthYear : Math.min(...(resume.figures ?? []).map(figureDuResume).filter((g) => g.houseId === f.houseId).map((g) => g.birthYear), f.birthYear);
   const lignee = f.houseId === null ? null : traitsDeLaMaison(gens.graine, f.houseId, generationsEntre(ainee, f.birthYear), gens.peuples, especes);
-  return encadreDesTraits(tirerLesTraits({ id: f.id, texte, peuples: gens.peuples, ...(especes ? { especes } : {}), ...(lignee ? { parents: [lignee, lignee] } : {}) }));
+  return encadreDesTraits(tirerLesTraits({ id: f.id, texte, genre: CLE_DU_GENRE[f.genre], peuples: gens.peuples, ...(especes ? { especes } : {}), ...(lignee ? { parents: [lignee, lignee] } : {}) }));
 }
 
 /** Ce que l'identifiant d'un événement dit quand la frise ne l'a pas gardé. */

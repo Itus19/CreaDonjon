@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { airDeFamille, ecartDesRepartitions, generationsEntre, repartitionMelee, repartitionsDeLaVille, TRAITS, TRAITS_TRANSMIS, encadreDesTraits, lireLesTraits, repartitionDuPeuple, signeCache, tirerLesTraits, traitsATransmettre, traitsDeLaMaison, traitsEnMots, type PersonneATirer, type Repartition, type TraitsPhysiques } from "./traits";
+import { airDeFamille, ecartDesRepartitions, generationsEntre, genreDit, visageMarquant, repartitionMelee, repartitionsDeLaVille, TRAITS, TRAITS_TRANSMIS, encadreDesTraits, lireLesTraits, repartitionDuPeuple, signeCache, tirerLesTraits, traitsATransmettre, traitsDeLaMaison, traitsEnMots, type PersonneATirer, type Repartition, type TraitsPhysiques } from "./traits";
 import { zInfoboxBlockData } from "../schemas/blocks/infobox";
 
 const tirer = (id: string, texte = "", peuples: { repartition: Repartition; part: number }[] = []) => tirerLesTraits({ id, texte, peuples });
@@ -9,13 +9,13 @@ const part = <T>(liste: readonly T[], garde: (t: T) => boolean) => liste.filter(
 describe("tirerLesTraits — V4-31", () => {
   it("la même personne a toujours les mêmes traits, tous présents ; deux personnes rarement", () => {
     expect(tirer("a")).toEqual(tirer("a"));
-    expect(Object.keys(tirer("a")).sort()).toEqual(TRAITS.filter((t) => t !== "ancestry").sort());
+    expect(Object.keys(tirer("a")).sort()).toEqual(TRAITS.filter((t) => t !== "ancestry" && t !== "family_mark").sort());
     expect(new Set(foule(50).map((t) => JSON.stringify(t))).size).toBe(50);
   });
 
   it("tait un trait que la page dit déjà, sans changer les autres", () => {
-    const { hair_color, hair_style, eyes, ...reste } = tirer("a");
-    expect([hair_color, hair_style, eyes]).not.toContain(undefined);
+    const { hair_color, hair_style, hair_texture, eyes, ...reste } = tirer("a");
+    expect([hair_color, hair_style, hair_texture, eyes]).not.toContain(undefined);
     expect(tirer("a", "Une femme chauve aux yeux verts.")).toEqual(reste);
   });
 
@@ -37,7 +37,7 @@ describe("tirerLesTraits — V4-31", () => {
   });
 
   it("le métier marque le corps sans l'imposer", () => {
-    const calleuses = (texte: string) => part(foule(300, texte), (t) => t.sign === "calloused_hands");
+    const calleuses = (texte: string) => part(foule(2_000, texte), (t) => t.sign === "calloused_hands");
     expect(calleuses("Forgeron")).toBeGreaterThan(3 * calleuses(""));
     expect(calleuses("Forgeron")).toBeLessThan(0.7);
   });
@@ -230,5 +230,107 @@ describe("l'hérédité — V4-33", () => {
   it("dit l'air de famille sans nommer un trait ordinaire", () => {
     expect(airDeFamille({ eyes: "green", hair_color: "red", stature: "tall" }, { eyes: "green", hair_color: "red", stature: "tall" }, "Mabelle")).toBe("les yeux et les cheveux de Mabelle");
     expect(airDeFamille({ eyes: "green", stature: "average" }, { eyes: "blue", stature: "average" }, "Mabelle")).toBeNull();
+  });
+});
+
+describe("le visage se transmet — V5-82", () => {
+  const VILLE: PersonneATirer["peuples"] = [
+    { repartition: repartitionDuPeuple(3, "nord", { climat: 5 }), part: 70 },
+    { repartition: repartitionDuPeuple(3, "sud"), part: 30 },
+  ];
+  const ANCIENS = ["stature", "build", "skin", "hair_color", "eyes"] as const;
+  const des = (t: TraitsPhysiques) => ANCIENS.map((a) => t[a]);
+
+  it("une personne déjà tirée garde stature, carrure, teint, cheveux et yeux", () => {
+    const de = (id: string, texte: string, parents?: TraitsPhysiques[]) => des(tirerLesTraits({ id, texte, peuples: VILLE, ...(parents ? { parents } : {}) }));
+    // Relevé sur le code d'avant V5-82.
+    expect(de("p1", "")).toEqual(["very_tall", "broad", "brown", "brown", "blue"]);
+    expect(de("p2", "Forgeron")).toEqual(["average", "sturdy", "fair", "chestnut", "grey"]);
+    expect(de("p3", "Un elfe")).toEqual(["average", "lean", "fair", "chestnut", "blue"]);
+    expect(de("p4", "Un nain, âgé")).toEqual(["short", "round", "fair", "white", "grey"]);
+    expect(de("e1", "", [{ eyes: "amber", skin: "dark", stature: "tall", hair_color: "red", build: "broad" }])).toEqual(["average", "broad", "fair", "red", "hazel"]);
+  });
+
+  /** Une famille de trois générations, et neuf personnes de la même ville. */
+  const familles = (n: number) =>
+    Array.from({ length: n }, (_, f) => {
+      const nee = (nom: string, parents?: TraitsPhysiques[], aieux?: TraitsPhysiques[][]) => tirerLesTraits({ id: `f${f}-${nom}`, texte: "", peuples: VILLE, ...(parents ? { parents } : {}), ...(aieux ? { aieux } : {}) });
+      const [pp, pm, mp, mm] = ["pp", "pm", "mp", "mm"].map((x) => nee(x)) as [TraitsPhysiques, TraitsPhysiques, TraitsPhysiques, TraitsPhysiques];
+      const [pere, mere] = [nee("pere", [pp, pm]), nee("mere", [mp, mm])];
+      const enfant = (x: string) => nee(x, [pere, mere], [[pp, pm], [mp, mm]]);
+      return { parent: pere, enfant: enfant("a"), soeur: enfant("b"), autres: Array.from({ length: 9 }, (_, i) => nee(`x${i}`)) };
+    });
+  const communs = (a: TraitsPhysiques, b: TraitsPhysiques) => TRAITS_TRANSMIS.filter((t) => a[t] !== undefined && a[t] === b[t]).length;
+  /** La part du temps où l'on désigne la bonne personne parmi dix, au nombre de traits communs ; les ex æquo se partagent. */
+  const reconnaitre = (liste: { qui: TraitsPhysiques; proche: TraitsPhysiques; autres: TraitsPhysiques[] }[]) =>
+    liste.reduce((s, { qui, proche, autres }) => {
+      const n = communs(qui, proche);
+      const scores = autres.map((a) => communs(qui, a));
+      return s + (scores.some((x) => x > n) ? 0 : 1 / (1 + scores.filter((x) => x === n).length));
+    }, 0) / liste.length;
+
+  it("sur 1 500 familles, on reconnaît l'enfant parmi dix sept fois sur dix, la fratrie plus d'une fois sur deux, et les inconnus pas plus qu'avant", () => {
+    const f = familles(1_500);
+    const enfants = reconnaitre(f.map((x) => ({ qui: x.parent, proche: x.enfant, autres: x.autres })));
+    const fratrie = reconnaitre(f.map((x) => ({ qui: x.enfant, proche: x.soeur, autres: x.autres })));
+    expect(enfants).toBeGreaterThan(0.7);
+    expect(fratrie).toBeGreaterThan(0.55);
+    // En part des traits : deux inconnus d'une même ville ne se ressemblent pas plus qu'avec les cinq traits d'avant.
+    const partDe = (traits: readonly (keyof TraitsPhysiques)[]) => f.reduce((s, x) => s + traits.filter((t) => x.parent[t] !== undefined && x.parent[t] === x.autres[0]![t]).length / traits.length, 0) / f.length;
+    expect(partDe(TRAITS_TRANSMIS)).toBeLessThanOrEqual(partDe(ANCIENS) + 0.02);
+  });
+
+  it("un trait absent des deux parents revient d'un aïeul connu, et d'un aïeul seulement", () => {
+    const nez = (aieux?: TraitsPhysiques[][]) => part(Array.from({ length: 1_000 }, (_, i) => tirerLesTraits({ id: `n${i}`, texte: "", peuples: VILLE, parents: [{ nose: "small" }, { nose: "small" }], ...(aieux ? { aieux } : {}) })), (t) => t.nose === "hooked");
+    const aquilin: TraitsPhysiques[] = [{ nose: "hooked" }, { nose: "hooked" }];
+    expect(nez([aquilin, aquilin])).toBeGreaterThan(nez() + 0.08);
+  });
+
+  it("une marque de famille passe à l'enfant ; une famille sans marque n'en invente presque pas", () => {
+    const marques = (parent: TraitsPhysiques) => part(Array.from({ length: 1_000 }, (_, i) => tirerLesTraits({ id: `m${i}`, texte: "", peuples: VILLE, parents: [parent, parent] })), (t) => t.family_mark !== undefined);
+    expect(marques({ nose: "small", family_mark: "white_streak" })).toBeGreaterThan(0.85);
+    expect(marques({ nose: "small" })).toBeLessThan(0.08);
+  });
+
+  it("les taches de rousseur, la fossette et les sourcils épais ne sont plus des signes, mais une page qui les porte les garde et les transmet", () => {
+    expect(part(foule(600), (t) => t.sign === "freckles" || t.sign === "dimple" || t.sign === "thick_eyebrows")).toBe(0);
+    const { traits } = lireLesTraits([{ label: "Signe particulier", value: "des taches de rousseur" }]);
+    expect(traits.sign).toBe("freckles");
+    expect(traitsATransmettre({ id: "x", texte: "", peuples: VILLE }, traits).family_mark).toBe("freckles");
+  });
+
+  it("un drakéide a un museau : ni nez, ni sourcils, ni lèvres", () => {
+    for (const t of foule(20, "Un drakéide")) expect([t.nose, t.brows, t.mouth, t.hair_texture, t.family_mark]).toEqual([undefined, undefined, undefined, undefined, undefined]);
+  });
+
+  it("le récit ne reçoit que trois traits du visage, les plus rares ; le portrait les reçoit tous", () => {
+    const { mots, traits } = lireLesTraits(encadreDesTraits({ face: "oval", nose: "hooked", jaw: "cleft", brows: "joined", mouth: "average", hair_texture: "coily", hair_color: "black", family_mark: "white_streak" }).entries);
+    expect(visageMarquant({ mots, traits })).toEqual(["family_mark", "jaw", "brows", "nose", "hair_texture"]);
+    expect(traitsEnMots(mots)).toBe("cheveux noirs, menton fendu, sourcils qui se rejoignent, une mèche blanche au front");
+    expect(traitsEnMots(mots, { toutLeVisage: true })).toContain("visage ovale, nez busqué");
+  });
+
+  it("l'air de famille dit la marque et le nez, pas ce que tout le monde a", () => {
+    expect(airDeFamille({ family_mark: "freckles", nose: "hooked", mouth: "thin" }, { family_mark: "freckles", nose: "hooked", mouth: "thin" }, "Mabelle")).toBe("les taches de rousseur et le nez de Mabelle");
+    expect(airDeFamille({ nose: "straight", brows: "average" }, { nose: "straight", brows: "average" }, "Mabelle")).toBeNull();
+  });
+});
+
+describe("le genre, un fait de la page — V5-82", () => {
+  it("se tire, neutre compris, et cède à ce que la famille ou la fiche en dit", () => {
+    const gens = foule(600);
+    for (const g of ["feminine", "masculine"] as const) expect(part(gens, (t) => t.gender === g)).toBeCloseTo(0.45, 1);
+    expect(part(gens, (t) => t.gender === "neutral")).toBeGreaterThan(0.05);
+    expect(tirerLesTraits({ id: "a", texte: "", peuples: [], genre: "neutral" }).gender).toBe("neutral");
+    expect(tirerLesTraits({ id: "a", texte: "", peuples: [], genre: null }).gender).toBeUndefined();
+  });
+
+  it("se lit dans le nom, puis dans les pronoms ; deux à la fois, on se tait", () => {
+    expect(genreDit("La veuve de Bran", "")).toBe("feminine");
+    expect(genreDit("Fils d'Ottilie", "Elle l'a élevé seule.")).toBe("masculine");
+    expect(genreDit("Aubergiste, d'âge mûr", "Il y a du monde. Elle sert à boire.")).toBe("feminine");
+    expect(genreDit("Bran", "Iel répare des filets.")).toBe("neutral");
+    expect(genreDit("Bran", "Il la craint. Elle le sait.")).toBe("ambigu");
+    expect(genreDit("Aubergiste, d'âge mûr", "La maison de sa mère.")).toBeNull();
   });
 });

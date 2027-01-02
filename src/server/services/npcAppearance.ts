@@ -1,15 +1,16 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
-import { TRAITS_LABEL, encadreDesTraits, lireLesTraits, signeCache, tirerLesTraits, type PersonneATirer } from "@/src/core/worldgen/traits";
+import { infoboxValueText, zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
+import { completerLEncadre, genreDit, lireLesTraits, neDitQueLeGenre, signeCache, tirerLesTraits, type PersonneATirer, type TraitsPhysiques } from "@/src/core/worldgen/traits";
 import { ModeleOccupeError } from "@/src/server/ai/fileLocale";
 import { APPEARANCE_LABEL, HIDDEN_LABEL, blockLabel, type NpcPortraitInput } from "@/src/core/ai/npcPortrait";
 import { portraitDeSecours } from "@/src/core/ai/portraitDeSecours";
-import { segmentPlainText } from "@/src/core/rules/concealedMarks";
 import { excerptFromSegments } from "@/src/core/richtext/excerpt";
 import { zTextBlockData, type TextBlockData } from "@/src/core/schemas/blocks/text";
 import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
+import { genreAEcrire } from "@/src/core/family/family";
+import { pronomsDeLaPage } from "@/src/core/rules/genreDeLaPage";
 import { presentsIci } from "@/src/core/rules/scenePresence";
 import type { AiProvider } from "@/src/server/ai/provider";
 import { draftNpcPortrait } from "@/src/server/ai/npcPortrait";
@@ -17,10 +18,11 @@ import { listBlocksByTypesForEntities, listBlocksForEntity, type BlockRow } from
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { getEntityById } from "@/src/server/repos/entities";
 import { listDiscoveriesForUser } from "@/src/server/repos/entityDiscoveries";
-import { airsDeFamille, estLEncadre, heritagesDesGens, toutCeQuiEstEcrit } from "@/src/server/services/traitsDeFamille";
+import { airsDeFamille, ecrireLEncadre, estLEncadre, heritagesDesGens, toutCeQuiEstEcrit } from "@/src/server/services/traitsDeFamille";
 import { insertAiProposal } from "@/src/server/repos/aiProposals";
 import { createBlockWithData, reorderBlock, updateBlockContent } from "@/src/server/services/blocks";
 import { nameInventoryItems } from "@/src/server/services/facetDiscoveries";
+import { readGameSeed } from "@/src/server/services/tableSettings";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import type { Locale } from "@/src/i18n/request";
 
@@ -53,25 +55,48 @@ async function portesEnVue(supabase: TypedClient, params: { world: { id: string;
 }
 
 /**
+ * V5-82 — Le genre à écrire sur une page : ce que son nom et ses textes en
+ * disent, sinon celui que la famille calculée lui donne, ou un tirage, neutre
+ * compris. `null` : la page en dit deux, un autre encadré le dit déjà, ou le
+ * portrait (jamais relu comme une donnée) dirait le contraire.
+ */
+function genreDeCettePage(p: { id: string; nom: string; blocks: readonly BlockRow[]; graine: number }): TraitsPhysiques["gender"] | null {
+  if (pronomsDeLaPage(p.blocks)) return null;
+  const textes = (blocs: readonly BlockRow[]) => toutCeQuiEstEcrit("", blocs);
+  const dit = genreDit(p.nom, textes(p.blocks.filter((b) => !estDuTexte(APPEARANCE_LABEL)(b))));
+  if (dit === "ambigu") return null;
+  const genre = dit ?? genreAEcrire(p.graine, p.id);
+  const duPortrait = genreDit("", textes(p.blocks.filter(estDuTexte(APPEARANCE_LABEL))));
+  return duPortrait === null || duPortrait === genre ? genre : null;
+}
+
+/**
  * V4-31 (ADR 0148) — Tire les traits physiques d'un PNJ et les range sur sa
  * page : un encadré « Traits physiques », lisible de qui voit la fiche, que
  * chacun peut corriger ; et pour une personne sur quatre un signe que ses
  * vêtements cachent, réservé au MJ, avec sa difficulté (ADR 0122).
  *
  * Des faits du moteur : rien ne passe par l'IA, donc rien dans `ai_proposals`.
- * Coût : une lecture de la fiche ; une création de bloc, deux avec un signe caché.
+ * V5-82 : un encadré qui existe déjà reçoit seulement ce qui lui manque.
+ *
+ * Coût : une lecture de la fiche ; une écriture de bloc, deux avec un signe caché.
  */
 export async function poserLesTraits(
   supabase: TypedClient,
-  params: { entityId: string; blocks: readonly BlockRow[]; heritage: Pick<PersonneATirer, "peuples" | "parents" | "especes">; callerId: string }
+  params: { entityId: string; blocks: readonly BlockRow[]; heritage: Pick<PersonneATirer, "peuples" | "parents" | "aieux" | "especes">; graine: number; callerId: string }
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
   const entity = await getEntityById(supabase, params.entityId);
   if (!entity) return { ok: false, reason: "not_found" };
   const texte = toutCeQuiEstEcrit(entity.name, params.blocks);
   const commun = { entityId: params.entityId, visibilityScopeId: null, createdBy: params.callerId };
-  const encadre = encadreDesTraits(tirerLesTraits({ id: params.entityId, texte, ...params.heritage }));
-  const pose = await createBlockWithData(supabase, { ...commun, blockType: "infobox", label: TRAITS_LABEL, visibilityLevel: "public", data: encadre });
-  if (!pose.ok) return { ok: false, reason: "forbidden" };
+  const ancien = params.blocks.find(estLEncadre);
+  const entrees = zInfoboxBlockData.safeParse(ancien?.data).data?.entries ?? [];
+  const genre = genreDeCettePage({ id: params.entityId, nom: entity.name, blocks: params.blocks, graine: params.graine });
+  // Ce que l'ancien encadré dit déjà d'un visage (des taches de rousseur, des sourcils épais) ne se redit ni ne se contredit.
+  const tires = tirerLesTraits({ id: params.entityId, texte: [texte, ...entrees.map((e) => infoboxValueText(e.value))].join("\n"), genre, ...params.heritage });
+  if (!(await ecrireLEncadre(supabase, { entityId: params.entityId, ancien, tires, callerId: params.callerId }))) return { ok: false, reason: "forbidden" };
+  // Un encadré d'avant les traits du visage a déjà eu, ou pas, son signe caché.
+  if (ancien && !neDitQueLeGenre(entrees)) return { ok: true };
 
   const cache = params.blocks.some(estDuTexte(HIDDEN_LABEL)) ? null : signeCache(params.entityId, texte);
   if (cache) {
@@ -209,17 +234,21 @@ export async function preparerLesPresents(
   const blocks = await listBlocksByTypesForEntities(supabase, ids, ["text", "infobox", "character"]);
   const deLui = (id: string) => blocks.filter((b) => b.entity_id === id);
   const sansPortrait = ids.filter((id) => !deLui(id).some((b) => b.block_type === "character" || estDuTexte(APPEARANCE_LABEL)(b)));
-  const sansTraits = sansPortrait.filter((id) => !deLui(id).some(estLEncadre)).slice(0, TRAITS_PAR_TOUR);
+  const encadreDe = (id: string) => zInfoboxBlockData.safeParse(deLui(id).find(estLEncadre)?.data).data?.entries ?? [];
+  const sansVisage = (id: string) => completerLEncadre(encadreDe(id), { face: "oval" }) !== null;
+  // D'abord qui n'a rien, puis les encadrés d'avant les traits du visage (V5-82), même sur une page qui a son portrait.
+  const aCompleter = ids.filter((id) => deLui(id).some(estLEncadre) && !deLui(id).some((b) => b.block_type === "character") && sansVisage(id));
+  const sansTraits = [...sansPortrait.filter((id) => !deLui(id).some(estLEncadre)), ...aCompleter].slice(0, TRAITS_PAR_TOUR);
 
-  const heritages = await heritagesDesGens(supabase, { worldId: params.worldId, scene, ids: sansTraits });
+  const [heritages, graine] = await Promise.all([heritagesDesGens(supabase, { worldId: params.worldId, scene, ids: sansTraits }), sansTraits.length > 0 ? readGameSeed(supabase, params.campaignId) : Promise.resolve(0)]);
   // V4-33 — une figure de l'histoire naît avec ses traits au MJ : on la rencontre, ils se voient. Un encadré que quelqu'un a retouché (version > 1) garde sa visibilité.
-  for (const bloc of sansPortrait.flatMap((id) => deLui(id).filter((b) => estLEncadre(b) && b.visibility_level === "gm" && b.version === 1))) {
+  for (const bloc of sansPortrait.flatMap((id) => deLui(id).filter((b) => estLEncadre(b) && b.visibility_level === "gm" && b.version === 1 && !sansTraits.includes(id)))) {
     const montre = await updateBlockContent(supabase, { id: bloc.id, expectedVersion: bloc.version, display: bloc.display, data: bloc.data, visibilityLevel: "public", visibilityScopeId: null, changedBy: params.callerId });
     if (!montre.ok) console.warn(`Traits de ${bloc.entity_id} laissés au MJ (${montre.reason})`);
   }
   const traces = new Set(sansPortrait.filter((id) => deLui(id).some(estLEncadre)));
   for (const entityId of sansTraits) {
-    const pose = await poserLesTraits(supabase, { entityId, blocks: deLui(entityId), heritage: heritages.get(entityId) ?? { peuples: [] }, callerId: params.callerId });
+    const pose = await poserLesTraits(supabase, { entityId, blocks: deLui(entityId), heritage: heritages.get(entityId) ?? { peuples: [] }, graine, callerId: params.callerId });
     if (pose.ok) traces.add(entityId);
     else console.warn(`Pas de traits pour ${entityId} (${pose.reason})`);
   }

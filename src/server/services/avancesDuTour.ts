@@ -319,7 +319,7 @@ class AvanceJouee {
     const tous = [...ids, p.pcEntityId];
     const [noms, blocs, attitudes, liens, calendrier] = await Promise.all([
       this.noms(ids),
-      listBlocksByTypesForEntities(supabase, tous, ["character", "personality"]),
+      listBlocksByTypesForEntities(supabase, tous, ["character", "personality", "infobox"]),
       listAttitudesTowardTarget(supabase, { campaignId: p.campaignId, sourceEntityIds: [...ids], targetEntityId: p.pcEntityId }),
       listUnionsOf(supabase, { worldId: p.worldId, entityIds: tous }),
       getCalendar(supabase, p.worldId),

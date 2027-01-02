@@ -17,7 +17,7 @@ import { appliquerSouvenir, souvenirDeFacade, type ShownDeltasJson } from "@/src
 import { axesDepuisJson } from "@/src/core/psyche/perception";
 import { getBlockById, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { attractionCap, attractionsOf, capAttraction, gendersFromPronounSets } from "@/src/core/psyche/orientation";
-import { zPronouns } from "@/src/core/rules/pronouns";
+import { pronomsDeLaPage } from "@/src/core/rules/genreDeLaPage";
 import { getEntityById } from "@/src/server/repos/entities";
 import { resolveCampaignId } from "@/src/server/services/campaigns";
 import {
@@ -239,24 +239,19 @@ export type AddAttitudeEventResult =
   | { ok: true; axes: Partial<Record<RelationshipAxisKey, number>>; shownAxes: Partial<Record<RelationshipAxisKey, number>> | null; event: AttitudeEventRow }
   | { ok: false; reason: "no_campaign" | "unknown_axis" };
 
-/** Les jeux de pronoms d'un bloc `character` (vide quand rien n'est choisi : on ne devine pas). */
-function pronounSetsOf(data: unknown): string[] {
-  const lu = zPronouns.safeParse((data as { pronouns?: unknown } | null)?.pronouns);
-  return lu.success ? lu.data.sets : [];
-}
-
 /**
  * V3.2-65 — Le plafond de l'attirance de `source` envers `target` : son
  * orientation (fiche, ou tirée à graine fixe) contre le genre de la cible lu
- * sur ses pronoms. Une lecture groupée (blocs `personality` et `character`
+ * sur ses pronoms, sinon sur le genre de sa page. Une lecture groupée (blocs `personality`, `character` et `infobox`
  * des deux fiches), seulement quand une attirance monte.
  */
 async function plafondAttirance(supabase: TypedClient, sourceId: string, targetId: string): Promise<number> {
-  const blocs = await listBlocksByTypesForEntities(supabase, [sourceId, targetId], ["personality", "character"]);
+  const blocs = await listBlocksByTypesForEntities(supabase, [sourceId, targetId], ["personality", "character", "infobox"]);
+  const pronoms = (entityId: string) => pronomsDeLaPage(blocs.filter((b) => b.entity_id === entityId))?.sets ?? [];
   const bloc = (entityId: string, type: string) => blocs.find((b) => b.entity_id === entityId && b.block_type === type)?.data;
   const personnalite = zPersonalityBlockData.safeParse(bloc(sourceId, "personality"));
-  const { sexual, romantic } = attractionsOf(sourceId, personnalite.success ? personnalite.data.intimacy?.orientation : null, pronounSetsOf(bloc(sourceId, "character")));
-  return attractionCap(sexual, romantic, gendersFromPronounSets(pronounSetsOf(bloc(targetId, "character"))));
+  const { sexual, romantic } = attractionsOf(sourceId, personnalite.success ? personnalite.data.intimacy?.orientation : null, pronoms(sourceId));
+  return attractionCap(sexual, romantic, gendersFromPronounSets(pronoms(targetId)));
 }
 
 /**
