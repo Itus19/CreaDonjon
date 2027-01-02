@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import Link from "@/components/shared/Lien";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useSurLaMachine } from "@/components/shell/Cote";
 import Dropdown from "@/components/shared/Dropdown";
 import FriseDuCalcul from "@/components/shared/FriseDuCalcul";
 import { useCalculDeLHistoire } from "@/lib/histoire/useCalculDeLHistoire";
@@ -71,6 +72,7 @@ export default function NouvellePartie({
   mondeInitial?: string | null;
 }) {
   const t = useTranslations("partie");
+  const surLaMachine = useSurLaMachine();
   const router = useRouter();
   const [nom, setNom] = useState(t("monde.nomParDefaut"));
   const [source, setSource] = useState<Source>(mondeInitial ? "monde" : "vierge");
@@ -280,6 +282,14 @@ export default function NouvellePartie({
             aria-label={t("monde.regles")}
             size="md"
           />
+          {surLaMachine && rulesets.every((r) => r.is_official_base) && (
+            <span className="text-xs text-ink-muted">
+              {t("monde.sesRegles")}{" "}
+              <Link href="/?vue=compte#compte-section-regles" className="text-accent hover:text-accent-hover">
+                {t("monde.copierSesRegles")}
+              </Link>
+            </span>
+          )}
         </label>
       )}
       <div className="flex flex-col gap-2" role="radiogroup" aria-label={t("monde.depart")}>

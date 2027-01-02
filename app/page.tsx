@@ -7,6 +7,7 @@ import { getOwnHandle, getOwnProfile } from "@/src/server/repos/account";
 import { getMyInvite } from "@/src/server/services/campaignInvites";
 import { isSyntheticAccountEmail } from "@/src/core/accounts/memberAccountActions";
 import { compteDuContexte, proposerLApp, type DonneesCompte } from "@/lib/ui/compte";
+import { issueDeLaCopie } from "@/lib/ui/copieDesRegles";
 import { getAppIdentity } from "@/src/server/services/appIdentity";
 import { lirePersonnalisation } from "@/src/server/services/personnalisation";
 import PersonnalisationPanel from "@/components/shell/PersonnalisationPanel";
@@ -21,9 +22,10 @@ import HomeScreen from "@/components/shell/HomeScreen";
 import HomeShell from "@/components/shell/HomeShell";
 import PageCompte from "@/components/shell/PageCompte";
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ vue?: string }> }) {
+export default async function Home({ searchParams }: { searchParams: Promise<{ vue?: string; regles?: string; nombre?: string; ecartes?: string }> }) {
   // V3.1-87 : `/admin` revient au Compte par `/?vue=compte`.
-  const vueInitiale = (await searchParams).vue === "compte" ? "compte" : "mondes";
+  const adresse = await searchParams;
+  const vueInitiale = adresse.vue === "compte" ? "compte" : "mondes";
   const supabase = await createClient();
   const user = await getAuthUser(supabase);
   const locale = (await getLocale()) as Locale;
@@ -44,6 +46,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ v
   // V3.1-80 : la page Compte reçoit tout avec la page (C1). De l'invitation, seuls
   // l'id et la présence d'un mot de passe partent au client (règle 5).
   const contexte = compteDuContexte(worlds);
+  const surLaMachine = coteDuClient(supabase) === "machine";
+  // AG-18 : bases officielles puis rulesets de la personne (la requête les trie déjà ainsi) ; jamais les copies propres à un autre monde.
+  const rulesetsCreation = (selectableRulesets ?? []).filter((r) => r.is_official_base || r.copied_from_ruleset_id === null);
   const compte: DonneesCompte = {
     displayName: profile?.display_name ?? "",
     handle,
@@ -53,10 +58,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ v
     mondesPossedes: worlds.filter((w) => w.ownerId === user?.id).map((w) => w.name),
     contexte,
     appAInstaller: proposerLApp(contexte, modePoste()) ? version : null,
-    surLaMachine: coteDuClient(supabase) === "machine",
+    surLaMachine,
+    // V5-73 : ce que la copie a laissé ici, lu avec la page.
+    reglesDeLaTable: surLaMachine ? { jeux: rulesetsCreation.filter((r) => !r.is_official_base).map((r) => r.name), issue: issueDeLaCopie(adresse) } : null,
   };
-  // AG-18 : bases officielles puis rulesets de la personne (la requête les trie déjà ainsi) ; jamais les copies propres à un autre monde.
-  const rulesetsCreation = (selectableRulesets ?? []).filter((r) => r.is_official_base || r.copied_from_ruleset_id === null);
 
   return (
     // Accueil en tableau de bord (V3.1-35) : trois destinations — Mondes,

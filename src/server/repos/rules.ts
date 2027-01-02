@@ -371,9 +371,14 @@ export async function getRulesetCopyInfo(supabase: TypedClient, rulesetId: strin
 
 /** AG-18 — l'empreinte de chaque règle d'un ruleset (RPC, sous la RLS de l'appelant). */
 export async function listOverrideDigests(supabase: TypedClient, rulesetId: string): Promise<{ entryKey: string; digest: string; label: string }[]> {
-  const { data, error } = await supabase.rpc("ruleset_override_digests", { p_ruleset_id: rulesetId });
-  if (error) throw new Error(error.message);
-  return (data ?? []).map((d) => ({ entryKey: d.entry_key, digest: d.digest, label: d.label }));
+  const lues: { entryKey: string; digest: string; label: string }[] = [];
+  // Par pages : la base ne rend pas plus de mille lignes à la fois.
+  for (;;) {
+    const { data, error } = await supabase.rpc("ruleset_override_digests", { p_ruleset_id: rulesetId }).order("entry_key").range(lues.length, lues.length + 999);
+    if (error) throw new Error(error.message);
+    lues.push(...data.map((d) => ({ entryKey: d.entry_key, digest: d.digest, label: d.label })));
+    if (data.length < 1000) return lues;
+  }
 }
 
 /** AG-18 — reprendre (`take`) ou garder la sienne pour une règle d'une copie ; `false` si la source a changé depuis l'affichage. */

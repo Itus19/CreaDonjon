@@ -2026,6 +2026,7 @@
       "identite": "Identity",
       "connexion": "Sign-in",
       "ia": "My AI provider",
+      "regles": "My rules from the table",
       "app": "The app on your computer",
       "invitation": "My invitation link",
       "apparence": "Appearance",
@@ -2033,9 +2034,29 @@
       "suppression": "Delete account"
     },
     "sectionsCourt": {
+      "regles": "My rules",
       "app": "The app",
       "invitation": "Invitation",
       "suppression": "Delete"
+    },
+    "reglesDeLaTable": {
+      "intro": "Your personal rules live at the online table. Copy them here to play solo with them, even offline.",
+      "aucune": "None are on this machine yet.",
+      "dejaLa": "On this machine: {noms}.",
+      "copier": "Copy from the table",
+      "recopier": "Fetch what changed",
+      "enCours": "Copying…",
+      "faite": "{nombre, plural, one {One rule fetched from the table} other {# rules fetched from the table}}.",
+      "rienDeNeuf": "Nothing changed at the table since the last copy.",
+      "ecartes": "{nombre, plural, one {One variant builds} other {# variants build}} on someone else's rules and is not copied.",
+      "issues": {
+        "hors-ligne": "The table does not answer: copying needs the Internet.",
+        "connexion": "Sign in to the online table first, then come back here.",
+        "autre-compte": "The table is open under another account than this machine's.",
+        "perimee": "The copy did not finish. Try again.",
+        "echec": "The copy stopped halfway. What was copied stays; try again to finish."
+      },
+      "sensUnique": "Nothing goes back to the table. A rule you edited here is replaced only if it changed at the table; a rule created here stays."
     },
     "appIntro": "To run a table, or play solo with an AI running at home, install the app: it opens in its own window, with the same worlds and the same account.",
     "appTelecharger": "Download for Windows",
@@ -2122,9 +2143,9 @@
   },
   "accueil": {
     "nouvellePartie": "New game",
-    "nouvellePartieNote": "Solo, even offline, with the official rules",
+    "nouvellePartieNote": "Solo, even offline",
     "jouerSoloIci": "Play solo on this computer",
-    "jouerSoloIciNote": "Even offline, with the official rules.",
+    "jouerSoloIciNote": "Even offline.",
     "jouerSoloEnLigne": "Play solo online",
     "ouvrir": "Open",
     "nouveauMondeSousTitre": "Run, play or go solo",
@@ -6649,6 +6670,8 @@
       "graineAide": "Same seed and same starting world: same people, same starting weather. It can't change once the game starts.",
       "retirer": "Reroll",
       "regles": "Ruleset",
+      "sesRegles": "Your personal rules are not on this machine yet.",
+      "copierSesRegles": "Copy them",
       "reglesSource": "The rules are those of the copied world: they follow it.",
       "source": "Starting world",
       "sourceVierge": "A blank world",
