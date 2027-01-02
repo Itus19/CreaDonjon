@@ -127,7 +127,7 @@ V4-8 (à conclure) ─▶ V5-2 ─▶ V5-3 ─▶ V5-4 ─▶ V5-5 ─▶ V5-6
 | V4-8 Essai Docker | Fable | **Conclu le 7 décembre** : Docker marche, mais sur 16 Go il ne laisse pas assez de mémoire à l'IA locale (elle s'est tue aux dix tours). La mémoire est donc la contrainte première de toute la V4 |
 | V5-1 Essai sans Docker | Opus | Aucun code livré, aucune dépendance ajoutée. Rend une estimation par voie et une recommandation |
 | V5-2 à V5-5 | Opus, Sonnet pour le script | Attendent V5-1, sauf demande de l'auteur. V5-2 touche à la règle 14 : arrêt et demande |
-| V5-6 Wiki hors ligne | Fable | Fait : `specs/wiki-hors-ligne.md`, ADR 0242, sans migration. Chantier : V5-86 à 96, le noyau de comparaison (Opus) d'abord |
+| V5-6 Wiki hors ligne | Fable | Fait : `specs/wiki-hors-ligne.md`, ADR 0243, sans migration. Chantier : V5-86 à 96, le noyau de comparaison (Opus) d'abord |
 | V4-16 à V4-29 Le moteur prépare, l'IA raconte | voir chaque ticket | Lire `docs/backlog-v4/04-le-moteur-prepare-l-ia-raconte/00-contexte.md` et l'ADR 0148. Tout tirage vit dans `src/core`, à graine fixe, tests d'abord. Ce thème n'attend pas l'installateur et ne le retarde pas |
 
 ## 9. Grille de relecture d'une PR V4

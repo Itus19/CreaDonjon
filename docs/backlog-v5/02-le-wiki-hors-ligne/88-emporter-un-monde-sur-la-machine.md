@@ -2,7 +2,7 @@
 
 Thème : [02-le-wiki-hors-ligne](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
-**Objectif.** Aujourd'hui seules les parties solo et les règles descendent sur la machine. Le MJ doit pouvoir emporter le monde de sa table pour le lire et y écrire sans Internet, pendant que la table continue en ligne. Demande de l'auteur du 7 décembre 2026 (ADR 0141) ; conception : V5-6, ADR 0242, `specs/wiki-hors-ligne.md`.
+**Objectif.** Aujourd'hui seules les parties solo et les règles descendent sur la machine. Le MJ doit pouvoir emporter le monde de sa table pour le lire et y écrire sans Internet, pendant que la table continue en ligne. Demande de l'auteur du 7 décembre 2026 (ADR 0141) ; conception : V5-6, ADR 0243, `specs/wiki-hors-ligne.md`.
 
 **À faire.**
 - Les deux services de l'emport, chacun d'un côté (W8) : la table sert les lignes lisibles par la personne (RLS, jamais le service-role), la machine les reçoit d'un seul tenant par le chemin de la reprise d'une sauvegarde, **sans recaler les comptes** (§3.4). Modèles : `descente.ts`, `copieDesRegles.ts`, `lib/poste/passage`.

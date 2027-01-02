@@ -2,7 +2,7 @@
 
 Thème : [02-le-wiki-hors-ligne](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
-**Objectif.** Le conteneur ne prouve ni Windows, ni le vrai monde de la table, ni ce que l'auteur ressent devant l'écran d'arbitrage. Comme les autres essais de l'auteur, celui-ci vient en fin de backlog et ne bloque rien. Demande de l'auteur du 7 décembre 2026 (ADR 0141) ; conception : V5-6, ADR 0242, `specs/wiki-hors-ligne.md`.
+**Objectif.** Le conteneur ne prouve ni Windows, ni le vrai monde de la table, ni ce que l'auteur ressent devant l'écran d'arbitrage. Comme les autres essais de l'auteur, celui-ci vient en fin de backlog et ne bloque rien. Demande de l'auteur du 7 décembre 2026 (ADR 0141) ; conception : V5-6, ADR 0243, `specs/wiki-hors-ligne.md`.
 
 **À faire.**
 - Une marche à suivre courte dans ce ticket : emporter Faerûn, couper le Wi-Fi, modifier deux fiches, demander à une personne de la table de modifier l'une d'elles en ligne, revenir, arbitrer.

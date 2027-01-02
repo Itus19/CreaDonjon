@@ -2,7 +2,7 @@
 
 Thème : [02-le-wiki-hors-ligne](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
-**Objectif.** Une fois les choix faits, ce qui monte doit passer par les mêmes contrôles qu'une modification faite à la main, la version écartée doit rester dans l'historique, et la machine doit finir copie exacte de la table. Demande de l'auteur du 7 décembre 2026 (ADR 0141) ; conception : V5-6, ADR 0242, `specs/wiki-hors-ligne.md`.
+**Objectif.** Une fois les choix faits, ce qui monte doit passer par les mêmes contrôles qu'une modification faite à la main, la version écartée doit rester dans l'historique, et la machine doit finir copie exacte de la table. Demande de l'auteur du 7 décembre 2026 (ADR 0141) ; conception : V5-6, ADR 0243, `specs/wiki-hors-ligne.md`.
 
 **À faire.**
 - Le pas 4 (table) : montées et choix appliqués par `createEntity`, `updateEntity`, `deleteEntity`, `restoreDeletedEntity`, `createBlockWithData`, `saveEntityBlocks`, `deleteBlock`, avec la version attendue lue au pas 2 (W4). La table relit ses lignes : elle ne croit pas le plan sur parole (§8).

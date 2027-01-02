@@ -2,7 +2,7 @@
 
 Thème : [02-le-wiki-hors-ligne](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
-**Objectif.** Chaque pièce est testée seule ; il reste à prouver que le voyage entier tient, avec une autre personne qui écrit à la table pendant l'absence, et une coupure à n'importe quel moment. Demande de l'auteur du 7 décembre 2026 (ADR 0141) ; conception : V5-6, ADR 0242, `specs/wiki-hors-ligne.md`.
+**Objectif.** Chaque pièce est testée seule ; il reste à prouver que le voyage entier tient, avec une autre personne qui écrit à la table pendant l'absence, et une coupure à n'importe quel moment. Demande de l'auteur du 7 décembre 2026 (ADR 0141) ; conception : V5-6, ADR 0243, `specs/wiki-hors-ligne.md`.
 
 **À faire.**
 - La méthode d'essai de V5-72 : construction autonome réelle dans le conteneur, deux bases locales, Playwright. Jamais la base en ligne (`docs/QUOTAS.md`, `base-locale-dans-le-conteneur`).

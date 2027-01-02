@@ -2,7 +2,7 @@
 
 Thème : [02-le-wiki-hors-ligne](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
-**Objectif.** Avant de copier quoi que ce soit, chaque table de la base doit avoir dit son sort (emportée, lecture seule, reste en ligne), le repère doit avoir sa forme et son fichier, et la machine doit savoir nommer les personnes de la table sans jamais leur ouvrir de session. Demande de l'auteur du 7 décembre 2026 (ADR 0141) ; conception : V5-6, ADR 0242, `specs/wiki-hors-ligne.md`.
+**Objectif.** Avant de copier quoi que ce soit, chaque table de la base doit avoir dit son sort (emportée, lecture seule, reste en ligne), le repère doit avoir sa forme et son fichier, et la machine doit savoir nommer les personnes de la table sans jamais leur ouvrir de session. Demande de l'auteur du 7 décembre 2026 (ADR 0141) ; conception : V5-6, ADR 0243, `specs/wiki-hors-ligne.md`.
 
 **À faire.**
 - `WIKI_CARRIED_TABLES` à côté de `GAME_SAVE_TABLES` (`src/core/saves/tables.ts`), d'après le tableau du §3.2 ; un test la confronte aux types générés, comme pour la sauvegarde.

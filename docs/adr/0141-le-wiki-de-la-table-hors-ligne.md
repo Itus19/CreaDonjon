@@ -1,7 +1,7 @@
 # 0141 — Le wiki de la table hors ligne : comparer bloc par bloc, arbitrer les vrais conflits
 
 **Date :** 2026-12-07
-**Statut :** acceptée sur le principe le 7 décembre 2026 (demande de l'auteur, fil « Préparer la sauvegarde de partie solo ») ; le détail est écrit depuis le 2 janvier 2027 (V5-6 : ADR 0242 et `specs/wiki-hors-ligne.md`, qui resserrent le point 6). Complète l'ADR 0140, qu'elle ne modifie pas.
+**Statut :** acceptée sur le principe le 7 décembre 2026 (demande de l'auteur, fil « Préparer la sauvegarde de partie solo ») ; le détail est écrit depuis le 2 janvier 2027 (V5-6 : ADR 0243 et `specs/wiki-hors-ligne.md`, qui resserrent le point 6). Complète l'ADR 0140, qu'elle ne modifie pas.
 
 ## Contexte
 

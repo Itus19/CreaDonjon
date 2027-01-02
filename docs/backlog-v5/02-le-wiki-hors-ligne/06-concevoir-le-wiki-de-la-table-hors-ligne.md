@@ -24,6 +24,6 @@ Thème : [02-le-wiki-hors-ligne](00-contexte.md) · Index : [BACKLOG_V5.md](../.
 - `docs/adr/0242-le-wiki-hors-ligne-un-registre-et-cinq-pas.md` : le repère vit dans un fichier de la machine, comme le registre des règles (ADR 0239).
 - **Pas de migration** : ni table, ni colonne (spec §9). Le critère « l'auteur a dit oui à la migration » est donc sans objet. Un ticket qui découvrirait le contraire s'arrête et demande.
 - Les points délicats de l'ADR 0141 : numéros de page (§5.2, la table numérote), révisions mécaniques (§4.6), relations (§4.4), images (§4.5), visibilité (W7, §4.2), suppressions (§5.1, §5.3).
-- Écart avec l'ADR 0141, point 6 : les journaux de séance, combats et jets ne sont pas emportés au premier lot (ADR 0242) ; le Livre de sessions et les fiches des personnages se lisent.
+- Écart avec l'ADR 0141, point 6 : les journaux de séance, combats et jets ne sont pas emportés au premier lot (ADR 0243) ; le Livre de sessions et les fiches des personnages se lisent.
 - Tickets écrits : V5-86 à V5-96, chacun avec son modèle conseillé ; l'écran d'arbitrage (V5-92) commence par des esquisses.
 

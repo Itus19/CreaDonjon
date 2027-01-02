@@ -253,6 +253,7 @@
     "maitrisesAccordees": "Granted by a rule"
   },
   "regles": {
+    "listeRepliee": "{titre} ({n})",
     "devoilement": {
       "titre": "What the table sees",
       "histoire": "Story",

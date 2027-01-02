@@ -4,6 +4,8 @@ Thème : [05-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V5.md](../
 
 **Étude.** `docs/audit/2026-12-30-generateur-d-images.md`. §5, proposition B.
 
+**Spec.** `specs/images-du-monde.md` §2 (I3, I6), §4, §10, §11.
+
 **Objectif.** En jouant, rien ne se montre. Une fois le ticket fait, un lieu découvert reçoit son image de fond et une personne rencontrée son portrait, sans geste et sans ralentir le tour.
 
 **À faire.**

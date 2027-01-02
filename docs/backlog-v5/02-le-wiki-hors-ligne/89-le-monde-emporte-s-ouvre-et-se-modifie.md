@@ -2,7 +2,7 @@
 
 Thème : [02-le-wiki-hors-ligne](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
-**Objectif.** Une fois le monde sur la machine, il faut pouvoir y travailler avec les écrans du MJ, sans croire qu'on écrit à la table, et sans toucher à ce qui appartient au jeu en cours. Demande de l'auteur du 7 décembre 2026 (ADR 0141) ; conception : V5-6, ADR 0242, `specs/wiki-hors-ligne.md`.
+**Objectif.** Une fois le monde sur la machine, il faut pouvoir y travailler avec les écrans du MJ, sans croire qu'on écrit à la table, et sans toucher à ce qui appartient au jeu en cours. Demande de l'auteur du 7 décembre 2026 (ADR 0141) ; conception : V5-6, ADR 0243, `specs/wiki-hors-ligne.md`.
 
 **À faire.**
 - Le monde emporté s'ouvre à `solo.localhost` avec le wiki du MJ, sous un bandeau « Monde emporté le … : ce que tu écris ici attend le retour » (spec §7, I9).

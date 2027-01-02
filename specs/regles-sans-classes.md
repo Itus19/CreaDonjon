@@ -404,6 +404,19 @@ Ils s'inscrivent au **registre** de V4-417, dans les domaines de `specs/debut-de
 - **Son âge** (V5-46) : le bloc vaut pour l'âge adulte ; chaque niveau gagné ensuite donne +1 à l'attaque, aux sauvegardes et au DD, 15 % de points de vie et de dés de souffle *(à régler)*.
 - **L'unique** : une grammaire de corps (parties, matière, attaque, faiblesse) tirée une fois, avec un nom. Codé par V5-45, spec `specs/creatures-uniques.md` ; ses tables vivent dans le code, dans tous les jeux de règles.
 
+### 9.1 La page d'une fiche (V5-49)
+
+Une seule forme pour les cinq familles et les gabarits, celle que l'auteur a prise pour les sorts et les espèces : des puces d'identité, puis des tableaux soignés (`components/rules/FicheSansClasse.tsx`, les mots dans `src/i18n/fichesSansClasseFr.ts`). Prise par défaut le 2 janvier 2027, l'auteur la corrige après coup.
+
+| Famille | Puces | Tableaux |
+|---|---|---|
+| Compétence | famille ou fond, ce qu'elle nourrit, son rôle, ce qu'un livre en apprend | ce qu'elle couvre (tests, armes, outils) ; ses techniques (niveau, heures, paliers suivants) ; pour la magie, ses pouvoirs, ses mélanges, ses sorts repliés, le contrecoup |
+| Don ou tare | genre, catégorie, ce qu'il coûte ou rend, sa lignée | ce qui change, toujours face à l'ordinaire ; ce avec quoi il ne se prend pas |
+| Origine | milieu, lettres, train de vie, qui élève ainsi | ce qu'on y apprend ; ce qu'on en garde et ce que le lieu doit avoir |
+| Prière | celles de la compétence qui tient la foi | un tableau par domaine, celles de toute foi d'abord ; le pacte a la même forme, par nature |
+| Recette | la fiche du sort, inchangée | son coût, les compétences qu'elle demande, qui l'a trouvée |
+| Gabarit de créature | gabarit ou trait, son épithète, ses crans | ce qui change, sur quelles créatures, où elle naît ; un nombre qui suit la créature se lit « 1d6 à 4d6 » |
+
 ## 10. Ce que la spec ne tranche pas
 
 - Tous les chiffres *(à régler)*.

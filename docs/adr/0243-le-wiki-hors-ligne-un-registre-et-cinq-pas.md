@@ -1,4 +1,4 @@
-# 0242 — Le wiki hors ligne : un registre en fichier, un retour en cinq pas, sans migration
+# 0243 — Le wiki hors ligne : un registre en fichier, un retour en cinq pas, sans migration
 
 **Date :** 2027-01-02
 **Statut :** acceptée (V5-6). Détaille l'ADR 0141, qu'elle resserre sur un point. Suit les ADR 0065, 0140, 0234, 0238 et 0239. Lignes directrices : `specs/wiki-hors-ligne.md`.

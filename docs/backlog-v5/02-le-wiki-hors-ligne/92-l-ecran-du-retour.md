@@ -2,7 +2,7 @@
 
 Thème : [02-le-wiki-hors-ligne](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
-**Objectif.** L'arbitrage est le seul moment où le MJ décide contre ou pour ce qu'une personne de sa table a écrit. L'écran doit montrer les deux versions, dire qui a écrit et quand, et ne jamais choisir à sa place quand l'autre version vient de quelqu'un d'autre. Demande de l'auteur du 7 décembre 2026 (ADR 0141) ; conception : V5-6, ADR 0242, `specs/wiki-hors-ligne.md`.
+**Objectif.** L'arbitrage est le seul moment où le MJ décide contre ou pour ce qu'une personne de sa table a écrit. L'écran doit montrer les deux versions, dire qui a écrit et quand, et ne jamais choisir à sa place quand l'autre version vient de quelqu'un d'autre. Demande de l'auteur du 7 décembre 2026 (ADR 0141) ; conception : V5-6, ADR 0243, `specs/wiki-hors-ligne.md`.
 
 **À faire.**
 - **Esquisses avant tout code**, avec un cas simple (un bloc de texte) et un cas chargé (dix conflits dont une fiche supprimée et un champ d'en-tête) ; le fil prend celle qu'il recommande (autonomie du 27 décembre).

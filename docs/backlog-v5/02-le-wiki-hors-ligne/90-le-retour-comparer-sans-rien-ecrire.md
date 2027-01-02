@@ -2,7 +2,7 @@
 
 Thème : [02-le-wiki-hors-ligne](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
-**Objectif.** Au retour d'Internet, le MJ doit voir ce qui a changé de chaque côté avant que quoi que ce soit ne bouge : ce qui va monter, ce qui va descendre, ce qui demande son choix. Demande de l'auteur du 7 décembre 2026 (ADR 0141) ; conception : V5-6, ADR 0242, `specs/wiki-hors-ligne.md`.
+**Objectif.** Au retour d'Internet, le MJ doit voir ce qui a changé de chaque côté avant que quoi que ce soit ne bouge : ce qui va monter, ce qui va descendre, ce qui demande son choix. Demande de l'auteur du 7 décembre 2026 (ADR 0141) ; conception : V5-6, ADR 0243, `specs/wiki-hors-ligne.md`.
 
 **À faire.**
 - Les pas 1 à 3 du §6 : `relever` (machine), `comparer` (table), garder le plan dans `mondes-emportes/<monde>.retour.json` (machine). Chaque pas valide son entrée par Zod (règle 4) et ne lit qu'une base (W8).

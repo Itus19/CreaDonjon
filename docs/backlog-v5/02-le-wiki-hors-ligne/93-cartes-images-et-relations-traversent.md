@@ -2,7 +2,7 @@
 
 Thème : [02-le-wiki-hors-ligne](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
-**Objectif.** Préparer hors ligne, c'est aussi poser des épingles sur une carte, ajouter un portrait, relier deux fiches. Ces lignes n'ont pas de version : elles demandent leurs propres règles au retour. Demande de l'auteur du 7 décembre 2026 (ADR 0141) ; conception : V5-6, ADR 0242, `specs/wiki-hors-ligne.md`.
+**Objectif.** Préparer hors ligne, c'est aussi poser des épingles sur une carte, ajouter un portrait, relier deux fiches. Ces lignes n'ont pas de version : elles demandent leurs propres règles au retour. Demande de l'auteur du 7 décembre 2026 (ADR 0141) ; conception : V5-6, ADR 0243, `specs/wiki-hors-ligne.md`.
 
 **À faire.**
 - Lignes rattachées à un bloc (§4.3) : `map_layers`, `map_regions`, `map_pins`, `block_images` ; elles suivent l'arbitrage de leur bloc ; le service relit l'empreinte juste avant d'écrire.

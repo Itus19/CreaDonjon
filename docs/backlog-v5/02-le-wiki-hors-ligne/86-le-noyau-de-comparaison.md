@@ -2,7 +2,7 @@
 
 Thème : [02-le-wiki-hors-ligne](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
-**Objectif.** Toute la difficulté du wiki hors ligne tient dans une fonction : trois listes d'unités entrent (le repère, la machine, la table), un plan sort. Elle doit exister et être prouvée cas par cas avant qu'aucun écran ni aucune requête ne s'en serve. Demande de l'auteur du 7 décembre 2026 (ADR 0141) ; conception : V5-6, ADR 0242, `specs/wiki-hors-ligne.md`.
+**Objectif.** Toute la difficulté du wiki hors ligne tient dans une fonction : trois listes d'unités entrent (le repère, la machine, la table), un plan sort. Elle doit exister et être prouvée cas par cas avant qu'aucun écran ni aucune requête ne s'en serve. Demande de l'auteur du 7 décembre 2026 (ADR 0141) ; conception : V5-6, ADR 0243, `specs/wiki-hors-ligne.md`.
 
 **À faire.**
 - `src/core/wikiHorsLigne/` (règle 19 : rien de `next`, `react`, `@supabase`), **tests d'abord** : `empreinte.ts` (JSON canonique, même méthode que `empreinteDeFiche`), `unites.ts`, `comparer.ts`, `arbitrer.ts` (spec §4, §5, §6.2).

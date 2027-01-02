@@ -1,6 +1,6 @@
 # Le wiki de la table hors ligne (V5-6)
 
-**Décisions :** ADR 0141 (le principe : comparer bloc par bloc, arbitrer les vrais conflits), ADR 0242 (le détail : un registre en fichier, le retour en cinq pas, sans migration). S'appuie sur les ADR 0065 (version attendue), 0140 (lignes telles quelles, identifiants gardés), 0234 (comptes de la machine), 0238 (deux bases, une app) et 0239 (registre d'empreintes).
+**Décisions :** ADR 0141 (le principe : comparer bloc par bloc, arbitrer les vrais conflits), ADR 0243 (le détail : un registre en fichier, le retour en cinq pas, sans migration). S'appuie sur les ADR 0065 (version attendue), 0140 (lignes telles quelles, identifiants gardés), 0234 (comptes de la machine), 0238 (deux bases, une app) et 0239 (registre d'empreintes).
 **Tickets :** V5-86 à V5-96, `docs/backlog-v5/02-le-wiki-hors-ligne/`.
 **Rien n'est codé.** Ce document est la ligne directrice de ces tickets ; le code fera foi ensuite.
 
@@ -73,7 +73,7 @@ Une liste nommée `WIKI_CARRIED_TABLES` (à côté de `GAME_SAVE_TABLES`, `src/c
 
 L'ADR 0141 (point 6) : une séance en cours, les combats, les jets, l'état de jeu des personnages des joueurs.
 
-- **Les tables de jeu ne s'emportent pas** au premier lot. L'ADR 0141 disait « hors ligne, ils se lisent » : ce qui se lit est ce qui vit dans le monde (le Livre de sessions, qui est fait de fiches, et les fiches des personnages). Les journaux d'événements, les combats et les jets ne sont pas copiés : ils pèsent lourd en sortie réseau (`docs/QUOTAS.md`) pour une lecture que personne n'a demandée. L'ADR 0242 note ce resserrement ; un ticket le rouvrira si la lecture manque.
+- **Les tables de jeu ne s'emportent pas** au premier lot. L'ADR 0141 disait « hors ligne, ils se lisent » : ce qui se lit est ce qui vit dans le monde (le Livre de sessions, qui est fait de fiches, et les fiches des personnages). Les journaux d'événements, les combats et les jets ne sont pas copiés : ils pèsent lourd en sortie réseau (`docs/QUOTAS.md`) pour une lecture que personne n'a demandée. L'ADR 0243 note ce resserrement ; un ticket le rouvrira si la lecture manque.
 - **Les fiches des personnages joueurs sont verrouillées sur la machine.** Une fiche citée par `campaign_characters` avec `is_pc` est en lecture seule hors ligne, blocs compris : son état bouge en séance, en ligne. Le registre garde la liste de ces fiches au moment de l'emport (`verrouillees`). Le verrou se pose dans le service (à côté de `canEditEntity`, côté machine seulement), et la comparaison l'applique une seconde fois (W10).
 - **Dévoiler une fiche à la table** (`entity_discoveries`, monstres dévoilés) est un geste de table : en ligne seulement. `is_public`, lui, est un champ de l'en-tête et traverse.
 - **L'IA** : aucune proposition (`ai_proposals`) ne traverse ; les morceaux du RAG sont dérivés (règle 16) et ne se calculent pas pour un monde emporté. La recherche par nom marche sans eux.
@@ -226,7 +226,7 @@ Dans le dossier de l'app, à côté de `copie-des-regles.json` :
 - `mondes-emportes/<id du monde>.json`, **le registre** : la date de l'emport, la liste `verrouillees`, et par unité sa version en ligne, son empreinte, et pour un en-tête ses champs. Il ne contient aucun texte de bloc. Écrit après la base, jamais avant : un monde n'est « emporté » qu'une fois son registre écrit.
 - `mondes-emportes/<id du monde>.retour.json`, **le retour en cours** : le plan, les versions en ligne des unités en conflit, les choix déjà faits. Il contient du texte réservé au MJ ; il est protégé comme la base de la machine, par la session Windows (ADR 0234), et il est effacé au pas 5.
 
-Pourquoi des fichiers et pas une table : ADR 0242.
+Pourquoi des fichiers et pas une table : ADR 0243.
 
 ### 6.2 L'arbitrage
 
@@ -266,7 +266,7 @@ Pour chaque conflit, l'écran montre les deux versions côte à côte, qui a éc
 
 **Non.** Ni table nouvelle, ni colonne, ni contrainte :
 
-- le repère vit dans un fichier de la machine (ADR 0242) ;
+- le repère vit dans un fichier de la machine (ADR 0243) ;
 - `entity_revisions.change_source` accepte déjà `import` ;
 - la création d'une fiche avec un identifiant fourni est un paramètre de service, pas de schéma ;
 - les comptes témoins s'écrivent dans `auth.users` de la machine, qui est à nous (ADR 0234).

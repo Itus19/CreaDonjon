@@ -1,6 +1,6 @@
 # Backlog V5 — 2. Le wiki de la table hors ligne
 
-L'auteur prépare rarement sans Internet mais veut en avoir l'option : modifier le wiki de la table hors ligne, puis comparer au retour avec ce que les joueurs ont modifié en ligne, bloc par bloc, et arbitrer les vrais conflits (ADR 0141). C'est le chantier le plus coûteux du plan local ; il vient en dernier. La conception est faite (V5-6) : `specs/wiki-hors-ligne.md` et l'ADR 0242 sont la ligne directrice des tickets V5-86 à 96.
+L'auteur prépare rarement sans Internet mais veut en avoir l'option : modifier le wiki de la table hors ligne, puis comparer au retour avec ce que les joueurs ont modifié en ligne, bloc par bloc, et arbitrer les vrais conflits (ADR 0141). C'est le chantier le plus coûteux du plan local ; il vient en dernier. La conception est faite (V5-6) : `specs/wiki-hors-ligne.md` et l'ADR 0243 sont la ligne directrice des tickets V5-86 à 96.
 
 Étude d'origine : https://claude.ai/artifact/Xk6yez7wCFux8j5fsmte8e
 

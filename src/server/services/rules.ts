@@ -1,4 +1,5 @@
 import { blocSansClasse } from "@/src/core/rules/creatureSansClasse";
+import { clesCitees } from "@/src/core/rules/clesCitees";
 import { estUnAge } from "@/src/core/rules/ageDeCreature";
 import { ficheAssemblee, ficheDeLUnique, lireLaCleDAssemblage } from "@/src/server/services/creatureAssemblee";
 import { lireLaCleDUnique } from "@/src/core/rules/creatureUnique";
@@ -572,6 +573,8 @@ export interface RuleEntryDetail {
   summonForms?: SummonFormsView;
   /** V4-59 (esquisse A) : « Ce qu'il lance », les sorts d'un objet, nommés, avec leur coût et leurs nombres. */
   itemCasts?: ItemCastView;
+  /** V5-49 : les noms des fiches qu'une compétence, un don, une origine ou une recette cite par leur clé. */
+  citedNames?: Record<string, string>;
 }
 
 /** V4-59 (ADR 0157, esquisse A) — les lignes du tableau « Ce qu'il lance » d'un objet, et le tableau par niveau du parchemin. */
@@ -1707,7 +1710,7 @@ export async function listRuleEntriesForReader(supabase: TypedClient, worldSlug:
   const user = await getAuthUser(supabase);
   if (user && (await isWorldAdmin(supabase, { worldId: world.id, userId: user.id }))) return entries;
   const { devoiles } = await devoilementsDuMonde(supabase, world.id);
-  return entries.filter((e) => e.entryType !== "monster" || monstreVisible(devoiles[e.key]));
+  return entries.filter((e) => e.entryType !== "creature_template" && (e.entryType !== "monster" || monstreVisible(devoiles[e.key])));
 }
 
 export interface RawRuleEntryBlock {
@@ -2088,13 +2091,19 @@ export async function getRuleEntryPageData(
   const summonForms = choix ? await listSummonForms(supabase, world.id, choix, locale, true) : null;
   // V4-59 : « Ce qu'il lance ». Coût (QUOTAS) : une lecture des noms des sorts cités, seulement pour un objet qui en lance.
   const itemCasts = await itemCastView(supabase, world.id, lue, locale);
-  const entry: RuleEntryDetail = { ...lue, ...(summons.length > 0 ? { summons } : {}), ...(summonForms ? { summonForms } : {}), ...(itemCasts ? { itemCasts } : {}) };
+  // V5-49 : les noms des fiches citées. Coût (QUOTAS) : une lecture de noms, seulement pour une fiche des règles sans classes ou une recette.
+  const citees = clesCitees(lue.blocks);
+  const rulesetDuMonde = citees.length > 0 ? await getWorldDefaultRulesetId(supabase, world.id) : null;
+  const citedNames = rulesetDuMonde ? Object.fromEntries(await resolveEntryNames(supabase, rulesetDuMonde, citees, locale)) : null;
+  const entry: RuleEntryDetail = { ...lue, ...(citedNames ? { citedNames } : {}), ...(summons.length > 0 ? { summons } : {}), ...(summonForms ? { summonForms } : {}), ...(itemCasts ? { itemCasts } : {}) };
   // V3.1-95 (règle 5) : un joueur ne reçoit ni données brutes, ni donnée
   // d'avant la variante, ni marques du MJ — filtré ici, avant l'envoi, pour la
   // page comme pour la fenêtre (`/regles/[cle]/window`, lue aussi par la fiche
   // et le cahier du joueur).
   const user = await getAuthUser(supabase);
   const mene = Boolean(user) && (await isWorldAdmin(supabase, { worldId: world.id, userId: user!.id }));
+  // V5-49 : un gabarit dit la faiblesse et le repaire des créatures qui le portent : il reste au MJ, comme un monstre caché.
+  if (entry.entryType === "creature_template" && !mene) return null;
   if (entry.entryType !== "monster") return mene ? entry : ruleEntryForPlayer(entry);
   // V5-62 : un monstre est caché à la table tant que le MJ ne l'a pas dévoilé.
   const { campaignId, devoiles } = await devoilementsDuMonde(supabase, world.id);
