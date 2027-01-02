@@ -31,6 +31,8 @@ export interface MondeDuTamis {
   etatsDeLaCarte: readonly string[];
   /** Les villes de la carte qui ne sont pas des bourgs (zone `ville` ou `capitale`). */
   citesDeLaCarte: readonly string[];
+  /** V5-81 — les berceaux des peuples : leur naissance est toujours dans la frise. */
+  berceaux?: readonly string[];
 }
 
 export function mondeDuTamis(world: AbstractWorld, startYear: number): MondeDuTamis {
@@ -39,6 +41,7 @@ export function mondeDuTamis(world: AbstractWorld, startYear: number): MondeDuTa
     presentYear: world.presentYear,
     etatsDeLaCarte: world.states.map((s) => s.id),
     citesDeLaCarte: world.sites.filter((s) => s.settlement.zone !== "bourg").map((s) => s.id),
+    berceaux: world.cultures.flatMap((c) => c.cradleSiteId ?? []),
   };
 }
 
@@ -55,7 +58,7 @@ export const PLAFOND_PAR_DEFAUT = 1_300;
 /** Le nombre d'entrées que la couverture par sujet garantit à chaque État. */
 const ENTREES_PAR_ETAT = 3;
 
-function incontournable(event: SimEvent): boolean {
+function incontournable(event: SimEvent, berceaux: readonly string[] = []): boolean {
   if (event.cause?.kind === "reglement") return true;
   switch (event.kind) {
     case "state_birth":
@@ -64,7 +67,7 @@ function incontournable(event: SimEvent): boolean {
     case "war":
       return event.imposed;
     case "founding":
-      return event.isStateFounding;
+      return event.isStateFounding || berceaux.includes(event.siteId);
     default:
       return false;
   }
@@ -90,7 +93,7 @@ export function sift(journal: readonly SimEvent[], monde: MondeDuTamis, plafond:
   };
 
   // 1. Les incontournables.
-  for (const i of ordre) if (incontournable(journal[i])) prendre(i);
+  for (const i of ordre) if (incontournable(journal[i], monde.berceaux)) prendre(i);
 
   // 2. La couverture par siècle. Écart aux lignes directrices : les places d'un siècle se partagent d'abord à parts
   // égales entre les familles qu'il contient (la règle de §12.10, siècle par siècle), puis le reste va aux plus

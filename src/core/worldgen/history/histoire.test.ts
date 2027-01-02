@@ -31,6 +31,11 @@ describe("histoireDe (V3.2-194)", () => {
     expect(lignes.some((l) => l.text === "Famine." && l.year === 500)).toBe(true);
   });
 
+  it("dit qu'un berceau est plus vieux que la chronique (V5-81)", () => {
+    const monde = { ...MONDE_ESSAI, cultures: [{ id: "c-osk", name: "Oskar", cradleSiteId: "v-ostral" }] };
+    expect(histoireDe({ kind: "ville", siteId: "v-ostral" }, resume, [], monde)[0]).toEqual({ year: 100, text: "Déjà là avant la mémoire : berceau du peuple Oskar, sous Grania." });
+  });
+
   it("préfère le titre de la frise quand elle raconte le même changement", () => {
     const frise = [{ id: "history:town_taken:400:v-ostral", date: { year: 400, month: null, day: null, precision: "year" as const, end: null, label: null }, kind: "town_taken" as const, title: "Siège d'Ostral, prise de Keld", summary: "", visibility: { level: "gm" as const, scopeId: null }, scope: "notable" as const }];
     const lignes = histoireDe({ kind: "ville", siteId: "v-ostral" }, resume, frise, MONDE_ESSAI);

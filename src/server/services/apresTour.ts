@@ -28,6 +28,7 @@ import { marcheNoirApresTour, type IssueDeLaRecherche } from "@/src/server/servi
 import { piegesApresTour } from "@/src/server/services/piegesSolo";
 import { suiteDeLaConversation } from "@/src/server/services/conversation";
 import { quetesDuTour } from "@/src/server/services/quetesDuTour";
+import { detteDuTour } from "@/src/server/services/pacteEnJeu";
 import { presentsDuTour } from "@/src/server/services/presentsDuTour";
 import { relireLesFaits, type FaitNarrable } from "@/src/core/plume/fait";
 import { dire, faitsRecueillis, recueillir } from "@/src/server/services/recueilDesFaits";
@@ -102,7 +103,7 @@ export interface ParamsApresTour {
   /** V3.2-126 : indices d'intrigue remarqués sans chercher. */
   indicesRemarques: { seed: number; text: string }[];
   /** V4-303 — ce que le monde a fait du tour, qu'aucun événement ne garde encore (`ServerTurnOutcome.duMonde`). */
-  duMonde?: { faits: readonly string[]; types: readonly FaitNarrable[] };
+  duMonde?: { faits: readonly string[]; types: readonly FaitNarrable[]; /** V5-35 : le personnage doit un service à une puissance. */ dette?: true };
   /** V4-20 — la scène a bougé ce tour (lieu, pièce, rue) : l'écran la relit. */
   sceneARelire?: boolean;
   /** V4-21 — la partie se joue sans récit : ce que font les présents se lit dans la ligne du tour. */
@@ -384,6 +385,15 @@ async function jouerLesSuites(supabase: TypedClient, p: ParamsApresTour): Promis
     quetesFaites = await quetesDuTour(supabase, { worldId: world.id, campaignId, sessionId, eventId, playerEntityId: entityId, callerId, text: p.text, detail: result.record.detail, entre: aBouge, offrir: !p.aTerre && !p.reponseQuete && !p.negociation && pistesOuvertes.length === 0 });
   } catch (erreur) {
     console.error("Quêtes du tour impossibles à jouer", erreur);
+  }
+  // V5-35 — la dette d'un pacte : réclamée, elle s'offre en quête ; rendue ou refusée, elle se règle ce tour.
+  if (p.duMonde?.dette) {
+    try {
+      const dette = await detteDuTour(supabase, { worldId: world.id, campaignId, sessionId, eventId, callerId, entityId, locale, refusee: p.reponseQuete?.decision === "refuse" ? { blockId: p.reponseQuete.blockId } : undefined, offrir: !p.aTerre && !p.reponseQuete && !p.negociation && !quetesFaites.offre });
+      quetesFaites = { faits: [...quetesFaites.faits, ...dette.faits], sceneARelire: quetesFaites.sceneARelire || dette.faits.length > 0, offre: quetesFaites.offre || dette.offre };
+    } catch (erreur) {
+      console.error("Dette du pacte non suivie", erreur);
+    }
   }
   marque("étapes et offres de quête");
   // V4-354 — les compagnies, en dernier : elles jugent ce que le tour a fait, et la scène n'a plus d'autre écriture.

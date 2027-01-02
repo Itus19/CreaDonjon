@@ -563,7 +563,7 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
         // V4-151 (esquisse A) : le Verbe de la création coche une seconde cible pour les deux mots de pouvoir qu'il nomme.
         const ciblesMax = ciblesDuMot({ features: regles, spellKey: s.cle });
         const enPoints = grimoire?.sorts[s.cle];
-        const detail = enPoints ? [tm("points", { n: enPoints.points }), ...(enPoints.bloque ? [tm(enPoints.bloque === "sans_points" ? "plusDePoints" : enPoints.bloque === "sans_faveur" ? "plusDeFaveur" : "horsDAtteinte")] : enPoints.force !== undefined ? [tm("aForcer", { dd: enPoints.force })] : [])].join(" · ") : niveau === 0 ? t("sortMineur") : t("sortNiveau", { niveau });
+        const detail = enPoints ? [tm("points", { n: enPoints.points }), ...(enPoints.bloque ? [tm(enPoints.bloque === "sans_points" ? "plusDePoints" : enPoints.bloque === "sans_faveur" ? "plusDeFaveur" : enPoints.bloque === "sans_credit" ? "plusDeCredit" : "horsDAtteinte")] : enPoints.force !== undefined ? [tm("aForcer", { dd: enPoints.force })] : [])].join(" · ") : niveau === 0 ? t("sortMineur") : t("sortNiveau", { niveau });
         const zone = zoneDuSort(blocsDeRegle[s.cle]);
         return (
           <Rangee key={s.cle} nom={nom} detail={detail}>

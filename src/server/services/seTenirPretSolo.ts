@@ -88,7 +88,7 @@ export async function preparerSolo(
         : !GENRES_PREPARABLES.has(sort.genre)
           ? `le moteur ne sait pas encore libérer ${sort.label} sur un déclencheur`
           : sort.points && (sort.points.hors !== undefined || sort.points.reste < sort.points.cout)
-            ? sort.points.hors !== undefined ? `${sort.label} dépasse de trop loin ce que le personnage maîtrise` : `il ne reste pas assez de ${sort.points.priere ? "Faveur" : "points de magie"} pour ${sort.label}`
+            ? sort.points.hors !== undefined ? `${sort.label} dépasse de trop loin ce que le personnage maîtrise` : `il ne reste pas assez de ${sort.points.pret === "foi" ? "Faveur" : sort.points.pret === "pacte" ? "crédit" : "points de magie"} pour ${sort.label}`
           : !sort.points && sort.level > 0 && !sort.slots.some((c) => c.remaining > 0)
             ? `plus aucun emplacement pour ${sort.label}`
             : null;

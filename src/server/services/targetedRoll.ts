@@ -1037,6 +1037,8 @@ export type TargetedRollErrorReason =
   | "no_favor"
   | "beyond_fervor"
   | "god_too_far"
+  | "no_credit"
+  | "beyond_pact"
   /** V4-129 : « Sans emplacement » demandé, aucun lancer gratuit ne reste. */
   | "no_free_cast"
   /** V4-134 : une option de Métamagie refusée (non choisie, inapplicable, une de trop, faute de points). */

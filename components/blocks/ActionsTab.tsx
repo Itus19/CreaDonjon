@@ -264,7 +264,7 @@ function PreparedSpellCard({
           </div>
         )}
       </div>
-      {enPoints?.bloque && <p className="text-xs text-danger">{tm(enPoints.bloque === "sans_points" ? "plusDePoints" : enPoints.bloque === "sans_faveur" ? "plusDeFaveur" : "horsDAtteinte")}</p>}
+      {enPoints?.bloque && <p className="text-xs text-danger">{tm(enPoints.bloque === "sans_points" ? "plusDePoints" : enPoints.bloque === "sans_faveur" ? "plusDeFaveur" : enPoints.bloque === "sans_credit" ? "plusDeCredit" : "horsDAtteinte")}</p>}
       {rituel && enPoints && ref.kind === "rule" && <RituelALaTable entityId={rituel.entityId} campaignId={rituel.campaignId} sort={{ key: ref.key, niveau: level, prix: enPoints }} reste={rituel.reste} apres={rituel.apres} />}
       {preview && <p className="text-xs leading-relaxed text-ink-muted">{preview}</p>}
     </div>

@@ -61,7 +61,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-17](backlog-v5/03-la-carte-du-monde-a-la-piece/17-une-terre-qui-dit-ce-qu-elle-nourrit.md) | ☑ | Opus | sans | Une terre qui dit ce qu'elle nourrit : la capacité d'accueil par cellule | — |
 | [V5-18](backlog-v5/03-la-carte-du-monde-a-la-piece/18-les-routes-naissent-du-commerce.md) | ☐ | Opus | sans | Les routes naissent du commerce, sur le relief | — |
 | [V5-68](backlog-v5/03-la-carte-du-monde-a-la-piece/68-nos-emplacements-de-villes.md) | ☑ | Opus | sans | Nos emplacements de villes : tirés de la terre, plus rien d'Azgaar dans la société | — |
-| [V5-81](backlog-v5/03-la-carte-du-monde-a-la-piece/81-partir-de-rien.md) | ☐ | Opus | sans | Partir de rien : les peuples naissent de la terre, sans États ni fois de la carte | — |
+| [V5-81](backlog-v5/03-la-carte-du-monde-a-la-piece/81-partir-de-rien.md) | ☑ | Opus | sans | Partir de rien : les peuples naissent de la terre, sans États ni fois de la carte | — |
 | [V5-63](backlog-v5/03-la-carte-du-monde-a-la-piece/63-importer-un-donjon-dessine-ailleurs.md) | ☑ | Sonnet | sans | Importer un donjon dessiné ailleurs comme un lieu du wiki | — |
 | [V5-64](backlog-v5/03-la-carte-du-monde-a-la-piece/64-regler-l-histoire-sur-les-cartes-generees.md) | ☑ | Opus | sans | Régler les épidémies et la drogue sur les cartes que l'app génère | — |
 | [V5-78](backlog-v5/03-la-carte-du-monde-a-la-piece/78-reimporter-une-carte-sur-un-monde-existant.md) | ☐ | Opus | sans | Réimporter une carte corrigée sur un monde existant, sans perdre ni l'histoire, ni les pages, ni les retouches | — |
@@ -81,7 +81,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-32](backlog-v5/04-les-regles-sans-classes/32-decouvrir-nommer-affiner.md) | ☑ | Opus | sans | Les recettes : découvrir, nommer, affiner, enseigner | V4-444 |
 | [V5-33](backlog-v5/04-les-regles-sans-classes/33-l-atelier-de-sorts-et-le-grimoire.md) | ☑ | Fable, puis Sonnet | sans | L'atelier de sorts et le grimoire, à l'écran | V4-445 |
 | [V5-34](backlog-v5/04-les-regles-sans-classes/34-la-foi-la-ferveur-et-la-faveur.md) | ☑ | Opus | sans | La foi : Ferveur, Faveur gagnée par les actes, prières, faute | V4-446 |
-| [V5-35](backlog-v5/04-les-regles-sans-classes/35-le-pacte-avec-une-puissance.md) | ☐ | Opus | sans | Le pacte avec une puissance, et sa dette | V4-447 |
+| [V5-35](backlog-v5/04-les-regles-sans-classes/35-le-pacte-avec-une-puissance.md) | ☑ | Opus | sans | Le pacte avec une puissance, et sa dette | V4-447 |
 | [V5-36](backlog-v5/04-les-regles-sans-classes/36-lieux-de-magie-et-rituels.md) | ☑ | Opus | sans | Les lieux de magie et le rituel à plusieurs | V4-448 |
 | [V5-37](backlog-v5/04-les-regles-sans-classes/37-les-reglages-de-la-magie-et-de-la-naissance.md) | ☑ | Opus | sans | Les réglages des règles sans classes, au registre du début de partie | V4-449 |
 | [V5-38](backlog-v5/04-les-regles-sans-classes/38-les-recettes-naissent-de-l-histoire.md) | ☑ | Opus | sans | Les recettes naissent de l'histoire du monde | V4-450 |

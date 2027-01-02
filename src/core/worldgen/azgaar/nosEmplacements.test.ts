@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { zAbstractWorld, type AbstractWorld } from "../world";
 import { languesDuMonde } from "../langue";
+import { cleDEspeceDeLaLangue } from "../longevite";
 import { ecartsDuPresent } from "../history/sim/coherence/present";
 import { runSimulation } from "../history/sim/pas";
 import { zAzgaarExport } from "./import";
@@ -38,21 +39,50 @@ describe("avecNosEmplacements", () => {
     expect(notre.geometrie.routes).toHaveLength(notre.world.links.length);
   });
 
-  it("donne à chaque emplacement le peuple, l'État et la foi de sa cellule, et à chaque État une capitale à lui", () => {
-    const parId = new Map(notre.world.sites.map((s) => [s.id, s]));
-    for (const s of notre.world.sites) {
-      const ouest = Number(s.id.slice(2)) % 14 < 7;
-      expect(s).toMatchObject({ stateId: ouest ? "s-1" : "s-2", cultureId: ouest ? "c-1" : "c-2", religionId: "r-1" });
-    }
-    expect(notre.world.states).toHaveLength(2);
-    for (const e of notre.world.states) expect(parId.get(e.capitalSiteId)).toMatchObject({ stateId: e.id, notable: true, settlement: { zone: "capitale" } });
-    expect(parId.has(notre.world.religions![0]!.centerSiteId!)).toBe(true);
+  it("part de rien : aucun État, aucune guerre, une foi populaire par peuple, née à son berceau (V5-81, §36)", () => {
+    const { states, anchors, cultures, religions, sites } = notre.world;
+    expect([states, anchors]).toEqual([[], []]);
+    expect(cultures.length).toBeGreaterThanOrEqual(4);
+    expect(new Set([...cultures, ...religions!].map((x) => x.name)).size).toBe(2 * cultures.length);
+    const parId = new Map(sites.map((s) => [s.id, s]));
+    cultures.forEach((c, k) => {
+      expect(parId.get(c.cradleSiteId!)).toMatchObject({ cultureId: c.id, cradleEffortKm: 0, stateId: null });
+      expect(religions![k]).toMatchObject({ kind: "folk", cultureId: c.id, centerSiteId: c.cradleSiteId });
+      expect(religions![k]).not.toHaveProperty("deity");
+    });
+    for (const s of sites) expect(s.religionId).toBe(religions!.find((r) => r.cultureId === s.cultureId)!.id);
     expect(notre.world.volcanoes![0]!.siteIds.every((id) => parId.has(id))).toBe(true);
+    expect(notre.geometrie.cells.state.every((e) => e === null)).toBe(true);
   });
 
-  it("nomme dans la langue du peuple : les deux moitiés du monde ne sonnent pas pareil", () => {
+  it("ne lit rien de la société de la carte : une autre société sur la même terre donne le même monde", () => {
+    const autre = structuredClone(json);
+    for (const b of autre.pack.burgs) if (b !== 0) Object.assign(b, { name: "Autre", population: 99, state: 1, culture: 2, capital: 0 });
+    for (const c of autre.pack.cultures) Object.assign(c, { name: `Peuple ${c.i}`, base: "b" });
+    for (const s of autre.pack.states) Object.assign(s, { name: `Pays ${s.i}` });
+    for (const r of autre.pack.religions) Object.assign(r, { name: `Culte ${r.i}`, type: "Organized", center: 30 });
+    for (const c of autre.pack.cells) if (c.state) Object.assign(c, { state: 2, culture: 1, religion: 0, pop: 7 });
+    autre.pack.routes = [];
+    const relue = zAzgaarExport.parse(autre);
+    const m = mondeDeLaCarte(autre, relue);
+    expect(avecNosEmplacements(relue, m.world, m.geometrie!)).toEqual(notre);
+  });
+
+  it("donne à chaque peuple sa langue, prise dans les bases de noms, et sa parenté", () => {
     const langues = languesDuMonde(notre.world);
-    expect(langues.get("c-1")).not.toEqual(langues.get("c-2"));
+    const ids = notre.world.cultures.map((c) => c.id);
+    expect(langues.get(ids[0]!)).not.toEqual(langues.get(ids[1]!));
+    // Tout près les uns des autres : ils descendent du premier.
+    expect(notre.world.cultures[0]!.parentId).toBeUndefined();
+    for (const c of notre.world.cultures.slice(1)) expect(ids).toContain(c.parentId);
+  });
+
+  it("montre à l'écran ces peuples-là, du plus étendu au moins étendu, avec l'espèce que dit leur langue", () => {
+    expect(notre.peuples.map((p) => p.id).sort()).toEqual(notre.world.cultures.map((c) => c.id).sort());
+    expect(notre.peuples.reduce((n, p) => n + p.villes, 0)).toBe(notre.world.sites.length);
+    expect([...notre.peuples].sort((a, b) => b.villes - a.villes).map((p) => p.villes)).toEqual(notre.peuples.map((p) => p.villes));
+    const elfe = { ...lue, nameBases: [{ name: "Elven", id: "a", b: "Aelinor,Thalasse,Eldarin,Silvanel" }] };
+    expect(new Set(avecNosEmplacements(elfe, deLaCarte, geometrie!)!.peuples.map((p) => p.proposee))).toEqual(new Set([cleDEspeceDeLaLangue("Elven")]));
   });
 
   it("rend les mêmes emplacements pour la même carte, et rien pour une carte sans climat", () => {
@@ -73,6 +103,14 @@ describe("une carte générée devenue un monde (V5-68)", () => {
     expect(world.terreLibre).toBe(nous ? true : undefined);
     const dessin = blocDe(e, "map_geometry") as { sites: { id: string }[] };
     for (const s of [...world.sites, ...dessin.sites]) expect(s.id).toMatch(nous ? /^e-/ : /^b-|^h-/);
+  });
+
+  it("donne aux peuples de la carte les espèces choisies pour les nôtres, quand elle reprend la main", () => {
+    const naine = { key: "dwarf", name: "Nain", lifespan: 350, adult: 50 };
+    const e = azgaarFileToWorldExport(json, { presentLibre: true, especes: Object.fromEntries(notre.peuples.map((p) => [p.id, naine])) });
+    const { world } = blocDe(e, "generated_world") as { world: AbstractWorld };
+    expect(world.cultures.length).toBeGreaterThan(0);
+    for (const c of world.cultures) expect(c.species?.key).toBe("dwarf");
   });
 
   it("laisse une carte importée avec ses villes", () => {

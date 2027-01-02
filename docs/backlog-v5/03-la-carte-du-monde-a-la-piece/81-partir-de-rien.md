@@ -1,4 +1,4 @@
-# ☐ V5-81 — Partir de rien : les peuples naissent de la terre, sans États ni fois de la carte · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V5-81 — Partir de rien : les peuples naissent de la terre, sans États ni fois de la carte · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
@@ -28,12 +28,31 @@ Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V
 *À ne pas faire.* Ajouter une couche à `COUCHES` ou simuler le peuplement année par année. Toucher à une carte importée ou à un monde existant (test à l'octet près). Donner un nom d'État, de dieu ou de ville qui vienne de la carte.
 
 **Critères d'acceptation**
-- [ ] Dans un monde généré, aucun peuple, aucun État, aucune foi et aucun nom ne vient de la carte (un test le vérifie sur l'export d'essai) ; seules la terre et les bases de noms sont lues.
-- [ ] La même graine rend les mêmes peuples, les mêmes berceaux et la même histoire.
-- [ ] Sur dix cartes du générateur, à 300 et à 1 000 ans, les invariants des §34.5 (tels que remplacés), §35.8 et §36.6 tiennent, ou l'écart est expliqué et accepté par l'auteur.
-- [ ] Une carte importée et un monde créé avant rendent le même journal, à l'octet près.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Dans un monde généré, aucun peuple, aucun État, aucune foi et aucun nom ne vient de la carte (un test le vérifie sur l'export d'essai) ; seules la terre et les bases de noms sont lues.
+- [x] La même graine rend les mêmes peuples, les mêmes berceaux et la même histoire.
+- [x] Sur dix cartes du générateur, à 300 et à 1 000 ans, les invariants des §34.5 (tels que remplacés), §35.8 et §36.6 tiennent, ou l'écart est expliqué et accepté par l'auteur.
+- [x] Une carte importée et un monde créé avant rendent le même journal, à l'octet près.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V5-17, V5-68. V5-18 vient après.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (2 janvier 2027, sans migration).
+- **Les berceaux et les terres** : `berceauxDe` et `partagerLesPeuples` (`worldgen/terreDeLaCarte.ts`), une seule propagation, la mer à quatre fois la distance.
+- **Le monde abstrait** : `azgaar/nosEmplacements.ts` n'écrit plus que nos peuples et leurs fois. Un test donne une tout autre société à la même terre et obtient le même monde, à l'octet près.
+- **Le départ** : `planPopulation` peuple les emplacements à moins de 400 km d'effort du berceau, ouvre les autres aux colons et garde 8 % de terres sauvages.
+- **L'écran** : le résumé d'un monde neuf compte des lieux où bâtir et des peuples à leurs berceaux ; la liste des peuples et de leurs espèces s'y montre aussi, et reste modifiable. « Celui de la carte » garde les peuples de la carte. Le message de repli dit que peuples, villes et frontières sont ceux de la carte.
+- **La frise et la page d'une ville** disent qu'un berceau est plus vieux que la chronique.
+- **Les bancs** : tableau au §36.6. Quarante créations sur quarante sortent de l'histoire. Deux cartes à 1 000 ans demandent un deuxième essai (un État qui tient 77 % des villes ; 86 % de villes passées d'un maître à un autre).
+
+**Ce qui lisait la société de la carte** (point 6) :
+
+| Donnée | Ce qu'elle devient |
+|---|---|
+| `world.states` | vide au départ. `initialState` ne garde que les États du passé ; le présent les réécrit (`mondeDuPresent`), et figures, récits et pages lisent ce présent |
+| `anchors` | vide : aucune guerre imposée, et la durée demandée n'est plus allongée |
+| `religions` | une foi populaire par peuple, centre au berceau ; courants et hérésies en naissent comme avant |
+| `regionId` | les régions de 300 km de V5-68, inchangé |
+| `notable` | un lieu sur douze, les plus grands ; le présent le recalcule avec les capitales |
+| `mapPopulation` | absent au départ : la terre décide des tailles ; le présent y écrit la population atteinte |
+
+Aucune couche n'a besoin d'un État de la carte pour démarrer.

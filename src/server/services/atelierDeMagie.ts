@@ -50,6 +50,10 @@ export interface AtelierDeMagieVu {
   foi: boolean;
   /** V5-34 : les prières que sa Ferveur atteint, et la Faveur qui les paie ; absent : sa foi ne lui prête rien. */
   prieres?: { faveur: number; sorts: SortDuGrimoire[] };
+  /** V5-35 : partie où l'on peut signer un pacte. */
+  pacte: boolean;
+  /** V5-35 : les sorts que sa puissance lui prête, et le crédit qui les paie. */
+  prets?: { credit: number; sorts: SortDuGrimoire[] };
   /** Peut-elle inscrire un sort neuf dans les règles de cette partie ? */
   peutInscrire: boolean;
 }
@@ -58,7 +62,8 @@ export async function atelierDeMagieVu(supabase: TypedClient, p: { entityId: str
   const lu = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, p.locale);
   if (!lu?.competences?.magie) return null;
   const prieres = lu.competences.foi?.prieres ?? new Set<string>();
-  const connus = [...new Set([...sortsAppris(lu.spellcastingData?.known), ...prieres])];
+  const prets = lu.competences.pacte?.prets ?? new Set<string>();
+  const connus = [...new Set([...sortsAppris(lu.spellcastingData?.known), ...prieres, ...prets])];
   const [ctx, reserve, etat, ouvert, fiches] = await Promise.all([
     surPlace(supabase, lu, { campaignId: p.campaignId }),
     reserveDeMagie(supabase, lu),
@@ -90,13 +95,16 @@ export async function atelierDeMagieVu(supabase: TypedClient, p: { entityId: str
   });
   const parCout = grimoire.sort((a, b) => a.cout - b.cout || a.nom.localeCompare(b.nom, "fr"));
   const exaucees = parCout.filter((s) => prieres.has(s.key) && s.effort.geste === "libre");
+  const pretes = parCout.filter((s) => prets.has(s.key) && s.effort.geste === "libre");
   return {
+    ...(pretes.length > 0 ? { prets: { credit: c.pacte?.pacte?.points ?? 0, sorts: pretes } } : {}),
+    pacte: c.pacte !== undefined,
     ...(exaucees.length > 0 ? { prieres: { faveur: c.foi?.entendu === false ? 0 : (c.foi?.foi?.points ?? 0), sorts: exaucees } } : {}),
     foi: c.foi !== undefined,
     reserve: reserve ? { reste: reserve.reste, max: reserve.max } : null,
     renfort: renfortDuLieu(c.magie!.lieu),
     catalogue: competencesDeLAtelier(c.catalogue, c.lecteur.propres, etat.practice?.mixes ?? []),
-    grimoire: parCout.filter((s) => !prieres.has(s.key)),
+    grimoire: parCout.filter((s) => !prieres.has(s.key) && !prets.has(s.key)),
     peutInscrire: ouvert,
   };
 }

@@ -36,6 +36,20 @@ function villesParEtat({ sim }: Histoire): Map<number, number> {
 }
 const vivantes = ({ sim }: Histoire): number => sim.state.sites.filter((s) => s.founded).length;
 
+/** V5-81 — combien de villes vivantes chaque peuple tient : celui qui y compte le plus de gens. `null` sans berceaux. */
+function villesParPeuple({ world, sim }: Histoire): Map<number, number> | null {
+  if (!world.cultures.some((c) => c.cradleSiteId !== undefined)) return null;
+  const { parts, nbParts } = sim.state.population;
+  const out = new Map<number, number>();
+  sim.state.sites.forEach((s, i) => {
+    if (!s.founded) return;
+    const ici = parts.slice(i * nbParts, (i + 1) * nbParts);
+    const k = ici.indexOf(Math.max(...ici));
+    out.set(k, (out.get(k) ?? 0) + 1);
+  });
+  return out;
+}
+
 const habitants = ({ sim }: Histoire): number => sim.state.population.pop.reduce((a, p, i) => a + (sim.state.sites[i]!.founded ? p : 0), 0);
 
 export const INVARIANTS_DU_PRESENT: readonly InvariantDuPresent[] = [
@@ -113,6 +127,33 @@ export const INVARIANTS_DU_PRESENT: readonly InvariantDuPresent[] = [
     mesure: ({ sim }) => {
       const ruines = sim.state.sites.filter((s, i) => !s.founded && sim.state.population.ruinee[i] !== null).length;
       return { compte: ruines, total: ruines + sim.state.sites.filter((s) => s.founded).length };
+    },
+  },
+  {
+    cle: "present_habites",
+    libelle: "Emplacements habités un jour (sans objet quand la carte donne les peuples)",
+    min: 0.5,
+    max: 0.95,
+    pourcent: true,
+    mesure: (h) => ({ compte: h.sim.state.population.fondeeEn.filter((y) => y !== null).length, total: villesParPeuple(h) ? h.sim.state.sites.length : 0 }),
+  },
+  {
+    cle: "present_plus_grand_peuple",
+    libelle: "Part des villes que tient le peuple le plus répandu (sans objet quand la carte donne les peuples)",
+    max: 0.5,
+    pourcent: true,
+    mesure: (h) => {
+      const villes = villesParPeuple(h);
+      return { compte: Math.max(0, ...(villes?.values() ?? [])), total: villes ? vivantes(h) : 0 };
+    },
+  },
+  {
+    cle: "present_peuples",
+    libelle: "Peuples qui tiennent encore une ville, sur trois (sans objet quand la carte donne les peuples)",
+    min: 1,
+    mesure: (h) => {
+      const villes = villesParPeuple(h);
+      return { compte: villes?.size ?? 0, total: villes ? 3 : 0 };
     },
   },
   {

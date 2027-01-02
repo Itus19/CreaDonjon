@@ -7,7 +7,7 @@ describe("l'aperçu d'une carte générée (V4-245)", () => {
   it("annonce le même monde que l'import, sans simuler l'histoire", () => {
     const carte = petiteCarteClimat();
     const { summary } = azgaarFileToWorldExport(carte);
-    expect(apercuDeLaCarte(carte)).toMatchObject({ nom: summary.name, villes: summary.sites, etats: summary.states, anneePresente: summary.presentYear, dureeMinimum: summary.minYears });
+    expect(apercuDeLaCarte(carte)).toMatchObject({ nom: summary.name, anneePresente: summary.presentYear, deLaCarte: { villes: summary.sites, etats: summary.states, dureeMinimum: summary.minYears }, deLaTerre: null });
   });
 
   it("dessine les terres sans rien dévoiler : ni ville, ni route, ni frontière", () => {

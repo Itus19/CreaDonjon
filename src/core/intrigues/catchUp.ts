@@ -5,6 +5,7 @@ import { FOLLOW_UP_TEMPLATES, isLethalTemplate } from "./gabaritsDeSuite";
 import { apresLeDenouement, avancerLaRecherche, chainer, cleDeLaCible, departsAnnonces, germerDUnTort, issueDeLaSuite, mortsDIntrigueDeLAnnee, noterLaReponse, oteQuelquUn, plusUnDepart, seuilDeLaPeur, suitesTropNombreuses, villeEpuisee, type PisteDeRecherche, type VilleDuTort } from "./germination";
 import { faitsDeMaison, issueDeLaQuerelle, ouvrirUneQuerelle, reporterSurLesMaisons, type MaisonsDuRattrapage } from "./querelles";
 import { HOUSE_TEMPLATES } from "./gabaritsDeMaison";
+import { DETTE_DU_PACTE } from "./gabaritsDePacte";
 import { advanceIntrigue, effectsSoFar, outcomeEffects, startIntrigue, thwartIntrigue, type IntrigueEvent, type IntrigueState, type ResolvedEffect } from "./progress";
 import { approcheDeLEtape, denouerLaFace, faitDApproche, visePersonnage } from "./approche";
 import type { BandeDeRenommee } from "../reputation/rumeur";
@@ -161,7 +162,7 @@ function porterLEtat(states: Record<string, PersonState>, e: ResolvedEffect): vo
 }
 
 /** L'état de chaque personne touchée par une intrigue, relu des intrigues elles-mêmes. */
-export function personStatesOf(intrigues: readonly IntrigueState[], templates: readonly IntrigueTemplate[] = [...INTRIGUE_TEMPLATES, ...FOLLOW_UP_TEMPLATES, ...HOUSE_TEMPLATES]): Record<string, PersonState> {
+export function personStatesOf(intrigues: readonly IntrigueState[], templates: readonly IntrigueTemplate[] = [...INTRIGUE_TEMPLATES, ...FOLLOW_UP_TEMPLATES, ...HOUSE_TEMPLATES, DETTE_DU_PACTE]): Record<string, PersonState> {
   const out: Record<string, PersonState> = {};
   const ordered = [...intrigues].sort((a, b) => a.startedWeek - b.startedWeek);
   for (const state of ordered) {
@@ -218,7 +219,7 @@ export function consignerLesTorts(
 export function catchUpCity(input: CityCatchUpInput): CityCatchUp {
   const templates = input.templates ?? INTRIGUE_TEMPLATES;
   const followUps = input.followUps ?? FOLLOW_UP_TEMPLATES;
-  const lookup = [...templates, ...followUps, ...HOUSE_TEMPLATES];
+  const lookup = [...templates, ...followUps, ...HOUSE_TEMPLATES, DETTE_DU_PACTE];
   const siteId = input.pool.siteId;
   const last = input.lastWeek ?? input.toWeek - FIRST_VISIT_WEEKS;
   const semaines = semainesDuRattrapage(input.lastWeek, input.toWeek);

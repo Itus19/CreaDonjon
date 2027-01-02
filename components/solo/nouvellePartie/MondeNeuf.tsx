@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import CarteDuMonde from "@/components/carte/CarteDuMonde";
 import type { ReglagesDeCarte } from "@/lib/monde/reglagesDeCarte";
+import type { DepartDuMonde } from "@/src/core/worldgen/azgaar/apercu";
 import type { CarteNeuve } from "@/lib/monde/useCarteNeuve";
 import ReglerLaCarte from "./ReglerLaCarte";
 
@@ -16,6 +17,7 @@ const PASTILLE = "rounded-full border border-edge px-3 py-1.5 text-sm text-ink t
 
 export default function MondeNeuf({
   carte,
+  depart,
   aJour,
   graine,
   reglages,
@@ -27,6 +29,8 @@ export default function MondeNeuf({
   onImporter,
 }: {
   carte: CarteNeuve;
+  /** Ce dont partira l'histoire : la société de la carte, ou la terre seule (V5-81). */
+  depart: DepartDuMonde | null;
   /** La carte tirée est-elle celle de la graine et des réglages affichés ? */
   aJour: boolean;
   /** La graine du champ si elle est valable, sinon `null`. */
@@ -58,7 +62,7 @@ export default function MondeNeuf({
         )}
       </div>
       <p aria-live="polite" className="text-xs text-ink-muted">
-        {attente ? t("attenteCourte") : prete ? t("resume", { nom: prete.nom, villes: prete.villes, etats: prete.etats, peuples: prete.peuples }) : ""}
+        {attente ? t("attenteCourte") : prete ? depart && t(depart.etats > 0 ? "resume" : "resumeDeLaTerre", { nom: prete.nom, villes: depart.villes, etats: depart.etats, peuples: depart.peuples.length }) : ""}
       </p>
       <div className="flex flex-wrap gap-2">
         {attente ? (
