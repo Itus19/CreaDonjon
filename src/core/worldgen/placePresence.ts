@@ -57,6 +57,15 @@ export function placeTypeOf(name: string, entries: readonly InfoboxEntry[]): Occ
   return (typeEntry ? placeTypeIn(infoboxValueText(typeEntry.value)) : null) ?? placeTypeIn(name);
 }
 
+const MOTS_DE_RUE = "quartier|faubourg|ruelles?|rues?|quais?|esplanade|parvis|place|grand place";
+
+/** V5-65 — une page qui dit une rue ou un quartier : son « Type », ou son nom quand il commence ainsi (« la maison de la rue » n'en est pas une). */
+export function estUneRue(name: string, entries: readonly InfoboxEntry[]): boolean {
+  const mots = (t: string) => normalize(t).replace(/[^a-z]+/g, " ").trim();
+  const type = entries.find((e) => normalize(e.label) === "type");
+  return (type !== undefined && new RegExp(`^(${MOTS_DE_RUE})\\b`).test(mots(infoboxValueText(type.value)))) || new RegExp(`^((le|la|les|l|vieux|haut|bas) )*(${MOTS_DE_RUE})\\b`).test(mots(name));
+}
+
 const MOTS_D_HERBORISTERIE = /\b(herborister\w*|herboristes?|apothicaire\w*|(etal|echoppe|marche|boutique) (aux|d|des|de) (herbes|simples))\b/;
 
 /** V4-80 — l'étal que tient un lieu, d'après son infobox puis son nom ; `null` : une table, ou un lieu qui n'en tient pas. */

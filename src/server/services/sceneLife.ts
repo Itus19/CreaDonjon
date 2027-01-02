@@ -5,7 +5,7 @@ import type { Database } from "@/src/types/database";
 import type { PartOfEdge } from "@/src/core/entity-tree/build-tree";
 import { zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
 import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
-import { placeTypeOf, settlementOf, type PlaceFacts } from "@/src/core/worldgen/placePresence";
+import { estUneRue, placeTypeOf, settlementOf, type PlaceFacts } from "@/src/core/worldgen/placePresence";
 import { settlementForGame } from "@/src/core/worldgen/gameSeed";
 import type { OccupantPlaceType, WikiWorker } from "@/src/core/worldgen/occupants";
 import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
@@ -85,7 +85,7 @@ export async function lireLaVieDuLieu(
   });
 
   const name = entities[0]?.name ?? "";
-  const placeType = placeTypeOf(name, facts[0]?.entries ?? []) ?? (facts[0]?.settlement ? ("street" as const) : null);
+  const placeType = placeTypeOf(name, facts[0]?.entries ?? []) ?? (facts[0]?.settlement || estUneRue(name, facts[0]?.entries ?? []) ? ("street" as const) : null);
   const found = settlementOf(facts);
   if (!placeType || !found) return null;
   // V3.2-45 : une personne calculée ancrée garde sa graine dans la relation, pour reprendre sa place.
