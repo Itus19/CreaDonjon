@@ -16,7 +16,7 @@ import { FAMILLES_NEGOCIEES } from "../../approvisionnement";
 import type { GenreDePeuple } from "../../bandes";
 import type { Biome } from "../../biomes";
 import { CLIMAT_DU_BIOME } from "../../climatDuBiome";
-import { RESSOURCES, VALEUR_DE_RESSOURCE, fertiliteDe, fragiliteDe, lieuDe, natureDeRuine, NATURES_DE_RUINE, reposDe, ressourcesDe } from "../../milieu";
+import { capaciteDuTerroir, RESSOURCES, VALEUR_DE_RESSOURCE, fertiliteDe, fragiliteDe, lieuDe, natureDeRuine, NATURES_DE_RUINE, reposDe, ressourcesDe } from "../../milieu";
 import { facteurDeVie, regneMaximal, rythmeDeLaMemoire, rythmeDesNaissances } from "../../longevite";
 import type { AbstractWorld } from "../../world";
 
@@ -61,6 +61,8 @@ export const CAPACITE_HORS_CARTE: Readonly<Record<Biome, number>> = {
 export interface MondeSim {
   /** La graine du monde : le résumé la garde pour que ses peuples aient partout le même visage (V4-32). */
   graine: number;
+  /** V5-17 — la terre décide des tailles (`AbstractWorld.terreLibre`) ; absent : la carte. */
+  terreLibre?: true;
   /** V4-352 — le réglage du monde ; absent : aucune maison d'aventure. */
   guilde?: CranDeGuilde;
   /** V4-360 — les grands donjons que le monde permet ; absent : aucun. */
@@ -174,7 +176,7 @@ export interface MondeSim {
    */
   facteurTerre: Float64Array;
   boisPerdus: Float64Array;
-  /** V4-40 — ce que la ville nourrit au présent de la carte ; `capacite` sans la couche des terres. */
+  /** V4-40 — ce que la ville nourrit au présent de la carte ; `capacite` sans la couche des terres. V5-17 : là où la terre décide, un sixième de son terroir. */
   capaciteCarte: Float64Array;
 }
 
@@ -331,14 +333,20 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     vieSansVille.push(VIE_SANS_VILLE[biome] ?? (port[i] ? "seafarers" : null));
     horsCarte[i] = site ? 0 : 1;
     // V3.2-196 : la population de la carte, même quand une absence a changé celle de la ville.
+    const land = site?.land ?? libre?.land;
     const habitants = site ? (site.mapPopulation ?? site.settlement.population) : 0;
-    popCarte[i] = habitants;
     capacite[i] = site ? CAPACITE_PAR_HABITANT * Math.max(1, habitants) : CAPACITE_HORS_CARTE[biome];
+    popCarte[i] = habitants;
+    if (world.terreLibre && land) {
+      // V5-17 (§35.4) : les tailles que la carte donnait ne comptent plus, ni pour ce qu'une ville nourrit, ni pour ce qu'elle mettra de temps à grandir.
+      capacite[i] = Math.max(1, capaciteDuTerroir(land));
+      popCarte[i] = site ? capacite[i] / CAPACITE_PAR_HABITANT : 0;
+    }
     const cultureId = site?.cultureId ?? libre?.cultureId ?? null;
     peuple[i] = cultureId === null ? peupleIds.length : (peupleIndice.get(cultureId) ?? peupleIds.length);
     regionOfSite.push(site?.regionId ?? libre?.regionId ?? id);
     // V4-40 : la terre, le relief et le climat du lieu, et ce que son sol cache (dit par la carte, sinon tiré à graine fixe).
-    const lieu = lieuDe({ biome, climate, river: riviere[i] === 1, port: cotiere[i] === 1 });
+    const lieu = lieuDe({ biome, climate, river: riviere[i] === 1, port: cotiere[i] === 1, land });
     fertilite[i] = fertiliteDe(lieu);
     fragilite[i] = fragiliteDe(lieu);
     repos[i] = reposDe(lieu);
@@ -408,6 +416,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     horsCarte,
     peuple,
     graine: world.seed,
+    ...(world.terreLibre ? { terreLibre: true as const } : {}),
     ...(world.guilde ? { guilde: world.guilde } : {}),
     ...(world.grandDonjon && world.grandDonjon !== "aucun" ? { grandDonjon: world.grandDonjon } : {}),
     ...(world.politique ? { politique: world.politique } : {}),

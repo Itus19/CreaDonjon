@@ -6,6 +6,7 @@ import { celluleDe, climatDe } from "../climatDeLaCarte";
 import { lieuDe, metiersDe, ressourcesDe } from "../milieu";
 import { richesseDeLaTaille } from "../history/sim/economie";
 import { deriveSeed } from "../seed";
+import { terreDeLaCarte } from "../terreDeLaCarte";
 import type { AbstractWorld, WorldLink } from "../world";
 import { enKm, idDeLaVilleAjoutee } from "./monde";
 
@@ -76,7 +77,9 @@ export function villeAjoutee(carte: Carte, p: Point, v: { retouche: string; nom:
   const biome = BIOMES[geo.cells.biome[c]!]!;
   const lu = climatDe(geo, p);
   const river = geo.rivers.some((r) => r.cells.includes(c));
-  const lieu = lieuDe({ biome, ...(lu ? { climate: lu.climat } : {}), river });
+  // V5-17 : les champs de la cellule, si les autres villes du monde savent leur terre ; son terroir, non : elle vit au pays de ses voisines.
+  const land = world.sites.some((s) => s.land) ? terreDeLaCarte(geo)?.lieux[c] : undefined;
+  const lieu = lieuDe({ biome, ...(lu ? { climate: lu.climat } : {}), river, ...(land ? { land } : {}) });
   const resources = ressourcesDe(world.seed, id, lieu);
   const etats = new Set(world.states.map((s) => s.id));
   const etat = geo.cells.state[c];

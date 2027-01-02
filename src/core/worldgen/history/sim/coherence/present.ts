@@ -1,10 +1,11 @@
+import { capaciteDuTerroir } from "../../../milieu";
 import type { AbstractWorld } from "../../../world";
 import type { Simulation } from "../pas";
 import type { Mesure, Verification } from "./banc";
 import { racineAdmise } from "./histoire";
 
 /**
- * V4-266 (specs/histoire-du-monde.md §34.5) — les sept invariants du présent :
+ * V4-266 (specs/histoire-du-monde.md §34.5) — les invariants du présent :
  * un monde ne doit ni se vider ni se figer. Le banc les juge dans les deux
  * modes (présent de la carte, présent libre) ; la création d'une partie les
  * relit avant de livrer un monde au présent libre (`histoireDuMonde.ts`).
@@ -35,16 +36,40 @@ function villesParEtat({ sim }: Histoire): Map<number, number> {
 }
 const vivantes = ({ sim }: Histoire): number => sim.state.sites.filter((s) => s.founded).length;
 
+const habitants = ({ sim }: Histoire): number => sim.state.population.pop.reduce((a, p, i) => a + (sim.state.sites[i]!.founded ? p : 0), 0);
+
 export const INVARIANTS_DU_PRESENT: readonly InvariantDuPresent[] = [
   {
     cle: "present_population",
     libelle: "Population du présent, sur celle de la carte",
     min: 1 / 3,
     max: 2.5,
+    // V5-17 : là où la terre décide, la carte ne donne plus de tailles ; c'est `present_remplissage` qui juge.
     mesure: ({ world, sim }) => ({
-      compte: sim.state.population.pop.reduce((a, p, i) => a + (sim.state.sites[i]!.founded ? p : 0), 0),
-      total: world.sites.reduce((a, s) => a + (s.mapPopulation ?? s.settlement.population), 0),
+      compte: habitants({ world, sim }),
+      total: world.terreLibre ? 0 : world.sites.reduce((a, s) => a + (s.mapPopulation ?? s.settlement.population), 0),
     }),
+  },
+  {
+    cle: "present_remplissage",
+    libelle: "Population des villes, sur ce que leurs terres nourrissent (sans objet quand la carte donne les tailles)",
+    min: 0.35,
+    max: 0.9,
+    pourcent: true,
+    mesure: ({ world, sim }) => ({
+      compte: habitants({ world, sim }),
+      total: world.terreLibre ? [...world.sites, ...(world.freeSites ?? [])].reduce((a, s) => a + (s.land ? capaciteDuTerroir(s.land) : 0), 0) : 0,
+    }),
+  },
+  {
+    cle: "present_plus_grande_ville",
+    libelle: "La plus grande ville, sur la ville médiane (sans objet quand la carte donne les tailles)",
+    min: 4,
+    max: 25,
+    mesure: ({ world, sim }) => {
+      const tailles = sim.state.sites.flatMap((s, i) => (s.founded ? [sim.state.population.pop[i]!] : [])).sort((a, b) => a - b);
+      return { compte: tailles.at(-1) ?? 0, total: world.terreLibre ? (tailles[tailles.length >> 1] ?? 0) : 0 };
+    },
   },
   {
     cle: "present_etats",

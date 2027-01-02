@@ -60,14 +60,15 @@ export function mondeDuPresent(carte: AbstractWorld, sim: Simulation): { world: 
     const vide = population === 0;
     const religionId = vide ? site.religionId : foiDe(state, i);
     const s = site.settlement;
-    const lieu = lieuDe({ biome: s.biome, climate: s.climate, river: site.river, port: s.townFeatures?.port });
+    const lieu = lieuDe({ biome: s.biome, climate: s.climate, river: site.river, port: s.townFeatures?.port, land: site.land });
     // Le peuple de la ville reste celui qui l'a nommée (la langue des noms en vient) ; qui y vit aujourd'hui est dans le résumé, et de là dans `peoples`.
     return {
       ...site,
       stateId: maitreDe(i),
       religionId,
       notable: false,
-      mapPopulation: Math.round(monde.capacite[i]! / monde.facteurTerre[i]! / CAPACITE_PAR_HABITANT),
+      // V5-17 : là où la terre décide, `land` dit ce que la ville nourrit ; on garde ses gens à la création, qui peuplent sa campagne une fois pour toutes.
+      mapPopulation: monde.terreLibre ? population : Math.round(monde.capacite[i]! / monde.facteurTerre[i]! / CAPACITE_PAR_HABITANT),
       settlement: {
         ...s,
         population,
@@ -92,6 +93,7 @@ export function mondeDuPresent(carte: AbstractWorld, sim: Simulation): { world: 
       ...(f.river === undefined ? {} : { river: f.river }),
       ...(f.productivity === undefined ? {} : { productivity: f.productivity }),
       ...(f.religionId === undefined ? {} : { religionId: f.religionId }),
+      ...(f.land === undefined ? {} : { land: f.land }),
       settlement: {
         __v: 1,
         seed: deriveSeed(carte.seed, "present-libre", f.id),

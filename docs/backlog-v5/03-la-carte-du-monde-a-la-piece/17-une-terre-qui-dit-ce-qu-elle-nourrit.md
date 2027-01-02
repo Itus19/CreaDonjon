@@ -1,4 +1,4 @@
-# ☐ V5-17 — Une terre qui dit ce qu'elle nourrit : la capacité d'accueil par cellule · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V5-17 — Une terre qui dit ce qu'elle nourrit : la capacité d'accueil par cellule · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
@@ -11,9 +11,9 @@ Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V
 - Banc de cohérence relancé ; écarts dits.
 
 **Critères d'acceptation**
-- [ ] Un marais, une plaine à blé et un versant sec de même biome n'ont pas la même capacité.
-- [ ] Les fourchettes du banc tiennent, ou l'écart est expliqué et accepté par l'auteur.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Un marais, une plaine à blé et un versant sec de même biome n'ont pas la même capacité.
+- [x] Les fourchettes du banc tiennent, ou l'écart est expliqué et accepté par l'auteur.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Lignes directrices (Fable, V5-16).** À lire d'abord : `specs/histoire-du-monde.md` §35.1, §35.3, §35.4, §35.5, §35.8, §35.9 ; ADR 0227.
 
@@ -34,4 +34,12 @@ Thème : [03-la-carte-du-monde-a-la-piece](00-contexte.md) · Index : [BACKLOG_V
 
 **Dépend de.** V5-9, V5-16 (fait, oui de l'auteur donné le 1er janvier 2027), et le banc de partie entière (V4-262).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (1er janvier 2027, sans migration).
+- **La mesure** : `fertiliteDe` croise les champs quand la pente est connue, sinon l'ancien calcul (valeurs figées dans un test) ; `accueilDe` en tire des personnes par km². Les six exemples du §35.3 sont des tests.
+- **La carte** : `terreDeLaCarte.ts` (champs, effort d'un pas, pays, terroir) ; 40 à 85 ms sur Anteau, 70 ko de plus dans le monde abstrait. `land` est écrit par `azgaar/mondeDeLaCarte.ts`, `terreLibre` avec `presentLibre`.
+- **La simulation** : capacité = terroir ÷ 6, rien sous 300 personnes, et la capitale nourrie par ses villes. Cette dernière règle vit dans `terres.ts` et non dans `plafondDeLaVille` : posée sur le seul plafond, elle affamait la capitale chaque année.
+- **Les lecteurs** : réserve de nature, denrées, contrée (sol, métiers, campagnes), savoirs, ville ajoutée par le MJ.
+- **Mesure préalable** : la constante 12,5 est gardée. Sur les emplacements d'Azgaar, la capacité médiane va de 282 à 7 689 selon l'échelle de la carte ; avec ceux de V5-68, de 2 905 à 7 509.
+- **Le banc** : chiffres au §35.8. Un seul réglage (qui existe à l'an zéro). Écarts restants, tous laissés à V5-68 : à 1 000 ans, trois mondes sur quinze juste sous 0,35 de remplissage et une graine d'Anteau à 41 fois la médiane (baisser le plafond de la capitale de quatre à trois fois n'y change rien) ; une carte d'un kilomètre par unité, trop peu agitée. Le garde-fou les rejoue.
+- **Rien ne bouge ailleurs** : sur le monde d'essai, le grand monde et Anteau sans `land`, avec et sans présent libre, 600 ans d'histoire ont la même empreinte que `master` ; de même pour la contrée.
+- **À savoir** : une plaine plate au bord d'un fleuve sous une pluie forte est noyée, donc moins nourricière que sa voisine sans fleuve ; c'est la règle du §35.3.

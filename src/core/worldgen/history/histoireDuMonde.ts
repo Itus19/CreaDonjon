@@ -8,7 +8,7 @@ import type { AvancementDuCalcul } from "./sim/pas";
 /**
  * V4-266 (specs/histoire-du-monde.md §34.5) — l'histoire d'un monde qu'on crée,
  * avec le garde-fou du pire monde. Au présent libre, un monde qui sort des
- * sept invariants n'est pas livré : l'histoire est rejouée avec la graine
+ * invariants n'est pas livré : l'histoire est rejouée avec la graine
  * suivante, trois essais au plus, toujours les mêmes pour une même carte. Au
  * troisième échec, le présent est celui de la carte, comme avant.
  */
@@ -38,6 +38,6 @@ export function* histoireDuMonde(carte: AbstractWorld, options: HistoryOptions):
     const chronicle = chroniqueDe(monde, histoire, options);
     return { world: chronicle.world ?? monde, chronicle, present: { source: "histoire", essais: essai } };
   }
-  const fixe: AbstractWorld = { ...carte, presentLibre: undefined };
+  const fixe: AbstractWorld = { ...carte, presentLibre: undefined, terreLibre: undefined };
   return { world: fixe, chronicle: chroniqueDe(fixe, yield* simulerUnEssai(fixe, options, ESSAIS_DU_PRESENT + 1), options), present: { source: "carte", essais: ESSAIS_DU_PRESENT } };
 }
