@@ -120,7 +120,8 @@ async function lireMonde(supabase: TypedClient, worldId: string): Promise<MondeL
 
   const entities = await listEntitiesForWorld(supabase, worldId);
   const entityIds = entities.map((e) => e.id);
-  const blocks = await listBlocksForEntities(supabase, entityIds);
+  // V5-78 : la carte d'avant un réimport ne sert qu'à l'annuler, dans son monde ; une copie n'en a que faire.
+  const blocks = (await listBlocksForEntities(supabase, entityIds)).filter((b) => b.block_type !== "map_backup");
   const relations = await listRelationsForWorld(supabase, worldId);
   const mechanicalRevisions = await listMechanicalRevisionsForEntities(supabase, entityIds);
 

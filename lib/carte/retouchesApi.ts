@@ -1,3 +1,4 @@
+import type { CarteDAvant, CarteNouvelle, Ecarts } from "@/src/core/worldgen/retouches/reimport";
 import type { RetoucheDuMonde } from "@/src/core/schemas/blocks/mapEdits";
 import type { AdresseDeRetouche, RetoucheDemandee } from "@/src/core/schemas/retoucheDemandee";
 import type { ContreePourLeMj, VillePourLeMj } from "@/src/server/services/retouchesDeLaCarte";
@@ -24,3 +25,6 @@ export const lireVille = (monde: string, siteId: string) => appeler<{ ville: Vil
 export const creerLaPage = (monde: string, siteId: string) => appeler<object>(monde, "", envoi("POST", { page: siteId }));
 export const poser = (monde: string, demande: RetoucheDemandee, remplace: AdresseDeRetouche | null) => appeler<{ monde: RetoucheDuMonde[] }>(monde, "", envoi("POST", { demande, ...(remplace ? { remplace } : {}) }));
 export const retirer = (monde: string, adresse: AdresseDeRetouche) => appeler<{ monde: RetoucheDuMonde[] }>(monde, "", envoi("DELETE", adresse));
+/** V5-78 — la carte corrigée : réimportée, ou la dernière annulée. */
+export const reimporter = (monde: string, nouvelle: CarteNouvelle) => appeler<{ monde: RetoucheDuMonde[]; ecarts: Ecarts; identique: boolean }>(monde, "/reimport", envoi("POST", nouvelle));
+export const annulerLeDernierReimport = (monde: string) => appeler<{ monde: RetoucheDuMonde[]; avant: CarteDAvant }>(monde, "/reimport", { method: "DELETE" });
