@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { join } from "node:path";
-import { ACCES_SANS_MOT_DE_PASSE, argumentsDeCreation, exigerSecret, reglagesDePostgres, sqlDesMotsDePasse, sqlDuSocle } from "../noyau/baseLocale";
+import { ACCES_SANS_MOT_DE_PASSE, argumentsDeCreation, exigerSecret, reglagesDePostgres, seRepareEncore, sqlDesMotsDePasse, sqlDuSocle } from "../noyau/baseLocale";
 import { environnement, executer, exigerReussite, portLibre, programme, type Pieces } from "./commandes";
 
 /**
@@ -77,6 +77,24 @@ export class Postgres {
     rmSync(this.journal, { force: true });
     const { code } = await this.pgCtl("-l", this.journal, "-w", "-t", "120", "start");
     if (code !== 0) throw new Error(`La base n'a pas démarré (code ${code}) : ${existsSync(this.journal) ? readFileSync(this.journal, "utf8").slice(-800) : "aucun journal"}`);
+    await this.attendreLaReparation();
+  }
+
+  /**
+   * Après un arrêt brutal, Postgres rejoue son journal, et `pg_ctl -w` peut rendre
+   * la main avant la fin. Une base qui se répare fait patienter ; toute autre
+   * réponse, même un refus du mot de passe, dit qu'elle est ouverte.
+   */
+  private async attendreLaReparation(): Promise<void> {
+    for (const fin = Date.now() + 120_000; ; await new Promise((r) => setTimeout(r, 100))) {
+      try {
+        await this.sql("select 1");
+        return;
+      } catch (erreur) {
+        if (!seRepareEncore(String(erreur))) return;
+        if (Date.now() > fin) throw erreur;
+      }
+    }
   }
 
   /** Propre d'abord ; une base qui traîne est arrêtée net, et se répare à l'ouverture suivante. */
