@@ -2,7 +2,8 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import type { Cote } from "@/lib/poste/cote";
 import { createAnonClient } from "@/lib/supabase/anon";
-import { coteDeLaRequete } from "@/lib/supabase/cote";
+import { modePoste } from "@/lib/poste/mode";
+import { coteDeLaRequete, HoteInconnu } from "@/lib/supabase/cote";
 import { APP_LOGO_KEYS, DEFAULT_APP_IDENTITY, type AppLogoKey } from "@/src/core/brand/identity";
 import { getAppIdentityRow } from "@/src/server/repos/appIdentity";
 
@@ -53,4 +54,13 @@ const identiteDuCote = unstable_cache(
 );
 
 /** Le côté entre dans la clé du cache : chaque base a son identité (ADR 0238). */
-export const getAppIdentity = async (): Promise<AppIdentity> => identiteDuCote(await coteDeLaRequete());
+export async function getAppIdentity(): Promise<AppIdentity> {
+  try {
+    return await identiteDuCote(await coteDeLaRequete());
+  } catch (erreur) {
+    // Sur un poste sans Internet, la page de la table doit s'afficher quand même : c'est elle qui mène à la machine.
+    if (!modePoste() || erreur instanceof HoteInconnu) throw erreur;
+    console.error("Identité de l'application non lue", erreur);
+    return { ...DEFAULT_APP_IDENTITY, logoUrl: null };
+  }
+}

@@ -1,6 +1,6 @@
 # Lignes directrices — Deux bases dans une app (V5-72)
 
-**Version :** 1.0 — 2 janvier 2027 · rédigées par Fable. **Décision :** ADR 0238 (proposée). **Ticket :** V5-72.
+**Version :** 1.0 — 2 janvier 2027 · rédigées par Fable. **Décision :** ADR 0238. **Ticket :** V5-72.
 **Quand le lire.** Avant toute étape de V5-72, et avant tout ticket qui ajoute un client Supabase, une mémoire de module ou un travail hors requête. Complète `specs/app-sur-le-poste.md` (§2, §3, §9), qu'il ne contredit pas.
 
 ## 1. Vocabulaire
@@ -17,7 +17,7 @@ Sur le portail (Vercel), il n'y a qu'un côté, `table`, et aucune de ces règle
 
 ## 2. Invariants
 
-- **I1. Le côté d'une requête vient de son en-tête `Host`, et de rien d'autre** : ni cookie, ni paramètre, ni en-tête posé par le proxy, ni émetteur d'un jeton.
+- **I1. Le côté d'une requête vient de son en-tête `Host`, et de rien d'autre** : ni cookie, ni paramètre, ni en-tête posé par le proxy, ni émetteur d'un jeton. `x-forwarded-host` le remplace quand Next redemande une page pour une action ; il doit être lui aussi un hôte connu (`coteDesEntetes`).
 - **I2. Un hôte inconnu est refusé** (421, sans corps utile), avant toute construction de client, toute lecture de cookie et toute redirection. Il n'y a pas de côté par défaut sur un poste.
 - **I3. Un client garde le côté de sa naissance**, et refuse d'envoyer une requête à une autre origine que celle de sa base (garde dans son `fetch`).
 - **I4. Un seul module lit l'adresse et les clés des bases**, et lui seul appelle `createServerClient`, `createBrowserClient` et `createClient` de `supabase-js`.

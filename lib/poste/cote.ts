@@ -23,5 +23,18 @@ export function coteDeLHote(hote: string | null | undefined, poste: boolean, env
   return null;
 }
 
+/**
+ * Le côté d'une requête. Après une action, Next redemande lui-même la page
+ * suivante à l'adresse où il écoute (`127.0.0.1`) : l'hôte que la personne
+ * avait demandé n'est plus que dans `x-forwarded-host`. Sans lui, une page de
+ * la machine se rendrait depuis la table. Une page web ne peut pas poser cet
+ * en-tête vers une autre adresse ; et les deux hôtes doivent être connus.
+ */
+export function coteDesEntetes(entetes: { get(nom: string): string | null }, poste: boolean, env: Env = process.env): Cote | null {
+  const cote = coteDeLHote(entetes.get("host"), poste, env);
+  const relaye = entetes.get("x-forwarded-host");
+  return cote === null || relaye === null ? cote : coteDeLHote(relaye, poste, env);
+}
+
 /** L'origine d'un côté, sur un poste : pour les redirections et le lien vers l'autre côté. */
 export const origineDuCote = (cote: Cote, env: Env = process.env) => `http://${HOTES[cote]}:${env.PORT}`;

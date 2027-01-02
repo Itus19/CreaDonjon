@@ -2121,6 +2121,8 @@
     "direQuiJeSuis": "Passer par la table en ligne"
   },
   "accueil": {
+    "nouvellePartie": "Nouvelle partie",
+    "nouvellePartieNote": "En solo, même sans Internet, avec les règles officielles",
     "jouerSoloIci": "Jouer en solo sur cette machine",
     "jouerSoloIciNote": "Même sans Internet, avec les règles officielles.",
     "jouerSoloEnLigne": "Jouer en solo en ligne",
@@ -3319,6 +3321,7 @@
     "queteCocheImpossible": "Impossible de cocher cette étape."
   },
   "ecranTitre": {
+    "jouerIci": "Jouer sur cette machine",
     "menu": "‹ Menu",
     "titreMenu": "Menu d'entrée",
     "seConnecter": "Se connecter",

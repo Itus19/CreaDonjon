@@ -49,6 +49,25 @@ export default function NouveauMonde({
       {t("retour")}
     </button>
   );
+  // V5-72 : sur la machine, un seul chemin ; le bouton y mène tout droit.
+  if (cote?.cote === "machine") {
+    return (
+      <Link
+        href="/nouvelle-partie"
+        className={`bg-accent text-accent-ink transition-colors hover:bg-accent-hover ${enCase ? "flex h-full w-full flex-col justify-center gap-1 rounded-lg px-5 py-3 text-left" : `rounded-full px-6 py-3 text-center text-base font-semibold ${pleineLargeur ? "w-full" : ""}`}`}
+      >
+        {enCase ? (
+          <>
+            <span className="text-base font-semibold">{t("nouvellePartie")}</span>
+            <span className="text-sm">{t("nouvellePartieNote")}</span>
+          </>
+        ) : (
+          t("nouvellePartie")
+        )}
+      </Link>
+    );
+  }
+
   const classeChoix =
     "rounded-lg border border-edge bg-panel-raised px-4 py-2.5 text-left text-sm text-ink transition-colors hover:border-accent";
 
@@ -87,12 +106,10 @@ export default function NouveauMonde({
             <>
               <p className="mb-2 text-sm font-medium text-ink">{t("queFaire")}</p>
               <div className="flex flex-col gap-2">
-                {cote?.cote !== "machine" && (
-                  <button type="button" onClick={() => setChemin("mener")} className={classeChoix}>
-                    {t("menerPartie")}
-                  </button>
-                )}
-                {cote?.cote === "table" && (
+                <button type="button" onClick={() => setChemin("mener")} className={classeChoix}>
+                  {t("menerPartie")}
+                </button>
+                {cote && (
                   <a href={`${cote.porte}?vers=/nouvelle-partie`} className={classeChoix}>
                     {t("jouerSoloIci")}
                     <span className="block text-xs text-ink-muted">{t("jouerSoloIciNote")}</span>
@@ -100,14 +117,12 @@ export default function NouveauMonde({
                 )}
                 {jouerSolo && (
                   <Link href="/nouvelle-partie" className={classeChoix}>
-                    {t(cote?.cote === "table" ? "jouerSoloEnLigne" : "jouerSolo")}
+                    {t(cote ? "jouerSoloEnLigne" : "jouerSolo")}
                   </Link>
                 )}
-                {cote?.cote !== "machine" && (
-                  <button type="button" onClick={() => setChemin("rejoindre")} className={classeChoix}>
-                    {t("rejoindreTable")}
-                  </button>
-                )}
+                <button type="button" onClick={() => setChemin("rejoindre")} className={classeChoix}>
+                  {t("rejoindreTable")}
+                </button>
               </div>
             </>
           )}

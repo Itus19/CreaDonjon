@@ -142,7 +142,9 @@ Un quatrième chemin privilégié : les changements signés du moteur ([ADR 0041
 | Partage, invitations, comptes, mots de passe (clé service-role) | les trois fichiers ci-dessus | renvoie au portail (`proxy.ts`) |
 | Aperçu public de son propre monde | clé service-role | session de la personne, mêmes filtres (`publicShare.ts`) |
 | Clés d'API des fournisseurs d'IA | en base, chiffrées par `AI_SECRETS_KEY` | fichier chiffré de la machine (`src/server/ai/clesDuPoste.ts`) |
-| Signatures du moteur | sa clé (`engineSigning.ts`) | demandées au portail (`signatureAuPortail.ts`) |
+| Signatures du moteur | sa clé (`engineSigning.ts`) | côté table, demandées au portail (`signatureAuPortail.ts`) ; côté machine, la clé de la machine |
+
+**Deux bases, deux adresses** (V5-72, [ADR 0238](adr/0238-deux-origines-une-app.md), [`specs/deux-bases-une-app.md`](../specs/deux-bases-une-app.md)). Sur un poste, `http://127.0.0.1:P` lit la table en ligne et `http://solo.localhost:P` la base de la machine. L'hôte demandé décide, une fois, dans `lib/poste/cote.ts` ; `lib/supabase/cote.ts` est le seul endroit qui construit les clients du serveur. Un client garde son côté ; une mémoire de module passe par `cleParCote` ; rien ne lit les deux bases à la fois. On passe de l'un à l'autre par la porte (`app/auth/machine`, puis `app/auth/poste`), qui ne porte que l'identité de la personne. La base elle-même (`poste/src/base/` : Postgres, PostgREST et l'aiguilleur qui parle comme Supabase) s'ouvre et se ferme avec l'app.
 
 **La fenêtre du poste** (V4-5, [ADR 0188](adr/0188-l-installateur.md)) vit dans `poste/`, avec ses propres dépendances. Elle démarre le serveur de l'app, l'affiche et l'arrête ; rien du jeu n'y est. `poste/src/noyau/` est pur et testé avec le reste ; `poste/src/electron/` est le seul endroit qui importe Electron (ESLint). Rien hors de `poste/` ne l'importe.
 

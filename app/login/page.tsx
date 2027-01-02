@@ -3,7 +3,7 @@ import { modePoste, urlDuPortail } from "@/lib/poste/mode";
 import { getAppIdentity } from "@/src/server/services/appIdentity";
 import { getTranslations } from "next-intl/server";
 import { CadreTitre, PANNEAU_VERRE, TITRE_PANNEAU } from "@/components/brand/CadreTitre";
-import { origineDuCote } from "@/lib/poste/cote";
+import { laMachineEstPrete, origineDuCote } from "@/lib/poste/cote";
 import { coteDeLaRequete } from "@/lib/supabase/cote";
 import { EcranTitre } from "./EcranTitre";
 
@@ -30,7 +30,7 @@ export default async function LoginPage() {
   }
   return (
     <Suspense fallback={null}>
-      <EcranTitre name={name} tagline={tagline} logoKey={logoKey} logoUrl={logoUrl} portail={modePoste() ? urlDuPortail() : null} />
+      <EcranTitre name={name} tagline={tagline} logoKey={logoKey} logoUrl={logoUrl} portail={modePoste() ? urlDuPortail() : null} machine={modePoste() && laMachineEstPrete() ? `${origineDuCote("machine")}/` : null} />
     </Suspense>
   );
 }

@@ -21,6 +21,10 @@
     Object.defineProperty(window, nom, { value: stockage, configurable: true });
   }
 
+  // Ailleurs que sur `localhost` ou `127.0.0.1`, le générateur s'enregistre pour marcher hors ligne. Un cadre
+  // isolé n'y a pas droit : y toucher arrête tout avant la carte. Sans la propriété, il s'en passe (V5-72).
+  delete Navigator.prototype.serviceWorker;
+
   // Les réglages choisis dans l'app (V4-246) : le générateur les lit comme s'ils étaient verrouillés chez lui.
   const verrous = new URLSearchParams(location.search).get("verrous");
   if (verrous) localStorage.setItem("fmg-locks", verrous);

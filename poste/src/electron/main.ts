@@ -30,10 +30,10 @@ const dossier = process.env.POSTE_DOSSIER ?? join(app.getPath("appData"), "CreaD
 app.setPath("userData", dossier);
 
 /**
- * V5-67 — la base de la machine reste éteinte tant que V5-72 n'est pas fini.
- * Seul l'essai de l'installateur pose cette variable.
+ * V5-72 — la base de la machine s'ouvre avec l'app. `POSTE_BASE=0` l'éteint :
+ * il ne reste alors que la table en ligne, comme avant.
  */
-const AVEC_LA_BASE = process.env.POSTE_BASE === "1";
+const AVEC_LA_BASE = process.env.POSTE_BASE !== "0";
 const PIECES_DE_LA_BASE = { dossier: join(RESSOURCES, app.isPackaged ? "base" : "pieces") };
 const MIGRATIONS = app.isPackaged ? join(RESSOURCES, "migrations") : join(RESSOURCES, "..", "supabase", "migrations");
 const REGLES = join(RESSOURCES, "regles", "regles-officielles.copie");

@@ -388,12 +388,14 @@ export default function HomeScreen({
   jouerSolo: boolean;
 }) {
   const t = useTranslations("accueil");
+  // V5-72 : sur la machine, on ne joue qu'en solo ; les deux autres groupes n'y existent pas.
+  const surLaMachine = useSurLaMachine();
   const estTelephone = useMatchMedia(WINDOWS_MOBILE_QUERY);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = worlds.find((w) => w.id === selectedId) ?? null;
   const repartition = repartirMondes(worlds);
-  const [onglet, setOnglet] = useState<OngletMondes>(() => premierOnglet(repartition));
-  const onglets = ongletsMondes(repartition, canUseSoloMode);
+  const [onglet, setOnglet] = useState<OngletMondes>(() => (surLaMachine ? "solo" : premierOnglet(repartition)));
+  const onglets: OngletMondes[] = surLaMachine ? ["solo"] : ongletsMondes(repartition, canUseSoloMode);
   const [zone, etroit] = useZoneEtroite(LARGEUR_ETROITE);
   const seances = prochainesSeances(worlds);
   const visite = useDerniereVisite();
@@ -438,7 +440,7 @@ export default function HomeScreen({
     );
   }
 
-  const colonnes = colonnesMondes(repartition);
+  const colonnes: OngletMondes[][] = surLaMachine ? [["solo"]] : colonnesMondes(repartition);
   const nouveauMonde = <NouveauMonde menerPartie={menerPartie} jouerSolo={jouerSolo} enCase />;
   const avecBande = seances.length > 0 || reprise !== null;
   // Moyen : les listes l'une sous l'autre, le détail à côté. Large : une colonne par groupe.

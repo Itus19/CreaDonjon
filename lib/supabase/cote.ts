@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { createServerClient, type CookieMethodsServer } from "@supabase/ssr";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { coteDeLHote, type Cote } from "@/lib/poste/cote";
+import { coteDesEntetes, type Cote } from "@/lib/poste/cote";
 import { modePoste } from "@/lib/poste/mode";
 
 /**
@@ -24,7 +24,7 @@ export class HoteInconnu extends Error {
 /** Mémoïsé pour le rendu en cours. Sur le portail, l'hôte n'est pas lu : une page statique le reste. */
 export const coteDeLaRequete = cache(async function coteDeLaRequete(): Promise<Cote> {
   if (!modePoste()) return "table";
-  const cote = coteDeLHote((await headers()).get("host"), true);
+  const cote = coteDesEntetes(await headers(), true);
   if (!cote) throw new HoteInconnu();
   return cote;
 });

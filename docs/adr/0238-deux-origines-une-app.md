@@ -1,7 +1,7 @@
 # 0238 — Deux origines, une app : l'hôte de la requête décide de la base
 
 **Date :** 2027-01-02
-**Statut :** proposée (V5-72). Suit les ADR 0142, 0232 et 0234. Lignes directrices : `specs/deux-bases-une-app.md`.
+**Statut :** acceptée (V5-72). Suit les ADR 0142, 0232 et 0234. Lignes directrices : `specs/deux-bases-une-app.md`.
 
 ## Contexte
 
@@ -21,7 +21,7 @@ La dernière. Sur un poste, un seul serveur de l'app répond à deux origines, s
 - `http://127.0.0.1:P` reste **la table** (la base en ligne). C'est l'origine d'aujourd'hui : la session, les préférences d'écran et le cache des personnes déjà installées sont gardés ;
 - `http://solo.localhost:P` est **la machine** (la base du poste). Chromium résout ce nom sans DNS.
 
-1. **Le côté se décide une fois, d'après l'en-tête `Host`, par une fonction pure** (`lib/poste/cote.ts`). Un hôte qui n'est pas l'un des deux, au caractère près, est refusé avant qu'aucun client ne soit construit : ni côté par défaut, ni repli. C'est aussi la réponse au détournement de DNS (« rebinding »), que le serveur de l'app ne contrôlait pas jusqu'ici.
+1. **Le côté se décide une fois, d'après l'en-tête `Host`, par une fonction pure** (`lib/poste/cote.ts`). Un hôte qui n'est pas l'un des deux, au caractère près, est refusé avant qu'aucun client ne soit construit : ni côté par défaut, ni repli. C'est aussi la réponse au détournement de DNS (« rebinding »), que le serveur de l'app ne contrôlait pas jusqu'ici. Une exception, trouvée à l'essai : après une action, Next redemande lui-même la page suivante à `127.0.0.1` ; l'hôte demandé n'est alors que dans `x-forwarded-host`, lu s'il est lui aussi l'un des deux (`coteDesEntetes`).
 2. **Un seul module construit les clients** (`lib/supabase/cote.ts`). Les points d'entrée existants gardent leur nom et leur signature et passent par lui ; rien ne change dans les 370 fichiers. Lui seul lit l'adresse et les clés des deux bases ; un test de structure le vérifie.
 3. **Le navigateur sépare le reste** : cookies, `localStorage`, cache et liens relatifs suivent l'origine. Le cookie de session porte en plus un nom propre à chaque côté.
 4. **Ce qui vit hors d'une requête porte son côté.** Un client garde le côté de sa naissance ; une mémoire de module range ses clés par côté ; chaque client refuse d'envoyer une requête ailleurs qu'à sa base.

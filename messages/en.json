@@ -2121,6 +2121,8 @@
     "direQuiJeSuis": "Go through the online table"
   },
   "accueil": {
+    "nouvellePartie": "New game",
+    "nouvellePartieNote": "Solo, even offline, with the official rules",
     "jouerSoloIci": "Play solo on this computer",
     "jouerSoloIciNote": "Even offline, with the official rules.",
     "jouerSoloEnLigne": "Play solo online",
@@ -3319,6 +3321,7 @@
     "queteCocheImpossible": "This step could not be ticked."
   },
   "ecranTitre": {
+    "jouerIci": "Play on this computer",
     "menu": "‹ Menu",
     "titreMenu": "Entry menu",
     "seConnecter": "Sign in",
