@@ -32,12 +32,19 @@
 // --avec ancien.json met un relevé d'avant à côté de celui-ci.
 
 import { existsSync, readFileSync } from "node:fs";
-import { azgaarToAbstractWorld, zAzgaarExport } from "../src/core/worldgen/azgaar/import";
+import { zAzgaarExport } from "../src/core/worldgen/azgaar/import";
+import { mondeDeLaCarte } from "../src/core/worldgen/azgaar/mondeDeLaCarte";
 import { MONDE_ESSAI } from "../src/core/worldgen/history/mondeEssai";
 import { deriveSeed } from "../src/core/worldgen/seed";
 import { evaluer, passer, VERIFICATIONS, type Passage, type Resultat, type Verification } from "../src/core/worldgen/history/sim/coherence";
 import { ecrireLeReleve, lireLesOptions } from "./partie/fichiers";
 import { courbesDe, mesuresDe, tempsDe, type MesureDeCoherence } from "./partie/page";
+
+/** V5-17 : la carte, avec ce que sa géométrie dit de sa terre. */
+const lireLaCarte = (fichier: string) => {
+  const json: unknown = JSON.parse(readFileSync(fichier, "utf8"));
+  return mondeDeLaCarte(json, zAzgaarExport.parse(json)).world;
+};
 
 const { positionnels: [carteArg, grainesArg, anneesArg, grainesCarteArg], sortie, avec } = lireLesOptions(process.argv.slice(2));
 const graines = grainesArg === undefined ? 20 : Number(grainesArg);
@@ -52,7 +59,7 @@ const t0 = performance.now();
 const anteau: Passage[] = [];
 if (carteArg !== undefined && carteArg !== "-") {
   if (!existsSync(carteArg)) throw new Error(`Carte introuvable : ${carteArg}`);
-  const world = azgaarToAbstractWorld(zAzgaarExport.parse(JSON.parse(readFileSync(carteArg, "utf8"))));
+  const world = lireLaCarte(carteArg);
   anteau.push(passer(world, annees, { chrono: true }));
   for (let k = 1; k < grainesCarte; k++) anteau.push(passer({ ...world, seed: deriveSeed(world.seed, "coherence", k) }, annees));
 }
@@ -62,8 +69,8 @@ const tAnteau = performance.now() - t0;
 const essais: Passage[] = [];
 for (let k = 0; k < graines; k++) essais.push(passer({ ...MONDE_ESSAI, seed: deriveSeed(MONDE_ESSAI.seed, "coherence", k) }, annees));
 const essaisAllies: Passage[] = essais.map((p) => passer({ ...p.world, diplomatie: "alive" }, annees));
-/** V4-266 : les mêmes graines, présent libre. */
-const libres: Passage[] = anteau.map((p) => passer({ ...p.world, presentLibre: true }, annees));
+/** V4-266 : les mêmes graines, présent libre ; V5-17 : comme à la création d'un monde, la terre y décide des tailles. */
+const libres: Passage[] = anteau.map((p) => passer({ ...p.world, presentLibre: true, ...(p.world.sites.every((s) => s.land) ? { terreLibre: true } : {}) }, annees));
 const essaisLibres: Passage[] = essais.map((p) => passer({ ...p.world, presentLibre: true }, annees));
 /** V4-268 : les mêmes graines, les personnes en place décident. */
 const decides: Passage[] = anteau.map((p, k) => passer({ ...p.world, personnes: "decident" }, annees, k === 0 ? { chrono: true } : {}));

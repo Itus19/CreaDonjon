@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mondeDEssai } from "./essai";
+import { avecSaTerre } from "../terreDeLaCarte";
 import { indexerLaContree, oasisDe } from "./monde";
 
 /** V5-11 — ce que le palier Monde dit à la contrée. */
@@ -58,5 +59,25 @@ describe("indexerLaContree", () => {
     expect(oasisDe(monde.cellules[5]!)).toBeGreaterThan(0);
     expect(oasisDe(monde.cellules[6]!)).toBe(0);
     expect(oasisDe(mondeDEssai().monde.cellules[5]!)).toBe(0);
+  });
+});
+
+describe("les campagnes d'un monde qui sait sa terre (V5-17, §35.4)", () => {
+  const { geo, aIndexer } = mondeDEssai();
+  const avec = avecSaTerre({ __v: 1, seed: aIndexer.seed, presentYear: 300, cultures: [], states: [], anchors: [], sites: [...aIndexer.sites], links: [...aIndexer.links] }, geo);
+  const pour = (facteur: number) => indexerLaContree(geo, { ...aIndexer, sites: avec.sites.map((s) => ({ ...s, settlement: { ...s.settlement, population: Math.round((s.land!.terroir / 6) * facteur) } })) });
+  const ruraux = (m: ReturnType<typeof pour>, id: string) => m.pays.get(id)!.reduce((n, c) => n + m.cellules[c]!.ruraux, 0);
+
+  it("donne à une ville pleine un pays plein, et à une ville à moitié vide un pays à moitié en friche", () => {
+    const [pleine, moitie] = [pour(1), pour(0.5)];
+    for (const s of avec.sites) {
+      expect(ruraux(pleine, s.id) / ((5 / 6) * s.land!.terroir)).toBeCloseTo(1, 1);
+      expect(ruraux(moitie, s.id) / ruraux(pleine, s.id)).toBeCloseTo(0.5, 1);
+    }
+  });
+
+  it("lit la même terre que la carte", () => {
+    expect(pour(1).cellules[6]!.lieu).toMatchObject({ riviere: true, relief: 0 });
+    expect(mondeDEssai().monde.cellules[6]!.lieu).toBeUndefined();
   });
 });

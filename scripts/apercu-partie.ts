@@ -2,7 +2,8 @@ import { changerDeJour, suivreLesPhrases, sourceDe } from "./partie/provenance";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
-import { azgaarToAbstractWorld, zAzgaarExport } from "../src/core/worldgen/azgaar/import";
+import { zAzgaarExport } from "../src/core/worldgen/azgaar/import";
+import { mondeDeLaCarte } from "../src/core/worldgen/azgaar/mondeDeLaCarte";
 import { passer } from "../src/core/worldgen/history/sim/coherence";
 import { petiteCarte } from "../src/core/worldgen/azgaar/petiteCarte";
 import { sceneCalendarDate } from "../src/core/rules/scene";
@@ -193,7 +194,7 @@ async function main(): Promise<void> {
   } else if (mesure) console.log(`Deux passages, mêmes faits montrés (empreinte ${suivi.empreinte}).`);
   const releve: RelevePartie = mesure ? { ...suivi, tours: mesure.tours, parTable: mesure.parTable } : suivi;
   // Les courbes et le temps par couche viennent du même monde, simulé une fois de plus, hors de la base.
-  const histoire = passer(azgaarToAbstractWorld(zAzgaarExport.parse(passage.carteJson)), passage.annees, { chrono: true });
+  const histoire = passer(mondeDeLaCarte(passage.carteJson, zAzgaarExport.parse(passage.carteJson)).world, passage.annees, { chrono: true });
   const n = (x: number) => Math.round(x).toLocaleString("fr-FR");
   console.log(`\n${"Tour".padEnd(22)} ${"nombre".padStart(7)} ${"requêtes".padStart(9)} ${"vagues".padStart(7)} ${"Ko lus".padStart(8)} ${"Ko écrits".padStart(9)} ${"moteur ms".padStart(10)}  (médianes)`);
   for (const l of coutsParGenre(releve.tours)) console.log(`${l.genre.padEnd(22)} ${n(l.tours).padStart(7)} ${n(l.requetes).padStart(9)} ${n(l.vagues).padStart(7)} ${n(l.octetsLus / 1024).padStart(8)} ${n(l.octetsEcrits / 1024).padStart(9)} ${n(l.msMoteur).padStart(10)}`);

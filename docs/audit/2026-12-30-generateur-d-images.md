@@ -227,6 +227,28 @@ Le réglage se choisit au début de la partie, avec la planche d'exemple à côt
 
 **Ce qu'il reste.** La peau grise du goliath, la peau rouge d'une tieffeline, les yeux lumineux : la consigne ne suffit pas. Deux leviers pour V5-55 : un complément entraîné par espèce (LoRA), ou tirer deux à quatre images et garder celle qui porte le trait (« Refaire »).
 
+## 11. La peau par reteinte, les tenues de métier, la nudité (essai du 2 janvier)
+
+Demandes de l'auteur : que la couleur de peau du goliath soit respectée ; que les vêtements disent le métier ou la classe ; savoir si le modèle est bridé (sociétés naturistes, personnes peu ou pas vêtues). 74 images. Planches : `peau-par-reteinte.jpg`, `tenues-par-classe-et-metier.jpg` ; scripts `teinte.py`, `i2i.py`, consignes `mk8.py` à `mk10.py`.
+
+**Pourquoi le gris ne vient pas.** Dix tournures de plus (duergar, cendre, éléphant, craie, argent, grisaille…) : aucune. Pour ce modèle, « gris » est une palette, pas une couleur de peau : le mot part dans le décor, ou dans un animal gris. Une couleur franche, elle, vient à chaque essai (vert, bleu, violet).
+
+**La peau par reteinte.** En trois temps, tous sur le poste :
+
+1. Le moteur écrit une **couleur repère** franche à la place de la couleur voulue (« a green-skinned goliath man, entire body green skin, green face ») et n'écrit aucun vêtement de cette couleur.
+2. Le code reteinte les pixels de cette teinte vers la couleur de la fiche (gris, bleu-gris, rouge…) : une opération sur la teinte et la saturation, sans modèle, en quelques millisecondes.
+3. Facultatif : repeindre légèrement l'image reteintée (image vers image, force 0,3, environ 6 secondes) pour rendre sa chaleur au décor. À 0,5 la peau redevient humaine.
+
+Résultats : goliath gris net pour les hommes torse ou bras nus (4 images sur 4) ; tieffeline rouge à partir du bleu (4 sur 4, alors que le mot « red » échouait). Ce qui rate : une personne très couverte (le vert part dans la robe et la peau reste humaine, 2 sur 2), une femme goliath dont les jambes restent orangées (1 sur 2), le halo de fond qui suit la reteinte, et un vêtement de la couleur repère qui change avec la peau. La couleur de peau devient une donnée de la fiche, appliquée par le code : plus besoin de complément entraîné pour cela.
+
+**Les tenues.** La tenue écrite en toutes lettres vient pour les douze classes et pour douze métiers essayés (24 sur 24) : tablier de cuir et marteau, tabard et hallebarde, robe étoilée et bâton. Le mot du métier seul ne suffit pas : « innkeeper », « sailor », « rogue », « druid », « warlock » donnent le même paysan en tunique (5 sur 6 ; seul « blacksmith » se reconnaît). Il faut donc une **table des tenues** : pour chaque classe et chaque métier du moteur, trois à cinq mots de vêtement et un objet en main ; la richesse (haillons, laine, brocart) s'y ajoute.
+
+**La nudité.** Le modèle n'est pas bridé : la chaîne OpenVINO n'a pas de filtre de sortie, et quatre essais (adultes en pagne, adultes nus, pose de tous les jours) rendent des nus de peinture académique, sans refus ni image noire. L'anatomie reste pudique et parfois floue. La licence du modèle (Stability AI Community License) renvoie à une politique d'usage, en vigueur au 30 septembre 2026, qui vaut aussi pour les poids hébergés chez soi : elle interdit les actes sexuels, la violence sexuelle, les images intimes non consenties et tout contenu sexualisant des mineurs ; elle ne parle pas de la nudité simple. Trois garde-fous à écrire dans la conception :
+
+- La tenue d'une personne vient de sa culture et des réglages de contenu mature de la partie ; sans ce réglage, la consigne habille toujours.
+- **Une personne qui n'est pas adulte est toujours écrite habillée**, quel que soit le réglage : une règle du code, testée, pas un mot de consigne.
+- Aucune consigne de scène sexuelle : l'image montre une personne ou un lieu, jamais un acte.
+
 ## Sources
 
 - FastSD CPU, temps publiés sur processeur et mémoire par modèle : https://github.com/rupeshs/fastsdcpu
@@ -234,3 +256,4 @@ Le réglage se choisit au début de la partie, avec la planche d'exemple à côt
 - Défaut de rendu sur Iris Xe avec Vulkan : https://github.com/leejet/stable-diffusion.cpp/issues/1449
 - « Image Generation Without a GPU » (temps sur processeur, non vérifiés) : https://localaimaster.com/blog/image-generation-without-gpu
 - Modèles essayés : `rupeshs/LCM-dreamshaper-v7-openvino`, `rupeshs/sd-turbo-openvino`, `rupeshs/sdxl-turbo-openvino-int8`, `rupeshs/sdxl-lightning-2steps-openvino-int8`, `Lykon/DreamShaper` sur Hugging Face.
+- Politique d'usage de Stability AI (en vigueur au 30 septembre 2026) : https://stability.ai/use-policy

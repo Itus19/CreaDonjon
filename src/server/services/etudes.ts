@@ -351,7 +351,7 @@ async function porterUnSavoir(supabase: TypedClient, p: Qui & { scene: SceneStat
   }
   const [carte, calendrier] = await Promise.all([lireLaCarte(supabase, p.worldId), getCalendar(supabase, p.worldId)]);
   const site = carte?.map.world.sites.find((x) => x.id === ici.ville.siteId);
-  const reunit = villeDuSavoirDeLaPage(ici.ville, { riviere: site?.river === true, villesDeLEtat: site?.stateId ? carte!.map.world.sites.filter((x) => x.stateId === site.stateId).length : 1 });
+  const reunit = villeDuSavoirDeLaPage(ici.ville, { riviere: site?.river === true, land: site?.land, villesDeLEtat: site?.stateId ? carte!.map.world.sites.filter((x) => x.stateId === site.stateId).length : 1 });
   const issue = issueDuPassage({ porteur: parLivre ? "book" : "person", keeper: null, deja: tenuIci !== undefined, admise: () => ceQuiManque(reunit, s.savoir) === null });
   if (issue === "deja") return dit(ETUDES_FR.dejaIci(s.savoir));
   if (issue !== "prend") return dit(ETUDES_FR.manque(s.savoir, ceQuiManque(reunit, s.savoir) ?? "population"));

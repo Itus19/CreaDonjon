@@ -1,4 +1,4 @@
-import type { Ressource } from "../worldgen/milieu";
+import { lieuDe as milieuDe, rendementDuLieu, type Ressource } from "../worldgen/milieu";
 import { kmDuJour } from "../voyage/vitesse";
 import type { AbstractWorld, WorldSite } from "../worldgen/world";
 import { FAMILLES_DE_DENREES, FAMILLES_NOURRICIERES, corrigerDuRelief, productionDuBiome, reliefDe, type FamilleDeDenree, type Relief } from "./familles";
@@ -42,6 +42,9 @@ export function lieuDe(site: WorldSite): Lieu {
 /** V4-40 — la famille de denrées que nourrit chaque ressource du lieu. */
 const FAMILLE_DE_RESSOURCE: Readonly<Record<Ressource, FamilleDeDenree>> = { metal: "iron", salt: "salt", timber: "timber", stone: "stone", precious: "precious" };
 
+/** Ce qui pousse aux champs, et que la fertilité du lieu fait donc monter ou baisser. */
+const CULTIVEES: readonly FamilleDeDenree[] = ["grain", "produce"];
+
 /** Ce que la campagne et les ateliers d'une ville produisent de chaque famille, de 0 à 4. */
 export function productionDe(l: Lieu, biens: AbstractWorld["goodsByBiome"]): Record<FamilleDeDenree, number> {
   const { site } = l;
@@ -56,6 +59,9 @@ export function productionDe(l: Lieu, biens: AbstractWorld["goodsByBiome"]): Rec
     if (bien !== undefined && bien > base[f]) base[f] = (base[f] + bien) / 2;
   }
   const p = corrigerDuRelief(base, { relief: l.relief, cotiere: l.cotiere, fleuve: site.river === true, desert: biome === "hot_desert" || biome === "cold_desert" });
+  // V5-17 : les champs d'un marais, d'une plaine et d'un versant du même biome ne rendent pas pareil.
+  const rendement = rendementDuLieu(milieuDe({ biome, climate: site.settlement.climate, river: site.river, land: site.land }));
+  for (const f of CULTIVEES) p[f] = Math.min(4, p[f] * rendement);
   // V4-40 : une mine, une saline, un bois ou une carrière au pied de la ville, et le marché s'en ressent.
   for (const r of site.settlement.resources ?? []) p[FAMILLE_DE_RESSOURCE[r]] = Math.min(4, Math.max(3, p[FAMILLE_DE_RESSOURCE[r]] + 1));
   // Une capitale fabrique ce qu'un hameau achète (denrees.md §2).

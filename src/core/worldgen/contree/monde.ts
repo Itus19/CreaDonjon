@@ -3,7 +3,8 @@ import { reliefDe } from "../../economie/familles";
 import { BIOMES, type Biome } from "../biomes";
 import { altitudeDeLaHauteur, traceSurUneRoute } from "../climatDeLaCarte";
 import { CLIMAT_DU_BIOME } from "../climatDuBiome";
-import { fertiliteDe, type Ressource } from "../milieu";
+import { fertiliteDe, type Lieu, type Ressource } from "../milieu";
+import { apportDeLaCellule, partagerLesPays, terreDeLaCarte } from "../terreDeLaCarte";
 import type { AbstractWorld } from "../world";
 import { regimeDe, REGLAGES, RURAUX_PAR_CITADIN, type Regime } from "./reglages";
 import { deriveSeed } from "../seed";
@@ -56,6 +57,8 @@ export interface CelluleDuMonde extends PointKm {
   /** La ville dont elle est le pays ; `null` : de l'eau, ou un monde sans ville placée. */
   pays: string | null;
   ruraux: number;
+  /** V5-17 — sa terre telle que toute la carte la voit ; absente d'un monde créé avant : la fertilité y reste celle du biome. */
+  lieu?: Lieu;
 }
 
 export interface TronconDeRiviere {
@@ -190,6 +193,10 @@ export function indexerLaContree(geo: MapGeometryBlockData, monde: MondeAIndexer
       return Math.hypot(Math.max(r.x0 - p.x, 0, p.x - r.x1), Math.max(r.y0 - p.y, 0, p.y - r.y1)) < rayon ? [p] : [];
     });
   };
+  // V5-17 : un monde dont les villes savent leur terroir partage ses campagnes d'après la terre et l'effort.
+  const terre = monde.sites.some((s) => s.land !== undefined) ? terreDeLaCarte(geo) : null;
+  if (terre) for (const c of cellules) c.lieu = terre.lieux[c.numero]!;
+
   const celluleEn = (p: PointKm): number => {
     for (let rayon = 2 * espacement; ; rayon *= 2) {
       const pres = autour({ x0: p.x, y0: p.y, x1: p.x, y1: p.y }, rayon);
@@ -252,12 +259,15 @@ export function indexerLaContree(geo: MapGeometryBlockData, monde: MondeAIndexer
     return { x0: x0 * km, y0: y0 * km, x1: x1 * km, y1: y1 * km };
   });
 
-  // Le pays d'une ville : les cellules de terre dont elle est la plus proche. Deux villes dans une même cellule se partagent son pays.
+  // Le pays d'une ville : les cellules de terre qu'elle atteint au moindre effort (V5-17) ; là où aucune ne va à pied, et dans un
+  // monde d'avant, celles dont elle est la plus proche. Deux villes dans une même cellule se partagent son pays.
   const liste = [...villesTirees.values()];
+  const deTerre = (v: VilleDuMonde) => (cellules[v.cellule]?.eau === CELL_WATER.land ? v.cellule : (cellules[v.cellule]?.aretes.map((a) => a.voisine).find((c) => cellules[c]!.eau === CELL_WATER.land) ?? -1));
+  const partage = terre && partagerLesPays(terre, liste.map(deTerre));
   const pays = new Map<string, number[]>();
   for (const c of cellules) {
     if (c.eau !== CELL_WATER.land || liste.length === 0) continue;
-    const ville = liste.reduce((m, v) => (dist2(v, c) < dist2(m, c) ? v : m));
+    const ville = liste[partage?.source[c.numero] ?? -1] ?? liste.reduce((m, v) => (dist2(v, c) < dist2(m, c) ? v : m));
     c.pays = ville.id;
     pays.set(ville.id, [...(pays.get(ville.id) ?? []), c.numero]);
   }
@@ -266,7 +276,12 @@ export function indexerLaContree(geo: MapGeometryBlockData, monde: MondeAIndexer
     const hote = pays.has(v.id) ? v.id : (cellules[v.cellule]?.pays ?? null);
     if (hote) citadins.set(hote, (citadins.get(hote) ?? 0) + v.population);
   }
-  for (const [id, siennes] of pays) partagerLesRuraux(siennes.map((c) => cellules[c]!), villesTirees.get(id)!, citadins.get(id) ?? 0);
+  for (const [id, siennes] of pays) {
+    const gens = citadins.get(id) ?? 0;
+    const leurs = siennes.map((c) => cellules[c]!);
+    if (terre && partage) repartir(leurs.map((c) => ({ c, plafond: plafondDe(c), poids: apportDeLaCellule(terre, partage, c.numero) })), gens);
+    else partagerLesRuraux(leurs, villesTirees.get(id)!, gens);
+  }
 
   const rivieres = geo.rivers.flatMap((r, k) =>
     r.cells.slice(1).map((vers, t) => {
@@ -346,22 +361,32 @@ const OASIS_MAX = 2;
 function plafondDe(c: CelluleDuMonde): number {
   const { champs, labourable } = REGLAGES[c.regime];
   if (c.regime === "desert" && !c.eauDouce) return OASIS_MAX * RURAUX_PAR_OASIS;
-  return (c.voie || c.eauDouce ? 1 : 2 * PART_A_L_ECART) * ((c.aire * labourable * Math.min(1, fertiliteDeLaCellule(c))) / champs) * 100;
+  // V5-17 : l'eau proche compte déjà dans la fertilité d'une terre connue, et l'effort jusqu'à la ville dans ce qu'elle lui apporte.
+  return (c.lieu || c.voie || c.eauDouce ? 1 : 2 * PART_A_L_ECART) * ((c.aire * labourable * Math.min(1, fertiliteDeLaCellule(c))) / champs) * 100;
 }
 
 export function fertiliteDeLaCellule(c: CelluleDuMonde): number {
-  return fertiliteDe({ biome: c.biome, T: c.temperature, P: c.pluie, riviere: c.eauDouce, altitude: c.altitude, cotiere: false });
+  return fertiliteDe(c.lieu ?? { biome: c.biome, T: c.temperature, P: c.pluie, riviere: c.eauDouce, altitude: c.altitude, cotiere: false });
+}
+
+/** Les ruraux d'un pays dans un monde créé avant V5-17 : la distance à vol d'oiseau, et une cellule sans voie ni eau douce presque vide. */
+function partagerLesRuraux(siennes: readonly CelluleDuMonde[], ville: PointKm, citadins: number): void {
+  repartir(
+    siennes.map((c) => ({ c, plafond: plafondDe(c), poids: (fertiliteDeLaCellule(c) * c.aire * (c.voie || c.eauDouce ? 1 : PART_A_L_ECART)) / (1 + dist2(c, ville) / KM_DE_LA_VILLE ** 2) })),
+    citadins
+  );
 }
 
 /**
- * La part des ruraux de chaque cellule d'un pays. **Règle provisoire** du
- * §12.3 (cinq ruraux pour une personne en ville, plafonnés par la terre),
- * que V5-17 remplacera sans toucher aux bâtisseurs. Un pays trop pauvre pour
- * sa ville reste sous son compte : la ville vit alors de ce qu'on lui apporte.
+ * La part des ruraux de chaque cellule d'un pays : cinq pour une personne en
+ * ville, selon le `poids` de la cellule, sans dépasser ce qu'elle porte. V5-17
+ * (§35.4) : le poids est ce qu'elle apporte au terroir, donc une ville pleine a
+ * un pays plein, et une ville à moitié vide un pays à moitié en friche. Un pays
+ * trop pauvre pour sa ville reste sous son compte : elle vit de ce qu'on lui apporte.
  */
-export function partagerLesRuraux(siennes: readonly CelluleDuMonde[], ville: PointKm, citadins: number): void {
+function repartir(cellules: readonly { c: CelluleDuMonde; plafond: number; poids: number }[], citadins: number): void {
   let reste = citadins * RURAUX_PAR_CITADIN;
-  let ouvertes = siennes.map((c) => ({ c, plafond: plafondDe(c), poids: (fertiliteDeLaCellule(c) * c.aire * (c.voie || c.eauDouce ? 1 : PART_A_L_ECART)) / (1 + dist2(c, ville) / KM_DE_LA_VILLE ** 2) }));
+  let ouvertes = cellules;
   const parts = new Map<CelluleDuMonde, number>();
   while (reste >= 1 && ouvertes.length > 0) {
     const total = ouvertes.reduce((s, o) => s + o.poids, 0);

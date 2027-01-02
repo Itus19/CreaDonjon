@@ -2129,8 +2129,9 @@ L'indice d'habitabilité d'Azgaar et cette mesure sont liés à 0,55 : ils disen
 - **Le terroir** : la somme, sur les cellules du pays, de `accueil × aire ÷ (1 + (effort ÷ 45)²)`, l'effort étant celui de la cellule à l'emplacement, en kilomètres d'effort. C'est la forme du partage des ruraux de la contrée. Sur Anteau, 68 % de l'accueil du monde tombe dans un terroir ; le reste est trop loin de tout.
 - **La capacité de la ville** : un sixième du terroir. Cinq personnes aux champs en nourrissent une en ville : c'est déjà la règle de la contrée (§12.3 de `specs/generation-du-monde.md`).
 - **La capitale vit aussi de ses villes.** Avec la terre seule, les villes se ressemblent trop (mesuré : la plus grande à 16 000, pour 56 000 aujourd'hui). Le plafond de la capitale d'un État gagne donc 6 % de la somme des plafonds de ses autres villes vivantes, sans dépasser quatre fois le sien. Un État de trente villes fait une capitale deux à trois fois plus grande que ses voisines ; elle retombe quand l'État se défait. Cette règle ne vaut que là où la terre décide (§35.9).
+  *Fait par V5-17* : la part s'ajoute à ce que la ville **nourrit**, pas au seul plafond de croissance ; une capitale qui grandirait sans récoltes connaîtrait la famine chaque année.
 - **Où une ville peut naître.** À un emplacement dont la capacité atteint 300 personnes. Les emplacements sont les nôtres (§35.11, choix B de l'auteur).
-- **Le plan des fondations** (`planPopulation`) ne change pas : seule la capacité qu'il lit change de source. Le classement du §17.2 (« la terre explique le passé, la carte tient le présent ») ne tourne pas là où la terre décide : il n'y a plus de tailles de carte à distribuer.
+- **Le plan des fondations** (`planPopulation`) ne change pas : seule la capacité qu'il lit change de source. Une exception, mesurée par V5-17 : quelles villes existent à l'an zéro se juge sur les terres de **ce** monde, mises à l'échelle d'une ville médiane de 9 000 personnes. Sans cela, une carte aux pays étroits commence presque vide, et reste sous 0,3 de remplissage après trois siècles. Le classement du §17.2 (« la terre explique le passé, la carte tient le présent ») ne tourne pas là où la terre décide : il n'y a plus de tailles de carte à distribuer.
 
 Mesuré sur Anteau, par emplacement : capacité de 57 à 15 900, médiane 4 600 (4 800 aujourd'hui), un emplacement sur dix sous 2 100, un sur dix au-dessus de 9 300.
 
@@ -2208,6 +2209,16 @@ Les cibles des §12.8, §13.9 et §34.5 tiennent toujours. S'y ajoutent, pour un
 | Les liens tracés, sur les liens possibles entre deux villes vivantes | 35 à 75 % |
 | Les routes, sur les liens de terre tracés | 5 à 25 % |
 | Les changements de genre par siècle, pour cent liens tracés | 2 à 8 (la cible du §13.9) |
+
+**Réglé par V5-17** (1er janvier 2027), sur les emplacements d'Azgaar que V5-68 remplacera ; dix cartes du générateur et cinq graines d'Anteau, 300 et 1 000 ans :
+
+| Mesure | Borne retenue | 300 ans | 1 000 ans |
+|---|---|---|---|
+| Population sur capacités (`present_remplissage`, remplace la population de la carte) | 0,35 à 0,9 | 0,51 à 0,65 | 0,27 à 0,67 ; trois mondes sur quinze juste sous la borne |
+| La plus grande ville sur la médiane (`present_plus_grande_ville`) | 4 à 25 | 5,6 à 10,2 | 4,4 à 24,4 ; une graine d'Anteau à 41 |
+| Accueil et taille, corrélation à mi-histoire (`terre_et_taille`, au banc seulement) | 0,5 au moins | 0,59 à 0,95 | 0,33 à 0,94 ; 0,55 en moyenne sur Anteau |
+
+Les mondes hors bornes sont rejoués par le garde-fou. À 1 000 ans, les terres usées et les guerres vident les villes, avec ou sans cette règle : sur Anteau, 0,18 à 0,34 de la même mesure avec les tailles de la carte, 0,35 à 0,38 avec la terre. Une carte aux pays trop étroits (un kilomètre par unité : 282 personnes de capacité médiane) garde trop peu de villes qui changent de maître, et finit avec le présent de la carte ; les emplacements de V5-68 lèvent ce cas (médiane 2 905).
 
 **Le garde-fou du §34.5 s'étend** : les lignes « aucune ville sans lien », « villes d'un État reliées » et « la plus grande ville sur la médiane » rejoignent ses invariants. Un monde qui en sort est rejoué avec la graine suivante, trois fois au plus, puis livré avec l'ancienne règle (les tailles et les routes de la carte), et l'écran le dit.
 

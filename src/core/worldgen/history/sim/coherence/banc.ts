@@ -44,6 +44,8 @@ export interface Releve {
   /** V4-219 — les hausses de la part asservie d'une ville, et celles qu'aucune entrée de l'année n'explique. */
   haussesDeServitude: number;
   haussesSansEntree: number;
+  /** V5-17 — la population de chaque ville à la moitié de l'histoire, 0 pour une ville pas fondée. */
+  aMiHistoire: Float64Array;
 }
 
 /** Une simulation passée au banc : le monde, la durée, le résultat et le relevé. */
@@ -101,6 +103,7 @@ export function passer(world: AbstractWorld, annees: number, options: { chrono?:
     migrationsEcart: 0,
     haussesDeServitude: 0,
     haussesSansEntree: 0,
+    aMiHistoire: new Float64Array(n),
   };
   let debut: number | null = null;
   const enGuerre = new Set<number>();
@@ -125,6 +128,7 @@ export function passer(world: AbstractWorld, annees: number, options: { chrono?:
       for (let i = 0; i < n; i++) {
         if (!state.sites[i].founded) continue;
         total += pop[i];
+        if (k === annees >> 1) releve.aMiHistoire[i] = pop[i];
         releve.villesAnnees += 1;
         releve.richesse[k * n + i] = state.economie.richesse[i];
         if (rec.famineDebut[i] !== year) continue;

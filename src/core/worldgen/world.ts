@@ -20,7 +20,7 @@ import { CRANS_DES_VIES } from "./filDeVieEtat";
 import { CRANS_DE_PERSONNES } from "./sieges";
 import { CRANS_DE_PAROLE } from "./voix";
 import { zEspeceDePeuple } from "./longevite";
-import { zRessources } from "./milieu";
+import { zRessources, zTerreDuSite } from "./milieu";
 
 /**
  * Le monde abstrait (specs/generation-du-monde.md §9.1) : ce que le
@@ -63,6 +63,8 @@ export const zWorldSite = z.object({
   mapPopulation: z.number().int().min(0).max(10_000_000).optional(),
   /** V3.2-199 — la religion de la ville au présent, d'après la carte ; absente, la ville n'en a pas de connue. */
   religionId: zId.optional(),
+  /** V5-17 — sa terre, d'après la carte ; absente (monde d'avant, ou écrit à la main), la fertilité est celle du biome. */
+  land: zTerreDuSite.optional(),
 });
 export type WorldSite = z.infer<typeof zWorldSite>;
 
@@ -127,6 +129,8 @@ export const zWorldFreeSite = z.object({
   resources: zRessources.optional(),
   /** V3.2-199 — la religion de la cellule, que ses colons trouvent sur place. */
   religionId: zId.optional(),
+  /** V5-17 — sa terre, d'après la carte. */
+  land: zTerreDuSite.optional(),
 });
 export type WorldFreeSite = z.infer<typeof zWorldFreeSite>;
 
@@ -201,6 +205,13 @@ export const zAbstractWorld = z
      * d'avant) : l'histoire aboutit au présent de la carte.
      */
     presentLibre: z.literal(true).optional(),
+    /**
+     * V5-17 (ADR 0227) — la terre décide des tailles : ce que nourrit une ville
+     * vient de `land.terroir`, plus de la population que la carte lui donnait.
+     * Écrit avec `presentLibre`, à la création d'un monde généré dont chaque
+     * emplacement a son `land` ; jamais changé, jamais lu dans un fichier.
+     */
+    terreLibre: z.literal(true).optional(),
     /** V4-352 — ce que l'histoire peut faire de la guilde d'aventure ; absent : aucune. */
     guilde: z.enum(CRANS_DE_GUILDE).optional(),
     /** V4-277 — des régimes qui bougent et des lois contestées ; absent : simple. */

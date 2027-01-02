@@ -108,7 +108,7 @@ export function batirLesHabitats(monde: MondeDeLaContree, numero: number, socle:
 
   const ville = c.pays === null ? undefined : monde.villes.get(c.pays);
   const ressources = ville?.resources ?? ressourcesDe(monde.graine, ville?.id ?? `cellule-${numero}`, lieuDe({ biome: c.biome, climate: { elevation_m: c.altitude } }));
-  const parts = metiersDe(lieuDe({ biome: c.biome, climate: { mean_temp_c: c.temperature, precipitation: c.pluie, elevation_m: c.altitude, coastal: c.aretes.some((a) => monde.cellules[a.voisine]!.eau === 1) }, river: c.eauDouce }), ressources, 0, false);
+  const parts = metiersDe(c.lieu ?? lieuDe({ biome: c.biome, climate: { mean_temp_c: c.temperature, precipitation: c.pluie, elevation_m: c.altitude, coastal: c.aretes.some((a) => monde.cellules[a.voisine]!.eau === 1) }, river: c.eauDouce }), ressources, 0, false);
 
   return poses.map(({ k, i, j, genre }) => {
     const [min, max] = genre === "village" ? reglage.amesDuVillage : reglage.amesDuHameau;

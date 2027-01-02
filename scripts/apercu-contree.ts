@@ -6,8 +6,8 @@
 //   npm run apercu:contree -- ~/Téléchargements/Anteau_Full.json Leres 48
 
 import { readFileSync } from "node:fs";
-import { azgaarToMapGeometry } from "../src/core/worldgen/azgaar/geometry";
-import { azgaarToAbstractWorld, zAzgaarExport } from "../src/core/worldgen/azgaar/import";
+import { zAzgaarExport } from "../src/core/worldgen/azgaar/import";
+import { mondeDeLaCarte } from "../src/core/worldgen/azgaar/mondeDeLaCarte";
 import { lieuxDuMondeSansHistoire } from "../src/core/worldgen/contree/lieuxDuMonde";
 import { mesurerLePays, CIBLES } from "../src/core/worldgen/contree/mesures";
 import { indexerLaContree } from "../src/core/worldgen/contree/monde";
@@ -19,8 +19,8 @@ const [fichier, nom = "", coteBrut] = process.argv.slice(2);
 if (!fichier) throw new Error("Indique le fichier JSON exporté d'Azgaar (Exporter en JSON > Complet).");
 const cote = coteBrut === undefined ? 48 : Number(coteBrut);
 const json: unknown = JSON.parse(readFileSync(fichier, "utf8"));
-const world = azgaarToAbstractWorld(zAzgaarExport.parse(json));
-const geo = azgaarToMapGeometry(json, world);
+const { world, geometrie } = mondeDeLaCarte(json, zAzgaarExport.parse(json));
+const geo = geometrie && { ...geometrie, sites: geometrie.sites.filter((s) => world.sites.some((w) => w.id === s.id)) };
 if (!geo) throw new Error("Cette carte n'a pas de quoi se dessiner.");
 
 const chrono = <T>(quoi: string, f: () => T): T => {
