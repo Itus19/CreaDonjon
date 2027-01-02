@@ -86,10 +86,10 @@ export async function exportGameSave(supabase: TypedClient, params: { gameId: st
   }
 
   // La version dont la partie part voyage dans l'en-tête, pas dans les réglages :
-  // deux exports du même état donnent les mêmes lignes, quelle que soit la base.
+  // deux exports du même état donnent les mêmes lignes, quelle que soit la base. La marque de descente (V5-74) ne parle que de cette base.
   const partie = tables.campaigns[0]!;
   const reglages = partie.table_settings !== null && typeof partie.table_settings === "object" && !Array.isArray(partie.table_settings) ? partie.table_settings : {};
-  partie.table_settings = Object.fromEntries(Object.entries(reglages).filter(([cle]) => cle !== "save_base"));
+  partie.table_settings = Object.fromEntries(Object.entries(reglages).filter(([cle]) => cle !== "save_base" && cle !== "descendue"));
   const basedOn = parseTableSettings(reglages).save_base;
 
   const rulesetIds = [...new Set([tables.worlds[0]?.default_ruleset_id, partie.ruleset_id].filter((id): id is string => typeof id === "string"))];

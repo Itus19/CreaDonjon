@@ -237,6 +237,8 @@ export interface WorldCard {
   campaignId: string | null;
   campaignName: string | null;
   rulesetName: string | null;
+  /** V5-74 : quand cette partie solo est descendue sur une machine ; `null` : jamais. */
+  descendue: string | null;
   /** Rempli par le service (`listWorldCards`), pas par cette fonction : resoudre espece/classe exige `assembleResolvedRuleset` (locale-dependant), hors de portee d'un simple repo. */
   players: WorldCardPlayerCharacter[];
   /** Noms des comptes qui administrent ce monde (retour utilisateur) — proprietaire, editeurs, MJ humains des campagnes. Rempli par le service (`listWorldCards`), `listWorldAdminUserIds` ci-dessus ne resout que les id. */
@@ -277,7 +279,7 @@ export interface WorldCard {
 export async function listWorldCardsForCurrentUser(supabase: TypedClient, userId: string): Promise<WorldCard[]> {
   const { data: rawData, error } = await supabase
     .from("worlds")
-    .select(`id, owner_id, name, slug, updated_at, campaigns ( id, name, mode, rulesets ( name ) )`)
+    .select(`id, owner_id, name, slug, updated_at, campaigns ( id, name, mode, descendue:table_settings->>descendue, rulesets ( name ) )`)
     .order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
 
@@ -306,7 +308,7 @@ export async function listWorldCardsForCurrentUser(supabase: TypedClient, userId
   ]);
 
   return data.map((w) => {
-    const campaign = w.campaigns[0] as { id: string; name: string; mode: string; rulesets: { name: string } | null } | undefined;
+    const campaign = w.campaigns[0] as { id: string; name: string; mode: string; descendue: string | null; rulesets: { name: string } | null } | undefined;
     const entityLast = lastEntityEditByWorld.get(w.id);
     const lastModified = entityLast && entityLast > w.updated_at ? entityLast : w.updated_at;
     const myRole = w.owner_id === userId ? "gm" : (myRoleByWorld.get(w.id) ?? null);
@@ -324,6 +326,7 @@ export async function listWorldCardsForCurrentUser(supabase: TypedClient, userId
       campaignId: campaign?.id ?? null,
       campaignName: campaign?.name ?? null,
       rulesetName: campaign?.rulesets?.name ?? null,
+      descendue: campaign?.descendue ?? null,
       players: [],
       gmNames: [],
       nextSession: null,
