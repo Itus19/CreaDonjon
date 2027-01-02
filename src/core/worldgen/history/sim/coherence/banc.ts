@@ -6,6 +6,7 @@ import { indexerMonde, type MondeSim } from "../monde";
 import { migrer, travailMigrations } from "../migrations";
 import { runSimulation, type Simulation } from "../pas";
 import { STOCK_MAX } from "../recoltes";
+import { dureeDUnEtalon } from "./etalon";
 
 /**
  * V4-223 (ticket, spec §12.8, §12.9, §13.9) — le banc de cohérence. Chaque
@@ -57,6 +58,8 @@ export interface Passage {
   releve: Releve;
   /** Le temps par couche (ms), sur une deuxième simulation à moteur chaud ; seulement si demandé. */
   chrono?: Partial<Record<Couche, number>>;
+  /** V4-264 : ce que dure un étalon sur cette machine (ms), relevé avec le chronomètre. */
+  etalon?: number;
 }
 
 /** Les migrations se rejouent tous les tant d'années. */
@@ -161,7 +164,7 @@ export function passer(world: AbstractWorld, annees: number, options: { chrono?:
   if (!options.chrono) return { world, annees, sim, releve };
   const chrono: Partial<Record<Couche, number>> = {};
   runSimulation(world, { years: annees, chrono });
-  return { world, annees, sim, releve, chrono };
+  return { world, annees, sim, releve, chrono, etalon: dureeDUnEtalon() };
 }
 
 /** Une mesure : un compte sur un total, pour qu'on puisse l'agréger sur plusieurs mondes (Σ compte / Σ total). Un total nul : sans objet. */

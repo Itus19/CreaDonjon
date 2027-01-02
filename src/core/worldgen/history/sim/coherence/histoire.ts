@@ -62,12 +62,13 @@ function villesDeLaCarte(p: Passage): number[] {
 /** V4-217 — la part de consommateurs de chaque ville habitée. */
 const consommateursDesVilles = (sim: Passage["sim"]): number[] => (sim.state.vice?.consommateurs ?? []).filter((_, i) => sim.state.sites[i].founded);
 
+/** V4-264 : un temps se juge en étalons (`etalon.ts`), jamais en millisecondes, qui ne diraient que la vitesse de la machine. */
 const budget = (couches: readonly Couche[], max: number | null, cle: string, libelle: string): Verification => ({
   cle,
   libelle,
   ...(max === null ? {} : { max }),
   chrono: true,
-  mesure: (p) => par(couches.reduce((a, c) => a + (p.chrono?.[c] ?? 0), 0), 1),
+  mesure: (p) => par(couches.reduce((a, c) => a + (p.chrono?.[c] ?? 0), 0), p.etalon ?? 0),
 });
 
 /** V4-214 — la part des liens de terre à un cran de trafic, au présent. */
@@ -578,27 +579,27 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
     },
   },
 
-  // — Le budget du §12.9 (Anteau, 2 000 ans, moteur chaud) —
-  budget(["climat"], 150, "temps_climat", "Temps de la couche climat (ms)"),
-  budget(["catastrophes"], 150, "temps_catastrophes", "Temps de la couche catastrophes (ms)"),
-  budget(["recoltes"], 150, "temps_recoltes", "Temps de la couche récoltes (ms)"),
-  budget(["population"], 150, "temps_population", "Temps de la couche population (ms)"),
-  budget(["economie"], 150, "temps_economie", "Temps de la couche économie (ms)"),
-  budget(["routes"], 40, "temps_routes", "Temps de la couche des routes (ms, §13.9)"),
-  budget(["bandes"], 30, "temps_bandes", "Temps de la couche des bandes (ms, §13.4)"),
-  budget(["monnaie"], 150, "temps_monnaie", "Temps de la monnaie et de la dette (ms)"),
-  budget(["edits"], 150, "temps_edits", "Temps des édits sur le commerce (ms)"),
-  budget(["vice"], 30, "temps_vice", "Temps des drogues et du vice (ms)"),
-  budget(["politique", "guerres", "convergence"], 400, "temps_politique", "Temps de la politique, des guerres et de la convergence (ms)"),
-  budget(["religions"], null, "temps_religions", "Temps des religions (ms, lecture, hors budget du §12.9)"),
-  budget(["courants"], null, "temps_courants", "Temps des courants religieux (ms, lecture, hors budget du §12.9)"),
-  budget(["moeurs"], 150, "temps_moeurs", "Temps de la couche des mœurs (ms)"),
-  budget(["reponses"], 150, "temps_reponses", "Temps de la couche des réponses aux crises (ms)"),
-  budget(["puissances"], 150, "temps_puissances", "Temps de la couche des puissances et de la magie (ms)"),
-  budget(["terres"], 150, "temps_terres", "Temps de la couche des terres (ms)"),
-  budget(["violences"], 150, "temps_violences", "Temps de la couche des violences (ms)"),
-  budget(["societe"], 150, "temps_societe", "Temps de la couche de la société (ms)"),
-  budget(["servitude"], 150, "temps_servitude", "Temps de la couche de la servitude (ms)"),
-  budget(["climat", "terres", "catastrophes", "recoltes", "population", "nature", "economie", "routes", "bandes", "monnaie", "edits", "vice", "politique", "regnes", "guerres", "religions", "moeurs", "puissances", "reponses", "violences", "servitude", "societe", "courants", "convergence"], 1_500, "temps_total", "Temps de toute l'histoire (ms)"),
-  budget(["nature"], 150, "temps_nature", "Temps de la couche nature (ms)"),
+  // — Le budget du §12.9 (Anteau, 2 000 ans, moteur chaud, en étalons) : la plus lente des mesures de V4-264, plus un quart —
+  budget(["climat"], 0.8, "temps_climat", "Temps de la couche climat (étalons)"),
+  budget(["catastrophes"], 2.5, "temps_catastrophes", "Temps de la couche catastrophes (étalons)"),
+  budget(["recoltes"], 4, "temps_recoltes", "Temps de la couche récoltes (étalons)"),
+  budget(["population"], 14, "temps_population", "Temps de la couche population (étalons)"),
+  budget(["economie"], 2.5, "temps_economie", "Temps de la couche économie (étalons)"),
+  budget(["routes"], 0.8, "temps_routes", "Temps de la couche des routes (étalons)"),
+  budget(["bandes"], 1.5, "temps_bandes", "Temps de la couche des bandes (étalons)"),
+  budget(["monnaie"], 0.8, "temps_monnaie", "Temps de la monnaie et de la dette (étalons)"),
+  budget(["edits"], 0.8, "temps_edits", "Temps des édits sur le commerce (étalons)"),
+  budget(["vice"], 0.8, "temps_vice", "Temps des drogues et du vice (étalons)"),
+  budget(["politique", "guerres", "convergence"], 8, "temps_politique", "Temps de la politique, des guerres et de la convergence (étalons)"),
+  budget(["religions"], 3, "temps_religions", "Temps des religions (étalons)"),
+  budget(["courants"], 2, "temps_courants", "Temps des courants religieux (étalons)"),
+  budget(["moeurs"], 3.5, "temps_moeurs", "Temps de la couche des mœurs (étalons)"),
+  budget(["reponses"], 3.5, "temps_reponses", "Temps de la couche des réponses aux crises (étalons)"),
+  budget(["puissances"], 1.7, "temps_puissances", "Temps de la couche des puissances et de la magie (étalons)"),
+  budget(["terres"], 0.8, "temps_terres", "Temps de la couche des terres (étalons)"),
+  budget(["violences"], 0.8, "temps_violences", "Temps de la couche des violences (étalons)"),
+  budget(["societe"], 2, "temps_societe", "Temps de la couche de la société (étalons)"),
+  budget(["servitude"], 0.8, "temps_servitude", "Temps de la couche de la servitude (étalons)"),
+  budget(["climat", "terres", "catastrophes", "recoltes", "population", "nature", "economie", "routes", "bandes", "monnaie", "edits", "vice", "politique", "regnes", "guerres", "religions", "moeurs", "puissances", "reponses", "violences", "servitude", "societe", "courants", "convergence"], 45, "temps_total", "Temps de toute l'histoire (étalons)"),
+  budget(["nature"], 1, "temps_nature", "Temps de la couche nature (étalons)"),
 ];
