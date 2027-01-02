@@ -124,6 +124,9 @@ describe("la foi en jeu (V5-34)", () => {
     expect((await tour("Je le frappe.", ["meurtre"]))[0]).toContain("perd toute sa Faveur");
     expect(etat.faith!.points).toBe(0);
     expect(await tour("Je regarde la pluie.")).toEqual([]);
+    page = "";
+    etat = { ...etat, faith: undefined };
+    expect((await tour("Je prie."))[0]).toContain("sans suivre aucune foi");
   });
 
   it("le MJ accorde de la Faveur, dans la réserve", async () => {

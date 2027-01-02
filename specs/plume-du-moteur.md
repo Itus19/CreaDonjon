@@ -419,6 +419,8 @@ La première fois qu'un lieu, une personne, une créature ou un objet est perçu
 
 Fait (30 décembre 2026) : `src/core/plume/premiereVue.ts`. La rareté d'un trait vient des poids du tirage (`worldgen/traits.ts`). Ce qui a été décrit se garde en facettes découvertes (`seen`, `seen:<quoi>`), écrites seulement pour les phrases restées dans le texte. Deux personnes au plus en entrant, une par tour ensuite ; dans le noir sans lumière, rien ne se voit, sauf pour qui a la vision dans le noir : en gris, sans aucune couleur.
 
+Regarder quelqu'un exprès (« je regarde Mira », « j'examine le garde ») décrit cette personne, même déjà vue, et personne d'autre ; si sa page vient de naître, ses traits se tirent ce tour-ci (`quiEstRegarde`).
+
 ### 13 quater. La vie du lieu (V4-321)
 
 Là où l'on parle et où il y a du monde, un sujet que le moteur porte déjà (nouvelle, rumeur, prix, loi) s'entend de temps en temps, au plus un par texte. Ce qui est entendu est su, avec sa source, par le même chemin que ce qu'un présent dit.

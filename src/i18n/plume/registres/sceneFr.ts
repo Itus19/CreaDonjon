@@ -1383,7 +1383,7 @@ export const REGISTRES_DE_LA_SCENE = deuxRegistres<Symbole>([
   },
   { lot: "vue-porte", symbole: "vue.porte",
     apre: [
-      "Bon à savoir : {nom} porte {porte}.",
+      "Bon à savoir, sur {nom} : {porte}.",
     ],
     soutenu: [
       "{nom} porte, comme on porterait un blason : {porte}.",

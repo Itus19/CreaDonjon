@@ -328,6 +328,7 @@ Un sort à 1 point est **gratuit** quand ses deux compétences atteignent 5.
 
 **Ce que V5-34 a tranché en codant** :
 
+- **L'aumône se paie** : « je donne 5 pa aux pauvres », « je laisse 2 po au temple » ou « je fais l'aumône » (une pièce d'argent sans somme dite) sortent l'argent de la bourse, dans toute partie solo, et comptent comme aumône pour la foi suivie. Prier sans suivre aucune foi se dit, avec où en écrire une.
 - La foi commence au premier rite. Avant lui, rien n'est gagné ni perdu. Chaque rite relit la doctrine de la foi écrite sur la fiche ; si la foi a changé depuis, c'est une **conversion** : la Faveur tombe à zéro et la moitié des heures de Ferveur est perdue.
 - Ce qu'une foi pense d'un acte se calcule de ses domaines, de ses valeurs et de ses écarts ; les trois actes dont elle est la plus proche comptent toujours pour honorés, pour que personne ne soit sans moyen de regagner sa Faveur.
 - Une foi écrite à la main, absente de l'histoire du monde, prend les domaines que son texte nomme.

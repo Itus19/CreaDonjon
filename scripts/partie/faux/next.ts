@@ -29,3 +29,5 @@ export const redirect = (vers: string): never => {
 export const cookies = async (): Promise<never> => {
   throw new Error("Le banc n'a pas de cookies : la session vient de `scripts/partie/base.ts`.");
 };
+/** Le banc joue comme le portail, jamais comme un poste à deux bases : aucun en-tête (V5-72). */
+export const headers = async (): Promise<Headers> => new Headers();

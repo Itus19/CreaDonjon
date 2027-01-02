@@ -132,6 +132,13 @@ function lireLaPhrase(t: TourALire): GesteARaconter[] {
   return lus;
 }
 
+const REGARDS: ReadonlySet<VerbeDeGeste> = new Set(["observer", "examiner"]);
+/** Qui la phrase regarde exprès (« je regarde Mira », « j'observe le garde ») ; `null` : personne, ou quelque chose. */
+export function quiEstRegarde(phrase: string, presents: TourALire["presents"]): string | null {
+  const regard = lireLaPhrase({ phrase, presents, adresseId: null, bouge: null, detail: {} }).find((g) => REGARDS.has(g.verbe) && g.cible?.sorte === "personne");
+  return regard ? (presents.find((p) => p.name === regard.cible!.nom)?.id ?? null) : null;
+}
+
 /** « Je dis « Bonsoir » à Mabelle » : la parole va au verbe qui la porte, sinon elle fait un geste à elle seule. */
 function avecParoles(lus: GesteARaconter[], t: TourALire): GesteARaconter[] {
   const c = CITATION.exec(t.phrase);
