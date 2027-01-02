@@ -104,7 +104,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-53](backlog-v5/05-les-images-du-monde/53-etudier-un-generateur-d-images-leger.md) | ☑ | Fable | sans | Étudier un générateur d'images léger : ce que ça demande, ce que ça rend, trois propositions | V4-365 |
 | [V5-54](backlog-v5/05-les-images-du-monde/54-mesurer-les-images-sur-la-surface.md) | ☐ | Sonnet | **avec** | Mesurer sur la Surface : combien de temps pour une image, et avec quelle mémoire | V4-366 |
 | [V5-55](backlog-v5/05-les-images-du-monde/55-concevoir-le-fournisseur-d-images.md) | ☐ | Fable | sans | Concevoir les images du monde : le moteur d'exécution, la charte d'image, où vivent les fichiers | V4-367 |
-| [V5-56](backlog-v5/05-les-images-du-monde/56-le-moteur-ecrit-la-consigne-d-image.md) | ☐ | Opus | sans | Le moteur écrit la consigne d'image : d'une page à une phrase, sans IA (lignes directrices : Fable, V5-55) | V4-368 |
+| [V5-56](backlog-v5/05-les-images-du-monde/56-le-moteur-ecrit-la-consigne-d-image.md) | ☑ | Opus | sans | Le moteur écrit la consigne d'image : d'une page à une phrase, sans IA (lignes directrices : Fable, V5-55) | V4-368 |
 | [V5-57](backlog-v5/05-les-images-du-monde/57-le-fournisseur-d-images.md) | ☐ | Opus | **avec** | Le fournisseur d'images : une consigne entre, un fichier sort, un appel à la fois (lignes directrices : Fable, V5-55) | V4-369 |
 | [V5-58](backlog-v5/05-les-images-du-monde/58-l-app-installee-lance-le-moteur-d-images.md) | ☐ | Opus | **avec** | L'app installée télécharge et lance le moteur d'images | V4-370 |
 | [V5-59](backlog-v5/05-les-images-du-monde/59-illustrer-une-page-a-la-demande.md) | ☐ | Sonnet | **avec** | « Illustrer » une page : quatre essais, on en garde un (proposition A) | V4-371 |
