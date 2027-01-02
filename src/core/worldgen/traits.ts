@@ -296,6 +296,8 @@ export interface PersonneATirer {
   parents?: readonly TraitsPhysiques[];
   /** V5-82 — ce que les parents de chaque parent leur ont transmis, dans l'ordre de `parents`. */
   aieux?: readonly (readonly TraitsPhysiques[])[];
+  /** V5-83 — ses enfants dont le visage est déjà écrit, et ce qu'on sait de leur autre parent : elle se tire pour les expliquer. */
+  enfants?: readonly { traits: TraitsPhysiques; autreParent?: TraitsPhysiques }[];
   /** V5-82 — son genre, quand sa famille, sa fiche ou ses pronoms le disent ; sinon il se tire. `null` : la page en dit deux, on se tait. */
   genre?: ValeurDe<"gender"> | null;
   /** V4-34 — ses espèces connues, par leur clé de règles ; celle que son texte nomme l'emporte. */
@@ -345,6 +347,36 @@ function herite(rng: SeededRng, trait: TraitTransmis, parents: readonly TraitsPh
   const leurs = (aieux?.[lequel] ?? []).flatMap((a) => porte(a, trait) ?? []);
   const voisines = leurs.length > 0 ? leurs : voisinesDe(trait, valeur);
   return voisines.length > 0 ? voisines[rng.nextInt(voisines.length)]! : valeur;
+}
+
+/** La même règle, en chances : celles que ce parent passe cette valeur. Un parent inconnu compte comme le lieu. */
+function passe(trait: TraitTransmis, duParent: string | undefined, aieux: readonly TraitsPhysiques[], valeur: string, lieu: (v: string) => number): number {
+  if (duParent === undefined) return lieu(valeur);
+  const leurs = aieux.flatMap((a) => porte(a, trait) ?? []);
+  const autres = leurs.length > 0 ? leurs : voisinesDe(trait, duParent);
+  const parmi = autres.length > 0 ? autres : [duParent];
+  return (HEREDITE.parent * Number(duParent === valeur) + (HEREDITE.aieul * parmi.filter((v) => v === valeur).length) / parmi.length + HEREDITE.lieu * lieu(valeur)) / 100;
+}
+
+/** Ce qu'aucun parent n'expliquerait n'est pas impossible, seulement très rare : un enfant venu d'ailleurs ne bloque pas le tirage. */
+const PLANCHER = 0.002;
+
+/**
+ * V5-83 — Un parent rencontré après son enfant : ce que l'enfant porte déjà ne
+ * change pas, c'est le parent qui se tire pour l'expliquer. Chaque valeur pèse
+ * ses chances d'avant, fois celles d'avoir donné ces enfants-là : l'ordre des
+ * rencontres ne change donc pas la ressemblance.
+ */
+function poidsSelonLesEnfants(trait: TraitTransmis, poids: readonly number[], p: Pick<PersonneATirer, "parents" | "aieux" | "enfants">): number[] | null {
+  const preuves = (p.enfants ?? []).flatMap((e) => { const valeur = porte(e.traits, trait); return valeur === undefined ? [] : [{ valeur, autre: porte(e.autreParent, trait) }]; });
+  if (preuves.length === 0) return null;
+  const valeurs: readonly string[] = valeursDe(trait);
+  const total = poids.reduce((a, b) => a + b, 0);
+  const lieu = (v: string) => poids[valeurs.indexOf(v)]! / total;
+  const plancher = (v: string) => Math.max(PLANCHER, lieu(v));
+  const avant = (v: string) => (p.parents?.length ? [0, 1].reduce((s, k) => s + passe(trait, porte(p.parents![k], trait), p.aieux?.[k] ?? [], v, lieu) / 2, 0) : lieu(v));
+  const apres = valeurs.map((v) => preuves.reduce((s, e) => (s * (passe(trait, v, [], e.valeur, plancher) + passe(trait, e.autre, [], e.valeur, plancher))) / 2, avant(v)));
+  return apres.some((x) => x > 0) ? apres : null;
 }
 
 function tirer(rng: SeededRng, poids: readonly number[]): number {
@@ -399,9 +431,11 @@ export function tirerLesTraits(personne: PersonneATirer): TraitsPhysiques {
       const marques = ascendances.map((cle) => especeDe(cle)?.cle ?? cle).filter((cle) => cle in VALEURS_DES_TRAITS.ancestry);
       return marques.length > 0 ? marques[rng(t).nextInt(marques.length)]! : null;
     }
-    const recu = personne.parents?.length && estTransmis(t) && !(t === "hair_color" && grandAge) ? herite(rng(`parents-${t}`), t, personne.parents, personne.aieux) : null;
     const poids = poidsDe(t);
     const valeurs: readonly string[] = valeursDe(t);
+    const expliques = estTransmis(t) && !(t === "hair_color" && grandAge) ? poidsSelonLesEnfants(t, poids, personne) : null;
+    if (expliques) return valeurs[tirer(rng(t), expliques)]!;
+    const recu = personne.parents?.length && estTransmis(t) && !(t === "hair_color" && grandAge) ? herite(rng(`parents-${t}`), t, personne.parents, personne.aieux) : null;
     // Une valeur voisine de celle d'un parent n'est retenue que si les siens la portent : deux naines n'ont pas d'enfant de taille humaine.
     const desSiens = estTransmis(t) && [...(personne.parents ?? []), ...(personne.aieux ?? []).flat()].some((p) => porte(p, t) === recu);
     return recu !== null && (desSiens || poids[valeurs.indexOf(recu)]! > 0) ? recu : valeurs[tirer(rng(t), poids)]!;
@@ -461,13 +495,16 @@ const DE_L_AGE: readonly string[] = ["grey", "white", "salt_and_pepper"];
  */
 export function traitsATransmettre(personne: PersonneATirer, encadre: TraitsPhysiques): TraitsPhysiques {
   const tires = tirerLesTraits({ ...personne, avantLAge: true });
-  const [cheveux, yeux] = [couleursDites("hair_color", personne.texte)[0], couleursDites("eyes", personne.texte)[0]];
-  const tout: TraitsPhysiques = { ...tires, ...(encadre.sign ? SIGNES_DE_FAMILLE[encadre.sign] : {}), ...(cheveux ? { hair_color: cheveux } : {}), ...(yeux ? { eyes: yeux } : {}), ...encadre };
-  if (tout.hair_color && DE_L_AGE.includes(tout.hair_color)) {
-    if (tires.hair_color && !DE_L_AGE.includes(tires.hair_color)) tout.hair_color = tires.hair_color;
-    else delete tout.hair_color;
-  }
+  const tout: TraitsPhysiques = { ...tires, ...traitsEcrits(personne.texte, encadre) };
+  if (tout.hair_color && DE_L_AGE.includes(tout.hair_color)) delete tout.hair_color;
   return Object.fromEntries(TRAITS_TRANSMIS.filter((t) => tout[t]).map((t) => [t, tout[t]])) as TraitsPhysiques;
+}
+
+/** V5-83 — Des traits qui se transmettent, seulement ceux que sa page écrit déjà : rien de tiré. Des cheveux blanchis ne disent pas ceux d'avant. */
+export function traitsEcrits(texte: string, encadre: TraitsPhysiques): TraitsPhysiques {
+  const [cheveux, yeux] = [couleursDites("hair_color", texte)[0], couleursDites("eyes", texte)[0]];
+  const tout: TraitsPhysiques = { ...(encadre.sign ? SIGNES_DE_FAMILLE[encadre.sign] : {}), ...(cheveux ? { hair_color: cheveux } : {}), ...(yeux ? { eyes: yeux } : {}), ...encadre };
+  return Object.fromEntries(TRAITS_TRANSMIS.filter((t) => tout[t] && !(t === "hair_color" && DE_L_AGE.includes(tout[t]!))).map((t) => [t, tout[t]])) as TraitsPhysiques;
 }
 
 /** Une génération, en années : ce qui sépare deux membres d'une lignée. */

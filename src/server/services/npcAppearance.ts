@@ -83,7 +83,7 @@ function genreDeCettePage(p: { id: string; nom: string; blocks: readonly BlockRo
  */
 export async function poserLesTraits(
   supabase: TypedClient,
-  params: { entityId: string; blocks: readonly BlockRow[]; heritage: Pick<PersonneATirer, "peuples" | "parents" | "aieux" | "especes">; graine: number; callerId: string }
+  params: { entityId: string; blocks: readonly BlockRow[]; heritage: Pick<PersonneATirer, "peuples" | "parents" | "aieux" | "enfants" | "especes">; graine: number; callerId: string }
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
   const entity = await getEntityById(supabase, params.entityId);
   if (!entity) return { ok: false, reason: "not_found" };

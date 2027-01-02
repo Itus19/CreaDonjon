@@ -61,7 +61,7 @@ import { zQuestBlockData } from "@/src/core/schemas/blocks/quest";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { metierDesEntrees } from "@/src/core/worldgen/lifeArchetype";
 import { deriveSeed } from "@/src/core/worldgen/seed";
-import type { Absent } from "@/src/core/worldgen/testimony";
+import { TEMOIGNAGES_LABEL, type Absent } from "@/src/core/worldgen/testimony";
 import { insertAiProposal } from "@/src/server/repos/aiProposals";
 import { listBlocksByTypesForEntities, listBlocksOfTypeForWorld, type BlockRow } from "@/src/server/repos/blocks";
 import { listEntitiesForWorld } from "@/src/server/repos/entities";
@@ -88,7 +88,7 @@ import { raconterSaReputation } from "@/src/server/services/reputation";
 import { serverRng } from "@/src/server/services/rng";
 import { promoteSketch, revelerEsquissesNommees } from "@/src/server/services/sceneSketches";
 import { readReglagesDeLaParole } from "@/src/server/services/tableSettings";
-import { noterTemoignage, TEMOIGNAGES_LABEL } from "@/src/server/services/testimony";
+import { noterTemoignage } from "@/src/server/services/testimony";
 import { firstParagraphByEntity, knownAsByTarget, lecteursDuTour, secretsByEntity } from "@/src/server/services/turnContext";
 import { buildViewerForWorld } from "@/src/server/services/visibility";
 

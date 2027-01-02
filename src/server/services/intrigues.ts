@@ -1313,7 +1313,10 @@ async function donnerUnePageAuxNotables(
   // Les liens calculés entre notables devenus pages, une fois chacun.
   const known = new Set(p.relations.map((r) => `${r.source}|${r.type}|${r.target}`));
   const freshSet = new Set(fresh);
-  for (const r of p.notables.relations) {
+  // V5-83 : un enfant adopté l'est aussi sur le wiki ; le vivier, lui, n'y voit qu'un enfant.
+  const adoptes = new Map(choisis.flatMap((n) => { const pc = n as PersonneCalculee; return pc.adopte && pc.ancreId ? [[pc.id, pc.ancreId] as const] : []; }));
+  for (const calcule of p.notables.relations) {
+    const r = calcule.type === "parent_of" && adoptes.get(calcule.to) === calcule.from ? { from: calcule.to, type: "adopted_by", to: calcule.from } : calcule;
     if (!freshSet.has(r.from) && !freshSet.has(r.to)) continue;
     // V4-238 : un proche se lie aussi à une ancre qui est déjà une page du wiki.
     const page = (id: string) => pages.get(id) ?? (isComputedPersonId(id) ? undefined : id);

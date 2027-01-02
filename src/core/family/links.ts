@@ -39,6 +39,8 @@ export interface PersonneCalculee extends CastPerson {
   lien?: KinLink;
   /** V4-329 — comment il ou elle porte le nom de son ancre. Absent : comme avant, le même nom. */
   nomDeMaison?: Exclude<NomDeMaison, "same">;
+  /** V5-83 — un enfant adopté : sa relation s'écrit `adopted_by` quand sa page naît, et il ne tient pas son visage de ses parents. */
+  adopte?: true;
   /** V5-82 — son genre, quand la famille le dit : il s'écrit sur sa page le jour où elle naît. */
   genre?: Genre;
 }
@@ -139,12 +141,12 @@ function ageDuLibelle(graine: number, id: string, label: string | null | undefin
 }
 
 /** La relation qu'un proche tient de son ancre, dans le sens stocké (SCHEMA.md §8). */
-export function relationDuProche(ego: string, autre: string, lien: KinLink): CastRelation {
+export function relationDuProche(ego: string, autre: string, lien: KinLink, adopte = false): CastRelation {
   switch (lien) {
     case "parent":
       return { from: autre, type: "parent_of", to: ego };
     case "child":
-      return { from: ego, type: "parent_of", to: autre };
+      return adopte ? { from: autre, type: "adopted_by", to: ego } : { from: ego, type: "parent_of", to: autre };
     case "spouse":
       return ego < autre ? { from: ego, type: "married_to", to: autre } : { from: autre, type: "married_to", to: ego };
     case "sibling":
@@ -237,7 +239,7 @@ export function liensDeFamille(e: EntreeDesLiens): LiensDeFamille {
       const mineur = p.age !== null && ageDuJour(p.id, p.age) < AGE_ADULTE;
       if (mineur) mineurs.add(p.id);
       if (!p.calcule || mineur || ancres.has(p.id) || e.dejaAuVivier.has(p.id) || people.has(p.id)) continue;
-      people.set(p.id, personne(e.graine, p.id, e.cityId, libelleDuProche(p.lien, labelOf.get(f.personneId), p), { ancreId: f.personneId, lien: p.lien, ...(p.genre ? { genre: p.genre } : {}), ...nomPorte(f.genre, p) }));
+      people.set(p.id, personne(e.graine, p.id, e.cityId, libelleDuProche(p.lien, labelOf.get(f.personneId), p), { ancreId: f.personneId, lien: p.lien, ...(p.voie === "adoption" ? { adopte: true as const } : {}), ...(p.genre ? { genre: p.genre } : {}), ...nomPorte(f.genre, p) }));
     }
   }
   // Les mariages d'alliance avec une maison voisine : le conjoint n'est pas de cette ville, le lien est écrit quand même.
@@ -251,7 +253,7 @@ export function liensDeFamille(e: EntreeDesLiens): LiensDeFamille {
     for (const p of proches) {
       if (!p.vivant || p.id === ego || ancres.has(p.id) || people.has(p.id) || reserve.has(p.id)) continue;
       const age = p.age === null ? undefined : ageDuJour(p.id, p.age);
-      reserve.set(p.id, personne(e.graine, p.id, siteId, libelleDuProche(p.lien, nom, p), { ancreId: ego, lien: p.lien, ...(p.genre ? { genre: p.genre } : {}), ...nomPorte(calc.familleDe(ego).genre, p), ...(age !== undefined ? { age } : {}), ...(maisonId ? { houseId: maisonId } : {}) }));
+      reserve.set(p.id, personne(e.graine, p.id, siteId, libelleDuProche(p.lien, nom, p), { ancreId: ego, lien: p.lien, ...(p.voie === "adoption" ? { adopte: true as const } : {}), ...(p.genre ? { genre: p.genre } : {}), ...nomPorte(calc.familleDe(ego).genre, p), ...(age !== undefined ? { age } : {}), ...(maisonId ? { houseId: maisonId } : {}) }));
       liensDeReserve.push(relationDuProche(ego, p.id, p.lien));
     }
   };

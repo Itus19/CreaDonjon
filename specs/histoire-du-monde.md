@@ -1391,12 +1391,18 @@ Un parent inconnu compte comme le lieu. Ni dominance, ni gène caché. L'âge ne
 
 - **Les parents** sont les liens `parent_of` du wiki, sur toute l'ascendance écrite. Leur page l'emporte (l'encadré « Traits physiques », puis une couleur que leurs textes nomment) ; le reste est le tirage qu'ils auront le jour où on les rencontrera. Le portrait écrit par l'IA n'est jamais relu (ADR 0148).
 - **Une maison de l'histoire** est une lignée à graine fixe (`traitsDeLaMaison`), une génération tous les 28 ans, où l'on se marie entre cousins et cousines. Une figure de cette maison naît du membre de sa génération.
-- **La ressemblance se dit** (« les yeux d'Anselma ») si la filiation est visible, le parent rencontré, et le trait écrit des deux côtés.
+- **La ressemblance se dit** (« les yeux d'Anselma ») si le lien est su, le proche rencontré, et le trait écrit des deux côtés.
 
 **Le visage (V5-82, 2 janvier).** Douze traits se transmettent : les cinq d'avant (stature, carrure, teint, cheveux, yeux), et sept du visage (forme, nez, menton, sourcils, bouche, texture des cheveux, et une marque de famille que sept personnes sur dix n'ont pas : taches de rousseur, mèche blanche, oreilles décollées…). Chaque liste a une valeur ordinaire fréquente et des valeurs rares : c'est le rare qui se reconnaît. Les peuples et les espèces les font varier comme les autres ; un museau n'a ni sourcils ni lèvres. Sur 1 500 familles d'une ville de deux peuples, on désigne l'enfant parmi dix personnes plus de sept fois sur dix, un frère ou une sœur plus de 55 fois sur cent (test).
 
 - **Le récit d'un tour** ne reçoit que les trois traits de visage les plus rares ; le portrait les reçoit tous.
 - **Une page d'avant** garde ses lignes et reçoit ce qui lui manque à la prochaine rencontre, sans contredire son portrait.
+
+**Dans tous les sens (V5-83, 2 janvier).** L'ordre des rencontres ne change pas la ressemblance.
+
+- **Une fratrie** a les mêmes parents : ceux qu'une page nomme, sinon deux parents supposés, sans page, les mêmes vus de chacun. Une demi-fratrie en partage un. Une adoption ne transmet rien.
+- **Un parent rencontré après son enfant** se tire pour l'expliquer : chaque valeur pèse ses chances d'avant, fois celles d'avoir donné ces enfants-là. De même pour un grand-parent. Ce qui est écrit ne change jamais.
+- **Un lien est su** si le wiki le montre, si le nom d'une des deux pages le dit (« Enfant de Bran »), ou si un témoignage lisible l'a appris. Sinon le jeu se tait, même entre les enfants d'un même parent secret. Code : `core/family/filiation.ts`, `airsDeFamille`.
 
 **Le genre (V5-82)** est une ligne du même encadré. Dans l'ordre : les pronoms de la fiche, ce que le nom ou les textes de la page disent, la place dans une famille calculée, sinon un tirage (neutre pour dix personnes sur cent). La page d'un notable le porte dès sa naissance, réservé au MJ. Une seule fonction le lit, `genreDeLaPage.ts` : le récit, la famille, l'héritage et l'attirance voient le même. Un genre neutre ne dit rien au calcul des familles, qui garde son tirage.
 

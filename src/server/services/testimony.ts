@@ -20,12 +20,9 @@ import { creerPageDeNotable } from "@/src/server/services/intrigues";
 import { blockLabel } from "@/src/core/ai/npcPortrait";
 import { notablesOfCity } from "@/src/core/intrigues/notables";
 import type { SceneState } from "@/src/core/rules/scene";
-import { figuresPubliques, segmentDeTemoignage, validerTemoignage, type Absent, type RefusTemoignage, type TemoignagePropose } from "@/src/core/worldgen/testimony";
+import { TEMOIGNAGES_LABEL, figuresPubliques, segmentDeTemoignage, validerTemoignage, type Absent, type RefusTemoignage, type TemoignagePropose } from "@/src/core/worldgen/testimony";
 
 type TypedClient = SupabaseClient<Database>;
-
-/** Le bloc public où s'alignent les témoignages d'une page. */
-export const TEMOIGNAGES_LABEL = "Témoignages";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -158,7 +155,7 @@ async function pageDuProche(
     nomDeLAncre: vrais[0]?.trueName ?? nomPublic,
   });
   if (!entityId) return null;
-  const r = relationDuProche(ancrePage, entityId, p.lien);
+  const r = relationDuProche(ancrePage, entityId, p.lien, proche.adopte);
   const lien = await insertRelation(supabase, { worldId: p.worldId, sourceEntityId: r.from, targetEntityId: r.to, relationType: r.type, visibilityLevel: "gm", visibilityScopeId: null, createdBy: p.callerId });
   if (!lien.ok && lien.reason !== "duplicate") console.error("Lien du proche à son ancre non créé", p.kinId, lien.reason);
   return entityId;

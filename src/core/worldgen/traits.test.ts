@@ -280,6 +280,39 @@ describe("le visage se transmet — V5-82", () => {
     expect(partDe(TRAITS_TRANSMIS)).toBeLessThanOrEqual(partDe(ANCIENS) + 0.02);
   });
 
+  it("rencontrer le fils puis la mère, ou la mère puis le fils : la même part de traits communs — V5-83", () => {
+    const nee = (id: string, plus: Partial<PersonneATirer> = {}) => tirerLesTraits({ id, texte: "", peuples: VILLE, ...plus });
+    const moyenne = (paires: [TraitsPhysiques, TraitsPhysiques][]) => paires.reduce((s, [a, b]) => s + communs(a, b), 0) / paires.length;
+    const n = Array.from({ length: 3_000 }, (_, i) => `v${i}`);
+    const mereDAbord = moyenne(n.map((x) => { const mere = nee(`${x}m`); return [mere, nee(`${x}f`, { parents: [mere] })]; }));
+    const filsDAbord = moyenne(n.map((x) => { const fils = nee(`${x}f`); return [nee(`${x}m`, { enfants: [{ traits: fils }] }), fils]; }));
+    expect(Math.abs(mereDAbord - filsDAbord)).toBeLessThan(0.2);
+    // Deux inconnus en ont bien moins : la mesure voit quelque chose.
+    expect(mereDAbord - moyenne(n.map((x) => [nee(`${x}m`), nee(`${x}f`)]))).toBeGreaterThan(2);
+  });
+
+  it("deux sœurs sans parent connu se reconnaissent autant que deux enfants de parents connus — V5-83", () => {
+    const nee = (id: string, plus: Partial<PersonneATirer> = {}) => tirerLesTraits({ id, texte: "", peuples: VILLE, ...plus });
+    const essais = (soeurs: (f: string) => [TraitsPhysiques, TraitsPhysiques]) => reconnaitre(Array.from({ length: 1_500 }, (_, i) => { const [a, b] = soeurs(`s${i}`); return { qui: a, proche: b, autres: Array.from({ length: 9 }, (_, k) => nee(`s${i}x${k}`)) }; }));
+    const connus = essais((f) => { const parents = [nee(`${f}p`), nee(`${f}m`)]; return [nee(`${f}a`, { parents }), nee(`${f}b`, { parents })]; });
+    const sansParent = essais((f) => {
+      const ainee = nee(`${f}a`);
+      const un = nee(`${f}p`, { enfants: [{ traits: ainee }] });
+      const deux = nee(`${f}m`, { enfants: [{ traits: ainee, autreParent: un }] });
+      return [ainee, nee(`${f}b`, { parents: [un, deux] })];
+    });
+    expect(Math.abs(connus - sansParent)).toBeLessThan(0.05);
+  });
+
+  it("un parent rencontré après ses enfants garde l'espèce et l'âge que sa page dit — V5-83", () => {
+    const enfant: TraitsPhysiques = { hair_color: "red", stature: "very_tall", eyes: "amber" };
+    for (let i = 0; i < 40; i++) {
+      const t = tirerLesTraits({ id: `n${i}`, texte: "Un nain, âgé", peuples: VILLE, enfants: [{ traits: enfant }] });
+      expect(t.stature).not.toBe("very_tall");
+      expect(["grey", "white", "salt_and_pepper"]).toContain(t.hair_color);
+    }
+  });
+
   it("un trait absent des deux parents revient d'un aïeul connu, et d'un aïeul seulement", () => {
     const nez = (aieux?: TraitsPhysiques[][]) => part(Array.from({ length: 1_000 }, (_, i) => tirerLesTraits({ id: `n${i}`, texte: "", peuples: VILLE, parents: [{ nose: "small" }, { nose: "small" }], ...(aieux ? { aieux } : {}) })), (t) => t.nose === "hooked");
     const aquilin: TraitsPhysiques[] = [{ nose: "hooked" }, { nose: "hooked" }];

@@ -10,7 +10,7 @@ import type { Database } from "@/src/types/database";
 const base = { bourse: 0, scene: null as SceneState | null, actes: [] as { kind: string; victimId: string | null }[], lectures: 0, pages: [] as { entity_id: string; data: unknown }[] };
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async (_s: unknown, ids: string[]) => ids.map((id) => ({ id, name: id === "odile" ? "Odile" : "Brumeval" })) }));
-vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypeForEntities: async (_s: unknown, _i: string[], type: string) => (type === "settlement" ? base.pages : []) }));
+vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypesForEntities: async () => [], listBlocksByTypeForEntities: async (_s: unknown, _i: string[], type: string) => (type === "settlement" ? base.pages : []) }));
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => base.scene, putSceneState: async (_s: unknown, p: { state: SceneState }) => void (base.scene = p.state) }));
 vi.mock("@/src/server/services/soloFin", () => ({ personnageDuJoueur: async () => ({ entityId: "pj", worldId: "w" }) }));
 vi.mock("@/src/server/services/devoirs", () => ({ appartenanceDuPersonnage: async () => ({ appartenance: "resident", toit: null }) }));

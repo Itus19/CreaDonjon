@@ -1,4 +1,4 @@
-# ☐ V5-83 — La ressemblance vaut dans tous les sens · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V5-83 — La ressemblance vaut dans tous les sens · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V5.md](../../BACKLOG_V5.md)
 
@@ -16,10 +16,15 @@ Thème : [05-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V5.md](../
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Deux sœurs reliées seulement par `sibling_of` se reconnaissent autant que deux enfants de parents connus (test).
-- [ ] Rencontrer le fils puis la mère, ou la mère puis le fils : la même part de traits communs (test).
-- [ ] Une filiation secrète ne se lit dans aucun texte ni aucune donnée envoyée (test).
+- [x] Deux sœurs reliées seulement par `sibling_of` se reconnaissent autant que deux enfants de parents connus (test).
+- [x] Rencontrer le fils puis la mère, ou la mère puis le fils : la même part de traits communs (test).
+- [x] Une filiation secrète ne se lit dans aucun texte ni aucune donnée envoyée (test).
 
 **Dépend de.** V5-82.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (2 janvier 2027, sans migration).
+- `core/family/filiation.ts` : les parents de naissance de chacun. Une fratrie partage ceux qu'une page nomme, sinon deux parents supposés, sans page, les mêmes pour tous ; une demi-fratrie en partage un. Ce ne sont pas ceux du calcul des familles : ils ne servent qu'au visage.
+- `traits.ts` : qui a des enfants ou des petits-enfants déjà décrits se tire pour les expliquer, avec la même règle d'hérédité lue à l'envers. Aucune page déjà écrite ne change.
+- Un enfant adopté dont la page naît est lié par `adopted_by`, plus par `parent_of`.
+- `airsDeFamille` : parent, enfant, frère ou sœur, deux airs au plus, et seulement si le lien est su (visible sur le wiki, dit par le nom d'une page ou par un témoignage que la personne qui joue peut lire).
+- Non essayé dans une vraie partie. Un enfant adopté dont la page est née avant ce ticket garde son lien `parent_of`. Détail : `specs/histoire-du-monde.md` §30.5.
