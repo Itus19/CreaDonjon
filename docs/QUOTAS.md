@@ -176,6 +176,7 @@ Les tests, les mesures et les scripts tournent **contre la vraie base**, celle d
 - **Côté machine** (V5-72, ADR 0238) : rien. Ni base en ligne, ni portail, ni temps réel ; une partie jouée là ne compte pour personne. Passer de la table à la machine relit une fois sa session et son profil.
 - **Copier ses règles sur la machine** (V5-73, ADR 0239) : à la demande, jamais seul. Trois listes de dates et d'empreintes par ruleset (une page de plus par millier de règles), les traductions, puis le texte de ce qui a changé. La première copie lit tout une fois (250 fiches : environ 2 Mo) ; une copie sans changement, quelques dizaines de kilooctets.
 - **Descendre une partie solo sur la machine** (V5-74, ADR 0240) : à la demande, jamais seul. Une lecture entière de la partie en ligne, comme « Enregistrer dans un fichier », plus une écriture (la marque). Chaque image se lit une fois : recommencer ne relit que celles qui manquent sur la machine.
+- **Tenir ses parties solo à jour** (V5-5, ADR 0241) : l'app installée, à l'ouverture, toutes les vingt minutes et à la fermeture. Rien de neuf : deux lectures de quelques octets par partie de la machine. Une partie qui a avancé : elle se lit une fois en ligne (à recopier ici, ou à garder avant d'être remplacée), et s'écrit d'un bloc. Une divergence ou un refus ne se relit que si un côté a bougé. Chaque image passe une fois.
 - **Le reste** ne passe plus par Vercel : le poste parle à la base directement. Les clés d'IA se lisent sur le disque, sans requête.
 
 ### Ce que consomme le RAG sur le wiki (V3.2-261, ADR 0143)

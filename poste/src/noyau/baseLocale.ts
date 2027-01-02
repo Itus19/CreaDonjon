@@ -139,3 +139,6 @@ const estUnePageDeLApp = (origine: string) => estLaMachine(origine.replace(/^htt
 function estLaMachine(hote: string | undefined): boolean {
   return /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(hote ?? "");
 }
+
+/** Ce que répond une base qui finit de démarrer ou de rejouer son journal après un arrêt brutal. */
+export const seRepareEncore = (erreur: string): boolean => /the database system is (?:not yet accepting connections|starting up|in recovery mode)/.test(erreur);

@@ -6,6 +6,7 @@ import { MESSAGES, verifierLaBase, type Panne } from "../noyau/diagnostic";
 import { BASE_DU_POSTE, CONNEXION, DEMARRAGE, OUVERTURE, RETARD, type Ecran } from "../noyau/ecran";
 import { origineDeLaMachine } from "../noyau/navigation";
 import { environnementDuServeur } from "../noyau/environnement";
+import { CALME_MS, echanger, PATIENCE_A_LA_FERMETURE_MS, TOUTES_LES_MS } from "../noyau/synchro";
 import type { Temoin } from "../noyau/temoins";
 import { ouvrirCleMachine, ouvrirSecretDeLaBase } from "./cleMachine";
 import { garderLEcran, lacherLEcran } from "./ecranDInstallation";
@@ -49,6 +50,9 @@ let toutEstArrete = false;
 /** Une mise à jour qui n'a pas abouti se dit sous les étapes suivantes, sans arrêter l'ouverture. */
 let avis: string | undefined;
 let passer: () => void = () => undefined;
+/** V5-5 : l'échange en cours, un seul à la fois. `null` : la base de la machine n'est pas là, ou l'échange est éteint (`POSTE_SYNCHRO=0`). */
+let echangeur: ((quand: "pendant" | "fermeture", signal?: AbortSignal) => Promise<void>) | null = null;
+let echangeEnCours: Promise<void> = Promise.resolve();
 
 /** Le même port qu'au lancement précédent quand il est libre : la page range ses préférences et ses images par adresse. */
 async function garderUnPort(nom: "port" | "port-de-la-base", pris?: number): Promise<number> {
@@ -105,6 +109,36 @@ async function demarrerLaBase(secret: string, port: number): Promise<Base | null
     noterErreur("base de la machine", erreur);
     return null;
   }
+}
+
+/**
+ * V5-5 — la partie la plus récente remplace l'autre, seule : à l'ouverture,
+ * toutes les vingt minutes, à la fermeture. Hors ligne, rien ne se passe ; le
+ * passage suivant reprend. Un échec va au journal et n'arrête jamais le jeu.
+ */
+function preparerLEchange(table: string, machine: string): void {
+  if (process.env.POSTE_SYNCHRO === "0") return;
+  echangeur = (quand, signal) =>
+    (echangeEnCours = echangeEnCours.then(async () => {
+      try {
+        const issue = await echanger({ chercher: (adresse, options) => net.fetch(adresse, options), origines: { table, machine }, calmeMs: CALME_MS[quand], ...(signal ? { signal } : {}) });
+        noter(`échange avec la table : ${issue.raison} (${issue.resume})`);
+        // L'accueil de la machine montre l'état d'avant : il se relit. Une partie ouverte n'est jamais dérangée.
+        const vue = fenetre && !fenetre.isDestroyed() ? new URL(fenetre.webContents.getURL()) : null;
+        if (issue.iciAChange && !onFerme && vue?.origin === machine && vue.pathname === "/") fenetre!.webContents.reload();
+      } catch (erreur) {
+        noterErreur("échange avec la table", erreur);
+      }
+    }));
+  void echangeur("pendant");
+  setInterval(() => void (!onFerme && echangeur?.("pendant")), TOUTES_LES_MS).unref();
+}
+
+/** Le dernier tour part avant que le serveur s'arrête. La fenêtre est déjà fermée : on n'attend pas plus de vingt secondes. */
+async function dernierEchange(): Promise<void> {
+  if (!echangeur || !serveur) return;
+  const fin = AbortSignal.timeout(PATIENCE_A_LA_FERMETURE_MS);
+  await Promise.race([echangeur("fermeture", fin), new Promise((r) => fin.addEventListener("abort", r))]);
 }
 
 async function arreterLaBase(): Promise<void> {
@@ -165,6 +199,7 @@ async function demarrer(malgreLaBase = false): Promise<void> {
     await etape(OUVERTURE);
     await montrerLApp(fenetre, horsLigne ? machine : serveur!.origine, origines);
     noter(`fenêtre ouverte ${horsLigne ? `sur la machine (${etat}) ` : ""}en ${Date.now() - debut} ms`);
+    if (machine && !echangeur) preparerLEchange(serveur!.origine, machine);
     setTimeout(() => noterMemoire("après une minute"), 60_000).unref();
   } catch (erreur) {
     if (onFerme) return;
@@ -237,7 +272,7 @@ if (!app.requestSingleInstanceLock()) {
     if (onFerme) return;
     onFerme = true;
     noterMemoire("à la fermeture");
-    void Promise.allSettled([arreterServeur(), arreterLaBase()]).finally(() => {
+    void dernierEchange().then(() => Promise.allSettled([arreterServeur(), arreterLaBase()])).finally(() => {
       noter("fermée");
       toutEstArrete = true;
       app.quit();

@@ -50,7 +50,16 @@ export function coteDuClient(client: object): Cote {
 }
 
 /** La clé d'une mémoire qui vit plus longtemps qu'une requête : les mêmes identifiants existent des deux côtés. */
-export const cleParCote = (client: object, cle: string) => `${coteDuClient(client)}:${cle}`;
+export const cleParCote = (client: object, cle: string) => `${coteDuClient(client)}${commun.__partiesRemplacees ? `#${commun.__partiesRemplacees}` : ""}:${cle}`;
+
+/**
+ * V5-5 — une partie vient d'être remplacée par une autre version d'elle-même :
+ * ses blocs gardent leur identifiant, et parfois leur numéro de version, avec
+ * un autre contenu. Ce qui s'en souvenait se relit. Gardé sur `globalThis` :
+ * deux routes ne partagent pas toujours leurs modules dans la version construite.
+ */
+export const oublierLesPartiesLues = (): void => void (commun.__partiesRemplacees = (commun.__partiesRemplacees ?? 0) + 1);
+const commun = globalThis as typeof globalThis & { __partiesRemplacees?: number };
 
 function fetchGarde(cote: Cote, url: string, suivant: typeof fetch | undefined): typeof fetch {
   // `async` : un refus est une promesse rejetée, comme une panne de réseau, jamais une exception qui échappe à l'appelant.

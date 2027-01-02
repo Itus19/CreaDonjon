@@ -2155,6 +2155,14 @@
       "refusee": "Refusée.",
       "echec": "Elle n'a pas pu être copiée. Les autres continuent ; tu peux recommencer."
     },
+    "issuesEnLigne": {
+      "descendue": "Mise à jour en ligne, au tour {tour}.",
+      "identiques": "Déjà à jour en ligne, au tour {tour}.",
+      "plus_ancienne": "Celle en ligne est plus avancée : rien n'a changé.",
+      "divergentes": "Les deux ont avancé chacune de leur côté : rien n'a changé.",
+      "refusee": "Refusée en ligne.",
+      "echec": "Elle n'a pas pu être copiée en ligne. Tu peux recommencer."
+    },
     "arrets": {
       "hors-ligne": "La table ne répond plus. Les parties déjà descendues restent ; recommence une fois en ligne.",
       "connexion": "Ta session à la table est fermée. Connecte-toi, puis recommence.",
@@ -2162,6 +2170,31 @@
       "perimee": "Cette descente n'est plus en cours. Relance-la depuis la table ; ce qui est déjà descendu reste.",
       "echec": "Quelque chose a échoué. Ce qui est déjà descendu reste ; recommence pour finir."
     }
+  },
+  "synchro": {
+    "titre": "« {nom} » a avancé en ligne et ici",
+    "intro": "Les deux partent de la même partie, puis ont continué chacune de leur côté. Elles ne se fusionnent pas : choisis ce qu'on garde.",
+    "table": "En ligne",
+    "machine": "Sur cette machine",
+    "tour": "tour {tour}",
+    "dernierTour": "dernier tour le {date}",
+    "aucunTour": "aucun tour joué",
+    "choix": {
+      "table": "Garder celle en ligne",
+      "ici": "Garder celle de cette machine",
+      "deux": "Garder les deux"
+    },
+    "notes": {
+      "table": "Elle remplace celle d'ici.",
+      "ici": "Elle remplace celle en ligne.",
+      "deux": "Celle en ligne devient une partie à part sur cette machine ; celle d'ici prend sa place en ligne."
+    },
+    "versionsTitre": "Versions remplacées",
+    "versionsNote": "Les trois dernières que la partie la plus récente a remplacées. Reprise, une version devient une partie à part.",
+    "version": "{cote}, tour {tour}, remplacée le {date}",
+    "reprendreAPart": "Reprendre à part",
+    "echecLecture": "Les versions gardées n'ont pas pu être lues.",
+    "echecReprise": "Cette version n'a pas pu être reprise."
   },
   "cote": {
     "machine": "Cette machine",

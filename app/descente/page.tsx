@@ -6,7 +6,7 @@ import { modePoste } from "@/lib/poste/mode";
 import { zJeton } from "@/lib/poste/passage";
 import { coteDeLaRequete } from "@/lib/supabase/cote";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
-import { estFini, travaux, type LigneDeDescente } from "@/src/server/services/descente";
+import { estFini, quiDonne, travaux, type LigneDeDescente } from "@/src/server/services/descente";
 import Link from "@/components/shared/Lien";
 import PasSuivant from "./PasSuivant";
 
@@ -43,7 +43,7 @@ export default async function DescentePage({ searchParams }: { searchParams: Pro
               <li key={i} className="border-b border-edge/30 pb-2 text-sm text-ink">
                 {nom(l)}
                 <span className={`block text-xs ${l.issue === "refusee" || l.issue === "echec" ? "text-danger" : "text-ink-muted"}`}>
-                  {l.raison ?? t(`issues.${l.issue}`, { tour: l.tour })}
+                  {l.raison ?? t(l.sens === "monter" ? `issuesEnLigne.${l.issue}` : `issues.${l.issue}`, { tour: l.tour })}
                   {l.imagesAbsentes > 0 && ` ${t("imagesAbsentes", { nombre: l.imagesAbsentes })}`}
                 </span>
               </li>
@@ -51,7 +51,7 @@ export default async function DescentePage({ searchParams }: { searchParams: Pro
           </ul>
         )}
         {travail && !fini ? (
-          <PasSuivant adresse={`${origineDuCote("table")}/auth/parties?pas=${params.travail}`} libelle={t("continuer")} />
+          <PasSuivant adresse={`${origineDuCote(quiDonne(travail))}/auth/parties?pas=${params.travail}`} libelle={t("continuer")} />
         ) : (
           <Link href="/" className="self-start rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink transition-colors hover:bg-accent-hover">
             {t("voirMesParties")}

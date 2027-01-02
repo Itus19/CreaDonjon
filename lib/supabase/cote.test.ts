@@ -50,7 +50,7 @@ afterEach(() => {
 const { createClient } = await import("./server");
 const { createAnonClient } = await import("./anon");
 const { createClientDuPorteur } = await import("./porteur");
-const { cleParCote, construireSansCookie, coteDeLaRequete, coteDuClient, HoteInconnu } = await import("./cote");
+const { cleParCote, construireSansCookie, coteDeLaRequete, coteDuClient, HoteInconnu, oublierLesPartiesLues } = await import("./cote");
 const { retenir } = await import("@/src/server/services/memoireDesRegles");
 const { proxy } = await import("@/proxy");
 const { getAppIdentity } = await import("@/src/server/services/appIdentity");
@@ -202,6 +202,14 @@ describe("la structure", () => {
     "epoqueDesRegles.ts": "un compteur : au pire, une relecture de trop",
     "eclatsDesConvoques.ts": "une fonction enregistrée", "suitesAutomatiques.ts": "une fonction enregistrée",
   };
+  it("une partie remplacée fait relire ce qui se souvenait d'elle (V5-5)", () => {
+    const client = construireSansCookie("machine");
+    const avant = cleParCote(client, "bloc:3");
+    expect(cleParCote(client, "bloc:3")).toBe(avant);
+    oublierLesPartiesLues();
+    expect(cleParCote(client, "bloc:3")).not.toBe(avant);
+  });
+
   it("aucune mémoire de module inconnue dans src/server", () => {
     const VIDE_OU_VIVANTE = /^(?:export )?(?:const|let) (?!\w+ = \().*(?:new (?:Map|Set|WeakMap)(?:<.*>)?\(\)|globalThis|unstable_cache)|^(?:export )?let /m;
     const gardent = fichiers.filter((f) => f.startsWith("src/server/") && !f.includes("testUtils") && VIDE_OU_VIVANTE.test(readFileSync(f, "utf8")));

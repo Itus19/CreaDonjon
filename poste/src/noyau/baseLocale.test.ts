@@ -1,10 +1,15 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { aiguiller, cleDuRole, reglagesDePostgres, sqlDuSocle, sqlDesMotsDePasse } from "./baseLocale";
+import { aiguiller, cleDuRole, reglagesDePostgres, seRepareEncore, sqlDuSocle, sqlDesMotsDePasse } from "./baseLocale";
 
 const SECRET = "ab".repeat(32);
 
 describe("la base de la machine", () => {
+  it("une base qui se répare fait patienter ; un refus ou une panne, non", () => {
+    for (const phrase of ["the database system is not yet accepting connections\nDETAIL:  Consistent recovery state has not been yet reached.", "the database system is starting up"]) expect(seRepareEncore(`FATAL:  ${phrase}`)).toBe(true);
+    for (const phrase of ['password authentication failed for user "postgres"', "the database system is shutting down", "Connection refused"]) expect(seRepareEncore(phrase)).toBe(false);
+  });
+
   it("mène l'accès aux données à son service, et rien d'autre", () => {
     expect(aiguiller("/rest/v1/worlds?select=id", "127.0.0.1:4000", undefined)).toEqual({ vers: "donnees", chemin: "/worlds?select=id" });
     expect(aiguiller("/rest/v1", "localhost:4000", undefined)).toEqual({ vers: "donnees", chemin: "/" });

@@ -1,4 +1,5 @@
 import "server-only";
+import { oublierLesPartiesLues } from "@/lib/supabase/cote";
 import { hostname } from "node:os";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -158,7 +159,7 @@ export type ImportGameSaveResult =
   /** La partie de ce fichier est maintenant celle de cette base. */
   | { status: "reprise"; gameId: string }
   /** V3.2-240, « garder les deux » : le fichier est devenu une seconde partie ; `gameId` est la nouvelle. */
-  | { status: "copie"; gameId: string; worldSlug: string }
+  | { status: "copie"; gameId: string; worldSlug: string; /** Où ranger chaque image de la copie : les siennes ont d'autres chemins. */ images: { de: string; vers: string }[] }
   /** La partie de cette base est déjà à cette version : rien n'a changé. */
   | ({ status: "identiques" } & ImportVerdict)
   /** La partie de cette base est plus avancée que le fichier : rien n'a changé. */
@@ -190,7 +191,7 @@ export type ImportGameSaveChoice = "fichier" | "copie";
  */
 export async function importGameSave(
   supabase: TypedClient,
-  params: { userId: string; raw: unknown; choice?: ImportGameSaveChoice }
+  params: { userId: string; raw: unknown; choice?: ImportGameSaveChoice; /** Appelé quand une partie d'ici va être remplacée, avant d'écrire ; un échec arrête tout. */ avantDeRemplacer?: () => Promise<void> }
 ): Promise<ImportGameSaveResult> {
   let save: GameSave;
   try {
@@ -222,6 +223,7 @@ export async function importGameSave(
 
   // « Garder les deux » : une partie neuve, avec ses propres identifiants ; plus rien à comparer.
   const copie = params.choice === "copie";
+  const origine = save.tables.assets;
   if (copie) save = copySaveAsNewGame(save, randomUUID);
   const { gameId, worldId } = save.header;
 
@@ -273,6 +275,7 @@ export async function importGameSave(
   const knownRulesetEntryIds = await listExistingRulesetEntryIds(supabase, reglesCitees);
 
   const tables = rebaseGameSave(save, { userId: params.userId, rulesetIds, knownRulesetEntryIds });
+  if (existante) await params.avantDeRemplacer?.();
   const erreur = await replaceGameFromSave(supabase, { worldId, gameId, tables });
   if (erreur) {
     if (erreur.code === "42501" || erreur.code === "23505") {
@@ -282,6 +285,7 @@ export async function importGameSave(
     if (erreur.code === "22023") throw new GameSaveRefusal(erreur.message, 400);
     throw new Error(`Reprise de la partie : ${erreur.message}`);
   }
-  if (copie) return { status: "copie", gameId, worldSlug: String(tables.worlds[0]!.slug) };
+  if (existante) oublierLesPartiesLues();
+  if (copie) return { status: "copie", gameId, worldSlug: String(tables.worlds[0]!.slug), images: origine.map((a, i) => ({ de: String(a.storage_path), vers: String(tables.assets[i]!.storage_path) })) };
   return { status: "reprise", gameId };
 }

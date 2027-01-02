@@ -2155,6 +2155,14 @@
       "refusee": "Refused.",
       "echec": "It could not be copied. The others go on; you can try again."
     },
+    "issuesEnLigne": {
+      "descendue": "Updated online, at turn {tour}.",
+      "identiques": "Already up to date online, at turn {tour}.",
+      "plus_ancienne": "The online one is further along: nothing changed.",
+      "divergentes": "Both have moved on separately: nothing changed.",
+      "refusee": "Refused online.",
+      "echec": "It could not be copied online. You can try again."
+    },
     "arrets": {
       "hors-ligne": "The table no longer answers. Games already brought down stay; try again once online.",
       "connexion": "Your session at the table is closed. Sign in, then try again.",
@@ -2162,6 +2170,31 @@
       "perimee": "This copy is no longer running. Start it again from the table; what came down stays.",
       "echec": "Something failed. What came down stays; try again to finish."
     }
+  },
+  "synchro": {
+    "titre": "“{nom}” has moved on both online and here",
+    "intro": "Both started from the same game, then each went its own way. They are never merged: choose what to keep.",
+    "table": "Online",
+    "machine": "On this machine",
+    "tour": "turn {tour}",
+    "dernierTour": "last turn on {date}",
+    "aucunTour": "no turn played",
+    "choix": {
+      "table": "Keep the online one",
+      "ici": "Keep the one on this machine",
+      "deux": "Keep both"
+    },
+    "notes": {
+      "table": "It replaces the one here.",
+      "ici": "It replaces the online one.",
+      "deux": "The online one becomes a separate game on this machine; the one here takes its place online."
+    },
+    "versionsTitre": "Replaced versions",
+    "versionsNote": "The last three that a more recent game replaced. Once restored, a version becomes a separate game.",
+    "version": "{cote}, turn {tour}, replaced on {date}",
+    "reprendreAPart": "Restore separately",
+    "echecLecture": "The kept versions could not be read.",
+    "echecReprise": "This version could not be restored."
   },
   "cote": {
     "machine": "This computer",
