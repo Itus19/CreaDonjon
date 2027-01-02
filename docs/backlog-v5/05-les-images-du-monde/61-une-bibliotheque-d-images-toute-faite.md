@@ -4,6 +4,8 @@ Thème : [05-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V5.md](../
 
 **Étude.** `docs/audit/2026-12-30-generateur-d-images.md`. §5, proposition C.
 
+**Spec.** `specs/images-du-monde.md` §3, §7.
+
 **Objectif.** Un poste trop petit, ou une partie sans IA, n'aura jamais d'image générée. Une fois le ticket fait, le moteur pioche dans un paquet d'images faites à l'avance dans le style du jeu.
 
 **À faire.**
