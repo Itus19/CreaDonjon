@@ -31,10 +31,10 @@ describe("consigneDImage, une personne", () => {
     expect(graineDImage(5, "p1", 1)).not.toBe(graineDImage(5, "p1"));
   });
 
-  it("nomme l'espèce et le genre d'abord, puis l'âge, les traits, la tenue, le cadrage et le style", () => {
+  it("nomme l'espèce, le genre et le métier d'abord, puis l'âge, la tenue, le geste, trois traits au plus, le cadrage et le style", () => {
     const c = dire(personne({ espece: "elf", traits: { gender: "feminine", hair_color: "red", hair_style: "long", eyes: "green" }, age: { annees: 250, adulte: 18, vie: 750 }, metier: "Forgeronne" }));
     expect(c).toBe(
-      "an elf woman, 39 years old, long pointed ears clearly visible, long loose red hair behind the ears, green eyes, leather apron, linen shirt, trousers, hammer and tongs, knee-up shot, standing alone, arms and belt visible, dark fantasy oil painting, painterly brushwork, muted earthy palette, dramatic warm light"
+      "an elf woman blacksmith, 39 years old, long pointed ears clearly visible, wearing black leather apron, closed cream shirt, dark trousers, holding a hammer and tongs, long loose red hair behind the ears, knee-up shot, standing alone, dark fantasy oil painting, painterly brushwork, muted earthy palette, dramatic warm light"
     );
   });
 
@@ -72,7 +72,7 @@ describe("consigneDImage, une personne", () => {
 
   it("dit un teint hors des teintes humaines en couleur repère, et rend la reteinte", () => {
     const gris = consigneDImage(personne({ espece: "goliath", traits: { gender: "masculine", skin: "grey" }, age: humain(30), metier: "forgeron" }), charte, 7);
-    expect(gris.consigne).toContain("a green-skinned goliath man, entire body green skin, green face");
+    expect(gris.consigne).toContain("a green-skinned goliath man blacksmith, entire body green skin, green face");
     expect(gris.consigne).not.toContain("grey");
     expect(gris.reteinte).toEqual({ de: { min: 55, max: 170 }, vers: { teinte: null, saturation: 0.1 } });
     const rouge = consigneDImage(personne({ espece: "tiefling", traits: { gender: "feminine", skin: "red" }, age: humain(30) }), charte, 7);
@@ -100,6 +100,15 @@ describe("consigneDImage, une personne", () => {
     expect(de(5000, 20, SANS_AGE)).toContain("30 years old");
     // Une espèce qui grandit vite n'est pas dite adulte avant dix-huit ans.
     expect(de(14, 12, 40)).toContain("14 years old");
+  });
+
+  it("dit le geste du métier hors du portrait, même à une peau repère, et lui tient un fond brun", () => {
+    for (const metier of METIERS_PRECIS) {
+      const c = dire(personne({ espece: "goliath", traits: { ...pageEntiere(4), skin: "grey" }, age: humain(70), metier }));
+      const { objet, couvre } = tenueDe({ classe: null, metier });
+      if (objet) expect(c).toContain(objet);
+      if (!couvre) expect(c).toContain("dark brown background");
+    }
   });
 
   it("habille toujours une personne qui n'est pas adulte, quel que soit le réglage", () => {
@@ -152,16 +161,16 @@ describe("consigneDImage, une personne", () => {
 describe("consigneDImage, un lieu", () => {
   it("dit le lieu, le pays, le moment et le temps qu'il fait", () => {
     expect(dire(lieu({ genre: "forteresse", biome: "taiga", saison: "winter", moment: "soir", meteo: { ciel: "overcast", precipitation: "snow", vent: "gale", brouillard: false } }))).toBe(
-      "wide landscape view, ruined fortress on high ground, dark pine forest, winter, sunset light, falling snow, overcast grey sky, violent wind, dark fantasy oil painting, painterly brushwork, muted earthy palette, dramatic warm light"
+      "ruined fortress on high ground in the foreground, wide view, dark pine forest, sunset light, falling snow, overcast grey sky, violent wind, in winter, dark fantasy oil painting, painterly brushwork, muted earthy palette, dramatic warm light"
     );
     expect(consigneDImage(lieu(), charte, 7)).toMatchObject({ largeur: 768, hauteur: 512, graine: 7, reteinte: null });
   });
 
   it("dedans, tait le ciel et le pays", () => {
     const c = dire(lieu({ genre: "inn", dedans: true, biome: "taiga", saison: "winter", moment: "nuit", meteo: { ciel: "clear", precipitation: "snow", vent: "calm", brouillard: true } }));
-    expect(c).toMatch(/^wide interior view, cozy inn common room/);
+    expect(c).toMatch(/^medieval tavern common room/);
     expect(c).not.toMatch(/pine|winter|snow|fog|sky/);
-    expect(dire(lieu({ genre: "street", dedans: true }))).toMatch(/^wide landscape view, narrow cobbled street/);
+    expect(dire(lieu({ genre: "street", dedans: true }))).toMatch(/^narrow cobbled street/);
   });
 
   it("tient dans la limite pour chaque lieu, dedans et dehors", () => {

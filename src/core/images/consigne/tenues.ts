@@ -4,95 +4,95 @@ import { archetypeDuMetier } from "../../worldgen/lifeArchetype";
 /**
  * V5-56 — La tenue de chaque classe et de chaque métier (étude §11) : le mot du
  * métier seul donne toujours la même tunique de paysan, la tenue en toutes
- * lettres vient à chaque essai. Trois à cinq mots de vêtement, du plus
- * reconnaissable au moins, et un objet en main.
+ * lettres vient à chaque essai. Deux ou trois vêtements, du plus reconnaissable
+ * au moins, **avec leur couleur** (sans elle, l'étoffe prend celle de la peau),
+ * fermés au col (une « shirt » seule se peint ouverte), et le geste de la main.
+ * `nom` : le métier en anglais, qui suit le genre (« woman baker »).
  *
- * Les douze classes et les métiers marqués « essai » sont les consignes de
- * l'essai ; les autres sont écrits sur le même modèle, à juger quand le
- * modèle tournera (V5-57). Module PUR.
+ * Réglé sur deux essais en images, celui de l'étude et celui du 2 janvier 2027
+ * (`v5-56-metiers.jpg`, 31 métiers). Module PUR.
  */
 export interface TenueDImage {
+  nom: string | null;
   vetements: string;
   objet: string | null;
   /** Le corps disparaît dessous : la couleur repère partirait dans l'étoffe (étude §11), on ne reteinte pas. */
   couvre?: true;
 }
-const t = (vetements: string, objet: string | null, couvre?: "couvre"): TenueDImage => ({ vetements, objet, ...(couvre ? { couvre: true } : {}) });
+const t = (nom: string | null, vetements: string, objet: string | null, couvre?: "couvre"): TenueDImage => ({ nom, vetements, objet, ...(couvre ? { couvre: true } : {}) });
 
 /** Par clé de classe du SRD. */
 export const TENUES_DES_CLASSES: Readonly<Record<string, TenueDImage>> = {
-  barbarian: t("fur mantle, leather straps, leather trousers", "greataxe on the shoulder"),
-  bard: t("colorful slashed doublet, cap, trousers", "lute in the hands"),
-  cleric: t("chainmail under a white tabard with a sun emblem", "mace"),
-  druid: t("robe of green wool and leaves, antler headdress", "gnarled wooden staff", "couvre"),
-  fighter: t("full steel plate armor", "longsword and shield", "couvre"),
-  monk: t("simple saffron robe, cloth wraps on the hands", null),
-  paladin: t("polished plate armor, white cloak, holy emblem", "greatsword", "couvre"),
-  ranger: t("green hooded cloak, leather armor, trousers", "longbow"),
-  rogue: t("dark hooded leather jacket, belts with pouches, trousers", "two daggers"),
-  sorcerer: t("elegant red robe", "small flames dancing in one hand", "couvre"),
-  warlock: t("black coat with occult embroidery, trousers", "old tome on a chain", "couvre"),
-  wizard: t("long blue robe with stars, pointed hat", "wooden staff", "couvre"),
+  barbarian: t("barbarian", "brown fur mantle, leather straps, dark leather trousers", "carrying a greataxe on the shoulder"),
+  bard: t("minstrel", "red and yellow slashed doublet, plumed cap, dark trousers", "playing a wooden lute"),
+  cleric: t("cleric", "chainmail under a white tabard with a sun emblem", "holding a steel mace"),
+  druid: t("druid", "robe of green wool and leaves, antler headdress", "holding a gnarled wooden staff", "couvre"),
+  fighter: t("knight", "full steel plate armor", "holding a longsword and a shield", "couvre"),
+  monk: t("monk", "simple saffron robe, white cloth wraps on the hands", null),
+  paladin: t("paladin", "polished plate armor, white cloak, holy emblem", "holding a greatsword", "couvre"),
+  ranger: t("ranger", "green hooded cloak, brown leather armor, dark trousers", "holding a longbow"),
+  rogue: t("rogue", "black hooded leather jacket, belts with pouches, dark trousers", "holding two daggers"),
+  sorcerer: t("sorcerer", "elegant red robe", "small flames dancing in one hand", "couvre"),
+  warlock: t("warlock", "black coat with occult embroidery, dark trousers", "holding an old tome on a chain", "couvre"),
+  wizard: t("wizard", "long blue robe with stars, pointed hat", "holding a wooden staff", "couvre"),
 };
 
 /** Les métiers qui se reconnaissent à leur tenue, du plus précis au plus vague ; le premier qui commence un mot l'emporte. */
 const TENUES_DES_METIERS: readonly (readonly [readonly string[], TenueDImage])[] = [
-  // essai
-  [["forgeron", "ferronn", "armurie", "blacksmith"], t("leather apron, linen shirt, trousers", "hammer and tongs")],
-  [["aubergiste", "tavernie", "barman", "hotelie", "innkeeper", "tavern keeper"], t("linen apron, simple clothes, rolled sleeves", "tankard")],
-  [["paysan", "fermie", "laboureu"], t("patched tunic, straw hat, trousers", "pitchfork")],
-  [["marin", "matelot", "navigat"], t("striped shirt, wide trousers, headscarf", "coil of rope")],
-  [["erudit", "scribe", "clerc", "copiste", "bibliothec", "notaire", "savant", "mage"], t("long dark gown, spectacles", "scrolls", "couvre")],
-  [["mendiant"], t("ragged cloak, patched tunic, trousers", "wooden bowl")],
-  [["chasseu", "trappeu"], t("fur cap, hide jacket, trousers", "short bow")],
-  [["mineu", "carrie"], t("dusty leather cap, work shirt, trousers", "pickaxe")],
-  // sur le même modèle
-  [["boulange", "meunie"], t("flour-dusted apron, linen shirt, cap", "loaf of bread")],
-  [["cuisinie"], t("stained apron, linen shirt, cap", "ladle")],
-  [["boucher"], t("heavy leather apron, rolled sleeves, trousers", "cleaver")],
-  [["charpentie", "menuisie", "bucheron"], t("leather vest, work shirt, trousers", "axe")],
-  [["macon", "tailleur de pierre", "sculpteu"], t("dusty work shirt, leather apron, trousers", "chisel and mallet")],
-  [["tisserand", "tailleu", "couturie", "drapie"], t("neat vest, linen shirt, tape around the neck", "roll of cloth")],
-  [["tanneu", "cordonnie"], t("leather apron, linen shirt, trousers", "leather boot")],
-  [["potie", "verrie"], t("clay-stained apron, linen shirt, trousers", "clay jar")],
-  [["orfevre", "joaillie", "changeu", "banquie", "preteu"], t("velvet doublet, fine shirt, trousers", "jeweler scales")],
-  [["brasseu"], t("leather apron, linen shirt, trousers", "small barrel")],
-  [["apothicaire", "alchimiste", "herboriste", "guerisseu", "medecin"], t("long stained coat, leather gloves, belt pouches", "glass vial")],
-  [["barde", "menestrel", "musicien"], t("colorful doublet, cap, trousers", "lute")],
-  [["pecheu"], t("wool sweater, waxed trousers, cap", "fishing net")],
-  [["berge"], t("wool cloak, tunic, trousers", "shepherd crook")],
-  [["moine", "moniale", "nonne", "ermite"], t("plain brown hooded robe, rope belt", "prayer beads", "couvre")],
-  [["druide"], t("robe of wool and leaves", "wooden staff", "couvre")],
-  [["ambassade", "emissaire"], t("formal long coat, sash, fine trousers", "sealed letter")],
-  [["fossoyeu"], t("dark worn coat, work trousers, cap", "shovel")],
-  [["gladiat", "lutteu"], t("leather harness, wrapped hands, trousers", "short sword")],
+  [["forgeron", "ferronn", "armurie", "blacksmith"], t("blacksmith", "black leather apron, closed cream shirt, dark trousers", "holding a hammer and tongs")],
+  [["aubergiste", "tavernie", "barman", "hotelie", "innkeeper", "tavern keeper"], t("innkeeper", "white linen apron, closed brown tunic", "holding a beer tankard")],
+  [["paysan", "fermie", "laboureu"], t("farmer", "patched brown tunic, wide straw hat, dark trousers", "holding a pitchfork")],
+  [["marin", "matelot", "navigat"], t("sailor", "striped shirt, red headscarf, dark trousers", "holding a coil of rope")],
+  [["erudit", "scribe", "clerc", "copiste", "bibliothec", "notaire", "savant", "mage"], t("scholar", "long black gown, spectacles", "holding paper scrolls", "couvre")],
+  [["mendiant"], t("beggar", "torn brown cloak, patched tunic, dark trousers", "holding out a wooden bowl")],
+  [["chasseu", "trappeu"], t("hunter", "fur hat, closed brown hide jacket, dark trousers", "holding a hunting bow")],
+  [["mineu", "carrie"], t("miner", "leather helmet, dusty closed grey tunic, dark trousers", "holding a pickaxe")],
+  [["boulange", "meunie"], t("baker", "white floury apron, white baker cap, cream shirt", "holding loaves of bread")],
+  [["cuisinie"], t("cook", "stained white apron, white cook cap, grey shirt", "holding a ladle")],
+  [["boucher"], t("butcher", "blood-stained white apron, closed grey shirt", "holding a meat cleaver")],
+  [["charpentie", "menuisie", "bucheron"], t("carpenter", "closed tan work tunic, tool belt, dark trousers", "carrying a wooden plank and a saw")],
+  [["macon", "tailleur de pierre", "sculpteu"], t("stonemason", "grey dusty apron, closed tan tunic", "holding a mallet and chisel, carved stone block")],
+  [["tisserand", "tailleu", "couturie", "drapie"], t("tailor", "neat red vest, white shirt buttoned to the neck, measuring tape around the neck", "holding a roll of colorful cloth")],
+  [["tanneu", "cordonnie"], t("shoemaker", "brown leather apron, closed cream shirt", "holding a leather boot")],
+  [["potie", "verrie"], t("potter", "grey clay-stained apron, closed cream shirt", "holding a large clay pot")],
+  [["orfevre", "joaillie", "changeu", "banquie", "preteu"], t("jeweler", "dark red velvet doublet, white ruffled collar, gold chain", "holding a sparkling gold necklace")],
+  [["brasseu"], t("brewer", "brown leather apron, closed cream shirt", "carrying a small wooden barrel")],
+  [["apothicaire", "alchimiste", "herboriste", "guerisseu", "medecin"], t("apothecary", "long closed dark coat, leather gloves, belt full of glass vials", "holding a glowing potion bottle")],
+  [["barde", "menestrel", "musicien"], t("minstrel", "red and yellow doublet, plumed cap, dark trousers", "playing a wooden lute")],
+  [["pecheu"], t("fisher", "grey wool sweater, cap, dark trousers", "holding a fishing net full of fish")],
+  [["berge"], t("shepherd", "white sheepskin vest, brown tunic, straw hat", "holding a long hooked staff, sheep behind")],
+  [["moine", "moniale", "nonne", "ermite"], t(null, "closed brown monastic habit with a hood, white rope belt", "holding prayer beads", "couvre")],
+  [["druide"], t("druid", "robe of brown wool and leaves", "holding a wooden staff", "couvre")],
+  [["ambassade", "emissaire"], t("diplomat", "long dark red velvet coat with gold buttons, white lace collar, silk sash", "holding a sealed letter")],
+  [["fossoyeu"], t("gravedigger", "closed black coat, black hat", "leaning on a shovel, tombstones behind")],
+  [["gladiat", "lutteu"], t("gladiator", "brown leather breastplate, steel shoulder guard, dark trousers", "holding a short sword")],
 ];
 
 /** À défaut d'un métier précis, la tenue de sa vie (`archetypes.ts`) : un test vérifie que chacune a la sienne. */
 export const TENUES_DES_VIES: Readonly<Record<string, TenueDImage>> = {
-  personnel_de_lieu: t("linen apron, simple clothes, rolled sleeves", "tray"),
-  artisan: t("leather apron, linen shirt, trousers", "hand tools"),
-  journalier: t("patched work shirt, rope belt, trousers", "sack"),
-  marchand_etabli: t("rich fur-trimmed coat, rings, trousers", "ledger"),
-  garde: t("kettle helmet, gambeson with a tabard, trousers", "halberd"),
-  pretre: t("long grey vestments, stole", "censer", "couvre"),
-  pilier_de_bar: t("rumpled shirt, old vest, trousers", "tankard"),
-  joueur: t("flashy vest, shirt, trousers", "dice"),
-  enfant: t("long linen tunic, wool trousers, shoes", null),
-  vieillard: t("thick wool shawl, long tunic, trousers", "walking stick"),
-  voyageur: t("travel cloak, leather boots, trousers", "backpack"),
-  marchand_ambulant: t("dusty travel coat, wide hat, trousers", "large pack of goods"),
-  messager: t("short riding cloak, tall boots, trousers", "leather satchel"),
-  pelerin: t("plain hooded cloak, tunic, sandals", "pilgrim staff"),
-  saltimbanque: t("patchwork costume, striped trousers", "juggling balls"),
-  mercenaire: t("worn chainmail, leather coat, trousers", "sword"),
-  refugie: t("old blanket over the shoulders, worn tunic, trousers", "bundle"),
-  malfrat: t("dark hooded jacket, scarf, trousers", "knife at the belt"),
-  revendeur: t("long shabby coat, gloves, trousers", "small pouch"),
-  noble: t("brocade clothes, jeweled necklace, ermine collar", "signet ring"),
+  personnel_de_lieu: t("servant", "white linen apron, closed brown tunic", "carrying a tray of mugs"),
+  artisan: t("craft worker", "brown leather apron, closed cream shirt", "holding hand tools"),
+  journalier: t("porter", "patched closed grey tunic, rope belt, dark trousers", "carrying a heavy sack on the shoulder"),
+  marchand_etabli: t("merchant", "rich dark red coat with fur trim, gold rings", "holding a ledger book"),
+  garde: t("guard", "steel kettle helmet, padded red gambeson, dark trousers", "holding a halberd"),
+  pretre: t("priest", "long grey vestments, white stole", "holding a smoking censer", "couvre"),
+  pilier_de_bar: t(null, "rumpled stained grey tunic, red nose", "drinking from a beer tankard, tavern table"),
+  joueur: t("gambler", "flashy purple vest, white shirt buttoned to the neck, plumed hat", "holding playing cards and dice"),
+  enfant: t(null, "long linen tunic, wool trousers, shoes", null),
+  vieillard: t(null, "thick grey wool shawl, long brown tunic", "leaning on a walking stick"),
+  voyageur: t("traveler", "closed brown travel cloak, large backpack, leather boots", "holding a walking staff"),
+  marchand_ambulant: t("peddler", "dusty tan coat, wide hat", "carrying a huge pack with hanging pots and pans"),
+  messager: t("courier", "short red riding cloak, tall boots, dark trousers", "holding a letter, leather satchel"),
+  pelerin: t("pilgrim", "plain hooded brown cloak, grey tunic, sandals", "holding a pilgrim staff"),
+  saltimbanque: t("juggler", "patchwork costume, striped trousers", "juggling balls"),
+  mercenaire: t("mercenary", "worn chainmail, black leather coat, dark trousers", "holding a sword"),
+  refugie: t("refugee", "old grey blanket over the head and shoulders, worn brown tunic", "carrying a bundle of belongings"),
+  malfrat: t("thief", "black hooded jacket, dark red scarf, dark trousers", "holding a knife"),
+  revendeur: t("smuggler", "long closed black coat, gloves, wide hat", "opening a small chest of stolen jewels"),
+  noble: t("noble", "gold brocade clothes, jeweled necklace, white ermine collar", "showing a signet ring"),
 };
 /** Qui n'a ni classe ni métier. */
-export const TENUE_ORDINAIRE = t("simple wool tunic, belt, trousers", null);
+export const TENUE_ORDINAIRE = t(null, "closed brown wool tunic, belt, dark trousers", null);
 
 /** L'archétype d'un métier écrit sur la page ou rendu par le moteur (sa clé). */
 export const vieDuMetier = (metier: string): string | null => (metier in TENUES_DES_VIES ? metier : archetypeDuMetier(metier));

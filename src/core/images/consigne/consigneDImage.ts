@@ -155,6 +155,9 @@ const DU_VISAGE: readonly Trait[] = ["eyes", "face", "nose", "jaw", "brows", "mo
 const DU_CORPS: readonly Trait[] = ["stature", "build", "bearing"];
 const SIGNES_DES_MAINS: readonly string[] = ["calloused_hands", "ink_stains", "old_burn", "long_fingers"];
 
+/** Hors du portrait : les cheveux et les deux traits les plus rares. */
+const TRAITS_DE_LOIN = 3;
+
 /** Les traits en mots, chacun avec sa rareté : ce qui est rare se remarque, et passe devant quand la place manque. */
 function direLesTraits(traits: TraitsPhysiques, format: FormatDePersonne, fiche: FicheDImage): Morceau[] {
   const horsCadre = (t: Trait, valeur: string): boolean =>
@@ -172,7 +175,8 @@ function direLesTraits(traits: TraitsPhysiques, format: FormatDePersonne, fiche:
   // Les oreilles d'une elfe disparaissent sous ses cheveux si on ne le dit pas.
   const derriere = fiche.mots.some((m) => m.includes("pointed ears")) ? " behind the ears" : "";
   if (cheveux.length > 0) morceaux.unshift({ rang: 9, mots: `${cheveux.join(" ")} hair${derriere}` });
-  return morceaux;
+  // De près, tout se voit ; de plus loin, une liste de traits ramène le cadre au visage et fait oublier la tenue (essai du 2 janvier 2027).
+  return format === "portrait" ? morceaux : [...morceaux].sort((a, b) => a.rang - b.rang).slice(0, TRAITS_DE_LOIN);
 }
 
 /** La peau : son nom dans la tête, ce qui la répète, et la reteinte. Une couleur franche se dit trois fois (étude §10). */
@@ -190,18 +194,18 @@ function direLaPeau(f: FaitsDePersonne, fiche: FicheDImage, tenue: TenueDImage, 
   return { ...rien, suite: `${p.mot} skin` };
 }
 
-const CADRES: Record<FormatDePersonne, { avant: string; apres: string; fond: string; largeur: number; hauteur: number }> = {
+const CADRES: Record<FormatDePersonne, { avant: string; apres: string; sansGeste?: string; fond: string; largeur: number; hauteur: number }> = {
   portrait: { avant: "portrait of ", apres: "head and shoulders, face close-up", fond: "plain dark background", largeur: 512, hauteur: 512 },
   // Sans le mot « portrait », qui ramène toujours au visage.
-  buste: { avant: "", apres: "knee-up shot, standing alone, arms and belt visible", fond: "plain dark background", largeur: 512, hauteur: 640 },
-  pied: { avant: "full body portrait of ", apres: "standing alone, single figure, full body from head to feet", fond: "plain dark background", largeur: 512, hauteur: 768 },
+  buste: { avant: "", apres: "knee-up shot, standing alone", sansGeste: "arms and belt visible", fond: "plain dark background", largeur: 512, hauteur: 640 },
+  pied: { avant: "full body portrait of ", apres: "standing alone, full body from head to feet", fond: "plain dark background", largeur: 512, hauteur: 768 },
 };
 
 const article = (suite: string): string => `${/^[aeiou]/.test(suite) ? "an" : "a"} ${suite}`;
 
 const PAUVRES: readonly PalierDeVie[] = ["mendiant", "miserable", "pauvre"];
 
-/** Ce que le cadre d'un portrait coupe : la place va au visage. */
+/** Ce que le cadre d'un portrait coupe, et qui cède ailleurs si la place manque. */
 const DU_BAS = /, (?:[a-z]+ )?(?:trousers|sandals|boots)\b/g;
 
 /** La tenue : celle de son âge, puis de la coutume, puis de sa classe ou de son métier. */
@@ -209,7 +213,7 @@ function habiller(f: FaitsDePersonne, charte: CharteDImage, enfant: boolean): Te
   if (enfant) return TENUES_DES_VIES.enfant!;
   const tenue = tenueDe(f);
   const peu = charte.peuVetu && estAdulte(f.age) && f.corps !== null ? PEU_VETU[f.corps] : null;
-  return peu ? { vetements: peu, objet: tenue.objet } : tenue;
+  return peu ? { nom: tenue.nom, vetements: peu, objet: tenue.objet } : tenue;
 }
 
 function consigneDUnePersonne(f: FaitsDePersonne, charte: CharteDImage): Pick<ConsigneDImage, "consigne" | "largeur" | "hauteur" | "reteinte"> {
@@ -221,23 +225,29 @@ function consigneDUnePersonne(f: FaitsDePersonne, charte: CharteDImage): Pick<Co
   const cadre = CADRES[charte.format];
   // Aucun vêtement de la couleur repère : il changerait avec la peau.
   const sansRepere = (mots: string) => (peau.repere ? mots.replace(new RegExp(`\\b${peau.repere}\\b`, "g"), "brown") : mots);
-  const tete = [age?.avant, peau.tete, fiche.nom, nomDuGenre(f.traits.gender, fiche, enfant)].filter(Boolean).join(" ");
+  const tete = [age?.avant, peau.tete, fiche.nom, nomDuGenre(f.traits.gender, fiche, enfant), enfant ? null : tenue.nom].filter(Boolean).join(" ");
   const desMots = (enfant ? fiche.motsPourUnEnfant : f.traits.gender === "feminine" ? fiche.motsPourUneFemme : undefined) ?? fiche.mots;
   // « ragged » dévêt : un enfant pauvre porte des habits rapiécés, entiers.
   const richesse = f.richesse === null ? null : enfant && PAUVRES.includes(f.richesse) ? "patched clothes" : MOTS_DE_RICHESSE[f.richesse];
+  const geste = tenue.objet && charte.format !== "portrait" ? sansRepere(tenue.objet) : null;
   const consigne = assembler([
     { rang: 0, mots: cadre.avant + article(tete) },
     ...(peau.suite ? [{ rang: 1, mots: peau.suite }] : []),
     ...(age ? [{ rang: 1, mots: age.chiffres }] : []),
     ...(age?.visage ? [{ rang: 8, mots: age.visage }] : []),
     ...desMots.map((mots, i) => ({ rang: i === 0 ? 1 : 10 + i, mots })),
+    // La tenue et le geste passent avant le visage : derrière cinq traits physiques, ils ne se peignaient plus.
+    { rang: 0, mots: `wearing ${sansRepere(enfant ? tenue.vetements : tenue.vetements.replace(DU_BAS, ""))}` },
+    ...(charte.format === "portrait" || enfant ? [] : (tenue.vetements.match(DU_BAS) ?? []).map((bas) => ({ rang: 5, mots: bas.slice(2) }))),
+    ...(geste ? [{ rang: 0.5, mots: geste }] : []),
     ...direLesTraits(f.traits, charte.format, fiche),
-    { rang: 0, mots: sansRepere(charte.format === "portrait" && !enfant ? tenue.vetements.replace(DU_BAS, "") : tenue.vetements) },
     ...(richesse ? [{ rang: 23, mots: richesse }] : []),
-    ...(tenue.objet && charte.format !== "portrait" ? [{ rang: 7, mots: sansRepere(tenue.objet) }] : []),
     { rang: 0, mots: cadre.apres },
+    // Ce que la main tient montre déjà les bras.
+    ...(cadre.sansGeste && !geste ? [{ rang: 3, mots: cadre.sansGeste }] : []),
     { rang: 0, mots: STYLES[charte.style] },
-    { rang: 60, mots: cadre.fond },
+    // Une peau repère déteint sur un fond laissé libre : il se dit alors toujours, et brun.
+    peau.repere ? { rang: 0.5, mots: "dark brown background" } : { rang: 60, mots: cadre.fond },
   ]);
   return { consigne, largeur: cadre.largeur, hauteur: cadre.hauteur, reteinte: peau.reteinte };
 }
@@ -252,16 +262,17 @@ function consigneDUnLieu(f: FaitsDeLieu, charte: CharteDImage): string {
   const un = (rang: number, m: string | null | undefined): Morceau[] => (m ? [{ rang, mots: m }] : []);
   // Dedans, ni le ciel ni le pays ne se voient : on n'écrit que ce qui éclaire.
   const vu = dedans
-    ? [...un(0, `wide interior view, ${dedans}`), ...un(2, f.moment && MOTS_DU_MOMENT_DEDANS[f.moment]), ...un(1, "quiet empty room")]
+    ? [...un(0, dedans), ...un(2, f.moment && MOTS_DU_MOMENT_DEDANS[f.moment]), ...un(1, "wide interior view, quiet empty room")]
     : [
-        ...un(0, `wide landscape view${mots ? `, ${mots.dehors}` : ""}`),
+        // Le lieu d'abord, la saison en dernier : en tête, elle plantait le même arbre d'automne devant chaque lieu.
+        ...un(0, mots ? `${mots.dehors} in the foreground, wide view` : "wide landscape view"),
         ...un(1, f.biome && MOTS_DES_BIOMES[f.biome]),
-        ...un(4, f.saison && MOTS_DES_SAISONS[f.saison]),
         ...un(2, f.moment && MOTS_DU_MOMENT[f.moment]),
         ...un(3, f.meteo && MOTS_DES_PRECIPITATIONS[f.meteo.precipitation]),
         ...un(3, f.meteo?.brouillard ? "thick fog" : null),
         ...un(5, f.meteo && MOTS_DU_CIEL[f.meteo.ciel]),
         ...un(6, f.meteo && MOTS_DU_VENT[f.meteo.vent]),
+        ...un(4, f.saison && MOTS_DES_SAISONS[f.saison]),
       ];
   return assembler([...vu, { rang: 0, mots: STYLES[charte.style] }]);
 }

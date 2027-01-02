@@ -15,9 +15,9 @@ export type SorteDeLieu = OccupantPlaceType | GenreDeLieu | Exclude<GenreDeLieuC
 
 /** Vu du dehors, et vu du dedans ; `null` : on n'y entre pas. */
 export const MOTS_DES_LIEUX: Record<SorteDeLieu, { dehors: string; dedans: string | null }> = {
-  inn: { dehors: "old timber-framed inn with a hanging sign", dedans: "cozy inn common room, wooden tables, fireplace" },
-  tavern: { dehors: "small tavern on a street corner", dedans: "smoky tavern room, long tables, barrels" },
-  temple: { dehors: "stone temple with tall columns", dedans: "temple hall, altar, tall columns, candles" },
+  inn: { dehors: "old timber-framed inn with a hanging sign", dedans: "medieval tavern common room, rough wooden tables and benches, stone hearth, candles" },
+  tavern: { dehors: "small tavern on a street corner", dedans: "smoky medieval tavern, long wooden tables, ale barrels, candles" },
+  temple: { dehors: "stone temple with tall columns", dedans: "stone shrine with a carved altar, rows of burning candles, incense smoke" },
   market: { dehors: "market square with wooden stalls and awnings", dedans: "covered market hall, stalls of goods" },
   barracks: { dehors: "stone barracks with a training yard", dedans: "barracks room, bunk beds, weapon racks" },
   workshop: { dehors: "craft workshop with an open front", dedans: "craft workshop, workbench, hanging tools" },
@@ -54,7 +54,7 @@ export const MOTS_DES_BIOMES: Record<Biome, string> = {
   savanna: "dry savanna, scattered trees",
   grassland: "wide green grassland",
   tropical_seasonal_forest: "dry tropical forest",
-  temperate_deciduous_forest: "oak and beech forest",
+  temperate_deciduous_forest: "distant oak woods",
   tropical_rainforest: "dense jungle",
   temperate_rainforest: "mossy rainforest",
   taiga: "dark pine forest",
@@ -62,7 +62,7 @@ export const MOTS_DES_BIOMES: Record<Biome, string> = {
   glacier: "glacier, ice fields",
   wetland: "marsh, reeds, still water",
 };
-export const MOTS_DES_SAISONS: Record<Season, string> = { winter: "winter", spring: "spring blossoms", summer: "summer", autumn: "autumn leaves" };
+export const MOTS_DES_SAISONS: Record<Season, string> = { winter: "in winter", spring: "in spring", summer: "in summer", autumn: "in autumn" };
 export const MOTS_DU_CIEL: Record<Sky, string> = { clear: "clear sky", hazy: "hazy sky", cloudy: "cloudy sky", overcast: "overcast grey sky" };
 export const MOTS_DES_PRECIPITATIONS: Record<Precipitation, string | null> = { none: null, drizzle: "light drizzle", rain: "rain", downpour: "heavy rain", thunderstorm: "thunderstorm, lightning", snow: "falling snow", sleet: "sleet", hail: "hail" };
 export const MOTS_DU_VENT: Record<Wind, string | null> = { calm: null, breeze: null, wind: "windy", gale: "violent wind" };
