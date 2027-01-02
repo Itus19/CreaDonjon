@@ -15,7 +15,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `case` | Case à cocher | components/shared/Checkbox.tsx | 5 |
 | `interrupteur` | Interrupteur | OutilDes.tsx (pas de composant partagé) | 3 |
 
-## Ecrans.dc.html (118 Ko, 13 sections)
+## Ecrans.dc.html (124 Ko, 14 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -29,6 +29,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `chargement` | Chargement | WikiFicheSkeleton.tsx · SqueletteEcran.tsx · EntityTree.tsx | 2 |
 | `texte` | Texte d'une fiche | app/globals.css (.rich-text-content, .entity-title, .block-title, .mech) · blocks/TextBlockEditor.tsx | 4 |
 | `regle-centre` | Règle au centre (V3.1-94) | components/rules/RuleEntryView.tsx · LienRegle.tsx · ModifiedBlockBadge.tsx · RuleRefsPanel.tsx · lib/ui/regleEcran.ts | 9 |
+| `fiche-sans-classe` | Fiche des règles sans classes (V5-49) | components/rules/FicheSansClasse.tsx · layouts/ProgressionTable.tsx · src/i18n/fichesSansClasseFr.ts | 6 |
 | `nouvelle-partie` | Nouvelle partie et réglages de la partie (V3.2-91, 105, 113) | app/nouvelle-partie/NouvellePartie.tsx · components/solo/nouvellePartie/Lancement.tsx · components/solo/nouvellePartie/MondeNeuf.tsx · components/solo/nouvellePartie/EspecesDuMonde.tsx · components/solo/nouvellePartie/PeuplesDeLaCarte.tsx · ReglerLaCarte.tsx · components/solo/reglages/ReglagesPartie.tsx · ReglagesDuMonde.tsx · components/rules/ReglageHarmonisation.tsx | 40 |
 | `ouverture` | Scène d'ouverture | ChoixOuverture.tsx | 2 |
 | `depart-solo` | Départ d'une partie solo : étapes et personnages tirés | PlayerShell.tsx (CoquilleSoloHorsJeu) · ChooseCharacterScreen.tsx · ContenuCartePersonnageTire.tsx · V3.2-205, 206 | 6 |
@@ -142,7 +143,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `calendrier-reel` | Calendrier réel | components/shell/scheduling/ | 8 |
 | `journal` | Journal historique | components/shell/GmJournalPanel.tsx · components/shell/journal/ · DeletedEntitiesPanel.tsx | 7 |
 
-## Solo.dc.html (304 Ko, 28 sections)
+## Solo.dc.html (305 Ko, 28 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -170,7 +171,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `carte-quete` | Carte d'une quête proposée | components/solo/CarteQuete.tsx · Fil.tsx · V3.2-94, ADR 0128 | 3 |
 | `sans-recit` | Le cran du récit, et jouer sans récit | components/solo/LieuSansRecit.tsx · Fil.tsx · components/solo/reglages/CranDuRecit.tsx · ReglagesDeLaPlume.tsx · Choix.tsx · components/solo/CausesDuDetail.tsx · V4-225 (esquisses A et A), V4-17 (esquisse A), V4-309, V4-316 (esquisse A) | 15 |
 | `sauvegarde-solo` | Onglet « Sauvegarde » d'une partie solo | components/solo/PanneauSauvegarde.tsx · components/shell/HomeScreen.tsx · DescendreSurLaMachine.tsx · PartiesDivergentes.tsx · VersionsGardees.tsx · app/descente · V3.2-240, ADR 0140 | 11 |
-| `carte-du-monde` | Carte du monde | components/carte/CarteDuMonde.tsx · CarteDuMondeMj.tsx · components/solo/OngletCarte.tsx · components/carte/FilDesPaliers.tsx · components/carte/Contree.tsx · components/carte/PlanDeVille.tsx · components/carte/PiecesDuLieu.tsx · lib/carte/dessinCarte.ts · lib/carte/dessinContree.ts · V3.2-142, V3.2-132, V3.2-163, V5-12, V5-13, ADR 0133, ADR 0222 | 7 |
+| `carte-du-monde` | Carte du monde | components/carte/CarteDuMonde.tsx · CarteDuMondeMj.tsx · components/solo/OngletCarte.tsx · components/carte/FilDesPaliers.tsx · components/carte/Contree.tsx · components/carte/PlanDeVille.tsx · components/carte/PiecesDuLieu.tsx · lib/carte/dessinCarte.ts · lib/carte/dessinContree.ts · V3.2-142, V3.2-132, V3.2-163, V5-12, V5-13, ADR 0133, ADR 0222 | 8 |
 | `plan-de-la-piece` | Plan de la pièce | components/plan/PlanDeLaPiece.tsx · components/solo/OngletPlan.tsx · lib/plan/dessinPlan.ts · V3.2-140, V5-12 (dernier cran de l'onglet Carte), ADR 0133 | 3 |
 | `reglette-des-niveaux` | La réglette des niveaux d'un donjon | components/solo/PanneauDuDonjon.tsx · src/i18n/vueDuDonjonFr.ts · V4-359 (esquisse A) | 5 |
 | `solo-telephone` | Solo sur téléphone | PlayerShell.tsx · SoloScreen.tsx · QuetesTelephone.tsx · EtapesDeQuete.tsx | 4 |

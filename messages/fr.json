@@ -253,6 +253,7 @@
     "maitrisesAccordees": "Accordées par une règle"
   },
   "regles": {
+    "listeRepliee": "{titre} ({n})",
     "devoilement": {
       "titre": "Ce que la table voit",
       "histoire": "Histoire",

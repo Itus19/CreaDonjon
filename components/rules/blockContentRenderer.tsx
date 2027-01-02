@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import FicheSansClasse, { Citees } from "@/components/rules/FicheSansClasse";
+import { vueSansClasse } from "@/src/i18n/fichesSansClasseFr";
 import { describePrerequisite } from "@/src/core/rules/prerequisites";
 import { phrasesDEtat } from "@/lib/ui/phrasesDEtat";
 import type { ChoicesBlockData } from "@/src/core/schemas/rule-blocks/choices";
@@ -143,7 +145,7 @@ function cellValue(value: unknown): string {
  * françaises par les formateurs du noyau. Une donnée encore en v1 (version
  * maison sans `schema_version`) est relue par la conversion tolérante.
  */
-function SpellCasting({ data }: { data: unknown }) {
+function SpellCasting({ data, worldSlug }: { data: unknown; worldSlug: string }) {
   const lu = zSpellCastingBlockData.safeParse(readUnversionedSpellBlock("spell_casting", data));
   if (!lu.success) return <p className="text-sm text-ink-muted">Fiche d&apos;incantation illisible.</p>;
   const c = lu.data;
@@ -159,6 +161,9 @@ function SpellCasting({ data }: { data: unknown }) {
     ...(c.ritual ? [{ label: "Rituel", value: "Oui" }] : []),
     // V5-32 : ce qu'une recette demande de points quand la magie vient du monde.
     ...(c.recipe ? [{ label: "Coût", value: `${c.recipe.cost} point${c.recipe.cost > 1 ? "s" : ""} de magie` }] : []),
+    // V5-49 : la recette dit aussi ce qu'il faut pratiquer et de qui elle vient.
+    ...(c.recipe ? [{ label: "Demande", value: <Citees cles={c.recipe.skills} worldSlug={worldSlug} /> }] : []),
+    ...(c.recipe?.found_by ? [{ label: "Trouvée par", value: c.recipe.found_by }] : []),
   ];
   return <KeyValues items={items} />;
 }
@@ -1424,7 +1429,7 @@ export function renderBlockData(
     const descData = data as DescriptionBlockData;
     return <Prose segments={descData.segments} pageRef={descData.page_ref} />;
   }
-  if (blockType === "spell_casting") return <SpellCasting data={data} />;
+  if (blockType === "spell_casting") return <SpellCasting data={data} worldSlug={worldSlug} />;
   if (blockType === "effects") return <Effects data={data} />;
   if (blockType === "scaling") return <Scaling data={data as ScalingBlockData} />;
   if (blockType === "class_progression")
@@ -1469,5 +1474,7 @@ export function renderBlockData(
   if (blockType === "substance") return <SubstanceView data={data as SubstanceBlockData} />;
   if (blockType === "dependence") return <DependenceView data={data as DependenceBlockData} />;
   if (blockType === "currency_system") return <CurrencySystemView data={data as CurrencySystemBlockData} />;
-  return null;
+  // V5-49 : les familles des règles sans classes.
+  const vue = vueSansClasse(blockType, data);
+  return vue ? <FicheSansClasse vue={vue} worldSlug={worldSlug} /> : null;
 }
