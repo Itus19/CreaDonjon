@@ -115,9 +115,9 @@ export default function NouveauMonde({
                     <span className="block text-xs text-ink-muted">{t("jouerSoloIciNote")}</span>
                   </a>
                 )}
-                {jouerSolo && (
+                {jouerSolo && !cote && (
                   <Link href="/nouvelle-partie" className={classeChoix}>
-                    {t(cote ? "jouerSoloEnLigne" : "jouerSolo")}
+                    {t("jouerSolo")}
                   </Link>
                 )}
                 <button type="button" onClick={() => setChemin("rejoindre")} className={classeChoix}>

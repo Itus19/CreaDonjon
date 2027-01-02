@@ -175,6 +175,7 @@ Les tests, les mesures et les scripts tournent **contre la vraie base**, celle d
 - **Un démarrage** (V4-5) : huit questions à la base, sans une ligne en réponse, pour savoir si elle a les migrations attendues. Rien ensuite.
 - **Côté machine** (V5-72, ADR 0238) : rien. Ni base en ligne, ni portail, ni temps réel ; une partie jouée là ne compte pour personne. Passer de la table à la machine relit une fois sa session et son profil.
 - **Copier ses règles sur la machine** (V5-73, ADR 0239) : à la demande, jamais seul. Trois listes de dates et d'empreintes par ruleset (une page de plus par millier de règles), les traductions, puis le texte de ce qui a changé. La première copie lit tout une fois (250 fiches : environ 2 Mo) ; une copie sans changement, quelques dizaines de kilooctets.
+- **Descendre une partie solo sur la machine** (V5-74, ADR 0240) : à la demande, jamais seul. Une lecture entière de la partie en ligne, comme « Enregistrer dans un fichier », plus une écriture (la marque). Chaque image se lit une fois : recommencer ne relit que celles qui manquent sur la machine.
 - **Le reste** ne passe plus par Vercel : le poste parle à la base directement. Les clés d'IA se lisent sur le disque, sans requête.
 
 ### Ce que consomme le RAG sur le wiki (V3.2-261, ADR 0143)
