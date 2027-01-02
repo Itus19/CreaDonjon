@@ -291,6 +291,8 @@ function attraitsDe(t: TerreDeLaCarte, geo: Geometrie): Float64Array {
 export interface Emplacement {
   cellule: number;
   port: boolean;
+  /** Ce que sa cellule promet : l'ordre du tirage, et le choix des berceaux. */
+  attrait: number;
 }
 
 /**
@@ -306,7 +308,7 @@ export function emplacementsDe(t: TerreDeLaCarte, geo: Geometrie): Emplacement[]
   for (const c of candidats) {
     const ecart = Math.min(ECART_MAX, ECART_MIN * Math.sqrt(ACCUEIL_DE_LA_BONNE_TERRE / t.accueil[c]!));
     if (pris.some((p) => Math.hypot(t.x[p.cellule]! - t.x[c]!, t.y[p.cellule]! - t.y[c]!) < ecart)) continue;
-    pris.push({ cellule: c, port: estUnHavre(t, geo, c) });
+    pris.push({ cellule: c, port: estUnHavre(t, geo, c), attrait: attrait[c]! });
   }
   const ile = ilesDe(t);
   const avecPort = new Set(pris.filter((p) => p.port).map((p) => ile[p.cellule]!));
@@ -329,6 +331,40 @@ function ilesDe(t: TerreDeLaCarte): Int32Array {
   }
   return ile;
 }
+
+// ——— Les berceaux (V5-81, §36.2) ———
+
+const EMPLACEMENTS_PAR_PEUPLE = 60;
+const PEUPLES_MIN = 4;
+const PEUPLES_MAX = 16;
+/** Au-delà de cette distance, deux berceaux ne se gênent plus. */
+const LOIN_D_UN_BERCEAU = 1_500;
+/** Un kilomètre de mer coûte autant que quatre : on traverse un détroit, on longe un océan. */
+const COUT_DE_LA_MER = 4;
+
+/**
+ * Les emplacements (leurs rangs) où naissent les peuples : le plus attirant,
+ * puis chaque fois celui qui allie une bonne terre et l'éloignement des autres.
+ * Aucun hasard. `places` : dans l'ordre de `emplacementsDe`.
+ */
+export function berceauxDe(t: TerreDeLaCarte, places: readonly Emplacement[]): number[] {
+  const combien = Math.min(places.length, PEUPLES_MAX, Math.max(PEUPLES_MIN, Math.round(places.length / EMPLACEMENTS_PAR_PEUPLE)));
+  const loin = new Float64Array(places.length).fill(LOIN_D_UN_BERCEAU);
+  const out: number[] = [];
+  while (out.length < combien) {
+    let choisi = -1;
+    for (let k = 0; k < places.length; k++) if (loin[k]! > 0 && (choisi < 0 || places[k]!.attrait * loin[k]! > places[choisi]!.attrait * loin[choisi]!)) choisi = k;
+    if (choisi < 0) break;
+    out.push(choisi);
+    const b = places[choisi]!.cellule;
+    places.forEach(({ cellule: c }, k) => (loin[k] = Math.min(loin[k]!, Math.hypot(t.x[c]! - t.x[b]!, t.y[c]! - t.y[b]!))));
+  }
+  return out;
+}
+
+/** La terre de chaque peuple : chaque cellule va au berceau qu'on rejoint au moindre effort, mers comprises. */
+export const partagerLesPeuples = (t: TerreDeLaCarte, berceaux: readonly number[]): Pays =>
+  propager(t, berceaux, () => true, (de, vers) => (t.terre[de] && t.terre[vers] ? effortDuPas(t, de, vers) : COUT_DE_LA_MER * Math.hypot(t.x[de]! - t.x[vers]!, t.y[de]! - t.y[vers]!)));
 
 // ——— Les liens possibles (§35.6) ———
 

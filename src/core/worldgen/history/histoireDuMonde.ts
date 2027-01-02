@@ -28,8 +28,8 @@ function* simulerUnEssai(monde: AbstractWorld, options: HistoryOptions, essai: n
   }
 }
 
-/** `repli` : la carte telle qu'elle a été dessinée, avec ses villes (V5-68) ; à défaut, le même monde sans ses drapeaux. */
-export function* histoireDuMonde(carte: AbstractWorld, options: HistoryOptions, repli: AbstractWorld = { ...carte, presentLibre: undefined, terreLibre: undefined }): Generator<AvancementDuCalcul, { world: AbstractWorld; chronicle: Chronicle; present?: PresentDuMonde }> {
+/** `repli` : la carte telle qu'elle a été dessinée, avec ses villes et sa société (V5-68, V5-81), et la durée que ses guerres demandent ; à défaut, le même monde sans ses drapeaux. */
+export function* histoireDuMonde(carte: AbstractWorld, options: HistoryOptions, repli: { world: AbstractWorld; years?: number } = { world: { ...carte, presentLibre: undefined, terreLibre: undefined } }): Generator<AvancementDuCalcul, { world: AbstractWorld; chronicle: Chronicle; present?: PresentDuMonde }> {
   if (!carte.presentLibre) return { world: carte, chronicle: chroniqueDe(carte, yield* simulerLHistoire(carte, options), options) };
   for (let essai = 1; essai <= ESSAIS_DU_PRESENT; essai++) {
     // Le premier essai garde la graine de la carte ; la graine retenue devient celle du monde : la suite de l'histoire en découle.
@@ -39,5 +39,6 @@ export function* histoireDuMonde(carte: AbstractWorld, options: HistoryOptions, 
     const chronicle = chroniqueDe(monde, histoire, options);
     return { world: chronicle.world ?? monde, chronicle, present: { source: "histoire", essais: essai } };
   }
-  return { world: repli, chronicle: chroniqueDe(repli, yield* simulerUnEssai(repli, options, ESSAIS_DU_PRESENT + 1), options), present: { source: "carte", essais: ESSAIS_DU_PRESENT } };
+  const deLaCarte = { ...options, years: repli.years ?? options.years };
+  return { world: repli.world, chronicle: chroniqueDe(repli.world, yield* simulerUnEssai(repli.world, deLaCarte, ESSAIS_DU_PRESENT + 1), deLaCarte), present: { source: "carte", essais: ESSAIS_DU_PRESENT } };
 }
