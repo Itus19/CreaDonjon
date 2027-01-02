@@ -22,7 +22,7 @@
         ▲ mises à jour : versions publiées sur GitHub
 ```
 
-Étape B (d'abord) : le poste parle à la base en ligne. Étape C (ensuite) : une base sur le poste pour le solo et la préparation, hors ligne, avec échange des sauvegardes (ADR 0140) puis du wiki (ADR 0141).
+Étape B (d'abord) : le poste parle à la base en ligne. Étape C (V5, en cours) : une base sur le poste pour le solo, hors ligne, à côté de la table en ligne (`specs/deux-bases-une-app.md`), avec échange des sauvegardes (ADR 0140) puis du wiki (ADR 0141).
 
 ## 2. Vocabulaire
 
@@ -52,6 +52,7 @@
 | Variable | À quoi elle sert aujourd'hui | Sur un poste |
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Adresse et clé publique de la base | **Présentes.** Elles sont publiques par nature |
+| `POSTE_BASE_URL`, `POSTE_BASE_CLE_PUBLIQUE`, `POSTE_CLE_COMPTES`, `POSTE_CLE_MOTEUR` | La base de la machine (V5-72) | **Données au serveur par l'app**, à chaque lancement, jamais à la page. Tirées d'un secret confié à Windows, elles n'ouvrent que cette machine |
 | `SUPABASE_SERVICE_ROLE_KEY` | Trois fichiers seulement : `publicShare.ts` (liens de partage), `accountAuth.ts` (création de compte, mots de passe), `accountProvisioning.ts` (rattacher un compte à une invitation) | **Absente.** Ces trois fonctions restent au portail. Le poste y renvoie (ouvrir le portail dans le navigateur) ou le lui demande ; il ne les réimplémente pas |
 | `AI_SECRETS_KEY` | Chiffre en base les clés de fournisseur d'IA de chaque compte | **Absente.** Les clés d'IA d'un poste vivent sur la machine, dans un fichier chiffré avec une clé propre à l'ordinateur (choix de l'auteur, ADR 0187). Un fournisseur local sans clé marche sans rien |
 | `ENGINE_SIGNING_KEY` | Signe les changements que le moteur écrit pour un joueur qui cible un adversaire | **Absente.** V4-4 a montré que le solo et la table menée en ont besoin dès qu'une réaction peut interrompre un jet. Le poste demande donc la signature au portail (`POST /api/moteur/signature`), qui ne signe que pour la personne qui administre le monde (ADR 0187) |

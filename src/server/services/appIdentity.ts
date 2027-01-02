@@ -1,6 +1,9 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
+import type { Cote } from "@/lib/poste/cote";
 import { createAnonClient } from "@/lib/supabase/anon";
+import { modePoste } from "@/lib/poste/mode";
+import { coteDeLaRequete, HoteInconnu } from "@/lib/supabase/cote";
 import { APP_LOGO_KEYS, DEFAULT_APP_IDENTITY, type AppLogoKey } from "@/src/core/brand/identity";
 import { getAppIdentityRow } from "@/src/server/repos/appIdentity";
 
@@ -35,9 +38,9 @@ function isLogoKey(value: string): value is AppLogoKey {
  * heure au plus, invalidée aussitôt qu'un superadmin enregistre
  * (`updateTag(APP_IDENTITY_TAG)`). Aucune ligne : les valeurs par défaut.
  */
-export const getAppIdentity = unstable_cache(
-  async (): Promise<AppIdentity> => {
-    const row = await getAppIdentityRow(createAnonClient());
+const identiteDuCote = unstable_cache(
+  async (cote: Cote): Promise<AppIdentity> => {
+    const row = await getAppIdentityRow(createAnonClient(cote));
     if (!row) return { ...DEFAULT_APP_IDENTITY, logoUrl: null };
     return {
       name: row.name,
@@ -49,3 +52,15 @@ export const getAppIdentity = unstable_cache(
   ["app-identity"],
   { tags: [APP_IDENTITY_TAG], revalidate: 3600 }
 );
+
+/** Le côté entre dans la clé du cache : chaque base a son identité (ADR 0238). */
+export async function getAppIdentity(): Promise<AppIdentity> {
+  try {
+    return await identiteDuCote(await coteDeLaRequete());
+  } catch (erreur) {
+    // Sur un poste sans Internet, la page de la table doit s'afficher quand même : c'est elle qui mène à la machine.
+    if (!modePoste() || erreur instanceof HoteInconnu) throw erreur;
+    console.error("Identité de l'application non lue", erreur);
+    return { ...DEFAULT_APP_IDENTITY, logoUrl: null };
+  }
+}

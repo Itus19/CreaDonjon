@@ -31,7 +31,7 @@ const parRuleset = new Map<string, EnMemoire<JeuDuRuleset | null>>();
 export async function jeuDeNaissance(supabase: TypedClient, rulesetId: string): Promise<JeuDuRuleset | null> {
   const chaine = await walkRulesetChain(supabase, rulesetId);
   if (!chaine[0] || chaine[0].isOfficialBase) return null;
-  return retenir(parRuleset, rulesetId, () => lire(supabase, rulesetId, chaine));
+  return retenir(parRuleset, supabase, rulesetId, () => lire(supabase, rulesetId, chaine));
 }
 export const competencesDuRuleset = async (supabase: TypedClient, rulesetId: string): Promise<CatalogueDeCompetences | null> => (await jeuDeNaissance(supabase, rulesetId))?.competences ?? null;
 

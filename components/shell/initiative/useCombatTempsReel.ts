@@ -55,7 +55,7 @@ export function useCombatTempsReel({
     }
 
     const canal = supabase
-      .channel(`combat_mj:${campaignId}`)
+      ?.channel(`combat_mj:${campaignId}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "combats", filter: `campaign_id=eq.${campaignId}` }, (payload) => {
         recu(payload.new as CombatRow);
       })
@@ -66,7 +66,7 @@ export function useCombatTempsReel({
 
     return () => {
       if (minuteur !== null) clearTimeout(minuteur);
-      supabase.removeChannel(canal);
+      if (canal) void supabase?.removeChannel(canal);
     };
   }, [campaignId, supabase]);
 }

@@ -10,11 +10,13 @@ Ni Git, ni Node, ni fichier de réglages.
 2. L'app s'installe pour toi seul·e, sans droit d'administration, pose une icône sur le Bureau et s'ouvre. Connecte-toi avec ton compte habituel.
 3. Dans la page Compte, déclare LM Studio : `http://127.0.0.1:1234/v1` (ou 1235), sans clé.
 
-Tes mondes restent en ligne : il faut Internet. Fermer la fenêtre arrête tout. Les comptes, les invitations et les partages s'ouvrent dans ton navigateur, sur le site.
+**La table en ligne et cette machine** : en bas du menu, l'app dit de quel côté tu es, et mène de l'autre. Tes tables et les parties déjà commencées restent en ligne. « Jouer en solo sur cette machine » crée une partie qui vit sur ton ordinateur et se joue sans Internet, pour l'instant avec les règles officielles seulement ; la première fois, passe par la table pour dire qui tu es. Sans connexion, l'app s'ouvre directement de ce côté. Si la base de la machine pose problème, `POSTE_BASE=0` dans l'environnement de Windows la laisse éteinte.
+
+Fermer la fenêtre arrête tout. Les comptes, les invitations et les partages s'ouvrent dans ton navigateur, sur le site.
 
 **Les mises à jour** : l'app les propose après s'être ouverte, les télécharge pendant que tu joues, et les installe quand tu redémarres ou fermes. Publier une version : [`PUBLIER-UNE-VERSION.md`](PUBLIER-UNE-VERSION.md).
 
-**Ce qui vit sur ta machine**, dans `%APPDATA%\CreaDonjon` : ta session, tes clés d'IA (chiffrées, protégées par ta session Windows), et `journal.log`, qui dit les étapes du démarrage, les pannes et la mémoire occupée. Désinstaller l'app laisse ce dossier.
+**Ce qui vit sur ta machine**, dans `%APPDATA%\CreaDonjon` : ta session, tes parties de cette machine (dossier `base`), tes clés d'IA (chiffrées, protégées par ta session Windows), et `journal.log`, qui dit les étapes du démarrage, les pannes et la mémoire occupée. Désinstaller l'app laisse ce dossier.
 
 **Construire l'installateur** : `npm ci`, puis dans `poste/`, `npm ci` et `npm run construire` (cinq minutes). Il sort dans `poste/sortie/`. `npm run essayer` l'installe et vérifie qu'il s'ouvre et se ferme proprement. GitHub fait les deux sur une machine Windows à chaque PR qui touche `poste/`, et garde l'installateur deux semaines (onglet « Actions », « Installateur »). Pour essayer la fenêtre sans installer : `npm run essai`, puis `npx electron .`.
 

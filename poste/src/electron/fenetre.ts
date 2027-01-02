@@ -20,7 +20,8 @@ const pageDeDemarrage = () => DEMARRAGE + readFileSync(join(__dirname, "..", "..
 const FOND = "#14181b";
 
 /** L'app locale, une fois démarrée. `null` : rien d'autre que l'écran de démarrage ne s'affiche. */
-let origine: string | null = null;
+/** Celles de l'app : la table, et la machine quand sa base est ouverte (V5-72). Vide : l'app n'est pas là. */
+let origines: readonly string[] = [];
 let dossierDeLApp = "";
 /** Un seul carrousel à la fois, même si l'écran de démarrage revient après une panne. */
 let tour = 0;
@@ -44,7 +45,7 @@ function garder(contenu: WebContents, appoint: boolean): void {
       if (GESTES.has(geste) && contenu.getURL().startsWith(DEMARRAGE)) auGeste(geste as Geste);
       return;
     }
-    const ou = origine ? destination(adresse, origine) : "refus";
+    const ou = origines.length > 0 ? destination(adresse, origines) : "refus";
     if (ou === "app") return;
     evenement.preventDefault();
     if (ou === "navigateur") ouvrirDehors(adresse);
@@ -58,7 +59,7 @@ function garder(contenu: WebContents, appoint: boolean): void {
   });
   contenu.on("will-attach-webview", (e) => e.preventDefault());
   contenu.setWindowOpenHandler(({ url }) => {
-    const ou = origine ? destination(url, origine) : "refus";
+    const ou = origines.length > 0 ? destination(url, origines) : "refus";
     if (ou === "navigateur") ouvrirDehors(url);
     // « Ouvrir dans un nouvel onglet » vers l'app : une fenêtre d'appoint, avec les mêmes gardes.
     // Une redirection vers le portail interrompt ce chargement : `juger` s'en est occupé.
@@ -140,14 +141,14 @@ async function tournerLesFonds(contenu: WebContents): Promise<void> {
 export async function montrerDemarrage(fenetre: BrowserWindow, etat: Etat): Promise<void> {
   if (fenetre.isDestroyed()) return;
   if (!fenetre.webContents.getURL().startsWith(DEMARRAGE)) {
-    origine = null;
+    origines = [];
     await fenetre.loadURL(pageDeDemarrage());
     void tournerLesFonds(fenetre.webContents);
   }
   await fenetre.webContents.executeJavaScript(`montrer(${JSON.stringify({ ...etat, version: app.getVersion() })})`);
 }
 
-export async function montrerLApp(fenetre: BrowserWindow, origineLocale: string): Promise<void> {
-  origine = origineLocale;
-  if (!fenetre.isDestroyed()) await fenetre.loadURL(origineLocale);
+export async function montrerLApp(fenetre: BrowserWindow, ouvrir: string, toutes: readonly string[]): Promise<void> {
+  origines = toutes;
+  if (!fenetre.isDestroyed()) await fenetre.loadURL(ouvrir);
 }

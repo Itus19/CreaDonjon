@@ -231,7 +231,7 @@ export default function DiceRollProvider({
     if (!campaignId) return;
 
     const channel = supabase
-      .channel(`dice_rolls:${campaignId}`)
+      ?.channel(`dice_rolls:${campaignId}`)
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "dice_rolls", filter: `campaign_id=eq.${campaignId}` },
@@ -250,11 +250,11 @@ export default function DiceRollProvider({
         setDdDeMj(true);
       })
       .subscribe();
-    channelRef.current = channel;
+    channelRef.current = channel ?? null;
 
     return () => {
       channelRef.current = null;
-      supabase.removeChannel(channel);
+      if (channel) void supabase?.removeChannel(channel);
     };
   }, [campaignId, supabase, surJetEnDirect]);
 
@@ -389,7 +389,11 @@ export default function DiceRollProvider({
     [isGm, openDiceTool, rollAbility, rollSkill, rollSave, rollCompetence, rollInitiative, ouvrirVolet, enregistrerDalle, retenirJetsEnDirect]
   );
 
-  const fermer = useCallback(() => setOpen(false), []);
+  const fermer = useCallback(() => {
+    setOpen(false);
+    // Sans temps réel (V5-72), l'historique se relit à chaque ouverture.
+    if (!supabase) setHistorique(null);
+  }, [supabase]);
   const outil = (
     <OutilDes
       key={cle}

@@ -58,7 +58,7 @@ export default function ChatUnreadProvider({
     if (!campaignId) return;
     let cancelled = false;
 
-    supabase.auth.getUser().then(({ data }) => {
+    supabase?.auth.getUser().then(({ data }) => {
       userIdRef.current = data.user?.id ?? null;
     });
 
@@ -79,7 +79,7 @@ export default function ChatUnreadProvider({
     }
 
     const channel = supabase
-      .channel(`chat_unread:${campaignId}`)
+      ?.channel(`chat_unread:${campaignId}`)
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "campaign_chat_messages", filter: `campaign_id=eq.${campaignId}` },
@@ -95,7 +95,7 @@ export default function ChatUnreadProvider({
 
     return () => {
       cancelled = true;
-      supabase.removeChannel(channel);
+      if (channel) void supabase?.removeChannel(channel);
     };
   }, [campaignId, supabase, isMj]);
 

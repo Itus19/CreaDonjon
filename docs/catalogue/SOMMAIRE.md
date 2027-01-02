@@ -86,7 +86,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `pastille` | La pastille sur la créature | CapsuleDesEtats, OrdreDuTourCompact (déjà commun) | 3 |
 | `outil-mj` | L'outil du MJ hors combat | PanneauDesAfflictions, PanneauDuMilieu, TrapsBlockEditor (déjà commun) | 4 |
 
-## Navigation.dc.html (118 Ko, 11 sections)
+## Navigation.dc.html (125 Ko, 12 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -98,6 +98,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `arbo` | Arborescence des entités | components/shell/EntityTree.tsx | 4 |
 | `sommaire-regles` | Sommaire des règles dans le rail (AG-15) | components/rules/SommaireRegles.tsx (mode rail) · RulesSidebar.tsx · AddRuleMenu.tsx | 10 |
 | `outils-mj-rail` | Outils du MJ et pastilles | components/shell/MjSidebar.tsx (MjToolLink) · Rail.tsx (ContenuLigne) | 5 |
+| `cote` | De quel côté on est | components/shell/Rail.tsx (MentionDuCote) · Cote.tsx · V5-72 | 7 |
 | `rail-repliable` | Rail repliable | components/shell/Rail.tsx · Sidebar.tsx · PlayerShell.tsx | 28 |
 | `rail` | Rail du joueur | components/shell/PlayerShell.tsx · Rail.tsx | 20 |
 | `palette` | Palette de commandes et radio | CommandPalette.tsx · RadioWidget.tsx | 4 |

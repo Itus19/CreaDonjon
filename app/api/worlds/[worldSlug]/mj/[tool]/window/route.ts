@@ -10,7 +10,7 @@ import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 import { listEntities, ensureGeneratorToolsEntity } from "@/src/server/services/entities";
 import { resolveGeneratorTools } from "@/src/server/services/generators";
 import { listCampaigns, getCampaignCharacters, resolveCampaignId } from "@/src/server/services/campaigns";
-import { isSuperadmin } from "@/src/server/services/account";
+import { peutJouerEnSolo } from "@/src/server/services/account";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { getPartyCheckLines } from "@/src/server/services/partyProbabilities";
 import { naissanceDuMonde } from "@/src/server/services/naissanceChoisie";
@@ -82,7 +82,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
         listEntities(supabase, world.id, user?.id ?? null),
         listCampaigns(supabase, world.id),
         getWorldDefaultRulesetId(supabase, world.id),
-        user ? isSuperadmin(supabase, user.id) : Promise.resolve(false),
+        user ? peutJouerEnSolo(supabase, user.id) : Promise.resolve(false),
       ]);
       data = {
         tool,

@@ -25,7 +25,7 @@ vi.mock("./longevites", () => ({ viesDesEspeces: async () => (lecturesDesVies++,
 vi.mock("./memoireDesRegles", async (vrai) => {
   const cache = new Map<string, unknown>();
   void vrai;
-  return { retenir: (_m: unknown, cle: string, lire: () => unknown) => (cache.has(cle) ? cache.get(cle) : (cache.set(cle, lire()), cache.get(cle))) };
+  return { retenir: (_m: unknown, _base: unknown, cle: string, lire: () => unknown) => (cache.has(cle) ? cache.get(cle) : (cache.set(cle, lire()), cache.get(cle))) };
 });
 
 const { anneesAccordees, facteurDuTemps, vieillirAuFilDesJours } = await import("./vieillir");

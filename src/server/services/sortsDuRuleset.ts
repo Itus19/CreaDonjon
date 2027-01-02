@@ -30,7 +30,7 @@ export async function sortsDuRuleset(supabase: TypedClient, rulesetId: string): 
   // La chaîne se lit d'abord sous la RLS de l'appelant : qui ne peut pas lire ce ruleset n'atteint pas la mémoire partagée.
   const chaine = await walkRulesetChain(supabase, rulesetId);
   if (!chaine[0] || !(await profilDuRuleset(supabase, rulesetId)).contenu.magieComposee) return [];
-  return retenir(parRuleset, rulesetId, async () => {
+  return retenir(parRuleset, supabase, rulesetId, async () => {
     const [blocs, surcharges] = await Promise.all([
       Promise.all(chaine.map((l) => listEntryBlocksOfType(supabase, l.rulesetId, "spell_casting"))),
       Promise.all(chaine.map((l) => listEntryLevelOverridesForRuleset(supabase, l.rulesetId))),

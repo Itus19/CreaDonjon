@@ -12,6 +12,7 @@ import type { ThemeMode } from "@/src/core/theme/oklch";
 import type { PublicationData } from "@/src/server/services/publication";
 import ApercuVisiteur from "./ApercuVisiteur";
 import BackgroundPicker, { type BackgroundSelection } from "./BackgroundPicker";
+import { SeFaitEnLigne } from "./Cote";
 import ShareLinkPanel from "./ShareLinkPanel";
 
 /** Délai sans mouvement du curseur avant d'enregistrer le flou : une seule requête par geste. */
@@ -222,7 +223,9 @@ export default function PublicationPanel({ worldSlug, publication }: { worldSlug
       <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] @3xl:items-start">
         <div className="order-1 @md:order-4 @3xl:order-1 @3xl:col-start-1">
           {/* Sa propre carte de verre : l'envelopper la doublerait. */}
-          <ShareLinkPanel worldId={worldId} worldSlug={worldSlug} links={links} onMutated={() => router.refresh()} />
+          <SeFaitEnLigne>
+            <ShareLinkPanel worldId={worldId} worldSlug={worldSlug} links={links} onMutated={() => router.refresh()} />
+          </SeFaitEnLigne>
         </div>
 
         <div className="order-2 @3xl:col-start-1">

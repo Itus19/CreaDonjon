@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { importWorldSchema } from "@/lib/worlds/schemas";
 import { importWorld } from "@/src/server/services/worldExport";
-import { isSuperadmin } from "@/src/server/services/account";
+import { peutJouerEnSolo } from "@/src/server/services/account";
 
 /** Import d'un monde depuis un fichier JSON exporte (V2-G1, dernier point) — cree un monde et sa campagne, jamais une ecriture dans un monde existant. */
 export async function POST(request: NextRequest) {
@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
   // mode d'origine du fichier exporte) — sans ce verrou, importer n'importe
   // quel monde en solo serait une quatrieme facon de contourner le mode
   // reserve au superadmin.
-  if (parsed.data.mode === "solo" && !(await isSuperadmin(supabase, user.id))) {
+  if (parsed.data.mode === "solo" && !(await peutJouerEnSolo(supabase, user.id))) {
     return NextResponse.json({ error: "Le mode solo est réservé au superadmin." }, { status: 403 });
   }
 

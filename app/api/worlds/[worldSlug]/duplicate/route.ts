@@ -5,7 +5,7 @@ import { duplicateWorldSchema } from "@/lib/worlds/schemas";
 import { duplicateWorld } from "@/src/server/services/worldExport";
 import { getWorldBySlug } from "@/src/server/services/worlds";
 import { getWorldOwnerId } from "@/src/server/repos/worlds";
-import { isSuperadmin } from "@/src/server/services/account";
+import { peutJouerEnSolo } from "@/src/server/services/account";
 
 const paramsSchema = z.object({ worldSlug: z.string().min(1).max(200) });
 
@@ -42,7 +42,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (ownerId !== user.id) {
     return NextResponse.json({ error: "Seul le propriétaire du monde peut le dupliquer." }, { status: 403 });
   }
-  if (parsed.data.mode === "solo" && !(await isSuperadmin(supabase, user.id))) {
+  if (parsed.data.mode === "solo" && !(await peutJouerEnSolo(supabase, user.id))) {
     return NextResponse.json({ error: "Le mode solo est réservé au superadmin." }, { status: 403 });
   }
 

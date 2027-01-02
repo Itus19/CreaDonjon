@@ -1,4 +1,5 @@
 import "server-only";
+import { cleParCote } from "@/lib/supabase/cote";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { appliquerLeMarche, commerceDuMonde, marcheSousPolitiquesSeules, familleDeLOffre, type CarteAuMarche, type CommerceDuMonde, type Marche } from "@/src/core/economie/prix";
@@ -99,7 +100,7 @@ export async function marchesDe(supabase: TypedClient, worldId: string): Promise
   const tetes = await getBlockVersionsForWorld(supabase, worldId, TYPES_DU_MONDE);
   const tete = tetes.find((t) => t.blockType === "generated_world");
   if (!tete) return null;
-  const cle = TYPES_DU_MONDE.map((type) => tetes.filter((t) => t.blockType === type && t.entityId === tete.entityId).map((t) => `${t.id}:${t.version}`).join(",")).join("|");
+  const cle = cleParCote(supabase, TYPES_DU_MONDE.map((type) => tetes.filter((t) => t.blockType === type && t.entityId === tete.entityId).map((t) => `${t.id}:${t.version}`).join(",")).join("|"));
   const garde = gardes.get(cle);
   if (garde) return garde;
   const calcul = calculer(supabase, tete.entityId);
