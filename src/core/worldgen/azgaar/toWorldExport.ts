@@ -3,7 +3,7 @@ import { histoireDuMonde, type PresentDuMonde } from "../history/histoireDuMonde
 import { aLaFin, type AvancementDuCalcul } from "../history/sim/pas";
 import { worldToExport } from "../toWorldExport";
 import { zAzgaarExport } from "./import";
-import { avecLesEspeces } from "./especesDesPeuples";
+import { avecLesEspeces, type PeupleDeCarte } from "./especesDesPeuples";
 import { avecLesReglages, type ReglagesDuMonde } from "../reglagesDuMonde";
 import type { EspeceDePeuple } from "../longevite";
 import type { AbstractWorld } from "../world";
@@ -68,12 +68,13 @@ export function* azgaarFileToWorldExportParSiecles(json: unknown, options: Optio
   const parsed = zAzgaarExport.safeParse(json);
   if (!parsed.success) throw new Error("Ce fichier n'est pas une carte Azgaar lisible : exportez-la au format JSON « Complet ».");
   const { world: surSaCarte, geometrie } = mondeDeLaCarte(json, parsed.data);
-  const lue = avecLesReglages(avecLesEspeces(surSaCarte, options.especes), options.reglages);
-  const deLaCarte: AbstractWorld = { ...lue, ...(options.sorts && options.sorts.length > 0 ? { sorts: [...options.sorts] } : {}) };
-  // V5-17, V5-68 : là où le présent sort de l'histoire, la terre décide où l'on vit et de la taille des villes, pourvu que la carte la dise.
-  const notre = options.presentLibre === true && geometrie ? avecNosEmplacements(parsed.data, deLaCarte, geometrie) : null;
-  const carte: AbstractWorld = { ...(notre?.world ?? deLaCarte), ...(options.presentLibre === true ? { presentLibre: true } : {}), ...(notre ? { terreLibre: true as const } : {}) };
-  const { world, chronicle, present } = yield* histoireDuMonde(carte, { years: historyYears(carte.presentYear, carte.anchors.map((a) => a.startYear), options.years), instantane: options.instantane === true }, deLaCarte);
+  const habiller = (w: AbstractWorld, especes: OptionsDeCarte["especes"]): AbstractWorld => ({ ...avecLesReglages(avecLesEspeces(w, especes), options.reglages), ...(options.sorts && options.sorts.length > 0 ? { sorts: [...options.sorts] } : {}) });
+  // V5-17, V5-68, V5-81 : là où le présent sort de l'histoire, tout naît de la terre, pourvu que la carte la dise.
+  const notre = options.presentLibre === true && geometrie ? avecNosEmplacements(parsed.data, surSaCarte, geometrie) : null;
+  const deLaCarte = habiller(surSaCarte, notre ? especesDuRepli(surSaCarte, notre.peuples, options.especes) : options.especes);
+  const carte: AbstractWorld = { ...(notre ? habiller(notre.world, options.especes) : deLaCarte), ...(options.presentLibre === true ? { presentLibre: true } : {}), ...(notre ? { terreLibre: true as const } : {}) };
+  const duree = (w: AbstractWorld, voulue = options.years) => historyYears(w.presentYear, w.anchors.map((a) => a.startYear), voulue);
+  const { world, chronicle, present } = yield* histoireDuMonde(carte, { years: duree(carte), instantane: options.instantane === true }, { world: deLaCarte, years: duree(deLaCarte) });
   // Un monde trois fois raté retrouve les villes de la carte, et son dessin.
   const dessin = notre && world.terreLibre ? notre.geometrie : geometrie;
   const name = parsed.data.info.mapName?.trim() || "Monde Azgaar";
@@ -85,8 +86,16 @@ export function* azgaarFileToWorldExportParSiecles(json: unknown, options: Optio
   return {
     data: { ...data, world: { ...data.world, calendar } },
     ...(chronicle.instantane ? { instantane: chronicle.instantane } : {}),
-    summary: { name, sites: world.sites.length, notables: world.sites.filter((s) => s.notable).length, states: world.states.length, events: chronicle.events.length, presentYear: world.presentYear, startYear: chronicle.startYear, minYears: historyYears(carte.presentYear, carte.anchors.map((a) => a.startYear), 0), ...(present ? { present } : {}) },
+    summary: { name, sites: world.sites.length, notables: world.sites.filter((s) => s.notable).length, states: world.states.length, events: chronicle.events.length, presentYear: world.presentYear, startYear: chronicle.startYear, minYears: duree(carte, 0), ...(present ? { present } : {}) },
   };
+}
+
+/** Les espèces choisies pour nos peuples, données à ceux de la carte quand elle reprend la main : du plus étendu au moins étendu. */
+function especesDuRepli(carte: AbstractWorld, nos: readonly PeupleDeCarte[], especes: OptionsDeCarte["especes"]): OptionsDeCarte["especes"] {
+  if (!especes) return undefined;
+  const villes = (id: string) => carte.sites.filter((s) => s.cultureId === id).length;
+  const siens = carte.cultures.map((c) => ({ id: c.id, n: villes(c.id) })).sort((a, b) => b.n - a.n || a.id.localeCompare(b.id));
+  return Object.fromEntries(siens.flatMap(({ id }, k) => (especes[nos[k % nos.length]!.id] ? [[id, especes[nos[k % nos.length]!.id]!]] : [])));
 }
 
 /** Les villes que la carte montre : toutes, sauf, au présent libre, un site où l'histoire n'a jamais rien fondé. */

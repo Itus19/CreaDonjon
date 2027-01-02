@@ -103,7 +103,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `rail` | Rail du joueur | components/shell/PlayerShell.tsx · Rail.tsx | 20 |
 | `palette` | Palette de commandes et radio | CommandPalette.tsx · RadioWidget.tsx | 4 |
 
-## OutilsMJ.dc.html (433 Ko, 34 sections)
+## OutilsMJ.dc.html (435 Ko, 34 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -127,7 +127,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `creation-sans-classe` | Liste de sorts | components/blocks/CreationSansClasse.tsx · creationSansClasse/ | 7 |
 | `ecran-titre` | Écran-titre | app/login/EcranTitre.tsx · components/brand/CadreTitre.tsx · components/brand/LogoApp.tsx | 5 |
 | `accueil` | Accueil et personnalisation | HomeShell.tsx · AccueilHaut.tsx · NouveauMonde.tsx · HomeScreen.tsx · BackgroundPicker.tsx · PersonnalisationPanel.tsx | 28 |
-| `compte` | Compte | components/shell/PageCompte.tsx · AppInstalleeSection.tsx | 9 |
+| `compte` | Compte | components/shell/PageCompte.tsx · AppInstalleeSection.tsx · ReglesDeLaTableSection.tsx | 10 |
 | `choix-personnage` | Choix du personnage | app/m/[worldSlug]/joueur/ChooseCharacterScreen.tsx | 6 |
 | `administration` | Administration | components/shell/PageAdministration.tsx | 29 |
 | `probabilites` | Probabilités | components/shell/PartyProbabilityTable.tsx | 9 |

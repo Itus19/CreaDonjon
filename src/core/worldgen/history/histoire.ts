@@ -101,7 +101,10 @@ export function histoireDe(sujet: SujetHistoire, resume: HistorySummary, frise: 
     if (v) {
       if (v.foundedYear !== null) {
         const premier = etat(v.masters[0]?.[1] ?? null);
-        lignes.push({ year: v.foundedYear, text: premier ? `Fondation, sous ${premier}.` : "Fondation." });
+        const ne = world.cultures.find((c) => c.cradleSiteId === v.siteId);
+        // V5-81 : un berceau est plus vieux que la chronique ; son année n'est que celle où elle commence.
+        const origine = ne ? `Déjà là avant la mémoire : berceau du peuple ${ne.name}` : "Fondation";
+        lignes.push({ year: v.foundedYear, text: premier ? `${origine}, sous ${premier}.` : `${origine}.` });
       }
       v.masters.forEach(([annee, maitre], k) => {
         if (k === 0 || annees.has(annee)) return;

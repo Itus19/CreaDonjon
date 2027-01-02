@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MONDE_ESSAI } from "../mondeEssai";
-import type { AbstractWorld } from "../../world";
+import type { AbstractWorld, WorldSite } from "../../world";
 import { runSimulation } from "./pas";
 import { indexerMonde } from "./monde";
 import {
@@ -119,6 +119,44 @@ describe("ce qui existe au départ", () => {
     ]);
     const loin = prochesDe(monde, 10);
     expect([...loin[i]].map((j) => monde.siteIds[j])).toEqual(["v-berton"]);
+  });
+});
+
+describe("un monde à berceaux (V5-81, §36.4)", () => {
+  /** Quatorze villes en chaîne, tous les 100 km d'effort depuis le berceau ; la dernière sur une terre maigre. */
+  const ville = (k: number): WorldSite => ({
+    id: `e-${k}`, name: `Lieu ${k}`, stateId: null, cultureId: "c", notable: false, cradleEffortKm: 100 * k,
+    land: { relief: 0, eauVoisine: true, marais: false, terroir: k === 13 ? 6_000 : 60_000 + k },
+    settlement: { __v: 1, seed: k, population: 8_000, zone: "ville", wealth: "correcte", biome: "grassland", peoples: [], trades: [] },
+  });
+  const monde: AbstractWorld = {
+    __v: 1, seed: 5, presentYear: 1_000, presentLibre: true, terreLibre: true, states: [], anchors: [],
+    cultures: [{ id: "c", name: "Premiers", cradleSiteId: "e-0" }],
+    sites: Array.from({ length: 14 }, (_, k) => ville(k)),
+    links: Array.from({ length: 13 }, (_, k) => ({ a: `e-${k}`, b: `e-${k + 1}`, distanceKm: 60, kind: "trail" as const })),
+  };
+  const m = indexerMonde(monde);
+  const plan = planPopulation(monde, m, 300);
+  const rang = (k: number) => m.siteIds.indexOf(`e-${k}`);
+
+  it("est peuplé autour du berceau avant la chronique, de moins en moins loin de lui", () => {
+    expect(plan.fondeeEn.map((a) => a === 700)).toEqual(m.siteIds.map((id) => Number(id.slice(2)) <= 4));
+    expect(plan.pop[rang(0)]! / m.capacite[rang(0)]!).toBeCloseTo(0.8);
+    expect(plan.pop[rang(2)]! / m.capacite[rang(2)]!).toBeCloseTo(0.5);
+    expect(plan.pop[rang(4)]! / m.capacite[rang(4)]!).toBeCloseTo(0.2);
+  });
+
+  it("laisse le reste aux colons, sans date limite, et les terres les plus maigres sauvages", () => {
+    expect(plan.limite.every((a) => a === null)).toBe(true);
+    for (const k of [5, 6, 7, 8]) expect(plan.ouverture[rang(k)]).toBeGreaterThanOrEqual(700);
+    expect(plan.ouverture[rang(13)]).toBeNull();
+  });
+
+  it("fait naître ses États de ses villes libres, et l'histoire n'en connaît pas d'autres", () => {
+    const sim = runSimulation(monde, { years: 300 });
+    expect(sim.state.states.length).toBeGreaterThan(0);
+    for (const e of sim.state.states) expect(e.id).not.toMatch(/^s-/);
+    expect(sim.state.sites[rang(13)]!.founded).toBe(false);
   });
 });
 

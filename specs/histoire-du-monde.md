@@ -2352,6 +2352,29 @@ L'histoire simulée dure de 300 à 2 000 ans : partir d'une seule ville par peup
 - **Le poids** : une propagation de plus à la création (20 ms sur Anteau) ; le monde abstrait perd ses États et ses religions de carte. Rien au pas annuel.
 - **Ce qui choisit** : un peuple qui porte son berceau (`cradleSiteId`) dans le monde abstrait. Sans ce champ, le départ est celui d'aujourd'hui, à l'octet près. Une carte importée par l'auteur ne le reçoit jamais.
 
+**Fait par V5-81** (2 janvier 2027), ce qui précise les lignes ci-dessus :
+- **L'effort depuis le berceau** est écrit sur chaque emplacement (`cradleEffortKm`) : la simulation n'a pas la carte, et le peuplement comme les mœurs de départ le lisent.
+- **Les terres sauvages** : les 8 % d'emplacements aux terres les plus maigres ne portent jamais de ville. Sans cela, tout était habité dès 300 ans, et le monde n'avait plus d'endroit vide.
+- **Les dates d'ouverture** des autres suivent `début + u² × durée` : le front avance pendant toute la chronique, sans date limite. Une fondation a donc toujours une ville mère.
+- **Les premiers États** naissent l'année où la chronique commence, par la règle des États du passé : la ligne « aucun État à l'an zéro » vaut pour le monde abstrait, qui n'en nomme aucun.
+- **Le repli** : la carte reprend sa société, ses guerres et la durée qu'elles demandent ; ses peuples reçoivent les espèces choisies pour les nôtres, du plus étendu au moins étendu.
+- **La parenté** à 1 500 km d'effort laisse de une à onze souches par carte (quatre sur Anteau).
+
+| Dix cartes, premier essai | 300 ans | 1 000 ans |
+|---|---|---|
+| Peuples | 4 à 16 | 4 à 16 |
+| Emplacements habités au départ | 19 à 75 % | 19 à 75 % |
+| Remplissage | 0,55 à 0,69 | 0,53 à 0,69 |
+| La plus grande ville sur la médiane | 6,1 à 12,9 | 5,5 à 9,2 |
+| États au présent | 9 à 114 | 13 à 280 |
+| Part du plus grand État | 0,10 à 0,48 | 0,06 à 0,77 |
+| Villes passées d'un maître à un autre en deux siècles | 0,21 à 0,72 | 0,32 à 0,86 |
+| Part du peuple le plus répandu | 0,11 à 0,31 | 0,11 à 0,31 |
+| Habités un jour | 0,92 | 0,92 |
+| Mondes dans toutes les bornes | 10 sur 10 | 8 sur 10 |
+
+À la création complète (300 et 1 000 ans, réglages simples et vifs, quarante mondes), **les quarante sortent de l'histoire**, trente-huit au premier essai, deux au deuxième. Avant V5-81, sept retombaient sur la carte. Les berceaux, les langues et les terres ajoutent environ 0,2 s à la création.
+
 ### 36.7 Ce qu'on n'a pas retenu
 
 Des peuples sans ville au départ qui se fixent peu à peu, des espèces choisies par le milieu, une préhistoire simulée année par année, une durée du peuplement réglable à l'écran. Rien de cela n'est nécessaire à un monde qui tient ; chacun peut devenir un ticket si le jeu le demande.

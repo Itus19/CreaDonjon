@@ -114,6 +114,9 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
       const title = event.isStateFounding && event.stateId
         ? `Fondation ${de(name)}, capitale ${de(nameOf(event.stateId))}`
         : `Fondation ${de(name)}`;
+      // V5-81 : le berceau d'un peuple existait avant la chronique ; c'est son premier fait.
+      const ne = world.cultures.find((c) => c.cradleSiteId === event.siteId);
+      if (ne) return { id: `history:founding:${event.siteId}`, date: yearDate(event.year), kind: "founding", title: `${name}, berceau du peuple ${ne.name}`, summary: "Ses murs sont plus vieux que toute mémoire.", visibility, scope: "major" };
       return { id: `history:founding:${event.siteId}`, date: yearDate(event.year), kind: "founding", title, summary: "", visibility, scope };
     }
     if (event.kind === "war") {

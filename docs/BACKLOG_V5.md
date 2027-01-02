@@ -43,7 +43,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-70](backlog-v5/01-la-base-sur-le-poste/70-les-migrations-de-la-base-du-poste.md) | ☑ | Opus | sans | Les migrations s'appliquent à la base du poste à chaque mise à jour | — |
 | [V5-71](backlog-v5/01-la-base-sur-le-poste/71-le-premier-demarrage-de-la-base.md) | ☑ | Sonnet | sans | Le premier démarrage : les règles et l'écran d'attente | — |
 | [V5-72](backlog-v5/01-la-base-sur-le-poste/72-la-table-en-ligne-le-solo-sur-la-machine.md) | ☑ | Opus | sans | La table en ligne, le solo sur la machine : deux bases dans une app | — |
-| [V5-73](backlog-v5/01-la-base-sur-le-poste/73-copier-ses-regles-personnelles.md) | ☐ | Opus | sans | Copier ses règles personnelles depuis la table | — |
+| [V5-73](backlog-v5/01-la-base-sur-le-poste/73-copier-ses-regles-personnelles.md) | ☑ | Opus | sans | Copier ses règles personnelles depuis la table | — |
 | [V5-74](backlog-v5/01-la-base-sur-le-poste/74-descendre-ses-parties-sur-la-machine.md) | ☐ | Sonnet | sans | Descendre ses parties solo sur la machine | — |
 | [V5-75](backlog-v5/01-la-base-sur-le-poste/75-les-traductions-officielles-dans-un-fichier.md) | ☑ | Opus | sans | Les règles du SRD en français sur une base neuve | — |
 | [V5-76](backlog-v5/01-la-base-sur-le-poste/76-l-identite-du-poste-hors-ligne.md) | ☑ | Opus | sans | L'identité du poste hors ligne, et la signature du moteur faite sur place | — |
@@ -61,7 +61,7 @@ Même format que les autres backlogs : ce fichier est l'index, chaque ticket a s
 | [V5-17](backlog-v5/03-la-carte-du-monde-a-la-piece/17-une-terre-qui-dit-ce-qu-elle-nourrit.md) | ☑ | Opus | sans | Une terre qui dit ce qu'elle nourrit : la capacité d'accueil par cellule | — |
 | [V5-18](backlog-v5/03-la-carte-du-monde-a-la-piece/18-les-routes-naissent-du-commerce.md) | ☐ | Opus | sans | Les routes naissent du commerce, sur le relief | — |
 | [V5-68](backlog-v5/03-la-carte-du-monde-a-la-piece/68-nos-emplacements-de-villes.md) | ☑ | Opus | sans | Nos emplacements de villes : tirés de la terre, plus rien d'Azgaar dans la société | — |
-| [V5-81](backlog-v5/03-la-carte-du-monde-a-la-piece/81-partir-de-rien.md) | ☐ | Opus | sans | Partir de rien : les peuples naissent de la terre, sans États ni fois de la carte | — |
+| [V5-81](backlog-v5/03-la-carte-du-monde-a-la-piece/81-partir-de-rien.md) | ☑ | Opus | sans | Partir de rien : les peuples naissent de la terre, sans États ni fois de la carte | — |
 | [V5-63](backlog-v5/03-la-carte-du-monde-a-la-piece/63-importer-un-donjon-dessine-ailleurs.md) | ☑ | Sonnet | sans | Importer un donjon dessiné ailleurs comme un lieu du wiki | — |
 | [V5-64](backlog-v5/03-la-carte-du-monde-a-la-piece/64-regler-l-histoire-sur-les-cartes-generees.md) | ☑ | Opus | sans | Régler les épidémies et la drogue sur les cartes que l'app génère | — |
 | [V5-78](backlog-v5/03-la-carte-du-monde-a-la-piece/78-reimporter-une-carte-sur-un-monde-existant.md) | ☐ | Opus | sans | Réimporter une carte corrigée sur un monde existant, sans perdre ni l'histoire, ni les pages, ni les retouches | — |

@@ -87,6 +87,18 @@ const EXISTE_AU_DEPART = 0.45;
  */
 const MEDIANE_D_UNE_CARTE = 9_000;
 const medianeDe = (valeurs: number[]): number => valeurs.sort((a, b) => a - b)[valeurs.length >> 1] ?? 1;
+/**
+ * V5-81 (§36.4) — avant la chronique, chaque peuple s'est étendu autour de son
+ * berceau : jusqu'à cet effort, une ville existe au départ, pleine aux quatre
+ * cinquièmes au berceau et au cinquième à la marche.
+ */
+const RAYON_DU_PEUPLEMENT = 400;
+const PLEIN_A_LA_MARCHE = 0.2;
+const PLEIN_EN_PLUS_AU_BERCEAU = 0.6;
+/** Les terres les plus maigres d'un monde à berceaux : tant pour cent de ses emplacements restent sauvages. */
+const PART_SAUVAGE = 0.08;
+/** La date d'ouverture d'un monde à berceaux : `début + u² × durée`, son front avance pendant toute la chronique. */
+const OUVERTURE_DES_BERCEAUX = 2;
 /** Une ville qui existe au départ a 30 à 80 % de sa capacité. */
 const DEPART_MIN = 0.3;
 const DEPART_ETENDUE = 0.5;
@@ -216,12 +228,18 @@ export function planPopulation(
       if (c !== undefined) voulue[c] = Math.min(voulue[c], war.startYear - 1);
     }
   }
+  // V5-81 : un monde à berceaux est déjà peuplé autour d'eux ; le reste attend des colons, sans date limite, et ses terres les plus maigres restent sauvages.
+  const aDesBerceaux = world.cultures.some((c) => c.cradleSiteId !== undefined);
+  const plancher = aDesBerceaux ? Math.max(CAPACITE_D_UNE_VILLE, [...monde.capaciteCarte].sort((a, b) => a - b)[Math.floor(PART_SAUVAGE * n)] ?? 0) : CAPACITE_D_UNE_VILLE;
   /** V5-17 : là où la terre décide, un emplacement trop pauvre ne porte jamais de ville. */
-  const tropPauvre = (i: number) => monde.terreLibre === true && monde.capaciteCarte[i] < CAPACITE_D_UNE_VILLE;
+  const tropPauvre = (i: number) => monde.terreLibre === true && monde.capaciteCarte[i] < plancher;
   const echelle = monde.terreLibre ? MEDIANE_D_UNE_CARTE / medianeDe(Array.from(monde.popCarte).filter((p) => p > 0)) : 1;
+  const effortDe = new Map(world.sites.map((s) => [s.id, s.cradleEffortKm ?? Infinity]));
+  const efforts = monde.siteIds.map((id) => effortDe.get(id) ?? Infinity);
   const graines = new Uint8Array(n);
   for (let i = 0; i < n; i++)
-    if (
+    if (aDesBerceaux) graines[i] = efforts[i]! <= RAYON_DU_PEUPLEMENT && !tropPauvre(i) ? 1 : 0;
+    else if (
       !monde.horsCarte[i] && !tropPauvre(i) &&
       (voulue[i] < start ||
         delaiDeCroissance(monde.popCarte[i] * echelle, monde.naissances[monde.peuple[i]]) > EXISTE_AU_DEPART * years)
@@ -231,7 +249,7 @@ export function planPopulation(
   // Une graine par groupe de villes reliées qui n'en a pas : sa ville la plus peuplée.
   const groupe = new Int32Array(n).fill(-1);
   let groupes = 0;
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < n && !aDesBerceaux; i++) {
     if (groupe[i] >= 0 || monde.horsCarte[i]) continue;
     const file = [i];
     groupe[i] = groupes;
@@ -254,7 +272,7 @@ export function planPopulation(
 
   // Les dates limites effectives : chaque ville a une voisine fondée avant elle, en partant des graines.
   const limite = new Array<number | null>(n).fill(null);
-  for (;;) {
+  while (!aDesBerceaux) {
     const effective = new Array<number>(n).fill(Infinity);
     const faite = new Uint8Array(n);
     for (let i = 0; i < n; i++) {
@@ -319,9 +337,8 @@ export function planPopulation(
   for (let i = 0; i < n; i++) {
     parts[i * nbParts + monde.peuple[i]] = 1;
     if (graines[i]) {
-      pop[i] =
-        (DEPART_MIN + DEPART_ETENDUE * tirage(graine, i, 0)) *
-        monde.capacite[i];
+      const part = aDesBerceaux ? PLEIN_A_LA_MARCHE + PLEIN_EN_PLUS_AU_BERCEAU * (1 - efforts[i]! / RAYON_DU_PEUPLEMENT) : DEPART_MIN + DEPART_ETENDUE * tirage(graine, i, 0);
+      pop[i] = part * monde.capacite[i];
       fondeeEn[i] = start;
       continue;
     }
@@ -338,13 +355,13 @@ export function planPopulation(
           : null;
       continue;
     }
-    const fin = limite[i] ?? start;
+    const fin = aDesBerceaux ? present : (limite[i] ?? start);
     ouverture[i] =
       fin <= start
         ? start
         : start +
           Math.floor(
-            Math.pow(tirage(graine, i, 1), OUVERTURE_EXPOSANT) * (fin - start),
+            Math.pow(tirage(graine, i, 1), aDesBerceaux ? OUVERTURE_DES_BERCEAUX : OUVERTURE_EXPOSANT) * (fin - start),
           );
   }
   return {

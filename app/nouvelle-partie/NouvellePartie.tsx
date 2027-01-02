@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import Link from "@/components/shared/Lien";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useSurLaMachine } from "@/components/shell/Cote";
 import Dropdown from "@/components/shared/Dropdown";
 import FriseDuCalcul from "@/components/shared/FriseDuCalcul";
 import { useCalculDeLHistoire } from "@/lib/histoire/useCalculDeLHistoire";
@@ -71,6 +72,7 @@ export default function NouvellePartie({
   mondeInitial?: string | null;
 }) {
   const t = useTranslations("partie");
+  const surLaMachine = useSurLaMachine();
   const router = useRouter();
   const [nom, setNom] = useState(t("monde.nomParDefaut"));
   const [source, setSource] = useState<Source>(mondeInitial ? "monde" : "vierge");
@@ -125,12 +127,14 @@ export default function NouvellePartie({
   const graineValable = isGameSeed(graineNombre);
   const neuveAJour = neuve.phase === "prete" && neuve.graine === graineNombre && memesReglages(neuve.reglages, reglagesDeCarte);
   /** La carte dont naîtra le monde : le fichier importé, ou la carte tirée de la graine et des réglages affichés. */
+  // V5-81 : un monde né de l'histoire part de ses propres peuples ; celui de la carte, des siens.
+  const departNeuf = neuve.phase === "prete" ? ((presentDuMonde === "histoire" && neuve.apercu.deLaTerre) || neuve.apercu.deLaCarte) : null;
   const carteDuMonde =
-    source === "carte" ? carte : source === "neuf" && neuve.phase === "prete" && neuveAJour ? { json: neuve.json, presentYear: neuve.apercu.anneePresente, minYears: neuve.apercu.dureeMinimum } : null;
+    source === "carte" ? carte : source === "neuf" && neuve.phase === "prete" && neuveAJour && departNeuf ? { json: neuve.json, presentYear: neuve.apercu.anneePresente, minYears: departNeuf.dureeMinimum, peuples: departNeuf.peuples } : null;
   /** L'espèce de chaque peuple : celle de sa langue ou le tirage selon les parts, à la graine de la partie, puis ce qui est repris à la main. */
   const especesDes = (peuples: readonly PeupleDeCarte[]): Record<string, string> => ({
     ...(especesVoulues.mode === "carte" || !especes ? choixDOffice(peuples) : tirerLesEspeces(peuples, especes.map((e) => e.key), graineValable ? graineNombre : 1, especesVoulues.presences)),
-    ...(source === "carte" ? peuplesRepris : {}),
+    ...Object.fromEntries(peuples.flatMap((p) => (peuplesRepris[p.id] ? [[p.id, peuplesRepris[p.id]!]] : []))),
   });
   const pret = nom.trim() !== "" && graineValable && (source === "monde" ? mondeId !== "" : rulesetId !== "" && (source === "vierge" || (carteDuMonde !== null && especes !== null && especesValables(especesVoulues, especes))));
 
@@ -142,6 +146,7 @@ export default function NouvellePartie({
 
   async function genererLeMonde(g: number) {
     setErreur(null);
+    setPeuplesRepris({});
     const apercu = await genererLaCarteNeuve(g, reglagesDeCarte);
     if (apercu) proposerUnNom(apercu.nom);
   }
@@ -191,9 +196,8 @@ export default function NouvellePartie({
     setErreur(null);
     try {
       if (carteDuMonde) {
-        const { peuplesDeLaCarte } = await import("@/src/core/worldgen/azgaar/peuples");
         // V4-41, V4-419 : sans rien toucher, chaque peuple a l'espèce que dit sa langue, comme un import qu'on ne retouche pas.
-        const choisies = especesChoisies(especesDes(source === "carte" && carte ? carte.peuples : peuplesDeLaCarte(carteDuMonde.json)), especes ?? [], especesVoulues.vies);
+        const choisies = especesChoisies(especesDes(carteDuMonde.peuples), especes ?? [], especesVoulues.vies);
         const demande = { json: carteDuMonde.json, years: ageMonde, ...(choisies ? { especes: choisies } : {}), reglages: reglagesDuMonde, ...(regles?.sorts ? { sorts: regles.sorts } : {}), ...(source === "neuf" && presentDuMonde === "histoire" ? { presentLibre: true } : {}) };
         // V4-421 : après un échec de l'écriture, la même demande ne refait pas des siècles d'histoire.
         const cle = JSON.stringify({ ...demande, json: null });
@@ -280,6 +284,14 @@ export default function NouvellePartie({
             aria-label={t("monde.regles")}
             size="md"
           />
+          {surLaMachine && rulesets.every((r) => r.is_official_base) && (
+            <span className="text-xs text-ink-muted">
+              {t("monde.sesRegles")}{" "}
+              <Link href="/?vue=compte#compte-section-regles" className="text-accent hover:text-accent-hover">
+                {t("monde.copierSesRegles")}
+              </Link>
+            </span>
+          )}
         </label>
       )}
       <div className="flex flex-col gap-2" role="radiogroup" aria-label={t("monde.depart")}>
@@ -288,6 +300,7 @@ export default function NouvellePartie({
         {source === "neuf" && (
           <MondeNeuf
             carte={neuve}
+            depart={departNeuf}
             aJour={neuveAJour}
             reglages={reglagesDeCarte}
             onReglages={setReglagesDeCarte}
@@ -378,8 +391,8 @@ export default function NouvellePartie({
                   setEspecesVoulues(v);
                 }}
               >
-                {source === "carte" && carte && especes && (
-                  <PeuplesDeLaCarte peuples={carte.peuples} especes={avecLesVies(especes, especesVoulues.vies)} choix={especesDes(carte.peuples)} onChoix={(peuple, espece) => setPeuplesRepris((avant) => ({ ...avant, [peuple]: espece }))} />
+                {carteDuMonde && especes && (
+                  <PeuplesDeLaCarte peuples={carteDuMonde.peuples} especes={avecLesVies(especes, especesVoulues.vies)} choix={especesDes(carteDuMonde.peuples)} onChoix={(peuple, espece) => setPeuplesRepris((avant) => ({ ...avant, [peuple]: espece }))} />
                 )}
               </EspecesDuMonde>
             )}
