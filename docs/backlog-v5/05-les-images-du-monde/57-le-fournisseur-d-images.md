@@ -12,6 +12,8 @@ Thème : [05-les-images-du-monde](00-contexte.md) · Index : [BACKLOG_V5.md](../
 - Écrire `ai_usage_log` à chaque appel, réussi ou non (règle 13).
 - Ranger le fichier par l'interface de stockage (règle 24), converti et réduit avant tout envoi en ligne (`uploadAsset`, `docs/QUOTAS.md` Q5).
 - Enregistrer en WebP (demande de l'auteur, étude §9), et agrandir les images de lieu quatre fois (étude §8).
+- Accepter une image de départ et une force (image vers image) : le léger repeint après reteinte (étude §11) et le portrait d'un proche (V5-84) en dépendent.
+- Appliquer la reteinte rendue par la consigne (V5-56) : une opération sur les pixels, sans modèle.
 - Sans moteur d'images joignable : une erreur dite, jamais un blocage.
 - Valider l'entrée par Zod (règle 4).
 
